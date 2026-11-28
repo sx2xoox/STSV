@@ -34,7 +34,7 @@ hub_minigame:
       action: "hub:run:알까기 참가|run:알까기 기록"
       icon: stsv:gui/blank
       material: OAK_PRESSURE_PLATE
-      scene: soon
+      scene: alkkagi
       label: "장기알까기"
       sub: "1:1 · 봇"
       accent: "#e8c37a"
@@ -44,7 +44,7 @@ hub_minigame:
       action: "hub:go:economy:hub_parkour"
       icon: stsv:gui/blank
       material: RABBIT_FOOT
-      scene: soon
+      scene: parkour
       label: "점프맵"
       sub: "기록 도전"
       accent: "#7fd6ff"

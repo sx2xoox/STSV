@@ -87,6 +87,8 @@ final class CourseScaffold {
         Course.Stand north = d.pad("2층 북쪽", 3, 76, 1, 13, 2, "smooth_stone");
         for (int x = 1; x <= 3; x++) for (int y = 77; y <= 79; y++) b.set(x, y, 10, "spruce_planks");
         b.set(3, 80, 10, "spruce_planks");
+        // a foothold outside the wall's end: round it in two short hops rather than one blind neo
+        b.set(0, 76, 10, "spruce_planks");
         List<Cell> ws = new ArrayList<>(), wn = new ArrayList<>();
         for (Cell c : west.cells()) {
             if (c.z() > 10) ws.add(c);

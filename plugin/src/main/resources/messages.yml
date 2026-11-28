@@ -1120,7 +1120,7 @@ alkkagi:
   opened: "<green>장기알까기 대기실을 열었어요. <gray>{seconds}초 안에 상대가 없으면 봇과 둬요."
   announce: "<white>{player}<gray> 님이 <#e8c37a>장기알까기</#e8c37a> 상대를 찾아요"
   join-button: "<green><b>[참가]"
-  join-hover: "<gray>클릭: 한 판 두기"
+  join-hover: "<gray>한 판 두기"
   joined-other: "<white>{player}<gray> 님이 들어왔어요. 둘 다 준비하면 시작!"
   lobby-alone: "<gray>상대를 기다리는 중 <dark_gray>({seconds}초 뒤 봇과)"
   lobby-pair: "<gray>상대: <white>{player}"
@@ -1134,7 +1134,7 @@ alkkagi:
   button-level-hard: "<#ff6a5c>[어려움]"
   button-bot-hover: "<gray>클릭: 바로 봇과 한 판 <dark_gray>(어려움만 전적 · 연승에 들어감)"
   button-leave: "<red>[나가기]"
-  button-leave-hover: "<gray>클릭: 대기실에서 나가기"
+  button-leave-hover: "<gray>대기실 나가기"
   ready-on: "<white>{player}<green> 준비!"
   ready-off: "<white>{player}<gray> 준비 취소"
   left-lobby: "<gray>대기실에서 나왔어요."
@@ -1248,7 +1248,7 @@ parkour:
   left-lobby: "<gray>대기실에서 나왔어요."
   stopped: "<red>점프맵이 멈췄어요. 들어오기 전 자리로 돌아왔어요."
   rebuilding: "<yellow>코스를 다시 짓느라 나왔어요."
-  daily-changed: "<yellow>오늘의 코스가 바뀌었어요. 새 코스로 다시 도전해 보세요."
+  daily-changed: "<yellow>오늘의 코스가 바뀌었어요."
   no-command: "<red>달리는 중에는 쓸 수 없어요. <dark_gray>/점프맵 나가기"
   no-teleport: "<red>달리는 중에는 이동할 수 없어요."
   clock-reset: "<gray>출발 발판으로 돌아와서 시계를 멈췄어요"
@@ -1270,13 +1270,13 @@ parkour:
   flag-label: "<#7fd6ff><b>{n}"
   # 단축바
   item-back: "<white>체크포인트로"
-  item-back-lore: ["<gray>마지막 체크포인트로 돌아가요", "<dark_gray>떨어짐으로 세지 않음"]
+  item-back-lore: ["<dark_gray>떨어짐으로 세지 않음"]
   item-restart: "<white>처음부터"
   item-restart-lore: ["<gray>출발 발판으로, 시계도 처음부터"]
   item-ghost: "<white>고스트 <gray>· {choice}"
   item-ghost-lore: ["<gray>같이 달릴 반투명 사람", "<gray>끔 → 내 최고 기록 → 코스 기록", "<dark_gray>나에게만 보임"]
   item-leave: "<white>나가기"
-  item-leave-lore: ["<gray>들어오기 전 자리로", "<dark_gray>두 번 누르기"]
+  item-leave-lore: ["<dark_gray>두 번 누르기"]
   ghost-choice:
     none: "끔"
     mine: "내 최고 기록"
