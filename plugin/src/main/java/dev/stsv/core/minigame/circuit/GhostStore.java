@@ -35,18 +35,27 @@ public final class GhostStore {
     };
 
     public GhostStore(Db db) {
-        this.db = db;
+        this(db, "stsv_circuit_ghosts", "circuit_ghosts");
     }
+
+    /** A store in a table of its own (점프맵's runners: stsv_parkour_ghosts), the same columns. */
+    public GhostStore(Db db, String table, String migration) {
+        this.db = db;
+        this.table = table;
+        this.migration = migration;
+    }
+
+    private final String table, migration;
 
     /** Creates the table and reads what every ghost is (blocking: only while the plugin starts). */
     public void init() {
         String blob = db.dialect() == Db.Dialect.MYSQL ? "MEDIUMBLOB" : "BLOB";
-        db.migrate("circuit_ghosts", List.of(List.of(
-                "CREATE TABLE IF NOT EXISTS stsv_circuit_ghosts (track VARCHAR(32) NOT NULL, player CHAR(36) NOT NULL, name VARCHAR(32) NOT NULL, "
+        db.migrate(migration, List.of(List.of(
+                "CREATE TABLE IF NOT EXISTS " + table + " (track VARCHAR(32) NOT NULL, player CHAR(36) NOT NULL, name VARCHAR(32) NOT NULL, "
                         + "lap_ms BIGINT NOT NULL, kart VARCHAR(32) NOT NULL, colour VARCHAR(16) NOT NULL, data " + blob + " NOT NULL, "
                         + "updated BIGINT NOT NULL, PRIMARY KEY (track, player))")));
         String len = db.dialect() == Db.Dialect.MYSQL ? "LENGTH(data)" : "length(data)";
-        List<Meta> all = db.sync(c -> Db.query(c, "SELECT track, player, name, lap_ms, kart, colour, " + len + ", updated FROM stsv_circuit_ghosts",
+        List<Meta> all = db.sync(c -> Db.query(c, "SELECT track, player, name, lap_ms, kart, colour, " + len + ", updated FROM " + table,
                 rs -> new Meta(rs.getString(1), UUID.fromString(rs.getString(2)), rs.getString(3), rs.getLong(4), rs.getString(5), rs.getString(6),
                         rs.getInt(7), rs.getLong(8))));
         synchronized (this) {
@@ -87,7 +96,7 @@ public final class GhostStore {
         }
         if (m == null) return CompletableFuture.completedFuture(null);
         return db.async(c -> {
-            List<byte[]> rows = Db.query(c, "SELECT data FROM stsv_circuit_ghosts WHERE track = ? AND player = ?", rs -> rs.getBytes(1), track, player.toString());
+            List<byte[]> rows = Db.query(c, "SELECT data FROM " + table + " WHERE track = ? AND player = ?", rs -> rs.getBytes(1), track, player.toString());
             if (rows.isEmpty()) return null;
             try {
                 Ghost g = Ghost.decode(rows.getFirst());
@@ -135,9 +144,9 @@ public final class GhostStore {
                 }
             }
         }
-        db.async(c -> Db.update(c, db.upsert("stsv_circuit_ghosts", List.of("track", "player"), List.of("name", "lap_ms", "kart", "colour", "data", "updated")),
+        db.async(c -> Db.update(c, db.upsert(table, List.of("track", "player"), List.of("name", "lap_ms", "kart", "colour", "data", "updated")),
                 row.track(), row.player().toString(), row.name(), row.lapMs(), row.kart(), row.colour(), data, row.updated()));
-        for (Meta m : drop) db.async(c -> Db.update(c, "DELETE FROM stsv_circuit_ghosts WHERE track = ? AND player = ?", m.track(), m.player().toString()));
+        for (Meta m : drop) db.async(c -> Db.update(c, "DELETE FROM " + table + " WHERE track = ? AND player = ?", m.track(), m.player().toString()));
         return true;
     }
 
@@ -152,7 +161,7 @@ public final class GhostStore {
             } else if (e.getValue().remove(player) != null) n++;
         }
         cache.clear();
-        StringBuilder sql = new StringBuilder("DELETE FROM stsv_circuit_ghosts WHERE 1 = 1");
+        StringBuilder sql = new StringBuilder("DELETE FROM " + table + " WHERE 1 = 1");
         List<Object> args = new ArrayList<>();
         if (track != null) {
             sql.append(" AND track = ?");

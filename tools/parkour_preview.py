@@ -398,7 +398,7 @@ def main():
         max_w = 3000
         if sheet.width > max_w:
             sheet = sheet.resize((max_w, int(sheet.height * max_w / sheet.width)), Image.LANCZOS)
-        out = OUT / f"parkour_{d['id']}.png"
+        out = OUT / f"parkour_{f.stem}.png"
         sheet.save(out)
         print("preview", out, sheet.size)
 

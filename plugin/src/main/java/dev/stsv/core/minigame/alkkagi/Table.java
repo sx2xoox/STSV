@@ -128,6 +128,12 @@ final class Table {
     private Bot.Level botLevel;
     private int turnTicks, startIn, endTicks;
     private boolean shotRunning;
+    /** ticks the shot stands still after a hard hit */
+    private int hitStop;
+    /** impulses that count as a real knock and as a heavy one; the speed a disc leaves a streak at; the stop when a king goes over */
+    private static final double HIT_MEDIUM = 3.5, HIT_HEAVY = 10, STREAK_SPEED = 5;
+    private static final int KING_STOP = 6;
+    private static final org.bukkit.block.data.BlockData WOOD = org.bukkit.Material.STRIPPED_BIRCH_WOOD.createBlockData();
     private Piece.Side shooter;
     private final List<Integer> lostThisShot = new ArrayList<>();
     private Match.Result result = Match.Result.NONE;
@@ -564,8 +570,15 @@ final class Table {
         lostThisShot.clear();
         s.turnsTaken++;
         Physics.Body b = match.physics().body(id);
-        world.playSound(new Location(world, layout.worldX(b.x), layout.surface(), layout.worldZ(b.z)), Sound.BLOCK_WOOD_HIT, SoundCategory.PLAYERS,
-                0.6f + (float) power * 0.4f, 1.5f);
+        Location from = new Location(world, layout.worldX(b.x), layout.surface() + 0.1, layout.worldZ(b.z));
+        world.playSound(from, Sound.BLOCK_WOOD_HIT, SoundCategory.PLAYERS, 0.6f + (float) power * 0.4f, 1.5f - (float) power * 0.4f);
+        world.playSound(from, Sound.ENTITY_PLAYER_ATTACK_WEAK, SoundCategory.PLAYERS, 0.3f + (float) power * 0.5f, 1.6f - (float) power * 0.5f);
+        if (power > 0.7) world.playSound(from, Sound.ENTITY_PLAYER_ATTACK_SWEEP, SoundCategory.PLAYERS, 0.5f, 1.5f);
+        // dust kicked back from the finger
+        world.spawnParticle(Particle.CLOUD, from.getX() - Math.cos(angle) * b.r, from.getY(), from.getZ() - Math.sin(angle) * b.r, 2 + (int) (power * 6),
+                0.04, 0.02, 0.04, 0.02);
+        views[id].punch(0.3f + 0.5f * (float) power);
+        hitStop = 0;
         drawBar();
     }
 
@@ -718,28 +731,68 @@ final class Table {
     // The shot running
     // ------------------------------------------------------------------------------------------
 
+    /**
+     * Two discs met: the click, and for a real knock the chips, the squash of both discs and a beat of stillness.
+     * The impulse of a middle disc at full power head-on is about 19.
+     */
+    private void impact(Physics.Hit h) {
+        double j = h.impulse();
+        Location at = new Location(world, layout.worldX(h.x()), layout.surface() + 0.2, layout.worldZ(h.z()));
+        float vol = (float) Math.clamp(j / 8, 0.25, 1.0);
+        world.playSound(at, Sound.BLOCK_BAMBOO_WOOD_HIT, SoundCategory.PLAYERS, vol, 1.3f + (float) Math.min(0.5, j / 20));
+        world.playSound(at, Sound.BLOCK_WOOD_HIT, SoundCategory.PLAYERS, vol * 0.6f, 1.8f);
+        if (j < HIT_MEDIUM) return;
+        float k = (float) Math.clamp((j - HIT_MEDIUM) / (HIT_HEAVY - HIT_MEDIUM), 0, 1);
+        world.playSound(at, Sound.BLOCK_WOOD_BREAK, SoundCategory.PLAYERS, 0.4f + 0.4f * k, 1.7f - 0.5f * k);
+        world.spawnParticle(Particle.BLOCK, at, 4 + (int) (10 * k), 0.08, 0.04, 0.08, 0, WOOD);
+        world.spawnParticle(Particle.CRIT, at, 3 + (int) (9 * k), 0.05, 0.05, 0.05, 0.25 + 0.35 * k);
+        views[h.a()].punch(0.35f + 0.65f * k);
+        views[h.b()].punch(0.35f + 0.65f * k);
+        if (j < HIT_HEAVY) return;
+        world.playSound(at, Sound.ENTITY_PLAYER_ATTACK_STRONG, SoundCategory.PLAYERS, 0.9f, 0.9f);
+        world.playSound(at, Sound.ENTITY_PLAYER_ATTACK_CRIT, SoundCategory.PLAYERS, 0.7f, 1.1f);
+        world.spawnParticle(Particle.ENCHANTED_HIT, at, 10, 0.1, 0.1, 0.1, 0.3);
+        hitStop = Math.max(hitStop, j >= HIT_HEAVY * 1.6 ? 3 : 2);
+    }
+
     private void shotTick() {
         Physics ph = match.physics();
+        // a hard hit freezes the board for a beat
+        if (hitStop > 0) {
+            hitStop--;
+            return;
+        }
         Physics.Step step = ph.tick();
         for (int i = 0; i < match.size(); i++) {
             Physics.Body b = ph.body(i);
             if (b.on) views[i].move(b.x, b.z);
         }
+        // fast discs leave a thin streak on the board
+        for (int i = 0; i < match.size(); i++) {
+            Physics.Body b = ph.body(i);
+            if (b.on && b.speed() > STREAK_SPEED) world.spawnParticle(Particle.DUST, layout.worldX(b.x), layout.surface() + 0.05, layout.worldZ(b.z), 1, 0, 0, 0, 0,
+                    new Particle.DustOptions(Color.fromRGB(0xF2E6C8), 0.6f));
+        }
         // the loudest few clicks
         List<Physics.Hit> hits = new ArrayList<>(step.hits());
         hits.sort((a, b) -> Double.compare(b.impulse(), a.impulse()));
-        for (int k = 0; k < Math.min(3, hits.size()); k++) {
-            Physics.Hit h = hits.get(k);
-            float vol = (float) Math.clamp(h.impulse() / 8, 0.25, 1.0);
-            Location at = new Location(world, layout.worldX(h.x()), layout.surface() + 0.2, layout.worldZ(h.z()));
-            world.playSound(at, Sound.BLOCK_BAMBOO_WOOD_HIT, SoundCategory.PLAYERS, vol, 1.3f + (float) Math.min(0.5, h.impulse() / 20));
-            world.playSound(at, Sound.BLOCK_WOOD_HIT, SoundCategory.PLAYERS, vol * 0.6f, 1.8f);
-        }
+        for (int k = 0; k < Math.min(3, hits.size()); k++) impact(hits.get(k));
         for (Physics.Body b : step.fell()) {
             views[b.id].fall(b.x, b.z, b.vx, b.vz);
             lostThisShot.add(b.id);
-            world.playSound(new Location(world, layout.worldX(b.x), layout.surface(), layout.worldZ(b.z)), Sound.BLOCK_WOOD_FALL, SoundCategory.PLAYERS, 1f, 0.8f);
-            Component line = Lang.mm(match.kind(b.id) == Piece.Kind.KING ? "alkkagi.king-off" : "alkkagi.piece-off",
+            boolean king = match.kind(b.id) == Piece.Kind.KING;
+            Location edge = new Location(world, layout.worldX(b.x), layout.surface() + 0.1, layout.worldZ(b.z));
+            world.playSound(edge, Sound.BLOCK_WOOD_FALL, SoundCategory.PLAYERS, 1f, 0.8f);
+            world.playSound(edge, Sound.ENTITY_PLAYER_ATTACK_KNOCKBACK, SoundCategory.PLAYERS, 0.7f, king ? 0.7f : 1.2f);
+            world.spawnParticle(Particle.BLOCK, edge, king ? 24 : 10, 0.15, 0.05, 0.15, 0, WOOD);
+            if (king) {
+                // the king going over: the board holds its breath
+                hitStop = Math.max(hitStop, KING_STOP);
+                world.playSound(edge, Sound.BLOCK_ANVIL_LAND, SoundCategory.PLAYERS, 0.5f, 0.6f);
+                world.playSound(edge, Sound.ENTITY_LIGHTNING_BOLT_IMPACT, SoundCategory.PLAYERS, 0.45f, 1.4f);
+                world.spawnParticle(Particle.ENCHANTED_HIT, edge, 30, 0.3, 0.2, 0.3, 0.4);
+            }
+            Component line = Lang.mm(king ? "alkkagi.king-off" : "alkkagi.piece-off",
                     "side", sideTag(match.side(b.id)), "piece", match.kind(b.id).label(match.side(b.id)));
             for (Player p : audience()) HudModule.flash(p, line, 1800);
         }
@@ -771,7 +824,11 @@ final class Table {
 
     private void fallTicks() {
         if (views == null) return;
-        for (PieceView v : views) if (v != null && v.falling()) v.fallTick();
+        for (PieceView v : views) {
+            if (v == null) continue;
+            v.fx();
+            if (v.falling()) v.fallTick();
+        }
     }
 
     // ------------------------------------------------------------------------------------------

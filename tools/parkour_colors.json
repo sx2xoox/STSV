@@ -1,4 +1,24 @@
 {
+"allium": [
+158,
+137,
+183
+],
+"amethyst_block": [
+133,
+97,
+191
+],
+"amethyst_cluster": [
+163,
+126,
+207
+],
+"azure_bluet": [
+169,
+204,
+127
+],
 "barrel": [
 134,
 100,
@@ -14,6 +34,26 @@
 194,
 157
 ],
+"black_concrete": [
+8,
+10,
+15
+],
+"blue_concrete": [
+44,
+46,
+143
+],
+"blue_ice": [
+116,
+167,
+253
+],
+"blue_terracotta": [
+74,
+59,
+91
+],
 "blue_wool": [
 53,
 57,
@@ -24,6 +64,16 @@
 97,
 83
 ],
+"brown_carpet": [
+114,
+71,
+40
+],
+"cauldron": [
+73,
+72,
+74
+],
 "cherry_leaves": [
 229,
 172,
@@ -33,6 +83,21 @@
 185,
 141,
 137
+],
+"cherry_planks": [
+226,
+178,
+172
+],
+"cherry_wood": [
+54,
+33,
+44
+],
+"chiseled_sandstone": [
+216,
+202,
+155
 ],
 "chiseled_stone_bricks": [
 119,
@@ -54,10 +119,30 @@
 127,
 127
 ],
+"cobblestone_wall": [
+127,
+127,
+127
+],
 "composter": [
 152,
 98,
 51
+],
+"crying_obsidian": [
+32,
+10,
+60
+],
+"cut_sandstone": [
+217,
+206,
+159
+],
+"cyan_terracotta": [
+86,
+91,
+91
 ],
 "dark_oak_fence": [
 66,
@@ -73,6 +158,16 @@
 66,
 43,
 20
+],
+"dark_oak_trapdoor": [
+75,
+49,
+23
+],
+"dead_bush": [
+107,
+78,
+40
 ],
 "decorated_pot": [
 150,
@@ -104,6 +199,16 @@
 121,
 65
 ],
+"end_rod": [
+207,
+198,
+187
+],
+"flowering_azalea": [
+112,
+121,
+64
+],
 "gold_block": [
 246,
 208,
@@ -119,6 +224,21 @@
 127,
 126
 ],
+"gray_concrete": [
+54,
+57,
+61
+],
+"gray_concrete_powder": [
+76,
+81,
+84
+],
+"green_concrete": [
+73,
+91,
+36
+],
 "green_terracotta": [
 76,
 83,
@@ -129,10 +249,30 @@
 139,
 12
 ],
+"hopper": [
+75,
+74,
+75
+],
+"iron_bars": [
+136,
+139,
+135
+],
+"iron_block": [
+220,
+220,
+220
+],
 "iron_chain": [
 51,
 57,
 74
+],
+"iron_trapdoor": [
+202,
+202,
+202
 ],
 "ladder": [
 124,
@@ -144,10 +284,35 @@
 92,
 84
 ],
+"lever": [
+111,
+93,
+67
+],
+"light_blue_stained_glass": [
+102,
+153,
+216
+],
+"light_blue_wool": [
+58,
+175,
+217
+],
+"light_gray_concrete": [
+125,
+125,
+115
+],
 "lightning_rod": [
 196,
 111,
 83
+],
+"lily_of_the_valley": [
+123,
+174,
+95
 ],
 "lily_pad": [
 40,
@@ -184,20 +349,70 @@
 103,
 79
 ],
+"oak_trapdoor": [
+124,
+99,
+56
+],
+"orange_concrete": [
+224,
+97,
+0
+],
+"orange_glazed_terracotta": [
+154,
+147,
+91
+],
+"orange_terracotta": [
+161,
+83,
+37
+],
+"packed_ice": [
+141,
+180,
+250
+],
 "packed_mud": [
 142,
 106,
 79
+],
+"pink_petals": [
+246,
+180,
+218
 ],
 "polished_andesite": [
 132,
 134,
 133
 ],
+"polished_basalt": [
+99,
+98,
+100
+],
+"polished_deepslate": [
+72,
+72,
+73
+],
+"polished_deepslate_wall": [
+72,
+72,
+73
+],
 "pumpkin": [
 198,
 118,
 24
+],
+"red_stained_glass": [
+153,
+51,
+51
 ],
 "red_terracotta": [
 143,
@@ -209,10 +424,45 @@
 39,
 34
 ],
+"redstone_lamp": [
+95,
+54,
+30
+],
+"sand": [
+219,
+207,
+163
+],
+"sandstone": [
+216,
+203,
+155
+],
+"scaffolding": [
+170,
+131,
+73
+],
+"short_grass": [
+100,
+160,
+70
+],
 "shroomlight": [
 240,
 146,
 70
+],
+"slime_block": [
+111,
+192,
+91
+],
+"smooth_sandstone": [
+223,
+214,
+170
 ],
 "smooth_stone": [
 125,
@@ -239,6 +489,16 @@
 84,
 48
 ],
+"spruce_slab": [
+114,
+84,
+48
+],
+"spruce_trapdoor": [
+103,
+79,
+47
+],
 "stone": [
 125,
 125,
@@ -264,15 +524,40 @@
 44,
 22
 ],
+"stripped_oak_log": [
+160,
+129,
+77
+],
 "stripped_spruce_log": [
 113,
 86,
 50
 ],
+"stripped_spruce_wood": [
+115,
+89,
+52
+],
+"tuff": [
+108,
+109,
+102
+],
 "water": [
 50,
 90,
 200
+],
+"white_carpet": [
+233,
+236,
+236
+],
+"white_concrete": [
+207,
+213,
+214
 ],
 "white_terracotta": [
 209,
@@ -283,6 +568,16 @@
 233,
 236,
 236
+],
+"yellow_concrete": [
+240,
+175,
+21
+],
+"yellow_terracotta": [
+186,
+133,
+35
 ],
 "yellow_wool": [
 248,

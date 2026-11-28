@@ -1,0 +1,9 @@
+# 점프맵 칭호 (README "점프맵"). 게임이 줌: 어려움(하늘 정원) 완주, 코스 신기록 (오늘의 코스 제외)
+parkour_sky:
+  name: "<#ffc0e0>[하늘 정원]"
+  description: "점프맵 어려움 · 하늘 정원 완주"
+  category: achievement
+parkour_record:
+  name: "<#ffd36b>[점프맵 신기록]"
+  description: "점프맵 코스 신기록을 세움"
+  category: ranking

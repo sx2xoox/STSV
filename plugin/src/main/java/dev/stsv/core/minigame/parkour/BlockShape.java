@@ -29,7 +29,7 @@ public record BlockShape(List<double[]> boxes, boolean climb, double friction, b
     private static final Set<String> PASS = Set.of("air", "cave_air", "void_air", "light", "structure_void", "short_grass", "tall_grass", "fern",
             "large_fern", "dead_bush", "dandelion", "poppy", "blue_orchid", "allium", "azure_bluet", "red_tulip", "orange_tulip", "white_tulip",
             "pink_tulip", "oxeye_daisy", "cornflower", "lily_of_the_valley", "torchflower", "wither_rose", "sunflower", "lilac", "rose_bush",
-            "peony", "torch", "wall_torch", "soul_torch", "soul_wall_torch", "lantern_hanging_none", "redstone_wire", "tripwire", "vine",
+            "peony", "torch", "wall_torch", "soul_torch", "soul_wall_torch", "redstone_wire", "tripwire", "vine",
             "glow_lichen", "sugar_cane", "kelp", "kelp_plant", "seagrass", "tall_seagrass", "cobweb", "pink_petals", "wildflowers", "leaf_litter",
             "fire", "soul_fire", "lever", "sweet_berry_bush", "hanging_roots", "spore_blossom", "weeping_vines", "weeping_vines_plant",
             "twisting_vines", "twisting_vines_plant", "cave_vines", "cave_vines_plant", "rail", "powered_rail", "detector_rail", "activator_rail",
@@ -101,7 +101,7 @@ public record BlockShape(List<double[]> boxes, boolean climb, double friction, b
                 px(0, 0, 14, 2, 14, 16), px(14, 0, 14, 16, 14, 16)), true, 0.6, false, false);
         if (PASS.contains(n) || n.endsWith("_sapling") || n.endsWith("_sign") || n.endsWith("_banner") || n.endsWith("_button")
                 || n.endsWith("_pressure_plate") || n.endsWith("_coral_fan") || n.endsWith("_coral_wall_fan") || n.endsWith("_coral")
-                || n.endsWith("_tulip") || n.equals("lightning_rod_none")) return AIR;
+                || n.endsWith("_tulip")) return AIR;
         if (n.equals("slime_block")) return new BlockShape(FULL.boxes, false, 0.8, true, false);
         if (n.equals("ice") || n.equals("packed_ice") || n.equals("frosted_ice")) return new BlockShape(FULL.boxes, false, 0.98, false, false);
         if (n.equals("blue_ice")) return new BlockShape(FULL.boxes, false, 0.989, false, false);

@@ -121,6 +121,11 @@ commands:
     aliases: [circuit, 카트, 레이스]
     usage: /서킷 [참가 [트랙]|나가기|기록 [트랙]|트랙]
     permission: stsv.minigame
+  점프맵:
+    description: "점프맵: 시작 · 같이 출발 · 나가기 · 기록 · 관전 · 코스"
+    aliases: [parkour, 파쿠르]
+    usage: /점프맵 [시작 <코스>|같이 [코스]|나가기|기록 [코스]|관전 <플레이어>|코스]
+    permission: stsv.minigame
   알까기:
     description: "장기알까기: 참가 · 준비 · 봇 · 나가기 · 관전 · 기록"
     aliases: [alkkagi, 장기알까기]
@@ -224,7 +229,7 @@ permissions:
     description: /자랑 (손에 든 아이템 자랑)
     default: true
   stsv.minigame:
-    description: 미니게임 (/미니게임, /서킷, /알까기)
+    description: 미니게임 (/미니게임, /서킷, /알까기, /점프맵)
     default: true
   stsv.donation:
     description: /후원 (후원 상점)

@@ -38,6 +38,7 @@ final class PieceView {
     private double fx, fy, fz, fvx, fvz, fvy;
     private float tilt;
     private boolean landed;
+    private int punchTicks;
 
     /**
      * @param model the piece's model, or null (a flat coloured tile instead)
@@ -126,6 +127,29 @@ final class PieceView {
         fvx = vx * k / 20;
         fvz = vz * k / 20;
         fvy = 0.02;
+    }
+
+    /** A knock (0..1): it flattens and hops for a beat, then springs back. */
+    void punch(float strength) {
+        if (falling || display == null || !display.isValid()) return;
+        boolean standIn = display.getItemStack().getType() != Material.PAPER;
+        Transformation rest = shape(standIn, 0);
+        float wide = 1 + 0.22f * strength, flat = 1 - 0.35f * strength;
+        Vector3f s = new Vector3f(rest.getScale()).mul(wide, flat, wide);
+        Vector3f lift = new Vector3f(rest.getTranslation()).add(0, 0.06f * strength, 0);
+        display.setInterpolationDelay(0);
+        display.setInterpolationDuration(1);
+        display.setTransformation(new Transformation(lift, rest.getLeftRotation(), s, rest.getRightRotation()));
+        punchTicks = 2;
+    }
+
+    /** A tick of its effects (the spring back from a knock). */
+    void fx() {
+        if (punchTicks <= 0 || --punchTicks > 0) return;
+        if (falling || display == null || !display.isValid()) return;
+        display.setInterpolationDelay(0);
+        display.setInterpolationDuration(3);
+        display.setTransformation(shape(display.getItemStack().getType() != Material.PAPER, 0));
     }
 
     boolean falling() {

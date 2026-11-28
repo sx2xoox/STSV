@@ -2,7 +2,6 @@ package dev.stsv.core.minigame.parkour;
 
 import org.junit.jupiter.api.Test;
 
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -74,10 +73,16 @@ class JumpSimTest {
     }
 
     @Test
-    void reportNumbers() {
-        for (int g = 1; g <= 5; g++) System.out.println("gap " + g + ": " + gap(g, 0, "stone", null) + " | up1 " + gap(g, 1, "stone", null)
-                + " | ice " + gap(g, 0, "packed_ice", null));
-        List<String> none = List.of();
-        assertTrue(none.isEmpty());
+    void iceCarriesTheRunUpFarther() {
+        // from a long ice runway a 4 block gap is in reach; from stone it is not (without tricks)
+        Draft d = new Draft();
+        Course.Stand a = d.pad("a", -6, 64, 0, 5, 2, "blue_ice");
+        Course.Stand b = d.pad("b", 10, 64, 0, 11, 2, "stone");
+        d.start(a, -6, 1, -90);
+        d.go(b);
+        d.finish(11, 1, -90);
+        JumpCheck.Result onIce = JumpCheck.check(d.course("t", "t", "", 1, 0, 0, 50, 6000)).getFirst();
+        assertTrue(onIce.ok(), onIce.toString());
+        assertFalse(gap(4, 0, "stone", null).leniency() > onIce.leniency(), "ice is the easier take-off");
     }
 }

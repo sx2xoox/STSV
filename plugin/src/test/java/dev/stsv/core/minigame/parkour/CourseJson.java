@@ -25,7 +25,7 @@ final class CourseJson {
     }
 
     private static String q(String s) {
-        return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+        return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\"";
     }
 
     static void write(Course c, List<JumpCheck.Result> results, String file) throws IOException {

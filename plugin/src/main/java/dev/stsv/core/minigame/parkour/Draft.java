@@ -91,6 +91,13 @@ public final class Draft {
         return next;
     }
 
+    /** The last move lands on a bigger stand than it was drawn with (a pad grown into an island round it). */
+    public void retarget(Course.Stand bigger) {
+        Course.Step last = route.removeLast();
+        route.add(new Course.Step(last.from(), bigger, last.via(), last.gadget()));
+        at = bigger;
+    }
+
     /** Where the runner stands now. */
     public Course.Stand here() {
         return at;

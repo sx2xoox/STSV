@@ -9,14 +9,15 @@ import java.util.Random;
  *
  * <pre>
  *   start   the site office (stacked containers) in the south-west, the crane's jib against the sky
- *   1       brick pallets up to the scaffolding; along its boards (planks missing), up its ladder, back  CP1, CP2
- *   2       into the second floor: round a formwork wall (a neo), along its edges over the holes           CP3
- *   3       the hoist up the building's north face to the fourth floor                                     CP4
- *   4       the shutter: out along a girder to the lever, back along another before the core's door shuts CP5
- *   5       up through the core; the fifth floor's girders round the building; formwork boxes up          CP6
- *   6       the crane's pallet ferries you across to the next roof                                         CP7
- *   7       its springboard throws you onto the crane's mast; up the mast's ladder                          CP8, CP9
- *   finish  along the jib, over the trolley, to its tip 55 blocks over the site                            CP10
+ *   1       the yard: a pipe stack, the stacked containers, formwork panels, the girder rack               CP1
+ *   2       the scaffolding: its boards (planks missing), up its ladder, back along the upper boards        CP2, CP3
+ *   3       into the second floor: round a formwork wall (a neo), along its edges over the holes            CP4, CP5
+ *   4       the hoist up the building's north face to the fourth floor                                       CP6
+ *   5       the shutter: out along a girder to the lever, back along another before the core's door shuts  CP7
+ *   6       up through the core; the fifth floor's girders round the building; formwork boxes up            CP8
+ *   7       the crane's pallet ferries you across to the next roof                                           CP9
+ *   8       its springboard throws you onto the crane's mast; up the mast's ladder                           CP10, CP11
+ *   finish  along the jib, over the trolley, to its tip 55 blocks over the site                             CP12
  * </pre>
  * Pure.
  */
@@ -41,15 +42,30 @@ final class CourseScaffold {
         container(b, -15, 24, -10, 29, 65, "blue");
         container(b, -15, 25, -11, 28, 68, "orange");
         Course.Stand office = d.pad("현장 사무소", -15, 71, 25, -11, 28, "white_concrete");
-        Kit.railing(b, -15, 25, -11, 28, 72, "iron_bars", concat(row(-14, -12, 25), col(-11, 26, 27)));
+        Kit.railing(b, -15, 25, -11, 28, 72, "iron_bars", concat(row(-14, -12, 25), col(-15, 26, 27)));
         b.set(-15, 73, 28, "lantern[hanging=false]");
         d.label(-13, 74.6, 25.1, 180, "<#ffb347><b>공사장 비계</b>", 1.6f);
-        d.start(office, -13, 27, -135);
+        d.start(office, -13, 27, 90);
 
-        // ---- 1: pallets, the scaffolding's two levels -------------------------------------------------------
-        d.go(pallet(d, b, -9, 22, 71));
-        d.go(pallet(d, b, -6, 20, 72));
-        d.go(pallet(d, b, -3, 18, 72));
+        // ---- 1: the yard: a pipe stack, the stacked containers, formwork panels, the girder rack ------------
+        b.fill(-19, 65, 26, -17, 71, 27, "polished_basalt[axis=x]");
+        d.go(d.pad("파이프 더미", -19, 72, 26, -17, 27, "polished_basalt[axis=x]"));
+        container(b, -26, 24, -22, 29, 65, "green");
+        container(b, -26, 24, -22, 29, 68, "white");
+        Course.Stand stack = d.pad("컨테이너 위", -26, 71, 24, -22, 29, "light_gray_concrete");
+        d.go(stack);
+        d.checkpoint(-24, 26, 180);
+        int[][] panels = {{-24, 21, 72}, {-21, 18, 73}, {-24, 15, 72}};
+        for (int[] q : panels) {
+            b.fill(q[0], 65, q[1], q[0] + 1, q[2] - 1, q[1], "spruce_planks");
+            d.go(d.pad("거푸집 " + q[1], q[0], q[2], q[1], q[0] + 1, q[1], "stripped_spruce_wood[axis=y]"));
+        }
+        int[][] rack = {{-21, -17}, {-14, -11}, {-8, -3}};
+        for (int x = -21; x <= -3; x += 6) Kit.post(b, x, 12, 65, 70, "polished_deepslate_wall[up=true]");
+        for (int[] q : rack) d.go(beam(d, b, 71, q[0], 12, q[1], 12, "철골 받침 " + q[0]));
+        // pallets of bricks about the yard (to look at)
+        pallet(d, b, -9, 22, 70);
+        pallet(d, b, -6, 20, 68);
         List<Course.Stand> l1 = boards(d, b, 71, -1, 15, new int[][]{{4, 5}, {10, 11}}, "비계 1층");
         for (Course.Stand s : l1) {
             d.go(s);
@@ -228,9 +244,9 @@ final class CourseScaffold {
         b.fill(-30, 65, 4, -30, 67, 4, "blue_concrete");
         b.set(-30, 68, 4, "white_concrete");
         // another tower going up behind: a bare core with rebar
-        for (int y = 65; y <= 102; y++) for (int x = 30; x <= 35; x++) for (int z = 6; z <= 11; z++)
-            if (x == 30 || x == 35 || z == 6 || z == 11) b.set(x, y, z, y % 6 == 4 ? "gray_concrete" : CONC);
-        for (int x = 30; x <= 35; x += 5) for (int z = 6; z <= 11; z += 5) Kit.post(b, x, z, 103, 105, BARS);
+        for (int y = 65; y <= 102; y++) for (int x = 32; x <= 37; x++) for (int z = -34; z <= -29; z++)
+            if (x == 32 || x == 37 || z == -34 || z == -29) b.set(x, y, z, y % 6 == 4 ? "gray_concrete" : CONC);
+        for (int x = 32; x <= 37; x += 5) for (int z = -34; z <= -29; z += 5) Kit.post(b, x, z, 103, 105, BARS);
     }
 
     private static void hoard(Blocks b, int x, int z) {

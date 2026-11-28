@@ -93,6 +93,8 @@ public final class MinigameModule implements StsvModule, Listener, TabExecutor {
     private Circuit circuit;
     /** 장기알까기 (/알까기): runs its own tick and listeners, see Alkkagi */
     private dev.stsv.core.minigame.alkkagi.Alkkagi alkkagi;
+    /** 점프맵 (/점프맵): runs its own tick and listeners, see Parkour */
+    private dev.stsv.core.minigame.parkour.Parkour parkour;
     private String worldName;
     private BukkitTask task;
     private boolean enabled;
@@ -107,7 +109,7 @@ public final class MinigameModule implements StsvModule, Listener, TabExecutor {
         this.plugin = plugin;
         enabled = plugin.getConfig().getBoolean("minigames.enabled");
         worldName = plugin.getConfig().getString("minigames.world");
-        for (String name : new String[]{"미니게임", "서킷"}) {
+        for (String name : new String[]{"미니게임", "서킷", "점프맵"}) {
             PluginCommand c = plugin.getCommand(name);
             if (c != null) {
                 c.setExecutor(this);
@@ -122,12 +124,15 @@ public final class MinigameModule implements StsvModule, Listener, TabExecutor {
         circuit.enable();
         alkkagi = new dev.stsv.core.minigame.alkkagi.Alkkagi(plugin, this);
         alkkagi.enable();
+        parkour = new dev.stsv.core.minigame.parkour.Parkour(plugin, this);
+        parkour.enable();
         Bukkit.getPluginManager().registerEvents(this, plugin);
         task = Bukkit.getScheduler().runTaskTimer(plugin, () -> circuit.tick(), 1L, 1L);
         // the world once every plugin has loaded its own (the first tick), then the tracks never built here
         Bukkit.getScheduler().runTask(plugin, () -> {
             World w = createWorld();
             if (w != null) circuit.buildChanged(w);
+            if (w != null && parkour != null) parkour.buildChanged(w);
             for (Player p : Bukkit.getOnlinePlayers()) if (ReturnPoint.has(p)) circuit.putBack(p);
         });
         plugin.admin().add(ADMIN_OWNER, "서킷", "목록 | 재건설 [트랙|전체] | 시작 [트랙] | 중지 [트랙|전체] | 기록초기화 <트랙|전체> [플레이어] 확인 | 이동 <트랙>",
@@ -144,6 +149,11 @@ public final class MinigameModule implements StsvModule, Listener, TabExecutor {
             if (w != null) circuit.buildChanged(w);
         }
         if (alkkagi != null) alkkagi.load();
+        if (parkour != null) {
+            parkour.load();
+            World w = world();
+            if (w != null) parkour.buildChanged(w);
+        }
     }
 
     @Override
@@ -151,6 +161,7 @@ public final class MinigameModule implements StsvModule, Listener, TabExecutor {
         if (task != null) task.cancel();
         if (circuit != null) circuit.disable();
         if (alkkagi != null) alkkagi.disable();
+        if (parkour != null) parkour.disable();
         if (plugin.hub() != null) plugin.hub().unprovide("minigames");
         plugin.admin().removeAll(ADMIN_OWNER);
         HandlerList.unregisterAll(this);
@@ -210,6 +221,10 @@ public final class MinigameModule implements StsvModule, Listener, TabExecutor {
         return circuit;
     }
 
+    public dev.stsv.core.minigame.parkour.Parkour parkour() {
+        return parkour;
+    }
+
     public dev.stsv.core.minigame.alkkagi.Alkkagi alkkagi() {
         return alkkagi;
     }
@@ -232,6 +247,11 @@ public final class MinigameModule implements StsvModule, Listener, TabExecutor {
             openHub(p, HUB_PAGE);
             return true;
         }
+        if (command.getName().equals("점프맵")) {
+            if (parkour == null) p.sendMessage(Lang.msg("minigame.disabled"));
+            else parkour.command(p, args);
+            return true;
+        }
         String sub = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
         switch (sub) {
             case "" -> {
@@ -252,6 +272,7 @@ public final class MinigameModule implements StsvModule, Listener, TabExecutor {
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (command.getName().equals("점프맵")) return parkour == null ? List.of() : parkour.complete(args);
         if (command.getName().equals("미니게임") || circuit == null) return List.of();
         if (args.length == 1) return List.of("참가", "관전", "나가기", "기록", "트랙");
         if (args.length == 2 && (args[0].equals("참가") || args[0].equals("기록"))) return circuit.trackIds();
@@ -337,6 +358,7 @@ public final class MinigameModule implements StsvModule, Listener, TabExecutor {
     public void onTeleport(PlayerTeleportEvent e) {
         Player p = e.getPlayer();
         if (circuit.ownTeleport(p)) return;
+        if (parkour != null && parkour.ownTeleport(p)) return;
         if (circuit.racing(p) && e.getCause() != PlayerTeleportEvent.TeleportCause.DISMOUNT && leaves(e)) {
             e.setCancelled(true);
             warn(p, "circuit.no-teleport");

@@ -5,18 +5,18 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * 쉬움 · 한옥 지붕: a hanok village at noon, run over its roofs to the top of the five-roofed pagoda in its middle.
+ * 쉬움 · 한옥 지붕: a hanok village at noon, run over its roofs to the top of the four-roofed pagoda in its middle.
  *
  * <pre>
- *   start   the 문루 (gate tower) in the south-west corner, the pagoda straight ahead over the roofs
+ *   start   the 문루 (gate tower) in the south-west corner, the pagoda over the roofs ahead
  *   1       along the village wall's tiled top (gaps where the little gates are) to the 장독대 terrace     CP1
- *   2       up the haystack onto the 안채 roof, over to the 사랑채 and along its ridge to the 누마루 deck  CP2
+ *   2       up the haystack onto the 안채 roof, over to the 사랑채 and along it to the 누마루 deck           CP2
  *   3       the lotus pond: stepping stones, the 정자's roof in the middle, lily pads to the far bank       CP3
- *   4       the ridge highway: three gabled roofs in a row, each ridge a step higher                      CP4 (watch deck)
- *   5       the market: down the stalls' awnings, zig-zag, to the inn's roof                               CP5
- *   6       more awnings to the square                                                                     CP6
- *   7       the stone lanterns across the courtyard to the pagoda's first eaves, up its corner ladders     CP7, CP8
- *   finish  the pagoda's top, round its spire, the whole village below
+ *   4       a woodpile up to the ridge highway: three gabled roofs in a row, each ridge a step higher      CP4 (watch deck)
+ *   5       the market: down the stalls' awnings, zig-zag, to the inn's roof deck, on to the square       CP5, CP6
+ *   6       the thatched cottages (초가집) westwards to the washing place                                  CP7
+ *   7       the 솟대 poles to the pagoda's first eaves, round them and up the corner pillars' ladders      CP8, CP9
+ *   finish  the pagoda's top deck round its spire, the whole village below
  * </pre>
  * Wide landings, gaps of one or two, nothing higher than one block up. Pure.
  */

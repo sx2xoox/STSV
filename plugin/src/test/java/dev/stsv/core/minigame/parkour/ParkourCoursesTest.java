@@ -18,8 +18,38 @@ class ParkourCoursesTest {
     static void checkAll(Course c) throws Exception {
         List<JumpCheck.Result> rs = JumpCheck.check(c);
         report(c, rs);
-        CourseJson.write(c, rs, c.id());
+        CourseJson.write(c, rs, c.daily() ? "daily" : c.id());
         for (JumpCheck.Result r : rs) assertTrue(r.ok(), c.id() + " " + r);
+    }
+
+    /** Blocks without an item of their own (the item list does not have them). */
+    static final java.util.Set<String> BLOCK_ONLY = java.util.Set.of("water", "lava", "air", "wall_torch", "redstone_wire", "fire", "bubble_column");
+
+    @Test
+    void everyBlockOfEveryCourseExists() throws Exception {
+        java.util.Set<String> items = new java.util.HashSet<>();
+        try (var in = getClass().getResourceAsStream("/vanilla-items-26.3.txt")) {
+            items.addAll(List.of(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).split("\n")));
+        }
+        List<Course> all = new java.util.ArrayList<>(List.of(CourseHanok.build(), CourseScaffold.build(), CourseSky.build()));
+        for (int k = 0; k < 10; k++) all.add(DailyCourse.build(java.time.LocalDate.of(2026, 11, 28).plusDays(k)));
+        java.util.Set<String> unknown = new java.util.TreeSet<>();
+        for (Course c : all) {
+            c.blocks().forEach((x, y, z, d) -> {
+                String n = BlockShape.name(d);
+                if (!items.contains(n) && !BLOCK_ONLY.contains(n)) unknown.add(c.id() + ": " + n);
+            });
+            for (Gadget g : c.gadgets()) {
+                String b = switch (g) {
+                    case Gadget.Vanish v -> v.block();
+                    case Gadget.Mover m -> m.block();
+                    case Gadget.Gate t -> t.block();
+                    default -> null;
+                };
+                if (b != null && !items.contains(BlockShape.name(b))) unknown.add(c.id() + ": " + b);
+            }
+        }
+        assertTrue(unknown.isEmpty(), unknown.toString());
     }
 
     @Test
@@ -30,5 +60,15 @@ class ParkourCoursesTest {
     @Test
     void scaffold() throws Exception {
         checkAll(CourseScaffold.build());
+    }
+
+    @Test
+    void sky() throws Exception {
+        checkAll(CourseSky.build());
+    }
+
+    @Test
+    void daily() throws Exception {
+        checkAll(DailyCourse.build(java.time.LocalDate.of(2026, 11, 28)));
     }
 }
