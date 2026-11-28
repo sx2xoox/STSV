@@ -77,6 +77,7 @@ final class CourseScaffold {
             else if (c.z() < 10) wn.add(c);
         }
         d.go(d.stand("2층 서쪽 남", ws));
+        d.checkpoint(2, 13, 180);
         d.go(d.stand("2층 서쪽 북", wn), new double[]{0.35, 10.5});
         List<Cell> n1 = new ArrayList<>(), n2 = new ArrayList<>();
         for (Cell c : north.cells()) {
@@ -152,7 +153,7 @@ final class CourseScaffold {
         d.go(d.stand("5층 보 서 1", na));
         d.go(d.stand("5층 보 서 2", nb));
         // formwork boxes on the north girder, each a block higher, up to the sixth floor's slab
-        for (int k = 0; k < 4; k++) d.go(box(d, b, 2 + 2 * k, 96 + k, 0, "거푸집 " + (k + 1)));
+        for (int k = 0; k < 4; k++) d.go(box(d, b, 2 + 2 * k, 95 + k, 0, "거푸집 " + (k + 1)));
         Course.Stand f6 = d.pad("6층", 10, 99, -1, 14, 3, "smooth_stone");
         d.go(f6);
         d.checkpoint(12, 1, 180);
