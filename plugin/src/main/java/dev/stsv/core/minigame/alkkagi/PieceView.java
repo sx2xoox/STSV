@@ -4,7 +4,6 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
-import org.bukkit.entity.Display;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
@@ -168,25 +167,9 @@ final class PieceView {
         return (float) Math.toDegrees(Math.atan2(-fvx, fvz));
     }
 
-    double worldX() {
-        return falling ? fx : layout.worldX(lastX);
-    }
-
-    double worldZ() {
-        return falling ? fz : layout.worldZ(lastZ);
-    }
-
     void remove() {
         if (display != null) display.remove();
         display = null;
     }
 
-    /** The display (the power ring and the watchers' clicks need it). */
-    ItemDisplay display() {
-        return display;
-    }
-
-    static Display.Brightness bright() {
-        return new Display.Brightness(15, 15);
-    }
 }
