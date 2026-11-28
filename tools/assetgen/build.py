@@ -66,6 +66,7 @@ def main():
     from models import vehicle_lights
     from models import vehicle_tools          # 작업기 (vehicle_tools.yml); preview sheet: vehicle_tools_preview.py
     from models import toys                   # 장난감 시리즈 (held tools' looks, the party firework); preview sheet: toys_preview.py
+    from models import minigame_extra         # 장기알까기 · 점프맵 (minigames_extra.yml); only these + sheet: minigame_extra_assets.py
     import importlib
     # 도구 스킨 세트 (models/skinset_<id>.py, the toy series' frame): 후원 5 + 골드 5; preview: toys_preview.py --module skinset_<id>
     skinsets = [importlib.import_module(f"models.skinset_{n}") for n in SKINSETS]
@@ -90,7 +91,7 @@ def main():
     import vehicle_icons_fun
     ALL = {**ITEMS, **cosmetic_models, **furniture.ALL, **furniture_retro.ALL, **furniture_farm.ALL, **furniture_easel.ALL, **vehicles.ALL, **vehicles_road.ALL, **vehicles_farm.ALL, **vehicles_misc.ALL,
            **vehicles_boats.ALL, **vehicles_fun.ALL,
-           **vehicle_lights.ALL, **vehicle_tools.ALL, **vehicle_paints.ALL, **toys.ALL, **karts.ALL, **kart_ghosts.ALL,
+           **vehicle_lights.ALL, **vehicle_tools.ALL, **vehicle_paints.ALL, **toys.ALL, **karts.ALL, **kart_ghosts.ALL, **minigame_extra.ALL,
            **{k: v for m in skinsets for k, v in m.ALL.items()}, **{k: v for m in donation_cars for k, v in m.ALL.items()}}
     import special
 
@@ -99,7 +100,7 @@ def main():
             or name in vehicles_road.ALL or name in vehicles_farm.ALL or name in vehicles_misc.ALL or name in vehicles_boats.ALL \
             or name in vehicles_fun.ALL \
             or name in vehicle_lights.ALL or name in vehicle_tools.ALL or name in vehicle_paints.ALL or name in toys.ALL \
-            or name in karts.ALL or name in kart_ghosts.ALL or any(name in m.ALL for m in skinsets) or any(name in m.ALL for m in donation_cars) else FIXTURE
+            or name in karts.ALL or name in kart_ghosts.ALL or name in minigame_extra.ALL or any(name in m.ALL for m in skinsets) or any(name in m.ALL for m in donation_cars) else FIXTURE
 
     for d in (CONTENT / "models", CONTENT / "textures", FIXTURE / "models", FIXTURE / "textures", BUILD, PREVIEWS):
         d.mkdir(parents=True, exist_ok=True)

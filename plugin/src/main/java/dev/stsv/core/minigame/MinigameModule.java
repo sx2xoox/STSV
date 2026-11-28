@@ -91,6 +91,8 @@ public final class MinigameModule implements StsvModule, Listener, TabExecutor {
 
     private STSVPlugin plugin;
     private Circuit circuit;
+    /** 장기알까기 (/알까기): runs its own tick and listeners, see Alkkagi */
+    private dev.stsv.core.minigame.alkkagi.Alkkagi alkkagi;
     private String worldName;
     private BukkitTask task;
     private boolean enabled;
@@ -118,6 +120,8 @@ public final class MinigameModule implements StsvModule, Listener, TabExecutor {
         }
         circuit = new Circuit(plugin, this);
         circuit.enable();
+        alkkagi = new dev.stsv.core.minigame.alkkagi.Alkkagi(plugin, this);
+        alkkagi.enable();
         Bukkit.getPluginManager().registerEvents(this, plugin);
         task = Bukkit.getScheduler().runTaskTimer(plugin, () -> circuit.tick(), 1L, 1L);
         // the world once every plugin has loaded its own (the first tick), then the tracks never built here
@@ -139,12 +143,14 @@ public final class MinigameModule implements StsvModule, Listener, TabExecutor {
             World w = world();
             if (w != null) circuit.buildChanged(w);
         }
+        if (alkkagi != null) alkkagi.load();
     }
 
     @Override
     public void disable() {
         if (task != null) task.cancel();
         if (circuit != null) circuit.disable();
+        if (alkkagi != null) alkkagi.disable();
         if (plugin.hub() != null) plugin.hub().unprovide("minigames");
         plugin.admin().removeAll(ADMIN_OWNER);
         HandlerList.unregisterAll(this);
@@ -202,6 +208,10 @@ public final class MinigameModule implements StsvModule, Listener, TabExecutor {
 
     public Circuit circuit() {
         return circuit;
+    }
+
+    public dev.stsv.core.minigame.alkkagi.Alkkagi alkkagi() {
+        return alkkagi;
     }
 
     // ------------------------------------------------------------------------------------------

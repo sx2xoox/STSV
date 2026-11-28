@@ -1,0 +1,292 @@
+{
+"barrel": [
+134,
+100,
+58
+],
+"bell": [
+253,
+235,
+110
+],
+"birch_trapdoor": [
+207,
+194,
+157
+],
+"blue_wool": [
+53,
+57,
+157
+],
+"bricks": [
+150,
+97,
+83
+],
+"cherry_leaves": [
+229,
+172,
+194
+],
+"cherry_log": [
+185,
+141,
+137
+],
+"chiseled_stone_bricks": [
+119,
+118,
+119
+],
+"clay": [
+160,
+166,
+179
+],
+"coarse_dirt": [
+119,
+85,
+59
+],
+"cobblestone": [
+127,
+127,
+127
+],
+"composter": [
+152,
+98,
+51
+],
+"dark_oak_fence": [
+66,
+43,
+20
+],
+"dark_oak_planks": [
+66,
+43,
+20
+],
+"dark_oak_slab": [
+66,
+43,
+20
+],
+"decorated_pot": [
+150,
+88,
+62
+],
+"deepslate_tile_slab": [
+54,
+54,
+55
+],
+"deepslate_tile_stairs": [
+54,
+54,
+55
+],
+"deepslate_tiles": [
+54,
+54,
+55
+],
+"dirt": [
+134,
+96,
+67
+],
+"dirt_path": [
+148,
+121,
+65
+],
+"gold_block": [
+246,
+208,
+61
+],
+"grass_block": [
+110,
+170,
+80
+],
+"gravel": [
+131,
+127,
+126
+],
+"green_terracotta": [
+76,
+83,
+42
+],
+"hay_block": [
+165,
+139,
+12
+],
+"iron_chain": [
+51,
+57,
+74
+],
+"ladder": [
+124,
+96,
+54
+],
+"lantern": [
+106,
+92,
+84
+],
+"lightning_rod": [
+196,
+111,
+83
+],
+"lily_pad": [
+40,
+120,
+40
+],
+"melon": [
+111,
+144,
+30
+],
+"moss_block": [
+89,
+109,
+45
+],
+"mossy_cobblestone": [
+110,
+118,
+94
+],
+"mossy_stone_bricks": [
+115,
+121,
+105
+],
+"mud": [
+60,
+57,
+60
+],
+"mud_bricks": [
+137,
+103,
+79
+],
+"packed_mud": [
+142,
+106,
+79
+],
+"polished_andesite": [
+132,
+134,
+133
+],
+"pumpkin": [
+198,
+118,
+24
+],
+"red_terracotta": [
+143,
+61,
+46
+],
+"red_wool": [
+160,
+39,
+34
+],
+"shroomlight": [
+240,
+146,
+70
+],
+"smooth_stone": [
+125,
+125,
+125
+],
+"spruce_fence": [
+114,
+84,
+48
+],
+"spruce_leaves": [
+85,
+120,
+85
+],
+"spruce_log": [
+108,
+80,
+46
+],
+"spruce_planks": [
+114,
+84,
+48
+],
+"stone": [
+125,
+125,
+125
+],
+"stone_brick_slab": [
+122,
+121,
+122
+],
+"stone_brick_wall": [
+122,
+121,
+122
+],
+"stone_bricks": [
+122,
+121,
+122
+],
+"stripped_dark_oak_log": [
+65,
+44,
+22
+],
+"stripped_spruce_log": [
+113,
+86,
+50
+],
+"water": [
+50,
+90,
+200
+],
+"white_terracotta": [
+209,
+178,
+161
+],
+"white_wool": [
+233,
+236,
+236
+],
+"yellow_wool": [
+248,
+197,
+39
+]
+}

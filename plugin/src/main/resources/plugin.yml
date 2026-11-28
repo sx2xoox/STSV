@@ -121,6 +121,11 @@ commands:
     aliases: [circuit, 카트, 레이스]
     usage: /서킷 [참가 [트랙]|나가기|기록 [트랙]|트랙]
     permission: stsv.minigame
+  알까기:
+    description: "장기알까기: 참가 · 준비 · 봇 · 나가기 · 관전 · 기록"
+    aliases: [alkkagi, 장기알까기]
+    usage: /알까기 [참가|준비|봇 [쉬움|보통|어려움]|나가기|관전 [플레이어]|기록 [플레이어]|규칙]
+    permission: stsv.minigame
   야간투시:
     description: 야간 투시 켜기·끄기 (켜 두면 접속을 끊거나 죽어도 유지)
     aliases: [nightvision, nv]
@@ -219,7 +224,7 @@ permissions:
     description: /자랑 (손에 든 아이템 자랑)
     default: true
   stsv.minigame:
-    description: 미니게임 (/미니게임, /서킷)
+    description: 미니게임 (/미니게임, /서킷, /알까기)
     default: true
   stsv.donation:
     description: /후원 (후원 상점)

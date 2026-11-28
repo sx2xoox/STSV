@@ -1,7 +1,8 @@
-# 통합 메뉴 · 미니게임 (/미니게임): 게임 고르기, 서킷 (카트 레이스). README "미니게임 · 서킷"
+# 통합 메뉴 · 미니게임 (/미니게임): 게임 고르기, 서킷 (카트 레이스), 장기알까기. README "미니게임 · 서킷", "미니게임 · 장기알까기"
 # 모양은 hub.yml 과 같음 (theme: hanok). 아래 줄(dock)은 hub.yml 의 다른 화면과 같음.
 # 자리표시자 (코어 미니게임 모듈): {circuit_status} 지금 대기 · 레이스 인원, {track_<id>_state} 그 트랙 상태,
 #   {track_<id>_best} 트랙 최고 기록, {track_<id>_mine} 내 최고 기록 (id: village, canyon, glacier, forest, city)
+#   장기알까기: {alkkagi_status} 대기 인원 · 진행 판 수, {alkkagi_mine} 내 전적
 hub_minigame:
   title: ""
   plaque: "미니게임"
@@ -29,15 +30,15 @@ hub_minigame:
       name: "<white>서킷 <gray>· 카트 레이스"
       lore: ["<gray>트랙 5개 · 카트 5종", "<gray>{circuit_status}", "", "<yellow>클릭: 열기"]
     b:
-      action: "hub:go:economy:hub_minigame"
+      action: "hub:run:알까기 참가|run:알까기 기록"
       icon: stsv:gui/blank
-      material: GRAY_DYE
+      material: OAK_PRESSURE_PLATE
       scene: soon
-      label: "준비 중"
-      sub: "다음 게임"
-      accent: "#8f86a6"
-      name: "<gray>준비 중"
-      lore: ["<dark_gray>다음 미니게임이 들어올 자리"]
+      label: "장기알까기"
+      sub: "1:1 · 봇"
+      accent: "#e8c37a"
+      name: "<white>장기알까기 <gray>· 1:1 · 봇"
+      lore: ["<gray>장기알을 튕겨 상대 궁을 떨어뜨리기", "<gray>{alkkagi_status}", "<gray>{alkkagi_mine}", "", "<yellow>클릭: 참가 <dark_gray>(혼자면 봇과)", "<yellow>우클릭: 순위"]
     c:
       action: "hub:go:economy:hub_minigame"
       icon: stsv:gui/blank

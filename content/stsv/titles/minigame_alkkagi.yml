@@ -1,0 +1,5 @@
+# 장기알까기 칭호 (/알까기). 사람과 둔 판 · 봇 어려움에서 10연승하면 줌 (코어 Alkkagi.STREAK_TITLE)
+alkkagi_streak10:
+  name: "<gradient:#2fa84f:#e8c37a:#e0362c><b>[알까기 명수]</b></gradient>"
+  description: "장기알까기 10연승"
+  category: event
