@@ -166,8 +166,14 @@ public final class JumpCheck {
             double sx = start.x() + 0.5 - Math.cos(jr) * jit, sz = start.z() + 0.5 - Math.sin(jr) * jit, sy = top(t, start);
             if (BlockShape.of(t.at(start.x(), start.y() + 1, start.z())).solid() || BlockShape.of(t.at(start.x(), start.y() + 2, start.z())).solid()) continue;
             double[] first = s.via().isEmpty() ? aimAt(t, s.to(), sx, sz) : s.via().getFirst();
-            for (double off : YAWS) {
-                float yaw0 = JumpSim.yawTo(sx, sz, first[0], first[first.length == 3 ? 2 : 1]) + (float) off;
+            // run-ups: towards the first point to pass; with a via, also straight at the landing (a neo: run along the
+            // ledge, swing round the wall in the air)
+            double[] land = aimAt(t, s.to(), sx, sz);
+            int runs = s.via().isEmpty() ? YAWS.length : YAWS.length * 2;
+            for (int ri = 0; ri < runs; ri++) {
+                double off = YAWS[ri % YAWS.length];
+                double[] dir = ri < YAWS.length ? first : land;
+                float yaw0 = JumpSim.yawTo(sx, sz, dir[0], dir[dir.length == 3 ? 2 : 1]) + (float) off;
                 // walking off first: when it leaves the stand tells when to jump
                 int leave = -1;
                 for (int mode : EDGE) {
