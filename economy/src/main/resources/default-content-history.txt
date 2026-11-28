@@ -630,6 +630,9 @@ e5e3f83ab7b4141e4b10576e5b09c3c1f70bd14e economy/assets/economy/textures/gui/hub
 9935bdd9c324f838b14943abf84df6b824378a5f economy/assets/economy/textures/gui/hub_market.png
 b79e68a1390e91d4c1c4b0809d93e0c23ad86adc economy/assets/economy/textures/gui/hub_me.png
 4cce61d4e591d723997869addb06bf6024025bd3 economy/assets/economy/textures/gui/hub_minigame.png
+cf09edfcfbf7e4a8227adc5f845d441ab608b879 economy/assets/economy/textures/gui/hub_minigame.png
+f5bf6d7550db1cc14ee867a149adabb1aef0565d economy/assets/economy/textures/gui/hub_minigame.png
+7693b3c9f402f110de48fc9f12d07a886655b6cb economy/assets/economy/textures/gui/hub_parkour.png
 3911bc9e6747473ef24b87425c56c4dc453896e5 economy/assets/economy/textures/gui/hub_rank.png
 50a12edc1a2ff220bcdb3ea6aa0dbbae74278eda economy/assets/economy/textures/gui/hub_rank.png
 b91cac59da939b8eec9da3d03f9934e1253c4310 economy/assets/economy/textures/gui/hub_rank.png
@@ -1187,7 +1190,10 @@ e063c37e714af2b679b9995999f6c7a8fae7092b economy/menus/hub.yml
 e4574aa6af6ac86a647ac630a84c859102aff4b6 economy/menus/hub.yml
 f6363cdf5ef1d819aed5c0532b88104865ebeef6 economy/menus/hub.yml
 264af958d1c1f8a82abadbc2e0dfd359115d27ec economy/menus/hub_minigame.yml
+556957fea0ba86f2fd0fbdb2e2c305a82389cf03 economy/menus/hub_minigame.yml
 c09bc55207fbf0409a6976c6492f73e422e34f2f economy/menus/hub_minigame.yml
+c71af41203688691b35ebff0da6a133d30ba43c3 economy/menus/hub_minigame.yml
+fa993fda8c7714635bf3c51e9738f82678538a20 economy/menus/hub_minigame.yml
 21be32b1dd103baf4cc7e58d6623af1b3f3e9679 economy/menus/hwatu.yml
 3320dbc462ee4ac95ada60073f32cdba8343a541 economy/menus/hwatu.yml
 33ce0414b083ba7be50a4f5720a1644f66f1e379 economy/menus/hwatu.yml
@@ -2226,9 +2232,12 @@ e7ece127028c020af80572130954bce1da68e10e economy/secrets/letter.yml
 f434518f7ce8d11d6423bd4dd39eb447163e9091 economy/secrets/letter.yml
 7261525dcc7a8617ef8442d70618ffb29fec6662 economy/secrets/lostkey.yml
 78b6e3b76227be36d7d09173ac7ddb471200a33a economy/secrets/lostkey.yml
+8544f869f9c32ec01ca2222fc25bd26a494173e8 economy/secrets/lostkey.yml
 a98d3c7b290e44337259c1c192a5808ae4b92f0f economy/secrets/lostkey.yml
+bc794172a78eae6887fd2db46bc6bf9a8525c78a economy/secrets/lostkey.yml
 d23ed1c2c7a56d5869b912dba4e05dda20f562b0 economy/secrets/lostkey.yml
 ed2690b6c5b261ec7bb1d7c47904c7d1d224976c economy/secrets/lostkey.yml
+15cb0039d5bb3241e3a7da6803962998ce0de246 economy/secrets/newcomer.yml
 25f2482d30f7ccad94ca3bf2ea6dc7fe00a8a452 economy/secrets/newcomer.yml
 4025e32d67b610ba8c7bcb607e2c1fb98365c57e economy/secrets/newcomer.yml
 4f613d44182ca82531d628c2054dc70635f56c14 economy/secrets/newcomer.yml
