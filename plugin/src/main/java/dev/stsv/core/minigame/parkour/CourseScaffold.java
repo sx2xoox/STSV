@@ -96,7 +96,8 @@ final class CourseScaffold {
         }
         d.go(d.stand("2층 서쪽 남", ws));
         d.checkpoint(2, 13, 180);
-        d.go(d.stand("2층 서쪽 북", wn), new double[]{0.35, 10.5});
+        d.go(d.stand("벽 끝 발판", List.of(new Cell(0, 76, 10))));
+        d.go(d.stand("2층 서쪽 북", wn));
         List<Cell> n1 = new ArrayList<>(), n2 = new ArrayList<>();
         for (Cell c : north.cells()) {
             if (c.x() >= 6 && c.x() <= 7) b.remove(c.x(), c.y(), c.z());
