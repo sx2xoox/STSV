@@ -417,7 +417,7 @@ def chat_frame(G, i):
     def plot_note(x, y, c):
         """a note's pixel: bright at the two ends and on the edge rows (the straps and the row next to each), dim
         over the words"""
-        if not G.PY0 <= y <= G.PY1 or (G.PX0 <= x <= G.PX1 and min(x - G.PX0, G.PX1 - x) < 3 and bright0 < G.PX0): return
+        if not G.PY0 <= y <= G.PY1: return
         b = 1.0 if y <= G.PY0 + 2 or y >= G.PY1 - 2 else glow(x)
         if b < 1: c = C.lerp(C.hush(tuple(int(v * 0.5) for v in c), 0.12), c, b)
         C.put(px, G, x, y, c)
@@ -454,6 +454,10 @@ def chat_frame(G, i):
                     if x > G.PX1 + 12: continue                               # on the stack
                     y = y + (G.PY0 + 4 - y) * C.smooth((x - (G.PX1 - 12)) / 22)
                     if x > G.PX1 + 2: lift = 1
+                if row in (3, 14):                                            # its shadow on the strap it lies over
+                    for yy in ((G.PY0, G.PY0 + 1) if row == 3 else (G.PY1 - 1, G.PY1)):
+                        for xx in range(int(round(x)) - 8, int(round(x)) + 9):
+                            if G.PX0 + 3 <= xx <= G.PX1 - 3: clip(plot_note)(xx, yy, (4, 16, 10))
                 note(clip(plot_note), x, y, 13, 7, TURN4[(pose0 + T) % 4])
             for at, ph in CHAT_COINS:
                 x = p0 + G.FLOW * step - at

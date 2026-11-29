@@ -31,7 +31,7 @@ def _hash(x, y, seed):
     return C.lattice(x, y, seed)
 
 
-def tape_colour(u, row, rows, period, gleam=0.0):
+def tape_colour(u, row, rows, period, gleam=0.0, klit=None):
     """a pixel of hazard tape. u: where along the stripe pattern (in columns, any float: the edges of the stripes
     are covered by halves, so the tape slides smoothly at half a column a frame); row: 0 .. rows - 1 across the
     tape (its top row is lit, its bottom row in shade); gleam: 0 .. 1, the gloss of a crease"""
@@ -39,6 +39,7 @@ def tape_colour(u, row, rows, period, gleam=0.0):
     cover = sum(1 for k in range(4) if ((u + (k + 0.5) / 4) % period) < half) / 4
     tone = 0 if row == 0 else 2 if row == rows - 1 else 1
     y, k = TAPE_Y[tone], TAPE_K[tone]
+    if klit and tone == 0: k = klit
     if gleam:
         y, k = lerp(y, (255, 255, 236), gleam), lerp(k, (150, 150, 168), gleam)
     return lerp(k, y, cover)
@@ -134,7 +135,7 @@ def beacon_dome(px, G, cx, top, half, high, ang):
 BAYER = ((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5))
 
 
-def beacon_light(px, G, cx, cy, ang, reach, y_lo, y_hi, keep=None):
+def beacon_light(px, G, cx, cy, ang, start, reach, y_lo, y_hi, keep=None):
     """the beam of the beacon on the air round it: a wedge to the side the reflector points at, a round glare when
     it faces the viewer. Drawn as light, not as a veil: a core of pale amber, then amber pixels that thin out
     (an ordered dither) to nothing; every pixel is one of three bright tones. Only where nothing is drawn."""
@@ -148,15 +149,16 @@ def beacon_light(px, G, cx, cy, ang, reach, y_lo, y_hi, keep=None):
             if d < 0.5: continue
             a = 0.0
             if front > 0.1:
-                a = max(a, front * max(0.0, 1 - d / (3.0 + 3.0 * front)) * 1.25)
-            along = dx * (1 if side > 0 else -1)
-            if abs(side) > 0.3 and along > 0:
-                spread = 0.6 + along * 0.22
+                a = max(a, front * max(0.0, 1 - d / (3.0 + 3.0 * front)) * 1.1)
+            along = dx * (1 if side > 0 else -1) - start          # columns out of the glass
+            if abs(side) > 0.3 and along >= 0:
+                spread = 0.9 + along * 0.3
                 if abs(dy) <= spread + 0.5:
-                    a = max(a, abs(side) ** 0.7 * max(0.0, 1 - along / reach) * (1 - 0.7 * min(1.0, abs(dy) / (spread + 0.5))) * 1.45)
+                    a = max(a, abs(side) ** 0.7 * max(0.0, 1 - along / reach) * (1 - 0.8 * min(1.0, abs(dy) / (spread + 0.5)) ** 2) * 2.0)
             if a <= 0: continue
             if a >= 1.0: px[x, y] = (255, 246, 184, 255)
-            elif a * 16 / 1.0 > BAYER[y % 4][x % 4] + 0.5: px[x, y] = ((255, 222, 110) if a > 0.6 else (255, 180, 44)) + (255,)
+            elif a >= 0.62: px[x, y] = (255, 214, 92, 255)
+            elif a * 16 / 0.62 > BAYER[y % 4][x % 4] + 0.5: px[x, y] = (255, 176, 40, 255)
 
 
 def thick(px, G, x0, y0, x1, y1, half, tones):
@@ -389,7 +391,7 @@ def frame(G, i):
     put(px, G, bcx - 4, Y0 - 7, OUT); put(px, G, bcx + 5, Y0 - 7, OUT); put(px, G, bcx - 4, Y0 - 8, OUT); put(px, G, bcx + 5, Y0 - 8, OUT)
     beacon_dome(px, G, bcx, Y0 - 15, 3, 7, ang)
     put(px, G, bcx + 4, Y0 - 9, (70, 26, 4)); put(px, G, bcx + 4, Y0 - 10, (70, 26, 4))
-    beacon_light(px, G, bcx, Y0 - 12, ang, 9, Y0 - 19, Y0 - 6, keep=lambda x, y: x >= X1 - 9)
+    beacon_light(px, G, bcx, Y0 - 12, ang, 4, 7, Y0 - 19, Y0 - 6, keep=lambda x, y: x >= X1 - 9)
 
     for r, row in enumerate(GEM_CONE):                              # the gem: a little traffic cone
         for k, v in enumerate(row):
@@ -441,10 +443,10 @@ def chat_frame(G, i):
         elif ry < 2 or ry > 15:                                      # the tape, on the two rows of each rail: a lit
             top = ry < 2                                             # row and a full one, glossy (the words' rows
             row = ry if top else ry - 16                             # keep clear of it)
-            u = (xt - 0.5 * i + row) if top else (xt + 0.5 * i + row)
+            u = (xt - 0.5 * i + 2 * row) if top else (xt + 0.5 * i + 2 * row)
             x16 = xt % 16
             gleam = ((0.85, 0.5, 0.0)[min(2, abs(x16 - 5))] if row == 0 else (0.35, 0.0, 0.0)[min(2, abs(x16 - 6))])
-            c = tape_colour(u, row, 3, 8, gleam)
+            c = tape_colour(u, row, 3, 8, gleam, klit=(52, 50, 60))
             if x16 == 13: c = lerp(c, (0, 0, 0), 0.2)                # a crease
             if top and X1 - x < 16: c = lerp(c, (255, 214, 120), (0.2 + 0.4 * (1 - (X1 - x) / 16)) * max(beam, 0.6 * face))
         else:
@@ -472,7 +474,7 @@ def chat_frame(G, i):
             if 0 <= x < G.W and px[x, y][3] == 0 and any(0 <= x + a < G.W and 0 <= y + b < G.H and px[x + a, y + b][3] == 255 and px[x + a, y + b][:3] != OUT and x + a > X1 for a, b in DIRS4):
                 px[x, y] = OUT + (255,)
     beacon_dome(px, G, bcx, G.PY0 + 2, 5, 12, ang)
-    beacon_light(px, G, bcx, G.PY0 + 8, ang, 12, G.PY0, G.PY1 - 5)
+    beacon_light(px, G, bcx, G.PY0 + 8, ang, 6, 7, G.PY0, G.PY1 - 5)
 
     # the worker looks over the bottom edge at the left end, before the words
     up = (0, 0, 0, 0, 0, 0, 2, 5, 7, 7, 7, 7, 7, 5, 2, 0)[i]
