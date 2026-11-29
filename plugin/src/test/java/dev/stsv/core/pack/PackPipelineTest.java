@@ -98,7 +98,7 @@ class PackPipelineTest {
             // and its effect models (ability_fx_*: meteors, light swords, phoenix wings, the dragon's eyes and fire)
             "ability_weapon_meteor", "ability_weapon_skyblade", "ability_weapon_phoenix", "ability_weapon_dragon", "ability_weapon_illusion",
             "ability_fx_meteor", "ability_fx_star", "ability_fx_skysword", "ability_fx_lightblade", "ability_fx_phoenix_wing_l",
-            "ability_fx_phoenix_wing_r", "ability_fx_phoenix_tail", "ability_fx_dragon", "ability_fx_dragon_wing_l", "ability_fx_dragon_wing_r");
+            "ability_fx_phoenix_wing_r", "ability_fx_phoenix_tail", "ability_fx_dragon");     // not the dragon's wings: plain skin
     private static final Set<String> ROTATED = Set.of(
             "ability_weapon_meteor", "ability_weapon_skyblade", "ability_weapon_illusion",   // 능력자 대전 E: the star's diagonals, the gem pommel, the crystal tip
             "ability_fx_star", "ability_fx_phoenix_tail",       // 능력자 대전 E: the star's diagonals, the tail's drooping plumes
