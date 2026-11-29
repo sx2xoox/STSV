@@ -1,0 +1,54 @@
+# 능력자 대전의 아이템 (그림 · 무기). tools/assetgen/ability_art.py 가 만듦: 직접 고치지 말 것.
+# 아무에게도 주지 않음: 게임이 item_model stsv:<id> 로만 씀 (/관리자 지급 으로 볼 수는 있음).
+# 아이콘 = 공개 릴 · 연습장 고르기, ability_fx_* = 효과 그림 (아이템 디스플레이), 무기 = 경기 중 손에 드는 것
+
+ability_icon_blink:
+  material: paper
+  name: <#a66bff>순간이동술사
+  texture: ability_icon_blink
+  max-stack: 1
+ability_weapon_blink:
+  material: paper
+  name: <#a66bff>균열 단검
+  model: ability_weapon_blink
+  max-stack: 1
+ability_icon_chrono:
+  material: paper
+  name: <#ffc94a>시간술사
+  texture: ability_icon_chrono
+  max-stack: 1
+ability_weapon_chrono:
+  material: paper
+  name: <#ffc94a>시곗바늘 검
+  model: ability_weapon_chrono
+  max-stack: 1
+ability_icon_clone:
+  material: paper
+  name: <#4fd1e8>분신술사
+  texture: ability_icon_clone
+  max-stack: 1
+ability_weapon_clone:
+  material: paper
+  name: <#4fd1e8>쌍거울 검
+  model: ability_weapon_clone
+  max-stack: 1
+ability_icon_pyro:
+  material: paper
+  name: <#ff7a2f>화염술사
+  texture: ability_icon_pyro
+  max-stack: 1
+ability_weapon_pyro:
+  material: paper
+  name: <#ff7a2f>화염 지팡이
+  model: ability_weapon_pyro
+  max-stack: 1
+ability_fx_warn:
+  material: paper
+  name: <gray>ability_fx_warn
+  texture: ability_fx_warn
+  max-stack: 1
+ability_fx_clock:
+  material: paper
+  name: <gray>ability_fx_clock
+  texture: ability_fx_clock
+  max-stack: 1

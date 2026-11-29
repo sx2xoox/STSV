@@ -35,7 +35,19 @@ import zlib
 
 from economy_machines import MModel
 from models.skinset_frost import FrostPaint, Shrunk
-from models.toys import C, _held, round_y, round_z  # noqa: F401
+from models.toys import C, GRIP, _held, round_y, round_z  # noqa: F401
+from stsv_assets import presets
+
+
+def _sized(m, third, first):
+    """Held views from toys._held, enlarged about the grip: third person by third, first person by first (the heavy
+    weapons read as heavy from across the arena; first person stays a little smaller so it never covers the screen)."""
+    m = _held(m, "sword")
+    m.display.update(presets.enlarged(m.display, {"thirdperson_righthand": third, "thirdperson_lefthand": third,
+                                                   "firstperson_righthand": first, "firstperson_lefthand": first}, GRIP))
+    for ctx in ("thirdperson_righthand", "thirdperson_lefthand", "firstperson_righthand", "firstperson_lefthand"):
+        m.display[ctx]["translation"] = [v + 0.0 for v in m.display[ctx]["translation"]]
+    return m
 
 SIDE = {"north": 0, "south": 0, "up": 1, "down": -1, "east": -1, "west": 0}
 
@@ -204,7 +216,7 @@ P_CYAN_GEM = paint("aw_cyan_gem", _glow, GLASS, 4, glow=True)
 # 화염 지팡이: heavy, as tall as its holder
 # ================================================================================================
 
-STAFF_K = 0.56
+STAFF_K = 0.54
 
 
 def ability_weapon_pyro():
@@ -230,7 +242,7 @@ def ability_weapon_pyro():
     # the fire: an ember block, a white-hot heart, tongues of flame licking up through the cage
     m.box("ember", (3.5, 40, 3.5), (12.5, 46, 12.5), P_EMBER)
     m.box("heart", (5.5, 41.5, 5.5), (10.5, 48, 10.5), P_EMBER_HOT)
-    for (x, z, top, w) in ((4, 6.5, 52, 2), (9.5, 4, 50.5, 2), (8.5, 9.5, 54.5, 2), (5, 10, 50, 1.75), (11, 8.5, 49.5, 1.5), (6.75, 6.75, 55, 2.5)):
+    for (x, z, top, w) in ((4, 6.5, 52, 2), (9.5, 4, 50.5, 2), (8.25, 9.4, 54.5, 1.7), (5, 10, 50, 1.75), (11, 8.5, 49.5, 1.5), (6.75, 6.75, 55, 2.5)):
         m.box("flame", (x, 46, z), (x + w, top, z + w), P_EMBER)
         m.box("flame_tip", (x + w * 0.25, top, z + w * 0.25), (x + w * 0.75, top + 1.75, z + w * 0.75), P_EMBER_HOT)
     # two iron langets down the shaft under the collar, spiked
@@ -239,7 +251,7 @@ def ability_weapon_pyro():
         m.box("fin", (lo, 28, 7.4), (hi, 34, 8.6), P_IRON_DARK)
         tip = (hi - 1.25, hi) if sx > 0 else (lo, lo + 1.25)
         m.box("fin_spike", (tip[0], 25.5, 7.6), (tip[1], 28, 8.4), P_IRON)
-    return _held(m, "sword")
+    return _sized(m, 1.35, 1.05)
 
 
 # ================================================================================================
@@ -269,14 +281,14 @@ def ability_weapon_blink():
         m.box("edge", (cx - half, y0, 7.6), (cx - half + 0.75, y1, 8.4), P_CYAN)
     m.box("tip", (C + 4.6, 19.25, 7.7), (C + 5.4, 20.5, 8.3), P_CYAN)
     m.box("fuller", (C + 0.6, 7, 7.3), (C + 1.2, 13, 8.7), P_BLACK)
-    return _held(m, "sword")
+    return _sized(m, 1.0, 1.0)
 
 
 # ================================================================================================
 # 시곗바늘 검: heavy, a clock-hand greatsword
 # ================================================================================================
 
-CHRONO_K = 0.56
+CHRONO_K = 0.55
 
 
 def ability_weapon_chrono():
@@ -298,19 +310,19 @@ def ability_weapon_chrono():
     m.box("small_hand", (8.5, 11.75, 5.9), (12.5, 12.75, 10.1), P_STEEL_DARK)
     m.group("blade")
     # the big hand IS the blade: a broad tapering shaft out of the hub, a spade head with a gold eye, a point
-    for (y0, y1, half) in ((23, 30, 3.25), (30, 37, 2.75), (37, 40, 2.25)):
+    for (y0, y1, half) in ((23, 30, 4.5), (30, 36, 3.75), (36, 40, 3)):
         m.box("shaft", (C - half + 0.75, y0, 7.1), (C + half - 0.75, y1, 8.9), P_STEEL)
         m.box("edge", (C - half, y0, 7.4), (C - half + 0.75, y1, 8.6), P_SILVER)
         m.box("edge", (C + half - 0.75, y0, 7.4), (C + half, y1, 8.6), P_SILVER)
     m.box("shaft_line", (7.5, 23.5, 6.85), (8.5, 39.5, 9.15), P_GOLD)
-    for (y0, y1, half) in ((40, 41.5, 3.5), (41.5, 43.5, 5.5), (43.5, 46.5, 6.75), (46.5, 49, 6), (49, 51, 4.5), (51, 52.5, 3), (52.5, 54, 1.5)):
+    for (y0, y1, half) in ((40, 41.5, 4.5), (41.5, 43.5, 6.75), (43.5, 46.5, 8.5), (46.5, 49, 7.5), (49, 51, 5.5), (51, 52.5, 3.5), (52.5, 54, 1.75)):
         m.box("spade", (C - half + 0.75, y0, 7.1), (C + half - 0.75, y1, 8.9), P_STEEL)
         m.box("spade_edge", (C - half, y0, 7.4), (C - half + 0.75, y1, 8.6), P_SILVER)
         m.box("spade_edge", (C + half - 0.75, y0, 7.4), (C + half, y1, 8.6), P_SILVER)
-    m.box("spade_eye", (6.5, 44, 6.85), (9.5, 48, 9.15), P_GOLD)
+    m.box("spade_eye", (6, 43.5, 6.85), (10, 48.5, 9.15), P_GOLD)
     m.box("point", (7.5, 54, 7.5), (8.5, 55.5, 8.5), P_GOLD)
-    m.box("tail", (6.5, 4, 6.4), (9.5, 6, 9.6), P_BRASS)
-    return _held(m, "sword")
+    m.box("tail", (6.25, 4.5, 6.25), (9.75, 6, 9.75), P_BRASS)
+    return _sized(m, 1.4, 1.05)
 
 
 # ================================================================================================
@@ -341,7 +353,7 @@ def ability_weapon_clone():
         m.box("tip", (x0 + (0.75 if side < 0 else 0), 29, 7.45), (x0 + 3.5 - (0 if side < 0 else 0.75), 31.5, 8.55), P_GLASS_LIGHT,
               rotation=("z", -22.5 * side, (C, 29, C)))
     m.box("point", (7.25, 31.5, 7.6), (8.75, 34, 8.4), P_CYAN_GEM)
-    return _held(m, "sword")
+    return _sized(m, 1.15, 1.0)
 
 
 ALL = {f.__name__: f for f in (ability_weapon_pyro, ability_weapon_blink, ability_weapon_chrono, ability_weapon_clone)}
