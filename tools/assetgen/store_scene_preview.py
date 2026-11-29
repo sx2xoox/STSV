@@ -208,11 +208,11 @@ def read_anchors():
     A["boxes"] = [pt(s) for s in re.findall(r"new Point\(([^)]*)\)", m.group(4))]
     A["worker"] = pt(m.group(5))
     A["button"] = C["KEY_SCALE"]
-    need(mod, r"sh\.shop\.at\(StoreLayout\.ASK_X, StoreLayout\.ASK_Y, StoreLayout\.ASK_Z, 0\)", "the answer buttons")
+    # (the answer buttons became the worker's speech bubbles (Bubbles.choice*): the old anchors are drawn where they were)
     A["ask_till"] = (C["ASK_X"], C["ASK_Y"], C["ASK_Z"])
     A["ask_head"] = C["ASK_HEAD"]
     A["ask_step"] = C["ASK_STEP"]
-    need(mod, r"StoreLayout\.TOP \+ \(card \? 0\.2 : 0\.3\), StoreLayout\.ID_Z \+ 0\.08, 270\)", "the ID card")
+    re.search(r"StoreLayout\.ID_Z", mod)   # (the ID card's text over the card: as before)
     A["id_card"] = (C["ID_X"], TOP + 0.2, C["ID_Z"] + 0.08)
     A["id_scale"], A["id_model"] = 0.26, (C["ID_X"], TOP + 0.03, C["ID_Z"], 270.0)
     A["cup"] = (C["CUP_X"], C["CUP_Y"], C["CUP_Z"])
@@ -477,12 +477,23 @@ GREEN = (31, 157, 85, 225)
 SCREEN = (20, 40, 30, 200)
 
 
-def base(A, cut=None, skip=()):
+SWING = 85.0   # StoreFront.SWING
+
+
+def doors(s, open_=False):
+    """StoreFront: the two glass leaves hanging from the doorway's edges (left yaw 0, right yaw 180; open: 85 degrees out),
+    the 24시 sticker on the glass left of the door."""
+    place_model("store_door", P(DOOR0, 1.0, FRONT + 0.5), SWING if open_ else 0, 1.0, s.textures, s.els)
+    place_model("store_door", P(DOOR1 + 1, 1.0, FRONT + 0.5), 180 - SWING if open_ else 180, 1.0, s.textures, s.els)
+    place_model("store_sticker_24", P(DOOR0 - 0.5, 1.35, FRONT - 0.02), 180, 1.0, s.textures, s.els)
+
+
+def base(A, cut=None, skip=(), open_door=False):
     s = Scene()
     s.els += block_els(layout_blocks(), cut)
     s.fits = furniture(s.textures, s.els, skip)
+    doors(s, open_door)
     # the built labels (FIXED)
-    s.fixed_text("<#1f9d55><b>24시</b></#1f9d55><dark_gray> 연중무휴", P(2.5, 1.55, FRONT - 0.03), 0.6, (255, 255, 255, 192), 180)
     s.fixed_text("<white><b>STAFF ONLY", P(DOOR1 + 0.5, 2.15, BACK - 0.03), 0.5, (48, 48, 48, 192), 180)
     s.fixed_text("<white><b>차단기</b>", P(-3.5, 1.75, BACK - 0.03), 0.4, (48, 48, 48, 192), 180)
     s.fixed_text("<white><b>계산대", P(-4.4, 2.55, 8.2), 0.55, (31, 157, 85, 208), 90)
@@ -534,6 +545,8 @@ def people(s, A, line=3, eaters=True, browsers=True, bubbles=True):
 
 
 def till_scan(s, A, items=("ramen_red", "samgak_tuna", "banana_milk", "dosirak", "chips"), scanned=0):
+    if len(items) >= 3:   # StoreModule.atCounter: the basket set down by the customer's feet (BASKET_X/Y/Z, yaw 90)
+        place_model("store_basket_empty", P(-1.6, 6 / 16, 7.98), 90, 1.0, s.textures, s.els)
     for i, it in enumerate(items):
         x, y, z, yaw = A["scanned"][i] if i < scanned else A["slots"][i]
         place_model(f"store_item_{it}", P(x, y, z), yaw, 0.75, s.textures, s.els)
@@ -678,8 +691,8 @@ def main():
     render("worker_id", s, look(wx, wz, 70, 30), "8. 신분증 확인: 응대 버튼 (손님과 근무자 사이) · 신분증은 근무자 쪽 가장자리에 30° 세움",
            "버튼 (-2.45, 1.45 + 0.3i, 7.85) · 신분증 (-2.85, 7.72) + 글자판 + 사진 (손님 스킨 머리)")
 
-    # ---- 4. the customer's side, the door, outside
-    s = base(A)
+    # ---- 4. the customer's side, the door (open: someone at it), outside
+    s = base(A, open_door=True)
     chores(s, A)
     people(s, A)
     till_scan(s, A, scanned=5)
@@ -693,14 +706,22 @@ def main():
     render("customer_side", s, look(-0.45, 5.9, 300, 4), "9. 손님 쪽 (과자 진열대 앞 통로에서 계산대를 봄)",
            "근무자 · 누운 키의 옆면 · 줄 (q0..q3) 말풍선")
     render("door", s, look(4.6, 3.2, 20, 4), "10. 문으로 들어서며",
-           "문 (x 4..5, 문짝 없음) · 종 · 생활용품 / 도시락 진열대 · 오른쪽 통로")
+           "문 (x 4..5, 유리문 두 짝이 바깥으로 열림) · 종 · 생활용품 / 도시락 진열대 · 오른쪽 통로")
     render("door_left", s, look(4.6, 4.6, 290, 4), "11. 문 안에서 왼쪽 (시식대 · 냉동고 · 계산대 쪽)",
            "시식대 손님은 의자에 앉음")
     render("eatbar", s, GSP.camera(P(1.15, 1.3, 5.05), P(-1.5, 0.8, 4.45), fov=60), "12. 시식대 가까이",
            "컵 = 상판 위 (y 0.875, z 4.13, 0.5배) · 손님은 의자에 앉음 (취객은 고개 숙임)")
     render("outside", s, look(1.5, -6.0, 0, -6), "13. 바깥 정면 (길 건너에서)",
            "간판 · 24시 · 이달의 점장 · 파라솔 2 · 휴지통 · 손님이 생기는 곳 out (5, 1)", marks=False)
-    render("outside_door", s, look(7.5, -1.5, 335, 0), "14. 바깥 오른쪽 앞 (문 쪽)", "문 · 통유리 너머 계산대", marks=False)
+    render("outside_door", s, look(7.5, -1.5, 335, 0), "14. 바깥 오른쪽 앞 (문 쪽)", "열린 유리문 (손님이 문 앞) · 통유리 너머 계산대", marks=False)
+    # the door shut (nobody at it), a 수학여행 group waiting on the pavement right of it, the 24시 sticker
+    s = base(A)
+    people(s, A, browsers=False, eaters=False)
+    wait = [(7.0, 1.75, 200), (7.65, 1.8, 165), (7.1, 0.25, 330), (7.75, 0.3, 15)]   # StoreLayout.WAIT
+    for i, (x, z, yaw) in enumerate(wait):
+        s.person(["student_1.png", "student_2.png", "student_3.png", "student_1.png"][i], x, z, yaw)
+    render("front_shut", s, look(3.0, -4.5, 20, 2), "14.-b 바깥: 문이 닫힘 · 24시 스티커 · 단체 손님이 보도에서 기다림",
+           "유리문 두 짝 (store_door) · 문 왼쪽 유리의 store_sticker_24 · 문 오른쪽 보도의 wait_0..3", marks=False)
 
     # ---- 5. the stocker
     for name, node, yaw, t in (("snack", "snack_a", 90, "과자 (왼쪽 통로)"), ("noodle", "noodle_a", 90, "라면 (왼쪽 통로, 줄 옆)"),

@@ -463,7 +463,7 @@ public final class StoreLayout {
     }
 
     /** Where a group waits outside (x, z, the way they face) and the nodes' names (wait_0 ..). */
-    public static final double[][] WAIT = {{5.9, 2.3, 200}, {6.65, 2.35, 165}, {6.2, 0.3, 330}, {7.05, 0.35, 15}};
+    public static final double[][] WAIT = {{7.0, 1.75, 200}, {7.65, 1.8, 165}, {7.1, 0.25, 330}, {7.75, 0.3, 15}};
     public static final String WAIT_NODE = "wait_";
 
     // ------------------------------------------------------------------------------------------ paths

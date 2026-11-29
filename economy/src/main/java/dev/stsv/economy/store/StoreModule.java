@@ -3070,6 +3070,12 @@ public final class StoreModule extends EcoModule {
         if (working.containsKey(e.getPlayer().getUniqueId()) && (workerClick(e.getPlayer()) || accuse(e.getPlayer(), e.getAttacked()))) e.setCancelled(true);
     }
 
+    /** The vest (with the chest piece it keeps) or the scanner never goes onto an armour stand. */
+    @EventHandler(ignoreCancelled = true)
+    public void onStand(org.bukkit.event.player.PlayerArmorStandManipulateEvent e) {
+        if (isTool(e.getPlayerItem())) e.setCancelled(true);
+    }
+
     @EventHandler(ignoreCancelled = true)
     public void onDrop(PlayerDropItemEvent e) {
         ItemStack it = e.getItemDrop().getItemStack();

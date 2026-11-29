@@ -132,7 +132,7 @@ def basket(full=True):
         if c.face in ("up", "down") or y > rim - 1.0 or y < bottom + 0.75:
             return None
         u = (c.p[0] if c.face in ("north", "south") else c.p[2]) - 8
-        if math.floor(u) % 3 == 0 or math.floor((y - bottom) * 2) % 3 == 0:
+        if math.floor(u * 0.75) % 2 == 0 or math.floor((y - bottom) * 1.5) % 2 == 0:
             return None
         return ("raw", (0, 0, 0, 0))
     red = Paint(BASKET_RED[0], BASKET_RED[1], "lacquer", noise=0.02, rim=1.2, decal=slots)

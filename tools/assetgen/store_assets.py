@@ -789,8 +789,8 @@ def sheet6(path=SHEET6):
                     "faces": {f: {"uv": [0, 0, 16, 16], "texture": "post"} for f in ("north", "south", "down", "up")}})
         # the preview's +x is the viewer's left from the north (outside): the left leaf (seen from outside) hinges at
         # ox + 32 and runs -x; the right one hinges at ox and runs +x
-        els.extend(_placed(pv["store_door"], (ox, 16, 8), 1, turn=-swing))
-        els.extend(_placed(pv["store_door"], (ox + 32, 16, 8), 1, turn=180 + swing))
+        els.extend(_placed(pv["store_door"], (ox, 16, 8), 1, turn=swing))
+        els.extend(_placed(pv["store_door"], (ox + 32, 16, 8), 1, turn=180 - swing))
 
     # row 1: the doorway shut / open, from the pavement and from inside
     doorway(0, 0)
@@ -807,7 +807,7 @@ def sheet6(path=SHEET6):
     els.append(_plane("tile", 960, -40, 1060, 40))
     view(0, y0, 400, 460, [1004, 16, 0], 36, 28, 10, 1.9, "store_basket (손님이 듦)")
     view(400, y0, 400, 460, [1004, 10, 0], 30, 120, 18, 2.4, "옆에서")
-    els.extend(_placed(pv["store_basket_empty"], (1040, 0 - 6 + 8, 0), 1))
+    els.extend(_placed(pv["store_basket_empty"], (1040, 6, 0), 1))   # its floor (model y 2) on the floor
     els += _figure("hq_inspector", True, (1200, 24, 0), pvs, main="store_clipboard")
     els.append(_plane("tile", 1160, -40, 1260, 40))
     view(800, y0, 400, 460, [1204, 16, 0], 36, 25, 8, 1.9, "점검원 + store_clipboard")
