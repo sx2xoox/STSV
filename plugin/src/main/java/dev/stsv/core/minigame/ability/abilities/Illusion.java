@@ -149,8 +149,8 @@ public final class Illusion extends Ability {
             Player v = shownTo.get(k);
             Vector dir = v.equals(me) ? at.getDirection().setY(0) : at.toVector().subtract(v.getLocation().toVector()).setY(0);
             if (dir.lengthSquared() < 1e-4) dir = new Vector(1, 0, 0);
-            double turn = Math.toRadians((k - (shownTo.size() - 1) / 2.0) * 55 + rnd.nextDouble(-25, 25));
-            Vector run = turn(dir.normalize(), turn);
+            double angle = Math.toRadians((k - (shownTo.size() - 1) / 2.0) * 55 + rnd.nextDouble(-25, 25));
+            Vector run = turn(dir.normalize(), angle);
             Clone c = ctx.clone(me, at).onlyFor(List.of(v)).life(ticks + 10).spawn();
             fakes.add(c);
             run(c, run, speed, ticks);

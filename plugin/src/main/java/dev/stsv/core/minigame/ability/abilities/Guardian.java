@@ -239,9 +239,8 @@ public final class Guardian extends Ability implements Blocking {
         Location c = me.getLocation();
         double r = p.num("haven_radius");
         int ticks = p.ticks("haven_seconds");
-        double yaw = Math.toRadians(c.getYaw());
-        planted = flat(c.clone().add(-Math.sin(yaw) * 0.4, 0, Math.cos(yaw) * 0.4), c.getYaw() + 180);
-        // the shield swings off the back and slams into the ground before them
+        planted = flat(c, me.getBodyYaw());
+        // the shield comes off the back and slams into the ground right behind them, twice its size
         for (BlockDisplay b : shield) if (b.isValid()) {
             b.teleport(planted.clone().add(0, -0.95, 0));
             Transformation t = b.getTransformation();
