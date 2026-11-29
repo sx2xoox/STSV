@@ -287,7 +287,7 @@ def frame(G, i):
         if y == G.PY0 + 1: return INK_D if k == 7 else INK_L if k in (2, 3, 4) else INK
         if y == G.PY1 - 1: return INK_K if k == 7 else INK if k in (2, 3, 4) else INK_D
         return INK if y < G.MID else INK_D
-    plate(px, G, fill, None, bevel=bevel, trim=trim)
+    plate(px, G, fill, None, None, bevel=bevel, trim=trim)
     # ---- the gem: a small gold coin
     for a, b, c in ((-1, -2, GOLD_L), (0, -2, GOLD_W), (1, -2, GOLD_L), (-2, -1, GOLD_L), (-1, -1, GOLD_W), (0, -1, GOLD_L), (1, -1, GOLD), (2, -1, GOLD),
                     (-2, 0, GOLD_L), (-1, 0, GOLD_L), (0, 0, GOLD_D), (1, 0, GOLD), (2, 0, GOLD_D),
@@ -334,12 +334,12 @@ def frame(G, i):
 CHAT_TINT = dict(title=((244, 255, 226), (150, 226, 130)), nick=((255, 250, 210), (255, 206, 90)), outline=(8, 28, 16))
 LANE = 32
 # a note's size: (columns, rows, luminance cap in the text rows, how much of its colour is kept there)
-CHAT_SIZE = {"near": (13, 7, 0.30, 0.62), "mid": (11, 5, 0.22, 0.54), "far": (7, 3, 0.15, 0.46)}
+CHAT_SIZE = {"near": (13, 7, 0.30, 0.78), "mid": (11, 5, 0.22, 0.66), "far": (7, 3, 0.15, 0.52)}
 # the notes of a tile: (size, column of its middle in the tile, sway, swings in a fall, where in its swing it comes in,
 #   notes on this way at a time (a fall takes 16 frames for each), frames it is ahead, rising?)
-CHAT_NOTES = (("far", 8, 2.5, 1.5, 0.3, 2, 3, 0), ("far", 24, 2.5, 2.0, 2.0, 2, 11, 0),
-              ("far", 44, 3.0, 1.5, 4.1, 2, 6, 1), ("far", 56, 1.5, 1.0, 1.2, 1, 9, 0),
-              ("mid", 20, 3.8, 2.0, 1.0, 2, 0, 0), ("mid", 52, 3.8, 1.5, 3.3, 2, 13, 0),
+CHAT_NOTES = (("far", 7, 2.0, 1.0, 0.3, 1, 3, 0), ("far", 27, 0.5, 1.0, 2.0, 1, 11, 0),
+              ("far", 38, 1.5, 1.0, 4.1, 1, 6, 1),
+              ("mid", 20, 3.8, 1.5, 1.0, 2, 0, 0), ("mid", 52, 3.3, 1.0, 3.3, 2, 13, 1),
               ("near", 15, 5.0, 1.5, 5.0, 2, 8, 0), ("near", 48, 6.0, 2.0, 0.0, 2, 4, 0))
 CHAT_COINS = ((3, 5), (29, 1), (36, 6), (61, 2))                  # falling coins: column in the tile, frames ahead
 
@@ -364,8 +364,8 @@ def _leaf(size, t, sway, swings, phase, rising=0, drift=1.0):
     y = -(h / 2 + 1.5) + t * (C.ROWS + h + 3) - 0.9 * math.sin(2 * th) / max(1.0, swings)
     if rising: y = C.ROWS - 1 - y
     face = v > 0
-    if abs(v) > 0.72: pose = 0 if face else 4
-    elif abs(v) > 0.30: pose = (1 if face else 5) if (math.sin(th) < 0) == face else (7 if face else 3)
+    if abs(v) > 0.55: pose = 0 if face else 4
+    elif abs(v) > 0.22: pose = (1 if face else 5) if (math.sin(th) < 0) == face else (7 if face else 3)
     else: pose = 2 if face else 6
     return sway * math.sin(th), y, pose
 
@@ -456,7 +456,7 @@ def chat_frame(G, i):
         for x0 in range(G.TILE0, G.R0, C.TILE):
             if x0 + col + 2 >= G.R0: continue
             q = (i + ahead) % 8
-            coin(plot_coin, x0 + col, G.PY0 - 2 + q * 3.0, (0, 1, 2, 1)[q % 4])
+            coin(plot_coin, x0 + col, G.PY0 - 2 + q * 3.0, q % 2)
 
     # the left end: the bag puffs twice a loop, and each time a note leaves its mouth, slides out from behind the
     # notes standing in it, and is carried up and away over the top edge; a coin at its foot
