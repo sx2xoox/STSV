@@ -959,7 +959,7 @@ final class Match implements Host {
             af.dealt += landed;
             af.gauge.dealt(landed, kind == Hit.Kind.ULTIMATE, now);
         }
-        if (by instanceof Player bp && landed > 0) Fx.number(af != null && af.ctx != null ? af.ctx : anyCtx(), Ctx.middle(victim).add(0, 0.5, 0), landed,
+        if (by instanceof Player bp && landed > 0 && anyCtx() != null) Fx.number(af != null && af.ctx != null ? af.ctx : anyCtx(), Ctx.middle(victim).add(0, 0.5, 0), landed,
                 kind == Hit.Kind.BASIC ? 0xFFFFFF : af != null && af.ctx != null ? af.ctx.rgb() : 0xFFFFFF, landed >= 6, viewersOf(bp));
         if (dummy) {
             dummyHit.put(victim.getUniqueId(), now);

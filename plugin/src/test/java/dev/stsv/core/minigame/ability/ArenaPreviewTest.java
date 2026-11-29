@@ -29,9 +29,9 @@ class ArenaPreviewTest {
     private static final Map<String, Color> COLOURS = new LinkedHashMap<>();
 
     static {
+        c("cherry_leaves", 0xf4b6cf);
         c("water", 0x3f76e4);
         c("lily_pad", 0x208030);
-        c("cherry_leaves", 0xf4b6cf);
         c("cherry_log", 0x5a2e2a);
         c("bamboo", 0x6e9a2c);
         c("deepslate_tile", 0x3a3a44);
