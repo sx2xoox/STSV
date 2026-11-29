@@ -133,7 +133,7 @@ final class StoreFront {
             f.oldLabelGone = true;
             World w = shop.world();
             if (w != null) for (Entity e : StoreBuilder.tagged(w, shop.name, shop.site)) {
-                if (e instanceof TextDisplay t && dev.stsv.core.util.Text.plain(t.text()).contains("24시")) t.remove();
+                if (e instanceof TextDisplay t && net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(t.text()).contains("24시")) t.remove();
             }
         }
         if (!m.has(DOOR)) return;

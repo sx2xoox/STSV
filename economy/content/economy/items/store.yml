@@ -928,6 +928,41 @@ store_receipt_glitch:
   model: store_receipt_glitch
   max-stack: 1
 
+# 마무리 (docs/plans/편의점_점검.md §10, models/store_finish.py, 미리보기 docs/previews/store_finish.png):
+#   store_door: 유리문 한 짝. 모델 (8, 8, 8) = 경첩 축의 가운데 높이, 문짝은 모델 +x 로 16 px (y -8..24). 가게가 왼쪽 짝 yaw 0 · 오른쪽 짝 yaw 180 으로
+#     세우고 열 때 85° 바깥쪽으로 돌림 (StoreFront). store_sticker_24: 문 왼쪽 유리 바깥 면의 24시 스티커 (가운데 정렬, 그림은 북쪽 면, 빛남).
+#   store_basket: 손님이 드는 장바구니 (손잡이 위 = 쥐는 곳, 3인칭 서 있는 마네킹). store_basket_empty: 계산대 앞 바닥에 내려놓은 빈 바구니
+#     (바구니 바닥 = 모델 y 2: 표시 위치는 바닥 + 0.375). store_clipboard: 본사 점검원의 클립보드 (들고 다님) · 계산대에 두고 가는 점수표 (누움, 북쪽에서 읽음).
+store_door:
+  material: paper
+  name: "<white>유리문"
+  model: store_door
+  max-stack: 1
+
+store_sticker_24:
+  material: paper
+  name: "<#1f9d55>24시간"
+  model: store_sticker_24
+  max-stack: 1
+
+store_basket:
+  material: paper
+  name: "<#d03a30>장바구니"
+  model: store_basket
+  max-stack: 1
+
+store_basket_empty:
+  material: paper
+  name: "<#d03a30>장바구니"
+  model: store_basket_empty
+  max-stack: 1
+
+store_clipboard:
+  material: paper
+  name: "<white>점검표"
+  model: store_clipboard
+  max-stack: 1
+
 store_box_snack_open:
   material: paper
   name: "<#c8a46e>열린 배송 상자 (과자)"

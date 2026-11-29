@@ -331,9 +331,8 @@ public final class StoreLayout {
         set(DOOR1, 0, BACK, "iron_door[facing=south,half=lower,hinge=left,open=false,powered=false]");
         set(DOOR1, 1, BACK, "iron_door[facing=south,half=upper,hinge=left,open=false,powered=false]");
         set(DOOR0, 2, FRONT + 1, "bell[attachment=ceiling,facing=north,powered=false]");
-        // the sign (lit, GS26: an item display on the fascia), the 24시 sticker on the glass
+        // the sign (lit, GS26: an item display on the fascia); the door leaves and the 24시 sticker are StoreFront's
         piece("sign", "economy:store_sign", -2, FRONT - 1, 2, FRONT - 1, ROOF, 180);
-        labels.add(new Label(2.5, 1.55, FRONT - 0.03, 180, "<#1f9d55><b>24시</b></#1f9d55><dark_gray> 연중무휴", 0.6f, 0xC0FFFFFF));
         labels.add(new Label(DOOR1 + 0.5, 2.15, BACK - 0.03, 180, "<white><b>STAFF ONLY", 0.5f, 0xC0303030));   // over the door
     }
 

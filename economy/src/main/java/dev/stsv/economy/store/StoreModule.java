@@ -144,7 +144,7 @@ public final class StoreModule extends EcoModule {
     private record Out(Shop shop, Guest g, long until) {}
 
     /** The walk out of a closed store: no shelves to take from, no line. */
-    private static final Shopper.Env AWAY = new Shopper.Env() {
+    private static final Shopper.Env WALK_ENV = new Shopper.Env() {
         @Override
         public List<StoreLayout.Node> path(String from, String to) {
             return StoreLayout.path(StoreLayout.of(), from, to);
@@ -1298,7 +1298,7 @@ public final class StoreModule extends EcoModule {
         g.s.hold(false);
         g.lookUntil = 0;
         if (!g.tallied) emptyHands(g);
-        g.s.leave(AWAY, Shopper.Exit.EMPTY);
+        g.s.leave(WALK_ENV, Shopper.Exit.EMPTY);
         leaving.add(new Out(shop, g, ticks + WALK_OUT));
     }
 
@@ -1316,7 +1316,7 @@ public final class StoreModule extends EcoModule {
             Out o = i.next();
             Guest g = o.g();
             if (shops.get(o.shop().name) != o.shop() || !g.m.isValid() || !o.shop().loaded() || ticks > o.until()
-                    || g.s.tick(AWAY) == Shopper.Event.LEFT) {
+                    || g.s.tick(WALK_ENV) == Shopper.Event.LEFT) {
                 gone(g);
                 i.remove();
                 continue;
