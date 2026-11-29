@@ -210,32 +210,35 @@ STAFF_K = 0.56
 def ability_weapon_pyro():
     m = Shrunk("ability_weapon_pyro", STAFF_K)
     m.group("shaft")
-    round_y(m, "butt", 6.5, 9.5, 6.5, 9.5, -22, -19.5, P_IRON, 0.75)
-    m.box("butt_spike", (7.25, -24, 7.25), (8.75, -22, 8.75), P_IRON_DARK)
-    round_y(m, "shaft", 6.75, 9.25, 6.75, 9.25, -19.5, 36, P_WOOD, 0.5)
-    round_y(m, "grip", 6.5, 9.5, 6.5, 9.5, -2.5, 6.5, P_LEATHER, 0.5)
-    for y in (-3.5, 6.5, 18, 28):
-        round_y(m, "band", 6.25, 9.75, 6.25, 9.75, y, y + 1.25, P_IRON, 0.75)
+    round_y(m, "butt", 5.75, 10.25, 5.75, 10.25, -22, -19, P_IRON, 1)
+    m.box("butt_spike", (7, -24.5, 7), (9, -22, 9), P_IRON_DARK)
+    round_y(m, "shaft", 6.25, 9.75, 6.25, 9.75, -19, 34, P_WOOD, 0.75)
+    round_y(m, "grip", 5.9, 10.1, 5.9, 10.1, -3, 7, P_LEATHER, 0.75)
+    for y in (-4.25, 7, 17, 26):
+        round_y(m, "band", 5.5, 10.5, 5.5, 10.5, y, y + 1.5, P_IRON, 1)
     m.group("head")
-    round_y(m, "collar", 5.75, 10.25, 5.75, 10.25, 36, 38, P_IRON, 1)
-    round_y(m, "bowl", 3.5, 12.5, 3.5, 12.5, 38, 40.5, P_IRON_DARK, 1.5)
-    round_y(m, "bowl_rim", 3, 13, 3, 13, 40.5, 41.5, P_IRON, 1.5)
-    # four curved prongs: out and up, then in over the fire
+    round_y(m, "collar", 4.75, 11.25, 4.75, 11.25, 34, 36.5, P_IRON, 1.25)
+    round_y(m, "bowl", 2, 14, 2, 14, 36.5, 39.5, P_IRON_DARK, 2.25)
+    round_y(m, "bowl_rim", 1.25, 14.75, 1.25, 14.75, 39.5, 41, P_IRON, 2.5)
+    # four curved prongs: out and up, then in over the fire, hooked at the ends
     for sx in (-1, 1):
         for sz in (-1, 1):
-            x, z = C + sx * 4.25, C + sz * 4.25
-            m.box("prong", (x - 0.75, 41.5, z - 0.75), (x + 0.75, 47, z + 0.75), P_IRON)
-            m.box("prong_tip", (x - 0.75 - sx * 1.25, 47, z - 0.75 - sz * 1.25), (x + 0.75 - sx * 1.25, 48.5, z + 0.75 - sz * 1.25), P_IRON)
-            m.box("prong_hook", (x - 0.5 - sx * 2.25, 48.5, z - 0.5 - sz * 2.25), (x + 0.5 - sx * 2.25, 49.75, z + 0.5 - sz * 2.25), P_IRON_DARK)
+            x, z = C + sx * 5.5, C + sz * 5.5
+            m.box("prong", (x - 1, 41, z - 1), (x + 1, 48, z + 1), P_IRON)
+            m.box("prong_bend", (x - 1 - sx * 1.5, 48, z - 1 - sz * 1.5), (x + 1 - sx * 1.5, 50, z + 1 - sz * 1.5), P_IRON)
+            m.box("prong_hook", (x - 0.75 - sx * 3, 50, z - 0.75 - sz * 3), (x + 0.75 - sx * 3, 51.5, z + 0.75 - sz * 3), P_IRON_DARK)
     # the fire: an ember block, a white-hot heart, tongues of flame licking up through the cage
-    m.box("ember", (5, 40.5, 5), (11, 45.5, 11), P_EMBER)
-    m.box("heart", (6.5, 42, 6.5), (9.5, 46.5, 9.5), P_EMBER_HOT)
-    for (x, z, top, w) in ((5.5, 7, 50.5, 1.5), (9, 5.5, 49, 1.5), (8.5, 9.5, 52, 1.25), (6, 10, 48, 1.25), (10, 8, 47.5, 1)):
-        m.box("flame", (x, 45.5, z), (x + w, top, z + w), P_EMBER)
-        m.box("flame_tip", (x + w * 0.25, top, z + w * 0.25), (x + w * 0.75, top + 1.5, z + w * 0.75), P_EMBER_HOT)
-    # two iron fins under the collar, like a halberd's langets
+    m.box("ember", (3.5, 40, 3.5), (12.5, 46, 12.5), P_EMBER)
+    m.box("heart", (5.5, 41.5, 5.5), (10.5, 48, 10.5), P_EMBER_HOT)
+    for (x, z, top, w) in ((4, 6.5, 52, 2), (9.5, 4, 50.5, 2), (8.5, 9.5, 54.5, 2), (5, 10, 50, 1.75), (11, 8.5, 49.5, 1.5), (6.75, 6.75, 55, 2.5)):
+        m.box("flame", (x, 46, z), (x + w, top, z + w), P_EMBER)
+        m.box("flame_tip", (x + w * 0.25, top, z + w * 0.25), (x + w * 0.75, top + 1.75, z + w * 0.75), P_EMBER_HOT)
+    # two iron langets down the shaft under the collar, spiked
     for sx in (-1, 1):
-        m.box("fin", (C + sx * 1.25 - (0.5 if sx > 0 else 3), 31, 7.5), (C + sx * 1.25 + (3 if sx > 0 else 0.5), 36, 8.5), P_IRON_DARK)
+        lo, hi = (C + 1.75, C + 5) if sx > 0 else (C - 5, C - 1.75)
+        m.box("fin", (lo, 28, 7.4), (hi, 34, 8.6), P_IRON_DARK)
+        tip = (hi - 1.25, hi) if sx > 0 else (lo, lo + 1.25)
+        m.box("fin_spike", (tip[0], 25.5, 7.6), (tip[1], 28, 8.4), P_IRON)
     return _held(m, "sword")
 
 
@@ -279,31 +282,34 @@ CHRONO_K = 0.56
 def ability_weapon_chrono():
     m = Shrunk("ability_weapon_chrono", CHRONO_K)
     m.group("handle")
-    round_y(m, "pommel", 6, 10, 6, 10, -9, -6.5, P_BRASS, 1)
-    m.box("pommel_gear", (5.5, -8.25, 7.25), (10.5, -7.25, 8.75), P_BRASS_DARK)
-    round_y(m, "grip", 6.75, 9.25, 6.75, 9.25, -6.5, 6, P_LEATHER, 0.5)
-    for y in (-1, 3):
-        round_y(m, "grip_ring", 6.5, 9.5, 6.5, 9.5, y, y + 0.75, P_BRASS, 0.5)
+    round_y(m, "pommel", 5.5, 10.5, 5.5, 10.5, -10, -7, P_BRASS, 1.25)
+    m.box("pommel_gear", (4.75, -9.25, 7.25), (11.25, -7.75, 8.75), P_BRASS_DARK)
+    round_y(m, "grip", 6.5, 9.5, 6.5, 9.5, -7, 6, P_LEATHER, 0.5)
+    for y in (-2.5, 2):
+        round_y(m, "grip_ring", 6.25, 9.75, 6.25, 9.75, y, y + 0.75, P_BRASS, 0.5)
     m.group("clock")
     # the round clock face: an octagon disc facing north / south, a brass rim, the ivory dial, glowing hour marks
-    round_z(m, "rim", 1, 15, 6, 20, 6.75, 9.25, P_BRASS, 3.5)
-    round_z(m, "dial", 2, 14, 7, 19, 6.5, 9.5, P_DIAL, 3)
-    for (x, y) in ((7.5, 17.5), (7.5, 7.5), (2.75, 12.5), (12.75, 12.5), (4.25, 16), (11.25, 16), (4.25, 9), (11.25, 9)):
-        m.box("hour", (x, y, 6.25), (x + 1, y + 1, 9.75), P_GOLD)
-    round_z(m, "hub", 6.25, 9.75, 11.25, 14.75, 6, 10, P_BRASS_DARK, 1)
-    m.box("hub_pin", (7.5, 12.5, 5.75), (8.5, 13.5, 10.25), P_GOLD)
-    # the little hand on the dial, pointing at four
-    m.box("small_hand", (8.25, 10, 6.1), (11.5, 10.75, 9.9), P_STEEL_DARK)
+    round_z(m, "rim", -0.5, 16.5, 6, 23, 6.5, 9.5, P_BRASS, 4.5)
+    round_z(m, "dial", 0.75, 15.25, 7.25, 21.75, 6.25, 9.75, P_DIAL, 4)
+    for (x, y) in ((7.5, 20), (7.5, 8), (1.75, 14), (13.75, 14), (3.25, 18.25), (11.75, 18.25), (3.25, 9.75), (11.75, 9.75)):
+        m.box("hour", (x, y, 6), (x + 1, y + 1, 10), P_GOLD)
+    round_z(m, "hub", 5.75, 10.25, 12.25, 16.75, 5.75, 10.25, P_BRASS_DARK, 1.25)
+    m.box("hub_pin", (7.4, 13.9, 5.5), (8.6, 15.1, 10.5), P_GOLD)
+    m.box("small_hand", (8.5, 11.75, 5.9), (12.5, 12.75, 10.1), P_STEEL_DARK)
     m.group("blade")
-    # the big hand IS the blade: a narrow shaft out of the hub, a spade head, a point
-    m.box("shaft", (6.75, 20, 7.25), (9.25, 40, 8.75), P_STEEL)
-    m.box("shaft_line", (7.6, 20.5, 7), (8.4, 39.5, 9), P_GOLD)
-    for (y0, y1, half) in ((40, 42, 2.25), (42, 44.5, 4), (44.5, 47, 4.75), (47, 49, 3.75), (49, 50.5, 2.5), (50.5, 52, 1.25)):
-        m.box("spade", (C - half, y0, 7.1), (C + half, y1, 8.9), P_STEEL if half > 3 else P_STEEL_DARK)
-    m.box("spade_eye", (7, 44, 6.9), (9, 47, 9.1), P_GOLD)
-    m.box("point", (7.6, 52, 7.6), (8.4, 53.5, 8.4), P_GOLD)
-    # the counterweight hand under the hub, behind the grip's top
-    m.box("tail", (7, 20, 6.4), (9, 21, 9.6), P_BRASS)
+    # the big hand IS the blade: a broad tapering shaft out of the hub, a spade head with a gold eye, a point
+    for (y0, y1, half) in ((23, 30, 3.25), (30, 37, 2.75), (37, 40, 2.25)):
+        m.box("shaft", (C - half + 0.75, y0, 7.1), (C + half - 0.75, y1, 8.9), P_STEEL)
+        m.box("edge", (C - half, y0, 7.4), (C - half + 0.75, y1, 8.6), P_SILVER)
+        m.box("edge", (C + half - 0.75, y0, 7.4), (C + half, y1, 8.6), P_SILVER)
+    m.box("shaft_line", (7.5, 23.5, 6.85), (8.5, 39.5, 9.15), P_GOLD)
+    for (y0, y1, half) in ((40, 41.5, 3.5), (41.5, 43.5, 5.5), (43.5, 46.5, 6.75), (46.5, 49, 6), (49, 51, 4.5), (51, 52.5, 3), (52.5, 54, 1.5)):
+        m.box("spade", (C - half + 0.75, y0, 7.1), (C + half - 0.75, y1, 8.9), P_STEEL)
+        m.box("spade_edge", (C - half, y0, 7.4), (C - half + 0.75, y1, 8.6), P_SILVER)
+        m.box("spade_edge", (C + half - 0.75, y0, 7.4), (C + half, y1, 8.6), P_SILVER)
+    m.box("spade_eye", (6.5, 44, 6.85), (9.5, 48, 9.15), P_GOLD)
+    m.box("point", (7.5, 54, 7.5), (8.5, 55.5, 8.5), P_GOLD)
+    m.box("tail", (6.5, 4, 6.4), (9.5, 6, 9.6), P_BRASS)
     return _held(m, "sword")
 
 
@@ -333,7 +339,7 @@ def ability_weapon_clone():
         m.box("mirror", (x0 + 0.75, 8, 7.2), (x0 + 2.75, 27, 8.8), P_GLASS_LIGHT)
         # the tips lean in and meet over the middle
         m.box("tip", (x0 + (0.75 if side < 0 else 0), 29, 7.45), (x0 + 3.5 - (0 if side < 0 else 0.75), 31.5, 8.55), P_GLASS_LIGHT,
-              rotation=("z", -18 * side, (C, 29, C)))
+              rotation=("z", -22.5 * side, (C, 29, C)))
     m.box("point", (7.25, 31.5, 7.6), (8.75, 34, 8.4), P_CYAN_GEM)
     return _held(m, "sword")
 
