@@ -6,9 +6,11 @@ a question mark at the left end and a red round seal, a little askew, at the rig
 frame: the full banner. Once a loop a wooden stamp comes down on the seal (one squashed frame, specks of ink) and
 the seal is fresh again; the poster's loose corner flutters and dust drifts over its top edge.
 
-chat_frame: its chat banner (banner_themes/chat.py), one chat line, a gust: while it idles the loose corner
-flutters and dust drifts; every two seconds the beam of a lantern sweeps along the poster from the left (it lights
-the paper's edges; behind the words it stays dim) and when it reaches the right end the seal is stamped again."""
+chat_frame: its chat banner (banner_themes/chat.py), one chat line, timeline "scatter": the poster gets shot at.
+While it idles the paper barely moves, a nail glints and dust drifts. Every part has its own event: in a tile two
+bullets go through the paper (a muzzle flash for one frame, a black hole with a torn pale rim and cracks, shreds
+and dust flying off, a wisp of smoke, and the hole closes into the stained paper again); at the left end the
+loose corner whips up in a gust and settles; at the right end the seal is stamped again and dries."""
 import math
 from .lib_a import *
 from . import chat as C
@@ -327,22 +329,33 @@ CHAT_MARKS = "##.#....###..#.."
 CHAT_MOTES = ((9, 5, 0), (27, 11, 2), (44, 7, 1), (58, 13, 3))        # dust: column of the tile, row, where in its drift
 
 
+CHAT_SHOTS = ((14, 3, 0), (46, 14, 3))      # a tile's bullets: column of the tile, the hole's middle row, the step it hits
+CHAT_HOLE = ((-1, -2), (0, -2), (1, -2), (-2, -1), (-1, -1), (0, -1), (1, -1), (2, -1), (-2, 0), (-1, 0), (0, 0), (1, 0), (2, 0),
+             (-2, 1), (-1, 1), (0, 1), (1, 1), (2, 1), (-1, 2), (0, 2), (1, 2))
+CHAT_RIM = ((-2, -2, 1), (-1, -3, 1), (0, -3, 1), (1, -3, 1), (-3, -1, 1), (-3, 0, 1), (2, -2, 1), (-3, 1, 0), (-2, 2, 0),
+            (3, -1, 0), (3, 0, 0), (3, 1, 0), (2, 2, 0), (-1, 3, 0), (0, 3, 0), (1, 3, 0))        # 1: its lit side
+CHAT_CRACKS = (((-4, 0), (-5, 1), (-6, 1)), ((4, 1), (5, 2), (6, 2), (7, 3)), ((-2, 3), (-3, 4), (-3, 5)), ((2, 3), (2, 4), (3, 5)),
+               ((3, -2), (4, -3)))
+CHAT_SHREDS = ((-1.6, -0.5), (1.9, -0.3), (-0.8, 0.5), (1.0, 0.7), (-2.2, 0.2), (0.4, -0.2))   # what flies off: columns and rows a step
+CHAT_LIFE = (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.75, 0.45, 0.2)          # how much of a hole is there, by its age in steps
+CHAT_WHIP = (5, 7, 8, 8, 7, 5, 4, 6, 5, 4, 5, 4)                      # the loose corner in the gust, by step
+HOLE_K = (8, 5, 4)
+
+
 def chat_geo(Geo):
-    return C.bar(Geo, TITLE, "gust")
+    return C.bar(Geo, TITLE, "scatter")
 
 
 def chat_frame(G, i):
     im, px = G.canvas()
     step = i - C.CALM
     idle = i % C.CALM
-    behind = (lambda x: G.flow_at(x, step)) if step >= 0 else (lambda x: -999)
     XL, XR = G.PX0 - 17, G.PX1 + 16
-    curl = 4 + (0, 1, 2, 1)[idle]
+    curl = CHAT_WHIP[step] if step >= 0 else 4
     sx, sy, R, rot = G.PX1 + 5.0, 9.0, 7.5, -0.30
-    us = behind(int(sx))
-    hit = 0 < us <= G.FLOW                                         # the beam has come to the seal: the stamp falls
-    since = (us - 1) // G.FLOW if us > 0 else -1                   # steps since it fell
-    fresh = max(0.0, 1 - since / 9) if since >= 0 else 0.0
+    hit = step == 2                                                # the right end's event: the stamp falls
+    fresh = max(0.0, 1 - (step - 2) / 9) if step >= 2 else 0.0
+    words = lambda x: G.PX0 + C.PAD - 3 <= x <= G.PX1 - C.PAD + 3
 
     def notch(x, y):
         xt = (x - G.TILE0) % 64
@@ -357,22 +370,15 @@ def chat_frame(G, i):
         if (x - XL) + (17 - y) < curl: return False
         return not notch(x, y)
 
-    def beam(x, y):
-        u = behind(x)
-        if u < -20: return 0.0
-        return C.strength(u - 0.11 * (y - 8.5) ** 2, rise=9, body=22, total=58)
-
     for y in range(18):
         for x in range(XL, XR + 1):
             if not on_paper(x, y): continue
             xt = x - G.TILE0
-            s = beam(x, y)
             lit = paper(xt, y, 64, 821, 0.0 if y < 9 else 0.12)
             # how far the paper is in the light: all of it at the two ends, only its edges along the words
             el = (G.PX0 + 2.5 + 6 * C.noise(y, 0, 3, 3, 1 << 10, 16, 871) - x) / 2.5 + 0.5
             er = (x - (G.PX1 - 9.5 + 5 * C.noise(y, 0, 3, 3, 1 << 10, 16, 873))) / 2.5 + 0.5
             e = max(0.0, min(1.0, max(el, er)))
-            words = G.PX0 + C.PAD - 3 <= x <= G.PX1 - C.PAD + 3
             if y in (0, 1):
                 c = lit if y == 0 else C.lerp(lit, PAPER_D, 0.35 * (1 - e))
             elif y == 16:
@@ -394,20 +400,17 @@ def chat_frame(G, i):
                 elif f < 0.07: dark = C.lerp(dark, PANEL_K, 0.55)
                 if y == 2: dark = C.lerp(dark, PAPER_DD, 0.45)                                 # the light dies away under the head
                 if y == 15: dark = C.lerp(BAND_D, PANEL_K, 0.25) if XL + 4 <= x <= XR - 3 else dark     # the strip's upper row
-                dark = C.lerp(dark, (150, 104, 56), 0.5 * s)                                   # the beam, dim behind the words
-                dark = C.hush(dark, 0.045 + 0.05 * s)
+                dark = C.hush(dark, 0.045)
                 c = C.lerp(dark, lit, e)
                 if 0.25 < e < 1: c = C.lerp(c, STAIN, 0.55)                                    # the stain's tide line
-                if words: c = C.hush(c, 0.05 + 0.05 * s)
-            if y in (0, 1, 16, 17) or e > 0:
-                c = C.lerp(c, BEAM, (0.62 if y in (0, 1, 17) else 0.35 if y == 16 else 0.5 * e) * s)
+                if words(x): c = C.hush(c, 0.05)
             rim = not (on_paper(x, y - 1) and on_paper(x - 1, y) and on_paper(x + 1, y) and on_paper(x, y + 1))
-            if rim and (y in (0, 1) or x - XL <= 3): c = C.lerp(PAPER_HI, BEAM, s)             # the tear's pale core
-            elif rim and y == 17: c = C.lerp(PAPER_L, BEAM, 0.5 * s)
+            if rim and (y in (0, 1) or x - XL <= 3): c = CORE                                  # the tear's pale core
+            elif rim and y == 17: c = PAPER_L
             px[x, y] = tuple(c) + (255,)
 
     P = lambda x, y, c: C.put(px, G, x, y, c) if 0 <= y <= 17 else None
-    # a crease down the left end and a stain's tide line on the right
+    # a crease down the left end
     for y in range(1, 17):
         x = XL + 4 + (y > 9)
         if on_paper(x, y) and px[x, y][0] > 180: P(x, y, C.lerp(px[x, y][:3], PAPER_DD, 0.35))
@@ -418,12 +421,17 @@ def chat_frame(G, i):
         for k, v in enumerate(row):
             c = box_col(v, k, r, 851)
             if v == "#" and row[k - 1] != "#" and r != 4: c = INK_L
-            P(bx + k, by + r, C.lerp(c, BEAM, 0.3 * beam(bx + k, by + r)) if v in "bq" else c)
-    for k in range(1, 12): P(bx + k, by + 13, C.lerp(px[bx + k, by + 13][:3], PAPER_DD, 0.5)) if on_paper(bx + k, by + 13) and by + 13 < 16 else None
+            if on_paper(bx + k, by + r): P(bx + k, by + r, c)
+    for k in range(1, 12): P(bx + k, by + 13, C.lerp(px[bx + k, by + 13][:3], PAPER_DD, 0.5)) if on_paper(bx + k, by + 13) else None
 
-    # the nails
-    nail(lambda x, y, c: P(x, y, c) if y < 4 else None, XL + 3, 0)
-    nail(lambda x, y, c: P(x, y, c) if y < 4 else None, XR - 5, 0)
+    # the nails; while the banner idles one of them glints
+    for n, nx in enumerate((XL + 3, XR - 5)):
+        nail(lambda x, y, c: P(x, y, c) if y < 4 else None, nx, 0)
+        if step < 0 and idle == 1 + 2 * n:
+            P(nx, 0, (255, 248, 226)); P(nx + 1, 0, RUST_L); P(nx, 1, RUST_L)
+            if on_paper(nx - 1, 0): P(nx - 1, 0, (255, 248, 226))
+        elif step < 0 and idle == (2 + 2 * n) % 4:
+            P(nx, 0, (255, 226, 180))
 
     # the loose corner, folded over
     for a in range(curl + 1):
@@ -434,6 +442,10 @@ def chat_frame(G, i):
     for a in range(curl + 2):
         for x, y in ((XL + curl + 1, 17 - a), (XL + a, 17 - curl - 1)):
             if on_paper(x, y) and x < bx: P(x, y, PAPER_DD)
+    if step in (1, 2, 3):                                           # the gust: dust blown off the corner
+        for k, (a, b) in enumerate(((2, 13), (5, 15), (0, 10))):
+            x, y = XL + a - step - k % 2, 17 - b - step + 1 + k
+            if 0 <= y <= 17 and px[x, y][3] == 0: P(x, y, PAPER_L if step < 3 else PAPER_D)
 
     # the seal
     for y in range(18):
@@ -442,23 +454,84 @@ def chat_frame(G, i):
             ink = seal_ink(x + 0.5 - sx, y + 0.5 - sy, R, rot, 861, 1.0 if hit else 0.0)
             if ink is None: continue
             c = seal_col(ink, px[x, y][:3], fresh, x > G.PX1 - 6)
-            if G.PX0 + C.PAD - 3 <= x <= G.PX1 - C.PAD + 3: c = C.hush(c, 0.10)
+            if words(x): c = C.hush(c, 0.10)
             px[x, y] = tuple(c) + (255,)
-    if 1 <= since <= 3:                                             # specks of ink
+    if 3 <= step <= 5:                                              # specks of ink
+        since = step - 2
         for n, ang in enumerate((-2.6, -2.0, -1.0, -0.3, 0.4, 1.1, 2.1, 2.8)):
             d = R + 0.5 + 2.0 * since + (n % 3)
             x, y = int(sx + d * math.cos(ang)), int(sy + d * math.sin(ang) * 0.8)
             if since == 3 and n % 2: continue
             if x > G.PX1 - C.PAD + 3: P(x, y, SEAL_L if since == 1 else SEAL)
 
-    # dust: drifting while the banner idles, bright for a moment where the beam is
+    def dim(x, y, c, cap):
+        """a colour as it may be at this place: anything on the words' rows is kept dark"""
+        return C.hush(c, cap) if 2 <= y <= 15 and words(x) else c
+
+    # dust: drifting while the banner idles
     for x0 in range(G.TILE0, G.R0, 64):
         for a, b, ph in CHAT_MOTES:
-            t = (idle + ph) % 4
+            t = (idle + ph) % 4 if step < 0 else ph % 4
             x, y = x0 + a + (0, 1, 1, 0)[t], b + (0, 0, 1, 1)[t]
             if not (G.TILE0 <= x < G.R0): continue
-            s = beam(x, y)
-            C.blend(px, G, x, y, C.hush(PAPER_L, 0.10 + 0.04 * s), 255 if s > 0.3 else 170 if t % 2 else 120)
+            C.blend(px, G, x, y, C.hush(PAPER_L, 0.13), 170 if t % 2 else 120)
+
+    # a tile's event: two bullets through the paper
+    if step >= 0:
+        for x0 in range(G.TILE0, G.R0, 64):
+            for n, (hx, hy, at) in enumerate(CHAT_SHOTS):
+                age = step - at
+                cx = x0 + hx
+                if age < 0 or age >= len(CHAT_LIFE): continue
+                up = hy < 9                                         # at the head, or at the foot (drawn upside down)
+                fy = lambda b: hy + b if up else hy - b
+                ok = lambda x, y: x0 <= x < min(x0 + 64, G.R0) and 0 <= y <= 17 and on_paper(x, y)
+                if age == 0:                                        # the flash: a small star on the paper's edge
+                    ey = 1 if up else 16
+                    for a, b, c in ((0, 0, (255, 255, 244)), (-1, 0, (255, 240, 170)), (1, 0, (255, 240, 170)), (0, -1, (255, 240, 170)),
+                                    (0, 1, (255, 240, 170)), (-2, 0, (255, 190, 90)), (2, 0, (255, 190, 90)), (-3, 0, (236, 130, 50)), (3, 0, (236, 130, 50)),
+                                    (-1, -1, (255, 190, 90)), (1, 1, (255, 190, 90)), (1, -1, (255, 190, 90)), (-1, 1, (255, 190, 90))):
+                        if 0 <= ey + b <= 17 and x0 <= cx + a < G.R0:
+                            C.put(px, G, cx + a, ey + b, dim(cx + a, ey + b, c, 0.14))
+                    continue
+                life = CHAT_LIFE[age]
+                for line in CHAT_CRACKS[:4 if n == 0 else 5][n:]:   # the cracks
+                    for k, (a, b) in enumerate(line[:len(line) if age > 1 else 2]):
+                        x, y = cx + (a if n == 0 else -a), fy(b)
+                        if ok(x, y):
+                            u = px[x, y][:3]
+                            P(x, y, C.lerp(u, C.hush(PAPER_D, 0.085 if k < 2 else 0.065) if C.lum(u) < 0.12 else INK, life))
+                for a, b, lit in CHAT_RIM:                          # the torn rim: pale where the light falls
+                    x, y = cx + a, hy + b
+                    if not ok(x, y): continue
+                    u = px[x, y][:3]
+                    c = (CORE if lit else PAPER_DD) if C.lum(u) > 0.12 else C.hush(CORE, 0.10) if lit else C.hush(PAPER_D, 0.055)
+                    P(x, y, C.lerp(u, c, life))
+                for a, b in CHAT_HOLE:                              # the hole: black
+                    x, y = cx + a, hy + b
+                    if 0 <= y <= 17 and x0 <= x < G.R0 and (on_paper(x, y) or life == 1.0):
+                        u = px[x, y][:3] if px[x, y][3] else (8, 5, 4)
+                        if life < 0.5 and abs(a) + abs(b) > 1: continue          # it closes from its rim
+                        P(x, y, C.lerp(u, HOLE_K, min(1.0, life * 1.2)))
+                if age <= 4:                                        # shreds of paper and dust, flying off and falling
+                    for k, (vx, vy) in enumerate(CHAT_SHREDS):
+                        if age == 4 and k % 2: continue
+                        x = int(round(cx + vx * (age + 0.5) * (1 if n == 0 else -1)))
+                        y = int(round(hy + (vy * age + 0.22 * age * age) * (1 if up or True else -1) + (0 if up else -2 * age * (k % 2))))
+                        if not (x0 <= x < min(x0 + 64, G.R0) and 0 <= y <= 17): continue
+                        if (x - cx) ** 2 + (y - hy) ** 2 < 7: continue
+                        c = (CORE, PAPER_L, PAPER_D)[k % 3] if age < 3 else PAPER_D
+                        P(x, y, dim(x, y, c, 0.14))
+                        if k % 3 == 0 and age < 3 and x0 <= x + 1 < G.R0: P(x + 1, y, dim(x + 1, y, PAPER_D, 0.10))
+                if 2 <= age <= 6:                                   # a wisp of smoke, curling off the hole
+                    for k in range(4):
+                        t = age - 2 + k * 0.8
+                        x = int(round(cx + (3 + 1.4 * t + math.sin(t * 1.3)) * (1 if n == 0 else -1)))
+                        y = int(round(hy + (1.2 * math.sin(t * 0.9) + 0.3 * t) * (1 if up else -1) * (1 if up else 1.6)))
+                        if not (x0 <= x < min(x0 + 64, G.R0) and 2 <= y <= 15 and on_paper(x, y)): continue
+                        u = px[x, y][:3]
+                        if C.lum(u) > 0.12: continue
+                        P(x, y, C.hush(C.lerp(u, (150, 140, 128), 0.5 * (1 - (age - 2) / 6)), 0.09))
 
     C.gem_pixels(px, {(G.DIV - 3 + k, G.MID - 3 + r): CHAT_SEAL[v] for r, row in enumerate(CHAT_DOT) for k, v in enumerate(row) if v != "."})
     return im
