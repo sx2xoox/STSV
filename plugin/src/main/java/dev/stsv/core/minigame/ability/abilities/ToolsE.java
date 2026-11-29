@@ -43,8 +43,6 @@ final class ToolsE {
 
     private final Ctx ctx;
     private final List<Display> live = new ArrayList<>();
-    /** Players whose sky this ability turned: what to put back (their time offset, relative, weather) and what was set. */
-    private final Map<UUID, Object[]> skies = new HashMap<>();
 
     ToolsE(Ctx ctx) {
         this.ctx = ctx;
@@ -263,26 +261,40 @@ final class ToolsE {
 
     /**
      * Their sky turned for ticks: a time of day (and weather, or null), only for them. Put back after (and at the
-     * owner's end); a player whose sky someone else changed meanwhile (they left the match) is left alone.
+     * owner's end). Shared by every ability of roster E: what a player's sky was before the first turn is kept once, and
+     * put back when the last turn on them ends; a player whose sky someone else changed meanwhile (they left the match)
+     * is left alone.
      */
     void sky(Collection<Player> who, long time, WeatherType weather, int ticks) {
         for (Player p : who) {
             UUID id = p.getUniqueId();
-            skies.putIfAbsent(id, new Object[]{p.getPlayerTimeOffset(), p.isPlayerTimeRelative(), p.getPlayerWeather(), time});
-            skies.get(id)[3] = time;
+            ORIGINAL.putIfAbsent(id, new Object[]{p.getPlayerTimeOffset(), p.isPlayerTimeRelative(), p.getPlayerWeather()});
+            HOLDS.merge(id, 1, Integer::sum);
+            LAST.put(id, time);
+            held.add(id);
             p.setPlayerTime(time, false);
             if (weather != null) p.setPlayerWeather(weather);
-            ctx.later(ticks, () -> restore(id, time));
+            ctx.later(ticks, () -> release(id));
         }
     }
 
-    private void restore(UUID id, long setTo) {
-        Object[] was = skies.get(id);
-        if (was == null || (long) was[3] != setTo) return;      // a later turn of the sky is still running
-        skies.remove(id);
+    /** What each turned player's sky was, how many turns hold it, the time last set. Main thread only. */
+    private static final Map<UUID, Object[]> ORIGINAL = new HashMap<>();
+    private static final Map<UUID, Integer> HOLDS = new HashMap<>();
+    private static final Map<UUID, Long> LAST = new HashMap<>();
+    /** This ability's turns still running (one entry a turn). */
+    private final List<UUID> held = new ArrayList<>();
+
+    private void release(UUID id) {
+        if (!held.remove(id)) return;
+        int left = HOLDS.merge(id, -1, Integer::sum);
+        if (left > 0) return;
+        HOLDS.remove(id);
+        Object[] was = ORIGINAL.remove(id);
+        Long last = LAST.remove(id);
         Player p = Bukkit.getPlayer(id);
-        if (p == null || !p.isOnline()) return;
-        if (p.isPlayerTimeRelative() || p.getPlayerTimeOffset() != setTo) return;   // someone else set it since
+        if (was == null || last == null || p == null || !p.isOnline()) return;
+        if (p.isPlayerTimeRelative() || p.getPlayerTimeOffset() != last) return;   // someone else set it since
         long offset = (long) was[0];
         boolean relative = (boolean) was[1];
         if (relative && offset == 0) p.resetPlayerTime();
@@ -291,9 +303,8 @@ final class ToolsE {
         else p.setPlayerWeather((WeatherType) was[2]);
     }
 
-    /** Puts every turned sky back now (the ability's end). */
+    /** Puts back every sky this ability still holds (the ability's end). */
     void restore() {
-        for (Map.Entry<UUID, Object[]> e : new ArrayList<>(skies.entrySet())) restore(e.getKey(), (long) e.getValue()[3]);
-        skies.clear();
+        for (UUID id : new ArrayList<>(held)) release(id);
     }
 }
