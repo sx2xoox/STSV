@@ -1,0 +1,35 @@
+# 화염술사 (능력자 대전). 글과 숫자를 바꾸면 /관리자 리로드 뒤 다음 경기부터 적용
+# 문서: docs/admin/능력자_대전_능력_만들기.md · 코드: dev.stsv.core.minigame.ability.abilities.Pyromancer
+name: 화염술사
+color: "#ff7a2f"
+group: 단순
+difficulty: 1
+weapon:
+  name: 화염 지팡이
+  model: ability_weapon_pyro
+  attack: bolt
+  damage: 3
+  interval: 12
+  range: 16
+  bolt-speed: 1.5
+  text: "불씨를 쏩니다"
+passive:
+  name: 불씨
+  text: "내 공격에 맞은 적이 {burn_seconds}초 동안 탑니다."
+active:
+  name: 화염구
+  cooldown: 7
+  text: "포물선으로 날아가 터지는 화염구. 주변 {fireball_radius}칸에 {fireball_damage} 피해를 주고 밀어냅니다."
+ultimate:
+  name: 화염 고리
+  text: "{ring_warning}초 뒤 나를 따라다니는 불의 벽이 {ring_seconds}초 동안 둘러쌉니다. 벽에 닿은 적은 {ring_damage} 피해를 입고 튕겨 나갑니다."
+params:
+  burn_seconds: 2
+  fireball_damage: 5
+  fireball_radius: 3
+  fireball_speed: 1.1
+  ring_radius: 5
+  ring_seconds: 4
+  ring_warning: 0.6
+  ring_damage: 2.5
+  ring_inner_damage: 1

@@ -98,6 +98,7 @@ public record AbilitySpec(String id, String name, String color, String group, in
         out.add("<gray>" + "★".repeat(difficulty) + "<dark_gray>" + "★".repeat(3 - difficulty) + " <gray>" + group);
         out.add("");
         out.add("<white>좌클릭</white> <gray>" + weapon.name() + (weapon.text().isBlank() ? "" : " · " + params.fill(weapon.text())));
+        out.add("<dark_gray> " + weaponLine());
         out.add(c + "<b>패시브</b> " + passive.name());
         wrap(out, params.fill(passive.text()));
         out.add(c + "<b>우클릭</b> " + active.name() + " <dark_gray>(" + Params.format(active.cooldown()) + "초)");
@@ -105,6 +106,13 @@ public record AbilitySpec(String id, String name, String color, String group, in
         out.add(c + "<b>F</b> " + ultimate.name() + " <dark_gray>(궁극기)");
         wrap(out, params.fill(ultimate.text()));
         return out;
+    }
+
+    /** The weapon's numbers: damage and rhythm (and a bolt's reach). */
+    public String weaponLine() {
+        if (weapon.attack() == Attack.BOLT)
+            return "피해 " + Params.format(weapon.damage()) + " · " + Params.format(weapon.interval() / 20.0) + "초마다 · " + Params.format(weapon.range()) + "칸";
+        return "피해 " + Params.format(weapon.damage()) + " · 초당 " + Params.format(weapon.speed()) + "번 · 사거리 " + Params.format(weapon.reach()) + "칸";
     }
 
     /** A skill's text under its name: grey, cut into lines of about 28 letters at spaces. */

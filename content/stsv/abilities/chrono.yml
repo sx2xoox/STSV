@@ -1,0 +1,31 @@
+# 시간술사 (능력자 대전). 코드: dev.stsv.core.minigame.ability.abilities.Chrono
+name: 시간술사
+color: "#ffc94a"
+group: 제어·지형
+difficulty: 2
+weapon:
+  name: 시곗바늘 검
+  model: ability_weapon_chrono
+  attack: melee
+  damage: 4.5
+  speed: 1.1
+  reach: 3.2
+  text: "길고 묵직한 베기"
+passive:
+  name: 가속
+  text: "맞으면 {haste_seconds}초 동안 {haste_speed}% 빨라집니다. ({haste_cooldown}초마다)"
+active:
+  name: 되감기
+  cooldown: 12
+  text: "{rewind_seconds}초 전의 자리와 체력으로 돌아갑니다. 걸린 효과도 풀립니다."
+ultimate:
+  name: 시간 정지
+  text: "주변 {stop_radius}칸의 시간이 {stop_seconds}초 멈춥니다. 안의 적은 굳고 날아가던 것은 공중에 멈춥니다. 풀릴 때 {stop_damage} 피해."
+params:
+  haste_seconds: 1.5
+  haste_speed: 30
+  haste_cooldown: 4
+  rewind_seconds: 4
+  stop_radius: 8
+  stop_seconds: 2
+  stop_damage: 3

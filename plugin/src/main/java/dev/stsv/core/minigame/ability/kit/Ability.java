@@ -40,6 +40,18 @@ public abstract class Ability {
     /** F with a full gauge. Return ok to spend the gauge (and announce it to everyone). */
     public abstract Result ultimate();
 
+    /**
+     * A left click with the weapon (whether or not it hits): the weapon's own swing look and sound (a melee weapon's
+     * whoosh and trail). The hit itself comes through {@link #dealt} with {@link Hit#basic()}.
+     */
+    public void swing() {}
+
+    /**
+     * A staff's left click fired a bolt: dress it (look, trail, sound). It already flies and hurts with the weapon's
+     * numbers; set its look, trail and an onEnd puff here. Called before it is launched.
+     */
+    public void bolt(Projectile shot) {}
+
     public void beforeDeal(Hit hit) {}
 
     public void beforeTake(Hit hit) {}

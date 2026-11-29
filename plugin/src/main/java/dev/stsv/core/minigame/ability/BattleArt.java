@@ -1,0 +1,53 @@
+package dev.stsv.core.minigame.ability;
+
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.title.Title;
+
+import java.time.Duration;
+
+/**
+ * The match's pictures from the resource pack (tools/assetgen/ability_art.py draws them into content/stsv/assets/stsv):
+ * <ul>
+ *   <li>stsv:ability_ui: the big title banners (전투 시작!, 승리!, 탈락, 궁극기!, 능력 공개) and the slot machine's frame</li>
+ *   <li>stsv:ability/&lt;id&gt;: each ability's card (its icon in a frame in its colour), the reveal's reels</li>
+ * </ul>
+ * The characters here and the script's must agree (AbilityArtTest). Without the pack the titles fall back to words.
+ */
+public final class BattleArt {
+
+    public static final Key UI = Key.key("stsv", "ability_ui");
+    public static final char FIGHT = '', VICTORY = '', OUT = '', ULT = '', REVEAL = '', FRAME = '';
+    /** Each ability's card: this character in the font stsv:ability/&lt;id&gt;. */
+    public static final char CARD = '';
+
+    private BattleArt() {}
+
+    public static Key cardFont(String id) {
+        return Key.key("stsv", "ability/" + id);
+    }
+
+    public static Component card(String id) {
+        return Component.text(String.valueOf(CARD)).font(cardFont(id)).color(NamedTextColor.WHITE);
+    }
+
+    public static Component banner(char c) {
+        return Component.text(String.valueOf(c)).font(UI).color(NamedTextColor.WHITE);
+    }
+
+    public static Title title(Component big, Component sub, int fadeIn, int stay, int fadeOut) {
+        return Title.title(big, sub == null ? Component.empty() : sub,
+                Title.Times.times(Duration.ofMillis(fadeIn * 50L), Duration.ofMillis(stay * 50L), Duration.ofMillis(fadeOut * 50L)));
+    }
+
+    /** The item model of an ability's weapon (stsv:&lt;model&gt;). */
+    public static org.bukkit.NamespacedKey weaponModel(String model) {
+        return new org.bukkit.NamespacedKey("stsv", model);
+    }
+
+    /** The item model of an ability's icon (stsv:ability_icon_&lt;id&gt;: a flat picture, for menus and the reveal). */
+    public static org.bukkit.NamespacedKey iconModel(String id) {
+        return new org.bukkit.NamespacedKey("stsv", "ability_icon_" + id);
+    }
+}

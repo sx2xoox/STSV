@@ -1,0 +1,13 @@
+# 능력자 대전 칭호 (/능력자대전). 코어 AbilityBattle.TITLE_* 가 줌
+ability_first_win:
+  name: "<gradient:#ff7a2f:#a66bff><b>[각성자]</b></gradient>"
+  description: "능력자 대전 첫 승리"
+  category: event
+ability_wins10:
+  name: "<gradient:#ffc94a:#ff7a2f:#a66bff:#4fd1e8><b>[초월자]</b></gradient>"
+  description: "능력자 대전 10승"
+  category: event
+ability_ace:
+  name: "<gradient:#8e1b1b:#ff3b30><b>[학살자]</b></gradient>"
+  description: "능력자 대전 한 판에 5명 처치"
+  category: event

@@ -35,6 +35,10 @@ final class Fighter {
     int spawn;
     int arrowsLeft;
     boolean started;
+    // the reveal's reel: its turn, the chosen card, the faces, the card in front now
+    double reelTurn;
+    int reelChosen = -1, reelShown = -1;
+    java.util.List<String> reelFaces = java.util.List.of();
 
     Fighter(Player p) {
         this.id = p.getUniqueId();

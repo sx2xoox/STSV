@@ -1,0 +1,32 @@
+# 순간이동술사 (능력자 대전). 코드: dev.stsv.core.minigame.ability.abilities.Blinker
+name: 순간이동술사
+color: "#a66bff"
+group: 이동
+difficulty: 2
+weapon:
+  name: 균열 단검
+  model: ability_weapon_blink
+  attack: melee
+  damage: 3
+  speed: 1.7
+  reach: 2.8
+  text: "빠르고 짧은 찌르기"
+passive:
+  name: 기습
+  text: "순간이동하고 {ambush_seconds}초 안의 첫 공격이 {ambush_bonus}% 더 아픕니다."
+active:
+  name: 점멸
+  cooldown: 6
+  text: "보는 쪽으로 최대 {blink_distance}칸 순간이동합니다. 벽 앞에서는 멈춥니다."
+ultimate:
+  name: 차원 교환
+  text: "보이는 적과 {swap_warning}초 동안 균열로 이어진 뒤 자리를 바꿉니다. 그 적은 {swap_damage} 피해를 입고 {swap_stun}초 기절합니다."
+params:
+  ambush_seconds: 3
+  ambush_bonus: 60
+  blink_distance: 8
+  afterimage_seconds: 0.6
+  swap_range: 25
+  swap_warning: 0.4
+  swap_damage: 3
+  swap_stun: 1

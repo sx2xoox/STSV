@@ -1,0 +1,33 @@
+# 분신술사 (능력자 대전). 코드: dev.stsv.core.minigame.ability.abilities.Cloner
+name: 분신술사
+color: "#4fd1e8"
+group: 상황·심리전
+difficulty: 2
+weapon:
+  name: 쌍거울 검
+  model: ability_weapon_clone
+  attack: melee
+  damage: 3.5
+  speed: 1.4
+  reach: 3
+  text: "두 번 베이는 거울 날"
+passive:
+  name: 거울 파편
+  text: "적이 내 분신을 치면 분신이 터져 {burst_radius}칸 안에 {burst_damage} 피해를 주고 {burst_slow_seconds}초 느리게 합니다."
+active:
+  name: 거울 분신
+  cooldown: 9
+  text: "옆에 분신이 나타나 {clone_seconds}초 동안 내 움직임을 그대로 따라 합니다."
+ultimate:
+  name: 거울 미궁
+  text: "분신 셋이 나를 둘러싸고 나는 그중 한 자리로 섞여 들어갑니다. 분신은 {ult_seconds}초 동안 나를 따라 합니다."
+params:
+  burst_damage: 4
+  burst_radius: 3
+  burst_slow: 30
+  burst_slow_seconds: 1.5
+  clone_offset: 2
+  clone_seconds: 6
+  ult_distance: 4
+  ult_seconds: 6
+  ult_vanish_seconds: 0.5
