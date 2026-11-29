@@ -40,7 +40,7 @@ BULL = ("hK.....................Kg",
         "......KKKKrRRRrKKKK......")
 BULL_COL = {"K": (40, 18, 14), "h": (255, 250, 226), "H": (236, 214, 164), "g": (168, 136, 96),
             "l": (255, 218, 140), "L": (240, 174, 88), "M": (198, 120, 52), "D": (138, 74, 36), "d": (88, 42, 24),
-            "S": (252, 218, 182), "s": (200, 150, 116), "N": (70, 28, 22), "R": (255, 230, 120), "r": (204, 144, 40),
+            "W": (255, 240, 216), "S": (246, 208, 172), "s": (204, 154, 120), "t": (150, 100, 82), "N": (70, 28, 22), "R": (255, 230, 120), "r": (204, 144, 40),
             "E": (255, 44, 40), "e": (150, 10, 18)}
 BULL_W, BULL_H = len(BULL[0]), len(BULL)
 assert all(len(r) == BULL_W for r in BULL)
@@ -65,14 +65,14 @@ BULL_HALF = ("hhK..............",
              "......KLMMMKKKMML",
              "......KLLMMMMMMLL",
              ".....KLLMMMMMMMML",
-             ".....KSSSSSSSSSSS",
-             ".....KSSNNNSSSSSS",
-             ".....KSNNNNsSSSSS",
-             ".....KSsNNsSSRSSS",
-             "......KsSSSSSRsss",
-             ".......KsssssRrss",
+             ".....KWWWWWWSSSSS",
+             ".....KWSNNNsSSSSs",
+             ".....KSNNNNtSSSSs",
+             ".....KSsNNtsSRSSs",
+             "......KssSSssRsst",
+             ".......KtssssRrtt",
              "........KKKKKKRRR")
-BULL_FAR = {"h": "H", "H": "g", "l": "L", "L": "M", "M": "D", "D": "d", "S": "s"}
+BULL_FAR = {"h": "H", "H": "g", "l": "L", "L": "M", "M": "D", "D": "d", "W": "S", "S": "s", "s": "t"}
 BULL_BIG = tuple(row + "".join((BULL_FAR.get(v, v) if c < 11 or v in "hH" else "M" if v == "l" else v) for c, v in enumerate(row[:16]))[::-1]
                  for row in BULL_HALF)
 
@@ -280,7 +280,7 @@ def chat_geo(Geo):
 def chat_env(u):
     """how far a candle has shot up, u columns behind the front: all the way at the front, settling behind it"""
     if u < 0: return 0.0
-    return max(0.0, 1 - u / 90) ** 1.8 if u > 2 else 1.0
+    return max(0.0, 1 - u / 62) ** 1.6 if u > 2 else 1.0
 
 
 def chat_line(u):
@@ -311,11 +311,14 @@ def chat_frame(G, i):
         body = k < 3 and y >= ytop
         wick = k == 1 and ytop - (2 if e == 0 else 1) <= y < ytop
         heat = C.strength(ux, rise=2, body=14, total=44)
+        spark = step >= 0 and 0 <= ux < 4                         # the spark that runs along both edges with the front
+        halo = abs(x - G.DIV) <= 5 and abs(y - G.MID) <= 5        # the gem's cell: kept dark, so the gem always shows
         if y <= 1:                                                # the ticker strip
             v = TICK[(xa + 4 * idle) % 16]
             c = TICK_COL[v][0]
             if y == 1: c = lerp((10, 9, 14), c, 0.0 if v == "." else 0.3)       # its light on the board under it
             c = lerp(c, HOT if y == 0 else (190, 40, 40), 0.85 * heat)
+            if spark and y == 0: c = (255, 255, 255)
         elif y >= 16:                                             # the candles' feet: the bottom edge
             if k == 3: c = lerp((14, 6, 10), (120, 14, 22), heat)
             else:
@@ -323,27 +326,27 @@ def chat_frame(G, i):
                 c = ((L, M, M), (M, D, D))[y - 16][k] if body else (30, 8, 12)
                 if y == 16 and ytop == 16: c = lerp(c, (255, 255, 255), 0.25)
                 c = lerp(c, HOT, 0.8 * heat)
+            if spark: c = (255, 255, 255) if y == 17 or k < 3 else HOT
         else:                                                     # the board behind the words
             dot = xa % 2 == 0 and y % 2 == 1
             c = LED_DOT if dot else LED_BG
             if y == 15: c = lerp(c, (70, 8, 14), 0.5)
             elif y == 14: c = lerp(c, (70, 8, 14), 0.2)
             elif y == 2: c = lerp(c, (60, 40, 24), 0.35)
-            c = lerp(c, (84, 8, 16), 0.5 * C.strength(ux, rise=6, body=30, total=100))
             front = 0 <= u < 16
-            if body or wick:
-                lit = DN if blue else UP
-                cap = (0.115 if front else 0.028 + 0.036 * e) * ((1.3, 1.0, 0.62)[k] if body else 0.8)
-                if body and y == ytop: cap *= 1.5
-                c = C.hush(lit, cap if dot or front else cap * 0.55)
-            else:
+            if halo:
                 c = C.hush(c, 0.03)
-            if step >= 0 and 0 <= ux < 72:                        # the line
+            elif body or wick:                                    # a candle behind the words: a dark red shape, never bright
+                lit = DN if blue else UP
+                cap = (0.062 if front else 0.026 + 0.022 * e) * ((1.3, 1.0, 0.62)[k] if body else 0.8)
+                if body and y == ytop and e == 0: cap *= 1.5
+                c = C.hush(lit, cap if dot else cap * 0.5)
+            else:
+                c = C.hush(lerp(c, (84, 8, 16), 0.22 * C.strength(ux, rise=6, body=30, total=100)), 0.03)
+            if step >= 0 and 0 <= ux < 72 and not halo:           # the line: dim too
                 ya, yb = chat_line(ux), chat_line(max(0, ux - 1))
                 if min(ya, yb) <= y <= max(ya, yb):
-                    if ux < 3: c = HOT
-                    elif ux < 16: c = (255, 78, 66)
-                    else: c = C.hush((255, 60, 56), 0.03 + 0.09 * (1 - (ux - 16) / 56))
+                    c = C.hush((255, 64, 56), 0.13 if ux < 16 else 0.035 + 0.06 * (1 - (ux - 16) / 56))
         if dr < 3:                                                # the right end's steel cap
             g = y / 17
             c = (lerp(STEEL_L, STEEL_D, g), lerp((224, 228, 240), STEEL, g), STEEL_K)[dr]

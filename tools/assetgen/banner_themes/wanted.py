@@ -56,31 +56,32 @@ def paper(xt, y, wrap, seed, shade=0.0):
     return C.lerp(c, PAPER_DD, shade)
 
 
-def seal_ink(dx, dy, R, rot, seed, squash=0.0):
+def seal_ink(dx, dy, R, rot, seed, squash=0.0, wear=0.84):
     """the round seal about its centre: None, or 0 .. 1 (how strong the ink is there). A thick ring and in it a
     five-pointed star, turned by rot; worn: patches of it did not take"""
     dx, dy = dx / (1 + 0.16 * squash), dy / (1 - 0.14 * squash)
     r = math.hypot(dx, dy)
     if r > R: return None
     ink = None
-    if r > R - 1.75: ink = 1.0
+    if r > R - (1.75 if R < 8 else 2.1): ink = 1.0
     else:
-        ro, ri = R - 3.0, (R - 3.0) * 0.44
+        ro = R - 3.0 if R < 8 else R - 3.3
+        ri = ro * (0.44 if R < 8 else 0.48)
         a = (math.atan2(dy, dx) - rot + math.pi / 2) % (2 * math.pi / 5)
         a = min(a, 2 * math.pi / 5 - a)
         qx, qy = ri * math.cos(math.pi / 5) - ro, ri * math.sin(math.pi / 5)
         if r <= ro * qy / (math.cos(a) * qy - math.sin(a) * qx) + 0.15: ink = 0.95
     if ink is None: return None
     worn = C.noise(dx + 40, dy + 40, 2, 2, 64, 64, seed)
-    if worn > 0.84 and squash < 0.5: return None                 # where the stamp did not take
+    if worn > wear and squash < 0.5: return None                 # where the stamp did not take
     return ink * (0.8 + 0.2 * rnd(dx + 41, dy + 43, seed + 5))
 
 
 def seal_col(ink, under, fresh, lit):
     """the seal's ink over what is under it: dried it is a dull red that lets the paper through, fresh it is
     bright and wet"""
-    dry = C.lerp(under, SEAL if lit else (166, 30, 30), (0.9 if lit else 0.94) * ink)
-    return C.lerp(dry, SEAL_L if lit else SEAL, fresh * 0.9)
+    dry = C.lerp(under, SEAL if lit else (206, 40, 36), (0.9 if lit else 0.96) * ink)
+    return C.lerp(dry, SEAL_L, fresh * 0.9)
 
 
 # ------------------------------------------------------------------------------------------------
@@ -120,13 +121,16 @@ STAMPER = (".....ooooo.....",
            ".orrrrrrrrrrro.")
 STAMPER_PAL = {"o": (30, 18, 12), "h": (196, 126, 64), "w": (240, 188, 120), "m": (154, 92, 46), "d": (104, 58, 30),
                "b": (220, 176, 74), "y": (255, 232, 150), "B": (156, 112, 40), "r": SEAL_D}
-HEAD = (0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 2, 1, 1, 0, 0, 0)          # the torn top edge: rows missing, by column of the tile
-FOOT = (0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 0)          # the torn bottom edge
+# the torn top edge: rows missing, by column of the tile of 32 (two long rips in it), and the torn bottom edge
+HEAD = (0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 2, 4, 3, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 2, 2, 1, 0, 0)
+FOOT = (0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 2, 3, 3, 1, 0, 0, 0, 0, 1, 0)
+CORE = (255, 249, 228)                                           # a tear's fibre core
 MARKS = "###.##.####.###."
 HEADLINE = ("............#...", "#########..###..", "............#...")     # the head's ornament: a bar and a lozenge                                       # the print: marks that are no letters
 FLUTTER = (0, 0, 0, 1, 2, 1, 0, 0, 0, 0, 1, 2, 2, 1, 0, 0)
 STAMP_AT = 12                                                    # the frame the stamp hits
-STAMP_Y = {9: -19, 10: -11, 11: -4, 12: 1, 13: -5, 14: -13, 15: -21}
+STAMP_Y = {9: -22, 10: -14, 11: -6, 12: 1, 13: -6, 14: -14, 15: -22}     # how high it is over the seal
+STAMP_ROOM = 9                                                   # rows over the poster the stamp is seen in
 
 
 def box_col(v, x, y, seed):
@@ -150,12 +154,13 @@ def nail(P, x, y):
 def frame(G, i):
     im, px = G.canvas()
     P = lambda x, y, c, a=255: put(px, G, x, y, c, a)
-    XL, XR = G.PX0 - 20, G.PX1 + 14                               # the poster's sides
+    XL, XR = G.PX0 - 20, G.PX1 + 16                               # the poster's sides
     YT, YB = G.PY0 - 9, G.PY1 + 7                                 # its top and bottom rows
     T0 = G.PX0 + 10                                               # where the tile's pattern is counted from
     fresh = max(0.0, 1 - ((i - STAMP_AT) % N) / 10)
     hit = i == STAMP_AT
     curl = 4 + FLUTTER[i]
+    breath = 0.5 + 0.5 * math.sin(2 * math.pi * (i - 2) / N)      # the lantern's flame, once a loop
 
     # the left side's tear: how many columns are missing in each row (the right side is cut straight, a little worn)
     def tear_l(y): return (1, 1, 0, 0, 0, 1, 2, 2, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 2, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 2)[(y - YT) % 32]
@@ -163,7 +168,7 @@ def frame(G, i):
 
     def on_paper(x, y):
         if not (XL <= x <= XR and YT <= y <= YB): return False
-        k = (x - T0) % 16
+        k = (x - T0) % 32
         if y - YT < HEAD[k] or YB - y < FOOT[k]: return False
         if x - XL < tear_l(y) or XR - x < tear_r(y): return False
         if (x - XL) + (YB - y) < curl: return False               # the loose corner, folded over
@@ -200,8 +205,14 @@ def frame(G, i):
                     if rnd(k, b, 941) > 0.88: c = C.lerp(c, PAPER_D, 0.5)
                     if b in (3, 4) and MARKS[(k + 5) % 16] == "#" and G.PX0 <= x <= G.PX1:
                         c = PAPER_HI if b == 3 else PAPER_L
-            if rim and (x, y) not in G.inside:                    # a torn edge: the paper's pale core
-                c = PAPER_HI if (y <= G.PY0 or x <= XL + 2) else C.lerp(PAPER_HI, PAPER_D, 0.45)
+            if ry < 0:                                            # the lantern's glow on the head, at the two ends
+                d = min(math.hypot(x - XL - 6, (y - YT - 2) * 1.6) / 21, math.hypot(x - XR + 5, (y - YT - 2) * 1.6) / 17)
+                c = C.lerp(c, BEAM, 0.55 * breath * C.smooth(1 - d))
+            if rim and (x, y) not in G.inside:                    # a torn edge: the paper's pale fibre core
+                if y <= G.PY0 or x <= XL + 2:
+                    c = C.lerp(PAPER_L, CORE, 0.55 + 0.45 * breath) if not on_paper(x, y - 1) else CORE
+                else: c = C.lerp(CORE, PAPER_D, 0.3)
+            elif ry < 0 and not on_paper(x, y - 2): c = C.lerp(c, PAPER_HI, 0.5)       # and the frayed paper under it
             P(x, y, c)
 
     # stains and a crease in the margins
@@ -243,11 +254,11 @@ def frame(G, i):
             if on_paper(x, y) and (x, y) not in G.inside: P(x, y, PAPER_DD if px[x, y][0] > 150 else px[x, y][:3])
 
     # the seal
-    sx, sy, R, rot = G.PX1 + 6.0, G.MID + 0.5, 7.5, -0.30
+    sx, sy, R, rot = G.PX1 + 7.0, G.MID + 0.5, 8.5, -0.22
     for y in range(int(sy - R - 2), int(sy + R + 3)):
         for x in range(int(sx - R - 3), int(sx + R + 4)):
             if not on_paper(x, y): continue
-            ink = seal_ink(x + 0.5 - sx, y + 0.5 - sy, R, rot, 861, 1.0 if hit else 0.0)
+            ink = seal_ink(x + 0.5 - sx, y + 0.5 - sy, R, rot, 861, 1.0 if hit else 0.0, wear=0.90)
             if ink is None: continue
             P(x, y, seal_col(ink, px[x, y][:3], fresh, (x, y) not in G.inside))
     # specks of ink thrown out by the stamp
@@ -264,8 +275,9 @@ def frame(G, i):
         oy = STAMP_Y[i]
         for r, row in enumerate(STAMPER[:-1] if hit else STAMPER):
             for kx, v in enumerate(row):
-                if v == ".": continue
-                P(int(sx) - 7 + kx, int(sy) - len(STAMPER) + 4 + oy + r, STAMPER_PAL[v])
+                yy = int(sy) - len(STAMPER) + 4 + oy + r
+                if v == "." or yy < YT - STAMP_ROOM: continue      # it comes in over the top of the picture
+                P(int(sx) - 7 + kx, yy, STAMPER_PAL[v])
         if hit:                                                   # pressed down: wet ink squeezed out under it
             for a in range(-8, 9):
                 P(int(sx) + a, int(sy) + 4, SEAL_W if abs(a) < 6 else SEAL_L)
@@ -449,7 +461,7 @@ def chat_frame(G, i):
             x, y = x0 + a + (0, 1, 1, 0)[t], b + (0, 0, 1, 1)[t]
             if not (G.TILE0 <= x < G.R0): continue
             s = beam(x, y)
-            C.blend(px, G, x, y, C.hush(PAPER_L, 0.16 + 0.3 * s), 150 if t % 2 else 110)
+            C.blend(px, G, x, y, C.hush(PAPER_L, 0.10 + 0.04 * s), 255 if s > 0.3 else 170 if t % 2 else 120)
 
     C.gem_pixels(px, {(G.DIV - 3 + k, G.MID - 3 + r): CHAT_SEAL[v] for r, row in enumerate(CHAT_DOT) for k, v in enumerate(row) if v != "."})
     return im

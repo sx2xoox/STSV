@@ -56,7 +56,7 @@ CAT_L, CAT, CAT_D, CAT_TIP = (190, 128, 72), (132, 80, 46), (76, 42, 30), (214, 
 # the lily pad, the lotus, the frog
 PAD_L, PAD, PAD_D = (120, 196, 110), (62, 150, 84), (28, 92, 66)
 LOT_W, LOT_L, LOT, LOT_D, LOT_K, LOT_Y = (255, 240, 246), (255, 196, 220), (246, 140, 184), (206, 84, 140), (132, 40, 96), (255, 226, 120)
-F_PAL = {"G": (116, 206, 70), "g": (176, 236, 104), "d": (50, 132, 58), "L": (226, 240, 160), "W": (255, 255, 240),
+F_PAL = {"G": (168, 220, 56), "g": (224, 248, 116), "d": (84, 150, 44), "L": (252, 246, 176), "W": (255, 255, 240),
          "K": (16, 20, 12), "k": (30, 86, 44)}
 STRAW_L, STRAW, STRAW_D, STRAW_K = (236, 206, 130), (190, 148, 80), (126, 88, 50), (70, 44, 30)
 EGG_L, EGG, EGG_D = (255, 252, 240), (232, 224, 204), (176, 168, 160)
@@ -112,7 +112,7 @@ LOTUS = ("...W...",
          "DMLYLMD",
          ".DMDMD.")
 LOTUS_PAL = {"W": LOT_W, "L": LOT_L, "M": LOT, "D": LOT_D, "Y": LOT_Y}
-FROG = (("..gGg.", ".GGWKG", "gGGGGL", "GGdGLL", "dG.dG."), ("..gGg.", ".GGkkG", "gGGGGL", "GGdGLL", "dG.dG."))
+FROG = (("..gGg.", ".GGWKG", "gGGLLL", "GGdLLL", "dG.dG."), ("..gGg.", ".GGkkG", "gGGLLL", "GGdLLL", "dG.dG."))
 NEST = ("....EE...EE...EE..",
         "...EeeE.EeeE.EeeE.",
         "l..EeeD.EeeD.EeeD.",
@@ -278,40 +278,40 @@ CHAT_MOTHER = ("........HWW....",
                "TT...HHWWWWs...",
                "TWWWWWGGGWWWs..",
                ".WWWWGGGGGWWs..",
-               ".sWWWWGGGWWss..",
-               "..sssssssss....")
+               ".HHWWWGGGWWWs..",
+               "..WWWWWWWWWs...")
 CHAT_DUCKLING = (("....hYY..",
                   "...hYYYY.",
                   "...YYYKOO",
                   "y..YYYYo.",
                   "yYYYYYY..",
-                  "yYYwwYa..",
-                  ".aaaaaa.."),
+                  "hhYwwYYa.",
+                  ".YYYYYYa."),
                  ("....hYY..",
                   "...hYYYY.",
                   "...YYYKOO",
                   "...YYYYo.",
                   "yyYYYYY..",
-                  "yYYwwYa..",
-                  ".aaaaaa.."))
+                  "hhYwwYYa.",
+                  ".YYYYYYa."))
 CHAT_RUNNER = (("ww.....hYY..",
                 ".ww...hYYYY.",
                 "..ww..YYYKOO",
                 "...yYYYYYYo.",
                 "...YYYYYY...",
-                "...YYYYa....",
-                "....aaaa...."),
+                "..hhYYYYa...",
+                "...YYYYYa..."),
                ("d......hYY..",
                 "......hYYYY.",
                 "......YYYKOO",
                 "...yYYYYYYo.",
                 ".wwYYYYYY...",
-                "ww.YYYYa....",
-                "....aaaa...."))
+                "wwhhYYYYa...",
+                "...YYYYYa..."))
 CHAT_FAMILY = (4, 26, 39, 52)                       # how far behind the front the bills are: the mother, three ducklings
 CHAT_LAST = 68                                      # and the fourth, when it has caught up
 CHAT_LAG = (0, 4, 8, 12, 16, 18, 12, 6)             # how far it falls back and catches up, step by step
-CHAT_DIM = 0.55                                     # how bright a duck may be on the words' rows
+CHAT_DIM = 0.13                                     # how bright a duck may be on the words' rows: a dim shape there
 # the reeds of a tile: (column, kind, row of its tip, row its stem is lost in the water); kind 0 a blade leaning
 # left, 1 a blade leaning right, 2 a cattail
 CHAT_REEDS = ((5, 2, 0, 12), (9, 1, 2, 8), (18, 1, 2, 7), (21, 0, 2, 10), (29, 2, 0, 11), (33, 0, 2, 8),
@@ -439,7 +439,7 @@ def chat_frame(G, i):
                     y = base - h + 1 + r
                     if v == "." or not 0 <= y <= 17: continue
                     c = D_PAL[v]
-                    if C.words_row(G, y) and v not in "K": c = C.hush(c, dim)
+                    if C.words_row(G, y) and v not in "K": c = C.hush(lerp(c, (120, 160, 255), 0.4) if v in "WHGsT" else c, dim)
                     C.put(px, G, x, y, c)
 
         def wake(at, w, n):
@@ -447,8 +447,8 @@ def chat_frame(G, i):
             for x in range(G.PX0 + 11, G.PX1 - 8):
                 k = behind(x) - at - w
                 if 0 <= k < 3: C.put(px, G, x, 16, FOAM)
-                elif 3 <= k < n: C.put(px, G, x, 16 if k % 4 < 2 else 15, FOAM_M if k < n - 3 else (84, 140, 200))
-                if 2 <= k < n and k % 3 == 0: C.put(px, G, x, 17, FOAM_M)
+                elif 3 <= k < n: C.put(px, G, x, 16 if k % 4 < 2 else 17, FOAM if k < n - 3 else FOAM_M)
+                if k < 0 and k >= -2: C.put(px, G, x, 17, FOAM)
 
         # every part plays its steps late by where it starts, so the time since the gust began is the same
         # all along the banner: the family's poses go by it
@@ -459,18 +459,20 @@ def chat_frame(G, i):
             T = step + (x0 - G.FLOW0) // 16
             lo, hi = max(G.PX0 + 11, x0), min(G.PX1 - 9, (G.TILE0 if x0 < G.TILE0 else x0 + 64 if x0 < G.R0 else G.W) - 1)
             if x0 >= G.TILE0 and x0 < G.R0: hi = min(hi, G.R0 - 1)
-            duck(CHAT_MOTHER, CHAT_FAMILY[0], 16 + (T % 2 == 0), dim=0.7, lo=lo, hi=hi)
+            duck(CHAT_MOTHER, CHAT_FAMILY[0], 17, lo=lo, hi=hi)
             for k, at in enumerate(CHAT_FAMILY[1:]):
-                duck(CHAT_DUCKLING[(T + k) % 2], at, 16 + ((T + k) % 2), lo=lo, hi=hi)
+                duck(CHAT_DUCKLING[(T + k) % 2], at, 17, lo=lo, hi=hi)
             lag = CHAT_LAG[T % 8]
             at = CHAT_LAST + lag
-            duck(CHAT_RUNNER[T % 2], at, 16, lo=lo, hi=hi)
+            duck(CHAT_RUNNER[T % 2], at, 17, lo=lo, hi=hi)
             for x in range(lo, hi + 1):                                  # the water it kicks up, and its sweat
                 k = behind(x) - at
                 for a, row in (((13, 12), (15, 14), (17, 11), (20, 13)) if T % 2 else ((14, 13), (16, 10), (19, 12), (22, 14))):
-                    if k == a: C.put(px, G, x, row, C.hush(D_PAL["d"], 0.5))
-                if 12 <= k < 26: C.put(px, G, x, 16, FOAM if k % 3 else FOAM_M)
-                if k == 4: C.put(px, G, x, 7 - T % 2, C.hush(D_PAL["d"], 0.5))
+                    if k == a: C.put(px, G, x, row, C.hush(D_PAL["d"], CHAT_DIM))
+                if 12 <= k < 30:                                         # a long trail of foam on the waterline
+                    C.put(px, G, x, 16, FOAM if (k + T) % 3 else FOAM_M)
+                    if (k + T) % 4 < 2 and k < 24: C.put(px, G, x, 17, FOAM if k % 2 else FOAM_M)
+                if k == 4: C.put(px, G, x, 9 - T % 2, C.hush(D_PAL["d"], CHAT_DIM))
 
     # ---- the left end: a lily pad off the bar with a lotus on it, a small pad at the bar's start with the frog
     lx = G.PX0 - 11.0
@@ -514,7 +516,7 @@ def chat_frame(G, i):
                 C.put(px, G, x0, y, CAT if y not in (top + 2,) else CAT_L); C.put(px, G, x0 + 1, y, CAT_D)
             else:
                 C.put(px, G, x0, y, R_M)
-    for x0, top, lean in ((ex - 17, 3, -1), (ex - 10, 0, 1), (ex + 16, 4, 1), (ex + 9, 1, -1)):
+    for x0, top, lean in ((ex - 14, 3, 1), (ex - 10, 0, 1), (ex + 16, 4, 1), (ex + 9, 1, -1)):
         for y in range(top, 12):
             x = x0 + lean * (2 if y < top + 2 else 1 if y < top + 5 else 0)
             C.put(px, G, x, y, R_L if y < top + 3 else R_M if y < top + 7 else R_D)

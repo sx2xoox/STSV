@@ -4,7 +4,7 @@ The plate is a slice of dark soil (stones, furrows): along its top the field's s
 along its bottom a row of furrow ridges. A potato lies at each end, drawn with all the care the other banners spend
 on crowns and flames: the left one has a face made of its own eyes and no opinion about anything, the right one
 has begun to sprout. The joke is how little moves: once a loop the left potato blinks, the right one's sprout
-unfurls a leaf, a worm looks out of the soil and goes back, a cabbage white on a sprout closes its wings once,
+unfurls a leaf, a worm looks out of the soil and goes back, a brimstone on a sprout closes its wings once,
 one crumb falls. Most frames are still.
 
 chat_frame: its chat banner (banner_themes/chat.py), timeline "scatter": every part does its one small thing at a
@@ -25,11 +25,12 @@ SOIL_HI, SOIL_L, SOIL, SOIL_D, SOIL_DD = (176, 126, 78), (136, 92, 56), (96, 62,
 STONE_L, STONE, STONE_D = (118, 108, 100), (84, 76, 72), (52, 46, 46)
 LEAF = {"h": (188, 232, 104), "g": (112, 184, 66), "d": (60, 128, 52), "k": (34, 82, 42), "s": (150, 196, 84)}
 WORM_L, WORM, WORM_D = (255, 196, 186), (238, 146, 150), (186, 96, 112)
-WING = {"w": (252, 252, 238), "v": (212, 218, 190), "k": (60, 56, 60), "y": (250, 232, 150)}
+WING = {"w": (255, 238, 150), "v": (236, 190, 84), "o": (240, 140, 60), "k": (48, 40, 44)}
 
 # sprouts on the field (h light, g leaf, d shade, k deep, s stem); the last row stands on the soil
 SPROUT_A = ("..h....", ".hgd.hg", "..dghgd", "...gd..", "...s...")
 SPROUT_B = (".h.g", "hgsd", ".s..")[0:0] or ("h.g", "gsd", ".s.")
+SPROUT_D = ("hg", "s.")                                 # one only just breaking the soil
 SPROUT_C = ("h.g", "gsd", ".s.", "hs.", ".sg", ".s.")
 # the sprout on the right potato: its right leaf in four states, from a bud at the stem to open
 UNFURL = (
@@ -38,9 +39,10 @@ UNFURL = (
     (".hg....", "hggd.h.", ".dgghg.", "...sd..", "...s..."),
     (".hg....", "hggd.hg", ".dgghgd", "...sd..", "...s..."),
 )
-FLY_OPEN = ("vw...wv", "wwwkwww", ".wvkvw.", ".v...v.")            # a cabbage white from above, sitting
-FLY_HALF = (".vw.wv.", ".wwkww.", "..vkv..", ".......")
-FLY_SHUT = ("...w...", "..wwk..", "..wvk..", "...k...")
+# a brimstone sitting on a sprout: pale yellow wings, an orange spot on each, a dark body with feelers
+FLY_OPEN = ("..k.k..", "ww.k.ww", "wowkwow", ".vvkvv.", ".v.k.v.")
+FLY_HALF = ("..k.k..", ".w.k.w.", ".wokow.", "..vkv..", "...k...")
+FLY_SHUT = ("..k.k..", "...k...", "..wkw..", "..vkv..", "...k...")
 
 
 def stamp(P, x, y, rows, pal, base=True):
@@ -118,8 +120,8 @@ def face(pix, big, lid):
 
 # a potato still in the ground: the same shading in the soil's dark
 BURIED = {SKIN_OUT: (22, 13, 11), SKIN[0]: (48, 31, 20), SKIN[1]: (62, 42, 26), SKIN[2]: (80, 57, 34), SKIN[3]: (90, 66, 39), SKIN[4]: (100, 74, 44)}
-BIG_L = ((0, 0, 9.4, 6.8), (-4.0, -1.8, 5.8, 5.2), (4.6, 1.6, 5.4, 5.0))
-BIG_R = ((0, 0, 8.8, 5.8), (4.0, -1.4, 5.6, 4.9), (-4.6, 1.2, 5.0, 4.4))
+BIG_L = ((-3.4, -1.3, 6.3, 5.9), (3.9, 1.2, 5.7, 5.3), (0.4, 0.1, 7.6, 5.2), (-6.6, 1.6, 3.2, 3.6))
+BIG_R = ((3.2, -1.2, 5.9, 5.3), (-3.8, 1.1, 5.2, 4.5), (0.0, 0.3, 7.0, 4.4), (6.8, 1.4, 2.8, 3.2))
 CHAT_L = ((0, 0, 10.2, 7.2), (-4.4, -1.8, 6.2, 5.6), (5.0, 1.8, 5.6, 5.2))
 CHAT_R = ((0, 0, 9.2, 5.8), (4.2, -1.2, 5.6, 4.9), (-5.0, 1.2, 4.8, 4.4))
 
@@ -153,7 +155,7 @@ def worm(P, x, base, h, look, dim=None):
 BLINK = {5: 1, 6: 2, 7: 2, 8: 1}                                        # frame -> the left potato's lids
 LEAF_AT = (3, 3, 3, 3, 3, 3, 3, 3, 3, 2, 1, 0, 0, 1, 2, 2)             # frame -> how far the leaf is open
 WORM_AT = {8: (1, 0), 9: (2, 0), 10: (3, 0), 11: (4, 1), 12: (4, 1), 13: (3, 0), 14: (1, 0)}
-FLY_AT = {1: (FLY_HALF, 0, -1), 2: (FLY_SHUT, 1, -3), 3: (FLY_OPEN, 1, -3), 4: (FLY_HALF, 0, -1)}   # a hop: it is a butterfly, not a flower
+FLY_AT = (FLY_OPEN,) * 3 + (FLY_HALF,) * 2 + (FLY_SHUT,) * 5 + (FLY_HALF,) * 2 + (FLY_OPEN,) * 4      # resting: its wings close and open, slowly
 
 
 def frame(G, i):
@@ -162,7 +164,7 @@ def frame(G, i):
     X0, X1, Y0, Y1, MID = G.PX0, G.PX1, G.PY0, G.PY1, G.MID
 
     def fill(x, y, g):
-        xt = (x - X0) % 16
+        xt = (x - X0 - 20) % 32
         ry = y - Y0
         c = lerp((64, 40, 28), (30, 18, 15), g)
         wave = round(1.2 * math.sin(2 * math.pi * (xt + 3) / 16))
@@ -192,18 +194,19 @@ def frame(G, i):
         return SOIL_D if y < MID else SOIL_DD
 
     plate(px, G, fill, None, None, bevel=bev, trim=trim)
-    # stones in the soil (a pair in every 16 columns, clear of the letters' rows where they can be)
-    for x0 in range(X0 + 10, X1 - 8, 16):
-        for a, b, kind in ((3, 2, 2), (10, 12, 0)):
-            if (x0 + a + 2, Y0 + b) in G.core and (x0 + a, Y0 + b + 1) in G.core:
-                stone(P, x0 + a, Y0 + b, kind, cap=0.06)
-
-    # the field's surface: sprouts in every 16 columns from the left end's own piece on
+    # stones in the soil: four to every 32 columns, no two alike in place (the tile is 32 wide), and one in each end
     first = X0 + 20
-    for x0 in range(first, X1 - 24, 16):
-        stamp(P, x0 + 3, Y0 - 1, SPROUT_A, LEAF)
-        stamp(P, x0 + 11, Y0 - 1, SPROUT_B, LEAF)
-        P(x0 + 7, Y0 - 1, SOIL_L); P(x0 + 14, Y0 - 1, SOIL)             # clods
+    for x0 in range(first, X1 - 9, 32):
+        for a, b, kind in ((5, 2, 1), (13, 12, 2), (21, 7, 2), (27, 11, 0)):
+            if x0 + a + 3 < X1 - 9: stone(P, x0 + a, Y0 + b, kind, cap=0.06)
+    stone(P, X0 + 12, Y0 + 3, 2, cap=0.06); stone(P, X1 - 7, Y0 + 11, 2, cap=0.06)
+
+    # the field's surface: what grows in every 32 columns, from the left end's own piece on
+    for x0 in range(first, X1 - 9, 32):
+        for a, rows in ((3, SPROUT_A), (11, SPROUT_B), (19, SPROUT_D), (27, [r[::-1] for r in SPROUT_A])):
+            if x0 + a + 4 < X1 - 9: stamp(P, x0 + a, Y0 - 1, rows, LEAF)
+        for a, c in ((7, SOIL_L), (14, SOIL), (15, SOIL_L), (23, SOIL)):  # clods
+            if x0 + a < X1 - 9: P(x0 + a, Y0 - 1, c)
     # the left end's own: a clod, a small sprout, and the worm's place
     stamp(P, X0 + 9, Y0 - 1, SPROUT_B, LEAF)
     P(X0 + 12, Y0 - 1, SOIL); P(X0 + 13, Y0 - 1, SOIL_L); P(X0 + 17, Y0 - 1, SOIL_L)
@@ -215,8 +218,7 @@ def frame(G, i):
     sx = X1 - 6                                                          # (all of it within the right end's 10 columns)
     stamp(P, sx, Y0 - 1, SPROUT_C, LEAF)
     P(sx - 2, Y0 - 1, SOIL_L)
-    fly, fx, fy = FLY_AT.get(i, (FLY_OPEN, 0, 0))
-    stamp(P, sx + fx, Y0 - 7 + fy, fly, WING)
+    stamp(P, sx, Y0 - 7, FLY_AT[i], WING)
 
     # the potatoes
     lp = potato(BIG_L, 7)
@@ -258,9 +260,11 @@ def frame(G, i):
 # right potato's sprout opens its leaf and folds it away again.
 # ------------------------------------------------------------------------------------------------
 # what grows on the surface, per cell of 16 columns (four cells to a tile): (column, sprite)
-C_SPROUT = ("h.g", ".s."), ("h...g", ".gsd."), (".h.", ".s."), ("hg.hg", "..s..")
-C_GROW = (((4, 1), (12, 0)), ((8, 3),), ((3, 0), (11, 1)), ((6, 2), (12, 3)))
-C_CLOD = ((8, 9), (2, 3, 4), (5, 6, 13), (1, 2, 8))                     # where the crust is a row higher
+# (a sprite's last row is row 2, the words' first: the stem going down, dark; one sprout to a cell, every other
+# one only just breaking the soil)
+C_SPROUT = ("hg.hg", ".dsd.", "..k.."), (".hg", ".s.", ".k."), ("h...g", ".gsd.", "..k.."), ("gh.", ".s.", ".k.")
+C_GROW = (((6, 0),), ((10, 1),), ((4, 2),), ((12, 3),))
+C_CLOD = ((12, 13), (3, 4), (10, 11, 12), (5, 6))                       # where the crust is a row higher
 C_STONE = ((6, 5, 1), (20, 11, 0), (30, 4, 2), (43, 8, 1), (52, 13, 0), (58, 5, 2), (13, 12, 2))
 C_LIDS = (0, 1, 2, 2, 2, 2, 2, 2, 1, 0, 0, 0)                           # the blink, by step
 C_LEAF = (3, 3, 2, 1, 0, 0, 0, 0, 1, 2, 3, 3)                           # the leaf, by step: away and out again
@@ -324,10 +328,13 @@ def chat_frame(G, i):
             if x0 == G.PX0 and col < 5: continue                         # the left potato lies there
             if x0 == G.R0 and col > 11: continue
             rows = C_SPROUT[s]
-            stamp(P, x0 + col, Y0 + 1, rows, LEAF)
+            stamp(hushed(0.07), x0 + col, Y0 + 2, rows, LEAF)
+            for a in (-1, 1):                                            # the crust parts round the stem
+                if len(rows[0]) == 5 and rows[1][2 + a] == "d": continue
+                P(x0 + col + a, Y0 + 1, SOIL)
             r = random.Random(kind * 16 + col)
             x = x0 + col
-            for d in range(2, 2 + r.randint(2, 5)):                      # the root: a pale thread, dark enough for the words
+            for d in range(3, 3 + r.randint(2, 4)):                      # the root: a pale thread, dark enough for the words
                 P(x, Y0 + d, C.hush((150, 120, 84), 0.07 if d < 4 else 0.055))
                 if r.random() < 0.4: x += r.choice((-1, 1))
     # stones, and a potato still in the ground, in every tile
