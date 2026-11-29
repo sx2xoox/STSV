@@ -1,0 +1,1780 @@
+{
+  "vehicle.police_car.horn": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/police_car_horn"
+      }
+    ]
+  },
+  "vehicle.police_car.horn_end": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/police_car_horn_end"
+      }
+    ]
+  },
+  "vehicle.police_car.engine": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/police_car_engine"
+      }
+    ]
+  },
+  "vehicle.light_truck.horn": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/light_truck_horn"
+      }
+    ]
+  },
+  "vehicle.light_truck.horn_end": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/light_truck_horn_end"
+      }
+    ]
+  },
+  "vehicle.light_truck.engine": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/light_truck_engine"
+      }
+    ]
+  },
+  "vehicle.golf_cart.horn": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/golf_cart_horn"
+      }
+    ]
+  },
+  "vehicle.golf_cart.horn_end": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/golf_cart_horn_end"
+      }
+    ]
+  },
+  "vehicle.golf_cart.engine": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/golf_cart_engine"
+      }
+    ]
+  },
+  "vehicle.fishing_boat.horn": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/fishing_boat_horn"
+      }
+    ]
+  },
+  "vehicle.fishing_boat.horn_end": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/fishing_boat_horn_end"
+      }
+    ]
+  },
+  "vehicle.fishing_boat.engine": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/fishing_boat_engine"
+      }
+    ]
+  },
+  "vehicle.cargo_bicycle.horn": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/cargo_bicycle_horn"
+      }
+    ]
+  },
+  "vehicle.cargo_bicycle.horn_end": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/cargo_bicycle_horn_end"
+      }
+    ]
+  },
+  "vehicle.cargo_bicycle.engine": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/cargo_bicycle_engine"
+      }
+    ]
+  },
+  "vehicle.delivery_scooter.horn": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/delivery_scooter_horn"
+      }
+    ]
+  },
+  "vehicle.delivery_scooter.horn_end": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/delivery_scooter_horn_end"
+      }
+    ]
+  },
+  "vehicle.delivery_scooter.engine": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/delivery_scooter_engine"
+      }
+    ]
+  },
+  "vehicle.atv.horn": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/atv_horn"
+      }
+    ]
+  },
+  "vehicle.atv.horn_end": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/atv_horn_end"
+      }
+    ]
+  },
+  "vehicle.atv.engine": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/atv_engine"
+      }
+    ]
+  },
+  "vehicle.cargo_van.horn": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/cargo_van_horn"
+      }
+    ]
+  },
+  "vehicle.cargo_van.horn_end": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/cargo_van_horn_end"
+      }
+    ]
+  },
+  "vehicle.cargo_van.engine": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/cargo_van_engine"
+      }
+    ]
+  },
+  "vehicle.box_truck.horn": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/box_truck_horn"
+      }
+    ]
+  },
+  "vehicle.box_truck.horn_end": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/box_truck_horn_end"
+      }
+    ]
+  },
+  "vehicle.box_truck.engine": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/box_truck_engine"
+      }
+    ]
+  },
+  "vehicle.sports_car.horn": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/sports_car_horn"
+      }
+    ]
+  },
+  "vehicle.sports_car.horn_end": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/sports_car_horn_end"
+      }
+    ]
+  },
+  "vehicle.sports_car.engine": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/sports_car_engine"
+      }
+    ]
+  },
+  "vehicle.tuner_car.horn": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/tuner_car_horn"
+      }
+    ]
+  },
+  "vehicle.tuner_car.horn_end": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/tuner_car_horn_end"
+      }
+    ]
+  },
+  "vehicle.tuner_car.engine": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/tuner_car_engine"
+      }
+    ]
+  },
+  "vehicle.racer_coupe.horn": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/racer_coupe_horn"
+      }
+    ]
+  },
+  "vehicle.racer_coupe.horn_end": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/racer_coupe_horn_end"
+      }
+    ]
+  },
+  "vehicle.racer_coupe.engine": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/racer_coupe_engine"
+      }
+    ]
+  },
+  "vehicle.hyper_car.horn": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/hyper_car_horn"
+      }
+    ]
+  },
+  "vehicle.hyper_car.horn_end": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/hyper_car_horn_end"
+      }
+    ]
+  },
+  "vehicle.hyper_car.engine": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/hyper_car_engine"
+      }
+    ]
+  },
+  "vehicle.grand_sedan.horn": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/grand_sedan_horn"
+      }
+    ]
+  },
+  "vehicle.grand_sedan.horn_end": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/grand_sedan_horn_end"
+      }
+    ]
+  },
+  "vehicle.grand_sedan.engine": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/grand_sedan_engine"
+      }
+    ]
+  },
+  "vehicle.luxury_suv.horn": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/luxury_suv_horn"
+      }
+    ]
+  },
+  "vehicle.luxury_suv.horn_end": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/luxury_suv_horn_end"
+      }
+    ]
+  },
+  "vehicle.luxury_suv.engine": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/luxury_suv_engine"
+      }
+    ]
+  },
+  "vehicle.coastal_boat.horn": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/coastal_boat_horn"
+      }
+    ]
+  },
+  "vehicle.coastal_boat.horn_end": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/coastal_boat_horn_end"
+      }
+    ]
+  },
+  "vehicle.coastal_boat.engine": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/coastal_boat_engine"
+      }
+    ]
+  },
+  "vehicle.trawler.horn": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/trawler_horn"
+      }
+    ]
+  },
+  "vehicle.trawler.horn_end": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/trawler_horn_end"
+      }
+    ]
+  },
+  "vehicle.trawler.engine": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/trawler_engine"
+      }
+    ]
+  },
+  "vehicle.ox_cart.horn": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/ox_cart_horn"
+      }
+    ]
+  },
+  "vehicle.ox_cart.horn_end": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/ox_cart_horn_end"
+      }
+    ]
+  },
+  "vehicle.power_tiller.horn": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/power_tiller_horn"
+      }
+    ]
+  },
+  "vehicle.power_tiller.horn_end": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/power_tiller_horn_end"
+      }
+    ]
+  },
+  "vehicle.power_tiller.engine": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/power_tiller_engine"
+      }
+    ]
+  },
+  "vehicle.combine.horn": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/combine_horn"
+      }
+    ]
+  },
+  "vehicle.combine.horn_end": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/combine_horn_end"
+      }
+    ]
+  },
+  "vehicle.combine.engine": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/combine_engine"
+      }
+    ]
+  },
+  "vehicle.tractor_trailer.horn": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/tractor_trailer_horn"
+      }
+    ]
+  },
+  "vehicle.tractor_trailer.horn_end": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/tractor_trailer_horn_end"
+      }
+    ]
+  },
+  "vehicle.tractor_trailer.engine": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/tractor_trailer_engine"
+      }
+    ]
+  },
+  "vehicle.police_car.engine_start": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/police_car_engine_start"
+      }
+    ]
+  },
+  "vehicle.police_car.engine_stop": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/police_car_engine_stop"
+      }
+    ]
+  },
+  "vehicle.cargo_van.engine_start": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/cargo_van_engine_start"
+      }
+    ]
+  },
+  "vehicle.cargo_van.engine_stop": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/cargo_van_engine_stop"
+      }
+    ]
+  },
+  "vehicle.light_truck.engine_start": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/light_truck_engine_start"
+      }
+    ]
+  },
+  "vehicle.light_truck.engine_stop": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/light_truck_engine_stop"
+      }
+    ]
+  },
+  "vehicle.box_truck.engine_start": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/box_truck_engine_start"
+      }
+    ]
+  },
+  "vehicle.box_truck.engine_stop": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/box_truck_engine_stop"
+      }
+    ]
+  },
+  "vehicle.tractor_trailer.engine_start": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/tractor_trailer_engine_start"
+      }
+    ]
+  },
+  "vehicle.tractor_trailer.engine_stop": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/tractor_trailer_engine_stop"
+      }
+    ]
+  },
+  "vehicle.delivery_scooter.engine_start": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/delivery_scooter_engine_start"
+      }
+    ]
+  },
+  "vehicle.delivery_scooter.engine_stop": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/delivery_scooter_engine_stop"
+      }
+    ]
+  },
+  "vehicle.atv.engine_start": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/atv_engine_start"
+      }
+    ]
+  },
+  "vehicle.atv.engine_stop": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/atv_engine_stop"
+      }
+    ]
+  },
+  "vehicle.sports_car.engine_start": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/sports_car_engine_start"
+      }
+    ]
+  },
+  "vehicle.sports_car.engine_stop": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/sports_car_engine_stop"
+      }
+    ]
+  },
+  "vehicle.tuner_car.engine_start": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/tuner_car_engine_start"
+      }
+    ]
+  },
+  "vehicle.tuner_car.engine_stop": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/tuner_car_engine_stop"
+      }
+    ]
+  },
+  "vehicle.racer_coupe.engine_start": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/racer_coupe_engine_start"
+      }
+    ]
+  },
+  "vehicle.racer_coupe.engine_stop": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/racer_coupe_engine_stop"
+      }
+    ]
+  },
+  "vehicle.hyper_car.engine_start": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/hyper_car_engine_start"
+      }
+    ]
+  },
+  "vehicle.hyper_car.engine_stop": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/hyper_car_engine_stop"
+      }
+    ]
+  },
+  "vehicle.grand_sedan.engine_start": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/grand_sedan_engine_start"
+      }
+    ]
+  },
+  "vehicle.grand_sedan.engine_stop": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/grand_sedan_engine_stop"
+      }
+    ]
+  },
+  "vehicle.luxury_suv.engine_start": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/luxury_suv_engine_start"
+      }
+    ]
+  },
+  "vehicle.luxury_suv.engine_stop": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/luxury_suv_engine_stop"
+      }
+    ]
+  },
+  "vehicle.combine.engine_start": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/combine_engine_start"
+      }
+    ]
+  },
+  "vehicle.combine.engine_stop": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/combine_engine_stop"
+      }
+    ]
+  },
+  "vehicle.power_tiller.engine_start": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/power_tiller_engine_start"
+      }
+    ]
+  },
+  "vehicle.power_tiller.engine_stop": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/power_tiller_engine_stop"
+      }
+    ]
+  },
+  "vehicle.golf_cart.engine_start": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/golf_cart_engine_start"
+      }
+    ]
+  },
+  "vehicle.golf_cart.engine_stop": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/golf_cart_engine_stop"
+      }
+    ]
+  },
+  "vehicle.common.reverse_beep": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/common_reverse_beep"
+      }
+    ]
+  },
+  "vehicle.sports_car.backfire": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/sports_car_backfire"
+      }
+    ]
+  },
+  "vehicle.sports_car.skid": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/sports_car_skid"
+      }
+    ]
+  },
+  "vehicle.tuner_car.popcorn": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/tuner_car_popcorn"
+      }
+    ]
+  },
+  "vehicle.toy_duck.squeak": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/toy_duck_squeak"
+      }
+    ]
+  },
+  "vehicle.pogo_stick.boing": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/pogo_stick_boing"
+      }
+    ]
+  },
+  "vehicle.pogo_stick.sproing": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/pogo_stick_sproing"
+      }
+    ]
+  },
+  "vehicle.balloon_chair.trombone": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/balloon_chair_trombone"
+      }
+    ]
+  },
+  "vehicle.common.slide_whistle": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/common_slide_whistle"
+      }
+    ]
+  },
+  "vehicle.muscle_car.horn": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/muscle_car_horn"
+      }
+    ]
+  },
+  "vehicle.muscle_car.horn_end": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/muscle_car_horn_end"
+      }
+    ]
+  },
+  "vehicle.muscle_car.engine": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/muscle_car_engine"
+      }
+    ]
+  },
+  "vehicle.muscle_car.engine_start": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/muscle_car_engine_start"
+      }
+    ]
+  },
+  "vehicle.muscle_car.engine_stop": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/muscle_car_engine_stop"
+      }
+    ]
+  },
+  "vehicle.concept_ev.horn": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/concept_ev_horn"
+      }
+    ]
+  },
+  "vehicle.concept_ev.horn_end": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/concept_ev_horn_end"
+      }
+    ]
+  },
+  "vehicle.concept_ev.engine": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/concept_ev_engine"
+      }
+    ]
+  },
+  "vehicle.concept_ev.engine_start": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/concept_ev_engine_start"
+      }
+    ]
+  },
+  "vehicle.concept_ev.engine_stop": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/concept_ev_engine_stop"
+      }
+    ]
+  },
+  "vehicle.retro_camper.horn": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/retro_camper_horn"
+      }
+    ]
+  },
+  "vehicle.retro_camper.horn_end": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/retro_camper_horn_end"
+      }
+    ]
+  },
+  "vehicle.retro_camper.engine": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/retro_camper_engine"
+      }
+    ]
+  },
+  "vehicle.retro_camper.engine_start": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/retro_camper_engine_start"
+      }
+    ]
+  },
+  "vehicle.retro_camper.engine_stop": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/retro_camper_engine_stop"
+      }
+    ]
+  },
+  "vehicle.classic_roadster.horn": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/classic_roadster_horn"
+      }
+    ]
+  },
+  "vehicle.classic_roadster.horn_end": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/classic_roadster_horn_end"
+      }
+    ]
+  },
+  "vehicle.classic_roadster.engine": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/classic_roadster_engine"
+      }
+    ]
+  },
+  "vehicle.classic_roadster.engine_start": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/classic_roadster_engine_start"
+      }
+    ]
+  },
+  "vehicle.classic_roadster.engine_stop": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/classic_roadster_engine_stop"
+      }
+    ]
+  },
+  "vehicle.sidecar_bike.horn": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/sidecar_bike_horn"
+      }
+    ]
+  },
+  "vehicle.sidecar_bike.horn_end": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/sidecar_bike_horn_end"
+      }
+    ]
+  },
+  "vehicle.sidecar_bike.engine": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/sidecar_bike_engine"
+      }
+    ]
+  },
+  "vehicle.sidecar_bike.engine_start": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/sidecar_bike_engine_start"
+      }
+    ]
+  },
+  "vehicle.sidecar_bike.engine_stop": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/sidecar_bike_engine_stop"
+      }
+    ]
+  },
+  "vehicle.sushi_carnival.horn": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/sushi_carnival_horn"
+      }
+    ]
+  },
+  "vehicle.sushi_carnival.horn_end": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/sushi_carnival_horn_end"
+      }
+    ]
+  },
+  "vehicle.sushi_carnival.engine": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/sushi_carnival_engine"
+      }
+    ]
+  },
+  "vehicle.sushi_carnival.engine_start": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/sushi_carnival_engine_start"
+      }
+    ]
+  },
+  "vehicle.sushi_carnival.engine_stop": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/sushi_carnival_engine_stop"
+      }
+    ]
+  },
+  "vehicle.agent_sedan.horn": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/agent_sedan_horn"
+      }
+    ]
+  },
+  "vehicle.agent_sedan.horn_end": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/agent_sedan_horn_end"
+      }
+    ]
+  },
+  "vehicle.agent_sedan.engine": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/agent_sedan_engine"
+      }
+    ]
+  },
+  "vehicle.agent_sedan.engine_start": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/agent_sedan_engine_start"
+      }
+    ]
+  },
+  "vehicle.agent_sedan.engine_stop": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/agent_sedan_engine_stop"
+      }
+    ]
+  },
+  "ability.pyro.cast": {
+    "sounds": [
+      {
+        "name": "stsv:ability/pyro_cast"
+      }
+    ]
+  },
+  "ability.pyro.burst": {
+    "sounds": [
+      {
+        "name": "stsv:ability/pyro_burst"
+      }
+    ]
+  },
+  "ability.pyro.ring": {
+    "sounds": [
+      {
+        "name": "stsv:ability/pyro_ring"
+      }
+    ]
+  },
+  "ability.frost.charge": {
+    "sounds": [
+      {
+        "name": "stsv:ability/frost_charge"
+      }
+    ]
+  },
+  "ability.frost.cast": {
+    "sounds": [
+      {
+        "name": "stsv:ability/frost_cast"
+      }
+    ]
+  },
+  "ability.frost.shatter": {
+    "sounds": [
+      {
+        "name": "stsv:ability/frost_shatter"
+      }
+    ]
+  },
+  "ability.frost.prison": {
+    "sounds": [
+      {
+        "name": "stsv:ability/frost_prison"
+      }
+    ]
+  },
+  "ability.thunder.zap": {
+    "sounds": [
+      {
+        "name": "stsv:ability/thunder_zap"
+      }
+    ]
+  },
+  "ability.thunder.chain": {
+    "sounds": [
+      {
+        "name": "stsv:ability/thunder_chain"
+      }
+    ]
+  },
+  "ability.thunder.charge": {
+    "sounds": [
+      {
+        "name": "stsv:ability/thunder_charge"
+      }
+    ]
+  },
+  "ability.thunder.strike": {
+    "sounds": [
+      {
+        "name": "stsv:ability/thunder_strike"
+      }
+    ]
+  },
+  "ability.smith.clang": {
+    "sounds": [
+      {
+        "name": "stsv:ability/smith_clang"
+      }
+    ]
+  },
+  "ability.smith.lift": {
+    "sounds": [
+      {
+        "name": "stsv:ability/smith_lift"
+      }
+    ]
+  },
+  "ability.smith.slam": {
+    "sounds": [
+      {
+        "name": "stsv:ability/smith_slam"
+      }
+    ]
+  },
+  "ability.smith.anvil": {
+    "sounds": [
+      {
+        "name": "stsv:ability/smith_anvil"
+      }
+    ]
+  },
+  "ability.archer.draw": {
+    "sounds": [
+      {
+        "name": "stsv:ability/archer_draw"
+      }
+    ]
+  },
+  "ability.archer.loose": {
+    "sounds": [
+      {
+        "name": "stsv:ability/archer_loose"
+      }
+    ]
+  },
+  "ability.archer.headshot": {
+    "sounds": [
+      {
+        "name": "stsv:ability/archer_headshot"
+      }
+    ]
+  },
+  "ability.archer.volley": {
+    "sounds": [
+      {
+        "name": "stsv:ability/archer_volley"
+      }
+    ]
+  },
+  "ability.venom.splash": {
+    "sounds": [
+      {
+        "name": "stsv:ability/venom_splash"
+      }
+    ]
+  },
+  "ability.venom.bubble": {
+    "sounds": [
+      {
+        "name": "stsv:ability/venom_bubble"
+      }
+    ]
+  },
+  "ability.venom.swell": {
+    "sounds": [
+      {
+        "name": "stsv:ability/venom_swell"
+      }
+    ]
+  },
+  "ability.venom.burst": {
+    "sounds": [
+      {
+        "name": "stsv:ability/venom_burst"
+      }
+    ]
+  },
+  "ability.bomber.fuse": {
+    "sounds": [
+      {
+        "name": "stsv:ability/bomber_fuse"
+      }
+    ]
+  },
+  "ability.bomber.boom": {
+    "sounds": [
+      {
+        "name": "stsv:ability/bomber_boom"
+      }
+    ]
+  },
+  "ability.bomber.big": {
+    "sounds": [
+      {
+        "name": "stsv:ability/bomber_big"
+      }
+    ]
+  },
+  "ability.bomber.primed": {
+    "sounds": [
+      {
+        "name": "stsv:ability/bomber_primed"
+      }
+    ]
+  },
+  "ability.angler.cast": {
+    "sounds": [
+      {
+        "name": "stsv:ability/angler_cast"
+      }
+    ]
+  },
+  "ability.angler.hook": {
+    "sounds": [
+      {
+        "name": "stsv:ability/angler_hook"
+      }
+    ]
+  },
+  "ability.angler.reel": {
+    "sounds": [
+      {
+        "name": "stsv:ability/angler_reel"
+      }
+    ]
+  },
+  "ability.angler.net": {
+    "sounds": [
+      {
+        "name": "stsv:ability/angler_net"
+      }
+    ]
+  },
+  "ability.courier.dash": {
+    "sounds": [
+      {
+        "name": "stsv:ability/courier_dash"
+      }
+    ]
+  },
+  "ability.courier.crash": {
+    "sounds": [
+      {
+        "name": "stsv:ability/courier_crash"
+      }
+    ]
+  },
+  "ability.courier.horn": {
+    "sounds": [
+      {
+        "name": "stsv:ability/courier_horn"
+      }
+    ]
+  },
+  "ability.wind.gust": {
+    "sounds": [
+      {
+        "name": "stsv:ability/wind_gust"
+      }
+    ]
+  },
+  "ability.wind.jump": {
+    "sounds": [
+      {
+        "name": "stsv:ability/wind_jump"
+      }
+    ]
+  },
+  "ability.wind.inhale": {
+    "sounds": [
+      {
+        "name": "stsv:ability/wind_inhale"
+      }
+    ]
+  },
+  "ability.wind.tornado": {
+    "sounds": [
+      {
+        "name": "stsv:ability/wind_tornado"
+      }
+    ]
+  },
+  "ability.shadow.hide": {
+    "sounds": [
+      {
+        "name": "stsv:ability/shadow_hide"
+      }
+    ]
+  },
+  "ability.shadow.cut": {
+    "sounds": [
+      {
+        "name": "stsv:ability/shadow_cut"
+      }
+    ]
+  },
+  "ability.shadow.mark": {
+    "sounds": [
+      {
+        "name": "stsv:ability/shadow_mark"
+      }
+    ]
+  },
+  "ability.shadow.execute": {
+    "sounds": [
+      {
+        "name": "stsv:ability/shadow_execute"
+      }
+    ]
+  },
+  "ability.builder.knock": {
+    "sounds": [
+      {
+        "name": "stsv:ability/builder_knock"
+      }
+    ]
+  },
+  "ability.builder.wall": {
+    "sounds": [
+      {
+        "name": "stsv:ability/builder_wall"
+      }
+    ]
+  },
+  "ability.builder.slam": {
+    "sounds": [
+      {
+        "name": "stsv:ability/builder_slam"
+      }
+    ]
+  },
+  "ability.builder.collapse": {
+    "sounds": [
+      {
+        "name": "stsv:ability/builder_collapse"
+      }
+    ]
+  },
+  "ability.blink.tear": {
+    "sounds": [
+      {
+        "name": "stsv:ability/blink_tear"
+      }
+    ]
+  },
+  "ability.blink.ambush": {
+    "sounds": [
+      {
+        "name": "stsv:ability/blink_ambush"
+      }
+    ]
+  },
+  "ability.blink.swap": {
+    "sounds": [
+      {
+        "name": "stsv:ability/blink_swap"
+      }
+    ]
+  },
+  "ability.farmer.reap": {
+    "sounds": [
+      {
+        "name": "stsv:ability/farmer_reap"
+      }
+    ]
+  },
+  "ability.farmer.sprout": {
+    "sounds": [
+      {
+        "name": "stsv:ability/farmer_sprout"
+      }
+    ]
+  },
+  "ability.farmer.snap": {
+    "sounds": [
+      {
+        "name": "stsv:ability/farmer_snap"
+      }
+    ]
+  },
+  "ability.farmer.ult": {
+    "sounds": [
+      {
+        "name": "stsv:ability/farmer_ult"
+      }
+    ]
+  },
+  "ability.earth.punch": {
+    "sounds": [
+      {
+        "name": "stsv:ability/earth_punch"
+      }
+    ]
+  },
+  "ability.earth.rise": {
+    "sounds": [
+      {
+        "name": "stsv:ability/earth_rise"
+      }
+    ]
+  },
+  "ability.earth.quake": {
+    "sounds": [
+      {
+        "name": "stsv:ability/earth_quake"
+      }
+    ]
+  },
+  "ability.earth.charge": {
+    "sounds": [
+      {
+        "name": "stsv:ability/earth_charge"
+      }
+    ]
+  },
+  "ability.gravity.cast": {
+    "sounds": [
+      {
+        "name": "stsv:ability/gravity_cast"
+      }
+    ]
+  },
+  "ability.gravity.collapse": {
+    "sounds": [
+      {
+        "name": "stsv:ability/gravity_collapse"
+      }
+    ]
+  },
+  "ability.gravity.lift": {
+    "sounds": [
+      {
+        "name": "stsv:ability/gravity_lift"
+      }
+    ]
+  },
+  "ability.gravity.slam": {
+    "sounds": [
+      {
+        "name": "stsv:ability/gravity_slam"
+      }
+    ]
+  },
+  "ability.guardian.clang": {
+    "sounds": [
+      {
+        "name": "stsv:ability/guardian_clang"
+      }
+    ]
+  },
+  "ability.guardian.ward": {
+    "sounds": [
+      {
+        "name": "stsv:ability/guardian_ward"
+      }
+    ]
+  },
+  "ability.guardian.shatter": {
+    "sounds": [
+      {
+        "name": "stsv:ability/guardian_shatter"
+      }
+    ]
+  },
+  "ability.guardian.sanctum": {
+    "sounds": [
+      {
+        "name": "stsv:ability/guardian_sanctum"
+      }
+    ]
+  },
+  "ability.miner.pick": {
+    "sounds": [
+      {
+        "name": "stsv:ability/miner_pick"
+      }
+    ]
+  },
+  "ability.miner.cart": {
+    "sounds": [
+      {
+        "name": "stsv:ability/miner_cart"
+      }
+    ]
+  },
+  "ability.miner.crash": {
+    "sounds": [
+      {
+        "name": "stsv:ability/miner_crash"
+      }
+    ]
+  },
+  "ability.miner.rockfall": {
+    "sounds": [
+      {
+        "name": "stsv:ability/miner_rockfall"
+      }
+    ]
+  },
+  "ability.chrono.tick": {
+    "sounds": [
+      {
+        "name": "stsv:ability/chrono_tick"
+      }
+    ]
+  },
+  "ability.chrono.rewind": {
+    "sounds": [
+      {
+        "name": "stsv:ability/chrono_rewind"
+      }
+    ]
+  },
+  "ability.chrono.stop": {
+    "sounds": [
+      {
+        "name": "stsv:ability/chrono_stop"
+      }
+    ]
+  },
+  "ability.chrono.resume": {
+    "sounds": [
+      {
+        "name": "stsv:ability/chrono_resume"
+      }
+    ]
+  },
+  "ability.gambler.roll": {
+    "sounds": [
+      {
+        "name": "stsv:ability/gambler_roll"
+      }
+    ]
+  },
+  "ability.gambler.land": {
+    "sounds": [
+      {
+        "name": "stsv:ability/gambler_land"
+      }
+    ]
+  },
+  "ability.gambler.jackpot": {
+    "sounds": [
+      {
+        "name": "stsv:ability/gambler_jackpot"
+      }
+    ]
+  },
+  "ability.gambler.bust": {
+    "sounds": [
+      {
+        "name": "stsv:ability/gambler_bust"
+      }
+    ]
+  },
+  "ability.gambler.wheel": {
+    "sounds": [
+      {
+        "name": "stsv:ability/gambler_wheel"
+      }
+    ]
+  },
+  "ability.disguise.poof": {
+    "sounds": [
+      {
+        "name": "stsv:ability/disguise_poof"
+      }
+    ]
+  },
+  "ability.disguise.ambush": {
+    "sounds": [
+      {
+        "name": "stsv:ability/disguise_ambush"
+      }
+    ]
+  },
+  "ability.disguise.steal": {
+    "sounds": [
+      {
+        "name": "stsv:ability/disguise_steal"
+      }
+    ]
+  },
+  "ability.curse.hex": {
+    "sounds": [
+      {
+        "name": "stsv:ability/curse_hex"
+      }
+    ]
+  },
+  "ability.curse.pierce": {
+    "sounds": [
+      {
+        "name": "stsv:ability/curse_pierce"
+      }
+    ]
+  },
+  "ability.curse.ban": {
+    "sounds": [
+      {
+        "name": "stsv:ability/curse_ban"
+      }
+    ]
+  },
+  "ability.curse.breach": {
+    "sounds": [
+      {
+        "name": "stsv:ability/curse_breach"
+      }
+    ]
+  },
+  "ability.mirror.chime": {
+    "sounds": [
+      {
+        "name": "stsv:ability/mirror_chime"
+      }
+    ]
+  },
+  "ability.mirror.wall": {
+    "sounds": [
+      {
+        "name": "stsv:ability/mirror_wall"
+      }
+    ]
+  },
+  "ability.mirror.shatter": {
+    "sounds": [
+      {
+        "name": "stsv:ability/mirror_shatter"
+      }
+    ]
+  },
+  "ability.mirror.payback": {
+    "sounds": [
+      {
+        "name": "stsv:ability/mirror_payback"
+      }
+    ]
+  },
+  "ability.vampire.swarm": {
+    "sounds": [
+      {
+        "name": "stsv:ability/vampire_swarm"
+      }
+    ]
+  },
+  "ability.vampire.drain": {
+    "sounds": [
+      {
+        "name": "stsv:ability/vampire_drain"
+      }
+    ]
+  },
+  "ability.vampire.night": {
+    "sounds": [
+      {
+        "name": "stsv:ability/vampire_night"
+      }
+    ]
+  },
+  "ability.clone.split": {
+    "sounds": [
+      {
+        "name": "stsv:ability/clone_split"
+      }
+    ]
+  },
+  "ability.clone.shatter": {
+    "sounds": [
+      {
+        "name": "stsv:ability/clone_shatter"
+      }
+    ]
+  },
+  "ability.clone.maze": {
+    "sounds": [
+      {
+        "name": "stsv:ability/clone_maze"
+      }
+    ]
+  },
+  "ability.meteor.charge": {
+    "sounds": [
+      {
+        "name": "stsv:ability/meteor_charge"
+      }
+    ]
+  },
+  "ability.meteor.fall": {
+    "sounds": [
+      {
+        "name": "stsv:ability/meteor_fall"
+      }
+    ]
+  },
+  "ability.meteor.impact": {
+    "sounds": [
+      {
+        "name": "stsv:ability/meteor_impact"
+      }
+    ]
+  },
+  "ability.meteor.shower": {
+    "sounds": [
+      {
+        "name": "stsv:ability/meteor_shower"
+      }
+    ]
+  },
+  "ability.skyblade.summon": {
+    "sounds": [
+      {
+        "name": "stsv:ability/skyblade_summon"
+      }
+    ]
+  },
+  "ability.skyblade.launch": {
+    "sounds": [
+      {
+        "name": "stsv:ability/skyblade_launch"
+      }
+    ]
+  },
+  "ability.skyblade.hit": {
+    "sounds": [
+      {
+        "name": "stsv:ability/skyblade_hit"
+      }
+    ]
+  },
+  "ability.skyblade.descend": {
+    "sounds": [
+      {
+        "name": "stsv:ability/skyblade_descend"
+      }
+    ]
+  },
+  "ability.skyblade.slam": {
+    "sounds": [
+      {
+        "name": "stsv:ability/skyblade_slam"
+      }
+    ]
+  },
+  "ability.phoenix.cry": {
+    "sounds": [
+      {
+        "name": "stsv:ability/phoenix_cry"
+      }
+    ]
+  },
+  "ability.phoenix.wings": {
+    "sounds": [
+      {
+        "name": "stsv:ability/phoenix_wings"
+      }
+    ]
+  },
+  "ability.phoenix.rebirth": {
+    "sounds": [
+      {
+        "name": "stsv:ability/phoenix_rebirth"
+      }
+    ]
+  },
+  "ability.phoenix.blast": {
+    "sounds": [
+      {
+        "name": "stsv:ability/phoenix_blast"
+      }
+    ]
+  },
+  "ability.dragon.roar": {
+    "sounds": [
+      {
+        "name": "stsv:ability/dragon_roar"
+      }
+    ]
+  },
+  "ability.dragon.snarl": {
+    "sounds": [
+      {
+        "name": "stsv:ability/dragon_snarl"
+      }
+    ]
+  },
+  "ability.dragon.breath": {
+    "sounds": [
+      {
+        "name": "stsv:ability/dragon_breath"
+      }
+    ]
+  },
+  "ability.dragon.flap": {
+    "sounds": [
+      {
+        "name": "stsv:ability/dragon_flap"
+      }
+    ]
+  },
+  "ability.illusion.shimmer": {
+    "sounds": [
+      {
+        "name": "stsv:ability/illusion_shimmer"
+      }
+    ]
+  },
+  "ability.illusion.split": {
+    "sounds": [
+      {
+        "name": "stsv:ability/illusion_split"
+      }
+    ]
+  },
+  "ability.illusion.mirage": {
+    "sounds": [
+      {
+        "name": "stsv:ability/illusion_mirage"
+      }
+    ]
+  },
+  "ability.illusion.vanish": {
+    "sounds": [
+      {
+        "name": "stsv:ability/illusion_vanish"
+      }
+    ]
+  }
+}

@@ -7,6 +7,7 @@ import dev.stsv.core.minigame.ability.kit.Clone;
 import dev.stsv.core.minigame.ability.kit.Ctx;
 import dev.stsv.core.minigame.ability.kit.Fx;
 import dev.stsv.core.minigame.ability.kit.Hit;
+import dev.stsv.core.minigame.ability.kit.Models;
 import dev.stsv.core.minigame.ability.kit.Projectile;
 import dev.stsv.core.minigame.ability.kit.Result;
 import org.bukkit.Location;
@@ -15,6 +16,7 @@ import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Display;
+import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
@@ -37,7 +39,7 @@ import java.util.logging.Level;
  *   <li>ultimate 능력 복사: the right click of the foe in sight is theirs for a while, with that ability's own numbers;
  *       a sign over the thief's head says what was taken, and the victim is told</li>
  * </ul>
- * Colour language: ash grey, white mask, a black grin.
+ * Colour language: ash grey, white mask, a black grin. Pack: ability_fx_mask; sounds disguise.poof / ambush / steal.
  */
 public final class Disguise extends Ability {
 
@@ -55,6 +57,7 @@ public final class Disguise extends Ability {
     private AbilitySpec copied;
     private long copyUntil;
     private TextDisplay copySign;
+    private ItemDisplay ambushMask;
 
     /** Has the disguiser moved off their spot (pure): a little sway is allowed, a step is not. */
     static boolean moved(double dx, double dy, double dz, double allowed) {
@@ -69,18 +72,23 @@ public final class Disguise extends Ability {
     public void swing() {
         Player me = ctx.player();
         Fx.soundVaried(me.getLocation(), Sound.ENTITY_WITCH_CELEBRATE, 0.25f, 1.9f);
+        Fx.soundVaried(me.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 0.2f, 1.8f);
         if (prop != null) unmask(true);
     }
 
     @Override
     public void bolt(Projectile shot) {
-        shot.look(at -> ctx.sprite(at, "ability_icon_disguise", Material.CARVED_PUMPKIN, 0.4f, Display.Billboard.CENTER, true)).spin(0)
+        Location eye = ctx.player().getEyeLocation();
+        MindCues.fade(eye.clone().add(eye.getDirection().multiply(0.7)), MASK, ASH, 0.9f, 4, 0.08);
+        shot.look(at -> MindCues.facing(ctx, at, "ability_fx_mask", Material.CARVED_PUMPKIN, 0.75f, 0)).spin(0)
                 .trail(at -> {
-                    Fx.dust(at, ASH, 0.8f, 1, 0.04);
-                    if (ctx.now() % 2 == 0) Fx.dust(at, MASK, 0.5f, 1, 0.08);
+                    MindCues.fade(at, MASK, ASH, 0.8f, 1, 0.04);
+                    if (ctx.now() % 2 == 0) Fx.dust(at, GRIN, 0.5f, 1, 0.08);
+                    if (ctx.now() % 4 == 0) Fx.particle(at, Particle.POOF, 1, 0.02, 0.0);
                 })
                 .onEnd(at -> {
-                    Fx.particle(at, Particle.POOF, 3, 0.05, 0.02);
+                    Fx.particle(at, Particle.POOF, 4, 0.08, 0.03);
+                    MindCues.fade(at, MASK, GRIN, 0.8f, 4, 0.15);
                     Fx.sound(at, Sound.BLOCK_NOTE_BLOCK_BIT, 0.35f, 1.8f);
                 });
     }
@@ -89,16 +97,23 @@ public final class Disguise extends Ability {
     public void beforeDeal(Hit hit) {
         if (ctx.now() > ambushUntil || hit.kind() == Hit.Kind.ZONE) return;
         ambushUntil = Long.MIN_VALUE;
+        dropAmbushMask(true);
         hit.multiply(1 + p.num("ambush_bonus") / 100.0);
         if (hit.basic()) hit.skill(ctx.spec().passive().name());
         Location at = Ctx.middle(hit.victim());
-        Fx.sound(at, Sound.ENTITY_WITCH_CELEBRATE, 1f, 1.4f);
+        MindCues.sound(at, "disguise.ambush", 1.2f, 1f, Sound.ENTITY_WITCH_CELEBRATE, 0.8f, 1.4f);
         Fx.sound(at, Sound.ENTITY_PLAYER_ATTACK_CRIT, 1f, 0.8f);
-        Fx.particle(at, Particle.FLASH, 1, 0, 0, MASK);
+        Fx.sound(at, Sound.ENTITY_PLAYER_ATTACK_STRONG, 0.9f, 0.9f);
+        MindCues.impact(ctx, at, MASK, ASH, 2);
+        // confetti of the three colours, and the grin itself bursting out of them
         Fx.dust(at, ASH, 1.4f, 14, 0.4);
         Fx.dust(at, GRIN, 1f, 8, 0.3);
+        Fx.dust(at, MASK, 1f, 8, 0.45);
+        ItemDisplay grin = MindCues.facing(ctx, at.clone().add(0, 0.9, 0), "ability_fx_mask", Material.CARVED_PUMPKIN, 0.01f, 16);
+        ctx.later(1, () -> Models.pose(grin, new Vector3f(), new Quaternionf(), 1.6f, 3));
+        ctx.later(9, () -> MindCues.vanish(ctx, grin, 6));
         if (hit.victim() instanceof Player tp) ctx.host().flash(tp, "<#bdbdbd><b>깜짝!</b>", 1200);
-        Fx.hitStop(ctx, hit.victim(), 3, hit.victim().getLocation().toVector().subtract(ctx.player().getLocation().toVector()).setY(0).normalize()
+        Fx.hitStop(ctx, hit.victim(), 4, hit.victim().getLocation().toVector().subtract(ctx.player().getLocation().toVector()).setY(0).normalize()
                 .multiply(0.5).setY(0.28));
     }
 
@@ -107,7 +122,29 @@ public final class Disguise extends Ability {
         if (!hit.basic()) return;
         Location at = Ctx.middle(hit.victim());
         Fx.sound(at, Sound.BLOCK_NOTE_BLOCK_BIT, 0.6f, 1.5f);
-        Fx.dust(at, ASH, 1f, 5, 0.2);
+        Fx.sound(at, Sound.ENTITY_ITEM_FRAME_ADD_ITEM, 0.4f, 1.6f);
+        MindCues.fade(at, MASK, ASH, 1f, 6, 0.2);
+        Fx.dust(at, GRIN, 0.8f, 3, 0.2);
+        Fx.particle(at, Particle.POOF, 2, 0.1, 0.02);
+    }
+
+    /** The ambush is primed (1 s out of a disguise): a grinning mask over the head, for everyone to read. */
+    private void primeAmbush() {
+        Player me = ctx.player();
+        dropAmbushMask(false);
+        int ticks = p.ticks("ambush_window");
+        ambushMask = MindCues.facing(ctx, me.getLocation().add(0, me.getHeight() + 0.55, 0), "ability_fx_mask", Material.CARVED_PUMPKIN, 0.01f, ticks + 2);
+        ItemDisplay m = ambushMask;
+        ctx.later(1, () -> Models.pose(m, new Vector3f(), new Quaternionf(), 0.8f, 3));
+        MindCues.follow(ctx, m, me, 0.55, ticks + 2);
+    }
+
+    private void dropAmbushMask(boolean used) {
+        if (ambushMask != null && ambushMask.isValid()) {
+            if (used) ambushMask.remove();
+            else MindCues.vanish(ctx, ambushMask, 3);
+        }
+        ambushMask = null;
     }
 
     @Override
@@ -146,9 +183,16 @@ public final class Disguise extends Ability {
         body.entity().setInvisible(true);
         body.entity().setCustomNameVisible(false);
         body.entity().getEquipment().clear();
-        Fx.particle(at.clone().add(0, 0.8, 0), Particle.POOF, 24, 0.4, 0.04);
-        Fx.particle(at.clone().add(0, 0.8, 0), Particle.LARGE_SMOKE, 8, 0.3, 0.02);
-        Fx.sound(at, Sound.ENTITY_ILLUSIONER_MIRROR_MOVE, 1f, 1.5f);
+        // the puff (the one fair tell of where they went): a burst of smoke rolling out, a twist of ash going up
+        Location mid = at.clone().add(0, 0.8, 0);
+        Fx.particle(mid, Particle.POOF, 24, 0.4, 0.04);
+        Fx.particle(mid, Particle.LARGE_SMOKE, 8, 0.3, 0.02);
+        Fx.particle(mid, Particle.FLASH, 1, 0, 0, MASK);
+        MindCues.fade(mid, MASK, ASH, 1.4f, 14, 0.45);
+        MindCues.helix(at, 0.7, 2.0, 1.5, 22, ASH, 1f, 0);
+        MindCues.wave(ctx, at.clone().add(0, 0.12, 0), 0.3, 1.8, 5, ASH, GRIN, 1.1f);
+        MindCues.debris(at, 8, 0.4);
+        MindCues.sound(at, "disguise.poof", 1f, 1f, Sound.ENTITY_ILLUSIONER_MIRROR_MOVE, 0.8f, 1.5f);
         Fx.sound(at, Sound.BLOCK_WOOL_PLACE, 1f, 0.8f);
         ctx.flash("<#bdbdbd>위장 <gray>· 움직이면 풀림");
         return Result.ok();
@@ -158,7 +202,16 @@ public final class Disguise extends Ability {
     public void tick(long now) {
         if (copy != null) {
             if (now >= copyUntil) dropCopy(true);
-            else guard("tick", () -> copy.tick(now));
+            else {
+                guard("tick", () -> copy.tick(now));
+                if (now % 4 == 0 && copied != null) {
+                    // the borrowed colour circling the thief's hand: they are holding someone else's trick
+                    Player me = ctx.player();
+                    int rgb = Integer.parseInt(copied.color().substring(1), 16);
+                    double a = now * 0.3;
+                    MindCues.fade(me.getLocation().add(Math.cos(a) * 0.6, 1.1 + Math.sin(now * 0.15) * 0.3, Math.sin(a) * 0.6), rgb, MASK, 0.8f, 1, 0);
+                }
+            }
         }
         if (prop == null) return;
         Player me = ctx.player();
@@ -197,12 +250,15 @@ public final class Disguise extends Ability {
         body = null;
         ctx.host().illusions().release(ctx.owner());
         Fx.particle(at, Particle.POOF, 16, 0.35, 0.05);
-        Fx.dust(at, ASH, 1.2f, 10, 0.4);
-        Fx.dust(at, MASK, 0.8f, 6, 0.4);
-        Fx.sound(at, Sound.ENTITY_ILLUSIONER_MIRROR_MOVE, 0.8f, 1.8f);
+        MindCues.fade(at, MASK, ASH, 1.2f, 10, 0.4);
+        Fx.dust(at, GRIN, 0.8f, 5, 0.4);
+        MindCues.wave(ctx, me.getLocation().add(0, 0.12, 0), 0.3, 1.4, 4, MASK, ASH, 1f);
+        MindCues.sound(at, "disguise.poof", 0.9f, 1.25f, Sound.ENTITY_ILLUSIONER_MIRROR_MOVE, 0.8f, 1.8f);
         if (attacking) {
             ambushUntil = ctx.now() + p.ticks("ambush_window");
             Fx.sound(at, Sound.ENTITY_WITCH_CELEBRATE, 0.9f, 1.2f);
+            Fx.particle(at, Particle.FLASH, 1, 0, 0, MASK);
+            primeAmbush();
         }
     }
 
@@ -228,13 +284,38 @@ public final class Disguise extends Ability {
         guard("start", a::start);
         ctx.cooldown(0);
         String col = spec.color();
-        // the mask flies from them to the thief; the stolen skill's name rides over the thief's head
+        int rgb = Integer.parseInt(col.substring(1), 16);
+        // the theft: the victim freezes a beat and sees their own card flash; a mask peels off their face, flies to
+        // the thief trailing the stolen colour and lands with a flash; the stolen skill's name rides over the thief
         Location from = Ctx.middle(t), to = Ctx.middle(me);
-        Fx.line(from, to, 0.3, Integer.parseInt(col.substring(1), 16), 1f);
-        Fx.line(from, to, 0.6, MASK, 0.7f);
-        Fx.sound(from, Sound.ENTITY_ILLUSIONER_CAST_SPELL, 1f, 1.4f);
-        Fx.sound(to, Sound.ENTITY_WITCH_CELEBRATE, 1f, 1.1f);
-        Fx.particle(to, Particle.FLASH, 1, 0, 0, MASK);
+        Fx.hitStop(ctx, t, 3, null);
+        if (t instanceof Player tp) tp.showTitle(dev.stsv.core.minigame.ability.BattleArt.title(dev.stsv.core.minigame.ability.BattleArt.card(spec.id()),
+                net.kyori.adventure.text.Component.empty(), 0, 5, 8));
+        MindCues.sound(from, "disguise.steal", 1.2f, 1f, Sound.ENTITY_ILLUSIONER_CAST_SPELL, 0.8f, 1.4f);
+        MindCues.fade(from, rgb, ASH, 1.4f, 14, 0.35);
+        Fx.particle(from, Particle.FLASH, 1, 0, 0, rgb);
+        MindCues.aura(ctx, t, rgb, ASH, 30);
+        Location mFrom = from.clone().add(0, 0.5, 0);
+        ItemDisplay stolen = MindCues.facing(ctx, mFrom, "ability_fx_mask", Material.CARVED_PUMPKIN, 1.1f, 16);
+        int fly = 8;
+        ctx.repeat(fly, 1, (task, i) -> {
+            if (!me.isValid()) return;
+            double k = (i + 1) / (double) fly;
+            Location target = Ctx.middle(me).add(0, 0.5, 0);
+            Location at = mFrom.clone().add(target.toVector().subtract(mFrom.toVector()).multiply(k)).add(0, Math.sin(k * Math.PI) * 1.2, 0);
+            if (stolen.isValid()) stolen.teleport(at);
+            MindCues.fade(at, rgb, MASK, 1.2f, 3, 0.08);
+            Fx.dust(at, MASK, 0.7f, 1, 0.1);
+        }).then(() -> {
+            MindCues.vanish(ctx, stolen, 3);
+            if (!me.isValid()) return;
+            Location here = Ctx.middle(me);
+            Fx.sound(here, Sound.ENTITY_WITCH_CELEBRATE, 1f, 1.1f);
+            Fx.particle(here, Particle.FLASH, 1, 0, 0, MASK);
+            MindCues.wave(ctx, me.getLocation().add(0, 0.15, 0), 0.3, 2.5, 5, rgb, ASH, 1.3f);
+            MindCues.helix(me.getLocation(), 0.7, 2.4, 2, 28, rgb, 1f, 0);
+        });
+        MindCues.signature(ctx, to, 8, rgb, 0);
         copySign = MindCues.sign(ctx, me.getLocation().add(0, 2.6, 0), "<#bdbdbd>복사 <" + col + "><b>" + spec.active().name(), 1.1f, ticks + 2, null, false);
         MindCues.pop(ctx, copySign, 1.1f);
         MindCues.follow(ctx, copySign, me, 0.6, ticks + 2);
@@ -253,7 +334,10 @@ public final class Disguise extends Ability {
             ctx.later(1, () -> {
                 if (ctx.cooldown() > 0) ctx.cooldown(cd);
             });
-            Fx.dust(ctx.player().getLocation().add(0, 2.1, 0), MASK, 1f, 6, 0.25);
+            Location c = ctx.player().getLocation();
+            Fx.dust(c.clone().add(0, 2.1, 0), MASK, 1f, 6, 0.25);
+            MindCues.fade(c.clone().add(0, 1, 0), Integer.parseInt(copied.color().substring(1), 16), ASH, 1f, 8, 0.4);
+            Fx.sound(c, Sound.ENTITY_ILLUSIONER_MIRROR_MOVE, 0.5f, 1.7f);
         }
         return r[0];
     }
@@ -269,6 +353,8 @@ public final class Disguise extends Ability {
         if (tell) {
             ctx.flash("<gray>베낀 기술이 사라졌다");
             Fx.particle(ctx.player().getLocation().add(0, 2.2, 0), Particle.POOF, 8, 0.2, 0.02);
+            MindCues.fade(ctx.player().getLocation().add(0, 2.2, 0), MASK, GRIN, 1f, 6, 0.25);
+            MindCues.sound(ctx.player().getLocation(), "disguise.poof", 0.6f, 0.8f, null, 0, 0);
         }
     }
 
@@ -283,6 +369,7 @@ public final class Disguise extends Ability {
 
     @Override
     public void end() {
+        dropAmbushMask(true);
         if (prop != null) unmask(false);
         dropCopy(false);
     }

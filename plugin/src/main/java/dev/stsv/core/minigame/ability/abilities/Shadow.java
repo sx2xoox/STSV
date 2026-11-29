@@ -4,16 +4,20 @@ import dev.stsv.core.minigame.ability.kit.Ability;
 import dev.stsv.core.minigame.ability.kit.Ctx;
 import dev.stsv.core.minigame.ability.kit.Fx;
 import dev.stsv.core.minigame.ability.kit.Hit;
+import dev.stsv.core.minigame.ability.kit.Models;
 import dev.stsv.core.minigame.ability.kit.Result;
 import org.bukkit.Color;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
+import org.joml.Quaternionf;
 
 /**
  * 그림자 (shadow): a scythe of living shadow; it is never in front of you.
@@ -31,7 +35,19 @@ public final class Shadow extends Ability {
 
     private static final int DUSK = 0x5B4B8A, INK = 0x120C1E, EDGE = 0xE9E2FF, HAZE = 0x8C7BC4;
 
+    private static final String RING = "ability_fx_shadow_ring", CRESCENT = "ability_fx_shadow_crescent";
+
     private long hiddenUntil = Long.MIN_VALUE;
+
+    /** The crescent model laid across a cut: its arc in the plane of right and up, tilted by tilt (radians). */
+    private ItemDisplay crescent(Location at, Vector face, float scale, float tilt, int life) {
+        Vector right = new Vector(-face.getZ(), 0, face.getX()).normalize();
+        Location c = at.clone();
+        c.setYaw(0);
+        c.setPitch(0);
+        Quaternionf rot = Models.basis(right, new Vector(0, 1, 0)).rotateZ(tilt);
+        return ToolsB.pop(ctx, c, CRESCENT, Material.BLACK_DYE, rot, scale * 0.4f, scale, 2, life);
+    }
 
     /** Is at behind victim (in the back quarter of where it faces: more than 135 degrees from its look, on the ground plane)? */
     static boolean behind(double faceX, double faceZ, double toAttackerX, double toAttackerZ) {
@@ -61,6 +77,15 @@ public final class Shadow extends Ability {
                 if (back.lengthSquared() < 1e-6) continue;
                 Location at = t.getLocation().add(0, t.getHeight() * 0.62, 0).subtract(back.normalize().multiply(0.4));
                 me.spawnParticle(Particle.DUST, at, 2, 0.08, 0.12, 0.08, 0, new Particle.DustOptions(Color.fromRGB(HAZE), 0.8f));
+            }
+        }
+        // the scythe's living shadow: a wisp of ink curling off the blade now and then (not while hidden)
+        if (hiddenUntil == Long.MIN_VALUE && now % 6 == 0) {
+            Location eye = me.getEyeLocation();
+            Vector f = eye.getDirection().setY(0);
+            if (f.lengthSquared() > 1e-6) {
+                Location blade = me.getLocation().add(0, 2.0, 0).add(f.normalize().multiply(-0.3)).add(new Vector(-f.getZ(), 0, f.getX()).multiply(0.6));
+                ToolsB.fade(blade, DUSK, INK, 0.9f, 1, 0.15);
             }
         }
         if (hiddenUntil == Long.MIN_VALUE) return;
@@ -100,6 +125,8 @@ public final class Shadow extends Ability {
         Player me = ctx.player();
         Fx.slash(me, DUSK, 2.6, true);
         Fx.slash(me, INK, 2.2, true);
+        Location eye = me.getEyeLocation();
+        ToolsB.fade(eye.clone().add(eye.getDirection().multiply(2.0)).add(0, -0.4, 0), DUSK, INK, 1.1f, 4, 0.3);
         Fx.soundVaried(me.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 0.55f, 0.55f);
         Fx.soundVaried(me.getLocation(), Sound.ENTITY_PHANTOM_FLAP, 0.4f, 0.7f);
     }
@@ -116,16 +143,23 @@ public final class Shadow extends Ability {
             Fx.sound(at, Sound.ENTITY_PLAYER_ATTACK_CRIT, 1f, 0.6f);
             Fx.sound(at, Sound.ENTITY_PHANTOM_BITE, 0.8f, 0.6f);
             Fx.sound(at, Sound.BLOCK_SCULK_BREAK, 1f, 0.5f);
+            Fx.sound(at, "shadow.cut", 1f, 1f);
+            // the cut in layers: a dusk flash, a crescent of shadow through the back, ink and a white edge spraying,
+            // a ring of ink on the ground, then ink motes hanging where it happened
             Fx.particle(at, Particle.FLASH, 1, 0, 0, DUSK);
+            Vector away = ToolsB.away(ctx.player().getLocation(), t.getLocation());
+            crescent(at.clone().add(0, 0.3, 0), away, 1.4f, -0.45f, 7);
             Fx.dust(at, EDGE, 0.9f, 10, 0.4);
             Fx.particle(at, Particle.SQUID_INK, 10, 0.2, 0.08);
-            Vector away = t.getLocation().toVector().subtract(ctx.player().getLocation().toVector()).setY(0);
-            if (away.lengthSquared() > 1e-6) away.normalize();
-            Fx.hitStop(ctx, t, 3, away.multiply(0.55).setY(0.3));
+            ctx.later(1, () -> ToolsB.fade(at, EDGE, INK, 1.3f, 10, 0.35));
+            ToolsB.ringModel(ctx, t.getLocation().add(0, 0.06, 0), RING, Material.BLACK_CARPET, 0.3, 1.5, 4, 14);
+            ToolsB.motes(ctx, at, INK, DUSK, 0.35, 30);
+            Fx.hitStop(ctx, t, 3, away.clone().multiply(0.55).setY(0.3));
             Fx.shake(ctx.player());
         } else {
             Fx.particle(at, Particle.LARGE_SMOKE, 6, 0.2, 0.02);
             Fx.dust(at, DUSK, 1.2f, 6, 0.25);
+            ToolsB.fade(at, HAZE, INK, 1f, 5, 0.25);
             Fx.soundVaried(at, Sound.BLOCK_SCULK_HIT, 0.9f, 0.7f);
         }
     }
@@ -146,6 +180,13 @@ public final class Shadow extends Ability {
         Fx.sound(at, Sound.ENTITY_PHANTOM_SWOOP, 0.8f, 0.6f);
         Fx.sound(at, Sound.BLOCK_SCULK_SPREAD, 1f, 0.6f);
         Fx.sound(at, Sound.ENTITY_ENDERMAN_TELEPORT, 0.4f, 0.5f);
+        Fx.sound(at, "shadow.hide", 1f, 1f);
+        // sinking: a ring of ink closing on the feet, the body's colour draining down into it
+        ToolsB.ringModel(ctx, at.clone().add(0, 0.06, 0), RING, Material.BLACK_CARPET, 1.6, 0.2, 8, 10);
+        for (int k = 0; k < 4; k++) {
+            int kk = k;
+            ctx.later(k, () -> ToolsB.fade(at.clone().add(0, 1.6 - kk * 0.45, 0), DUSK, INK, 1.4f, 6, 0.3));
+        }
         Fx.particle(at.clone().add(0, 1, 0), Particle.LARGE_SMOKE, 30, 0.35, 0.03);
         Fx.particle(at.clone().add(0, 0.6, 0), Particle.SQUID_INK, 20, 0.3, 0.05);
         Fx.ring(at.clone().add(0, 0.1, 0), 1.1, 18, DUSK, 1.4f);
@@ -162,7 +203,12 @@ public final class Shadow extends Ability {
         Fx.particle(at, Particle.LARGE_SMOKE, struck ? 24 : 12, 0.35, 0.04);
         Fx.dust(at, INK, 1.6f, struck ? 16 : 8, 0.4);
         Fx.sound(at, Sound.ENTITY_PHANTOM_FLAP, 0.8f, struck ? 0.5f : 0.9f);
-        if (struck) Fx.sound(at, Sound.ENTITY_WARDEN_ATTACK_IMPACT, 0.6f, 1.4f);
+        if (struck) {
+            Fx.sound(at, Sound.ENTITY_WARDEN_ATTACK_IMPACT, 0.6f, 1.4f);
+            Fx.sound(at, "shadow.hide", 0.8f, 1.5f);
+            ToolsB.shock(ctx, me.getLocation().add(0, 0.15, 0), 0.3, 2.0, 4, INK, DUSK, 1.3f);
+        }
+        ToolsB.fade(at, INK, HAZE, 1.2f, struck ? 12 : 6, 0.4);
     }
 
     @Override
@@ -197,10 +243,18 @@ public final class Shadow extends Ability {
         Location from = me.getLocation();
         // the mark: a ring of ink under the victim, a whisper in their ear; the shadow sinks away
         Fx.sound(t.getLocation(), Sound.ENTITY_EVOKER_PREPARE_ATTACK, 1f, 0.6f);
+        Fx.sound(t.getLocation(), "shadow.mark", 1.2f, 1f);
         if (t instanceof Player tp) {
             tp.playSound(tp, Sound.ENTITY_WARDEN_HEARTBEAT, 1f, 1.2f);
             Fx.shake(tp);
         }
+        // the marked one's screen goes dusk for a blink; a ring of ink closes on them; the execution's swell starts
+        // just early enough that its cut lands with the blade
+        ToolsB.flash(ctx, t.getLocation(), 1.5, DUSK);
+        ToolsB.ringModel(ctx, t.getLocation().add(0, 0.06, 0), RING, Material.BLACK_CARPET, 2.2, 0.6, wait, wait + 2);
+        ctx.later(Math.max(0, wait - 8), () -> {
+            if (t.isValid()) Fx.sound(t.getLocation(), "shadow.execute", 1.6f, 1f);
+        });
         Fx.particle(from.clone().add(0, 1, 0), Particle.LARGE_SMOKE, 30, 0.35, 0.03);
         Fx.particle(from.clone().add(0, 0.5, 0), Particle.SQUID_INK, 24, 0.3, 0.05);
         Fx.sound(from, Sound.ENTITY_PHANTOM_SWOOP, 1f, 0.5f);
@@ -211,6 +265,7 @@ public final class Shadow extends Ability {
             Fx.ring(feet, 1.3 - i * 0.05, 16, i % 2 == 0 ? DUSK : INK, 1.3f);
             Fx.dust(Ctx.middle(t), INK, 1.2f, 3, 0.35);
             Fx.line(Ctx.middle(me), Ctx.middle(t), 0.8, DUSK, 0.6f);
+            if (i % 2 == 0) ToolsB.fade(t.getLocation().add(0, t.getHeight() + 0.3, 0), EDGE, INK, 0.9f, 2, 0.1);
         }).then(() -> strike(t));
         return Result.ok();
     }
@@ -255,8 +310,18 @@ public final class Shadow extends Ability {
         Fx.particle(at, Particle.FLASH, 1, 0, 0, EDGE);
         Fx.particle(at, Particle.SQUID_INK, 30, 0.35, 0.12);
         Fx.particle(at, Particle.SWEEP_ATTACK, 3, 0.4, 0);
+        // the signature: everyone near sees the world flash dusk, a great crescent hangs through the victim, ink rings
+        // spread over the ground and the floor cracks; the victim hangs still, then ink lingers where they stood
+        ToolsB.flash(ctx, at, 8, DUSK);
+        crescent(at.clone().add(0, 0.6, 0), face, 2.6f, 0.4f, 12);
+        ToolsB.ringModel(ctx, t.getLocation().add(0, 0.06, 0), RING, Material.BLACK_CARPET, 0.4, 3.2, 6, 20);
+        ctx.later(2, () -> ToolsB.shock(ctx, t.getLocation().add(0, 0.15, 0), 0.5, 3.5, 6, EDGE, INK, 1.5f));
+        ToolsB.crack(t.getLocation(), 24, 0.6);
+        ToolsB.chunks(ctx, t.getLocation(), null, 4, 0.3, 14);
+        ToolsB.motes(ctx, at, INK, HAZE, 0.6, 60);
+        ToolsB.aura(ctx, me, DUSK, INK, 40);
         Fx.shakeAround(at, 6, ctx.audience());
-        Fx.hitStop(ctx, t, 5, face.clone().multiply(0.7).setY(0.35));
+        Fx.hitStop(ctx, t, 6, face.clone().multiply(0.7).setY(0.35));
     }
 
     @Override
@@ -265,5 +330,7 @@ public final class Shadow extends Ability {
         Fx.particle(at, Particle.LARGE_SMOKE, 40, 0.4, 0.05);
         Fx.dust(at, DUSK, 1.8f, 20, 0.6);
         Fx.sound(at, Sound.ENTITY_PHANTOM_DEATH, 0.8f, 0.6f);
+        ToolsB.ringModel(ctx, victim.getLocation().add(0, 0.06, 0), RING, Material.BLACK_CARPET, 0.3, 2.0, 6, 24);
+        ToolsB.motes(ctx, at, INK, DUSK, 0.4, 40);
     }
 }

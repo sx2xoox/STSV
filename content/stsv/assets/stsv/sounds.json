@@ -964,5 +964,481 @@
         "name": "stsv:vehicle/agent_sedan_engine_stop"
       }
     ]
+  },
+  "ability.angler.cast": {
+    "sounds": [
+      {
+        "name": "stsv:ability/angler_cast"
+      }
+    ]
+  },
+  "ability.angler.hook": {
+    "sounds": [
+      {
+        "name": "stsv:ability/angler_hook"
+      }
+    ]
+  },
+  "ability.angler.reel": {
+    "sounds": [
+      {
+        "name": "stsv:ability/angler_reel"
+      }
+    ]
+  },
+  "ability.angler.net": {
+    "sounds": [
+      {
+        "name": "stsv:ability/angler_net"
+      }
+    ]
+  },
+  "ability.courier.dash": {
+    "sounds": [
+      {
+        "name": "stsv:ability/courier_dash"
+      }
+    ]
+  },
+  "ability.courier.crash": {
+    "sounds": [
+      {
+        "name": "stsv:ability/courier_crash"
+      }
+    ]
+  },
+  "ability.courier.horn": {
+    "sounds": [
+      {
+        "name": "stsv:ability/courier_horn"
+      }
+    ]
+  },
+  "ability.wind.gust": {
+    "sounds": [
+      {
+        "name": "stsv:ability/wind_gust"
+      }
+    ]
+  },
+  "ability.wind.jump": {
+    "sounds": [
+      {
+        "name": "stsv:ability/wind_jump"
+      }
+    ]
+  },
+  "ability.wind.inhale": {
+    "sounds": [
+      {
+        "name": "stsv:ability/wind_inhale"
+      }
+    ]
+  },
+  "ability.wind.tornado": {
+    "sounds": [
+      {
+        "name": "stsv:ability/wind_tornado"
+      }
+    ]
+  },
+  "ability.shadow.hide": {
+    "sounds": [
+      {
+        "name": "stsv:ability/shadow_hide"
+      }
+    ]
+  },
+  "ability.shadow.cut": {
+    "sounds": [
+      {
+        "name": "stsv:ability/shadow_cut"
+      }
+    ]
+  },
+  "ability.shadow.mark": {
+    "sounds": [
+      {
+        "name": "stsv:ability/shadow_mark"
+      }
+    ]
+  },
+  "ability.shadow.execute": {
+    "sounds": [
+      {
+        "name": "stsv:ability/shadow_execute"
+      }
+    ]
+  },
+  "ability.builder.knock": {
+    "sounds": [
+      {
+        "name": "stsv:ability/builder_knock"
+      }
+    ]
+  },
+  "ability.builder.wall": {
+    "sounds": [
+      {
+        "name": "stsv:ability/builder_wall"
+      }
+    ]
+  },
+  "ability.builder.slam": {
+    "sounds": [
+      {
+        "name": "stsv:ability/builder_slam"
+      }
+    ]
+  },
+  "ability.builder.collapse": {
+    "sounds": [
+      {
+        "name": "stsv:ability/builder_collapse"
+      }
+    ]
+  },
+  "ability.blink.tear": {
+    "sounds": [
+      {
+        "name": "stsv:ability/blink_tear"
+      }
+    ]
+  },
+  "ability.blink.ambush": {
+    "sounds": [
+      {
+        "name": "stsv:ability/blink_ambush"
+      }
+    ]
+  },
+  "ability.blink.swap": {
+    "sounds": [
+      {
+        "name": "stsv:ability/blink_swap"
+      }
+    ]
+  },
+  "ability.farmer.reap": {
+    "sounds": [
+      {
+        "name": "stsv:ability/farmer_reap"
+      }
+    ]
+  },
+  "ability.farmer.sprout": {
+    "sounds": [
+      {
+        "name": "stsv:ability/farmer_sprout"
+      }
+    ]
+  },
+  "ability.farmer.snap": {
+    "sounds": [
+      {
+        "name": "stsv:ability/farmer_snap"
+      }
+    ]
+  },
+  "ability.farmer.ult": {
+    "sounds": [
+      {
+        "name": "stsv:ability/farmer_ult"
+      }
+    ]
+  },
+  "ability.earth.punch": {
+    "sounds": [
+      {
+        "name": "stsv:ability/earth_punch"
+      }
+    ]
+  },
+  "ability.earth.rise": {
+    "sounds": [
+      {
+        "name": "stsv:ability/earth_rise"
+      }
+    ]
+  },
+  "ability.earth.quake": {
+    "sounds": [
+      {
+        "name": "stsv:ability/earth_quake"
+      }
+    ]
+  },
+  "ability.earth.charge": {
+    "sounds": [
+      {
+        "name": "stsv:ability/earth_charge"
+      }
+    ]
+  },
+  "ability.gravity.cast": {
+    "sounds": [
+      {
+        "name": "stsv:ability/gravity_cast"
+      }
+    ]
+  },
+  "ability.gravity.collapse": {
+    "sounds": [
+      {
+        "name": "stsv:ability/gravity_collapse"
+      }
+    ]
+  },
+  "ability.gravity.lift": {
+    "sounds": [
+      {
+        "name": "stsv:ability/gravity_lift"
+      }
+    ]
+  },
+  "ability.gravity.slam": {
+    "sounds": [
+      {
+        "name": "stsv:ability/gravity_slam"
+      }
+    ]
+  },
+  "ability.guardian.clang": {
+    "sounds": [
+      {
+        "name": "stsv:ability/guardian_clang"
+      }
+    ]
+  },
+  "ability.guardian.ward": {
+    "sounds": [
+      {
+        "name": "stsv:ability/guardian_ward"
+      }
+    ]
+  },
+  "ability.guardian.shatter": {
+    "sounds": [
+      {
+        "name": "stsv:ability/guardian_shatter"
+      }
+    ]
+  },
+  "ability.guardian.sanctum": {
+    "sounds": [
+      {
+        "name": "stsv:ability/guardian_sanctum"
+      }
+    ]
+  },
+  "ability.miner.pick": {
+    "sounds": [
+      {
+        "name": "stsv:ability/miner_pick"
+      }
+    ]
+  },
+  "ability.miner.cart": {
+    "sounds": [
+      {
+        "name": "stsv:ability/miner_cart"
+      }
+    ]
+  },
+  "ability.miner.crash": {
+    "sounds": [
+      {
+        "name": "stsv:ability/miner_crash"
+      }
+    ]
+  },
+  "ability.miner.rockfall": {
+    "sounds": [
+      {
+        "name": "stsv:ability/miner_rockfall"
+      }
+    ]
+  },
+  "ability.chrono.tick": {
+    "sounds": [
+      {
+        "name": "stsv:ability/chrono_tick"
+      }
+    ]
+  },
+  "ability.chrono.rewind": {
+    "sounds": [
+      {
+        "name": "stsv:ability/chrono_rewind"
+      }
+    ]
+  },
+  "ability.chrono.stop": {
+    "sounds": [
+      {
+        "name": "stsv:ability/chrono_stop"
+      }
+    ]
+  },
+  "ability.chrono.resume": {
+    "sounds": [
+      {
+        "name": "stsv:ability/chrono_resume"
+      }
+    ]
+  },
+  "ability.gambler.roll": {
+    "sounds": [
+      {
+        "name": "stsv:ability/gambler_roll"
+      }
+    ]
+  },
+  "ability.gambler.land": {
+    "sounds": [
+      {
+        "name": "stsv:ability/gambler_land"
+      }
+    ]
+  },
+  "ability.gambler.jackpot": {
+    "sounds": [
+      {
+        "name": "stsv:ability/gambler_jackpot"
+      }
+    ]
+  },
+  "ability.gambler.bust": {
+    "sounds": [
+      {
+        "name": "stsv:ability/gambler_bust"
+      }
+    ]
+  },
+  "ability.gambler.wheel": {
+    "sounds": [
+      {
+        "name": "stsv:ability/gambler_wheel"
+      }
+    ]
+  },
+  "ability.disguise.poof": {
+    "sounds": [
+      {
+        "name": "stsv:ability/disguise_poof"
+      }
+    ]
+  },
+  "ability.disguise.ambush": {
+    "sounds": [
+      {
+        "name": "stsv:ability/disguise_ambush"
+      }
+    ]
+  },
+  "ability.disguise.steal": {
+    "sounds": [
+      {
+        "name": "stsv:ability/disguise_steal"
+      }
+    ]
+  },
+  "ability.curse.hex": {
+    "sounds": [
+      {
+        "name": "stsv:ability/curse_hex"
+      }
+    ]
+  },
+  "ability.curse.pierce": {
+    "sounds": [
+      {
+        "name": "stsv:ability/curse_pierce"
+      }
+    ]
+  },
+  "ability.curse.ban": {
+    "sounds": [
+      {
+        "name": "stsv:ability/curse_ban"
+      }
+    ]
+  },
+  "ability.curse.breach": {
+    "sounds": [
+      {
+        "name": "stsv:ability/curse_breach"
+      }
+    ]
+  },
+  "ability.mirror.chime": {
+    "sounds": [
+      {
+        "name": "stsv:ability/mirror_chime"
+      }
+    ]
+  },
+  "ability.mirror.wall": {
+    "sounds": [
+      {
+        "name": "stsv:ability/mirror_wall"
+      }
+    ]
+  },
+  "ability.mirror.shatter": {
+    "sounds": [
+      {
+        "name": "stsv:ability/mirror_shatter"
+      }
+    ]
+  },
+  "ability.mirror.payback": {
+    "sounds": [
+      {
+        "name": "stsv:ability/mirror_payback"
+      }
+    ]
+  },
+  "ability.vampire.swarm": {
+    "sounds": [
+      {
+        "name": "stsv:ability/vampire_swarm"
+      }
+    ]
+  },
+  "ability.vampire.drain": {
+    "sounds": [
+      {
+        "name": "stsv:ability/vampire_drain"
+      }
+    ]
+  },
+  "ability.vampire.night": {
+    "sounds": [
+      {
+        "name": "stsv:ability/vampire_night"
+      }
+    ]
+  },
+  "ability.clone.split": {
+    "sounds": [
+      {
+        "name": "stsv:ability/clone_split"
+      }
+    ]
+  },
+  "ability.clone.shatter": {
+    "sounds": [
+      {
+        "name": "stsv:ability/clone_shatter"
+      }
+    ]
+  },
+  "ability.clone.maze": {
+    "sounds": [
+      {
+        "name": "stsv:ability/clone_maze"
+      }
+    ]
   }
 }

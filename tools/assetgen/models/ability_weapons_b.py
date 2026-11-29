@@ -362,7 +362,261 @@ def ability_weapon_builder():
     return _sized(m, 1.15, 1.0)
 
 
-ALL.update({f.__name__: f for f in (ability_weapon_angler, ability_weapon_courier, ability_weapon_wind, ability_weapon_shadow, ability_weapon_builder)})
+# ================================================================================================
+# Effect models (ability_fx_*, shown by item displays through stsv:model/<name>; kit/Models.java): the pivot, model point
+# (8, 8, 8), is the display's position; drawn about it at 1 / k (BigB), so with k = 0.5 one block at display scale 1 is
+# 32 drawn units. Flat ground pieces lie in x / z (no turn needed), upright ones face north / south, a flying one points
+# north (-z: the renderer turns it to the display's yaw and pitch).
+#
+#   ability_fx_angler_harpoon   the flying harpoon head: a barbed steel point ahead (-z), a lashed socket, a glinting tip
+#   ability_fx_angler_net       the great net lying flat: a rope grid in a round rim, lead sinkers and cork floats on it
+#                               (drawn radius 30: radius R blocks at scale R * 32 / 30)
+#   ability_fx_angler_ripple    a ring of white water (outer radius 15 drawn: radius R at scale R * 32 / 15)
+#   ability_fx_courier_ring     a ring of kicked-up kraft dust with tape-gold flecks (outer radius 15 drawn)
+#   ability_fx_courier_pow      the parcel's impact: a jagged gold and white burst facing north / south (radius 14)
+#   ability_fx_wind_ring        a ring of mint wind with white streaks (outer radius 15 drawn)
+#   ability_fx_wind_gust        the fan's gust: three stacked arcs of wind bulging ahead (-z), 24 drawn across
+#   ability_fx_wind_tornado     the funnel: six broken rings of wind widening up from the pivot (44 drawn high)
+#   ability_fx_shadow_ring      a ring of ink with a dusk glow inside (outer radius 15 drawn)
+#   ability_fx_shadow_crescent  the scythe's cut: a crescent of shadow in x / y bulging up, a glowing dusk edge on its
+#                               outside, 52 drawn from tip to tip
+#   ability_fx_builder_ring     a ring of sawdust and oak chips (outer radius 15 drawn)
+#   ability_fx_blink_ring       a ring of rift violet with a cyan edge (outer radius 15 drawn)
+#   ability_fx_blink_rift       a tear in the air: a black zigzag slit edged violet and cyan, upright (north / south),
+#                               32 drawn high
+# ================================================================================================
+
+import math  # noqa: E402
+
+from models.ability_weapons import P_BLACK, P_CYAN, P_RIFT, P_RIFT_DEEP  # noqa: E402
+
+P_FOAM = paint("awb_foam", _glow, SEA, 4, glow=True)
+P_ROPE = paint("awb_rope", _wrap, _hex("#6e5a3a", "#8f7650", "#b0966b", "#cdb78c", "#e6d6b0"), 2)
+P_LEAD = paint("awb_lead", _bevel, _hex("#22262b", "#343a41", "#4a525b", "#646e79", "#8590a0"), 2)
+P_FLOAT = paint("awb_float", _bevel, RED, 2, noise=0)
+P_SAWDUST = paint("awb_sawdust", _grain, OAK, 4)
+P_TAPE_BRIGHT = paint("awb_tape_bright", _bevel, TAPE, 3, noise=0.04)
+P_WHITE = paint("awb_white", _bevel, LABEL, 3, noise=0.02)
+
+
+class BigB(Shrunk):
+    """An effect model: every box placed k times as far from the pivot (8, 8, 8) as drawn (bx: relative to the pivot)."""
+
+    def _p(self, p):
+        return tuple(8 + self.k * (p[i] - 8) for i in range(3))
+
+    def bx(self, name, a, b, mat, **kw):
+        return self.box(name, tuple(8 + v for v in a), tuple(8 + v for v in b), mat, **kw)
+
+
+def _fxb(m, gui=0.4):
+    """An effect model's views: "fixed" identity (the item display), a turned look for the inventory."""
+    m.display = {
+        "fixed": {"rotation": [0, 0, 0], "translation": [0, 0, 0], "scale": [1, 1, 1]},
+        "gui": {"rotation": [25, 145, 0], "translation": [0, 0, 0], "scale": [gui, gui, gui]},
+        "ground": {"rotation": [0, 0, 0], "translation": [0, 2, 0], "scale": [gui * 0.6] * 3},
+        "head": {"rotation": [0, 0, 0], "translation": [0, 0, 0], "scale": [gui] * 3},
+        "thirdperson_righthand": {"rotation": [0, 0, 0], "translation": [0, 2, 0], "scale": [gui * 0.6] * 3},
+        "firstperson_righthand": {"rotation": [0, 0, 0], "translation": [0, 2, 0], "scale": [gui * 0.6] * 3},
+    }
+    return m
+
+
+def _axis_turn(d):
+    """A direction d (degrees, mod 180) as (long axis index, the vanilla turn that brings that axis onto it)."""
+    d = ((d + 90) % 180) - 90          # (-90, 90]
+    if abs(d) <= 45:
+        return 0, d
+    return 1, d - 90 if d > 0 else d + 90
+
+
+def _flat_seg(m, name, cx, cz, d, length, w, y0, y1, mat, faces=None):
+    """A bar in x / z centred (cx, cz) lying along the direction d (degrees from +x towards +z)."""
+    ax, turn = _axis_turn(d)
+    hx, hz = (length / 2, w / 2) if ax == 0 else (w / 2, length / 2)
+    rot = None if abs(turn) < 1e-6 else ("y", -turn, (8 + cx, 8 + (y0 + y1) / 2, 8 + cz))
+    m.bx(name, (cx - hx, y0, cz - hz), (cx + hx, y1, cz + hz), mat, rotation=rot, faces=faces)
+
+
+def _up_seg(m, name, cx, cy, d, length, w, z0, z1, mat, faces=None):
+    """A bar in x / y centred (cx, cy) lying along the direction d (degrees from +x towards +y)."""
+    ax, turn = _axis_turn(d)
+    hx, hy = (length / 2, w / 2) if ax == 0 else (w / 2, length / 2)
+    rot = None if abs(turn) < 1e-6 else ("z", turn, (8 + cx, 8 + cy, 8 + (z0 + z1) / 2))
+    m.bx(name, (cx - hx, cy - hy, z0), (cx + hx, cy + hy, z1), mat, rotation=rot, faces=faces)
+
+
+def _ring(m, name, r, w, y0, y1, mat, segs=16, fill=1.08, phase=0.0, faces=None):
+    for i in range(segs):
+        a = 360.0 * i / segs + phase
+        cx, cz = r * math.cos(math.radians(a)), r * math.sin(math.radians(a))
+        _flat_seg(m, name, cx, cz, a + 90, 2 * math.pi * r / segs * fill, w, y0, y1, mat, faces=faces)
+
+
+def _ground_ring(name, outer, inner, fleck=None):
+    """A flat ring for the ground: an outer band, an inner one a little higher, flecks between."""
+    m = BigB(name, 0.5)
+    m.group("ring")
+    _ring(m, "outer", 13.5, 3, 0, 0.75, outer)
+    _ring(m, "inner", 10, 2, 0.25, 1, inner, segs=8, fill=0.7, phase=22.5)
+    if fleck is not None:
+        for i in range(8):
+            a = math.radians(45 * i + 22.5)
+            x, z = 11.75 * math.cos(a), 11.75 * math.sin(a)
+            m.bx("fleck", (x - 0.75, 0.5, z - 0.75), (x + 0.75, 1.25, z + 0.75), fleck)
+    return _fxb(m, 0.5)
+
+
+def ability_fx_angler_ripple():
+    return _ground_ring("ability_fx_angler_ripple", P_FOAM, P_SEA)
+
+
+def ability_fx_courier_ring():
+    return _ground_ring("ability_fx_courier_ring", P_KRAFT, P_KRAFT_DARK, P_TAPE_BRIGHT)
+
+
+def ability_fx_wind_ring():
+    return _ground_ring("ability_fx_wind_ring", P_MINT_TIP, P_FEATHER_LIGHT, P_MINT_TIP)
+
+
+def ability_fx_shadow_ring():
+    return _ground_ring("ability_fx_shadow_ring", P_SHADE_DEEP, P_DUSK_EDGE)
+
+
+def ability_fx_builder_ring():
+    return _ground_ring("ability_fx_builder_ring", P_SAWDUST, P_OAK, P_OAK_END)
+
+
+def ability_fx_blink_ring():
+    return _ground_ring("ability_fx_blink_ring", P_RIFT, P_CYAN)
+
+
+def ability_fx_angler_harpoon():
+    m = BigB("ability_fx_angler_harpoon", 0.5)
+    m.group("harpoon")
+    # the socket and its lashing behind the pivot (+z), the point ahead (-z) in steps, two barbs swept back
+    m.bx("lashing", (-2, -2, 6), (2, 2, 12), P_LINE)
+    m.bx("rope", (-0.5, -0.5, 12), (0.5, 0.5, 18), P_LINE)
+    m.bx("socket", (-1.5, -1.5, 0), (1.5, 1.5, 6), P_HARPOON)
+    for (z0, z1, h) in ((-6, 0, 2.5), (-11, -6, 1.9), (-15, -11, 1.25), (-18, -15, 0.7)):
+        m.bx("point", (-h, -h * 0.6, z0), (h, h * 0.6, z1), P_HARPOON)
+    m.bx("tip", (-0.4, -0.35, -20), (0.4, 0.35, -18), P_SEA)
+    m.bx("edge", (-2.75, -0.3, -6), (-2.5, 0.3, -1), P_SEA)
+    m.bx("edge", (2.5, -0.3, -6), (2.75, 0.3, -1), P_SEA)
+    for side in (-1, 1):
+        x0, x1 = (2.5, 5.5) if side > 0 else (-5.5, -2.5)
+        m.bx("barb", (x0, -0.6, -5), (x1, 0.6, -3.5), P_HARPOON)
+        bx0, bx1 = (x1 - 1.1, x1) if side > 0 else (x0, x0 + 1.1)
+        m.bx("barb_hook", (bx0, -0.5, -3.5), (bx1, 0.5, 0.5), P_HARPOON)
+        m.bx("barb_tip", (bx0 + 0.25, -0.4, 0.5), (bx1 - 0.25, 0.4, 1.75), P_SEA)
+    return _fxb(m, 0.6)
+
+
+def ability_fx_angler_net():
+    m = BigB("ability_fx_angler_net", 0.5)
+    m.group("net")
+    # the rope grid (drawn radius 30): bars across x a hair under the bars across z, cut to the round rim
+    for i in range(-3, 4):
+        c = i * 8.0
+        half = math.sqrt(max(0.0, 29.0 ** 2 - c * c))
+        m.bx("rope_x", (-half, 0, c - 0.5), (half, 0.8, c + 0.5), P_ROPE)
+        m.bx("rope_z", (c - 0.5, 0.2, -half), (c + 0.5, 1.0, half), P_ROPE)
+    m.group("rim")
+    _ring(m, "rim", 29.5, 1.5, 0, 1.4, P_ROPE, segs=16)
+    for i in range(8):
+        a = math.radians(45 * i)
+        x, z = 29.5 * math.cos(a), 29.5 * math.sin(a)
+        m.bx("sinker", (x - 1.6, -0.4, z - 1.6), (x + 1.6, 2.6, z + 1.6), P_LEAD)
+        a2 = math.radians(45 * i + 22.5)
+        x, z = 29.5 * math.cos(a2), 29.5 * math.sin(a2)
+        m.bx("float", (x - 1.2, 0.6, z - 1.2), (x + 1.2, 2.8, z + 1.2), P_FLOAT if i % 2 else P_WHITE)
+    return _fxb(m, 0.3)
+
+
+def ability_fx_courier_pow():
+    m = BigB("ability_fx_courier_pow", 0.5)
+    m.group("pow")
+    # a jagged burst in x / y: long spikes square on, short ones on the diagonals, a white heart, tape-gold all round
+    m.bx("core", (-5, -5, -0.75), (5, 5, 0.75), P_WHITE)
+    for d, length, w in ((0, 28, 4), (90, 26, 4), (45, 20, 3.5), (-45, 22, 3.5), (22.5, 15, 2.5), (-22.5, 14, 2.5),
+                         (67.5, 16, 2.5), (-67.5, 15, 2.5)):
+        _up_seg(m, "spike", 0, 0, d, length, w, -0.5, 0.5, P_TAPE_BRIGHT)
+    for d, z in ((0, 0.9), (90, 1.1)):
+        _up_seg(m, "spike_core", 0, 0, d, 16, 1.6, -z, z, P_WHITE)
+    m.bx("kraft", (-7, -7, -0.3), (7, 7, 0.3), P_KRAFT, rotation=("z", 45, (8, 8, 8)))
+    return _fxb(m, 0.5)
+
+
+def ability_fx_wind_gust():
+    m = BigB("ability_fx_wind_gust", 0.5)
+    m.group("gust")
+    # arcs about a centre 16 behind (+z), bulging ahead (-z): a big white one low, mint ones above and smaller
+    for (r, y0, y1, mat, w) in ((18, -1.5, 0, P_MINT_TIP, 2.2), (16, 1.0, 2.2, P_FEATHER_LIGHT, 1.8), (13.5, 3.2, 4.2, P_MINT_TIP, 1.4)):
+        for a in (-45, -22.5, 0, 22.5, 45):
+            ang = math.radians(a)
+            cx, cz = r * math.sin(ang), 16 - r * math.cos(ang)
+            _flat_seg(m, "arc", cx, cz, a, 2 * math.pi * r / 16 * 1.1, w, y0, y1, mat)
+    return _fxb(m, 0.5)
+
+
+def ability_fx_wind_tornado():
+    m = BigB("ability_fx_wind_tornado", 0.5)
+    m.group("funnel")
+    for i in range(6):
+        y0 = i * 7.5
+        r = 4 + i * 3.3
+        mat = P_MINT_TIP if i % 2 == 0 else P_FEATHER_LIGHT
+        _ring(m, "band", r, 1.2 + i * 0.15, y0, y0 + 5.5, mat, segs=8, fill=0.72, phase=22.5 * (i % 2))
+    return _fxb(m, 0.3)
+
+
+def ability_fx_shadow_crescent():
+    m = BigB("ability_fx_shadow_crescent", 0.5)
+    m.group("crescent")
+    # segments round a centre 20 below the pivot: the ink body thickest in the middle, the lit edge on the outside
+    R = 20.0
+    for a in (-67.5, -45, -22.5, 0, 22.5, 45, 67.5):
+        ang = math.radians(a)
+        thick = 2.5 + 5.0 * math.cos(ang) ** 2
+        cx, cy = R * math.sin(ang), R * math.cos(ang) - R
+        length = 2 * math.pi * R / 16 * 1.12
+        d = -a
+        # body: centred a little inside the edge
+        rb = R - thick / 2
+        _up_seg(m, "body", rb * math.sin(ang), rb * math.cos(ang) - R, d, length * 0.94, thick, -0.8, 0.8, P_SHADE if a % 45 else P_SHADE_DEEP)
+        _up_seg(m, "edge", cx, cy, d, length, 1.4, -1.0, 1.0, P_DUSK_EDGE)
+    for side in (-1, 1):
+        ang = math.radians(78.75 * side)
+        cx, cy = R * math.sin(ang), R * math.cos(ang) - R
+        _up_seg(m, "tip", cx, cy, 90, 6, 1.2, -0.6, 0.6, P_DUSK_EDGE)
+    return _fxb(m, 0.35)
+
+
+def ability_fx_blink_rift():
+    m = BigB("ability_fx_blink_rift", 0.5)
+    m.group("rift")
+    # a zigzag up from y -16 to 16: each step a short bar leaning one way then the other
+    pts = [(0, -16), (1.5, -11), (-1.2, -6), (1.8, -1), (-1.5, 4), (1.2, 9), (-0.6, 13), (0, 16)]
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        length = math.hypot(x1 - x0, y1 - y0) + 1.2
+        lean = math.degrees(math.atan2(y1 - y0, x1 - x0))
+        d = round(lean / 22.5) * 22.5
+        half = 1.0 - 0.6 * abs(cy) / 16
+        _up_seg(m, "glow", cx, cy, d, length, 3.2 * half + 1.6, -0.4, 0.4, P_RIFT)
+        _up_seg(m, "edge", cx, cy, d, length, 2.2 * half + 0.9, -0.6, 0.6, P_CYAN)
+        _up_seg(m, "void", cx, cy, d, length - 0.4, 1.2 * half + 0.4, -0.8, 0.8, P_BLACK)
+    m.bx("shard", (2.5, 5, -0.5), (3.5, 6.5, 0.5), P_RIFT_DEEP)
+    m.bx("shard", (-3.5, -4, -0.5), (-2.5, -2.5, 0.5), P_RIFT_DEEP)
+    return _fxb(m, 0.5)
+
+
+FX_B = (ability_fx_angler_harpoon, ability_fx_angler_net, ability_fx_angler_ripple, ability_fx_courier_ring, ability_fx_courier_pow,
+        ability_fx_wind_ring, ability_fx_wind_gust, ability_fx_wind_tornado, ability_fx_shadow_ring, ability_fx_shadow_crescent,
+        ability_fx_builder_ring, ability_fx_blink_ring, ability_fx_blink_rift)
+
+
+ALL.update({f.__name__: f for f in (ability_weapon_angler, ability_weapon_courier, ability_weapon_wind, ability_weapon_shadow, ability_weapon_builder) + FX_B})
 
 ROWS += [("ability_weapon_angler", "작살 낚싯대 (중간: 작살촉 낚싯대)"), ("ability_weapon_courier", "택배 상자 망치 (무거움: 상자 머리)"),
          ("ability_weapon_wind", "회오리 부채 (중간: 펼친 큰 부채)"), ("ability_weapon_shadow", "그림자 낫 (무거움: 몸보다 큰 낫)"),

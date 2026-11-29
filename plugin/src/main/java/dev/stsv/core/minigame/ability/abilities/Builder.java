@@ -38,7 +38,8 @@ import java.util.Set;
  */
 public final class Builder extends Ability {
 
-    private static final int OAK = 0xB38B5D, DUST = 0xE6D3A8, STONE = 0x8A8A8A;
+    private static final int OAK = 0xB38B5D, DUST = 0xE6D3A8, STONE = 0x8A8A8A, IRON = 0x5C6170;
+    private static final String RING = "ability_fx_builder_ring";
     private static final Material PLANK = Material.OAK_PLANKS, POST = Material.STRIPPED_OAK_LOG, BEAM = Material.SPRUCE_PLANKS,
             BRICK = Material.STONE_BRICKS, CORNER = Material.POLISHED_ANDESITE, ROOF = Material.SMOOTH_STONE;
 
@@ -124,6 +125,11 @@ public final class Builder extends Ability {
             Location at = blocks.get(blocks.size() / 2).getLocation();
             Fx.sound(at, data == BRICK ? Sound.BLOCK_STONE_BREAK : Sound.BLOCK_WOOD_BREAK, 1.2f, 0.7f);
             Fx.sound(at, Sound.BLOCK_SCAFFOLDING_BREAK, 1f, 0.6f);
+            Fx.sound(at, "builder.collapse", data == BRICK ? 1.3f : 0.8f, data == BRICK ? 1f : 1.3f);
+            // pieces of it fall away with weight, sawdust or stone dust hangs a moment
+            Location mid = at.clone().add(0.5, 0.5, 0.5);
+            ToolsB.chunks(ctx, mid, data.createBlockData(), 4, 0.25, 14);
+            ToolsB.motes(ctx, mid, data == BRICK ? STONE : DUST, OAK, 0.8, 24);
         }
     }
 
@@ -147,7 +153,16 @@ public final class Builder extends Ability {
             }
         }
         if (onMine && now % 10 == 0) Fx.ring(feet.clone().add(0, 0.08, 0), 0.8, 12, DUST, 0.9f);
-        if (onMine && !was) Fx.sound(feet, Sound.BLOCK_WOOD_STEP, 0.7f, 0.8f);
+        // on their own ground: sawdust motes turning slowly round the builder (everyone can read the guard)
+        if (onMine) {
+            double a = now * 0.25;
+            ToolsB.fade(feet.clone().add(Math.cos(a) * 0.75, 0.6 + 0.3 * Math.sin(a * 0.7), Math.sin(a) * 0.75), DUST, OAK, 0.8f, 1, 0.02);
+        }
+        if (onMine && !was) {
+            Fx.sound(feet, Sound.BLOCK_WOOD_STEP, 0.7f, 0.8f);
+            Fx.sound(feet, "builder.knock", 0.5f, 0.8f);
+            ToolsB.ringModel(ctx, feet.clone().add(0, 0.06, 0), RING, Material.BIRCH_PRESSURE_PLATE, 0.3, 1.1, 4, 10);
+        }
     }
 
     @Override
@@ -157,6 +172,8 @@ public final class Builder extends Ability {
         Location at = Ctx.middle(ctx.player());
         Fx.dust(at, OAK, 1f, 5, 0.35);
         Fx.sound(at, Sound.BLOCK_WOOD_HIT, 0.6f, 0.8f);
+        Fx.sound(at, "builder.knock", 0.6f, 0.7f);
+        ToolsB.fade(at, DUST, OAK, 1f, 4, 0.4);
     }
 
     // ------------------------------------------------------------------------------------------
@@ -167,6 +184,7 @@ public final class Builder extends Ability {
     public void swing() {
         Player me = ctx.player();
         Fx.slash(me, OAK, 1.9, false);
+        Fx.slash(me, IRON, 1.6, false);
         Fx.soundVaried(me.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 0.45f, 0.95f);
     }
 
@@ -178,6 +196,11 @@ public final class Builder extends Ability {
         Fx.dust(at, DUST, 0.9f, 4, 0.25);
         Fx.soundVaried(at, Sound.BLOCK_WOOD_HIT, 1f, 0.7f);
         Fx.soundVaried(at, Sound.ENTITY_ZOMBIE_ATTACK_WOODEN_DOOR, 0.3f, 1.8f);
+        Fx.sound(at, "builder.knock", 0.8f, 0.9f);
+        // a mallet's thud: sawdust bursting, a splinter flying, the floor shaking up its dust
+        ToolsB.fade(at, DUST, OAK, 1.1f, 5, 0.25);
+        ToolsB.chunks(ctx, at.clone().subtract(0, 0.6, 0), PLANK.createBlockData(), 1, 0.25, 10);
+        ToolsB.crack(hit.victim().getLocation(), 6, 0.3);
     }
 
     // ------------------------------------------------------------------------------------------
@@ -202,6 +225,12 @@ public final class Builder extends Ability {
         if (bases.isEmpty()) return Result.fail("벽을 세울 곳이 없음");
         Fx.sound(c, Sound.BLOCK_SCAFFOLDING_PLACE, 1f, 0.7f);
         Fx.sound(at, Sound.ITEM_BOOK_PAGE_TURN, 0.8f, 0.6f);
+        Fx.sound(c, "builder.wall", 1.2f, 1f);
+        // the chalk line snapped along the footing first, then it rises row by row
+        Location first = bases.get(0).getLocation().add(0.5, 0.05, 0.5), last = bases.get(bases.size() - 1).getLocation().add(0.5, 0.05, 0.5);
+        Fx.line(first, last, 0.2, DUST, 1.1f);
+        ToolsB.fade(c.clone().add(0, 0.2, 0), DUST, OAK, 1.2f, 10, width * 0.3);
+        ToolsB.crack(c, 16, width * 0.3);
         List<Block> built = new ArrayList<>();
         // up it goes, a row a tick: posts at the ends, planks between, a darker beam on top
         ctx.repeat(height, 2, (task, row) -> {
@@ -212,6 +241,13 @@ public final class Builder extends Ability {
                 if (put(b, d, ticks - row * 2, i % 2 == 1)) built.add(b);
             }
             Fx.sound(c.clone().add(0, row, 0), Sound.BLOCK_WOOD_PLACE, 1f, 0.7f + row * 0.15f);
+            Fx.sound(c.clone().add(0, row, 0), "builder.knock", 0.7f, 0.85f + row * 0.12f);
+            Location top = first.clone().add(last).multiply(0.5).add(0, row + 0.95, 0);
+            ToolsB.fade(top, DUST, OAK, 1f, 6, width * 0.25);
+            if (row == height - 1) {
+                Fx.line(first.clone().add(0, row + 1, 0), last.clone().add(0, row + 1, 0), 0.25, OAK, 1.2f);
+                ToolsB.ringModel(ctx, c.clone().add(0, 0.06, 0), RING, Material.BIRCH_PRESSURE_PLATE, 0.4, width * 0.6, 5, 12);
+            }
         });
         ctx.later(ticks - 1, () -> crumble(built, PLANK));
         return Result.ok();
@@ -229,8 +265,12 @@ public final class Builder extends Ability {
         int warn = p.ticks("cage_warning");
         Fx.sound(me.getLocation(), Sound.BLOCK_ANVIL_USE, 0.8f, 1.4f);
         Fx.sound(t.getLocation(), Sound.BLOCK_STONE_PLACE, 1.2f, 0.6f);
+        Fx.sound(t.getLocation(), "builder.knock", 1.2f, 0.6f);
         if (t instanceof Player tp) Fx.shake(tp);
         Location where = t.getLocation();
+        // the footprint chalked out round the mark, a ring of sawdust closing in on it
+        ToolsB.ringModel(ctx, where.clone().add(0, 0.06, 0), RING, Material.BIRCH_PRESSURE_PLATE, 2.4, 1.2, warn, warn + 2);
+        ToolsB.aura(ctx, me, DUST, STONE, warn + 6);
         ctx.telegraph(Shape.circle(p.num("cage_escape")), where, warn).then(() -> cage(t, where));
         // a builder's line drawn from the mallet to the mark
         ctx.repeat(warn, 2, (task, i) -> {
@@ -275,6 +315,16 @@ public final class Builder extends Ability {
         Location centre = mid.clone().add(0, 1, 0);
         Fx.sound(centre, Sound.BLOCK_STONE_PLACE, 1.5f, 0.5f);
         Fx.sound(centre, Sound.BLOCK_ANVIL_LAND, 0.6f, 0.6f);
+        Fx.sound(centre, "builder.slam", 1.6f, 1f);
+        // the signature: a stone-grey flash for everyone near, dust and floor chunks bursting out from under the walls,
+        // a ring of dust racing out; the prisoner held still a beat
+        ToolsB.flash(ctx, centre, 7, STONE);
+        ToolsB.shock(ctx, mid.clone().add(0, 0.15, 0), 1.6, 4.5, 6, DUST, STONE, 1.5f);
+        ToolsB.ringModel(ctx, mid.clone().add(0, 0.06, 0), RING, Material.BIRCH_PRESSURE_PLATE, 1.5, 4.0, 6, 14);
+        ToolsB.crack(mid, 30, 1.6);
+        ToolsB.chunks(ctx, mid.clone().add(1.8, 0, 0), BRICK.createBlockData(), 2, 0.3, 14);
+        ToolsB.chunks(ctx, mid.clone().add(-1.8, 0, 0), BRICK.createBlockData(), 2, 0.3, 14);
+        if (t.isValid() && ctx.isEnemy(t)) Fx.hitStop(ctx, t, 3, null);
         Fx.shakeAround(centre, 6, ctx.audience());
         for (int row = 0; row <= h; row++) {
             int r = row;
@@ -308,6 +358,9 @@ public final class Builder extends Ability {
             Fx.sound(centre, Sound.ENTITY_GENERIC_EXPLODE, 0.6f, 1.4f);
             centre.getWorld().spawnParticle(Particle.BLOCK, centre, 60, 1.2, 1.2, 1.2, 0, BRICK.createBlockData());
             Fx.dust(centre, STONE, 1.6f, 16, 1.0);
+            ToolsB.flash(ctx, centre, 4, STONE);
+            ToolsB.ringModel(ctx, mid.clone().add(0, 0.06, 0), RING, Material.BIRCH_PRESSURE_PLATE, 1.0, 3.5, 6, 16);
+            ToolsB.motes(ctx, centre, STONE, DUST, 1.2, 60);
             if (t.isValid() && ctx.isEnemy(t) && t.getLocation().distanceSquared(mid) < 2.5) {
                 ctx.damage(t, p.num("cage_collapse_damage"), Hit.Kind.ULTIMATE);
                 ctx.slow(t, p.ticks("cage_slow_seconds"), p.num("cage_slow") / 100.0);

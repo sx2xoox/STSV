@@ -31,6 +31,19 @@ texels and are enlarged by the display's own scale in the game.
     ability_fx_dragon            the dragon's body: head ahead (-z, snout 23 units out: Dragon.java MOUTH 1.45),
                                  tail behind, legs tucked, shoulders 3.5 up and 4 ahead of the pivot (SHOULDER)
     ability_fx_dragon_wing_l/r   a membrane wing from its root (the pivot) out to +x (l) / -x (r), fingers sweeping back
+
+Effect models of the polish pass (one block across at display scale 1, so the scale is the size in blocks):
+
+    ability_fx_ring_rose/sky/flame/jade/lilac   a flat glowing shock-wave ring lying in the xz plane round the pivot (an
+                                 octagon of eight bars, a hot inner line), one per ability's colour (meteor, skyblade,
+                                 phoenix, dragon, illusion): scale it out from the impact
+    ability_fx_crater            meteor: a night-blue scorched blotch, flat on the ground, cracked with glowing rose lines
+    ability_fx_scorch            phoenix: an ash-black burn, flat, with coral embers glowing in its cracks
+    ability_fx_dragon_scorch     dragon: a char of dark green-black with white-gold embers in its cracks
+    ability_fx_fissure           skyblade: a long jagged cleft along z (one block long at scale 1: stretch it along the strip),
+                                 dark lips and a glowing sky-blue core
+    ability_fx_feather           phoenix: one long red feather along z (quill at -z), its end burning
+    ability_fx_shard             illusion: a long violet crystal shard, point up, a diamond in section
 """
 
 # filled at the bottom; defined first so that ability_weapons importing this module back half-way finds them
@@ -521,3 +534,130 @@ ALL.update({f.__name__: f for f in WEAPONS + EFFECTS})
 ROWS += [("ability_weapon_meteor", "별빛 지팡이 (무거움: 키만 한 지팡이)"), ("ability_weapon_skyblade", "하늘 장검 (중간: 길고 가는 빛 검)"),
         ("ability_weapon_phoenix", "불새 깃 창 (무거움: 긴 창)"), ("ability_weapon_dragon", "용뼈 홀 (무거움: 용 두개골 지팡이)"),
         ("ability_weapon_illusion", "환영 지팡이 (가벼움: 완드)")]
+
+
+# ================================================================================================
+# Effect models of the polish pass: shock-wave rings, ground decals, feathers, shards
+# ================================================================================================
+
+P_JADE = paint("awe_jade", _glow, SCALE, 4, glow=True)
+P_JADE_HOT = paint("awe_jade_hot", _glow, _hex("#2c7032", "#43a047", "#9be07a", "#e8ffd0", "#ffffff"), 3, glow=True)
+P_LILAC_HOT = paint("awe_lilac_hot", _glow, LILAC, 4, glow=True)
+P_ASH = paint("awe_ash", _grain, _hex("#120d0c", "#1c1514", "#2a2120", "#3b3130", "#4a4241"), 2)
+P_ASH_DARK = paint("awe_ash_dark", _grain, _hex("#0a0707", "#120d0c", "#1c1514", "#2a2120"), 1)
+P_CHAR_GREEN = paint("awe_char_green", _grain, _hex("#060d07", "#0c160d", "#142316", "#1d3320", "#284529"), 2)
+P_CHAR_GREEN_DARK = paint("awe_char_green_dark", _grain, _hex("#040805", "#081009", "#0c160d", "#142316"), 1)
+P_GOLDFIRE = paint("awe_goldfire", _glow, _hex("#b07a1c", "#ffb347", "#ffd66b", "#fff1c1", "#ffffff"), 2, glow=True)
+P_CRATER = paint("awe_crater", _grain, NIGHT, 1)
+P_CRATER_DARK = paint("awe_crater_dark", _grain, NIGHT, 0)
+P_CLEFT = paint("awe_cleft", _bevel, _hex("#0b1626", "#13233a", "#1d3352", "#2a476e"), 1, noise=0.1)
+
+
+def _ring(name, band, line):
+    """A flat octagonal ring in the xz plane round the pivot, about one block across: eight glowing bars (four of them
+    turned 45 degrees about y) and a thin hotter line on their inner edge."""
+    from economy_machines import MModel
+    m = MModel(name)
+    m.group("ring")
+    r, w, half = 7.25, 1.1, 3.05
+    for turned in (False, True):
+        rot = ("y", 45, (8, 8, 8)) if turned else None
+        for (x0, z0, x1, z1) in ((8 - half, 8 + r - w / 2, 8 + half, 8 + r + w / 2), (8 - half, 8 - r - w / 2, 8 + half, 8 - r + w / 2),
+                                 (8 + r - w / 2, 8 - half, 8 + r + w / 2, 8 + half), (8 - r - w / 2, 8 - half, 8 - r + w / 2, 8 + half)):
+            m.box("band", (x0, 7.9, z0), (x1, 8.1, z1), band, rotation=rot)
+    # the hot inner line: four bars only (the octagon's flats facing the axes), slightly above the band
+    for (x0, z0, x1, z1) in ((8 - half, 8 + r - w / 2, 8 + half, 8 + r - w / 2 + 0.35), (8 - half, 8 - r + w / 2 - 0.35, 8 + half, 8 - r + w / 2),
+                             (8 + r - w / 2, 8 - half, 8 + r - w / 2 + 0.35, 8 + half), (8 - r + w / 2 - 0.35, 8 - half, 8 - r + w / 2, 8 + half)):
+        m.box("line", (x0, 8.1, z0), (x1, 8.2, z1), line)
+    return _fx(m, 1.0)
+
+
+def ability_fx_ring_rose():
+    return _ring("ability_fx_ring_rose", P_ROSE, P_ROSE_HOT)
+
+
+def ability_fx_ring_sky():
+    return _ring("ability_fx_ring_sky", P_SKYB, P_SKYW_GLOW)
+
+
+def ability_fx_ring_flame():
+    return _ring("ability_fx_ring_flame", P_FLAME, P_FLAME_HOT)
+
+
+def ability_fx_ring_jade():
+    return _ring("ability_fx_ring_jade", P_JADE, P_GOLDFIRE)
+
+
+def ability_fx_ring_lilac():
+    return _ring("ability_fx_ring_lilac", P_LILAC_GLOW, P_LILAC_HOT)
+
+
+def _blotch(name, base, dark, cracks, hot):
+    """A burn flat on the ground round the pivot, about one block across: overlapping dark slabs (an irregular round
+    stain), a darker heart, and glowing cracks running out from it."""
+    from economy_machines import MModel
+    m = MModel(name)
+    m.group("stain")
+    # each slab a hair higher than the last, so no two faces share a plane (no flicker where they overlap)
+    for i, (x0, z0, x1, z1) in enumerate(((2.5, 4, 13.5, 12), (4, 2.5, 12, 13.5), (1.5, 6, 3, 10.5), (13, 5.5, 14.5, 10), (6, 1.5, 10.5, 3),
+                                          (5.5, 13, 10, 14.5))):
+        m.box("stain", (x0, 8 + 0.01 * i, z0), (x1, 8.07 + 0.01 * i, z1), base)
+    m.box("heart", (5, 8.13, 5.5), (11, 8.16, 10.5), dark)
+    m.group("cracks")
+    for (x0, z0, x1, z1) in ((7.6, 1.5, 8.4, 6), (7.2, 10, 8.0, 14.5), (1.5, 7.4, 6, 8.2), (10.5, 8.2, 14.5, 9.0), (11, 4, 11.8, 7.5),
+                             (4.5, 10.5, 5.3, 13), (4, 3.5, 6.5, 4.3)):
+        m.box("crack", (x0, 8.17, z0), (x1, 8.21, z1), cracks)
+    m.box("glow", (7.25, 8.22, 7.25), (8.75, 8.26, 8.75), hot)
+    return _fx(m, 1.0)
+
+
+def ability_fx_crater():
+    return _blotch("ability_fx_crater", P_CRATER, P_CRATER_DARK, P_ROSE, P_ROSE_HOT)
+
+
+def ability_fx_scorch():
+    return _blotch("ability_fx_scorch", P_ASH, P_ASH_DARK, P_FLAME_DEEP, P_FLAME_HOT)
+
+
+def ability_fx_dragon_scorch():
+    return _blotch("ability_fx_dragon_scorch", P_CHAR_GREEN, P_CHAR_GREEN_DARK, P_GOLDFIRE, P_JADE_HOT)
+
+
+def ability_fx_fissure():
+    """A jagged cleft along z, one block long: dark lips stepping left and right, a glowing sky core down its middle."""
+    from economy_machines import MModel
+    m = MModel("ability_fx_fissure")
+    m.group("cleft")
+    steps = ((0, 3, -0.6), (3, 6, 0.5), (6, 9.5, -0.3), (9.5, 13, 0.6), (13, 16, -0.4))
+    for (z0, z1, dx) in steps:
+        m.box("lip", (8 + dx - 2.2, 8, z0), (8 + dx + 2.2, 8.08, z1), P_CLEFT)
+        m.box("core", (8 + dx - 0.7, 8.08, z0), (8 + dx + 0.7, 8.16, z1), P_SKYB_HOT)
+        m.box("glint", (8 + dx - 0.25, 8.16, z0 + 0.5), (8 + dx + 0.25, 8.22, z1 - 0.5), P_SKYW_GLOW)
+    return _fx(m, 1.0)
+
+
+def ability_fx_feather():
+    """One red feather along z (quill at -z), its vane widening then narrowing, the last third burning."""
+    m = Big("ability_fx_feather", 0.5)
+    m.group("feather")
+    m.bx("quill", (-0.4, -0.3, -12), (0.4, 0.3, 10), P_GILT)
+    for (z0, z1, w, mat) in ((-9, -4, 2.5, P_RED_FEATHER_DARK), (-4, 2, 3.5, P_RED_FEATHER), (2, 6, 3, P_FLAME_DEEP), (6, 9, 2.2, P_FLAME),
+                             (9, 11.5, 1.2, P_FLAME_HOT)):
+        m.bx("vane", (-w, -0.15, z0), (w, 0.15, z1), mat)
+    return _fx(m, 0.6)
+
+
+def ability_fx_shard():
+    """A long violet crystal shard, point up, a diamond in section (turned 45 degrees about y), a bright tip."""
+    m = Big("ability_fx_shard", 0.5)
+    m.group("shard")
+    m.bx("body", (-2.5, -8, -2.5), (2.5, 6, 2.5), P_LILAC_LIGHT, rotation=("y", 45, (8, 8, 8)))
+    m.bx("tip", (-1.5, 6, -1.5), (1.5, 10, 1.5), P_LILAC_HOT, rotation=("y", 45, (8, 8, 8)))
+    m.bx("point", (-0.5, 10, -0.5), (0.5, 12, 0.5), P_LILAC_HOT)
+    m.bx("butt", (-1.25, -10, -1.25), (1.25, -8, 1.25), P_LILAC_GLOW)
+    return _fx(m, 0.8)
+
+
+EFFECTS_POLISH = (ability_fx_ring_rose, ability_fx_ring_sky, ability_fx_ring_flame, ability_fx_ring_jade, ability_fx_ring_lilac,
+                  ability_fx_crater, ability_fx_scorch, ability_fx_dragon_scorch, ability_fx_fissure, ability_fx_feather, ability_fx_shard)
+ALL.update({f.__name__: f for f in EFFECTS_POLISH})

@@ -42,7 +42,8 @@ import java.util.UUID;
  *   <li>ultimate 불사조 변신: great flapping wings and a tail of flame; they fly for a few seconds dropping fireballs,
  *       each with a warning circle under it, then sail slowly down</li>
  * </ul>
- * Colour language: coral flame, a gold-white heart, ash grey.
+ * Colour language: coral flame, a gold-white heart, ash grey. While the rebirth is still to come, embers drift up off
+ * their shoulders (ash once it is spent). Its own sounds: phoenix.cry, .wings, .rebirth, .blast.
  */
 public final class Phoenix extends Ability {
 
@@ -95,6 +96,14 @@ public final class Phoenix extends Ability {
     private Location ashAt;
     private double ceiling;
     private Form form;
+    private ToolsE fx;
+    /** The sky turns to sunset for the players near while the transformation starts. */
+    private static final long SUNSET = 12600;
+
+    private ToolsE fx() {
+        if (fx == null) fx = new ToolsE(ctx);
+        return fx;
+    }
 
     private boolean ashes() {
         return ctx.now() < ashUntil;
@@ -108,7 +117,11 @@ public final class Phoenix extends Ability {
     public void swing() {
         Player me = ctx.player();
         Location eye = me.getEyeLocation().add(0, -0.3, 0);
-        Fx.line(eye.clone().add(eye.getDirection().multiply(0.8)), eye.clone().add(eye.getDirection().multiply(3.4)), 0.35, FLAME, 0.9f);
+        Location tip = eye.clone().add(eye.getDirection().multiply(3.4));
+        Fx.line(eye.clone().add(eye.getDirection().multiply(0.8)), tip, 0.35, FLAME, 0.9f);
+        // the thrust's heat: a flare at the point, a wisp of it fading coral to ash
+        Fx.particle(tip, Particle.SMALL_FLAME, 3, 0.05, 0.03);
+        ToolsE.fade(eye.clone().add(eye.getDirection().multiply(2.2)), HEART, ASH, 0.8f, 3, 0.15);
         Fx.soundVaried(me.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 0.4f, 0.85f);
         Fx.sound(me.getLocation(), Sound.ITEM_FIRECHARGE_USE, 0.2f, 1.6f);
     }
@@ -117,11 +130,14 @@ public final class Phoenix extends Ability {
     public void dealt(Hit hit) {
         if (!hit.basic()) return;
         Location at = Ctx.middle(hit.victim());
+        Fx.particle(at, Particle.FLASH, 1, 0, 0, FLAME);
         Fx.particle(at, Particle.FLAME, 7, 0.15, 0.06);
         Fx.particle(at, Particle.LAVA, 1, 0.1, 0);
         Fx.dust(at, HEART, 0.9f, 3, 0.2);
+        ctx.later(2, () -> ToolsE.fade(at, FLAME, ASH, 1f, 5, 0.3));
         Fx.sound(at, Sound.ITEM_TRIDENT_HIT, 0.6f, 1.2f);
         Fx.sound(at, Sound.ITEM_FIRECHARGE_USE, 0.35f, 1.5f);
+        Fx.sound(at, "phoenix.blast", 0.3f, 1.7f);
     }
 
     // ------------------------------------------------------------------------------------------
@@ -159,6 +175,10 @@ public final class Phoenix extends Ability {
         Location at = ashAt.clone();
         Fx.sound(at, Sound.ENTITY_BLAZE_DEATH, 1.2f, 0.7f);
         Fx.sound(at, Sound.BLOCK_FIRE_EXTINGUISH, 1.2f, 0.6f);
+        Fx.sound(at, "phoenix.cry", 1.2f, 0.7f);
+        Location floor = Models.ground(ctx, at, 2);
+        fx().decal(floor != null ? floor : at, "ability_fx_scorch", Material.BLACK_CONCRETE, 2.2f, ticks + 30);
+        Fx.particle(at.clone().add(0, 1.5, 0), Particle.WHITE_ASH, 30, 0.6, 0.02);
         Fx.particle(at.clone().add(0, 1, 0), Particle.FLAME, 40, 0.35, 0.12);
         Fx.particle(at.clone().add(0, 1, 0), Particle.LARGE_SMOKE, 16, 0.3, 0.04);
         Fx.dust(at.clone().add(0, 1, 0), ASH, 2f, 20, 0.5);
@@ -174,6 +194,11 @@ public final class Phoenix extends Ability {
             }
             if (i % 3 == 0) Fx.particle(at.clone().add(0, 0.4, 0), Particle.SMALL_FLAME, 3, 0.25, 0.02);
             if (i % 9 == 0) Fx.sound(at, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 1f, 0.6f + 0.1f * i / 9);
+            // the heartbeat shows: a pulse of light in the embers with each beat
+            if (i % 9 == 0) {
+                Fx.dust(at.clone().add(0, 0.3, 0), HEART, 1.4f, 6, 0.2);
+                Fx.ring(at.clone().add(0, 0.2, 0), 0.5 + 0.1 * (i / 9), 12, CRIMSON, 1f);
+            }
         }).then(this::rise);
     }
 
@@ -185,13 +210,26 @@ public final class Phoenix extends Ability {
         double want = (max == null ? 30 : max.getValue()) * p.num("revive_health") / 100.0;
         if (want > me.getHealth()) ctx.heal(want - me.getHealth());
         Location at = me.getLocation();
+        Fx.sound(at, "phoenix.rebirth", 1.8f, 1f);
+        Fx.sound(at, "phoenix.cry", 1.5f, 1.1f);
         Fx.sound(at, Sound.ITEM_TOTEM_USE, 0.9f, 1.2f);
         Fx.sound(at, Sound.ENTITY_BLAZE_SHOOT, 1.2f, 0.6f);
         Fx.sound(at, Sound.ITEM_FIRECHARGE_USE, 1.2f, 0.5f);
         Fx.particle(at.clone().add(0, 1, 0), Particle.FLASH, 1, 0, 0, FLAME);
+        fx().light(at.clone().add(0, 1, 0), 15, 10);
         for (int k = 0; k < 6; k++) Fx.particle(at.clone().add(0, 0.4 * k, 0), Particle.FLAME, 10, 0.3, 0.05);
         Fx.dust(at.clone().add(0, 1.2, 0), HEART, 1.6f, 20, 0.6);
         Fx.shockwave(at, p.num("revive_push_radius"), FLAME);
+        fx().wave(at, "ability_fx_ring_flame", p.num("revive_push_radius") + 0.5, 6, FLAME);
+        fx().cue(fx().near(at, 16));
+        // a pillar of fire spiralling up out of the ashes, feathers bursting free of it, sparks raining down after
+        Location base = at.clone();
+        ctx.repeat(8, 1, (task, i) -> ToolsE.helix(base, 1.0, 1 + i * 0.5, 12, i * 0.5, FLAME, HEART, 1.1f));
+        fx().scatter(at.clone().add(0, 1.2, 0), "ability_fx_feather", Material.FEATHER, 8, 2.4, 0.9f, 1.4, 9);
+        ctx.later(6, () -> {
+            Fx.particle(base.clone().add(0, 4, 0), Particle.LAVA, 6, 0.6, 0);
+            ToolsE.fade(base.clone().add(0, 2.5, 0), HEART, ASH, 1.4f, 14, 0.8);
+        });
         for (LivingEntity t : ctx.enemiesNear(at, p.num("revive_push_radius"))) ctx.knock(t, at, 0.9, 0.35);
         // the wings open wide once, then fold away
         Form f = new Form(at, 1.3f);
@@ -217,26 +255,43 @@ public final class Phoenix extends Ability {
         Form f = new Form(me.getLocation(), 0.8f);
         Set<UUID> struck = new HashSet<>();
         List<Location> trail = new ArrayList<>();
+        Fx.sound(me.getLocation(), "phoenix.wings", 1.3f, 1f);
+        Fx.sound(me.getLocation(), "phoenix.cry", 0.7f, 1.3f);
         Fx.sound(me.getLocation(), Sound.ENTITY_BLAZE_SHOOT, 1f, 0.8f);
         Fx.sound(me.getLocation(), Sound.ENTITY_ENDER_DRAGON_FLAP, 0.8f, 1.4f);
+        // the wings snap open wide before the glide: a burst of flame off them, a ring of heat on the ground
+        ctx.later(1, () -> f.place(me.getLocation(), me.getLocation().getYaw(), 0.9, 1));
+        Fx.particle(me.getLocation().add(0, 1.3, 0), Particle.FLAME, 14, 0.6, 0.06);
+        Fx.ring(me.getLocation().add(0, 0.15, 0), 1.4, 18, FLAME, 1.2f);
+        float[] scorchYaw = {me.getLocation().getYaw()};
         ctx.repeat(ticks, 1, (task, i) -> {
             if (!me.isValid()) return;
             ctx.dash(dir.clone().multiply(speed).setY(i == 0 ? 0.25 : 0.02));
             Location here = me.getLocation();
             f.place(here, here.getYaw(), 0.35 * Math.sin(i * 1.3), 1);
             Fx.particle(here.clone().add(0, 1, 0), Particle.FLAME, 6, 0.3, 0.02);
+            // the afterimage of the wings: a fading coral wake, embers falling off it
+            ToolsE.fade(here.clone().add(0, 1.3, 0), FLAME, ASH, 1.6f, 4, 0.6);
+            if (i % 2 == 0) Fx.particle(here.clone().add(0, 1.6, 0), Particle.LAVA, 1, 0.3, 0);
             Location g = Models.ground(ctx, here, 3);
-            if (g != null && (trail.isEmpty() || trail.getLast().distanceSquared(g) > 0.8)) trail.add(g);
+            if (g != null && (trail.isEmpty() || trail.getLast().distanceSquared(g) > 0.8)) {
+                // a burn on the ground every few blocks of the glide, lasting as long as its fire
+                if (trail.size() % 3 == 0) fx().decal(g, "ability_fx_scorch", Material.BLACK_CONCRETE, 1.6f, 1.9f, scorchYaw[0], p.ticks("trail_seconds") + 10);
+                trail.add(g);
+            }
             for (LivingEntity t : ctx.enemiesNear(Ctx.middle(me), 1.8)) {
                 if (!struck.add(t.getUniqueId())) continue;
                 ctx.damage(t, p.num("dash_damage"), Hit.Kind.ACTIVE);
                 Fx.hitStop(ctx, t, 2, dir.clone().multiply(0.6).setY(0.3));
+                Fx.particle(Ctx.middle(t), Particle.FLASH, 1, 0, 0, FLAME);
                 Fx.particle(Ctx.middle(t), Particle.FLAME, 16, 0.25, 0.08);
                 Fx.sound(t.getLocation(), Sound.ENTITY_BLAZE_HURT, 0.8f, 1.2f);
+                Fx.sound(t.getLocation(), "phoenix.blast", 0.7f, 1.4f);
             }
         }).then(() -> {
             if (me.isValid()) me.setVelocity(dir.clone().multiply(0.25));
             f.fade();
+            if (me.isValid()) Fx.particle(me.getLocation().add(0, 1.3, 0), Particle.WHITE_ASH, 16, 0.5, 0.02);
         });
         burning(trail);
         return Result.ok();
@@ -255,6 +310,7 @@ public final class Phoenix extends Ability {
                 Location g = trail.get(k);
                 if ((k + i) % 2 == 0) Fx.particle(g.clone().add(0, 0.2, 0), Particle.FLAME, 2, 0.3, 0.01);
                 if ((k + i) % 3 == 0) Fx.dust(g.clone().add(0, 0.15, 0), k % 2 == 0 ? CRIMSON : FLAME, 1.3f, 1, 0.3);
+                if ((k + i) % 7 == 0) ToolsE.fade(g.clone().add(0, 0.6, 0), FLAME, ASH, 0.9f, 1, 0.2);
             }
             if (i % 5 != 0) return;
             for (LivingEntity t : ctx.enemies()) {
@@ -287,18 +343,46 @@ public final class Phoenix extends Ability {
         me.setVelocity(new Vector(0, 0.9, 0));
         form = new Form(me.getLocation(), 1.6f);
         Location at = me.getLocation();
+        Fx.sound(at, "phoenix.cry", 2f, 0.9f);
+        Fx.sound(at, "phoenix.rebirth", 1.6f, 1.15f);
         Fx.sound(at, Sound.ENTITY_ENDER_DRAGON_FLAP, 1.6f, 0.8f);
         Fx.sound(at, Sound.ENTITY_BLAZE_SHOOT, 1.4f, 0.5f);
         Fx.sound(at, Sound.ITEM_TOTEM_USE, 0.6f, 1.6f);
         Fx.particle(at.clone().add(0, 1, 0), Particle.FLASH, 1, 0, 0, FLAME);
+        fx().light(at.clone().add(0, 1, 0), 15, 8);
         Fx.shockwave(at, 4, FLAME);
+        fx().wave(at, "ability_fx_ring_flame", 5, 8, FLAME);
+        Location g = Models.ground(ctx, at, 2);
+        if (g != null) {
+            fx().debris(g, 4, 1.1, 20);
+            fx().decal(g, "ability_fx_scorch", Material.BLACK_CONCRETE, 3f, 70);
+        }
         for (int k = 0; k < 8; k++) Fx.particle(at.clone().add(0, 0.5 * k, 0), Particle.FLAME, 8, 0.4, 0.04);
+        // the signature: the sky goes to a burning sunset for the players near, the card on their screens, feathers
+        // of fire bursting off the caster as the great wings open
+        List<Player> near = fx().near(at, 24);
+        if (!near.contains(me)) near.add(me);
+        fx().sky(near, SUNSET, null, 50);
+        fx().cue(near);
+        fx().scatter(at.clone().add(0, 1.4, 0), "ability_fx_feather", Material.FEATHER, 6, 2.8, 1f, 1.8, 10);
+        Location base = at.clone();
+        ctx.repeat(10, 1, (task, i) -> ToolsE.helix(base, 1.4, 1.5 + i * 0.6, 14, i * 0.55, FLAME, HEART, 1.2f));
         return Result.ok();
     }
 
     @Override
     public void tick(long now) {
         Player me = ctx.player();
+        // the rebirth to come: embers drifting up off the shoulders, a gold-white spark at the heart; once spent, ash
+        if (!ashes() && !flying && now % 5 == 0) {
+            Location back = me.getLocation().add(me.getLocation().getDirection().setY(0).multiply(-0.25)).add(0, 1.35, 0);
+            if (!reborn) {
+                Fx.particle(back, Particle.SMALL_FLAME, 1, 0.25, 0.01);
+                if (now % 15 == 0) Fx.dust(back.clone().add(0, 0.3, 0), HEART, 0.6f, 1, 0.1);
+            } else if (now % 20 == 0) {
+                Fx.dust(back, ASH, 0.7f, 1, 0.25);
+            }
+        }
         if (ashes()) {
             if (ashAt != null && me.getLocation().distanceSquared(ashAt) > 0.04) {
                 Location back = ashAt.clone();
@@ -322,8 +406,12 @@ public final class Phoenix extends Ability {
         if (age % 2 == 0) {
             Fx.particle(l.clone().add(0, 0.9, 0), Particle.FLAME, 4, 0.35, 0.02);
             Fx.dust(l.clone().add(0, 0.6, 0), HEART, 1.2f, 2, 0.3);
+            // the tail of flame streaming behind: embers that cool to ash as they fall away
+            ToolsE.fade(l.clone().add(l.getDirection().setY(0).multiply(-1.2)).add(0, 0.8, 0), FLAME, ASH, 1.5f, 3, 0.4);
         }
+        if (age % 5 == 0) Fx.particle(l.clone().add(0, 0.4, 0), Particle.LAVA, 1, 0.4, 0);
         if (age % 9 == 0) Fx.sound(l, Sound.ENTITY_ENDER_DRAGON_FLAP, 0.7f, 1.3f);
+        if (age % 18 == 9) Fx.sound(l, "phoenix.wings", 0.9f, 0.85f);
         int every = p.ticks("fire_every");
         if (age >= 6 && (age - 6) % every == 0) fireball(l);
     }
@@ -349,16 +437,31 @@ public final class Phoenix extends Ability {
             Location at = start.clone().add(end.toVector().subtract(start.toVector()).multiply((i + 1.0) / warn));
             Fx.particle(at, Particle.FLAME, 3, 0.15, 0.02);
             Fx.particle(at, Particle.SMOKE, 1, 0.1, 0.01);
+            ToolsE.fade(at.clone().add(0, 0.5, 0), HEART, ASH, 1.1f, 1, 0.1);
+            // the heat of it on the ground below, brighter as it comes
+            if (i % 2 == 0) Fx.particle(g.clone().add(0, 0.15, 0), Particle.SMALL_FLAME, 1 + i / 3, r * 0.4, 0.01);
         });
     }
 
     private void blast(Location g, double r) {
+        Fx.sound(g, "phoenix.blast", 1.4f, 1f);
         Fx.sound(g, Sound.ENTITY_GENERIC_EXPLODE, 0.8f, 1.5f);
         Fx.sound(g, Sound.ITEM_FIRECHARGE_USE, 1f, 0.7f);
         Fx.particle(g.clone().add(0, 0.5, 0), Particle.FLASH, 1, 0, 0, FLAME);
+        fx().light(g.clone().add(0, 0.8, 0), 14, 5);
         Fx.particle(g.clone().add(0, 0.4, 0), Particle.FLAME, 24, r * 0.3, 0.08);
         Fx.particle(g.clone().add(0, 0.4, 0), Particle.LAVA, 4, 0.3, 0);
         Fx.shockwave(g, r, FLAME);
+        fx().wave(g, "ability_fx_ring_flame", r * 1.1, 5, FLAME);
+        fx().debris(g, 2, 0.9, 18);
+        fx().decal(g, "ability_fx_scorch", Material.BLACK_CONCRETE, (float) (r * 1.2), 40);
+        // a column of fire licking up, then smoke and embers cooling to ash
+        ctx.repeat(3, 1, (task, i) -> Fx.particle(g.clone().add(0, 0.6 + i * 0.6, 0), Particle.FLAME, 6, 0.25 - 0.06 * i, 0.03));
+        ctx.later(4, () -> {
+            Fx.particle(g.clone().add(0, 1, 0), Particle.LARGE_SMOKE, 4, r * 0.3, 0.03);
+            ToolsE.fade(g.clone().add(0, 0.8, 0), FLAME, ASH, 1.4f, 8, r * 0.35);
+        });
+        ctx.repeat(6, 5, (task, i) -> Fx.particle(g.clone().add(0, 0.2, 0), Particle.SMALL_FLAME, 2, r * 0.4, 0.01));
         Fx.shakeAround(g, r + 2, ctx.audience());
         for (LivingEntity t : ctx.enemiesIn(Shape.circle(r), g)) {
             ctx.damage(t, p.num("fire_damage"), Hit.Kind.ULTIMATE);
@@ -377,6 +480,8 @@ public final class Phoenix extends Ability {
         if (form != null) form.fade();
         form = null;
         Fx.sound(me.getLocation(), Sound.ENTITY_BLAZE_AMBIENT, 1f, 0.6f);
+        Fx.sound(me.getLocation(), "phoenix.wings", 1f, 0.7f);
+        Fx.particle(me.getLocation().add(0, 1.2, 0), Particle.WHITE_ASH, 20, 0.6, 0.02);
     }
 
     /** Slow falling (a lighter gravity) for a while, or back to normal. */
@@ -397,5 +502,6 @@ public final class Phoenix extends Ability {
             flying = false;
         }
         glide(false);
+        if (fx != null) fx.restore();
     }
 }

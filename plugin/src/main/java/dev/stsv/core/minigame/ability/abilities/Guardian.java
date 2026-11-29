@@ -14,6 +14,8 @@ import org.bukkit.Sound;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.BlockDisplay;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.util.Transformation;
@@ -47,6 +49,7 @@ public final class Guardian extends Ability implements Blocking {
     private long absorbUntil, swallowedAt = Long.MIN_VALUE;
     private UUID swallowedFrom;
     private boolean braced;
+    private final FxLayersC.Sky sky = new FxLayersC.Sky();
 
     @Override
     public void start() {
@@ -85,18 +88,35 @@ public final class Guardian extends Ability implements Blocking {
                 Location mid = flat(me.getLocation().add(0, 0.95, 0), 0);
                 for (BlockDisplay b : bubble) if (b.isValid()) b.teleport(mid);
                 if (now % 4 == 0) Fx.ring(me.getLocation().add(0, 0.1 + (now / 4 % 5) * 0.4, 0), 1.15, 14, now % 8 == 0 ? BLUE : LIGHT, 0.8f);
+                if (now % 5 == 0) {
+                    // a facet catching the light somewhere on the barrier
+                    java.util.concurrent.ThreadLocalRandom r = java.util.concurrent.ThreadLocalRandom.current();
+                    double a = r.nextDouble(Math.PI * 2), y = r.nextDouble(-0.8, 0.8);
+                    Fx.particle(mid.clone().add(Math.cos(a) * 1.05 * Math.sqrt(1 - y * y), y * 1.05, Math.sin(a) * 1.05 * Math.sqrt(1 - y * y)),
+                            Particle.END_ROD, 1, 0, 0);
+                }
             }
         }
         boolean low = me.getHealth() < maxHealth(me) * p.num("brace_health") / 100.0;
         if (low != braced) {
             braced = low;
+            // braced: the tower shield on the back lights up blue-white (everyone sees it), off again when it ends
+            for (BlockDisplay b : shield) if (b.isValid()) b.setBrightness(low ? new Display.Brightness(15, 15) : null);
             if (low) {
                 ctx.flash("<#5c9ded>버팀");
                 Fx.sound(me.getLocation(), Sound.ITEM_ARMOR_EQUIP_IRON, 1f, 0.6f);
+                Fx.sound(me.getLocation(), "guardian.ward", 0.8f, 0.7f);
                 Fx.ring(me.getLocation().add(0, 0.1, 0), 1.1, 18, BLUE, 1.2f);
+                FxLayersC.decal(ctx, me.getLocation(), "ability_fx_ward", Material.BLUE_STAINED_GLASS, 3.2f, me.getLocation().getYaw(), 3, 8, 8);
+                FxLayersC.helix(me.getLocation(), 0.7, 2, 1, 12, 2, BLUE, LIGHT, 0.7f, 0);
             }
         }
         if (braced && now % 10 == 0) Fx.dust(me.getLocation().add(0, 1, 0), BLUE, 0.9f, 2, 0.35);
+        if (braced && now % 3 == 0) {
+            // a slow blue ward turning round the waist while braced
+            double a = now * 0.12;
+            for (int k = 0; k < 3; k++) FxLayersC.fade(FxLayersC.around(me.getLocation(), 0.75, a + k * Math.PI * 2 / 3, 0.9), BLUE, STEEL, 0.6f, 1, 0);
+        }
     }
 
     private static double maxHealth(LivingEntity e) {
@@ -114,17 +134,30 @@ public final class Guardian extends Ability implements Blocking {
         Fx.slash(me, STEEL, 2.2, false);
         Fx.soundVaried(me.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 0.5f, 0.55f);
         Fx.soundVaried(me.getLocation(), Sound.ITEM_MACE_SMASH_AIR, 0.35f, 0.8f);
+        // the mace's heavy arc: steel turning to blue as it falls, a glint where it ends
+        ctx.later(1, () -> {
+            if (me.isValid()) Fx.slash(me, BLUE, 2.0, false);
+        });
+        Location end = me.getEyeLocation().add(me.getEyeLocation().getDirection().multiply(2.0)).add(0, -0.6, 0);
+        ctx.later(2, () -> FxLayersC.fade(end, LIGHT, STEEL, 0.6f, 3, 0.2));
     }
 
     @Override
     public void dealt(Hit hit) {
         if (!hit.basic()) return;
-        Location at = Ctx.middle(hit.victim());
+        LivingEntity v = hit.victim();
+        Location at = Ctx.middle(v);
         Fx.sound(at, Sound.BLOCK_ANVIL_PLACE, 0.45f, 1.5f);
         Fx.sound(at, Sound.ENTITY_PLAYER_ATTACK_STRONG, 0.8f, 0.7f);
+        Fx.sound(at, "guardian.clang", 0.9f, 1f);
+        // flash, sparks off the steel, a blue ring knocked out round the body, steel filings falling after
+        Fx.particle(at, Particle.FLASH, 1, 0, 0, LIGHT);
         Fx.particle(at, Particle.ELECTRIC_SPARK, 10, 0.25, 0.25);
         Fx.particle(at, Particle.CRIT, 8, 0.25, 0.2);
         Fx.dust(at, BLUE, 1.2f, 4, 0.25);
+        FxLayersC.wave(ctx, at, 0.3, 1.2, 3, BLUE, LIGHT, 0.8f);
+        ctx.later(3, () -> FxLayersC.fade(at.clone().add(0, -0.2, 0), LIGHT, STEEL, 0.6f, 5, 0.35));
+        if (v instanceof Player tp) Fx.shake(tp);
     }
 
     // ------------------------------------------------------------------------------------------
@@ -149,7 +182,17 @@ public final class Guardian extends Ability implements Blocking {
             Location at = me.getLocation().add(0, 1, 0);
             Fx.sound(at, Sound.ITEM_SHIELD_BLOCK, 1f, 0.9f);
             Fx.sound(at, Sound.BLOCK_AMETHYST_BLOCK_HIT, 1f, 0.7f);
+            Fx.sound(at, "guardian.clang", 0.7f, 1.4f);
             Fx.dust(at, LIGHT, 1.4f, 10, 0.6);
+            // where the blow met the barrier: a flash on its skin facing the attacker, a ring rippling out from it
+            if (hit.by() != null) {
+                org.bukkit.util.Vector d = Ctx.middle(hit.by()).toVector().subtract(at.toVector());
+                if (d.lengthSquared() > 1e-6) {
+                    Location skin = at.clone().add(d.normalize().multiply(1.05));
+                    Fx.particle(skin, Particle.FLASH, 1, 0, 0, LIGHT);
+                    FxLayersC.fade(skin, LIGHT, BLUE, 0.9f, 8, 0.2);
+                }
+            }
             for (BlockDisplay b : bubble) {
                 float s = b.getTransformation().getScale().x;
                 sized(b, s * 1.2f, 1);
@@ -195,7 +238,12 @@ public final class Guardian extends Ability implements Blocking {
         Fx.sound(me.getLocation(), Sound.BLOCK_BEACON_POWER_SELECT, 1f, 1.4f);
         Fx.sound(me.getLocation(), Sound.ITEM_ARMOR_EQUIP_IRON, 1f, 0.8f);
         Fx.sound(me.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 0.8f, 1.2f);
+        Fx.sound(me.getLocation(), "guardian.ward", 1.2f, 1f);
         Fx.burst(mid, BLUE, 16, 0.06);
+        // raised: the ward sigil spreads under their feet, a shell of light closes round them, a helix winds up
+        FxLayersC.decal(ctx, me.getLocation(), "ability_fx_ward", Material.BLUE_STAINED_GLASS, 3.6f, me.getLocation().getYaw(), 4, 14, 8);
+        FxLayersC.sphere(mid, 1.3, 30, LIGHT, BLUE, 0.7f);
+        FxLayersC.helix(me.getLocation(), 0.9, 2.1, 1.5, 14, 2, BLUE, LIGHT, 0.7f, 0);
         return Result.ok();
     }
 
@@ -220,8 +268,14 @@ public final class Guardian extends Ability implements Blocking {
         } else {
             Fx.sound(at, Sound.BLOCK_GLASS_BREAK, 1.2f, 0.8f);
             Fx.sound(at, Sound.ITEM_SHIELD_BREAK, 1f, 1f);
+            Fx.sound(at, "guardian.shatter", 1.2f, 1f);
             Fx.dust(at, BLUE, 1.5f, 20, 0.8);
             Fx.dust(at, LIGHT, 1f, 14, 0.9);
+            // spent: a flash, shards of the barrier thrown off and falling, a shell of blue bursting outward
+            Fx.particle(at, Particle.FLASH, 1, 0, 0, LIGHT);
+            FxLayersC.chunks(ctx, at.clone().add(0, -0.3, 0), Material.LIGHT_BLUE_STAINED_GLASS.createBlockData(), 4, 1.0, 0.25f);
+            FxLayersC.sphere(at, 1.6, 30, LIGHT, BLUE, 0.9f);
+            FxLayersC.wave(ctx, ctx.player().getLocation().add(0, 0.1, 0), 0.5, 2.4, 4, BLUE, STEEL, 1f);
             for (BlockDisplay b : bubble) if (b.isValid()) b.remove();
         }
         bubble.clear();
@@ -252,8 +306,23 @@ public final class Guardian extends Ability implements Blocking {
         Fx.sound(c, Sound.BLOCK_ANVIL_LAND, 0.8f, 0.6f);
         Fx.sound(c, Sound.BLOCK_BEACON_ACTIVATE, 1.4f, 1.2f);
         Fx.sound(c, Sound.BLOCK_BELL_RESONATE, 1f, 1.4f);
+        Fx.sound(c, "guardian.sanctum", 2f, 1f);
         Fx.shockwave(c.clone().add(0, 0.05, 0), r, BLUE);
         Fx.shakeAround(c, r, ctx.audience());
+        // the signature: a dawn sky for those near, a flash where the shield bites the ground (its floor thrown up),
+        // a wave of light running out to the pillars, a dome of light closing over the sanctuary, the great ward on
+        // the ground for as long as it stands; enemies inside stop for a beat and see whose it is
+        sky.tint(ctx, c, r + 6, 23_300, null, 50);
+        Fx.particle(c.clone().add(0, 0.8, 0), Particle.FLASH, 1, 0, 0, LIGHT);
+        org.bukkit.block.data.BlockData floor = FxLayersC.floor(c, Material.STONE);
+        FxLayersC.crumble(c.clone().add(0, 0.15, 0), floor, 16, 0.6);
+        FxLayersC.chunks(ctx, c, floor, 3, 1.0, 0.35f);
+        FxLayersC.wave(ctx, c.clone().add(0, 0.12, 0), 0.5, r, 6, LIGHT, BLUE, 1.3f);
+        FxLayersC.dome(ctx, c, r, 10, LIGHT, BLUE, 1.1f);
+        ItemDisplay ward = FxLayersC.decal(ctx, c, "ability_fx_ward", Material.BLUE_STAINED_GLASS, (float) r * 1.9f, me.getBodyYaw(), 6, ticks - 6, 10);
+        List<LivingEntity> within = ctx.enemiesIn(Shape.circle(r), c);
+        FxLayersC.cue(ctx, within);
+        FxLayersC.hold(ctx, within, 3);
         List<BlockDisplay> pillars = new ArrayList<>();
         for (int i = 0; i < 8; i++) {
             double a = Math.PI * 2 * i / 8;
@@ -278,11 +347,13 @@ public final class Guardian extends Ability implements Blocking {
                         Fx.particle(at.clone().add(Math.cos(a) * d, 0.2, Math.sin(a) * d), Particle.END_ROD, 1, 0, 0.04);
                     }
                     if (age % 20 == 0) Fx.sound(at, Sound.BLOCK_BEACON_AMBIENT, 1.2f, 1.3f);
+                    if (age > 6 && age % 4 == 0) FxLayersC.turn(ward, me.getBodyYaw() + age * 1.5f, (float) r * 1.9f, 4);
                 })
                 .onTick((inside, i) -> {
                     if (me.isValid() && Shape.circle(r).contains(c, me)) {
                         ctx.heal(heal);
                         Fx.particle(me.getLocation().add(0, 1.9, 0), Particle.HEART, 1, 0.1, 0);
+                        FxLayersC.helix(me.getLocation(), 0.6, 1.9, 1, 8, 2, LIGHT, BLUE, 0.6f, i * 0.7);
                     }
                     for (LivingEntity t : inside) Fx.dust(t.getLocation().add(0, t.getHeight() + 0.4, 0), BLUE, 1f, 3, 0.15);
                 })
@@ -310,5 +381,6 @@ public final class Guardian extends Ability implements Blocking {
         bubble.clear();
         shield.clear();
         planted = null;
+        sky.clear();
     }
 }

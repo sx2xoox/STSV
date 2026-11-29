@@ -294,8 +294,222 @@ def ability_weapon_bomber():
     return _sized(m, 1.4, 1.05)
 
 
+# ================================================================================================
+# Effect models (ability_fx_*: shown by item displays through stsv:model/<name>, kit/Models.java). The pivot, model point
+# (8, 8, 8), is where the display stands; "fixed" is identity (scale 1 = 16 units a block); the front is north (-z) and
+# the renderer turns it to the display's yaw (a projectile's flight). Drawn about the pivot at 1 / k (BigA: one texel a
+# drawn unit), enlarged by the display's scale in the game.
+#
+#     ability_fx_icicle     frost: a jagged spike of ice on the pivot, pointing up (+y), a glowing seam of frost
+#                           inside, two small shards at its foot (the ultimate's spikes, crystals on the frozen)
+#     ability_fx_fireball   pyro: a white-hot core in a shell of fire, tongues of flame streaming back (+z)
+#     ability_fx_anvil      smith: a blacksmith's anvil standing on the pivot: a stepped foot, a waist, a long body with
+#                           a horn out to -x and a red-hot glowing striking face on top
+#     ability_fx_arrow      archer: an arrow along z, tip ahead (-z): a gold head, a birch shaft, green fletching
+#     ability_fx_flask      venom: a round glass flask of glowing green poison, a neck, a cork, on its middle
+#     ability_fx_keg        bomber: a powder keg on its middle: staves, iron hoops, a red band, a fuse and its spark
+#     ability_fx_ring_<c>   a flat glowing shock-wave ring on the pivot (outer radius 15 drawn units), one per colour:
+#                           frost, volt (thunder), hot (smith), fire (pyro, bomber), venom, leaf (archer)
+# ================================================================================================
+
+class BigA(Shrunk):
+    """Every box placed k times as far from the pivot (8, 8, 8) as drawn (bx: corners relative to the pivot)."""
+
+    def _p(self, p):
+        return tuple(8 + self.k * (p[i] - 8) for i in range(3))
+
+    def bx(self, name, a, b, mat, **kw):
+        return self.box(name, tuple(8 + v for v in a), tuple(8 + v for v in b), mat, **kw)
+
+
+def _fx(m, gui=0.4):
+    m.display = {
+        "fixed": {"rotation": [0, 0, 0], "translation": [0, 0, 0], "scale": [1, 1, 1]},
+        "gui": {"rotation": [25, 145, 0], "translation": [0, 0, 0], "scale": [gui, gui, gui]},
+        "ground": {"rotation": [0, 0, 0], "translation": [0, 2, 0], "scale": [gui * 0.6] * 3},
+        "head": {"rotation": [0, 0, 0], "translation": [0, 0, 0], "scale": [gui] * 3},
+        "thirdperson_righthand": {"rotation": [0, 0, 0], "translation": [0, 2, 0], "scale": [gui * 0.6] * 3},
+        "firstperson_righthand": {"rotation": [0, 0, 0], "translation": [0, 2, 0], "scale": [gui * 0.6] * 3},
+    }
+    return m
+
+
+FLAMEC = _hex("#8a1d05", "#d2430c", "#ff7a2f", "#ffb347", "#ffe7a1", "#ffffff")
+P_FLAME = paint("awa_flame", _glow, FLAMEC, 2, glow=True)
+P_FLAME_HOT = paint("awa_flame_hot", _glow, FLAMEC, 3, glow=True)
+P_FLAME_CORE = paint("awa_flame_core", _glow, FLAMEC, 4, glow=True)
+P_ANVIL = paint("awa_anvil", _bevel, IRON, 2, noise=0.08)
+P_ANVIL_TOP = paint("awa_anvil_top", _bevel, IRON, 3, noise=0.05)
+HOTC = _hex("#6a1405", "#b8300c", "#ff5a1f", "#ff9a4a", "#ffd27a", "#ffffff")
+P_HOT = paint("awa_hot", _glow, HOTC, 2, glow=True)
+P_BIRCH = paint("awa_birch", _grain, _hex("#8c8466", "#b5ad8a", "#d6cfae", "#ece6cc", "#fbf8ea"), 2)
+FLASKG = _hex("#1b3a40", "#2d5a62", "#4f8a92", "#8cc2c8", "#d4f0f2", "#ffffff")
+P_FLASK = paint("awa_flask", _crystal, FLASKG, 3)
+P_CORK = paint("awa_cork", _grain, _hex("#4a3320", "#6b4a2e", "#8f6a44", "#b08a5e"), 2)
+
+
+def ability_fx_icicle():
+    m = BigA("ability_fx_icicle", 0.5)
+    m.group("spike")
+    # tiers narrowing to a point, each offset a little (a jagged, grown look)
+    tiers = ((0, 6, 5.0, 0, 0), (6, 13, 4.2, 0.6, -0.4), (13, 20, 3.3, -0.3, 0.5), (20, 26, 2.4, 0.4, 0.2), (26, 31, 1.5, -0.2, -0.3),
+             (31, 35, 0.75, 0.1, 0))
+    for i, (y0, y1, h, ox, oz) in enumerate(tiers):
+        m.bx("tier", (ox - h, y0, oz - h), (ox + h, y1, oz + h), (P_ICE_DEEP, P_ICE, P_ICE, P_ICE_PALE, P_ICE_PALE, P_FROST)[i])
+    # the frost seam inside, showing through on every side as a lit line
+    m.bx("seam", (-0.6, 2, -5.2), (0.6, 24, 5.2), P_FROST)
+    m.bx("seam", (-5.2, 4.5, -0.6), (5.2, 18.5, 0.6), P_FROST)
+    # shards at the foot
+    m.bx("shard", (4.5, 0.25, -2.5), (7.5, 9, 0.5), P_ICE_PALE)
+    m.bx("shard_tip", (5.25, 9, -1.75), (6.75, 12, -0.25), P_ICE_PALE)
+    m.bx("shard", (-7, 0.5, 1), (-4.5, 7, 3.5), P_ICE)
+    m.bx("shard_tip", (-6.4, 7, 1.6), (-5.1, 9.5, 2.9), P_ICE_PALE)
+    m.bx("shard", (-1.5, 0.75, 4.5), (1.5, 5, 7), P_ICE_DEEP)
+    return _fx(m, 0.5)
+
+
+def ability_fx_fireball():
+    m = BigA("ability_fx_fireball", 0.5)
+    m.group("ball")
+    m.bx("core", (-4, -4, -4), (4, 4, 4), P_FLAME_CORE)
+    # the shell: three slabs crossing (a rounded ball of fire)
+    m.bx("shell", (-7, -5, -4.5), (7, 5, 4.5), P_FLAME)
+    m.bx("shell", (-4.5, -7, -5), (4.5, 7, 5), P_FLAME)
+    m.bx("shell", (-5, -4.5, -7), (5, 4.5, 7), P_FLAME_HOT)
+    m.bx("front", (-3, -3, -8.5), (3, 3, -7), P_FLAME_CORE)
+    m.group("tail")
+    # tongues streaming back (+z), thinner and darker the farther they go
+    for (x, y, z0, z1, h, mat) in ((0, 0, 7, 14, 4.5, P_FLAME_HOT), (0, 0.5, 14, 20, 3, P_FLAME), (0.5, 0.5, 20, 25, 1.75, P_FLAME),
+                                   (-4, 2.5, 5, 12, 1.5, P_FLAME_HOT), (3.25, -2.5, 5, 13, 1.5, P_FLAME_HOT), (2.25, 3.25, 6, 16, 1, P_FLAME),
+                                   (-2.5, -3, 6, 15, 1, P_FLAME)):
+        m.bx("tongue", (x - h, y - h, z0), (x + h, y + h, z1), mat)
+    return _fx(m, 0.6)
+
+
+def ability_fx_anvil():
+    m = BigA("ability_fx_anvil", 0.5)
+    m.group("anvil")
+    # stands on the pivot (y 0 is the floor), the horn out to -x, 40 units long
+    m.bx("foot", (-11, 0, -8), (11, 3, 8), P_ANVIL)
+    m.bx("foot_step", (-9, 3, -6.5), (9, 6, 6.5), P_ANVIL)
+    m.bx("waist", (-6, 6, -4.5), (6, 13, 4.5), P_ANVIL)
+    m.bx("shoulder", (-9, 13, -6), (9, 16, 6), P_ANVIL)
+    m.bx("body", (-14, 16, -7), (14, 23, 7), P_ANVIL_TOP)
+    m.bx("tail", (14, 17, -6), (19, 23, 6), P_ANVIL)
+    m.bx("horn", (-20, 18, -5), (-14, 23, 5), P_ANVIL_TOP)
+    m.bx("horn", (-25, 19.5, -3.5), (-20, 23, 3.5), P_ANVIL_TOP)
+    m.bx("horn_tip", (-29, 21, -2), (-25, 23, 2), P_ANVIL_TOP)
+    # the striking face: red-hot, glowing, with a darker hardy hole
+    m.bx("face", (-13, 23, -6), (17, 24.5, 6), P_HOT)
+    m.bx("hardy", (13, 24.5, -1.25), (15.5, 24.75, 1.25), P_IRON_DARK, faces={"down": None})
+    m.bx("glow_seam", (-14.2, 19, -7.2), (14.2, 20, 7.2), P_HOT)
+    return _fx(m, 0.35)
+
+
+def ability_fx_arrow():
+    m = BigA("ability_fx_arrow", 0.5)
+    m.group("arrow")
+    # along z, tip ahead (-z), 30 units long, the pivot at its middle
+    m.bx("shaft", (-0.75, -0.75, -11), (0.75, 0.75, 15), P_BIRCH)
+    m.bx("head", (-1.75, -0.5, -14), (1.75, 0.5, -11), P_GOLD)
+    m.bx("head", (-0.5, -1.75, -14), (0.5, 1.75, -11), P_GOLD)
+    m.bx("tip", (-0.75, -0.75, -16), (0.75, 0.75, -14), P_GOLD)
+    m.bx("fletch", (-0.25, -3, 9), (0.25, 3, 15), P_LEAF)
+    m.bx("fletch", (-3, -0.25, 10), (3, 0.25, 15.5), P_LEAF_LIGHT)
+    m.bx("nock", (-1, -1, 15), (1, 1, 16), P_EBONY)
+    return _fx(m, 0.5)
+
+
+def ability_fx_flask():
+    m = BigA("ability_fx_flask", 0.5)
+    m.group("flask")
+    # a round body (three crossing slabs) of glass, glowing poison showing inside
+    m.bx("glass", (-7, -6, -4.5), (7, 4, 4.5), P_FLASK)
+    m.bx("glass", (-4.5, -8, -5), (4.5, 6, 5), P_FLASK)
+    m.bx("glass", (-5, -5.5, -7), (5, 3.5, 7), P_FLASK)
+    m.bx("poison", (-7.2, -6.2, -4), (7.2, 0.5, 4), P_VENOM)
+    m.bx("poison", (-4, -6.2, -7.2), (4, 0.5, 7.2), P_VENOM)
+    m.bx("neck", (-2, 6, -2), (2, 11, 2), P_FLASK)
+    m.bx("lip", (-2.75, 11, -2.75), (2.75, 12.25, 2.75), P_FLASK)
+    m.bx("cork", (-1.75, 12.25, -1.75), (1.75, 15, 1.75), P_CORK)
+    m.bx("label", (-4, -3, -7.4), (4, 2, -7), P_BONE)
+    return _fx(m, 0.6)
+
+
+def ability_fx_keg():
+    m = BigA("ability_fx_keg", 0.5)
+    m.group("keg")
+    # upright, an octagon of staves bulging in the middle, 20 units tall
+    for (y0, y1, r, mat) in ((-10, -6, 6.5, P_KEG_DARK), (-6, 6, 7.5, P_KEG), (6, 10, 6.5, P_KEG_DARK)):
+        round_y(m, "stave", 8 - r, 8 + r, 8 - r, 8 + r, 8 + y0, 8 + y1, mat, r * 0.42)
+    for (y0, y1, r, mat) in ((-7, -6, 7.8, P_IRON), (5.5, 6.5, 7.8, P_IRON), (-1.75, 1.75, 7.9, P_RED)):
+        round_y(m, "hoop", 8 - r, 8 + r, 8 - r, 8 + r, 8 + y0, 8 + y1, mat, r * 0.42)
+    m.bx("lid", (-5, 10, -5), (5, 10.75, 5), P_KEG_DARK)
+    m.bx("bung", (-1.5, 10.75, -1.5), (1.5, 12, 1.5), P_IRON_DARK)
+    m.bx("fuse", (-0.6, 12, -0.6), (0.6, 15.5, 0.6), P_CORD)
+    m.bx("fuse", (0.6, 14.5, -0.6), (3, 15.7, 0.6), P_CORD)
+    m.bx("spark", (2.25, 15, -1.25), (4.75, 17.5, 1.25), P_EMBER_HOT)
+    return _fx(m, 0.5)
+
+
+P_LEAF_GLOW = paint("awa_leaf_glow", _glow, LEAF, 3, glow=True)
+
+
+def _shock_ring(name, mat, edge):
+    """A flat glowing ring lying on the pivot (y 0), outer radius 15, drawn in rows of whole boxes (no turned parts): the
+    shock wave of an impact, spread outward by the display's scale (Java: ToolsA.wave)."""
+    m = BigA(name, 0.5)
+    m.group("ring")
+    outer, inner, step = 15.0, 12.0, 1.5
+    z = -outer
+    while z < outer - 1e-6:
+        z1 = z + step
+        zc = abs((z + z1) / 2)
+        xo = round((outer ** 2 - zc ** 2) ** 0.5 * 4) / 4
+        if zc < inner:
+            xi = round((inner ** 2 - zc ** 2) ** 0.5 * 4) / 4
+            for sgn in (-1, 1):
+                a, b = sorted((sgn * xi, sgn * xo))
+                m.bx("band", (a, 0, z), (b, 0.5, z1), mat)
+        else:
+            m.bx("band", (-xo, 0, z), (xo, 0.5, z1), mat)
+        z = z1
+    # a brighter crest on the four sides, a little higher
+    for (x0, z0, x1, z1) in ((-1.5, -15.5, 1.5, -13.5), (-1.5, 13.5, 1.5, 15.5), (-15.5, -1.5, -13.5, 1.5), (13.5, -1.5, 15.5, 1.5)):
+        m.bx("crest", (x0, 0.5, z0), (x1, 1.0, z1), edge)
+    return _fx(m, 0.5)
+
+
+def ability_fx_ring_frost():
+    return _shock_ring("ability_fx_ring_frost", P_FROST, P_ICE_PALE)
+
+
+def ability_fx_ring_volt():
+    return _shock_ring("ability_fx_ring_volt", P_VOLT, P_FROST)
+
+
+def ability_fx_ring_hot():
+    return _shock_ring("ability_fx_ring_hot", P_HOT, P_EMBER_HOT)
+
+
+def ability_fx_ring_fire():
+    return _shock_ring("ability_fx_ring_fire", P_FLAME, P_FLAME_CORE)
+
+
+def ability_fx_ring_venom():
+    return _shock_ring("ability_fx_ring_venom", P_VENOM, P_BONE)
+
+
+def ability_fx_ring_leaf():
+    return _shock_ring("ability_fx_ring_leaf", P_LEAF_GLOW, P_GOLD)
+
+
+EFFECTS = (ability_fx_icicle, ability_fx_fireball, ability_fx_anvil, ability_fx_arrow, ability_fx_flask, ability_fx_keg, ability_fx_ring_frost,
+           ability_fx_ring_volt, ability_fx_ring_hot, ability_fx_ring_fire, ability_fx_ring_venom, ability_fx_ring_leaf)
+
+
 ALL.update({f.__name__: f for f in (ability_weapon_frost, ability_weapon_thunder, ability_weapon_smith, ability_weapon_archer, ability_weapon_venom,
-                               ability_weapon_bomber)})
+                               ability_weapon_bomber) + EFFECTS})
 
 ROWS.extend([("ability_weapon_frost", "고드름 지팡이 (무거움: 키만 한 지팡이)"), ("ability_weapon_thunder", "뇌신의 창 (무거움: 긴 창)"),
         ("ability_weapon_smith", "대장 망치 (무거움: 몸통만 한 머리)"), ("ability_weapon_archer", "사냥꾼의 활 (중간)"),

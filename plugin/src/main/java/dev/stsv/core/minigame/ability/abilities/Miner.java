@@ -49,6 +49,26 @@ public final class Miner extends Ability {
     private record Part(BlockDisplay d, Vector3f at) {}
 
     private final Map<UUID, Swing> swings = new HashMap<>();
+    private final FxLayersC.Sky sky = new FxLayersC.Sky();
+
+    /** The lamp on the pick, always lit: a warm mote at the head, now and then a beam of dust motes ahead of the eyes. */
+    @Override
+    public void tick(long now) {
+        if (now % 4 != 0) return;
+        Player me = ctx.player();
+        Location eye = me.getEyeLocation();
+        Location lamp = eye.clone().add(eye.getDirection().multiply(0.35)).add(0, 0.3, 0);
+        FxLayersC.fade(lamp, LAMP, DUST, 0.5f, 1, 0.02);
+        if (now % 16 == 0) {
+            Vector d = eye.getDirection();
+            for (int i = 1; i <= 3; i++) FxLayersC.fade(lamp.clone().add(d.clone().multiply(i * 0.9)), LAMP, DUST, 0.35f + i * 0.1f, 1, 0.1 * i);
+        }
+    }
+
+    @Override
+    public void end() {
+        sky.clear();
+    }
 
     // ------------------------------------------------------------------------------------------
     // passive 갱도 감각
@@ -80,9 +100,16 @@ public final class Miner extends Ability {
         Location at = Ctx.middle(v);
         Fx.sound(at, Sound.BLOCK_STONE_HIT, 1f, 0.6f);
         Fx.sound(at, Sound.BLOCK_DEEPSLATE_BREAK, 0.7f, 0.9f);
+        Fx.sound(at, "miner.pick", 0.9f, 1f);
+        // the pick bites: a lamp-yellow flash, sparks and chips of stone, a ring of dust, a chip flying off
+        Fx.particle(at, Particle.FLASH, 1, 0, 0, LAMP);
         debris(at, Material.STONE, 10, 0.3);
         Fx.dust(at, DUST, 1.4f, 6, 0.3);
         Fx.particle(at, Particle.ELECTRIC_SPARK, 4, 0.2, 0.2);
+        FxLayersC.wave(ctx, at, 0.3, 1.1, 3, DUST, ROCK, 0.8f);
+        FxLayersC.chunks(ctx, at, Material.COBBLESTONE.createBlockData(), 1, 0.5, 0.2f);
+        ctx.later(3, () -> FxLayersC.fade(at, LAMP, ROCK, 0.5f, 5, 0.3));
+        if (v instanceof Player tp) Fx.shake(tp);
     }
 
     private void pierce(LivingEntity v, double cut) {
@@ -92,8 +119,12 @@ public final class Miner extends Ability {
         Location at = Ctx.middle(v);
         Fx.sound(at, Sound.BLOCK_DEEPSLATE_BREAK, 1f, 1.3f);
         Fx.sound(at, Sound.ITEM_SHIELD_BREAK, 0.5f, 1.6f);
+        Fx.sound(at, "miner.pick", 1f, 0.7f);
         Fx.particle(at, Particle.FLASH, 1, 0, 0, LAMP);
         debris(at, Material.COBBLED_DEEPSLATE, 8, 0.25);
+        // through the guard: a lamp-yellow seam split across them, sparks pouring out of it
+        FxLayersC.sphere(at, 0.7, 16, LAMP, DUST, 0.7f);
+        Fx.particle(at, Particle.ELECTRIC_SPARK, 10, 0.3, 0.3);
     }
 
     // ------------------------------------------------------------------------------------------
@@ -106,6 +137,10 @@ public final class Miner extends Ability {
         Fx.slash(me, DUST, 2.3, false);
         Fx.soundVaried(me.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 0.5f, 0.6f);
         Fx.soundVaried(me.getLocation(), Sound.ITEM_MACE_SMASH_AIR, 0.3f, 1.1f);
+        // the pick's point drawn down through the air: a short streak of lamp light, sparks off its tip
+        Location tip = me.getEyeLocation().add(me.getEyeLocation().getDirection().multiply(2.0)).add(0, -0.5, 0);
+        Fx.line(tip.clone().add(0, 0.7, 0), tip, 0.15, LAMP, 0.6f);
+        ctx.later(1, () -> Fx.particle(tip, Particle.ELECTRIC_SPARK, 3, 0.15, 0.1));
     }
 
     // ------------------------------------------------------------------------------------------
@@ -124,7 +159,11 @@ public final class Miner extends Ability {
         List<Part> cart = cart(start);
         Fx.sound(start, Sound.ENTITY_MINECART_RIDING, 1.2f, 1.3f);
         Fx.sound(start, Sound.ENTITY_PLAYER_ATTACK_KNOCKBACK, 1f, 0.6f);
+        Fx.sound(start, "miner.cart", 1.3f, 1f);
         Fx.particle(start.clone().add(0, 0.3, 0), Particle.DUST_PLUME, 6, 0.3, 0.05);
+        // the shove: a ring of dust off the boots, the floor scuffed
+        FxLayersC.wave(ctx, me.getLocation().add(0, 0.1, 0), 0.3, 1.6, 3, DUST, ROCK, 0.9f);
+        FxLayersC.crumble(start.clone().add(0, 0.1, 0), FxLayersC.floor(start, Material.GRAVEL), 6, 0.4);
         double speed = p.num("cart_speed");
         int steps = (int) Math.ceil(p.num("cart_range") / speed);
         Location[] pos = {start};
@@ -144,6 +183,10 @@ public final class Miner extends Ability {
             if (i % 3 == 0) Fx.sound(next, i % 6 == 0 ? Sound.BLOCK_CHAIN_STEP : Sound.BLOCK_METAL_STEP, 1f, 0.7f);
             Fx.particle(next.clone().add(0, 0.15, 0), Particle.DUST_PLUME, 2, 0.3, 0.01);
             if (i % 2 == 0) Fx.particle(next.clone().add(0, 0.1, 0), Particle.ELECTRIC_SPARK, 2, 0.4, 0.05);
+            // the lantern's light swinging behind it, grit of the floor thrown up by the wheels
+            Location lantern = next.clone().add(0, 0.85, 0);
+            FxLayersC.trail(lantern, here.clone().add(0, 0.85, 0), LAMP, 1, 6);
+            if (i % 2 == 1) FxLayersC.crumble(next.clone().add(0, 0.1, 0), FxLayersC.floor(next, Material.GRAVEL), 3, 0.35);
             LivingEntity hit = null;
             for (LivingEntity t : ctx.enemiesIn(Shape.circle(0.9), next)) if (t.getLocation().getY() - next.getY() < 1.6) hit = t;
             if (hit == null) return;
@@ -187,10 +230,17 @@ public final class Miner extends Ability {
         ThreadLocalRandom r = ThreadLocalRandom.current();
         Fx.sound(at, Sound.ENTITY_ZOMBIE_BREAK_WOODEN_DOOR, hard ? 1f : 0.6f, 0.8f);
         Fx.sound(at, Sound.BLOCK_ANVIL_LAND, hard ? 0.6f : 0.3f, 0.7f);
+        Fx.sound(at, "miner.crash", hard ? 1.3f : 0.8f, 1f);
         if (hard) {
             Fx.sound(at, Sound.ENTITY_GENERIC_EXPLODE, 0.6f, 1.4f);
             Fx.particle(at.clone().add(0, 0.6, 0), Particle.EXPLOSION, 1, 0, 0);
             Fx.shakeAround(at, 6, ctx.audience());
+            // the wreck: a lamp flash, a ring of dust, a heap of rubble and ore left glinting for a while, smoke
+            Fx.particle(at.clone().add(0, 0.7, 0), Particle.FLASH, 1, 0, 0, LAMP);
+            FxLayersC.wave(ctx, at.clone().add(0, 0.1, 0), 0.4, 2.4, 4, DUST, ROCK, 1.1f);
+            FxLayersC.decal(ctx, at, "ability_fx_rubble", Material.GRAVEL, 1.6f, r.nextFloat() * 360f, 3, 36, 10);
+            Location smoke = at.clone();
+            ctx.repeat(8, 3, (task, k) -> Fx.particle(smoke.clone().add(0, 0.5 + k * 0.1, 0), Particle.WHITE_SMOKE, 2, 0.4, 0.01));
         }
         debris(at.clone().add(0, 0.6, 0), Material.SPRUCE_PLANKS, 16, 0.5);
         debris(at.clone().add(0, 0.6, 0), Material.GOLD_ORE, 8, 0.4);
@@ -235,14 +285,25 @@ public final class Miner extends Ability {
         Fx.sound(c, Sound.AMBIENT_CAVE, 1.6f, 0.6f);
         Fx.sound(c, Sound.BLOCK_POINTED_DRIPSTONE_FALL, 1.4f, 0.5f);
         Fx.sound(c, Sound.ENTITY_RAVAGER_STEP, 1.4f, 0.5f);
+        Fx.sound(c, "miner.cart", 1.2f, 0.55f);
         int warn = p.ticks("rock_warning");
+        // the signature: the roof closes over the arena for those near (the sky goes dark as a mine), the miner's lamp
+        // flares, a helix of dust winds up them; the stones overhead are lit from below
+        sky.tint(ctx, c, r + 6, 15_200, null, warn + spots.size() * 3 + 24);
+        Fx.particle(me.getEyeLocation().add(0, 0.4, 0), Particle.FLASH, 1, 0, 0, LAMP);
+        FxLayersC.helix(me.getLocation(), 0.7, 2.3, 1.5, 14, 2, DUST, ROCK, 0.8f, 0);
+        FxLayersC.wave(ctx, c.clone().add(0, 0.1, 0), 0.5, r, 6, DUST, ROCK, 1.1f);
         for (int k = 0; k < spots.size(); k++) {
             Location at = spots.get(k);
             int when = warn + k * 3;
             List<Part> boulder = boulder(at);
             ctx.later(when - 8, () -> drop(boulder));
-            ctx.repeat(when / 2, 2, (task, i) -> at.getWorld().spawnParticle(Particle.FALLING_DUST, at.clone().add(0, 6, 0), 2, 0.8, 1.5, 0.8, 0,
-                    Material.GRAVEL.createBlockData()));
+            ctx.repeat(when / 2, 2, (task, i) -> {
+                at.getWorld().spawnParticle(Particle.FALLING_DUST, at.clone().add(0, 6, 0), 2, 0.8, 1.5, 0.8, 0, Material.GRAVEL.createBlockData());
+                // its shadow gathering on the ground as it nears
+                if (i % 3 == 0) FxLayersC.fadeRing(at.clone().add(0, 0.08, 0), p.num("rock_radius") * (0.3 + 0.7 * i / Math.max(1.0, when / 2.0)),
+                        12, ROCK, 0x2A2622, 1.1f, i * 0.4);
+            });
             var tg = ctx.telegraph(Shape.circle(p.num("rock_radius")), at, when);
             if (k > 0) tg.quiet();
             tg.then(() -> land(at, boulder));
@@ -301,7 +362,20 @@ public final class Miner extends Ability {
         Fx.dust(at.clone().add(0, 0.4, 0), DUST, 2f, 14, r * 0.4);
         Fx.shockwave(at.clone().add(0, 0.05, 0), r, ROCK);
         Fx.shakeAround(at, r + 5, ctx.audience());
-        for (LivingEntity t : ctx.enemiesIn(Shape.circle(r), at)) {
+        Fx.sound(at, "miner.rockfall", 1.6f, 0.9f + ThreadLocalRandom.current().nextFloat() * 0.2f);
+        // the landing: a lamp-lit flash, a wave of dust, the floor thrown up in chunks, a heap of rubble left for a
+        // while with ore glinting in it, dust hanging in the air after
+        Fx.particle(at.clone().add(0, 0.8, 0), Particle.FLASH, 1, 0, 0, LAMP);
+        FxLayersC.wave(ctx, at.clone().add(0, 0.1, 0), 0.4, r + 0.8, 4, DUST, ROCK, 1.3f);
+        org.bukkit.block.data.BlockData floor = FxLayersC.floor(at, Material.STONE);
+        FxLayersC.crumble(at.clone().add(0, 0.2, 0), floor, 12, r * 0.4);
+        FxLayersC.chunks(ctx, at, floor, 1, 1.0, 0.35f);
+        FxLayersC.decal(ctx, at, "ability_fx_rubble", Material.GRAVEL, 2.4f, ThreadLocalRandom.current().nextFloat() * 360f, 3, 46, 12);
+        Location haze = at.clone();
+        ctx.repeat(8, 4, (task, k) -> FxLayersC.fade(haze.clone().add(0, 0.6 + k * 0.12, 0), DUST, ROCK, 1.0f, 3, r * 0.5));
+        List<LivingEntity> crushed = ctx.enemiesIn(Shape.circle(r), at);
+        FxLayersC.cue(ctx, crushed);
+        for (LivingEntity t : crushed) {
             ctx.damage(t, p.num("rock_damage"), Hit.Kind.ULTIMATE);
             ctx.stun(t, p.ticks("rock_stun"));
             Fx.hitStop(ctx, t, 2, null);

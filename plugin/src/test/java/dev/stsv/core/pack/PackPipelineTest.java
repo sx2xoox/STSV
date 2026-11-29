@@ -90,27 +90,53 @@ class PackPipelineTest {
             // 능력자 대전 worker A (models/ability_weapons_a.py): frost core, spear's bolt and wings, red-hot face, bow tips, venom, fuse spark
             "ability_weapon_frost", "ability_weapon_thunder", "ability_weapon_smith", "ability_weapon_archer", "ability_weapon_venom",
             "ability_weapon_bomber",
+            // and its effect models (ability_fx_*): the icicle's frost seam, the fireball, the anvil's red-hot face, the arrow's
+            // gold head, the flask's poison, the keg's spark, the glowing shock-wave rings
+            "ability_fx_icicle", "ability_fx_fireball", "ability_fx_anvil", "ability_fx_arrow", "ability_fx_flask", "ability_fx_keg",
+            "ability_fx_ring_frost", "ability_fx_ring_volt", "ability_fx_ring_hot", "ability_fx_ring_fire", "ability_fx_ring_venom",
+            "ability_fx_ring_leaf",
             // 능력자 대전 worker B (models/ability_weapons_b.py): the harpoon's glint, the fan's feather tips, the scythe's edge
             "ability_weapon_angler", "ability_weapon_wind", "ability_weapon_shadow",
+            // and its effect models (ability_fx_*: the harpoon's glint, water, wind, ink and rift rings, the gust, the tornado, the crescent, the tear)
+            "ability_fx_angler_harpoon", "ability_fx_angler_ripple", "ability_fx_wind_ring", "ability_fx_wind_gust", "ability_fx_wind_tornado",
+            "ability_fx_shadow_ring", "ability_fx_shadow_crescent", "ability_fx_blink_ring", "ability_fx_blink_rift",
             // 능력자 대전 worker C (models/ability_weapons_c.py): the gauntlet's amber cracks, the violet sphere, the mace's blue studs, the pick's lamp
             "ability_weapon_earth", "ability_weapon_gravity", "ability_weapon_guardian", "ability_weapon_miner",
+            // 능력자 대전 worker C's effect models: the sweep, the sprout's leaf tips, the cracks' amber, the well, the ward, the ore, the hand
+            "ability_fx_reap", "ability_fx_sprout", "ability_fx_crack", "ability_fx_well", "ability_fx_ward", "ability_fx_rubble",
+            "ability_fx_clock_hand",
             // 능력자 대전 worker D (models/ability_weapons_d.py): the glowing cards and rivet gem, the needle's rune, the mirror's gem
             // and finial, the rapier's red edge and pommel
             "ability_weapon_gambler", "ability_weapon_curse", "ability_weapon_mirror", "ability_weapon_vampire",
+            // and its effect models: the cards' glow, the die's pips, the chip's gem, the curse circle, the shards' edges, the blood moon
+            "ability_fx_card", "ability_fx_card_gold", "ability_fx_die", "ability_fx_coin", "ability_fx_sigil", "ability_fx_shard",
+            "ability_fx_clone_shard", "ability_fx_moon",
             // 능력자 대전 worker E (models/ability_weapons_e.py): the star, the light blade's core, the spear's flame, the skull's eyes, the crystal;
             // and its effect models (ability_fx_*: meteors, light swords, phoenix wings, the dragon's eyes and fire)
             "ability_weapon_meteor", "ability_weapon_skyblade", "ability_weapon_phoenix", "ability_weapon_dragon", "ability_weapon_illusion",
             "ability_fx_meteor", "ability_fx_star", "ability_fx_skysword", "ability_fx_lightblade", "ability_fx_phoenix_wing_l",
-            "ability_fx_phoenix_wing_r", "ability_fx_phoenix_tail", "ability_fx_dragon");     // not the dragon's wings: plain skin
+            "ability_fx_phoenix_wing_r", "ability_fx_phoenix_tail", "ability_fx_dragon",     // not the dragon's wings: plain skin
+            // 능력자 대전 E polish: shock-wave rings, the glowing cracks of craters / burns / the cleft, the feather's fire, the shard
+            "ability_fx_ring_rose", "ability_fx_ring_sky", "ability_fx_ring_flame", "ability_fx_ring_jade", "ability_fx_ring_lilac",
+            "ability_fx_crater", "ability_fx_scorch", "ability_fx_dragon_scorch", "ability_fx_fissure", "ability_fx_feather", "ability_fx_shard");
     private static final Set<String> ROTATED = Set.of(
             "ability_weapon_meteor", "ability_weapon_skyblade", "ability_weapon_illusion",   // 능력자 대전 E: the star's diagonals, the gem pommel, the crystal tip
             "ability_fx_star", "ability_fx_phoenix_tail",       // 능력자 대전 E: the star's diagonals, the tail's drooping plumes
+            "ability_fx_ring_rose", "ability_fx_ring_sky", "ability_fx_ring_flame", "ability_fx_ring_jade", "ability_fx_ring_lilac",
+            "ability_fx_shard",                                 // 능력자 대전 E: the rings' diagonal bars, the shard's diamond section
             "scarecrow", "easel", "easel_canvas",   // 이젤: the splayed tripod legs
             "ability_weapon_blink", "ability_weapon_clone",     // 능력자 대전: the dagger's gem pommel, the twin blades' tips leaning in
             "ability_weapon_farmer", "ability_weapon_gravity", "ability_weapon_guardian",   // 능력자 대전 C: the scythe's sprig, the sphere's rings, the mace's spikes
+            "ability_fx_reap", "ability_fx_sprout", "ability_fx_crack", "ability_fx_well", "ability_fx_ward",   // 능력자 대전 C effects: the
+            "ability_fx_rubble", "ability_fx_clock_hand",       // sweep's blades, leaves, crack arms, octagons, tumbled stones, the hand's tip
             "ability_weapon_frost", "ability_weapon_venom",     // 능력자 대전 A: the staff's ice shards and crown, the fang dagger's gem pommel
             "ability_weapon_wind",                              // 능력자 대전: the fan's feathers spread 22.5 degrees apart
+            // 능력자 대전 B effect models: ring segments round a circle, the net's rim, the burst's diagonals, arcs, the funnel, the zigzag tear
+            "ability_fx_angler_net", "ability_fx_angler_ripple", "ability_fx_courier_ring", "ability_fx_courier_pow", "ability_fx_wind_ring",
+            "ability_fx_wind_gust", "ability_fx_wind_tornado", "ability_fx_shadow_ring", "ability_fx_shadow_crescent", "ability_fx_builder_ring",
+            "ability_fx_blink_ring", "ability_fx_blink_rift",
             "ability_weapon_gambler", "ability_weapon_vampire", // 능력자 대전 D: the fanned cards, the rapier's ruby pommel turned 45 degrees
+            "ability_fx_sigil",                                 // 능력자 대전 D: the curse circle's strokes turned to its tangent
             "test_sword", "test_sword_skin", "test_greatsword", "test_slash", "test_rod", "test_rod_cast",
             "angel_wings", "demon_wings", "butterfly_wings",   // wings swept back 22.5 degrees
             "gumiho",                                           // nine tails fanned out

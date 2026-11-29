@@ -16,6 +16,22 @@ north / south; big ones drawn large and shrunk about the grip by their K).
                                              blue enamel band and glowing blue studs, spikes all round and on top
     ability_weapon_miner     광부 곡괭이      heavy: a long wooden haft, an iron head with two long curved picks
                                              honed bright at the points, a brass mining lamp glowing yellow on top
+
+Effect models (ability_fx_*, shown by item displays through stsv:model/<name>; kit/Models.java): the pivot, model point
+(8, 8, 8), is where the display stands; "fixed" is identity; the model's front is north (-z). Drawn about the pivot at
+1 / k (FxModel), enlarged by the display's own scale in the game. The flat ones lie in the x-z plane (on the ground as
+they are, no turn needed).
+
+    ability_fx_reap         농부: the scythe's sweep, a flat crescent in front of the pivot (-z), leaf green outside,
+                            wheat gold inside, thin at both tips
+    ability_fx_sprout       농부: a thorny sprout standing on the pivot: a twisted stem, two broad leaves, thorns, a bud
+    ability_fx_crack        대지술사: a flat star of ground cracks round the pivot, dark rock lips, amber light inside
+    ability_fx_well         중력술사: a flat accretion ring round the pivot: a violet glowing octagon, a lilac rim, a
+                            black hole in the middle
+    ability_fx_ward         수호자: a flat ward sigil: a blue glowing octagon, a white cross, a diamond heart, studs
+    ability_fx_rubble       광부: a low heap of broken stones on the pivot, two lamp-yellow ore glints in it
+    ability_fx_clock_hand   시간술사: a flat golden clock hand from the pivot (its hub) out to -z, a diamond tip, a short
+                            counterweight tail behind
 """
 
 from models.ability_weapons import (P_IRON, P_IRON_DARK, P_LEATHER, P_SILVER, P_SILVER_DARK, P_STEEL, P_STEEL_DARK, P_WOOD, P_WOOD_DARK,
@@ -277,7 +293,196 @@ def ability_weapon_miner():
     return _sized(m, 1.35, 1.05)
 
 
-ALL = {f.__name__: f for f in (ability_weapon_farmer, ability_weapon_earth, ability_weapon_gravity, ability_weapon_guardian, ability_weapon_miner)}
+# ================================================================================================
+# Effect models
+# ================================================================================================
+
+GOLD = _hex("#5a3a08", "#8f6214", "#c99a2e", "#ffc94a", "#ffe49a", "#fff6d8")
+CRACK = _hex("#120c08", "#1f1610", "#2c2018", "#3b2a1c", "#4c3828")
+STONE = _hex("#3a3836", "#4f4c49", "#6e6a66", "#8a8580", "#a8a39d")
+KHAKI = _hex("#4a3f30", "#6b5b45", "#857258", "#9e8a6d", "#b8a487")
+P_LEAF_GLOW = paint("aw_c_leaf_glow", _glow, LEAF, 3, glow=True)
+P_WHEAT_GLOW = paint("aw_c_wheat_glow", _glow, WHEAT, 2, glow=True)
+P_CRACK = paint("aw_c_crack", _bevel, CRACK, 2, noise=0.25, glint=False)
+P_STONE = paint("aw_c_stone", _bevel, STONE, 2, noise=0.25)
+P_KHAKI = paint("aw_c_khaki", _bevel, KHAKI, 2, noise=0.25)
+P_GOLD_GLOW = paint("aw_c_gold_glow", _glow, GOLD, 3, glow=True)
+P_GOLD_HOT = paint("aw_c_gold_hot", _glow, GOLD, 4, glow=True)
+P_WHITE_GLOW = paint("aw_c_white_glow", _glow, BLUE, 5, glow=True)
+
+
+class FxModel(Shrunk):
+    """An effect model: every box placed k times as far from the pivot (8, 8, 8) as drawn (so it is drawn at 1 / k, one
+    texel a drawn unit); the display's scale enlarges it in the game."""
+
+    def _p(self, p):
+        return tuple(8 + self.k * (p[i] - 8) for i in range(3))
+
+    def bx(self, name, a, b, mat, **kw):
+        """A box from a to b, both relative to the pivot (drawn units)."""
+        return self.box(name, tuple(8 + v for v in a), tuple(8 + v for v in b), mat, **kw)
+
+
+def _fx(m, gui=0.4):
+    """An effect model's views: "fixed" identity (the item display), a turned look for the inventory."""
+    m.display = {
+        "fixed": {"rotation": [0, 0, 0], "translation": [0, 0, 0], "scale": [1, 1, 1]},
+        "gui": {"rotation": [35, 145, 0], "translation": [0, 0, 0], "scale": [gui, gui, gui]},
+        "ground": {"rotation": [0, 0, 0], "translation": [0, 2, 0], "scale": [gui * 0.6] * 3},
+        "head": {"rotation": [0, 0, 0], "translation": [0, 0, 0], "scale": [gui] * 3},
+        "thirdperson_righthand": {"rotation": [0, 0, 0], "translation": [0, 2, 0], "scale": [gui * 0.6] * 3},
+        "firstperson_righthand": {"rotation": [0, 0, 0], "translation": [0, 2, 0], "scale": [gui * 0.6] * 3},
+    }
+    return m
+
+
+FLAT = {}     # every face kept (a decal seen from under a ledge must not be hollow)
+
+
+def _arm(m, name, base, rot, length, width, height, mat, start=0.0, y=0.0):
+    """A flat bar from the pivot out along base (+x, -x, +z or -z), start..length, then turned about y by rot (degrees,
+    a multiple of 22.5 up to 45) about the pivot."""
+    sx, sz = {"+x": (1, 0), "-x": (-1, 0), "+z": (0, 1), "-z": (0, -1)}[base]
+    if sx:
+        x0, x1 = sorted((sx * start, sx * length))
+        a, b = (x0, y, -width / 2), (x1, y + height, width / 2)
+    else:
+        z0, z1 = sorted((sz * start, sz * length))
+        a, b = (-width / 2, y, z0), (width / 2, y + height, z1)
+    m.bx(name, a, b, mat, faces=FLAT, rotation=("y", rot, (8, 8, 8)) if rot else None)
+
+
+def _octagon(m, name, R, w, h, mat, y=0.0):
+    """A flat octagonal ring of eight bars, apothem R (drawn units), bar width w (the box rotation rule of the game:
+    about +y right-handed, so a bar along z turned by a points to (sin a, cos a))."""
+    import math
+    half = R * 0.4142 + 0.15
+    for deg in (0, 45, 90, 135, 180, -135, -90, -45):
+        th = math.radians(deg)
+        cx, cz = R * math.cos(th), R * math.sin(th)
+        if deg in (90, -90):
+            a, b, rot = (cx - half, y, cz - w / 2), (cx + half, y + h, cz + w / 2), None
+        else:
+            a, b = (cx - w / 2, y, cz - half), (cx + w / 2, y + h, cz + half)
+            rot = None if deg in (0, 180) else ("y", -45 if deg in (45, -135) else 45, (8 + cx, 8 + y, 8 + cz))
+        m.bx(name, a, b, mat, faces=FLAT, rotation=rot)
+
+
+def ability_fx_reap():
+    """Five tangent blades round an arc of radius R in front (-z), at -45 .. 45 degrees, tapering to the tips."""
+    import math
+    m = FxModel("ability_fx_reap", 0.5)
+    m.group("sweep")
+    R = 13.0
+    for i, (deg, half, w) in enumerate(((-45, 3.4, 1.4), (-22.5, 3.0, 2.4), (0, 3.0, 3.0), (22.5, 3.0, 2.4), (45, 3.4, 1.4))):
+        th = math.radians(deg)
+        cx, cz = R * math.sin(th), -R * math.cos(th)
+        # a box along x (the tangent at deg 0), centred on the arc, turned to the tangent
+        o = (8 + cx, 8, 8 + cz)
+        a = (cx - half, -0.4, cz - w / 2)
+        b = (cx + half, 0.4, cz + w / 2)
+        rot = None if deg == 0 else ("y", -deg, o)
+        m.bx("edge", a, b, P_LEAF_GLOW, rotation=rot)
+        m.bx("core", (cx - half * 0.8, -0.2, cz + w / 2), (cx + half * 0.8, 0.2, cz + w / 2 + max(0.6, w * 0.35)), P_WHEAT_GLOW,
+             rotation=rot)
+    return _fx(m, 0.35)
+
+
+def ability_fx_sprout():
+    m = FxModel("ability_fx_sprout", 0.5)
+    m.group("stem")
+    m.bx("root", (-2, 0, -2), (2, 1, 2), P_MOSS)
+    m.bx("stem", (-0.75, 1, -0.75), (0.75, 9, 0.75), P_LEAF)
+    m.bx("stem_top", (-0.6, 9, -0.6), (0.6, 14, 0.6), P_LEAF, rotation=("z", 22.5, (8, 17, 8)))
+    m.bx("bud", (-1.5, 13.5, -1.5), (1.5, 16.5, 1.5), P_WHEAT, rotation=("y", 45, (8, 23, 8)))
+    m.group("leaves")
+    m.bx("leaf", (0.5, 5, -1.25), (7.5, 5.6, 1.25), P_LEAF, rotation=("z", 22.5, (8.5, 13, 8)))
+    m.bx("leaf", (-7.5, 7, -1.25), (-0.5, 7.6, 1.25), P_LEAF, rotation=("z", -22.5, (7.5, 15, 8)))
+    m.bx("leaf_tip", (6.5, 5.6, -0.75), (9, 6.1, 0.75), P_LEAF_GLOW, rotation=("z", 22.5, (8.5, 13, 8)))
+    m.bx("leaf_tip", (-9, 7.6, -0.75), (-6.5, 8.1, 0.75), P_LEAF_GLOW, rotation=("z", -22.5, (7.5, 15, 8)))
+    m.group("thorns")
+    for (x, y, z) in ((0.75, 3, 0), (-1.5, 6, 0), (0, 10, 0.6), (0, 4.5, -1.5)):
+        m.bx("thorn", (x, y, z - 0.25), (x + 0.75, y + 0.5, z + 0.25), P_WHEAT)
+    return _fx(m, 0.6)
+
+
+def ability_fx_crack():
+    m = FxModel("ability_fx_crack", 0.5)
+    arms = (("+x", 0, 14, 2.4), ("-x", 0, 11, 2.0), ("+z", 0, 13, 2.2), ("-z", 0, 9, 1.8), ("+x", 45, 12, 2.2), ("-x", 45, 8, 1.6),
+            ("+z", 45, 10, 1.8), ("-z", -22.5, 13, 2.2))
+    m.group("lips")
+    for base, rot, length, w in arms:
+        _arm(m, "lip", base, rot, length, w, 0.5, P_CRACK, 1.0)
+    m.group("glow")
+    for base, rot, length, w in arms:
+        _arm(m, "seam", base, rot, length - 1.5, w * 0.4, 0.6, P_AMBER, 1.5, 0.1)
+    m.bx("heart", (-2.5, 0.15, -2.5), (2.5, 0.8, 2.5), P_AMBER, faces=FLAT, rotation=("y", 45, (8, 8, 8)))
+    return _fx(m, 0.3)
+
+
+def ability_fx_well():
+    m = FxModel("ability_fx_well", 0.5)
+    m.group("ring")
+    _octagon(m, "ring", 11.0, 2.6, 0.6, P_VIOLET)
+    m.group("rim")
+    _octagon(m, "rim", 13.6, 0.8, 0.4, P_LILAC, 0.1)
+    m.group("hole")
+    m.bx("hole", (-7, 0.05, -7), (7, 0.4, 7), P_VOID_DARK, faces=FLAT)
+    m.bx("hole", (-7, 0.06, -7), (7, 0.42, 7), P_VOID_DARK, faces=FLAT, rotation=("y", 45, (8, 8, 8)))
+    m.bx("lip", (-4, 0.1, -4), (4, 0.5, 4), P_VIOLET_HOT, faces=FLAT, rotation=("y", 22.5, (8, 8, 8)))
+    m.bx("core", (-3.2, 0.2, -3.2), (3.2, 0.6, 3.2), P_VOID, faces=FLAT, rotation=("y", 22.5, (8, 8, 8)))
+    return _fx(m, 0.3)
+
+
+def ability_fx_ward():
+    import math
+    m = FxModel("ability_fx_ward", 0.5)
+    m.group("ring")
+    _octagon(m, "ring", 12.0, 1.8, 0.6, P_BLUE_GLOW)
+    m.group("cross")
+    m.bx("cross", (-1, 0.1, -9), (1, 0.7, 9), P_WHITE_GLOW, faces=FLAT)
+    m.bx("cross", (-9, 0.15, -1), (9, 0.65, 1), P_WHITE_GLOW, faces=FLAT)
+    m.bx("inner", (-5, 0.05, -5), (5, 0.45, 5), P_BLUE, faces=FLAT, rotation=("y", 45, (8, 8, 8)))
+    m.bx("heart", (-2.2, 0.2, -2.2), (2.2, 1.0, 2.2), P_BLUE_GLOW, faces=FLAT, rotation=("y", 45, (8, 8, 8)))
+    m.group("studs")
+    for angle in (45, 135, -45, -135):
+        th = math.radians(angle)
+        x, z = 8.5 * math.cos(th), 8.5 * math.sin(th)
+        m.bx("stud", (x - 0.9, 0.1, z - 0.9), (x + 0.9, 1.0, z + 0.9), P_STEEL, faces=FLAT)
+    return _fx(m, 0.3)
+
+
+def ability_fx_rubble():
+    m = FxModel("ability_fx_rubble", 0.5)
+    m.group("stones")
+    stones = ((-6, 0, -3, 6, 5, 5, P_STONE, 0), (1, 0, -6, 5, 4, 5, P_KHAKI, 22.5), (2, 0, 1, 6, 6, 6, P_STONE, -22.5),
+              (-4, 0, 3, 4, 3, 4, P_KHAKI, 45), (-1, 4, -2, 4, 4, 4, P_STONE, 22.5), (6, 0, -1, 3, 2, 3, P_KHAKI, 0),
+              (-8, 0, 1, 3, 2, 3, P_STONE, 45))
+    for (x, y, z, w, h, d, mat, rot) in stones:
+        r = ("y", rot, (8 + x + w / 2, 8 + y, 8 + z + d / 2)) if rot else None
+        m.bx("stone", (x, y, z), (x + w, y + h, z + d), mat, faces=FLAT, rotation=r)
+    m.group("ore")
+    m.bx("ore", (-3, 2.5, -2.6), (-1.6, 3.9, -1.9), P_LAMP)
+    m.bx("ore", (4.2, 3.5, 2.5), (5.4, 4.7, 3.2), P_LAMP)
+    return _fx(m, 0.45)
+
+
+def ability_fx_clock_hand():
+    m = FxModel("ability_fx_clock_hand", 0.5)
+    m.group("hand")
+    m.bx("hub", (-2, 0, -2), (2, 1.2, 2), P_GOLD_HOT, faces=FLAT, rotation=("y", 45, (8, 8, 8)))
+    m.bx("shaft", (-0.9, 0.2, -22), (0.9, 0.9, 0), P_GOLD_GLOW, faces=FLAT)
+    m.bx("tail", (-1.3, 0.2, 0), (1.3, 0.9, 6), P_GOLD_GLOW, faces=FLAT)
+    m.bx("weight", (-2.4, 0.15, 5), (2.4, 0.95, 8), P_GOLD_HOT, faces=FLAT)
+    m.bx("tip", (-2.6, 0.25, -26.6), (2.6, 0.85, -21.4), P_GOLD_HOT, faces=FLAT, rotation=("y", 45, (8, 8, -16)))
+    m.bx("tip_point", (-0.6, 0.3, -31), (0.6, 0.8, -26), P_GOLD_HOT, faces=FLAT)
+    return _fx(m, 0.3)
+
+
+EFFECTS = (ability_fx_reap, ability_fx_sprout, ability_fx_crack, ability_fx_well, ability_fx_ward, ability_fx_rubble, ability_fx_clock_hand)
+
+ALL = {f.__name__: f for f in (ability_weapon_farmer, ability_weapon_earth, ability_weapon_gravity, ability_weapon_guardian, ability_weapon_miner)
+       + EFFECTS}
 
 ROWS = [("ability_weapon_farmer", "큰 낫 (무거움: 키보다 긴 낫)"), ("ability_weapon_earth", "바위 주먹 장갑 (무거움: 주먹을 감싼 바위)"),
         ("ability_weapon_gravity", "중력 구체 지팡이 (무거움: 키만 한 지팡이)"), ("ability_weapon_guardian", "수호자의 철퇴 (무거움: 몸통만 한 머리)"),

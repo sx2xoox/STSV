@@ -52,6 +52,7 @@ public final class Farmer extends Ability {
     private record Trap(Location at, List<Display> parts, long armed, long until) {}
 
     private final List<Trap> traps = new ArrayList<>();
+    private final FxLayersC.Sky sky = new FxLayersC.Sky();
 
     // ------------------------------------------------------------------------------------------
     // passive 풀밭
@@ -60,12 +61,20 @@ public final class Farmer extends Ability {
     @Override
     public void tick(long now) {
         Player me = ctx.player();
-        if (now % 10 == 0 && onGrass(me)) {
+        boolean grass = now % 2 == 0 && onGrass(me);
+        if (grass) {
+            // 풀밭 shown: on grass two leaf motes drift round the knees (the field is with them)
+            double a = now * 0.16;
+            for (int k = 0; k < 2; k++) FxLayersC.fade(FxLayersC.around(me.getLocation(), 0.6, a + k * Math.PI, 0.45 + 0.2 * Math.sin(a * 2 + k)), LEAF, WHEAT, 0.55f, 1, 0);
+        }
+        if (now % 10 == 0 && grass) {
             if (me.getHealth() < maxHealth(me)) {
                 ctx.heal(p.num("grass_heal") / 2);
                 if (now % 20 == 0) {
                     Fx.ring(me.getLocation().add(0, 0.15, 0), 0.7, 10, LEAF, 0.9f);
                     Fx.particle(me.getLocation().add(0, 0.3, 0), Particle.HAPPY_VILLAGER, 2, 0.3, 0);
+                    // mending: a green helix winding up out of the grass
+                    FxLayersC.helix(me.getLocation(), 0.5, 1.6, 1, 8, 2, LEAF, WHEAT, 0.6f, now * 0.2);
                 }
             }
         }
@@ -94,17 +103,38 @@ public final class Farmer extends Ability {
         Fx.soundVaried(me.getLocation(), Sound.BLOCK_GRASS_BREAK, 0.5f, 0.8f);
         Location front = me.getEyeLocation().add(me.getEyeLocation().getDirection().multiply(1.8)).add(0, -0.4, 0);
         Fx.particle(front, Particle.TINTED_LEAVES, 3, 0.5, 0, LEAF);
+        Fx.sound(me.getLocation(), "farmer.reap", 0.8f, 1f);
+        // the reaping sweep: a green crescent swept from the right to the left in front of them, chaff left in the air
+        Location at = me.getLocation().add(0, 1.05, 0);
+        at.setYaw(0);
+        at.setPitch(0);
+        float yaw = me.getLocation().getYaw();
+        org.bukkit.entity.ItemDisplay sweep = ctx.track(dev.stsv.core.minigame.ability.kit.Models.show(ctx, at, "ability_fx_reap", Material.WHEAT, 0.01f), 8);
+        FxLayersC.turn(sweep, yaw + 55, 0.01f, 0);
+        ctx.later(1, () -> FxLayersC.turn(sweep, yaw - 5, 2.6f, 2));
+        ctx.later(3, () -> FxLayersC.turn(sweep, yaw - 60, 2.2f, 3));
+        ctx.later(6, () -> FxLayersC.turn(sweep, yaw - 75, 0.01f, 2));
+        ctx.later(3, () -> FxLayersC.fade(front, WHEAT, DEEP, 0.7f, 4, 0.6));
     }
 
     @Override
     public void dealt(Hit hit) {
         if (!hit.basic()) return;
-        Location at = Ctx.middle(hit.victim());
+        LivingEntity v = hit.victim();
+        Location at = Ctx.middle(v);
         Fx.sound(at, Sound.ENTITY_SHEEP_SHEAR, 0.8f, 0.7f);
         Fx.sound(at, Sound.BLOCK_GRASS_BREAK, 0.8f, 0.6f);
+        Fx.sound(at, "farmer.snap", 0.55f, 1.35f);
+        // flash, the cut (leaves and chaff thrown the way the blade went), a ring at the feet, the turf kicked up,
+        // seeds drifting down after
+        Fx.particle(at, Particle.FLASH, 1, 0, 0, LEAF);
         Fx.particle(at, Particle.TINTED_LEAVES, 10, 0.35, 0, LEAF);
         Fx.dust(at, WHEAT, 1.0f, 4, 0.3);
         Fx.particle(at, Particle.SWEEP_ATTACK, 1, 0, 0);
+        Location feet = v.getLocation().add(0, 0.1, 0);
+        FxLayersC.wave(ctx, feet, 0.3, 1.3, 3, LEAF, DEEP, 0.9f);
+        FxLayersC.crumble(feet, FxLayersC.floor(feet, Material.GRASS_BLOCK), 6, 0.35);
+        ctx.later(4, () -> FxLayersC.fade(at.clone().add(0, 0.4, 0), WHEAT, DEEP, 0.6f, 5, 0.45));
     }
 
     // ------------------------------------------------------------------------------------------
@@ -122,12 +152,16 @@ public final class Farmer extends Ability {
         int n = (int) Math.clamp(Math.round(dist / 1.3), 4, 14);
         Fx.sound(from, Sound.ENTITY_SNOWBALL_THROW, 0.8f, 0.6f);
         Fx.sound(from, Sound.ITEM_BUNDLE_DROP_CONTENTS, 0.6f, 1.3f);
+        // a handful of seeds flung: a puff of chaff at the hand, a thread of green light ahead to where they land
+        FxLayersC.fade(from, WHEAT, LEAF, 0.6f, 5, 0.15);
+        FxLayersC.trail(from, ground.clone().add(0, 0.3, 0), LEAF, 6, n + 2);
         Vector span = ground.toVector().subtract(from.toVector());
         ctx.repeat(n, 1, (task, i) -> {
             double t = (i + 1) / (double) n;
             Location at = from.clone().add(span.clone().multiply(t)).add(0, Math.sin(t * Math.PI) * Math.min(3, dist * 0.25), 0);
             if (seed.isValid()) seed.teleport(at);
             Fx.dust(at, i % 2 == 0 ? LEAF : WHEAT, 0.8f, 1, 0.05);
+            FxLayersC.fade(at, WHEAT, DEEP, 0.5f, 1, 0.08);
         }).then(() -> {
             if (seed.isValid()) seed.remove();
             plant(ground);
@@ -161,9 +195,29 @@ public final class Farmer extends Ability {
             bush.setTransformation(new Transformation(new Vector3f(-0.3f, 0, -0.3f), new Quaternionf().rotateY((float) a), new Vector3f(0.6f), new Quaternionf()));
             parts.add(bush);
         }
+        // the sprout: a thorny shoot pushing up out of the patch (it wilts with the trap)
+        Location shoot = base.clone().add(0, 0.02, 0);
+        org.bukkit.entity.ItemDisplay sprout = dev.stsv.core.minigame.ability.kit.Models.show(ctx, shoot, "ability_fx_sprout", Material.SWEET_BERRIES, 0.01f);
+        sprout.setViewRange(1.5f);
+        float turn = r.nextFloat() * 360f;
+        FxLayersC.turn(sprout, turn, 0.01f, 0);
+        ctx.later(1, () -> FxLayersC.turn(sprout, turn + 40, 1.25f, 5));
+        parts.add(sprout);
         long now = ctx.now();
         traps.add(new Trap(at.clone(), parts, now + p.ticks("trap_arm"), now + p.ticks("trap_seconds")));
         Fx.sound(at, Sound.ITEM_CROP_PLANT, 1f, 0.8f);
+        Fx.sound(at, "farmer.sprout", 1f, 1f);
+        FxLayersC.wave(ctx, at.clone().add(0, 0.1, 0), 0.2, p.num("trap_radius"), 4, LEAF, DEEP, 0.9f);
+        FxLayersC.crumble(at.clone().add(0, 0.15, 0), FxLayersC.floor(at, Material.DIRT), 6, 0.35);
+        // armed: a wheat-gold pulse round it, the sprout shivering
+        Location armAt = at.clone();
+        ctx.later(p.ticks("trap_arm"), () -> {
+            if (!sprout.isValid()) return;
+            FxLayersC.fadeRing(armAt.clone().add(0, 0.12, 0), p.num("trap_radius"), 14, WHEAT, LEAF, 0.8f, 0);
+            FxLayersC.turn(sprout, turn + 70, 1.35f, 2);
+            ctx.later(3, () -> FxLayersC.turn(sprout, turn + 40, 1.25f, 3));
+            Fx.sound(armAt, Sound.BLOCK_SWEET_BERRY_BUSH_PLACE, 0.6f, 1.4f);
+        });
         Fx.sound(at, Sound.BLOCK_ROOTED_DIRT_BREAK, 0.8f, 1.2f);
         clods(at.clone().add(0, 0.2, 0), Material.MOSS_BLOCK, 8, 0.3);
         Fx.particle(at.clone().add(0, 0.3, 0), Particle.TINTED_LEAVES, 6, 0.4, 0, LEAF);
@@ -216,8 +270,17 @@ public final class Farmer extends Ability {
         Fx.particle(at.clone().add(0, 0.6, 0), Particle.TINTED_LEAVES, 16, 0.4, 0, LEAF);
         Fx.particle(at.clone().add(0, 0.5, 0), Particle.FLASH, 1, 0, 0, LEAF);
         Fx.dust(at.clone().add(0, 0.4, 0), WHEAT, 1.1f, 6, 0.4);
+        Fx.sound(at, "farmer.snap", 1.2f, 1f);
         if (e instanceof Player tp) Fx.shake(tp);
+        Fx.hitStop(ctx, e, 2, null);
         vines(e, 5, root);
+        // the snare: a ring snapping shut, tendrils of green winding up the legs, torn leaves drifting off after
+        FxLayersC.wave(ctx, at.clone().add(0, 0.1, 0), 1.4, 0.3, 3, LEAF, DEEP, 1f);
+        FxLayersC.helix(at, 0.45, 1.3, 2, 14, 3, LEAF, DEEP, 0.7f, 0);
+        FxLayersC.crumble(at.clone().add(0, 0.1, 0), FxLayersC.floor(at, Material.DIRT), 8, 0.4);
+        ctx.repeat(6, 5, (task, i) -> {
+            if (e.isValid()) FxLayersC.fade(e.getLocation().add(0, 0.6, 0), LEAF, DEEP, 0.6f, 2, 0.4);
+        });
     }
 
     /** Tendrils whipping up round a body's legs, held for ticks, then let go. */
@@ -271,7 +334,17 @@ public final class Farmer extends Ability {
         int warn = p.ticks("vine_warning");
         Fx.sound(me.getLocation(), Sound.BLOCK_ROOTS_BREAK, 1.2f, 0.5f);
         Fx.sound(c, Sound.BLOCK_CHORUS_FLOWER_GROW, 1.5f, 0.6f);
+        Fx.sound(c, "farmer.sprout", 1.6f, 0.6f);
         Fx.particle(me.getLocation().add(0, 1.2, 0), Particle.TINTED_LEAVES, 14, 0.5, 0, LEAF);
+        // the call: a green helix up the farmer, a great sprout pushing up in the middle of the circle while it warns,
+        // roots crawling in from the edge toward it
+        FxLayersC.helix(me.getLocation(), 0.7, 2.2, 1.5, 16, 3, LEAF, WHEAT, 0.8f, 0);
+        org.bukkit.entity.ItemDisplay heart = FxLayersC.decal(ctx, c, "ability_fx_sprout", Material.SWEET_BERRIES, 3.2f, 0, warn, p.ticks("vine_root") + 4, 8);
+        ctx.repeat(warn / 3, 3, (task, i) -> {
+            double a = i * 2.4;
+            Location edge = FxLayersC.around(c, r, a, 0.12);
+            FxLayersC.trail(edge, c.clone().add(0, 0.12, 0), DEEP, 3, 14);
+        });
         ctx.repeat(warn, 2, (task, i) -> {
             // the ground stirs: leaves boil up along the edge, a low rumble of roots
             for (int k = 0; k < 6; k++) {
@@ -286,12 +359,19 @@ public final class Farmer extends Ability {
 
     private void burst(Location c, double r) {
         int root = p.ticks("vine_root");
+        Fx.sound(c, "farmer.ult", 2f, 1f);
         Fx.sound(c, Sound.ENTITY_EVOKER_FANGS_ATTACK, 1.6f, 0.6f);
         Fx.sound(c, Sound.BLOCK_ROOTS_BREAK, 1.6f, 0.5f);
         Fx.sound(c, Sound.BLOCK_BIG_DRIPLEAF_TILT_DOWN, 1.4f, 0.5f);
         Fx.sound(c, Sound.BLOCK_AZALEA_LEAVES_BREAK, 1.4f, 0.7f);
         Fx.shakeAround(c, r + 4, ctx.audience());
         Fx.shockwave(c.clone().add(0, 0.05, 0), r, LEAF);
+        // the signature: a sudden shower over the field for those near (the field drinks), a flash, a green wave
+        // rolling out, a dome of leaves closing like a hand
+        sky.tint(ctx, c, r + 8, -1, org.bukkit.WeatherType.DOWNFALL, root + 20);
+        Fx.particle(c.clone().add(0, 1, 0), Particle.FLASH, 1, 0, 0, LEAF);
+        FxLayersC.wave(ctx, c.clone().add(0, 0.15, 0), 0.5, r, 5, LEAF, WHEAT, 1.3f);
+        FxLayersC.dome(ctx, c, r, 8, LEAF, DEEP, 1.1f);
         // the giant vines: out of the edge, arching over the middle like a closing hand
         int n = 10;
         List<BlockDisplay> arms = new ArrayList<>();
@@ -310,13 +390,23 @@ public final class Farmer extends Ability {
         BlockDisplay bloom = ctx.track(ctx.block(base.clone().add(0, 0.2, 0), Material.FLOWERING_AZALEA.createBlockData(), 0.01f, false), root + 14);
         ctx.later(2, () -> Fx.grow(bloom, new Vector3f(-1.1f, 0, -1.1f), 2.2f, 6));
         List<LivingEntity> caught = ctx.enemiesIn(Shape.circle(r), c);
+        FxLayersC.cue(ctx, caught);
         int shown = 0;
         for (LivingEntity t : caught) {
             Vector to = c.toVector().subtract(t.getLocation().toVector()).setY(0);
             double d = to.length();
             ctx.damage(t, p.num("vine_damage"), Hit.Kind.ULTIMATE);
             ctx.root(t, root);
-            if (d > 0.4) t.setVelocity(to.normalize().multiply(Math.min(1.15, d * 0.3)).setY(0.42));
+            // a beat of stillness as the vines take hold, then the drag to the middle
+            if (d > 0.4) {
+                Vector pull = to.normalize().multiply(Math.min(1.15, d * 0.3)).setY(0.42);
+                t.setVelocity(new Vector());
+                ctx.later(3, () -> {
+                    if (t.isValid()) t.setVelocity(pull);
+                });
+            }
+            Fx.particle(Ctx.middle(t), Particle.FLASH, 1, 0, 0, LEAF);
+            FxLayersC.trail(Ctx.middle(t), c.clone().add(0, 0.8, 0), LEAF, 4, 8);
             if (shown++ < 4) ctx.later(6, () -> {
                 if (t.isValid()) vines(t, 3, root - 6);
             });
@@ -324,6 +414,14 @@ public final class Farmer extends Ability {
             if (t instanceof Player tp) tp.playSound(tp, Sound.BLOCK_ROOTS_BREAK, 1f, 0.5f);
         }
         meadow(c, r);
+        // after: fireflies over the new meadow while it lasts, a fading green aura on the farmer
+        int meadowTicks = p.ticks("meadow_seconds");
+        ctx.repeat(meadowTicks / 10, 10, (task, i) -> {
+            double a = ThreadLocalRandom.current().nextDouble(Math.PI * 2), d = Math.sqrt(ThreadLocalRandom.current().nextDouble()) * r;
+            Fx.particle(FxLayersC.around(c, d, a, 0.6), Particle.FIREFLY, 2, 0.4, 0);
+            FxLayersC.fade(FxLayersC.around(c, d * 0.7, a + 2, 0.4), WHEAT, LEAF, 0.6f, 2, 0.4);
+        });
+        FxLayersC.aura(ctx, ctx.player(), LEAF, WHEAT, 40);
         ctx.later(root, () -> {
             for (BlockDisplay v : arms) if (v.isValid()) Fx.grow(v, v.getTransformation().getTranslation(), 0.01f, 8);
             Fx.grow(bloom, new Vector3f(), 0.01f, 8);
@@ -349,5 +447,6 @@ public final class Farmer extends Ability {
     public void end() {
         for (Trap t : traps) for (Display d : t.parts) if (d.isValid()) d.remove();
         traps.clear();
+        sky.clear();
     }
 }

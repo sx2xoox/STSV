@@ -34,19 +34,50 @@ import java.util.concurrent.ThreadLocalRandom;
  *   <li>ultimate 낙뢰: a storm gathers over where you look; three bolts fall one after another, each a step nearer
  *       you, each throwing whoever is under it into the air (no real lightning: drawn bolts, flashes, thunder)</li>
  * </ul>
- * Colour language: electric yellow, white-hot cores, a storm-cloud grey.
+ * Colour language: electric yellow, white-hot cores, a storm-cloud grey. The layers: the spear always crackling; the
+ * charge counted in sparks round a marked head; every bolt struck twice (the flicker of real lightning) with a white
+ * flash and a ring of light racing over the floor where it lands; scorches and sparks crawling after; the storm's
+ * moment a shell of light over the first strike, the card on the screens under it.
  */
 public final class Thunder extends Ability {
 
     private static final int VOLT = 0xF4F06B, CORE = 0xFFFFFF, CLOUD = 0x4A4E5C;
+    private static final BlockData WHITE = Material.WHITE_STAINED_GLASS.createBlockData(), SCORCH = Material.BLACK_CONCRETE_POWDER.createBlockData();
 
     private final Map<UUID, Integer> charge = new HashMap<>();
+    /** Who carries a charge (to draw it on them between stabs). */
+    private final Map<UUID, LivingEntity> charged = new HashMap<>();
     private boolean gone;
 
     @Override
     public void end() {
         gone = true;
         charge.clear();
+        charged.clear();
+    }
+
+    /** The passive, readable: sparks always jumping on the spear's head, a short arc now and then; the charge on whoever carries it. */
+    @Override
+    public void tick(long now) {
+        Player me = ctx.player();
+        if (now % 6 == 0) {
+            Location head = ToolsA.held(me, 2.35, 0.45, 0.45);
+            Fx.particle(head, Particle.ELECTRIC_SPARK, 1, 0.08, 0.05);
+            if (now % 36 == 0) {
+                ThreadLocalRandom rnd = ThreadLocalRandom.current();
+                Fx.line(head, head.clone().add(rnd.nextDouble(-0.4, 0.4), rnd.nextDouble(-0.6, 0.1), rnd.nextDouble(-0.4, 0.4)), 0.12, VOLT, 0.5f);
+            }
+        }
+        if (now % 3 != 0 || charged.isEmpty()) return;
+        charged.entrySet().removeIf(e -> !e.getValue().isValid() || !charge.containsKey(e.getKey()));
+        for (Map.Entry<UUID, LivingEntity> e : charged.entrySet()) {
+            LivingEntity t = e.getValue();
+            int n = charge.getOrDefault(e.getKey(), 0);
+            for (int k = 0; k < n; k++) {
+                double a = now * 0.4 + k * Math.PI;
+                Fx.dust(t.getLocation().add(Math.cos(a) * 0.5, t.getHeight() + 0.3, Math.sin(a) * 0.5), n + 1 >= p.integer("charge_hits") ? CORE : VOLT, 1.1f, 1, 0.02);
+            }
+        }
     }
 
     // ------------------------------------------------------------------------------------------
@@ -61,6 +92,7 @@ public final class Thunder extends Ability {
         // a thrust, not an arc: a straight streak out to the spear's reach, sparks at its point
         Fx.line(eye.clone().add(f.clone().multiply(0.8)), eye.clone().add(f.clone().multiply(3.4)), 0.3, VOLT, 0.8f);
         Fx.particle(eye.clone().add(f.clone().multiply(3.4)), Particle.ELECTRIC_SPARK, 4, 0.08, 0.15);
+        ToolsA.fade(eye.clone().add(f.clone().multiply(2.2)), CORE, VOLT, 0.7f, 3, 0.25);
         Fx.soundVaried(me.getLocation(), Sound.ITEM_TRIDENT_THROW, 0.35f, 1.5f);
         Fx.soundVaried(me.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 0.25f, 1.6f);
     }
@@ -73,7 +105,9 @@ public final class Thunder extends Ability {
         Fx.particle(at, Particle.ELECTRIC_SPARK, 10, 0.25, 0.3);
         Fx.sound(at, Sound.BLOCK_COPPER_BULB_TURN_ON, 0.5f, 1.8f);
         Fx.soundVaried(at, Sound.ENTITY_BEE_STING, 0.3f, 1.6f);
+        Fx.sound(at, "thunder.zap", 0.35f, 1.3f);
         int n = charge.merge(t.getUniqueId(), 1, Integer::sum);
+        charged.put(t.getUniqueId(), t);
         int need = p.integer("charge_hits");
         // the charge, readable on them: one, two sparks circling the head, then the bolt
         for (int k = 0; k < n; k++) {
@@ -82,8 +116,14 @@ public final class Thunder extends Ability {
         }
         if (n < need) return;
         charge.remove(t.getUniqueId());
+        charged.remove(t.getUniqueId());
         Location top = t.getLocation().add(ThreadLocalRandom.current().nextDouble(-0.6, 0.6), 6, ThreadLocalRandom.current().nextDouble(-0.6, 0.6));
         bolt(top, t.getLocation(), 0.12f, 5);
+        ctx.later(2, () -> bolt(top, t.getLocation(), 0.07f, 2));
+        ToolsA.flash(ctx, at, WHITE, 1f, 3);
+        ToolsA.wave(ctx, t.getLocation(), "ability_fx_ring_volt", Material.YELLOW_CARPET, 1.3, 3);
+        ToolsA.decal(ctx, t.getLocation(), SCORCH, 0.9f, 40, false);
+        Fx.sound(at, "thunder.strike", 0.6f, 1.5f);
         ctx.damage(t, p.num("charge_damage"), Hit.Kind.PASSIVE);
         Fx.particle(at, Particle.FLASH, 1, 0, 0, VOLT);
         Fx.sound(at, Sound.ENTITY_LIGHTNING_BOLT_IMPACT, 0.7f, 1.7f);
@@ -146,6 +186,9 @@ public final class Thunder extends Ability {
         Fx.sound(tip, Sound.ENTITY_LIGHTNING_BOLT_IMPACT, 1f, 1.4f);
         Fx.sound(tip, Sound.BLOCK_BEACON_POWER_SELECT, 0.8f, 2f);
         Fx.particle(tip, Particle.ELECTRIC_SPARK, 20, 0.2, 0.3);
+        Fx.sound(tip, "thunder.chain", 1.2f, 1f);
+        ToolsA.flash(ctx, tip, WHITE, 0.5f, 2);
+        Fx.ring(tip, 0.5, 10, VOLT, 0.8f);
         double[] dmg = {p.num("chain_damage_1"), p.num("chain_damage_2"), p.num("chain_damage_3")};
         int gap = 3;
         for (int i = 0; i < chain.size(); i++) {
@@ -157,7 +200,16 @@ public final class Thunder extends Ability {
                         : Ctx.middle(chain.get(k - 1));
                 Location to = Ctx.middle(t);
                 bolt(from, to, 0.1f, 6);
+                // the flicker: struck again a tick later along another path
+                ctx.later(2, () -> {
+                    if (t.isValid()) bolt(from, Ctx.middle(t), 0.06f, 2);
+                });
                 ctx.damage(t, dmg[Math.min(k, dmg.length - 1)], Hit.Kind.ACTIVE);
+                ToolsA.flash(ctx, to, WHITE, 0.9f, 3);
+                ToolsA.wave(ctx, t.getLocation(), "ability_fx_ring_volt", Material.YELLOW_CARPET, 1.4, 3);
+                Fx.sound(to, "thunder.zap", 1f, 0.9f + k * 0.15f);
+                ToolsA.linger(ctx, to.clone().add(0, -0.6, 0), 0.4, 1.4, k == 0 ? p.ticks("chain_stun") + 6 : 8, 2, 1,
+                        m -> Fx.particle(m, Particle.ELECTRIC_SPARK, 1, 0.02, 0.05));
                 if (k == 0) ctx.stun(t, p.ticks("chain_stun"));
                 Fx.particle(to, Particle.FLASH, 1, 0, 0, VOLT);
                 Fx.particle(to, Particle.ELECTRIC_SPARK, 24, 0.3, 0.4);
@@ -186,29 +238,51 @@ public final class Thunder extends Ability {
         Fx.sound(me.getLocation(), Sound.ITEM_TRIDENT_THUNDER, 1.2f, 1.2f);
         Fx.sound(c, Sound.ENTITY_LIGHTNING_BOLT_THUNDER, 0.6f, 1.6f);
         Fx.particle(me.getEyeLocation(), Particle.ELECTRIC_SPARK, 30, 0.4, 0.4);
+        Fx.sound(me.getLocation(), "thunder.charge", 1f, 1.2f);
+        // the caster raises the spear to the sky: a bolt of light up from its head
+        Location head = ToolsA.held(me, 2.35, 0.45, 0.45);
+        bolt(head, head.clone().add(0, 7, 0), 0.06f, 4);
+        ToolsA.aura(ctx, VOLT, 40);
         Set<UUID> struck = new HashSet<>();
         for (int i = 0; i < strikes; i++) {
+            final int i0 = i;
             Location at = ToolsA.floor(ctx, c.clone().add(back.clone().multiply(step * i)).add(0, 1.5, 0));
             ctx.later(i * gap, () -> {
                 if (gone) return;
                 // the storm cloud gathers over the circle while it warns
+                Fx.sound(at, "thunder.charge", 1.3f, 1f);
                 ctx.repeat(warn / 2, 2, (task, k) -> {
                     Location sky = at.clone().add(0, 9, 0);
                     Fx.dust(sky, CLOUD, 3f, 6, r * 0.6);
                     Fx.particle(sky, Particle.LARGE_SMOKE, 3, r * 0.4, 0.01);
                     if (k % 3 == 0) Fx.particle(sky, Particle.ELECTRIC_SPARK, 6, r * 0.5, 0.2);
+                    // static climbing out of the ground under it, thicker as the strike nears
+                    for (int j = 0; j < 1 + k / 2; j++) {
+                        double a = ThreadLocalRandom.current().nextDouble(Math.PI * 2), d = r * Math.sqrt(ThreadLocalRandom.current().nextDouble());
+                        Fx.particle(at.clone().add(Math.cos(a) * d, 0.1, Math.sin(a) * d), Particle.ELECTRIC_SPARK, 1, 0.02, 0.15);
+                    }
                 });
+                final boolean first = i0 == 0;
                 ctx.telegraph(Shape.circle(r), at, warn).color(VOLT).then(() -> {
-                    if (!gone) strike(at, r, struck);
+                    if (!gone) strike(at, r, struck, first);
                 });
             });
         }
         return Result.ok();
     }
 
-    private void strike(Location at, double r, Set<UUID> struck) {
+    private void strike(Location at, double r, Set<UUID> struck, boolean first) {
         Location sky = at.clone().add(ThreadLocalRandom.current().nextDouble(-1, 1), 16, ThreadLocalRandom.current().nextDouble(-1, 1));
         bolt(sky, at.clone().add(0, 0.1, 0), 0.32f, 6);
+        // the return stroke: the same channel lit again, thinner, two ticks later
+        ctx.later(2, () -> bolt(sky, at.clone().add(0, 0.1, 0), 0.12f, 2));
+        Fx.sound(at, "thunder.strike", 2f, 1f);
+        ToolsA.flash(ctx, at.clone().add(0, 1, 0), WHITE, 2.4f, 4);
+        ToolsA.wave(ctx, at, "ability_fx_ring_volt", Material.YELLOW_CARPET, r + 0.8, 4);
+        if (first) {
+            ToolsA.dome(ctx, at, r + 1.5, VOLT, CORE, 10);
+            ToolsA.cue(ctx, at, r + 4);
+        }
         // a forked twig off the main bolt
         bolt(sky.clone().add(0, -6, 0), at.clone().add(ThreadLocalRandom.current().nextDouble(-2.5, 2.5), 0.2, ThreadLocalRandom.current().nextDouble(-2.5, 2.5)),
                 0.1f, 4);
@@ -220,7 +294,9 @@ public final class Thunder extends Ability {
         Fx.particle(at.clone().add(0, 0.3, 0), Particle.ELECTRIC_SPARK, 60, r * 0.4, 0.5);
         Fx.shockwave(at.clone().add(0, 0.05, 0), r, VOLT);
         at.getWorld().spawnParticle(Particle.BLOCK, at.clone().add(0, 0.2, 0), 40, r * 0.3, 0.1, r * 0.3, 0, ToolsA.floorData(at));
-        ToolsA.debris(ctx, at, ToolsA.floorData(at), 4, 1.2);
+        ToolsA.debris(ctx, at, ToolsA.floorData(at), 3, 1.2);
+        ToolsA.kick(at, ToolsA.floorData(at), r * 0.8, 10);
+        ToolsA.blot(ctx, at, SCORCH, r * 0.55, 2, 60, false);
         Fx.shakeAround(at, r + 6, ctx.audience());
         for (LivingEntity t : ctx.enemiesIn(Shape.circle(r), at)) {
             if (!struck.add(t.getUniqueId())) {
@@ -232,7 +308,11 @@ public final class Thunder extends Ability {
             Fx.particle(Ctx.middle(t), Particle.ELECTRIC_SPARK, 30, 0.3, 0.6);
             Fx.dust(Ctx.middle(t), CORE, 1.6f, 10, 0.4);
         }
-        // sparks crawl over the scorched ground for a moment
+        // sparks crawl over the scorched ground for a while, smoke curling off it
         ctx.repeat(5, 3, (task, i) -> Fx.particle(at.clone().add(0, 0.15, 0), Particle.ELECTRIC_SPARK, 10, r * 0.45, 0.05));
+        ToolsA.linger(ctx, at, r * 0.6, 0.3, 50, 4, 2, m -> {
+            Fx.particle(m, Particle.ELECTRIC_SPARK, 1, 0.02, 0.08);
+            if (ThreadLocalRandom.current().nextInt(3) == 0) Fx.particle(m, Particle.SMOKE, 1, 0.02, 0.01);
+        });
     }
 }

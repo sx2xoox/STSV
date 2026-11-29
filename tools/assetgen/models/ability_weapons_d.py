@@ -11,6 +11,23 @@
     ability_weapon_mirror    거울 원반      medium: a round silver-rimmed mirror on a short handle (a shield you swing),
                                            a bright streak across the glass, filigree points round the rim
     ability_weapon_vampire   핏빛 세검      medium: a slender dark-crimson rapier, bat-wing guard, a glowing ruby pommel
+
+Effect models (ability_fx_*, item displays through stsv:model/<name>, kit/Models.java): the pivot, model point (8, 8, 8),
+is where the display stands; "fixed" is identity; the model's front is north (-z) and the renderer turns it 180 degrees
+about y. Drawn about the pivot at 1 / k (Big) for fine texels.
+
+    ability_fx_card          a glowing playing card standing in the x-y plane (rose suit), 0.31 x 0.44 blocks
+    ability_fx_card_gold     the same card with a gold suit and rim (the ace: 6, 대박)
+    ability_fx_die           a white die 0.375 blocks a side, glowing rose pips; model up = 1, down = 6, north = 2,
+                             south = 5, east = 3, west = 4 (opposite faces add to 7). After the renderer's half turn
+                             about y, in display space: +y 1, -y 6, +z 2, -z 5, -x 3, +x 4 (Gambler.java DIE_FACES)
+    ability_fx_coin          a gold chip standing up (faces north / south), a rose gem in its heart
+    ability_fx_mask          the grinning white mask, flat, the same face on both sides (the 변장술사's bolt and theft)
+    ability_fx_sigil         a curse circle lying flat (thin in y), 1.5 blocks across at scale 1: a glowing violet
+                             ring of 16 strokes, an inner ring of 8, an eye-diamond in the middle
+    ability_fx_shard         a long silver mirror shard standing in the x-y plane, point up, a bright edge line
+    ability_fx_clone_shard   the same shard in the 분신술사's cyan glass
+    ability_fx_moon          a blood moon: a crimson glowing disc facing north / south, darker craters
 """
 
 # ALL / ROWS exist before the shared module is imported: it imports this one back (to merge us), and this one may be
@@ -23,6 +40,7 @@ from models.ability_weapons import (BLACK, IRON, LEATHER, SILVER, P_BLACK, P_IRO
                                     _bevel, _clamp, _crystal, _glow, _hex, _sized, _wrap, paint)
 from models.skinset_frost import Shrunk
 from models.toys import C, round_y, round_z
+from models.ability_weapons import CYAN, P_CYAN  # noqa: E402
 
 ROSE = _hex("#6e1530", "#a8264a", "#e94e77", "#f78aa6", "#ffd0dc", "#ffffff")
 CREAM = _hex("#b9ac98", "#ddd2bf", "#f4ecdc", "#fffaf0", "#ffffff")
@@ -275,7 +293,181 @@ def ability_weapon_vampire():
     return _sized(m, 1.15, 1.0)
 
 
-ALL.update({f.__name__: f for f in (ability_weapon_gambler, ability_weapon_disguise, ability_weapon_curse, ability_weapon_mirror, ability_weapon_vampire)})
+# ================================================================================================
+# Effect models
+# ================================================================================================
+
+class Big(Shrunk):
+    """An effect model: every box placed k times as far from the pivot (8, 8, 8) as drawn (one texel a drawn unit)."""
+
+    def _p(self, p):
+        return tuple(8 + self.k * (p[i] - 8) for i in range(3))
+
+    def bx(self, name, a, b, mat, **kw):
+        """A box from a to b, both relative to the pivot (drawn units)."""
+        return self.box(name, tuple(8 + v for v in a), tuple(8 + v for v in b), mat, **kw)
+
+
+def _fx(m, gui=0.6):
+    """An effect model's views: "fixed" identity (the item display), a turned look for the inventory."""
+    m.display = {
+        "fixed": {"rotation": [0, 0, 0], "translation": [0, 0, 0], "scale": [1, 1, 1]},
+        "gui": {"rotation": [25, 145, 0], "translation": [0, 0, 0], "scale": [gui, gui, gui]},
+        "ground": {"rotation": [0, 0, 0], "translation": [0, 2, 0], "scale": [gui * 0.6] * 3},
+        "head": {"rotation": [0, 0, 0], "translation": [0, 0, 0], "scale": [gui] * 3},
+        "thirdperson_righthand": {"rotation": [0, 0, 0], "translation": [0, 2, 0], "scale": [gui * 0.6] * 3},
+        "firstperson_righthand": {"rotation": [0, 0, 0], "translation": [0, 2, 0], "scale": [gui * 0.6] * 3},
+    }
+    return m
+
+
+PIPS = _hex("#6e1530", "#c8335f", "#ff5a86", "#ffb3c8", "#ffffff")
+CRIMSON_MOON = _hex("#3a0508", "#6e0d12", "#a3161d", "#d42a2a", "#ff5a4a", "#ffb0a0")
+P_DIE = paint("awdfx_die", _bevel, CREAM, 2, noise=0.02)
+P_PIP = paint("awdfx_pip", _glow, PIPS, 2, glow=True)
+P_COIN = paint("awdfx_coin", _bevel, GOLDS, 3, noise=0.05)
+P_COIN_RIM = paint("awdfx_coin_rim", _bevel, GOLDS, 2, noise=0.05)
+P_SIGIL = paint("awdfx_sigil", _glow, VIOLET, 3, glow=True)
+P_SIGIL_HOT = paint("awdfx_sigil_hot", _glow, VIOLET, 4, glow=True)
+P_SHARD = paint("awdfx_shard", _mirror, MIRROR, 2)
+P_SHARD_EDGE = paint("awdfx_shard_edge", _glow, MIRROR, 3, glow=True)
+P_CSHARD = paint("awdfx_cshard", _mirror, CYAN, 1)
+P_MOON = paint("awdfx_moon", _glow, CRIMSON_MOON, 2, glow=True)
+P_MOON_DARK = paint("awdfx_moon_dark", _glow, CRIMSON_MOON, 1, glow=True)
+
+
+def _fx_card(name, face):
+    m = Big(name, 0.5)
+    m.group("card")
+    # one thin plate, the face on both sides, plain edges
+    m.bx("card", (-5, -7, -0.25), (5, 7, 0.25), face, faces={"east": P_CARD_EDGE, "west": P_CARD_EDGE, "up": P_CARD_EDGE, "down": P_CARD_EDGE})
+    return _fx(m, 1.2)
+
+
+def ability_fx_card():
+    return _fx_card("ability_fx_card", P_CARD)
+
+
+def ability_fx_card_gold():
+    return _fx_card("ability_fx_card_gold", P_CARD_ACE)
+
+
+# pip spots on a 12-unit face, in its own (u, v) frame: -1, 0, 1 thirds
+_PIP_LAYOUT = {1: [(0, 0)], 2: [(-1, -1), (1, 1)], 3: [(-1, -1), (0, 0), (1, 1)], 4: [(-1, -1), (1, -1), (-1, 1), (1, 1)],
+               5: [(-1, -1), (1, -1), (0, 0), (-1, 1), (1, 1)], 6: [(-1, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (1, 1)]}
+
+
+def ability_fx_die():
+    m = Big("ability_fx_die", 0.5)
+    m.group("die")
+    h = 6
+    m.bx("cube", (-h, -h, -h), (h, h, h), P_DIE)
+    m.group("pips")
+    g, r, d = 3.4, 1.1, 0.35          # spacing, half size, how proud
+    for n, (axis, sign) in {1: ("y", 1), 6: ("y", -1), 2: ("z", -1), 5: ("z", 1), 3: ("x", 1), 4: ("x", -1)}.items():
+        rr = r * 1.4 if n == 1 else r
+        for (u, v) in _PIP_LAYOUT[n]:
+            a, b = u * g, v * g
+            if axis == "y":
+                lo, hi = (a - rr, sign * h - d, b - rr), (a + rr, sign * h + d, b + rr)
+            elif axis == "z":
+                lo, hi = (a - rr, b - rr, sign * h - d), (a + rr, b + rr, sign * h + d)
+            else:
+                lo, hi = (sign * h - d, a - rr, b - rr), (sign * h + d, a + rr, b + rr)
+            m.bx("pip", lo, hi, P_PIP)
+    return _fx(m, 1.4)
+
+
+def ability_fx_coin():
+    m = Big("ability_fx_coin", 0.5)
+    m.group("coin")
+    _disc(m, "rim", 8, 8, 6, 7.25, 8.75, P_COIN_RIM, bands=7)
+    _disc(m, "face", 8, 8, 4.75, 7, 9, P_COIN, bands=5)
+    m.bx("gem", (-1.25, -1.25, -1.25), (1.25, 1.25, 1.25), P_ROSE_GEM)
+    return _fx(m, 1.6)
+
+
+def ability_fx_mask():
+    m = Big("ability_fx_mask", 0.5)
+    m.group("mask")
+    # the weapon's mask face, centred on the pivot (drawn: x 1..15, y 21..40 there; here shifted down by 30.5)
+    dy = -22.5
+    round_z(m, "mask", 1, 15, 21 + dy, 39 + dy, 7, 9, P_MASK, 4)
+    for (x0, x1) in ((3.5, 7), (9, 12.5)):
+        m.box("eye", (x0 + 0.75, 32 + dy, 6.75), (x1 - 0.75, 33 + dy, 9.25), P_INK)
+        m.box("eye_end", (x0, 30.75 + dy, 6.75), (x0 + 0.75, 32 + dy, 9.25), P_INK)
+        m.box("eye_end", (x1 - 0.75, 30.75 + dy, 6.75), (x1, 32 + dy, 9.25), P_INK)
+    m.box("grin", (5.25, 24.5 + dy, 6.75), (10.75, 26 + dy, 9.25), P_INK)
+    m.box("grin_end", (3.5, 25.5 + dy, 6.75), (5, 28 + dy, 9.25), P_INK)
+    m.box("grin_end", (11, 25.5 + dy, 6.75), (12.5, 28 + dy, 9.25), P_INK)
+    m.box("tooth", (7.25, 26 + dy, 6.9), (8.75, 27 + dy, 9.1), P_MASK)
+    m.box("cheek", (2.25, 27.5 + dy, 6.85), (4.25, 29 + dy, 9.15), P_CHEEK)
+    m.box("cheek", (11.75, 27.5 + dy, 6.85), (13.75, 29 + dy, 9.15), P_CHEEK)
+    return _fx(m, 1.0)
+
+
+def ability_fx_sigil():
+    m = Big("ability_fx_sigil", 1.0)
+    m.group("ring")
+    # 16 strokes on a ring (radius 11), each turned to its tangent: angles in steps of 22.5 degrees, a stroke laid
+    # along x for tangents within 45 degrees of x and along z otherwise, so every turn stays within -45..45
+    for (radius, n, length, width, mat) in ((11, 16, 4.6, 0.9, P_SIGIL), (6.5, 8, 4.2, 0.7, P_SIGIL)):
+        for k in range(n):
+            phi = 360.0 * k / n
+            cx, cz = radius * math.cos(math.radians(phi)), radius * math.sin(math.radians(phi))
+            tangent = (phi + 90) % 180          # 0..180
+            if tangent <= 45 or tangent >= 135:
+                turn = tangent if tangent <= 45 else tangent - 180
+                lo, hi = (cx - length / 2, -0.25, cz - width / 2), (cx + length / 2, 0.25, cz + width / 2)
+            else:
+                turn = tangent - 90
+                lo, hi = (cx - width / 2, -0.25, cz - length / 2), (cx + width / 2, 0.25, cz + length / 2)
+            rot = ("y", -turn, (8 + cx, 8, 8 + cz)) if abs(turn) > 1e-6 else None
+            kw = {"rotation": rot} if rot else {}
+            m.bx("stroke", lo, hi, mat, **kw)
+    m.group("eye")
+    # four rune ticks pointing in, an eye-diamond in the middle
+    for (x, z) in ((0, 9), (0, -9), (9, 0), (-9, 0)):
+        m.bx("tick", (x - 0.6 if x == 0 else x - 1.5, -0.25, z - 1.5 if z else z - 0.6), (x + 0.6 if x == 0 else x + 1.5, 0.3, z + 1.5 if z else z + 0.6),
+             P_SIGIL_HOT)
+    m.bx("eye", (-2.5, -0.25, -2.5), (2.5, 0.35, 2.5), P_SIGIL_HOT, rotation=("y", 45, (8, 8, 8)))
+    m.bx("pupil", (-0.9, -0.25, -0.9), (0.9, 0.5, 0.9), P_INK)
+    return _fx(m, 0.6)
+
+
+def _fx_shard(name, glass, edge):
+    m = Big(name, 0.5)
+    m.group("shard")
+    # a long sliver narrowing to a point (+y), a little lean in its steps, a bright edge down one side
+    for (y0, y1, x0, x1) in ((-9, -4, -2.5, 2), (-4, 1, -2, 1.75), (1, 5, -1.5, 1.25), (5, 8, -1, 0.75), (8, 10, -0.5, 0.25)):
+        m.bx("glass", (x0, y0, -0.3), (x1, y1, 0.3), glass)
+    m.bx("edge", (-3, -8.5, -0.35), (-2.5, -3.5, 0.35), edge)
+    m.bx("edge", (-2.5, -3.5, -0.35), (-2, 1.5, 0.35), edge)
+    return _fx(m, 1.4)
+
+
+def ability_fx_shard():
+    return _fx_shard("ability_fx_shard", P_SHARD, P_SHARD_EDGE)
+
+
+def ability_fx_clone_shard():
+    return _fx_shard("ability_fx_clone_shard", P_CSHARD, P_CYAN)
+
+
+def ability_fx_moon():
+    m = Big("ability_fx_moon", 0.5)
+    m.group("moon")
+    _disc(m, "moon", 8, 8, 12, 7.5, 8.5, P_MOON, bands=11)
+    for (x, y, r) in ((-4, 3, 2.5), (3.5, -2.5, 3), (4, 5, 1.5), (-2.5, -6, 1.75)):
+        m.bx("crater", (x - r, y - r, -0.65), (x + r, y + r, 0.65), P_MOON_DARK)
+    return _fx(m, 0.8)
+
+
+WEAPONS = (ability_weapon_gambler, ability_weapon_disguise, ability_weapon_curse, ability_weapon_mirror, ability_weapon_vampire)
+EFFECTS = (ability_fx_card, ability_fx_card_gold, ability_fx_die, ability_fx_coin, ability_fx_mask, ability_fx_sigil, ability_fx_shard,
+           ability_fx_clone_shard, ability_fx_moon)
+
+ALL.update({f.__name__: f for f in WEAPONS + EFFECTS})
 
 ROWS += [("ability_weapon_gambler", "카드 부채 (가벼움: 카드 다섯 장)"), ("ability_weapon_disguise", "가면 지팡이 (가벼움: 완드)"),
         ("ability_weapon_curse", "저주 인형 바늘 (가벼움: 큰 바늘)"), ("ability_weapon_mirror", "거울 원반 (중간)"),

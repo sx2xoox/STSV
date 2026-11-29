@@ -4,6 +4,7 @@ import dev.stsv.core.minigame.ability.kit.Ability;
 import dev.stsv.core.minigame.ability.kit.Ctx;
 import dev.stsv.core.minigame.ability.kit.Fx;
 import dev.stsv.core.minigame.ability.kit.Hit;
+import dev.stsv.core.minigame.ability.kit.Models;
 import dev.stsv.core.minigame.ability.kit.Params;
 import dev.stsv.core.minigame.ability.kit.Result;
 import org.bukkit.Color;
@@ -18,6 +19,8 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.util.Vector;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 import java.util.HashMap;
 import java.util.List;
@@ -35,7 +38,8 @@ import java.util.concurrent.ThreadLocalRandom;
  *   <li>ultimate 금제: every foe near me gets one ban for a while (점프 · 달리기 · 스킬, by lot), written over their
  *       head for all to see; after a short grace (time to read it) every breach hurts</li>
  * </ul>
- * Colour language: violet thread, bone white, a sickly green whisper.
+ * Colour language: violet thread, bone white, a sickly green whisper. Pack: ability_fx_sigil (the curse circle under
+ * a cursed foe and under the 금제); sounds curse.hex / pierce / ban / breach.
  */
 public final class Curse extends Ability {
 
@@ -97,6 +101,10 @@ public final class Curse extends Ability {
     public void swing() {
         Player me = ctx.player();
         Fx.slash(me, VIOLET, 1.5, false);
+        // the thrust: a thin violet line straight out from the hand, fading to the whisper's green
+        Location eye = me.getEyeLocation().add(0, -0.35, 0);
+        Vector f = eye.getDirection();
+        MindCues.fadeLine(eye.clone().add(f.clone().multiply(0.6)), eye.clone().add(f.clone().multiply(2.6)), 0.22, VIOLET, WHISPER, 0.6f);
         Fx.soundVaried(me.getLocation(), Sound.ENTITY_PLAYER_ATTACK_WEAK, 0.5f, 1.6f);
     }
 
@@ -104,10 +112,13 @@ public final class Curse extends Ability {
     public void dealt(Hit hit) {
         if (!hit.basic()) return;
         Location at = Ctx.middle(hit.victim());
-        Fx.sound(at, Sound.ENTITY_VEX_CHARGE, 0.5f, 0.55f);
+        MindCues.sound(at, "curse.pierce", 0.8f, 1f + (float) ThreadLocalRandom.current().nextDouble(-0.05, 0.05), Sound.ENTITY_VEX_CHARGE, 0.4f, 0.55f);
         Fx.sound(at, Sound.BLOCK_WOOL_HIT, 0.6f, 1.4f);
-        Fx.dust(at, VIOLET, 1f, 6, 0.2);
+        MindCues.fade(at, VIOLET, WHISPER, 1f, 6, 0.2);
+        Fx.particle(at, Particle.ENCHANTED_HIT, 5, 0.15, 0.15);
         Fx.particle(at, Particle.SOUL, 2, 0.15, 0.02);
+        // a branded foe pricked again: the brand flares
+        if (cursedUntil.containsKey(hit.victim().getUniqueId())) Fx.particle(at, Particle.WITCH, 6, 0.2, 0.05);
     }
 
     // ------------------------------------------------------------------------------------------
@@ -142,6 +153,14 @@ public final class Curse extends Ability {
                 continue;
             }
             m.teleport(t.getLocation().add(0, t.getHeight() + 0.9, 0));
+            // whoever bears a curse sheds a slow violet wisp (everyone sees it: the brand itself only I do)
+            if (now % 6 == 0) MindCues.fade(t.getLocation().add(0, 0.2 + ThreadLocalRandom.current().nextDouble(1.4), 0), VIOLET, WHISPER, 0.8f, 1, 0.25);
+        }
+        // my needle glows while any brand is out
+        if (!marks.isEmpty() && now % 5 == 0) {
+            Player me = ctx.player();
+            Location hand = me.getLocation().add(me.getLocation().getDirection().setY(0).normalize().multiply(0.35)).add(0, 1.0, 0);
+            MindCues.fade(hand, VIOLET, BONE, 0.6f, 1, 0.06);
         }
         if (!banned.isEmpty()) watchBans(now);
     }
@@ -163,12 +182,38 @@ public final class Curse extends Ability {
         int ticks = p.ticks("curse_seconds");
         brand(t, ticks);
         ctx.mark(t, "curse", ticks);
-        // the needle's thread flies to them; an eye opens over their head (everyone sees it)
+        // the needle's thread runs out to them over a few ticks; it pricks; a curse circle opens under them and an
+        // eye over their head (everyone sees both)
         Location a = me.getEyeLocation().add(0, -0.3, 0), b = Ctx.middle(t);
-        Fx.line(a, b, 0.25, VIOLET, 0.9f);
-        Fx.sound(me.getLocation(), Sound.ENTITY_EVOKER_PREPARE_ATTACK, 0.9f, 1.3f);
-        Fx.sound(b, Sound.ENTITY_ELDER_GUARDIAN_CURSE, 0.35f, 1.6f);
-        Fx.particle(b, Particle.WITCH, 20, 0.3, 0.05);
+        MindCues.sound(me.getLocation(), "curse.hex", 1f, 1f, Sound.ENTITY_EVOKER_PREPARE_ATTACK, 0.9f, 1.3f);
+        MindCues.fade(a, VIOLET, WHISPER, 1f, 8, 0.15);
+        int run = 4;
+        ctx.repeat(run, 1, (task, i) -> {
+            Location p0 = a.clone().add(b.toVector().subtract(a.toVector()).multiply(i / (double) run));
+            Location p1 = a.clone().add(b.toVector().subtract(a.toVector()).multiply((i + 1) / (double) run));
+            MindCues.fadeLine(p0, p1, 0.2, VIOLET, WHISPER, 1f);
+            Fx.particle(p1, Particle.ENCHANT, 3, 0.1, 0.3);
+        }).then(() -> {
+            if (!t.isValid()) return;
+            Location h = Ctx.middle(t);
+            MindCues.sound(h, "curse.pierce", 1.1f, 0.85f, Sound.ENTITY_ELDER_GUARDIAN_CURSE, 0.35f, 1.6f);
+            MindCues.impact(ctx, h, VIOLET, WHISPER, 1);
+            Fx.particle(h, Particle.WITCH, 20, 0.3, 0.05);
+            Fx.hitStop(ctx, t, 2, null);
+        });
+        ItemDisplay circle = MindCues.decal(ctx, t.getLocation(), "ability_fx_sigil", Material.PURPLE_CARPET, 1.1f, ticks);
+        if (circle != null) ctx.repeat(ticks / 2, 2, (task, i) -> {
+            if (!circle.isValid() || !t.isValid()) {
+                task.cancel();
+                return;
+            }
+            Location g = Models.ground(ctx, t.getLocation(), 4);
+            if (g != null) {
+                g.add(0, 0.04, 0);
+                g.setYaw(circle.getLocation().getYaw() + 4f);
+                circle.teleport(g);
+            }
+        });
         ItemDisplay eye = ctx.sprite(t.getLocation().add(0, t.getHeight() + 0.6, 0), "ability_icon_curse", Material.ENDER_EYE, 0.5f, Display.Billboard.CENTER, true);
         ctx.track(eye, ticks);
         me.hideEntity(ctx.host().plugin(), eye);     // I have my own mark (낙인), seen through walls
@@ -195,13 +240,21 @@ public final class Curse extends Ability {
             }
             if (i == 0 || !turnedAway(look.getX(), look.getZ(), to.getX(), to.getZ(), cone)) return;   // a beat to turn round first
             ctx.damage(t, each, Hit.Kind.ACTIVE);
-            Location back = tl.clone().add(look.clone().setY(0).multiply(-0.4)).add(0, 1.2, 0);
-            Fx.dust(back, VIOLET, 1.3f, 8, 0.2);
+            // the needle into the back: a short stab of violet coming in from behind, the whisper rising off it
+            Vector backDir = look.clone().setY(0);
+            if (backDir.lengthSquared() > 1e-6) backDir.normalize();
+            Location back = tl.clone().add(backDir.clone().multiply(-0.4)).add(0, 1.2, 0);
+            MindCues.fadeLine(back.clone().add(backDir.clone().multiply(-1.2)), back, 0.15, BONE, VIOLET, 0.8f);
+            MindCues.fade(back, VIOLET, WHISPER, 1.3f, 8, 0.2);
             Fx.dust(back.clone().add(0, 0.3, 0), WHISPER, 0.8f, 4, 0.15);
-            Fx.sound(tl, Sound.ENTITY_VEX_HURT, 0.6f, 0.5f);
+            Fx.particle(back, Particle.SOUL, 2, 0.1, 0.03);
+            MindCues.sound(tl, "curse.pierce", 0.8f, 0.7f, Sound.ENTITY_VEX_HURT, 0.6f, 0.5f);
             if (t instanceof Player tp) ctx.host().flash(tp, "<#8e24aa>등이 저리다 <gray>· 마주 봐라", 900);
         }).then(() -> {
-            if (t.isValid()) Fx.particle(Ctx.middle(t), Particle.SMOKE, 8, 0.2, 0.02);
+            if (!t.isValid()) return;
+            Fx.particle(Ctx.middle(t), Particle.SMOKE, 8, 0.2, 0.02);
+            MindCues.fade(Ctx.middle(t), VIOLET, 0x303030, 0.9f, 8, 0.3);
+            Fx.sound(t.getLocation(), Sound.BLOCK_SOUL_SAND_BREAK, 0.6f, 0.7f);
         });
         return Result.ok();
     }
@@ -217,10 +270,23 @@ public final class Curse extends Ability {
         List<LivingEntity> foes = ctx.enemiesNear(c, p.num("ban_radius"));
         if (foes.isEmpty()) return Result.fail("가까이 적이 없음");
         int grace = p.ticks("ban_grace"), ticks = p.ticks("ban_seconds");
-        Fx.sound(c, Sound.ENTITY_EVOKER_CAST_SPELL, 1.3f, 0.6f);
+        // the seal: a great curse circle stamped under the curser, a violet dome, everyone near frozen a beat and
+        // shown the curser's card; then a chain to each foe and their rule written over them
+        MindCues.sound(c, "curse.ban", 1.4f, 1f, Sound.ENTITY_EVOKER_CAST_SPELL, 1.1f, 0.6f);
         Fx.sound(c, Sound.ENTITY_ELDER_GUARDIAN_CURSE, 0.6f, 0.8f);
-        Fx.shockwave(c.clone().add(0, 0.1, 0), 4, VIOLET);
+        Fx.sound(c, Sound.BLOCK_ANVIL_LAND, 0.6f, 0.5f);
+        ItemDisplay seal = MindCues.decal(ctx, c, "ability_fx_sigil", Material.PURPLE_CARPET, 4.5f, grace + 30);
+        if (seal != null) ctx.repeat((grace + 30) / 2, 2, (task, i) -> {
+            if (!seal.isValid()) return;
+            Location l = seal.getLocation();
+            l.setYaw(l.getYaw() + 3f);
+            seal.teleport(l);
+        });
+        MindCues.wave(ctx, c.clone().add(0, 0.15, 0), 0.5, 6, 6, VIOLET, WHISPER, 1.5f);
+        MindCues.debris(c, 16, 1.0);
         Fx.particle(c.clone().add(0, 1.5, 0), Particle.WITCH, 40, 0.8, 0.1);
+        Fx.shakeAround(c, 8, ctx.audience());
+        MindCues.signature(ctx, c, p.num("ban_radius"), VIOLET, 3);
         for (LivingEntity t : foes) {
             Ban ban = Ban.pick(ThreadLocalRandom.current().nextDouble());
             Banned b = new Banned(t, ban, ctx.now() + grace, ctx.now() + grace + ticks);
@@ -230,7 +296,9 @@ public final class Curse extends Ability {
             }
             banned.put(t.getUniqueId(), b);
             brand(t, grace + ticks);
-            Fx.line(Ctx.middle(me), Ctx.middle(t), 0.4, VIOLET, 0.8f);
+            MindCues.fadeLine(Ctx.middle(me), Ctx.middle(t), 0.3, VIOLET, BONE, 0.9f);
+            MindCues.decal(ctx, t.getLocation(), "ability_fx_sigil", Material.PURPLE_CARPET, 1.2f, grace + 12);
+            MindCues.fade(Ctx.middle(t), VIOLET, BONE, 1.2f, 10, 0.3);
             // the rule, over their head, for everyone: a red slash through the banned move
             TextDisplay sign = MindCues.sign(ctx, t.getLocation().add(0, t.getHeight() + 0.8, 0), "<white><b><st>" + ban.word + "</st></b> <#ff5252><b>금지", 1.3f,
                     grace + ticks, null, false);
@@ -278,12 +346,15 @@ public final class Curse extends Ability {
             b.lastPunish = now;
             ctx.damage(t, dmg, Hit.Kind.ULTIMATE);
             Location at = Ctx.middle(t);
-            Fx.particle(at, Particle.FLASH, 1, 0, 0, VIOLET);
-            Fx.dust(at, VIOLET, 1.6f, 14, 0.35);
+            // a breach: the circle snaps shut under them, a bone-white flash, chains breaking
+            MindCues.impact(ctx, at, VIOLET, BONE, 2);
             Fx.dust(at, BONE, 1f, 6, 0.4);
-            Fx.sound(at, Sound.ENTITY_EVOKER_FANGS_ATTACK, 1f, 1.2f);
+            ItemDisplay snap = MindCues.decal(ctx, t.getLocation(), "ability_fx_sigil", Material.PURPLE_CARPET, 1.8f, 6);
+            if (snap != null) ctx.later(5, () -> Models.pose(snap, new Vector3f(), new Quaternionf(), 0.4f, 3));
+            MindCues.debris(t.getLocation(), 8, 0.35);
+            MindCues.sound(at, "curse.breach", 1.1f, 1f, Sound.ENTITY_EVOKER_FANGS_ATTACK, 0.9f, 1.2f);
             Fx.sound(at, Sound.BLOCK_CHAIN_BREAK, 1f, 0.7f);
-            Fx.shake(tp);
+            Fx.hitStop(ctx, t, 2, null);
             ctx.host().flash(tp, "<#ff5252><b>" + b.ban.word + " 금지!</b> <gray>-" + Params.format(dmg), 1000);
         }
     }

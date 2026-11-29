@@ -14,6 +14,7 @@ import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.block.Block;
 import org.bukkit.entity.BlockDisplay;
+import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.util.RayTraceResult;
@@ -26,6 +27,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * 중력술사 (gravity): a staff with a violet sphere ringed by three black rings; they bend which way is down.
@@ -41,6 +43,39 @@ import java.util.Set;
 public final class Gravity extends Ability {
 
     private static final int VIOLET = 0x7E57C2, LILAC = 0xD7C4FF, VOID = 0x1A1026;
+
+    private final FxLayersC.Sky sky = new FxLayersC.Sky();
+
+    // ------------------------------------------------------------------------------------------
+    // the state everyone reads: three motes orbiting the gravity mage; enemies off the ground near them marked
+    // ------------------------------------------------------------------------------------------
+
+    @Override
+    public void tick(long now) {
+        Player me = ctx.player();
+        if (now % 2 == 0) {
+            // three motes on a tilted orbit round the body: the pull they carry with them
+            for (int k = 0; k < 3; k++) {
+                double a = now * 0.21 + k * Math.PI * 2 / 3;
+                Location at = me.getLocation().add(Math.cos(a) * 0.8, 1.0 + Math.sin(a + k) * 0.35, Math.sin(a) * 0.8);
+                FxLayersC.fade(at, k == 0 ? LILAC : VIOLET, VOID, 0.55f, 1, 0);
+            }
+        }
+        if (now % 6 == 0) {
+            // 추락: an enemy in the air near them gets a violet weight under its feet (hits on it land harder)
+            for (LivingEntity t : ctx.enemiesNear(me.getLocation(), 14)) {
+                if (!airborne(t)) continue;
+                Location f = t.getLocation();
+                FxLayersC.fadeRing(f.clone().add(0, -0.1, 0), 0.45, 6, VIOLET, VOID, 0.7f, now * 0.3);
+                Fx.dust(f.clone().add(0, -0.6, 0), VIOLET, 0.7f, 1, 0.05);
+            }
+        }
+    }
+
+    @Override
+    public void end() {
+        sky.clear();
+    }
 
     // ------------------------------------------------------------------------------------------
     // passive 추락
@@ -75,8 +110,13 @@ public final class Gravity extends Ability {
             Fx.particle(at, Particle.REVERSE_PORTAL, 10, 0.2, 0.05);
         }
         if (hit.basic()) {
+            // a little implosion: a flash, a shell of lilac falling in to a black point, a ring left spreading
             Fx.particle(at, Particle.PORTAL, 18, 0, 0.9);
+            Fx.particle(at, Particle.FLASH, 1, 0, 0, VIOLET);
+            FxLayersC.sphere(at, 0.55, 16, LILAC, VOID, 0.6f);
+            FxLayersC.wave(ctx, at.clone().add(0, -0.3, 0), 0.2, 1.1, 3, VIOLET, VOID, 0.7f);
             Fx.sound(at, Sound.ENTITY_SHULKER_BULLET_HIT, 0.6f, 0.7f);
+            Fx.sound(at, "gravity.collapse", 0.35f, 1.9f);
         }
     }
 
@@ -89,6 +129,11 @@ public final class Gravity extends Ability {
         Player me = ctx.player();
         Fx.soundVaried(me.getLocation(), Sound.ENTITY_SHULKER_SHOOT, 0.45f, 0.6f);
         Fx.sound(me.getLocation(), Sound.BLOCK_BEACON_AMBIENT, 0.6f, 1.8f);
+        Fx.sound(me.getLocation(), "gravity.cast", 0.35f, 1.7f);
+        // the staff's sphere gathers before letting go: motes drawn in to the tip
+        Location tip = me.getEyeLocation().add(me.getEyeLocation().getDirection().multiply(0.9)).add(0, -0.2, 0);
+        FxLayersC.sphere(tip, 0.4, 10, LILAC, VIOLET, 0.5f);
+        Fx.particle(tip, Particle.REVERSE_PORTAL, 4, 0.05, 0.03);
     }
 
     @Override
@@ -109,6 +154,7 @@ public final class Gravity extends Ability {
                 .onEnd(at -> {
                     Fx.particle(at, Particle.PORTAL, 14, 0, 0.7);
                     Fx.dust(at, VIOLET, 1f, 4, 0.12);
+                    FxLayersC.fadeRing(at, 0.5, 8, LILAC, VOID, 0.6f, 0);
                 });
     }
 
@@ -126,7 +172,18 @@ public final class Gravity extends Ability {
         int life = p.ticks("orb_seconds");
         Fx.sound(eye, Sound.BLOCK_BEACON_ACTIVATE, 1f, 0.6f);
         Fx.sound(eye, Sound.BLOCK_RESPAWN_ANCHOR_CHARGE, 1f, 0.6f);
+        Fx.sound(eye, "gravity.cast", 1.2f, 1f);
         Fx.particle(pos[0], Particle.PORTAL, 30, 0, 1.2);
+        Fx.particle(pos[0], Particle.FLASH, 1, 0, 0, VIOLET);
+        FxLayersC.sphere(pos[0], 1.1, 24, LILAC, VOID, 0.7f);
+        // the accretion disc: a flat violet ring turning round the sphere as it goes
+        Location disc0 = pos[0].clone();
+        disc0.setYaw(0);
+        disc0.setPitch(0);
+        ItemDisplay disc = ctx.track(dev.stsv.core.minigame.ability.kit.Models.show(ctx, disc0, "ability_fx_well", Material.PURPLE_STAINED_GLASS, 0.01f),
+                life + 10);
+        disc.setTeleportDuration(1);
+        ctx.later(1, () -> FxLayersC.turn(disc, 0, 3.4f, 4));
         BlockDisplay core = ctx.track(ctx.block(pos[0], Material.BLACK_CONCRETE.createBlockData(), 0.01f, false), life + 10);
         BlockDisplay shell = ctx.track(ctx.block(pos[0], Material.PURPLE_STAINED_GLASS.createBlockData(), 0.01f, true), life + 10);
         ctx.later(1, () -> {
@@ -153,6 +210,14 @@ public final class Gravity extends Ability {
             look2.setYaw(-i * 11f);
             look2.setPitch(0);
             if (shell.isValid()) shell.teleport(look2);
+            if (disc.isValid()) {
+                Location d = at.clone();
+                d.setYaw(0);
+                d.setPitch(0);
+                disc.teleport(d);
+                if (i % 2 == 0 && i > 4) FxLayersC.turn(disc, i * 14f, 3.4f, 2);
+            }
+            if (i == life - 11) Fx.sound(at, "gravity.collapse", 1.4f, 1f);
             // the accretion ring and the in-fall
             double a = i * 0.45;
             for (int k = 0; k < 3; k++) {
@@ -163,7 +228,10 @@ public final class Gravity extends Ability {
             if (i % 4 == 0) Fx.ring(at.clone().add(0, -0.6, 0), pullR - (i / 4 % 4) * pullR / 4, 26, VIOLET, 0.8f);
             if (i % 10 == 0) Fx.sound(at, Sound.BLOCK_BEACON_AMBIENT, 1.2f, 0.6f);
             for (LivingEntity t : ctx.enemiesNear(at, pullR)) drag(t, at, pull);
-        }).then(() -> collapse(pos[0], core, shell));
+        }).then(() -> {
+            FxLayersC.turn(disc, 0, 0.01f, 3);
+            collapse(pos[0], core, shell);
+        });
         return Result.ok();
     }
 
@@ -177,11 +245,15 @@ public final class Gravity extends Ability {
         t.setVelocity(new Vector(to.getX() * pull * keep, Math.clamp(to.getY() * pull, -0.08, 0.1), to.getZ() * pull * keep));
         t.setFallDistance(0);
         if (ctx.now() % 3 == 0) Fx.line(Ctx.middle(t), at, 0.5, VIOLET, 0.6f);
+        if (ctx.now() % 4 == 0) FxLayersC.trail(Ctx.middle(t), at, LILAC, 2, 10);
     }
 
     private void collapse(Location at, BlockDisplay core, BlockDisplay shell) {
         Fx.grow(core, new Vector3f(), 0.01f, 3);
         Fx.grow(shell, new Vector3f(), 0.01f, 3);
+        // the in-fall before the blast: a shell of motes rushing to the middle
+        FxLayersC.sphere(at, 2.0, 30, LILAC, VOID, 0.8f);
+        Fx.particle(at, Particle.REVERSE_PORTAL, 20, 0.1, 0.02);
         ctx.later(4, () -> {
             if (core.isValid()) core.remove();
             if (shell.isValid()) shell.remove();
@@ -193,7 +265,11 @@ public final class Gravity extends Ability {
             Fx.particle(at, Particle.REVERSE_PORTAL, 40, 0.2, 0.25);
             Fx.dust(at, VOID, 1.8f, 16, r * 0.3);
             Fx.ring(at, r, 30, LILAC, 1.2f);
+            FxLayersC.wave(ctx, at, 0.4, r + 0.6, 4, LILAC, VOID, 1.2f);
             Fx.shakeAround(at, r + 2, ctx.audience());
+            // after: the pull let go, motes drift up slowly where it was for a second and a half
+            Location mid = at.clone();
+            ctx.repeat(10, 3, (task, i) -> FxLayersC.fade(mid.clone().add(0, i * 0.08, 0), LILAC, VIOLET, 0.6f, 3, r * 0.35));
             for (LivingEntity t : ctx.enemiesNear(at, r + 0.5)) {
                 ctx.damage(t, p.num("orb_damage"), Hit.Kind.ACTIVE);
                 Fx.hitStop(ctx, t, 2, null);
@@ -213,6 +289,11 @@ public final class Gravity extends Ability {
         int warn = p.ticks("lift_warning");
         Fx.sound(c, Sound.BLOCK_BEACON_ACTIVATE, 1.4f, 0.5f);
         Fx.sound(c, Sound.BLOCK_END_PORTAL_FRAME_FILL, 1.2f, 0.6f);
+        Fx.sound(c, "gravity.cast", 1.6f, 0.7f);
+        // the well opens under the circle and turns while it gathers; the staff's holder rises a helix of lilac
+        ItemDisplay well = FxLayersC.decal(ctx, c, "ability_fx_well", Material.PURPLE_STAINED_GLASS, (float) r * 1.6f, 0, warn, p.ticks("lift_seconds") + 4, 8);
+        FxLayersC.helix(me.getLocation(), 0.7, 2.4, 2, 18, 3, LILAC, VIOLET, 0.7f, 0);
+        ctx.repeat(warn / 2, 2, (task, i) -> FxLayersC.turn(well, (i + 1) * 18f, (float) (r * 1.6 * (i + 1) / Math.max(1, warn / 2)), 2));
         ctx.repeat(warn, 1, (task, i) -> {
             // the field gathers: lilac motes drift UP off the whole circle
             for (int k = 0; k < 4; k++) {
@@ -229,8 +310,16 @@ public final class Gravity extends Ability {
         List<LivingEntity> caught = new ArrayList<>(ctx.enemiesIn(Shape.circle(r), c));
         Fx.sound(c, Sound.ENTITY_ENDERMAN_TELEPORT, 1.4f, 0.5f);
         Fx.sound(c, Sound.BLOCK_BEACON_DEACTIVATE, 1.4f, 0.6f);
+        Fx.sound(c, "gravity.lift", 2f, 1f);
         Fx.shockwave(c.clone().add(0, 0.1, 0), r, VIOLET);
         int up = p.ticks("lift_seconds");
+        // the signature: the sky goes to midnight for those near, a violet dome closes over the circle, a flash at its
+        // heart; the caught see whose it is
+        sky.tint(ctx, c, r + 8, 18_000, null, up + 16);
+        Fx.particle(c.clone().add(0, 1, 0), Particle.FLASH, 1, 0, 0, VIOLET);
+        FxLayersC.dome(ctx, c, r, 8, VIOLET, VOID, 1.2f);
+        FxLayersC.wave(ctx, c.clone().add(0, 0.2, 0), 0.5, r, 5, LILAC, VIOLET, 1.2f);
+        FxLayersC.cue(ctx, caught);
         Set<LivingEntity> held = new HashSet<>();
         for (LivingEntity t : caught) {
             if (ctx.knockUp(t, p.num("lift_power"), up) > 0) held.add(t);
@@ -246,7 +335,11 @@ public final class Gravity extends Ability {
                 if (i % 2 == 0) Fx.line(at, at.clone().add(0, -1.5, 0), 0.3, i % 4 == 0 ? VIOLET : LILAC, 0.8f);
                 Fx.particle(at.clone().add(0, 1, 0), Particle.PORTAL, 3, 0.2, 0.4);
             }
-            if (i == rise) Fx.sound(c, Sound.BLOCK_RESPAWN_ANCHOR_SET_SPAWN, 1.3f, 0.5f);
+            if (i == rise) {
+                Fx.sound(c, Sound.BLOCK_RESPAWN_ANCHOR_SET_SPAWN, 1.3f, 0.5f);
+                // the hang at the top: a ring of lilac round each one held, still for a beat
+                for (LivingEntity t : caught) if (t.isValid()) FxLayersC.fadeRing(Ctx.middle(t), 0.9, 12, LILAC, VOID, 0.9f, 0);
+            }
         }).then(() -> {
             for (LivingEntity t : caught) if (t.isValid() && ctx.isEnemy(t)) slam(t);
         });
@@ -255,6 +348,7 @@ public final class Gravity extends Ability {
     private void slam(LivingEntity t) {
         t.setVelocity(new Vector(0, -p.num("slam_speed"), 0));
         Fx.sound(t.getLocation(), Sound.ITEM_MACE_SMASH_AIR, 1.2f, 0.6f);
+        Fx.sound(t.getLocation(), "gravity.slam", 1.8f, 1f);
         double from = t.getLocation().getY();
         ctx.every(1, 1, (task, i) -> {
             boolean down = !airborne(t) || i >= 10;
@@ -277,6 +371,14 @@ public final class Gravity extends Ability {
             at.getWorld().spawnParticle(Particle.BLOCK, at.clone().add(0, 0.2, 0), 30, 0.6, 0.2, 0.6, 0.15,
                     (m.isSolid() ? m : Material.STONE).createBlockData());
             Fx.shakeAround(at, 6 + Math.min(6, from - at.getY()), ctx.audience());
+            // the crater: a spreading violet ring, chunks of the real floor thrown up, a violet well left on the ground,
+            // motes rising off it after
+            org.bukkit.block.data.BlockData floor = FxLayersC.floor(at, Material.STONE);
+            FxLayersC.wave(ctx, at.clone().add(0, 0.1, 0), 0.4, 3.2, 5, LILAC, VOID, 1.4f);
+            FxLayersC.chunks(ctx, at, floor, 3, 0.9, 0.35f);
+            FxLayersC.decal(ctx, at, "ability_fx_well", Material.PURPLE_STAINED_GLASS, 2.6f, ThreadLocalRandom.current().nextFloat() * 360f, 3, 24, 10);
+            Location spot = at.clone();
+            ctx.repeat(12, 3, (task2, k) -> FxLayersC.fade(spot.clone().add(0, 0.3 + k * 0.1, 0), VIOLET, VOID, 0.7f, 2, 0.8));
         });
     }
 }
