@@ -121,6 +121,16 @@ def star8(m, cx, cy, z0, z1, r, out, core, inner=None):
     m.box("star_heart", (cx - c * 0.55, cy - c * 0.55, z0 - 0.3), (cx + c * 0.55, cy + c * 0.55, z1 + 0.3), core)
 
 
+def star4(m, cx, cy, z0, z1, r, mat):
+    """A small four-point twinkle (a cross of two thin bars on a square heart): cheap, for the little stars."""
+    c, w = r * 0.3, r * 0.12
+    m.box("twinkle", (cx - c, cy - c, z0), (cx + c, cy + c, z1), mat)
+    m.box("twinkle", (cx - w, cy + c, z0 + 0.1), (cx + w, cy + r, z1 - 0.1), mat)
+    m.box("twinkle", (cx - w, cy - r, z0 + 0.1), (cx + w, cy - c, z1 - 0.1), mat)
+    m.box("twinkle", (cx - r, cy - w, z0 + 0.1), (cx - c, cy + w, z1 - 0.1), mat)
+    m.box("twinkle", (cx + c, cy - w, z0 + 0.1), (cx + r, cy + w, z1 - 0.1), mat)
+
+
 class Big(Shrunk):
     """An effect model: every box placed k times as far from the pivot (8, 8, 8) as drawn (so it is drawn at 1 / k,
     one texel a drawn unit) — the display's scale enlarges it in the game."""
@@ -161,7 +171,7 @@ def ability_weapon_meteor():
     round_y(m, "shaft", 6.25, 9.75, 6.25, 9.75, -19, 31, P_NIGHT, 0.75)
     round_y(m, "grip", 5.9, 10.1, 5.9, 10.1, -3, 7, P_NIGHT_WRAP, 0.75)
     for y in (-4.25, 7, 16, 24):
-        round_y(m, "band", 5.5, 10.5, 5.5, 10.5, y, y + 1.25, P_SILVER, 1)
+        m.box("band", (5.75, y, 5.75), (10.25, y + 1.25, 10.25), P_SILVER)
     # little rose stars set in the shaft between the bands
     for y in (11, 19.5):
         m.box("inlay", (7.25, y, 5.9), (8.75, y + 1.5, 10.1), P_ROSE)
@@ -175,8 +185,8 @@ def ability_weapon_meteor():
     m.box("moon_rim", (C - 5.95, 41.5, 7.1), (C - 5.75, 46, 8.9), P_SILVER_DARK)
     # the star, floating in the cradle, and two small ones beside it
     star8(m, C + 1.5, 44, 6.75, 9.25, 7.5, P_ROSE, P_ROSE_HOT, P_ROSE_DEEP)
-    star8(m, C + 9.5, 52.5, 7.4, 8.6, 2.4, P_ROSE_HOT, P_ROSE_HOT)
-    star8(m, C - 8.5, 33.5, 7.4, 8.6, 1.9, P_ROSE_HOT, P_ROSE)
+    star4(m, C + 9.5, 52.5, 7.4, 8.6, 2.4, P_ROSE_HOT)
+    star4(m, C - 8.5, 33.5, 7.4, 8.6, 1.9, P_ROSE_HOT)
     return _sized(m, 1.35, 1.05)
 
 
@@ -259,8 +269,8 @@ def ability_weapon_dragon():
     m.group("shaft")
     round_y(m, "butt", 6, 10, 6, 10, -24, -20, P_BONE_DARK, 1)
     for i, y in enumerate(range(-20, 31, 5)):
-        round_y(m, "bone", 6.5, 9.5, 6.5, 9.5, y, y + 4, P_BONE, 0.75)
-        round_y(m, "joint", 5.9, 10.1, 5.9, 10.1, y + 4, y + 5, P_BONE_LIGHT if i % 2 else P_BONE_DARK, 0.9)
+        m.box("bone", (6.6, y, 6.6), (9.4, y + 4, 9.4), P_BONE)
+        m.box("joint", (6.1, y + 4, 6.1), (9.9, y + 5, 9.9), P_BONE_LIGHT if i % 2 else P_BONE_DARK)
     round_y(m, "grip", 6.2, 9.8, 6.2, 9.8, -3.5, 7.5, P_LEATHER, 0.75)
     m.group("skull")
     # the skull looks ahead (-x): cranium over the top of the staff, a long snout, a jaw a little open

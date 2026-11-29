@@ -93,8 +93,15 @@ class PackPipelineTest {
             // 능력자 대전 worker B (models/ability_weapons_b.py): the harpoon's glint, the fan's feather tips, the scythe's edge
             "ability_weapon_angler", "ability_weapon_wind", "ability_weapon_shadow",
             // 능력자 대전 worker C (models/ability_weapons_c.py): the gauntlet's amber cracks, the violet sphere, the mace's blue studs, the pick's lamp
-            "ability_weapon_earth", "ability_weapon_gravity", "ability_weapon_guardian", "ability_weapon_miner");
-    private static final Set<String> ROTATED = Set.of("scarecrow", "easel", "easel_canvas",   // 이젤: the splayed tripod legs
+            "ability_weapon_earth", "ability_weapon_gravity", "ability_weapon_guardian", "ability_weapon_miner",
+            // 능력자 대전 worker E (models/ability_weapons_e.py): the star, the light blade's core, the spear's flame, the skull's eyes, the crystal;
+            // and its effect models (ability_fx_*: meteors, light swords, phoenix wings, the dragon's eyes and fire)
+            "ability_weapon_meteor", "ability_weapon_skyblade", "ability_weapon_phoenix", "ability_weapon_dragon", "ability_weapon_illusion",
+            "ability_fx_meteor", "ability_fx_star", "ability_fx_skysword", "ability_fx_lightblade", "ability_fx_phoenix_wing_l",
+            "ability_fx_phoenix_wing_r", "ability_fx_phoenix_tail", "ability_fx_dragon", "ability_fx_dragon_wing_l", "ability_fx_dragon_wing_r");
+    private static final Set<String> ROTATED = Set.of(
+            "ability_weapon_meteor", "ability_weapon_skyblade", "ability_weapon_illusion",   // 능력자 대전 E: the star's diagonals, the gem pommel, the crystal tip
+            "ability_fx_star", "ability_fx_phoenix_tail",       // 능력자 대전 E: the star's diagonals, the tail's drooping plumes"scarecrow", "easel", "easel_canvas",   // 이젤: the splayed tripod legs
             "ability_weapon_blink", "ability_weapon_clone",     // 능력자 대전: the dagger's gem pommel, the twin blades' tips leaning in
             "ability_weapon_farmer", "ability_weapon_gravity", "ability_weapon_guardian",   // 능력자 대전 C: the scythe's sprig, the sphere's rings, the mace's spikes
             "ability_weapon_frost", "ability_weapon_venom",     // 능력자 대전 A: the staff's ice shards and crown, the fang dagger's gem pommel
