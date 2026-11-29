@@ -70,8 +70,8 @@ public final class Phoenix extends Ability {
             Models.glide(left, at, 1);
             Models.glide(right, at, 1);
             Models.glide(tail, at, 1);
-            Models.pose(left, back, new Quaternionf().rotateZ((float) flap), scale, ease);
-            Models.pose(right, back, new Quaternionf().rotateZ((float) -flap), scale, ease);
+            Models.pose(left, back, new Quaternionf().rotateZ((float) -flap), scale, ease);
+            Models.pose(right, back, new Quaternionf().rotateZ((float) flap), scale, ease);
             Models.pose(tail, new Vector3f(0, 1.0f, -0.35f), new Quaternionf().rotateX((float) (0.25 + 0.1 * flap)), scale, ease);
         }
 

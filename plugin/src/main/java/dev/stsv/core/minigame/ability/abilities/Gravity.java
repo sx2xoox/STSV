@@ -23,7 +23,9 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 중력술사 (gravity): a staff with a violet sphere ringed by three black rings; they bend which way is down.
@@ -229,8 +231,9 @@ public final class Gravity extends Ability {
         Fx.sound(c, Sound.BLOCK_BEACON_DEACTIVATE, 1.4f, 0.6f);
         Fx.shockwave(c.clone().add(0, 0.1, 0), r, VIOLET);
         int up = p.ticks("lift_seconds");
+        Set<LivingEntity> held = new HashSet<>();
         for (LivingEntity t : caught) {
-            ctx.knockUp(t, p.num("lift_power"), up);
+            if (ctx.knockUp(t, p.num("lift_power"), up) > 0) held.add(t);
             Fx.particle(t.getLocation(), Particle.REVERSE_PORTAL, 20, 0.3, 0.15);
             if (t instanceof Player tp) tp.playSound(tp, Sound.BLOCK_BEACON_DEACTIVATE, 1f, 1.6f);
         }
@@ -239,7 +242,7 @@ public final class Gravity extends Ability {
             for (LivingEntity t : caught) {
                 if (!t.isValid()) continue;
                 Location at = t.getLocation();
-                if (i >= rise) t.setVelocity(new Vector(0, 0.02, 0));          // hanging at the top
+                if (i >= rise && held.contains(t)) t.setVelocity(new Vector(0, 0.02, 0));          // hanging at the top
                 if (i % 2 == 0) Fx.line(at, at.clone().add(0, -1.5, 0), 0.3, i % 4 == 0 ? VIOLET : LILAC, 0.8f);
                 Fx.particle(at.clone().add(0, 1, 0), Particle.PORTAL, 3, 0.2, 0.4);
             }

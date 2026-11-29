@@ -36,9 +36,8 @@ texels and are enlarged by the display's own scale in the game.
 # filled at the bottom; defined first so that ability_weapons importing this module back half-way finds them
 ALL, ROWS = {}, []
 
-from models.ability_weapons import (C, GLASS, SILVER, _bevel, _crystal, _glow, _grain, _hex, _sized, _wrap, paint, round_y,
-                                    round_z, P_SILVER, P_SILVER_DARK)
-from models.skinset_frost import Shrunk
+from models.ability_weapons import C, P_SILVER, P_SILVER_DARK, _bevel, _crystal, _glow, _grain, _hex, _sized, _wrap, paint, round_y  # noqa: E402
+from models.skinset_frost import Shrunk  # noqa: E402
 
 # ================================================================================================
 # Colours and materials

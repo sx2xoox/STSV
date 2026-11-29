@@ -68,8 +68,8 @@ public final class Dragon extends Ability {
             float s = scale * size;
             Vector3f sh = new Vector3f(SHOULDER).mul(s);
             Models.pose(body, new Vector3f(), new Quaternionf(), s, ticks);
-            Models.pose(left, sh, new Quaternionf().rotateZ((float) flap), s, ticks);
-            Models.pose(right, sh, new Quaternionf().rotateZ((float) -flap), s, ticks);
+            Models.pose(left, sh, new Quaternionf().rotateZ((float) -flap), s, ticks);
+            Models.pose(right, sh, new Quaternionf().rotateZ((float) flap), s, ticks);
         }
 
         void remove() {

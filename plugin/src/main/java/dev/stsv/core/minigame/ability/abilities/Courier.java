@@ -224,7 +224,6 @@ public final class Courier extends Ability {
         Player me = ctx.player();
         Location at = Ctx.middle(t);
         ctx.damage(t, p.num("dash_damage"), Hit.Kind.ACTIVE);
-        ctx.stun(t, p.ticks("dash_stun"));
         Fx.sound(at, Sound.ENTITY_ZOMBIE_BREAK_WOODEN_DOOR, 0.8f, 1.3f);
         Fx.sound(at, Sound.ENTITY_PLAYER_ATTACK_KNOCKBACK, 1f, 0.7f);
         Fx.sound(at, Sound.BLOCK_BARREL_CLOSE, 1f, 0.6f);
@@ -234,6 +233,10 @@ public final class Courier extends Ability {
         Fx.shake(me);
         Fx.shakeAround(at, 4, ctx.audience());
         Fx.hitStop(ctx, t, 3, d.clone().multiply(p.num("dash_knock")).setY(0.4));
+        // dazed where they land (a stun now would hold them in place instead of letting them fly)
+        ctx.later(9, () -> {
+            if (t.isValid() && ctx.isEnemy(t)) ctx.stun(t, p.ticks("dash_stun"));
+        });
         me.setVelocity(d.clone().multiply(-0.25).setY(0.2));
         // a parcel pops off the impact and tumbles
         tumble(parcel(at.clone().add(0, 0.6, 0), 0.6f, 20), 0.6f, at.clone().add(0, 0.6, 0), d.clone().multiply(0.14), 0.16, 14);

@@ -184,11 +184,11 @@ public final class Skyblade extends Ability {
     }
 
     /** The light blade model's blade length in blocks at display scale 1, and where its guard sits from the pivot. */
-    private static final double BLADE_LONG = 2.25, GUARD_BACK = 0.7, HIGH = 11;
+    private static final double BLADE_LONG = 2.125, GUARD_BACK = 0.625, HIGH = 11;
 
     /** The pose's translation: guard on the strip's start, blade lying along dir, raised by up. */
     private static Vector3f lift(Vector dir, float scale, double up) {
-        Vector v = dir.clone().multiply(GUARD_BACK * scale).add(new Vector(0, up + 0.25 * scale, 0));
+        Vector v = dir.clone().multiply(GUARD_BACK * scale).add(new Vector(0, up + 0.22 * scale, 0));
         return new Vector3f((float) v.getX(), (float) v.getY(), (float) v.getZ());
     }
 
