@@ -82,6 +82,9 @@ public final class NightVision implements CommandExecutor, Listener {
         if (!(e.getEntity() instanceof Player p) || !on(p)) return;
         if (e.getAction() != EntityPotionEffectEvent.Action.REMOVED && e.getAction() != EntityPotionEffectEvent.Action.CLEARED) return;
         if (e.getModifiedType() != PotionEffectType.NIGHT_VISION) return;
-        Bukkit.getScheduler().runTask(plugin, () -> { if (p.isOnline() && on(p) && !p.hasPotionEffect(PotionEffectType.NIGHT_VISION)) apply(p); });
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            // not while a game has the player (a 능력자 대전 match took it off; it comes back with their return point)
+            if (p.isOnline() && on(p) && !p.hasPotionEffect(PotionEffectType.NIGHT_VISION) && !dev.stsv.core.util.Occupied.test(p)) apply(p);
+        });
     }
 }

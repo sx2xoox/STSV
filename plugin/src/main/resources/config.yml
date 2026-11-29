@@ -86,6 +86,52 @@ minigames:
     spectate:
       enabled: true
       max-per-table: 16
+  # 능력자 대전 (/능력자대전): 능력 하나씩 들고 마지막 한 명까지. 경기장은 미니게임 월드 x=4096, z=-4096 (반지름 58), 연습장 4개는 그 동쪽.
+  # 능력마다의 숫자 · 글은 contents/<팩>/abilities/<id>.yml (docs/admin/능력자_대전_능력_만들기.md)
+  ability:
+    enabled: true
+    min-players: 2
+    max-players: 8
+    # 대기실 시간 (초). 모두 준비하거나 가득 차면 5초로 줄어듦
+    lobby-seconds: 45
+    # 능력 공개 (슬롯머신) · 준비 시간 (초. 준비 중에는 아무도 다치지 않고, 한 번 다시 뽑을 수 있음)
+    reveal-seconds: 5
+    prep-seconds: 15
+    rerolls: 1
+    # 시간 제한 (분). 다 되면 처치 수, 그다음 남은 체력으로 승부
+    time-limit-minutes: 10
+    result-seconds: 10
+    max-health: 30
+    zone:
+      # 싸움이 시작되고 이만큼 뒤에 좁혀지기 시작해서 이 시간 동안 줄어듦 (초)
+      start-seconds: 120
+      shrink-seconds: 180
+      end-radius: 8
+      # 밖에 있을 때 초당 피해 (다 좁혀진 뒤에는 두 배)
+      damage-per-second: 1.0
+      # 마지막 원의 중심이 경기장 가운데에서 벗어날 수 있는 거리
+      final-centre-offset: 16
+    # 궁극기 게이지 (0~100, 경험치 바): 준 피해 1당 · 받은 피해 1당 · 1초당, 궁극기를 쓴 뒤 안 차는 시간 (초)
+    gauge:
+      per-damage-dealt: 3.0
+      per-damage-taken: 1.5
+      per-second: 0.5
+      lock-seconds: 8
+    # 싸움을 쉬면 천천히 회복 (마지막으로 맞고 이만큼 뒤부터, 초당)
+    regen:
+      after-seconds: 6
+      per-second: 0.5
+    # 처치하면: 회복, 궁극기 게이지
+    kill:
+      heal: 6
+      gauge: 20
+    # 경기장의 시간 (해 질 녘)
+    time-of-day: 12300
+    # 대기실이 열리거나 3명 이상 경기가 끝나면 서버 전체에 알림
+    announce: true
+    max-watchers: 16
+    # 연습장 (/능력자대전 연습)
+    practice: true
 
 # 건축월드 / 야생월드. 인벤토리는 두 월드가 함께 씀
 worlds:

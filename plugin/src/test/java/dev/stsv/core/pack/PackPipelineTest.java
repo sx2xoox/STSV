@@ -84,7 +84,9 @@ class PackPipelineTest {
             // 미완의 질주 (숨은 비밀 '폐차고의 주인' 의 차): headlamps, tail lamps
             "racer_coupe",
             // 장기알까기: the aim dot and the power ring (models/minigame_extra.py)
-            "janggi_aim_dot", "janggi_power_ring");
+            "janggi_aim_dot", "janggi_power_ring",
+            // 능력자 대전 weapons (models/ability_weapons.py): the staff's fire, the dagger's edge, the clock's marks, the twin blades' gem
+            "ability_weapon_pyro", "ability_weapon_blink", "ability_weapon_chrono", "ability_weapon_clone");
     private static final Set<String> ROTATED = Set.of("scarecrow", "easel", "easel_canvas",   // 이젤: the splayed tripod legs
             "test_sword", "test_sword_skin", "test_greatsword", "test_slash", "test_rod", "test_rod_cast",
             "angel_wings", "demon_wings", "butterfly_wings",   // wings swept back 22.5 degrees

@@ -293,10 +293,13 @@ public final class CosmeticModule implements StsvModule, Listener {
         }
     }
 
-    /** No cosmetics are shown on an invisible, dead or spectating player (the real helmet shows as usual). */
+    /**
+     * No cosmetics are shown on an invisible, dead or spectating player (the real helmet shows as usual), nor on one a
+     * game has taken over (dev.stsv.core.util.Occupied: a 능력자 대전 match).
+     */
     private static boolean concealed(Player p) {
         return p.isDead() || p.getGameMode() == GameMode.SPECTATOR || p.isInvisible()
-                || p.hasPotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY);
+                || p.hasPotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY) || dev.stsv.core.util.Occupied.test(p);
     }
 
     /** Lying, swimming, crawling, gliding, spinning, sleeping: nothing made for a standing body fits. */

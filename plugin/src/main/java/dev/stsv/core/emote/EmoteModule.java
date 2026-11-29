@@ -359,7 +359,8 @@ public final class EmoteModule implements StsvModule, Listener, TabExecutor {
         }
         if (!EmoteMenu.quickKey(in.isSneak(), in.isSprint(), moving)) return;
         if (!enabled() || emotes.isEmpty() || !plugin.getConfig().getBoolean("emotes.quick-key")) return;
-        if (!p.hasPermission(PERMISSION) || emoting(p) || p.isInsideVehicle() || p.getGameMode() == GameMode.SPECTATOR) return;
+        if (!p.hasPermission(PERMISSION) || emoting(p) || p.isInsideVehicle() || p.getGameMode() == GameMode.SPECTATOR
+                || dev.stsv.core.util.Occupied.test(p)) return;
         long now = System.currentTimeMillis();
         Long last = lastQuick.put(p.getUniqueId(), now);
         if (last != null && now - last < EmoteMenu.QUICK_KEY_GAP_MS) return;
@@ -440,7 +441,8 @@ public final class EmoteModule implements StsvModule, Listener, TabExecutor {
     private EmoteRules.Situation situation(Player p) {
         @SuppressWarnings("deprecation") boolean ground = p.isOnGround();
         Long hurt = lastHurt.get(p.getUniqueId());
-        boolean busy = (plugin.cosmetics() != null && plugin.cosmetics().inWardrobe(p)) || (plugin.hud() != null && plugin.hud().editing(p));
+        boolean busy = (plugin.cosmetics() != null && plugin.cosmetics().inWardrobe(p)) || (plugin.hud() != null && plugin.hud().editing(p))
+                || dev.stsv.core.util.Occupied.test(p);
         return new EmoteRules.Situation(p.isDead(), p.isInsideVehicle(), p.getGameMode() == GameMode.SPECTATOR, busy,
                 p.isGliding() || p.isSleeping() || p.isSwimming() || p.isRiptiding(), p.isInWater() || p.isInLava(),
                 p.getFireTicks() > 0, ground, p.getFallDistance(), p.isInvisible() || p.hasPotionEffect(PotionEffectType.INVISIBILITY),

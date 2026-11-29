@@ -93,6 +93,8 @@ public final class MinigameModule implements StsvModule, Listener, TabExecutor {
     private Circuit circuit;
     /** 장기알까기 (/알까기): runs its own tick and listeners, see Alkkagi */
     private dev.stsv.core.minigame.alkkagi.Alkkagi alkkagi;
+    /** 능력자 대전 (/능력자대전): its own tick and listeners (damage only for its fighters), see AbilityBattle */
+    private dev.stsv.core.minigame.ability.AbilityBattle abilityBattle;
     private String worldName;
     private BukkitTask task;
     private boolean enabled;
@@ -124,6 +126,8 @@ public final class MinigameModule implements StsvModule, Listener, TabExecutor {
         circuit.enable();
         alkkagi = new dev.stsv.core.minigame.alkkagi.Alkkagi(plugin, this);
         alkkagi.enable();
+        abilityBattle = new dev.stsv.core.minigame.ability.AbilityBattle(plugin, this);
+        abilityBattle.enable();
         Bukkit.getPluginManager().registerEvents(this, plugin);
         task = Bukkit.getScheduler().runTaskTimer(plugin, () -> circuit.tick(), 1L, 1L);
         // the world once every plugin has loaded its own (the first tick), then the tracks never built here
@@ -147,6 +151,7 @@ public final class MinigameModule implements StsvModule, Listener, TabExecutor {
             if (w != null) circuit.buildChanged(w);
         }
         if (alkkagi != null) alkkagi.load();
+        if (abilityBattle != null) abilityBattle.reload();
     }
 
     @Override
@@ -154,6 +159,7 @@ public final class MinigameModule implements StsvModule, Listener, TabExecutor {
         if (task != null) task.cancel();
         if (circuit != null) circuit.disable();
         if (alkkagi != null) alkkagi.disable();
+        if (abilityBattle != null) abilityBattle.disable();
         ParkourCleanup.cancel();
         if (plugin.hub() != null) plugin.hub().unprovide("minigames");
         plugin.admin().removeAll(ADMIN_OWNER);
@@ -216,6 +222,11 @@ public final class MinigameModule implements StsvModule, Listener, TabExecutor {
 
     public dev.stsv.core.minigame.alkkagi.Alkkagi alkkagi() {
         return alkkagi;
+    }
+
+    /** 능력자 대전: the hub's card uses {@code abilityBattle().hubValues(p)} (or the provider "ability_battle") and /능력자대전 참가. */
+    public dev.stsv.core.minigame.ability.AbilityBattle abilityBattle() {
+        return abilityBattle;
     }
 
     // ------------------------------------------------------------------------------------------

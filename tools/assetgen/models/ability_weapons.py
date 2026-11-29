@@ -232,13 +232,12 @@ def ability_weapon_pyro():
     round_y(m, "collar", 4.75, 11.25, 4.75, 11.25, 34, 36.5, P_IRON, 1.25)
     round_y(m, "bowl", 2, 14, 2, 14, 36.5, 39.5, P_IRON_DARK, 2.25)
     round_y(m, "bowl_rim", 1.25, 14.75, 1.25, 14.75, 39.5, 41, P_IRON, 2.5)
-    # four curved prongs: out and up, then in over the fire, hooked at the ends
+    # four curved prongs: out and up, then in over the fire
     for sx in (-1, 1):
         for sz in (-1, 1):
             x, z = C + sx * 5.5, C + sz * 5.5
             m.box("prong", (x - 1, 41, z - 1), (x + 1, 48, z + 1), P_IRON)
             m.box("prong_bend", (x - 1 - sx * 1.5, 48, z - 1 - sz * 1.5), (x + 1 - sx * 1.5, 50, z + 1 - sz * 1.5), P_IRON)
-            m.box("prong_hook", (x - 0.75 - sx * 3, 50, z - 0.75 - sz * 3), (x + 0.75 - sx * 3, 51.5, z + 0.75 - sz * 3), P_IRON_DARK)
     # the fire: an ember block, a white-hot heart, tongues of flame licking up through the cage
     m.box("ember", (3.5, 40, 3.5), (12.5, 46, 12.5), P_EMBER)
     m.box("heart", (5.5, 41.5, 5.5), (10.5, 48, 10.5), P_EMBER_HOT)
@@ -295,15 +294,13 @@ def ability_weapon_chrono():
     m = Shrunk("ability_weapon_chrono", CHRONO_K)
     m.group("handle")
     round_y(m, "pommel", 5.5, 10.5, 5.5, 10.5, -10, -7, P_BRASS, 1.25)
-    m.box("pommel_gear", (4.75, -9.25, 7.25), (11.25, -7.75, 8.75), P_BRASS_DARK)
     round_y(m, "grip", 6.5, 9.5, 6.5, 9.5, -7, 6, P_LEATHER, 0.5)
-    for y in (-2.5, 2):
-        round_y(m, "grip_ring", 6.25, 9.75, 6.25, 9.75, y, y + 0.75, P_BRASS, 0.5)
+    round_y(m, "grip_ring", 6.25, 9.75, 6.25, 9.75, -0.5, 0.25, P_BRASS, 0.5)
     m.group("clock")
     # the round clock face: an octagon disc facing north / south, a brass rim, the ivory dial, glowing hour marks
     round_z(m, "rim", -0.5, 16.5, 6, 23, 6.5, 9.5, P_BRASS, 4.5)
     round_z(m, "dial", 0.75, 15.25, 7.25, 21.75, 6.25, 9.75, P_DIAL, 4)
-    for (x, y) in ((7.5, 20), (7.5, 8), (1.75, 14), (13.75, 14), (3.25, 18.25), (11.75, 18.25), (3.25, 9.75), (11.75, 9.75)):
+    for (x, y) in ((7.5, 20), (7.5, 8), (1.75, 14), (13.75, 14)):
         m.box("hour", (x, y, 6), (x + 1, y + 1, 10), P_GOLD)
     round_z(m, "hub", 5.75, 10.25, 12.25, 16.75, 5.75, 10.25, P_BRASS_DARK, 1.25)
     m.box("hub_pin", (7.4, 13.9, 5.5), (8.6, 15.1, 10.5), P_GOLD)

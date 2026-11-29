@@ -2426,9 +2426,16 @@ store:
   board-pay-test: "<gray>시험	<dark_gray>{pay} G"
   todo-ding: "<gold>▶ 띵! 꺼내기"
   todo-warm: "<gold>▶ 데우기"
-  todo-carry: "<green>▶ {box} 상자"
-  todo-empty: "<red>▶ {shelf} 빔"
-  todo-boxes: "<yellow>▶ 배송 상자 {n}"
+  todo-carry: "<green>▶ {box} 상자 → 진열대"
+  todo-till: "<white>▶ 손님 계산"
+  todo-outage: "<yellow>▶ 차단기 올리기"
+  todo-order: "<yellow>▶ 내일 발주"
+  owner-building: "<gray>가게 공사 중 {pct}%"
+  owner-apply: "<yellow>▶ 알바 지원 {n}건"
+  owner-order-empty: "<yellow>▶ 발주 필요 · 빈 진열대 {n}"
+  owner-login: "<#1f9d55>GS26 {store}</#1f9d55> {todo}"
+  todo-empty: "<red>▶ {shelf} 비었음"
+  todo-boxes: "<yellow>▶ 배송 상자 정리 {n}"
   scanner-name: "<#1f9d55>바코드 스캐너"
   vest-name: "<#1f9d55>GS26 근무 조끼"
   # ── 2차 (README "편의점" 내 가게 · 진상 · 신분증 · 폐기 · 청소 · 장면) ──
@@ -2496,8 +2503,8 @@ store:
   todo-ask: "<yellow>▶ 응대"
   todo-waste: "<red>▶ 폐기 {n}"
   todo-waste-carry: "<red>▶ 폐기 → 바구니"
-  todo-water: "<yellow>▶ 온수기"
-  todo-mess: "<yellow>▶ 청소 {n}"
+  todo-water: "<yellow>▶ 온수기 물"
+  todo-mess: "<yellow>▶ 바닥 · 컵 치우기 {n}"
   place:
     snack: 과자 진열대
     noodle: 라면 진열대

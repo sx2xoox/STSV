@@ -126,6 +126,11 @@ commands:
     aliases: [alkkagi, 장기알까기]
     usage: /알까기 [참가|준비|봇 [쉬움|보통|어려움]|나가기|관전 [플레이어]|기록 [플레이어]|규칙]
     permission: stsv.minigame
+  능력자대전:
+    description: "능력자 대전: 참가 · 준비 · 나가기 · 관전 · 연습 · 리롤 · 능력 · 기록"
+    aliases: [능력자, 능대, ability]
+    usage: /능력자대전 [참가|준비|나가기|관전|연습 [능력]|리롤|능력 [이름]|기록 [플레이어]|도움]
+    permission: stsv.minigame
   야간투시:
     description: 야간 투시 켜기·끄기 (켜 두면 접속을 끊거나 죽어도 유지)
     aliases: [nightvision, nv]

@@ -784,6 +784,7 @@ public final class StoreModule extends EcoModule {
                 for (Guest g : new ArrayList<>(sh.guests)) if (g.s == sh.line.getFirst() && g.s.state() == Shopper.State.COUNTER) atCounter(sh, g);
             }
             chores(shop, sh, p, hour);
+            pointAt(sh);
             if (shop.tabletUntil > 0 && System.currentTimeMillis() > shop.tabletUntil) {   // the 발주 tablet back to its screen
                 shop.tabletUntil = 0;
                 show.furnish(shop, "order", show.wanted(shop, "order"));
@@ -2543,6 +2544,8 @@ public final class StoreModule extends EcoModule {
      */
     private void ownerMenu(Player p, Shop shop) {
         p.sendMessage(Lang.msg("store.manage-head", "store", shop.name, "tier", shop.tier() == null ? "" : shop.tier().name()));
+        List<String> todo = ownerHints(shop);
+        if (!todo.isEmpty()) p.sendMessage(Text.mm(String.join(" ", todo)));
         for (UUID u : new ArrayList<>(applied.getOrDefault(shop.name, Set.of()))) askOwner(p, shop, u);
         for (UUID u : new ArrayList<>(book.hired(shop.name))) {
             p.sendMessage(Lang.mm("store.manage-hired", "player", String.valueOf(Bukkit.getOfflinePlayer(u).getName())).append(Component.space())
@@ -3136,6 +3139,7 @@ public final class StoreModule extends EcoModule {
         confirms.remove(e.getPlayer().getUniqueId());
         ordering.remove(e.getPlayer().getUniqueId());
         aimed.remove(e.getPlayer().getUniqueId());
+        lastHint.remove(e.getPlayer().getUniqueId());
     }
 
     /** A worker's shift ends (gone, dead): the helper's part, or the till's (the helper, if any, takes over). */
@@ -3153,6 +3157,10 @@ public final class StoreModule extends EcoModule {
         Shop own = owned(e.getPlayer().getUniqueId());
         Set<UUID> asked = own == null ? null : applied.get(own.name);
         if (asked != null) for (UUID u : new ArrayList<>(asked)) askOwner(e.getPlayer(), own, u);
+        if (own != null) {   // what waits for them there, one line
+            List<String> h = ownerHints(own);
+            if (!h.isEmpty()) e.getPlayer().sendMessage(Lang.msg("store.owner-login", "store", own.name, "todo", String.join(" ", h)));
+        }
     }
 
     @EventHandler
@@ -3197,7 +3205,7 @@ public final class StoreModule extends EcoModule {
         }
         String event = eventRow(sh);
         if (event != null) rows.add(new HudLayout.Board.Row(null, Text.mm(event)));
-        List<String> todos = todos(sh);
+        List<String> todos = todos(sh, viewer);
         if (event != null && todos.size() > 3) todos = todos.subList(0, 3);
         for (String todo : todos) rows.add(new HudLayout.Board.Row(null, Text.mm(todo)));
         StoreLife.Rank r = rank(viewer.getUniqueId());
@@ -3215,29 +3223,141 @@ public final class StoreModule extends EcoModule {
         return null;
     }
 
-    /** What wants doing (the board's last rows, most pressing first). */
-    private List<String> todos(Shift sh) {
-        List<String> out = new ArrayList<>();
+    /** What wants doing now for this worker, most pressing first (StoreTodo). */
+    private List<StoreTodo.Hint> hints(Shift sh, Player viewer) {
         Chores ch = sh.shop.chores;
-        if (sh.till != null && sh.till.g.usual) out.add(Lang.raw("store.todo-usual"));
-        if (!sh.prompts.isEmpty()) out.add(Lang.raw("store.todo-ask"));
-        if (ch.oven() == Chores.Oven.DONE) out.add(Lang.raw("store.todo-ding"));
-        else if (ch.oven() == Chores.Oven.IDLE && (sh.parked != null || (sh.till != null && sh.till.c.asks().contains("warm")))) out.add(Lang.raw("store.todo-warm"));
-        if (ch.carrying() != null && hands.book.who(StoreMotion.heldBox(ch.carrying())) == null) out.add(Lang.raw("store.todo-carry", "box", Lang.raw("store.box." + ch.carrying())));
-        for (String place : ch.empty()) out.add(Lang.raw("store.todo-empty", "shelf", Lang.raw("store.place." + place)));
-        if (!ch.boxes().isEmpty()) out.add(Lang.raw("store.todo-boxes", "n", ch.boxes().size()));
-        if (ch.carriedWaste() > 0 && hands.book.who(StoreMotion.WASTE_BAG) == null) out.add(Lang.raw("store.todo-waste-carry", "n", ch.carriedWaste()));
-        else if (ch.expired(rules.waste().place()) > 0) out.add(Lang.raw("store.todo-waste", "n", ch.expired(rules.waste().place())));
-        if (sh.shop.has("kettle") && ch.water(rules.mess().water()) <= 0) out.add(Lang.raw("store.todo-water"));
-        if (ch.messes() > 0) out.add(Lang.raw("store.todo-mess", "n", ch.messes()));
+        Till t = sh.till;
+        UUID u = viewer.getUniqueId();
+        Shop shop = sh.shop;
+        boolean orderDue = !sh.test && day.ordered(shop, StoreDay.gameDay(shop.world()) + 1) == null
+                && (u.equals(shop.owner) || life.reached(book.served(u), life.order().rank()))
+                && (shop.owner == null || shop.owner.equals(u) || book.hired(shop.name).contains(u));
+        List<String> empty = new ArrayList<>();
+        for (String place : ch.empty()) if (shop.layout().spots().containsKey(place)) empty.add(place);
+        return StoreTodo.list(new StoreTodo.State(!sh.prompts.isEmpty(), t != null && t.g.usual, ch.oven() == Chores.Oven.DONE,
+                t != null && !t.c.paid(), sh.outage,
+                ch.oven() == Chores.Oven.IDLE && (sh.parked != null || (t != null && t.c.asks().contains("warm"))),
+                ch.carrying(), empty, ch.boxes().size(), ch.carriedWaste(), ch.expired(rules.waste().place()),
+                shop.has("kettle") && ch.water(rules.mess().water()) <= 0, ch.messes(), orderDue));
+    }
+
+    /** A hint in words (messages.yml store.todo-*). */
+    private String hintText(StoreTodo.Hint h) {
+        return switch (h.task()) {
+            case ANSWER -> Lang.raw("store.todo-ask");
+            case USUAL -> Lang.raw("store.todo-usual");
+            case DING -> Lang.raw("store.todo-ding");
+            case TILL -> Lang.raw("store.todo-till");
+            case OUTAGE -> Lang.raw("store.todo-outage");
+            case WARM -> Lang.raw("store.todo-warm");
+            case CARRY -> Lang.raw("store.todo-carry", "box", Lang.raw("store.box." + h.arg()));
+            case EMPTY -> Lang.raw("store.todo-empty", "shelf", Lang.raw("store.place." + h.arg()));
+            case WASTE_CARRY -> Lang.raw("store.todo-waste-carry", "n", h.n());
+            case WASTE -> Lang.raw("store.todo-waste", "n", h.n());
+            case WATER -> Lang.raw("store.todo-water");
+            case MESS -> Lang.raw("store.todo-mess", "n", h.n());
+            case BOXES -> Lang.raw("store.todo-boxes", "n", h.n());
+            case ORDER -> Lang.raw("store.todo-order");
+        };
+    }
+
+    /** What wants doing (the board's last rows, most pressing first: the whole list). */
+    private List<String> todos(Shift sh, Player viewer) {
+        List<String> out = new ArrayList<>();
+        for (StoreTodo.Hint h : hints(sh, viewer)) out.add(hintText(h));
         return out.size() > 4 ? out.subList(0, 4) : out;
+    }
+
+    /** The last top hint each worker was shown (its place lights up once when it changes). */
+    private final Map<UUID, String> lastHint = new HashMap<>();
+
+    /** Each second: a worker's top hint changed → a brief sparkle at its place (only they see it). */
+    private void pointAt(Shift sh) {
+        for (UUID u : sh.helper == null ? List.of(sh.worker) : List.of(sh.worker, sh.helper)) {
+            Player p = Bukkit.getPlayer(u);
+            if (p == null) continue;
+            List<StoreTodo.Hint> l = hints(sh, p);
+            StoreTodo.Hint top = l.isEmpty() ? null : l.getFirst();
+            String key = top == null ? "" : top.task() + ":" + top.arg();
+            if (key.equals(lastHint.put(u, key)) || top == null) continue;
+            double[] at = hintSpot(sh, top);
+            if (at == null) continue;
+            Location l0 = sh.shop.at(at[0], at[1], at[2], 0);
+            p.spawnParticle(Particle.WAX_OFF, l0, 10, 0.3, 0.3, 0.3, 0.6);
+        }
+    }
+
+    /** Where a hint's thing is (local x, y, z), or null (nothing to point at). */
+    private double[] hintSpot(Shift sh, StoreTodo.Hint h) {
+        StoreLayout.Layout l = sh.shop.layout();
+        String role = switch (h.task()) {
+            case DING, WARM -> "microwave";
+            case OUTAGE -> null;
+            case CARRY -> shelfRole(h.arg().equals("drink") ? "fridge" : h.arg());
+            case EMPTY -> shelfRole(h.arg());
+            case USUAL -> sh.till == null || sh.till.g.usualItem == null ? null : shelfRole(placeOf(sh.till.g.usualItem));
+            case WASTE_CARRY -> "waste";
+            case WASTE -> shelfRole(rules.waste().place());
+            case WATER -> "kettle";
+            case ORDER -> "order";
+            default -> null;
+        };
+        if (h.task() == StoreTodo.Task.OUTAGE) return new double[]{StoreDay.BREAKER[0] + 0.5, StoreDay.BREAKER[1] + 0.5, StoreDay.BREAKER[2] + 0.5};
+        if (h.task() == StoreTodo.Task.TILL) return new double[]{-2.4, StoreLayout.TOP + 0.3, 8.4};
+        if (h.task() == StoreTodo.Task.BOXES) {
+            HallLayout.Point b = l.boxes().getFirst();
+            return new double[]{b.x(), b.y() + 0.6, b.z()};
+        }
+        if (h.task() == StoreTodo.Task.MESS) {
+            Chores ch = sh.shop.chores;
+            if (!ch.spills().isEmpty()) {
+                StoreLayout.Node n = l.nodes().get(ch.spills().getFirst());
+                if (n != null) return new double[]{n.x(), 0.3, n.z()};
+            }
+            for (int i = 0; i < StoreLayout.EAT.size(); i++) if (ch.cup(i)) return cupSpot(i);
+            return null;
+        }
+        StoreLayout.Piece pc = role == null ? null : l.piece(role);
+        if (pc == null) return null;
+        return new double[]{(pc.x0() + pc.x1()) / 2.0 + 0.5, 1.3, (pc.z0() + pc.z1()) / 2.0 + 0.5};
+    }
+
+    private static String shelfRole(String place) {
+        if (place == null) return null;
+        return switch (place) {
+            case "fridge" -> "fridge_1";
+            case "freezer" -> "freezer";
+            default -> "shelf_" + place;
+        };
+    }
+
+    /** A store owner's own list (StoreTodo.owner): their store being built, applicants, tomorrow's 발주. */
+    private List<String> ownerHints(Shop shop) {
+        int pct = building(shop.name) ? jobPct : -1;
+        boolean orderDue = day.ordered(shop, StoreDay.gameDay(shop.world()) + 1) == null;
+        int empty = 0;
+        for (String place : shop.chores.empty()) if (shop.layout().spots().containsKey(place)) empty++;
+        List<String> out = new ArrayList<>();
+        for (StoreTodo.OwnerHint h : StoreTodo.owner(pct, applied.getOrDefault(shop.name, Set.of()).size(), orderDue, empty)) {
+            out.add(switch (h.what()) {
+                case BUILDING -> Lang.raw("store.owner-building", "pct", h.n());
+                case APPLICANTS -> Lang.raw("store.owner-apply", "n", h.n());
+                case ORDER -> h.n() > 0 ? Lang.raw("store.owner-order-empty", "n", h.n()) : Lang.raw("store.todo-order");
+            });
+        }
+        return out;
     }
 
     private Component actionLine(Player viewer) {
         Shop shop = working.get(viewer.getUniqueId());
-        if (shop == null || shop.shift == null) return null;
+        if (shop == null || shop.shift == null) return ownerLine(viewer);
         Shift sh = shop.shift;
         List<ActionLine.Part> parts = new ArrayList<>();
+        List<StoreTodo.Hint> todo = hints(sh, viewer);
+        if (!todo.isEmpty()) {   // the one thing to do now
+            String h = hintText(todo.getFirst());
+            parts.add(new ActionLine.Part(h, Text.plain(h), 0));
+        }
         if (sh.rush != null) {   // 러시!
             String r = Lang.raw("store.line-rush", "n", sh.rush.served(), "all", sh.rush.target());
             parts.add(new ActionLine.Part(r, Text.plain(r), 0));
@@ -3252,7 +3372,7 @@ public final class StoreModule extends EcoModule {
         } else parts.add(new ActionLine.Part(Lang.raw("store.line-idle"), Text.plain(Lang.raw("store.line-idle")), 0));
         int queue = Math.max(0, sh.line.size() - (t == null ? 0 : 1));
         String q = Lang.raw("store.line-queue", "n", queue);
-        parts.add(new ActionLine.Part(q, Text.plain(q), 1));
+        if (queue > 0 || todo.isEmpty()) parts.add(new ActionLine.Part(q, Text.plain(q), 1));
         List<ActionLine.Part> fit = ActionLine.fit(parts, ActionLine.MOST, 4);
         StringBuilder b = new StringBuilder();
         for (ActionLine.Part p : fit) {
@@ -3260,6 +3380,16 @@ public final class StoreModule extends EcoModule {
             b.append(p.mm());
         }
         return Text.mm(b.toString());
+    }
+
+    /** A store owner at (or near) their closed store: what only they do, on the action line. */
+    private Component ownerLine(Player viewer) {
+        Shop own = owned(viewer.getUniqueId());
+        if (own == null || !viewer.getWorld().getName().equals(own.site.world())) return null;
+        double[] m = own.site.middle();
+        if (Math.hypot(viewer.getLocation().getX() - m[0], viewer.getLocation().getZ() - m[1]) > AWAY) return null;
+        List<String> h = ownerHints(own);
+        return h.isEmpty() ? null : Text.mm(String.join(" ", h));
     }
 
     // ------------------------------------------------------------------------------------------ admin
@@ -3495,9 +3625,13 @@ public final class StoreModule extends EcoModule {
     }
 
     /** The build's progress (through the HUD's own line: a bare action bar is overdrawn the next tick). */
-    private static void progress(Player p, int pct) {
+    private void progress(Player p, int pct) {
+        jobPct = pct;
         HudModule.flash(p, Lang.mm("store.build-progress", "pct", pct), 1500);
     }
+
+    /** How far the build job has got (its last progress). */
+    private int jobPct;
 
     private Path undoFile(String name) {
         return eco.getDataFolder().toPath().resolve("store").resolve(name + ".undo");
