@@ -70,33 +70,6 @@ minigames:
       enabled: true
       # 레이스 하나에 관전자 최대 수
       max-per-race: 16
-  # 점프맵 (/점프맵): 코스 3개 (쉬움 · 보통 · 어려움) + 매일 바뀌는 오늘의 코스 + 관리자가 지어 등록한 코스. README "점프맵"
-  parkour:
-    # 같이 출발 대기실 시간 (초). 방장은 바로 출발할 수 있음
-    lobby-seconds: 20
-    # 같이 출발 최대 인원
-    max-group: 8
-    # 같이 출발이 이보다 길어지면 끝냄 (분)
-    max-group-minutes: 20
-    # 코스 신기록 · 처음 깬 사람 · 같이 출발 대기실을 서버 전체에 알림
-    announce: true
-    # 고스트: 내 최고 기록 · 코스 기록을 반투명 사람으로 함께 달림 (단축바의 고스트 아이템, 그 사람에게만 보임)
-    ghost:
-      enabled: true
-      # 몇 틱마다 자리를 기록할지 (1 ~ 4)
-      record-every-ticks: 2
-      # 코스마다 남기는 고스트 수 (플레이어마다 가장 빠른 기록 하나)
-      max-stored-per-course: 100
-    # 오늘의 코스: 매일 05:00 (한국 시간) 에 새로 지음
-    daily:
-      enabled: true
-    # 관전: /점프맵 관전 <플레이어>
-    spectate:
-      enabled: true
-      # 한 사람을 보는 관전자 최대 수
-      max-per-runner: 8
-    # 장치 블록(사라지는 발판 · 움직이는 발판 · 시간 문)을 보내 주는 거리 (블록)
-    gadget-view-distance: 72
   # 장기알까기 (/알까기): 장기판 위에서 장기알 튕기기, 1:1 또는 봇. README "미니게임 · 장기알까기"
   alkkagi:
     # 판 수 (한 판에 한 게임. 미니게임 월드 x=-8188, z=-8189 부터 48블록 간격으로 지음)

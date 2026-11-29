@@ -1768,4 +1768,9 @@ from models import store_action as _ACTION  # noqa: E402
 FURNITURE4 = _ACTION.FURNITURE4
 ALL4 = _ACTION.ALL4
 
-ALL = {**FURNITURE, **DISPLAY, **ALL3, **ALL4}
+# 마무리 (docs/plans/편의점_점검.md §10, models/store_finish.py): the door leaves, the basket, the inspector's clipboard,
+# the 24시 sticker
+from models import store_finish as _FINISH  # noqa: E402
+ALL5 = _FINISH.ALL5
+
+ALL = {**FURNITURE, **DISPLAY, **ALL3, **ALL4, **ALL5}

@@ -29,7 +29,6 @@ final class Hub {
         // the minigame pages (/미니게임) with the economy's dock
         core.menus().override("stsv:hub_minigame", "economy:hub_minigame");
         core.menus().override("stsv:hub_circuit", "economy:hub_circuit");
-        core.menus().override("stsv:hub_parkour", "economy:hub_parkour");
         core.hub().provide(EcoPlugin.ADMIN_OWNER, p -> values(eco, p));
     }
 
@@ -40,7 +39,6 @@ final class Hub {
             core.menus().override(dev.stsv.core.gui.HubModule.MENU, null);
             core.menus().override("stsv:hub_minigame", null);
             core.menus().override("stsv:hub_circuit", null);
-            core.menus().override("stsv:hub_parkour", null);
         }
         if (core.hub() != null) core.hub().unprovide(EcoPlugin.ADMIN_OWNER);
     }

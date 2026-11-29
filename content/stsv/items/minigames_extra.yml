@@ -1,4 +1,4 @@
-# 미니게임 장기알까기 · 점프맵의 모델 (docs/plans/미니게임_알까기_점프맵_기획안.md §6 작업 계약). 게임이 아이템 디스플레이로만 보여 줌:
+# 미니게임 장기알까기의 모델 (docs/plans/미니게임_알까기_점프맵_기획안.md §6 작업 계약). 게임이 아이템 디스플레이로만 보여 줌:
 # 아무에게도 주지 않음 (/관리자 지급 으로 볼 수는 있음). 모델: tools/assetgen/models/minigame_extra.py (크기 · 방향 · 기준점은 그 파일 맨 위),
 # 만들기: python3 tools/assetgen/minigame_extra_assets.py --preview (docs/previews/minigame_extra.png)
 # 모든 모델은 디스플레이 크기 1 로 띄움 (크기는 모델에 들어 있음). 힘 고리에 색을 입히려면 item_model stsv:janggi_power_ring_tint
@@ -124,59 +124,4 @@ janggi_power_ring:
   material: paper
   name: "<#d9b679>장기알까기 힘 고리"
   model: janggi_power_ring
-  max-stack: 1
-
-# ── 점프맵 ──────────────────────────────────────────────────────────────────────────────────────
-parkour_checkpoint:
-  material: paper
-  name: "<#7fd6ff>점프맵 체크포인트"
-  model: parkour_checkpoint
-  max-stack: 1
-
-parkour_checkpoint_done:
-  material: paper
-  name: "<#7fd6ff>점프맵 체크포인트 (지남)"
-  model: parkour_checkpoint_done
-  max-stack: 1
-
-parkour_finish:
-  material: paper
-  name: "<#7fd6ff>점프맵 결승 아치"
-  model: parkour_finish
-  max-stack: 1
-
-parkour_pad_jump:
-  material: paper
-  name: "<#7fd6ff>점프맵 점프대"
-  model: parkour_pad_jump
-  max-stack: 1
-
-parkour_pad_vanish:
-  material: paper
-  name: "<#7fd6ff>점프맵 사라지는 발판 표지"
-  model: parkour_pad_vanish
-  max-stack: 1
-
-parkour_gate_time:
-  material: paper
-  name: "<#7fd6ff>점프맵 시간 문"
-  model: parkour_gate_time
-  max-stack: 1
-
-parkour_portal:
-  material: paper
-  name: "<#7fd6ff>점프맵 순간이동 문"
-  model: parkour_portal
-  max-stack: 1
-
-parkour_lowgrav:
-  material: paper
-  name: "<#7fd6ff>점프맵 낮은 중력 표지"
-  model: parkour_lowgrav
-  max-stack: 1
-
-parkour_start:
-  material: paper
-  name: "<#7fd6ff>점프맵 출발 발판"
-  model: parkour_start
   max-stack: 1

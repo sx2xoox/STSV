@@ -1,9 +1,11 @@
-# 점프맵 칭호 (README "점프맵"). 게임이 줌: 어려움(하늘 정원) 완주, 코스 신기록 (오늘의 코스 제외)
+# 옛 점프맵의 칭호. 점프맵은 없어져서 더는 얻을 수 없음: 이미 받은 사람이 계속 쓰도록 남겨 둠 (hidden: 안 가진 사람의 목록엔 안 보임)
 parkour_sky:
   name: "<#ffc0e0>[하늘 정원]"
-  description: "점프맵 어려움 · 하늘 정원 완주"
+  description: "옛 점프맵 · 하늘 정원 완주"
   category: achievement
+  hidden: true
 parkour_record:
   name: "<#ffd36b>[점프맵 신기록]"
-  description: "점프맵 코스 신기록을 세움"
+  description: "옛 점프맵 · 코스 신기록"
   category: ranking
+  hidden: true

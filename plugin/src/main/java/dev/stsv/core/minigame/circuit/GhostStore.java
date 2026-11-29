@@ -35,17 +35,10 @@ public final class GhostStore {
     };
 
     public GhostStore(Db db) {
-        this(db, "stsv_circuit_ghosts", "circuit_ghosts");
-    }
-
-    /** A store in a table of its own (점프맵's runners: stsv_parkour_ghosts), the same columns. */
-    public GhostStore(Db db, String table, String migration) {
         this.db = db;
-        this.table = table;
-        this.migration = migration;
     }
 
-    private final String table, migration;
+    private final String table = "stsv_circuit_ghosts", migration = "circuit_ghosts";
 
     /** Creates the table and reads what every ghost is (blocking: only while the plugin starts). */
     public void init() {

@@ -6,6 +6,7 @@ sheet.
     python3 tools/assetgen/store_assets.py --no-sheet # models + equipment + the two store NPC skins only
     python3 tools/assetgen/store_assets.py --sheet3-only  # docs/previews/store_assets_3.png only (nothing in the pack touched)
     python3 tools/assetgen/store_assets.py --sheet4-only  # docs/previews/store_assets_4.png only (§17: held things, states, goods)
+    python3 tools/assetgen/store_assets.py --finish-only  # the 마무리 models only (models/store_finish.py) + docs/previews/store_finish.png
     (the sheet needs: cd tools/assetgen/render && npm install)
 
   models     economy/content/economy/models/store_*.bbmodel (models/store.py; economy_models.ALL has them too, so a
@@ -730,7 +731,118 @@ def sheet5(path=SHEET5):
     return path
 
 
+SHEET6 = REPO / "docs" / "previews" / "store_finish.png"
+
+
+def write_finish():
+    """Only the 마무리 models (models/store_finish.py ALL5): nothing else in the pack is rewritten."""
+    from models import store as S  # noqa: F401 (store first: it imports store_finish at its end)
+    from models import store_finish as F
+    (PACK / "models").mkdir(parents=True, exist_ok=True)
+    BUILD.mkdir(exist_ok=True)
+    for name, fn in F.ALL5.items():
+        fn().write(PACK / "models" / f"{name}.bbmodel", BUILD / f"eco_{name}.preview.json")
+    return list(F.ALL5)
+
+
+def sheet6(path=SHEET6):
+    """The 마무리 pieces: the glass door pair shut and open in the store's doorway (from the pavement and from inside),
+    a customer with the basket, the empty basket on the floor, the inspector with the clipboard, the score sheet lying
+    on the counter, the 24시 sticker on the glass beside the door (outside, and its back from inside)."""
+    from models import store as S
+    from models import store_finish as F
+    import economy_bus_skins as B
+    BUILD.mkdir(exist_ok=True)
+    keys = list(F.ALL5) + ["store_counter"]
+    models = {k: S.ALL[k]() for k in keys}
+    pv = {k: m.to_preview() for k, m in models.items()}
+    pvs = {k: (pv[k], models[k].display) for k in keys}
+    tex = _floor_tex()
+    for p_ in pv.values():
+        tex.update(p_["textures"])
+    skins = {k: B.NPCS[k]() for k in B.STORE_NPCS}
+    tex.update({k: _uri(sk.finish()) for k, sk in skins.items()})
+    shopper = B.TYPES[[t for t, _, _ in B.TYPES].index("office")][2](1)
+    tex["shopper"] = _uri(shopper.finish())
+    from PIL import Image as _I
+    tex["glasswall"] = _uri(_I.new("RGBA", (16, 16), (200, 230, 240, 70)))
+    tex["post"] = _uri(_I.new("RGBA", (16, 16), (31, 120, 70, 255)))
+    els, views, labels = [], [], []
+    W = 1600
+
+    def view(x, y, w, h, centre, radius, az, el, k, label, fov=35):
+        views.append({"x": x, "y": y, "w": w, "h": h, "az": az, "el": el, "k": k, "center": centre, "radius": radius,
+                      "fov": fov, "far": 6000})
+        labels.append((x, y, label))
+
+    def doorway(ox, swing):
+        """The front wall around a 2-wide doorway (x ox .. ox + 32 px), the leaves turned `swing` degrees out (-z)."""
+        els.append(_plane("pave", ox - 48, -40, ox + 80, 0))
+        els.append(_plane("tile", ox - 48, 16, ox + 80, 60))
+        for (a, b) in ((ox - 48, ox - 16), (ox + 48, ox + 80)):
+            els.append({"from": [a, 0, 0], "to": [b, 48, 16], "shade": True, "rotation": None,
+                        "faces": {f: {"uv": [0, 0, 16, 16], "texture": "glasswall"} for f in ("north", "south", "up")}})
+        for a in (ox - 16, ox + 32):
+            els.append({"from": [a, 0, 0], "to": [a + 16, 48, 16], "shade": True, "rotation": None,
+                        "faces": {f: {"uv": [0, 0, 16, 16], "texture": "post"} for f in ("north", "south", "east", "west", "up")}})
+        els.append({"from": [ox, 32, 0], "to": [ox + 32, 48, 16], "shade": True, "rotation": None,
+                    "faces": {f: {"uv": [0, 0, 16, 16], "texture": "post"} for f in ("north", "south", "down", "up")}})
+        # the preview's +x is the viewer's left from the north (outside): the left leaf (seen from outside) hinges at
+        # ox + 32 and runs -x; the right one hinges at ox and runs +x
+        els.extend(_placed(pv["store_door"], (ox, 16, 8), 1, turn=-swing))
+        els.extend(_placed(pv["store_door"], (ox + 32, 16, 8), 1, turn=180 + swing))
+
+    # row 1: the doorway shut / open, from the pavement and from inside
+    doorway(0, 0)
+    doorway(400, 85)
+    view(0, 0, 400, 460, [16, 18, 0], 70, 0, 6, 1.6, "store_door · 닫힘 (보도에서)")
+    view(400, 0, 400, 460, [416, 18, 0], 70, 20, 6, 1.6, "열림 (85°, 바깥쪽으로)")
+    view(800, 0, 400, 460, [416, 18, 4], 70, 160, 10, 1.6, "열림 · 안에서")
+    view(1200, 0, 400, 460, [16, 18, 4], 70, 200, 10, 1.6, "닫힘 · 안에서")
+    # the sticker on the wall's glass left of the doorway (seen from outside)
+    els.extend(_placed(pv["store_sticker_24"], (-32, 22, -0.05), 1, turn=0))
+    y0 = 460
+    # row 2: a customer with the basket, the empty basket on the floor, the inspector with the clipboard, the sheet
+    els += _figure("shopper", False, (1000, 24, 0), pvs, main="store_basket")
+    els.append(_plane("tile", 960, -40, 1060, 40))
+    view(0, y0, 400, 460, [1004, 16, 0], 36, 28, 10, 1.9, "store_basket (손님이 듦)")
+    view(400, y0, 400, 460, [1004, 10, 0], 30, 120, 18, 2.4, "옆에서")
+    els.extend(_placed(pv["store_basket_empty"], (1040, 0 - 6 + 8, 0), 1))
+    els += _figure("hq_inspector", True, (1200, 24, 0), pvs, main="store_clipboard")
+    els.append(_plane("tile", 1160, -40, 1260, 40))
+    view(800, y0, 400, 460, [1204, 16, 0], 36, 25, 8, 1.9, "점검원 + store_clipboard")
+    els.extend(_placed(pv["store_counter"], (1400, 8, 0), 1))
+    els.extend(_placed(pv["store_clipboard"], (1396, 15.25, 4), 0.75, turn=10))
+    els.append(_plane("tile", 1360, -40, 1440, 40))
+    view(1200, y0, 400, 460, [1398, 16, 2], 26, 15, 40, 2.2, "계산대 위 점수표 (0.75배)")
+    y0 += 460
+    # row 3: the basket empty close, the sticker close (face and back)
+    view(0, y0, 400, 300, [1040, 4, 0], 18, 30, 30, 3.0, "store_basket_empty (계산대 앞 바닥)")
+    view(400, y0, 600, 300, [-32, 22, 0], 16, 0, 4, 3.0, "store_sticker_24 (길 쪽)")
+    view(1000, y0, 600, 300, [-32, 22, 0], 16, 180, 4, 3.0, "뒷면 (가게 안에서)")
+    H = y0 + 300
+
+    src = BUILD / "store_finish.preview.json"
+    src.write_text(json.dumps({"textures": tex, "elements": els, "grid": False, "size": [W, H], "views": views}))
+    shot = BUILD / "store_finish.render.png"
+    subprocess.run(["node", str(RENDER), str(src), str(shot)], check=True, stdout=subprocess.DEVNULL)
+    out = Image.new("RGBA", (W, H), (27, 29, 34, 255))
+    out.alpha_composite(Image.open(shot).convert("RGBA"), (0, 0))
+    d = ImageDraw.Draw(out)
+    f = _font(17)
+    for (x, y, label) in labels:
+        tw = d.textlength(label, font=f)
+        d.rectangle((x + 6, y + 6, x + 16 + tw, y + 32), fill=(20, 22, 26, 210))
+        d.text((x + 11, y + 8), label, font=f, fill=(240, 236, 220))
+    out.convert("RGB").save(path, optimize=True)
+    return path
+
+
 if __name__ == "__main__":
+    if "--finish-only" in sys.argv:
+        print(write_finish(), "written")
+        print(sheet6())
+        sys.exit()
     if "--sheet5-only" in sys.argv:
         print(sheet5())
         sys.exit()

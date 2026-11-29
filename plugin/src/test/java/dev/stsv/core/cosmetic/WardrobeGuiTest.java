@@ -261,7 +261,7 @@ class WardrobeGuiTest {
         assertTrue(problems.isEmpty(), problems.toString());
         assertEquals(java.util.Set.of("stsv:wardrobe", "stsv:profile", "stsv:titles", "stsv:achievements", "stsv:achievement_list", "stsv:hub", "stsv:hub_money", "stsv:hub_style", "stsv:hub_rank", "stsv:gacha", "stsv:nick_colors", "stsv:tuning",
                         "stsv:donation", "stsv:donation_buy", "stsv:emote_wheel", "stsv:emote_pick",
-                        "stsv:hub_minigame", "stsv:hub_circuit", "stsv:hub_parkour", "stsv:circuit_lobby", "stsv:circuit_watch"),
+                        "stsv:hub_minigame", "stsv:hub_circuit", "stsv:circuit_lobby", "stsv:circuit_watch"),
                 menus.stream().map(MenuSpec::id).collect(java.util.stream.Collectors.toSet()));
         Integer panel = null;
         for (MenuSpec m : menus) {

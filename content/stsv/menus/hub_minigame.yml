@@ -3,7 +3,6 @@
 # 자리표시자 (코어 미니게임 모듈): {circuit_status} 지금 대기 · 레이스 인원, {track_<id>_state} 그 트랙 상태,
 #   {track_<id>_best} 트랙 최고 기록, {track_<id>_mine} 내 최고 기록 (id: village, canyon, glacier, forest, city)
 #   장기알까기: {alkkagi_status} 대기 인원 · 진행 판 수, {alkkagi_mine} 내 전적
-#   점프맵: {parkour_status}, {parkour_groups}, {pk_<id>_best|mine|state} (id: hanok, scaffold, sky, daily), {pk_daily_name}
 hub_minigame:
   title: ""
   plaque: "미니게임"
@@ -41,15 +40,16 @@ hub_minigame:
       name: "<white>장기알까기 <gray>· 1:1 · 봇"
       lore: ["<gray>장기알을 튕겨 상대 알을 모두 떨어뜨리기", "<gray>{alkkagi_status}", "<gray>{alkkagi_mine}", "", "<yellow>클릭: 참가 <dark_gray>(혼자면 봇과)", "<yellow>우클릭: 순위"]
     c:
-      action: "hub:go:stsv:hub_parkour"
+      # 다음 게임 자리 (아직 없음: 눌러도 아무 일 없음)
+      action: ""
       icon: stsv:gui/blank
-      material: RABBIT_FOOT
-      scene: parkour
-      label: "점프맵"
-      sub: "기록 도전"
-      accent: "#7fd6ff"
-      name: "<white>점프맵 <gray>· 기록 도전"
-      lore: ["<gray>코스 3개 · 매일 바뀌는 오늘의 코스", "<gray>{parkour_status}", "", "<yellow>클릭: 열기"]
+      material: BLAZE_POWDER
+      scene: abilities
+      label: "능력자 대전"
+      sub: "준비 중"
+      accent: "#c58bff"
+      name: "<white>능력자 대전"
+      lore: ["<gray>준비 중"]
     B:
       action: "command:건축월드"
       icon: stsv:gui/blank
@@ -209,166 +209,6 @@ hub_circuit:
       label: "나가기"
       accent: "#ec6a60"
       name: "<white>대기실 · 레이스 나가기"
-      lore: ["<gray>들어가기 전 자리로 돌아감", "", "<yellow>클릭: 나가기"]
-    B:
-      action: "command:건축월드"
-      icon: stsv:gui/blank
-      material: BRICKS
-      art: hub:build
-      name: "<white>건축월드로"
-      lore: ["<gray>땅을 사서 집 짓는 곳", "<dark_gray>{warmup}초 가만히"]
-    Y:
-      action: "hub:run:야생월드|run:rtp"
-      icon: stsv:gui/blank
-      material: OAK_SAPLING
-      art: hub:wild
-      name: "<white>야생월드로"
-      lore: ["<gray>자원 캐는 곳 · 보호 없음", "<gray>지옥 · 엔드는 포털로", "<yellow>우클릭: 다른 무작위 위치 <dark_gray>(야생월드에서)", "<dark_gray>{warmup}초 가만히 · 재사용 {cooldown}초"]
-    t:
-      action: "hub:suggest:tpa|suggest:tpahere"
-      icon: stsv:gui/blank
-      material: ENDER_PEARL
-      art: hub:tp
-      name: "<white>텔레포트 요청"
-      lore: ["<gray>상대가 수락하면 이동", "<yellow>클릭: 가기 <dark_gray>· /tpa", "<yellow>우클릭: 내 쪽으로 부르기"]
-    n:
-      action: "command:야간투시"
-      icon: stsv:gui/blank
-      material: ENDER_EYE
-      art: hub:night
-      name: "<white>야간 투시 <gray>· {night_vision}"
-      lore: ["<gray>죽거나 나가도 유지", "<yellow>클릭: 켜기·끄기"]
-    v:
-      action: "command:탈것"
-      icon: stsv:gui/blank
-      material: MINECART
-      art: hub:vehicle
-      name: "<white>내 탈것"
-      lore: ["<gray>내 탈것 목록", "<dark_gray>양도 · 함께 쓸 사람: /탈것"]
-    w:
-      action: "command:ㅆ"
-      icon: stsv:gui/blank
-      material: CAULDRON
-      art: hub:trash
-      name: "<white>쓰레기통"
-      lore: ["<gray>넣고 닫으면 사라짐", "<dark_gray>탈것·지게는 돌려받음 · /ㅆ"]
-    h:
-      action: "command:사이드바"
-      icon: stsv:gui/blank
-      material: PAPER
-      art: hub:sidebar
-      name: "<white>사이드바 켜기·끄기"
-      lore: ["<gray>오른쪽 정보 패널", "<dark_gray>위치·크기: /사이드바"]
-    s:
-      action: "command:후원"
-      icon: stsv:gui/blank
-      material: NETHER_STAR
-      art: hub:star
-      name: "<white>후원 상점"
-      lore: ["<gray>후원 재화(별)로 사는 꾸미기"]
-    X:
-      action: "hub:go:stsv:hub"
-      icon: stsv:gui/blank
-      material: ARROW
-      art: hub:back
-      name: "<white>뒤로"
-      lore: ["<gray>통합 메뉴 첫 화면"]
-
-hub_parkour:
-  title: ""
-  plaque: "점프맵"
-  rows: 6
-  theme: hanok
-  frame: {left: 30, right: 30, top: 20, scale: 2}
-  dock: 5
-  background: stsv:gui/hub_parkour
-  layout:
-    - "AACC.DDEE"
-    - "AACC.DDEE"
-    - "....O...."
-    - "FFGG.VVWW"
-    - "FFGG.VVWW"
-    - "BYtnXvwhs"
-  buttons:
-    A:
-      action: "hub:run:점프맵 시작 쉬움|run:점프맵 기록 쉬움"
-      icon: stsv:gui/blank
-      material: DARK_OAK_STAIRS
-      art: hub:build
-      label: "한옥 지붕"
-      accent: "#8fdc6a"
-      name: "<white>쉬움 · 한옥 지붕 <gold>★"
-      lore: ["<gray>기와지붕을 건너 탑 꼭대기까지", "<gray>{pk_hanok_state}", "<gray>코스 기록 <white>{pk_hanok_best}", "<gray>내 기록 <white>{pk_hanok_mine}", "", "<yellow>클릭: 출발", "<yellow>우클릭: 순위"]
-    C:
-      action: "hub:run:점프맵 시작 보통|run:점프맵 기록 보통"
-      icon: stsv:gui/blank
-      material: SCAFFOLDING
-      art: hub:job
-      label: "공사장 비계"
-      accent: "#ffb347"
-      name: "<white>보통 · 공사장 비계 <gold>★★★"
-      lore: ["<gray>비계와 크레인을 넘어 옥상 헬기장까지", "<gray>{pk_scaffold_state}", "<gray>코스 기록 <white>{pk_scaffold_best}", "<gray>내 기록 <white>{pk_scaffold_mine}", "", "<yellow>클릭: 출발", "<yellow>우클릭: 순위"]
-    D:
-      action: "hub:run:점프맵 시작 어려움|run:점프맵 기록 어려움"
-      icon: stsv:gui/blank
-      material: CHERRY_SAPLING
-      art: hub:wild
-      label: "하늘 정원"
-      accent: "#ffc0e0"
-      name: "<white>어려움 · 하늘 정원 <gold>★★★★★"
-      lore: ["<gray>구름 위 섬들, 장치가 가득", "<gray>{pk_sky_state}", "<gray>코스 기록 <white>{pk_sky_best}", "<gray>내 기록 <white>{pk_sky_mine}", "<dark_gray>깨면 칭호 [하늘 정원]", "", "<yellow>클릭: 출발", "<yellow>우클릭: 순위"]
-    E:
-      action: "hub:run:점프맵 시작 오늘|run:점프맵 기록 오늘"
-      icon: stsv:gui/blank
-      material: CLOCK
-      art: hub:event
-      label: "오늘의 코스"
-      accent: "#7fd4ff"
-      name: "<white>오늘의 코스 <gray>· {pk_daily_name}"
-      lore: ["<gray>매일 05시에 새 코스", "<gray>오늘 기록 <white>{pk_daily_best}", "<gray>내 기록 <white>{pk_daily_mine}", "", "<yellow>클릭: 출발", "<yellow>우클릭: 오늘 순위"]
-    O:
-      action: "hub:suggest:점프맵 관전 "
-      icon: stsv:gui/blank
-      material: ENDER_EYE
-      socket: true
-      art: stsv:gui/self_view
-      name: "<white>관전 <gray>· 달리는 사람 구경"
-      lore: ["<gray>{parkour_status}", "<gray>/점프맵 관전 <플레이어>", "", "<yellow>클릭: 입력"]
-    F:
-      action: "hub:run:점프맵 같이|run:점프맵 같이 시작"
-      icon: stsv:gui/blank
-      material: LEAD
-      art: hub:circuit_join
-      label: "같이 출발"
-      accent: "#7fd6ff"
-      name: "<white>같이 출발"
-      lore: ["<gray>모여서 다 같이 출발", "<gray>{parkour_groups}", "<dark_gray>장치는 사람마다 따로라 방해 없음", "", "<yellow>클릭: 대기실 <dark_gray>(쉬움)", "<yellow>우클릭: 바로 출발 <dark_gray>(방장)"]
-    G:
-      action: "hub:run:점프맵 코스"
-      icon: stsv:gui/blank
-      material: MAP
-      art: hub:minigame
-      label: "모든 코스"
-      accent: "#b9a6ff"
-      name: "<white>모든 코스"
-      lore: ["<gray>관리자가 지은 코스도 여기에", "", "<yellow>클릭: 목록"]
-    V:
-      action: "hub:run:점프맵 기록"
-      icon: stsv:gui/blank
-      material: GOLDEN_HELMET
-      art: hub:circuit_rank
-      label: "기록·순위"
-      accent: "#e0b04a"
-      name: "<white>기록 · 순위"
-      lore: ["<gray>코스마다 상위 기록 · 내 기록", "", "<yellow>클릭: 기록"]
-    W:
-      action: "hub:run:점프맵 나가기"
-      icon: stsv:gui/blank
-      material: BARRIER
-      art: hub:circuit_leave
-      label: "나가기"
-      accent: "#ec6a60"
-      name: "<white>코스 · 대기실 나가기"
       lore: ["<gray>들어가기 전 자리로 돌아감", "", "<yellow>클릭: 나가기"]
     B:
       action: "command:건축월드"

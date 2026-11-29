@@ -66,7 +66,7 @@ def main():
     from models import vehicle_lights
     from models import vehicle_tools          # 작업기 (vehicle_tools.yml); preview sheet: vehicle_tools_preview.py
     from models import toys                   # 장난감 시리즈 (held tools' looks, the party firework); preview sheet: toys_preview.py
-    from models import minigame_extra         # 장기알까기 · 점프맵 (minigames_extra.yml); only these + sheet: minigame_extra_assets.py
+    from models import minigame_extra         # 장기알까기 (minigames_extra.yml); only these + sheet: minigame_extra_assets.py
     import importlib
     # 도구 스킨 세트 (models/skinset_<id>.py, the toy series' frame): 후원 5 + 골드 5; preview: toys_preview.py --module skinset_<id>
     skinsets = [importlib.import_module(f"models.skinset_{n}") for n in SKINSETS]

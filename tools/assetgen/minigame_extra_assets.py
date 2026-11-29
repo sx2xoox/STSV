@@ -1,5 +1,5 @@
 """
-장기알까기 · 점프맵 models (models/minigame_extra.py): writes only these models into the core pack and renders their sheet.
+장기알까기 models (models/minigame_extra.py): writes only these models into the core pack and renders their sheet.
 
     python3 minigame_extra_assets.py            # content/stsv/models/<id>.bbmodel for every model in minigame_extra.ALL
     python3 minigame_extra_assets.py --preview  # + docs/previews/minigame_extra.png (needs: cd render && npm install)
@@ -70,14 +70,6 @@ def place(name, at=(0, 0, 0), yaw=0, models=None):
     return data["textures"], els
 
 
-def _solid(rgb):
-    import base64
-    import io
-    b = io.BytesIO()
-    Image.new("RGBA", (16, 16), (*rgb, 255)).save(b, "PNG")
-    return "data:image/png;base64," + base64.b64encode(b.getvalue()).decode()
-
-
 def render(data, tag):
     src, png = BUILD / f"mx_{tag}.json", BUILD / f"mx_{tag}.png"
     src.write_text(json.dumps(data))
@@ -144,35 +136,7 @@ def preview(models, out):
                   "center": [B[0] + 30, 2, B[2] + 30], "far": 5000})
     labels.append((10, 2 * ch + 6, "장기판 모서리: corner · edge (돌려서) · tile · palace_x · 알 · 조준 점 · 힘 고리 (빛남, 색은 코드)"))
 
-    # --- row 4: the parkour props (lit), each with a block for scale
-    props = [("parkour_start", 0), ("parkour_pad_jump", 0), ("parkour_pad_vanish", 8), ("parkour_checkpoint", 0),
-             ("parkour_checkpoint_done", 0), ("parkour_gate_time", 0), ("parkour_portal", 0), ("parkour_finish", 0),
-             ("parkour_lowgrav", 24)]
-    P0 = (6000, 0, 0)
-    y4 = 2 * ch + 420
-    pw = [1, 1, 1, 1, 1, 1.5, 1.5, 2.2, 1]
-    x = 0
-    tot = sum(pw)
-    for i, (name, lift) in enumerate(props):
-        at = (P0[0] + i * 300, lift, 0)
-        add(name, at)
-        if name != "parkour_pad_vanish":
-            add("janggi_board_tile", (at[0] + (40 if pw[i] < 1.4 else 100), 0, 30))
-        w = int(W * pw[i] / tot)
-        big = {"parkour_finish": 90, "parkour_portal": 52, "parkour_gate_time": 52, "parkour_checkpoint": 42,
-               "parkour_checkpoint_done": 42}.get(name, 26)
-        cy = {"parkour_finish": 36, "parkour_portal": 24, "parkour_gate_time": 22, "parkour_checkpoint": 26,
-              "parkour_checkpoint_done": 26, "parkour_lowgrav": 24, "parkour_pad_vanish": 8}.get(name, 2)
-        views.append({"x": x, "y": y4, "w": w, "h": 400, "az": 155, "el": 22 if big > 30 else 35, "k": 1.0, "radius": big * 2.2,
-                      "fov": 40, "center": [at[0], cy, 0], "far": 5000})
-        labels.append((x + 6, y4 + 6, name.replace("parkour_", "")))
-        x += w
-    H = y4 + 400
-    # the vanishing pad wraps a block: a plain stone block inside it
-    textures["_stone"] = _solid((128, 124, 118))
-    vx = P0[0] + 2 * 300
-    elements.append({"from": [vx - 8, 0, -8], "to": [vx + 8, 16, 8], "glow": False, "shade": True, "rotation": None,
-                     "faces": {f: {"uv": [0, 0, 16, 16], "texture": "_stone"} for f in ("north", "south", "east", "west", "up", "down")}})
+    H = 2 * ch + 420
     data = {"textures": textures, "elements": elements, "grid": False, "size": [W, H], "views": views}
     im = render(data, "sheet")
     d = ImageDraw.Draw(im)
