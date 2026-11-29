@@ -882,6 +882,7 @@ d563b593694803d24d5249865d003b7a0c95a519 stsv/menus/hub.yml
 f2031937eb2d3b1437cd503aa54a63d5079c6c25 stsv/menus/hub.yml
 21695b91a3fa349e0bcfbccda2b0a7e71cbf3cb0 stsv/menus/hub_minigame.yml
 461ae9e339f6fe4ffdfb79bca9f8deff2930597b stsv/menus/hub_minigame.yml
+592917bfa759aefa71b8c4e26fcd638f6aae43fd stsv/menus/hub_minigame.yml
 991df8d52787981e1afaf0707c9c4275da5b2ec5 stsv/menus/hub_minigame.yml
 9d3066eb46269b7e3323c5d9ac24eaa6f12cbb8f stsv/menus/hub_minigame.yml
 b62266fb4652301dd61438bc8823e708fa74e9c3 stsv/menus/hub_minigame.yml
