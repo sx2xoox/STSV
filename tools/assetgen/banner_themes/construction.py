@@ -152,9 +152,9 @@ def beacon_light(px, G, cx, cy, ang, start, reach, y_lo, y_hi, keep=None):
                 a = max(a, front * max(0.0, 1 - d / (3.0 + 3.0 * front)) * 1.1)
             along = dx * (1 if side > 0 else -1) - start          # columns out of the glass
             if abs(side) > 0.3 and along >= 0:
-                spread = 0.9 + along * 0.3
-                if abs(dy) <= spread + 0.5:
-                    a = max(a, abs(side) ** 0.7 * max(0.0, 1 - along / reach) * (1 - 0.8 * min(1.0, abs(dy) / (spread + 0.5)) ** 2) * 2.0)
+                spread = 1.2 + along * 0.45
+                if abs(dy) < spread:
+                    a = max(a, abs(side) ** 0.7 * max(0.0, 1 - along / reach) * (1 - abs(dy) / spread) * 2.0)
             if a <= 0: continue
             if a >= 1.0: px[x, y] = (255, 246, 184, 255)
             elif a >= 0.62: px[x, y] = (255, 214, 92, 255)
@@ -322,7 +322,7 @@ def frame(G, i):
                 px[x, y] = OUT + (255,)
     cone(px, G, X0 - 9, ground, (1, 1, 3, 3, 3, 5, 5, 5, 7, 7, 7, 9, 9), {3, 4, 8, 9}, (13, 2))
     # the worker: his baton swings
-    wx, wy = X0 + 4, Y0 - 16
+    wx, wy = X0, Y0 - 16                                            # (he keeps to the left end: columns up to X0 + 9)
     stamp(px, G, wx, wy, WORKER, WORKER_PAL)
     sw = (0, 1, 2, 3, 3, 2, 1, 0, 0, 1, 2, 3, 3, 2, 1, 0)[i]
     hx, hy = wx - 1, wy + 9

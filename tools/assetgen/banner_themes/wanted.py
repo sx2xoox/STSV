@@ -122,8 +122,8 @@ STAMPER = (".....ooooo.....",
 STAMPER_PAL = {"o": (30, 18, 12), "h": (196, 126, 64), "w": (240, 188, 120), "m": (154, 92, 46), "d": (104, 58, 30),
                "b": (220, 176, 74), "y": (255, 232, 150), "B": (156, 112, 40), "r": SEAL_D}
 # the torn top edge: rows missing, by column of the tile of 32 (two long rips in it), and the torn bottom edge
-HEAD = (0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 3, 4, 2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 2, 1, 1, 0, 0, 0, 0)
-FOOT = (0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 3, 3, 2, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0)
+HEAD = (0, 0, 0, 0, 1, 0, 0, 2, 4, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 2, 0, 0)
+FOOT = (0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 2, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0)
 CORE = (255, 249, 228)                                           # a tear's fibre core
 MARKS = "###.##.####.###."
 HEADLINE = ("............#...", "#########..###..", "............#...")     # the head's ornament: a bar and a lozenge                                       # the print: marks that are no letters
@@ -193,11 +193,9 @@ def frame(G, i):
                     c = RULE if (y == G.PY0 + 1 or x == G.PX0 + 1) else C.lerp(RULE, PANEL_B, 0.45)
                     if k == 5 and y in (G.PY0 + 1, G.PY1 - 1): c = C.lerp(c, PANEL_B, 0.7)   # the rule is worn through
             elif ry < 0:                                          # the head of the poster
-                if ry in (-6, -5, -4) and G.PX0 - 1 <= x <= G.PX1 + 1 and HEADLINE[ry + 6][k] == "#":
-                    c = C.lerp(INK, INK_L, 0.6 if ry == -6 else 0.0)
+                if ry in (-5, -4, -3) and G.PX0 - 1 <= x <= G.PX1 + 1 and HEADLINE[ry + 5][k] == "#":
+                    c = C.lerp(INK, INK_L, 0.6 if ry == -5 else 0.0)
                     if rnd(k, ry, 931) > 0.86: c = C.lerp(c, PAPER, 0.45)
-                elif ry == -2 and G.PX0 - 1 <= x <= G.PX1 + 1:
-                    c = INK_L if k != 11 else c
             elif ry > 16:                                         # the reward strip
                 b = ry - 16
                 if 2 <= b <= 5 and XL + 3 <= x <= XR - 3:

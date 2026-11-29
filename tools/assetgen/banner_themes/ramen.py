@@ -2,7 +2,8 @@
 red broth behind the words, its rim along the top, curly noodles on its floor, a handle at each end, gas flames
 under it. Over the rim lies the broth's surface, seen a little from above (noodles, green onion, chilli flakes,
 bubbles that swell and burst), and steam curls up from it. At the left a pair of steel chopsticks lifts a hank
-of noodles out of the pot; at the right half a boiled egg floats and the lid leans against the pot.
+of noodles out of the pot; at the right half a boiled egg floats under the lid, which
+rests half open on the rim and the right handle, steam escaping from under it.
 
 chat_frame: its chat banner (banner_themes/chat.py), drawn for one chat line. Both are loops of 16 frames."""
 import math, random
@@ -234,7 +235,7 @@ def frame(G, i):
     ang = math.radians(40)
     ux, uy, nx, ny = -math.cos(ang), -math.sin(ang), math.sin(ang), -math.cos(ang)
     bx_, by_, LL = X1 + 7.5, Y0 + 1.6, 20.0
-    dome = lambda u: 1.7 + 3.3 * math.sin(math.pi * max(0.0, min(1.0, u / LL))) ** 0.7
+    dome = lambda u: 2.2 + 5.0 * math.sin(math.pi * max(0.0, min(1.0, u / LL))) ** 0.6
     for h in range(13):                                                    # the steam from under its raised end
         for xc, ph_, strong in ((X1 - 7.0, 0.0, 1.0), (X1 - 4.0, 2.2, 0.6)):
             f = h / 13
@@ -249,19 +250,18 @@ def frame(G, i):
             rx, ry = x + 0.5 - bx_, y + 0.5 - by_
             u, v = rx * ux + ry * uy, rx * nx + ry * ny
             if 0 <= u <= LL and -0.7 <= v <= dome(u): lid[(x, y)] = (u, v)
-            elif math.hypot(u - LL / 2, v - dome(LL / 2) - 2.6) <= 2.4 or (abs(u - LL / 2) <= 1.2 and v <= dome(LL / 2) + 1.5 and v > 0): knob[(x, y)] = (u, v)
+            elif math.hypot(u - LL / 2, v - dome(LL / 2) - 2.2) <= 2.7: knob[(x, y)] = (u, v)
     both = set(lid) | set(knob)
     gl = (i * LL / 16 + 6) % LL                                            # a glint that runs along the rim
     for (x, y), (u, v) in lid.items():
         top = dome(u) - v
         if any((x + a, y + b) not in both for a, b in DIRS4): c = Y_O
-        elif v < 0.5: c = Y_DD
-        elif v < 1.6: c = Y_W if abs(u - gl) < 1.3 else Y_L if u > 3 else Y_M           # the rim
-        elif v < 2.5: c = Y_D                                             # the fold where the dome starts
-        elif top < 1.6: c = Y_W if 0.52 * LL < u < 0.8 * LL else Y_L if u > 0.3 * LL else Y_M
-        else: c = Y_M if u > 0.35 * LL else Y_D
+        elif v < 1.4: c = Y_W if abs(u - gl) < 1.3 else Y_L if u > 3 else Y_M           # the rim
+        elif v < 2.3: c = Y_D if u > 0.3 * LL else Y_DD                   # the fold where the dome starts
+        elif top < 2.4 and u > 0.42 * LL: c = Y_W if 0.56 * LL < u < 0.8 * LL and top > 1.0 else Y_L
+        else: c = Y_M if u > 0.3 * LL else Y_D
         px[x, y] = tuple(c) + (255,)
-    kc = (LL / 2, dome(LL / 2) + 2.6)
+    kc = (LL / 2, dome(LL / 2) + 2.2)
     for (x, y), (u, v) in knob.items():
         if any((x + a, y + b) not in both for a, b in DIRS4): c = (18, 12, 14)
         elif u - kc[0] > 0.6 and v - kc[1] > -0.4: c = (150, 136, 130) if u - kc[0] < 1.6 and v - kc[1] > 0.4 else (92, 76, 70)
@@ -337,7 +337,8 @@ EGG_PAL = {"W": E_W, "L": E_L, "M": E_M, "D": E_D, "K": K_L, "H": K_W, "k": K_M,
 # the words: bubbles climb through it and burst under the rim (a spark on the metal), bits of green onion and
 # chilli flakes turn slowly in it. Off the left end steel chopsticks hold up a hank of noodles that sways and
 # steams; in the pot's right end, after the words, half a boiled egg bobs beside a ring of green onion; off the
-# right end the pot's handle.
+# right end the pot's handle. Steam: white over both ends (off the hank, beside the egg and across the rim), very
+# dim wisps (0.10 luminance at most) under the rim behind the words; a glint travels along the rim.
 # ------------------------------------------------------------------------------------------------
 CHAT_EGG = ("....oooo....",
             "..ooWWWWoo..",
@@ -420,7 +421,9 @@ def chat_frame(G, i):
             k = strong * (1 - f) ** 0.6 * (0.62 + 0.38 * math.sin(h * 0.6 - 2 * t + ph_))
             y = y0 - h
             if not (lo <= x < hi and 0 <= y < 18 and 0 <= x < G.W): continue
-            if cap is None: C.blend(px, G, x, y, STEAM, int(235 * k))
+            if cap is None:
+                C.blend(px, G, x, y, STEAM, int(255 * min(1, k * 1.25)))
+                if f < 0.55 and x + 1 < hi: C.blend(px, G, x + 1, y, STEAM, int(200 * k))
             elif px[x, y][3]: px[x, y] = C.hush(C.lerp(px[x, y][:3], (255, 226, 210), 0.5 * k), cap) + (255,)
 
     for x0 in range(G.TILE0 - 64, G.R0, 64):

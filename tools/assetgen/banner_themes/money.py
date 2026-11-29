@@ -318,8 +318,10 @@ def frame(G, i):
 # right one a neat stack of banded bundles.
 # While it idles one banknote rocks in the air beside the bag and one beside the stack. Every two seconds the bag
 # bursts: a flock of banknotes leaves its mouth and flies along the whole banner to the stack, each turning over as
-# it flies; gold coins bounce along the lower edge with them, and the straps catch the light as they pass. Notes
-# are bright at the two ends and dim green over the words (C.hush), so the words stay plain to read.
+# it flies; gold coins bounce along the lower edge with them, and the straps catch the light as they pass. Most
+# notes fly half over the upper or the lower strap: they are bright on the edge rows (0-2, 15-17) and at the two
+# ends, and dim green over the words (C.hush), so the words stay plain to read; a few fly dim behind the words.
+# As the gust begins the bag squats, jumps and shakes, and throws a spray of bright notes up round its mouth.
 # ------------------------------------------------------------------------------------------------
 # the flock: (columns behind the front, the row its middle flies on, the pose it starts in)
 #   rows 3 and 14 are the two edges: such a note lies half over a strap, and is bright there; the others fly dim
@@ -454,10 +456,13 @@ def chat_frame(G, i):
                     if x > G.PX1 + 12: continue                               # on the stack
                     y = y + (G.PY0 + 4 - y) * C.smooth((x - (G.PX1 - 12)) / 22)
                     if x > G.PX1 + 2: lift = 1
-                if row in (3, 14):                                            # its shadow on the strap it lies over
-                    for yy in ((G.PY0, G.PY0 + 1) if row == 3 else (G.PY1 - 1, G.PY1)):
-                        for xx in range(int(round(x)) - 8, int(round(x)) + 9):
-                            if G.PX0 + 3 <= xx <= G.PX1 - 3: clip(plot_note)(xx, yy, (4, 16, 10))
+                if row in (3, 14):                                            # a dark line beside it where it lies over a strap
+                    rec = {}
+                    note(lambda xx, yy, c: rec.__setitem__((xx, yy), c), x, y, 13, 7, TURN4[(pose0 + T) % 4])
+                    for (xx, yy) in rec:
+                        if G.PY0 + 1 < yy < G.PY1 - 1 or not G.PX0 + 3 <= xx <= G.PX1 - 3: continue
+                        for a in (-1, 1):
+                            if (xx + a, yy) not in rec: clip(plot_note)(xx + a, yy, (4, 16, 10))
                 note(clip(plot_note), x, y, 13, 7, TURN4[(pose0 + T) % 4])
             for at, ph in CHAT_COINS:
                 x = p0 + G.FLOW * step - at
