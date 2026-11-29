@@ -39,52 +39,70 @@ BULL = ("hK.....................Kg",
         ".....KsssSRsssRssssK.....",
         "......KKKKrRRRrKKKK......")
 BULL_COL = {"K": (40, 18, 14), "h": (255, 250, 226), "H": (236, 214, 164), "g": (168, 136, 96),
-            "L": (244, 182, 96), "M": (200, 122, 52), "D": (128, 68, 32),
+            "l": (255, 218, 140), "L": (240, 174, 88), "M": (198, 120, 52), "D": (138, 74, 36), "d": (88, 42, 24),
             "S": (252, 218, 182), "s": (200, 150, 116), "N": (70, 28, 22), "R": (255, 230, 120), "r": (204, 144, 40),
             "E": (255, 44, 40), "e": (150, 10, 18)}
 BULL_W, BULL_H = len(BULL[0]), len(BULL)
 assert all(len(r) == BULL_W for r in BULL)
 
 
-# the same head for the full banner, a third larger
-BULL_BIG = ("hhK...........................KHg",
-            "hHHK.........................KHHg",
-            "KhHHK.......................KHHgK",
-            ".KhHHK.....................KHHgK.",
-            ".KhHHHK.....KKKKKKKKK.....KHHHgK.",
-            "..KhHHHKK.KKLLLLLLLMMKK.KKHHHgK..",
-            "...KhHHHHKLLLLLLLMMMMMMKHHHHgK...",
-            "....KgHHHHLLLLLMLMMMMMMHHHggK....",
-            ".....KKggLLLLMMMMMMMMMMMggKK.....",
-            ".KKKK..KLLLMMMMMMMMMMMMMMK..KKKK.",
-            "KLLLMKKKLLMMMMMMMMMMMMMMDKKKMMMDK",
-            "KLMMMDKKKKKKMMMMMMMMMKKKKKKDMDDDK",
-            ".KMMDDKLLKEEEKMMMMMKEEEKMDKDDDDK.",
-            "..KKKKKLMMKEEeKMMMKeEEKMMDKKKKK..",
-            "......KLMMMKKKMMMMMKKKMMMDK......",
-            "......KLMMMMMMMMMMMMMMMMDDK......",
-            ".....KLLMMMMMMMMMMMMMMMMMDDK.....",
-            ".....KSSSSSSSSSSSSSSSSSSsssK.....",
-            ".....KSSNNNSSSSSSSSSSNNNSssK.....",
-            ".....KSNNNNSSSSSSSSSSNNNNssK.....",
-            ".....KSSNNSSSRSSSSSRSSNNSssK.....",
-            "......KsSSSSSRSSSSSRSSSsssK......",
-            ".......KsssssRrsssrRsssssK.......",
-            "........KKKKKKRRRRRKKKKKK........")
-assert all(len(r) == 33 for r in BULL_BIG), [len(r) for r in BULL_BIG]
+# the same head for the full banner, a third larger: its left half and middle column; the right half is the mirror,
+# its horn and its far cheek a tone darker
+BULL_HALF = ("hhK..............",
+             "hHHK.............",
+             "KhHHK............",
+             ".KhHHK...........",
+             ".KhHHHK.....KKKKK",
+             "..KhHHHKK.KKlllLL",
+             "...KhHHHHKlllLLLL",
+             "....KgHHHHlLLLLlL",
+             ".....KKggLLLLLMMM",
+             ".KKKK..KLLLMMMMMM",
+             "KlLLMKKKLLMMMMMMM",
+             "KLMMDDKKKKKKKKMML",
+             ".KMDDdKLMKEEEKMLL",
+             "..KKKKKLMMKEEeKML",
+             "......KLMMMKKKMML",
+             "......KLLMMMMMMLL",
+             ".....KLLMMMMMMMML",
+             ".....KSSSSSSSSSSS",
+             ".....KSSNNNSSSSSS",
+             ".....KSNNNNsSSSSS",
+             ".....KSsNNsSSRSSS",
+             "......KsSSSSSRsss",
+             ".......KsssssRrss",
+             "........KKKKKKRRR")
+BULL_FAR = {"h": "H", "H": "g", "l": "L", "L": "M", "M": "D", "D": "d", "S": "s"}
+BULL_BIG = tuple(row + "".join((BULL_FAR.get(v, v) if c < 11 or v in "hH" else "M" if v == "l" else v) for c, v in enumerate(row[:16]))[::-1]
+                 for row in BULL_HALF)
 
 
 def bull_pixels(x0, y0, glow, rows=BULL):
-    """{pixel: colour} of the bull's head, its top left corner at (x0, y0); glow 0 .. 1: its eyes burning"""
-    out = {}
+    """{pixel: colour} of the bull's head, its top left corner at (x0, y0); glow 0 .. 1: its eyes burning (they go
+    from red to white hot and light their sockets)"""
+    out, eyes = {}, []
     for r, row in enumerate(rows):
         for c, v in enumerate(row):
             if v == ".": continue
             col = BULL_COL[v]
-            if v == "E": col = lerp(col, (255, 244, 220), glow)
-            elif v == "e": col = lerp(col, (255, 70, 50), glow)
+            if v == "E": col = lerp(col, (255, 232, 170), glow); eyes.append((c, r))
+            elif v == "e": col = lerp(col, (255, 96, 48), glow); eyes.append((c, r))
             out[(x0 + c, y0 + r)] = col
+    for (c, r) in eyes:
+        for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            if rows[r + b][c + a] == "K": out[(x0 + c + a, y0 + r + b)] = lerp(BULL_COL["K"], (214, 24, 22), 0.85 * glow)
     return out
+
+
+PUFF = ((0, 0), (1, 0), (2, 0), (1, -1), (2, -1), (3, 0), (0, 1), (1, 1))     # a snort: a little cloud
+
+
+def snort(blend_at, x, y, side, age):
+    """a puff of breath blown out of a nostril to one side, age 0 .. 5: it drifts out and thins"""
+    if not 0 <= age < 6: return
+    n = (8, 8, 7, 6, 4, 3)[age]
+    for (a, b) in PUFF[:n]:
+        blend_at(x + side * (a + age), y + b - age // 3, (236, 232, 244), (235, 220, 190, 150, 110, 70)[age])
 
 
 def shaded(mask, light=UP_L, mid=UP, dark=UP_D, rim=UP_H):
@@ -116,11 +134,11 @@ def poly_mask(pts):
 
 
 # ---- the big banner's chart: candles four columns apart, (low, high, colour, wick low, wick high) over the plate
-PLATEAU = ((3, 7, "r", 2, 8), (5, 9, "r", 4, 11), (6, 8, "b", 5, 10), (5, 8, "r", 3, 9))
-CLIMB = ((4, 9, "r", 3, 10), (7, 12, "r", 6, 13), (10, 11, "b", 9, 13), (10, 15, "r", 9, 16), (12, 16, "r", 11, 18), (13, 15, "b", 12, 17))
-FINAL = ((8, 13, "r", 7, 14), (11, 16, "r", 10, 18), (14, 20, "r", 13, 21))
+PLATEAU = ((3, 8, "r", 2, 9), (6, 11, "r", 4, 13), (7, 10, "b", 6, 12), (5, 9, "r", 3, 10))
+CLIMB = ((4, 10, "r", 3, 11), (8, 14, "r", 6, 15), (12, 14, "b", 11, 16), (11, 17, "r", 10, 18), (14, 20, "r", 13, 22), (16, 18, "b", 14, 20))
+FINAL = ((6, 12, "r", 5, 13), (10, 15, "r", 9, 17), (13, 19, "r", 12, 20))
 STEP = 8                         # how much higher the chart stands after the climb
-ZIG = (0, 0, 1, 1, 2, 2, 1, 1, 0, 0, -1, -1, 0, 1, 1, 0)
+ZIG = (0, 0, 0, 1, 1, 1, 1, 0, 0, 0, -1, -1, -1, 0, 0, 0)
 
 
 def frame(G, i):
@@ -133,9 +151,9 @@ def frame(G, i):
     def candle_at(x):
         """the candle a column belongs to: (its first column, its figures) or None in a gap"""
         if x < c0: a, n = AL, (x - AL) // 4; spec, off = PLATEAU[n % 4], 0
-        elif x < c1: a, n = c0, (x - c0) // 4; spec, off = CLIMB[n], 0
+        elif x < c1: a, n = c0 + 1, (x - c0 - 1) // 4; spec, off = CLIMB[max(0, n)], 0
         else:
-            a, n = c1, (x - c1) // 4
+            a, n = c1 + 1, (x - c1 - 1) // 4
             m = (a + 4 * n - (RS - 2)) // 4                      # the last candles: the right end's own
             if a + 4 * n >= RS - 2: spec, off = FINAL[min(m, len(FINAL) - 1)], STEP
             else: spec, off = PLATEAU[n % 4], STEP
@@ -206,12 +224,15 @@ def frame(G, i):
     for q in ring(arrow):
         if empty(px, G, *q): put(px, G, q[0], q[1], lerp(UP_K, (255, 90, 70), flash))
     for q, c in shaded(arrow).items():
-        put(px, G, q[0], q[1], lerp(c, HOT, 0.45 * flash))
+        put(px, G, q[0], q[1], lerp(c, HOT, 0.3 * flash))
 
     # ---- the bull
-    pulse = 0.5 + 0.5 * math.sin(2 * math.pi * i / N)
-    for q, c in bull_pixels(G.PX0 - 28, G.MID - 14, 0.25 + 0.75 * pulse, BULL_BIG).items():
+    pulse = (0.5 - 0.5 * math.cos(2 * math.pi * i / N)) ** 2
+    for q, c in bull_pixels(G.PX0 - 28, G.MID - 14, 0.1 + 0.8 * pulse, BULL_BIG).items():
         put(px, G, q[0], q[1], c)
+    for side in (-1, 1):                                         # it snorts once a loop
+        snort(lambda x, y, c, a: blend(px, G, x, y, c, a) if (x, y) not in G.inside or side > 0 else None,
+              G.PX0 - 12 + side * 13, G.MID + 6, side, i - 9)
 
     # ---- the gem: a red up-triangle
     for r, row in enumerate(("..h..", ".hLm.", ".LMm.", "hLMMd", "mdddd")):
@@ -259,8 +280,7 @@ def chat_geo(Geo):
 def chat_env(u):
     """how far a candle has shot up, u columns behind the front: all the way at the front, settling behind it"""
     if u < 0: return 0.0
-    if u < 8: return 1.0
-    return max(0.0, 1 - (u - 8) / 80) ** 1.7
+    return max(0.0, 1 - u / 90) ** 1.8 if u > 2 else 1.0
 
 
 def chat_line(u):
@@ -283,7 +303,7 @@ def chat_frame(G, i):
         ux = behind(x)
         u = ux + k - 1 if step >= 0 else -1                      # the candle's own place behind the front: its middle column's
         e = chat_env(u)
-        if e > 0 and u >= 8: e *= 0.8 + 0.2 * C.lattice(n, 3, 91)
+        if e > 0 and u >= 16: e *= 0.8 + 0.2 * C.lattice(n, 3, 91)
         blue = e == 0 and n % 16 in CHAT_BLUE
         h = CHAT_BASE[n % 16] + ((n * 3 + idle) % 4 in (1, 2))
         h = h + (18.0 - h) * e
@@ -342,6 +362,8 @@ def chat_frame(G, i):
     rest = 0.12 + 0.12 * (idle in (1, 2))
     for q, c in bull_pixels(G.PX0 - 19, 0, max(rest, flare)).items():
         C.put(px, G, q[0], q[1], c)
+    for side in (-1, 1):                                         # and it snorts
+        snort(lambda x, y, c, a: C.blend(px, G, x, y, c, a) if 0 <= y < C.ROWS else None, G.PX0 - 7 + side * 10, 14, side, step - 1)
 
     # the gem: a red up-triangle
     gem = {}
