@@ -460,6 +460,11 @@ final class Restore implements BusModule.Watcher {
             insert(p, r, hand, s.get());
             return;
         }
+        if (look(hand).isPresent()) {   // one of the trace items without a shard in it (given by hand, not found): it only bounces
+            p.sendMessage(n.incoming("…"));
+            sign(p, false);
+            return;
+        }
         if (hand.getType() == Material.NAME_TAG) {
             engrave(p, r, hand);
             return;

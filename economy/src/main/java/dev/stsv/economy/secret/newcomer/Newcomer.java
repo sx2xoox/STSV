@@ -1640,8 +1640,12 @@ public final class Newcomer extends Secret {
     // his stone, and the places a trace shows itself (Restore)
     // ------------------------------------------------------------------------------------------
 
-    /** His stone has no hit box of its own: what is clicked is the unseen thing standing in it. */
-    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    /**
+     * His stone has no hit box of its own: what is clicked is the unseen thing standing in it. First of all (LOWEST, and
+     * whatever cancelled it): land protection, at LOW, would otherwise refuse the click wherever the monument stands on
+     * someone's land or in the town, and nobody but the owner could bring a shard.
+     */
+    @EventHandler(priority = EventPriority.LOWEST)
     public void onTouch(org.bukkit.event.player.PlayerInteractEntityEvent e) {
         if (!Restore.touch(e.getRightClicked())) return;
         e.setCancelled(true);
@@ -1653,7 +1657,7 @@ public final class Newcomer extends Secret {
      * The figure standing at his stone (3단계): nothing may be done to him (a name tag would rename him, a lead, a bucket…).
      * Clicking him is taken as clicking his stone (people will reach for him, not for the stone behind him).
      */
-    @EventHandler(priority = EventPriority.LOW)
+    @EventHandler(priority = EventPriority.LOWEST)
     public void onFigure(org.bukkit.event.player.PlayerInteractEntityEvent e) {
         if (!Vigil.figure(e.getRightClicked())) return;
         e.setCancelled(true);
@@ -1662,7 +1666,7 @@ public final class Newcomer extends Secret {
     }
 
     /** The armour-stand style click (with a position) on the figure or the click box: never through to vanilla. */
-    @EventHandler(priority = EventPriority.LOW)
+    @EventHandler(priority = EventPriority.LOWEST)
     public void onFigureAt(org.bukkit.event.player.PlayerInteractAtEntityEvent e) {
         if (Vigil.figure(e.getRightClicked()) || Restore.touch(e.getRightClicked())) e.setCancelled(true);
     }
