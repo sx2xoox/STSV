@@ -86,9 +86,19 @@ class PackPipelineTest {
             // 장기알까기: the aim dot and the power ring (models/minigame_extra.py)
             "janggi_aim_dot", "janggi_power_ring",
             // 능력자 대전 weapons (models/ability_weapons.py): the staff's fire, the dagger's edge, the clock's marks, the twin blades' gem
-            "ability_weapon_pyro", "ability_weapon_blink", "ability_weapon_chrono", "ability_weapon_clone");
+            "ability_weapon_pyro", "ability_weapon_blink", "ability_weapon_chrono", "ability_weapon_clone",
+            // 능력자 대전 worker A (models/ability_weapons_a.py): frost core, spear's bolt and wings, red-hot face, bow tips, venom, fuse spark
+            "ability_weapon_frost", "ability_weapon_thunder", "ability_weapon_smith", "ability_weapon_archer", "ability_weapon_venom",
+            "ability_weapon_bomber",
+            // 능력자 대전 worker B (models/ability_weapons_b.py): the harpoon's glint, the fan's feather tips, the scythe's edge
+            "ability_weapon_angler", "ability_weapon_wind", "ability_weapon_shadow",
+            // 능력자 대전 worker C (models/ability_weapons_c.py): the gauntlet's amber cracks, the violet sphere, the mace's blue studs, the pick's lamp
+            "ability_weapon_earth", "ability_weapon_gravity", "ability_weapon_guardian", "ability_weapon_miner");
     private static final Set<String> ROTATED = Set.of("scarecrow", "easel", "easel_canvas",   // 이젤: the splayed tripod legs
             "ability_weapon_blink", "ability_weapon_clone",     // 능력자 대전: the dagger's gem pommel, the twin blades' tips leaning in
+            "ability_weapon_farmer", "ability_weapon_gravity", "ability_weapon_guardian",   // 능력자 대전 C: the scythe's sprig, the sphere's rings, the mace's spikes
+            "ability_weapon_frost", "ability_weapon_venom",     // 능력자 대전 A: the staff's ice shards and crown, the fang dagger's gem pommel
+            "ability_weapon_wind",                              // 능력자 대전: the fan's feathers spread 22.5 degrees apart
             "test_sword", "test_sword_skin", "test_greatsword", "test_slash", "test_rod", "test_rod_cast",
             "angel_wings", "demon_wings", "butterfly_wings",   // wings swept back 22.5 degrees
             "gumiho",                                           // nine tails fanned out

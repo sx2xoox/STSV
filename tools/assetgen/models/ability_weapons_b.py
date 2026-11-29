@@ -198,7 +198,7 @@ def ability_weapon_angler():
     segs = ((8, 17, 1.75), (17, 26, 1.6), (26, 35, 1.5), (35, 43, 1.4))
     for (y0, y1, half) in segs:
         round_y(m, "stalk", C - half, C + half, C - half, C + half, y0 + 0.75, y1, P_BAMBOO, 0.5)
-        round_y(m, "node", C - half - 0.3, C + half + 0.3, C - half - 0.3, C + half + 0.3, y0, y0 + 0.75, P_BAMBOO_NODE, 0.5)
+        m.box("node", (C - half - 0.3, y0, C - half - 0.3), (C + half + 0.3, y0 + 0.75, C + half + 0.3), P_BAMBOO_NODE)
     # line guides on the +x side and the line itself running from the reel to the barb
     for y in (14, 24, 34):
         m.box("guide", (C + 1.75, y, 7.6), (C + 3.0, y + 0.75, 8.4), P_BRASS)
