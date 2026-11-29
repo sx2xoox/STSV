@@ -62,6 +62,18 @@ public interface Host {
     /** The fighter's ability (null if none, e.g. a dummy). */
     Ability abilityOf(UUID player);
 
+    /** Ticks left of owner's active cooldown. */
+    int cooldown(UUID owner);
+
+    /** Sets owner's active cooldown (0: ready now). */
+    void cooldown(UUID owner, int ticks);
+
+    /** Adds to owner's ultimate gauge (0..100). */
+    void gauge(UUID owner, double amount);
+
+    /** Outline glow in about this colour (the nearest of the game's sixteen). */
+    void glow(Entity e, org.bukkit.Color color);
+
     /** A message on a fighter's action bar line. */
     void flash(Player p, String miniMessage, int millis);
 }
