@@ -204,6 +204,19 @@ final class FxLayersC {
         return d;
     }
 
+    /** A flat sweep model (ability_fx_reap) swung right to left round the player at the chest, gone in 8 ticks. */
+    static void sweep(Ctx ctx, Player p, String model, Material fallback, float scale) {
+        Location at = p.getLocation().add(0, 1.05, 0);
+        at.setYaw(0);
+        at.setPitch(0);
+        float yaw = p.getLocation().getYaw();
+        ItemDisplay d = ctx.track(Models.show(ctx, at, model, fallback, 0.01f), 8);
+        turn(d, yaw + 55, 0.01f, 0);
+        ctx.later(1, () -> turn(d, yaw - 5, scale, 2));
+        ctx.later(3, () -> turn(d, yaw - 60, scale * 0.85f, 3));
+        ctx.later(6, () -> turn(d, yaw - 75, 0.01f, 2));
+    }
+
     /** Turns a shown model about up to yaw degrees and scale, eased over ticks. */
     static void turn(ItemDisplay d, float yaw, float scale, int ticks) {
         Models.pose(d, d.getTransformation().getTranslation(), new Quaternionf().rotateY((float) Math.toRadians(-yaw)), scale, ticks);

@@ -325,6 +325,40 @@ final class MindCues {
         if (freezeTicks > 0) for (LivingEntity t : ctx.enemiesNear(c, r)) Fx.hitStop(ctx, t, freezeTicks, null);
     }
 
+    /** count motes circling c (a passive's charges), at time now. */
+    static void orbit(Location c, int count, double r, long now, int rgb, int to) {
+        for (int k = 0; k < count; k++) {
+            double a = now * 0.18 + Math.PI * 2 * k / count;
+            fade(c.clone().add(Math.cos(a) * r, Math.sin(now * 0.1 + k) * 0.06, Math.sin(a) * r), rgb, to, 0.8f, 1, 0);
+        }
+    }
+
+    /** A ring at someone's ankles every few ticks for ticks, flicking between two colours (held, slowed). */
+    static void shackle(Ctx ctx, LivingEntity t, int ticks, int a, int b) {
+        ctx.repeat(Math.max(1, ticks / 4), 4, (task, i) -> {
+            if (!t.isValid()) {
+                task.cancel();
+                return;
+            }
+            Fx.ring(t.getLocation().add(0, 0.2, 0), 0.5, 10, i % 2 == 0 ? a : b, 0.8f);
+        });
+    }
+
+    /**
+     * Sends displays flying and fading: out from c (radius out, rise up) when c is given, else each straight up / down
+     * by rise from where it is; over ticks, then shrunk away.
+     */
+    static void scatter(Ctx ctx, java.util.List<? extends Display> ds, Location c, double out, double rise, int ticks) {
+        for (int k = 0; k < ds.size(); k++) {
+            Display d = ds.get(k);
+            if (!d.isValid()) continue;
+            double a = Math.PI * 2 * k / ds.size();
+            Location to = c != null ? c.clone().add(Math.cos(a) * out, rise, Math.sin(a) * out) : d.getLocation().add(0, rise, 0);
+            Models.glide(d, to, ticks);
+            ctx.later(Math.max(1, ticks - 2), () -> vanish(ctx, d, 5));
+        }
+    }
+
     /** A block display's rotation and size about its own middle (a die, a pane turning in place). */
     static void turn(BlockDisplay d, Quaternionf rot, float s, int ticks) {
         if (!d.isValid()) return;

@@ -105,15 +105,7 @@ public final class Farmer extends Ability {
         Fx.particle(front, Particle.TINTED_LEAVES, 3, 0.5, 0, LEAF);
         Fx.sound(me.getLocation(), "farmer.reap", 0.8f, 1f);
         // the reaping sweep: a green crescent swept from the right to the left in front of them, chaff left in the air
-        Location at = me.getLocation().add(0, 1.05, 0);
-        at.setYaw(0);
-        at.setPitch(0);
-        float yaw = me.getLocation().getYaw();
-        org.bukkit.entity.ItemDisplay sweep = ctx.track(dev.stsv.core.minigame.ability.kit.Models.show(ctx, at, "ability_fx_reap", Material.WHEAT, 0.01f), 8);
-        FxLayersC.turn(sweep, yaw + 55, 0.01f, 0);
-        ctx.later(1, () -> FxLayersC.turn(sweep, yaw - 5, 2.6f, 2));
-        ctx.later(3, () -> FxLayersC.turn(sweep, yaw - 60, 2.2f, 3));
-        ctx.later(6, () -> FxLayersC.turn(sweep, yaw - 75, 0.01f, 2));
+        FxLayersC.sweep(ctx, me, "ability_fx_reap", Material.WHEAT, 2.6f);
         ctx.later(3, () -> FxLayersC.fade(front, WHEAT, DEEP, 0.7f, 4, 0.6));
     }
 

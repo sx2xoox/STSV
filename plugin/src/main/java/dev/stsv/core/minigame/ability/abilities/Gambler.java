@@ -130,13 +130,7 @@ public final class Gambler extends Ability {
     /** 끗발 shows: one gold mote per face struck off, circling the gambler's head. */
     @Override
     public void tick(long now) {
-        if (luck <= 0 || now % 3 != 0) return;
-        Player me = ctx.player();
-        Location c = me.getLocation().add(0, 2.15, 0);
-        for (int k = 0; k < luck; k++) {
-            double a = now * 0.18 + Math.PI * 2 * k / luck;
-            MindCues.fade(c.clone().add(Math.cos(a) * 0.45, Math.sin(now * 0.1 + k) * 0.06, Math.sin(a) * 0.45), GOLD, WHITE, 0.8f, 1, 0);
-        }
+        if (luck > 0 && now % 3 == 0) MindCues.orbit(ctx.player().getLocation().add(0, 2.15, 0), luck, 0.45, now, GOLD, WHITE);
     }
 
     // ------------------------------------------------------------------------------------------
@@ -245,14 +239,7 @@ public final class Gambler extends Ability {
                 Fx.sound(t.getLocation(), Sound.BLOCK_CHAIN_PLACE, 1f, 0.8f);
                 Fx.sound(t.getLocation(), Sound.BLOCK_ANVIL_LAND, 0.35f, 1.6f);
                 MindCues.impact(ctx, t.getLocation().add(0, 0.3, 0), ROSE, GREY, 0);
-                // a shackle of rose at their ankles for as long as it holds
-                ctx.repeat(slow / 4, 4, (task, i) -> {
-                    if (!t.isValid()) {
-                        task.cancel();
-                        return;
-                    }
-                    Fx.ring(t.getLocation().add(0, 0.2, 0), 0.5, 10, i % 2 == 0 ? ROSE : GREY, 0.8f);
-                });
+                MindCues.shackle(ctx, t, slow, ROSE, GREY);     // a shackle of rose at their ankles for as long as it holds
             }
             case 3 -> fling(p.num("face3_damage"), 1f);
             case 4 -> {
@@ -403,13 +390,7 @@ public final class Gambler extends Ability {
         if (sign.isValid()) MindCues.punch(ctx, sign, jackpot ? "<#ffd54a><b>대박!" : "<gray><b>쪽박...", 2.2f);
         if (jackpot) {
             // the wheel's cards fly out like a burst fan
-            for (int k = 0; k < wheel.size(); k++) {
-                ItemDisplay b = wheel.get(k);
-                if (!b.isValid()) continue;
-                double a = Math.PI * 2 * k / wheel.size();
-                Models.glide(b, c.clone().add(Math.cos(a) * 4.5, 2.6, Math.sin(a) * 4.5), 6);
-                ctx.later(5, () -> MindCues.vanish(ctx, b, 5));
-            }
+            MindCues.scatter(ctx, wheel, c, 4.5, 2.6, 6);
             MindCues.sound(c, "gambler.jackpot", 1.4f, 1f, Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.9f, 1.3f);
             Fx.sound(c, Sound.ENTITY_FIREWORK_ROCKET_LARGE_BLAST, 1.2f, 1f);
             Fx.burst(c.clone().add(0, 1.4, 0), GOLD, 30, 0.25);
@@ -440,11 +421,7 @@ public final class Gambler extends Ability {
             }
         } else {
             // the cards go dull and drop where they were
-            for (ItemDisplay b : wheel) {
-                if (!b.isValid()) continue;
-                Models.glide(b, b.getLocation().add(0, -1.0, 0), 8);
-                ctx.later(6, () -> MindCues.vanish(ctx, b, 6));
-            }
+            MindCues.scatter(ctx, wheel, null, 0, -1.0, 8);
             MindCues.sound(c, "gambler.bust", 1.2f, 1f, Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 1.2f, 0.7f);
             ctx.later(5, () -> Fx.sound(c, Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 1.2f, 0.6f));
             ctx.later(10, () -> Fx.sound(c, Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 1.2f, 0.5f));
