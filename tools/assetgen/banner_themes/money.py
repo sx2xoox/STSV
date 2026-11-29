@@ -7,7 +7,7 @@ The full banner (frame): its ornaments belong to the left end (the bag, columns 
 (the rain: CENTRE columns each side of CX; THEMES centre=28) and the right end (the stack, columns over PX1 - 10);
 between them the plate is the same every 16 columns (tile=16).
 
-chat_frame: its chat banner (banner_themes/chat.py), drawn for one chat line; timeline "gust"."""
+chat_frame: its chat banner (banner_themes/chat.py), drawn for one chat line; a loop of 16 frames."""
 import math, random
 from .lib_a import *
 from . import chat as C
@@ -84,9 +84,8 @@ def _tex(c, r, w, h, back):
 #   bend (only edge on): 1 its ends hang, 2 its ends lift
 POSES = ((0, 0.0, 0, 0), (1, 0.5, 0, 0), (2, 0.0, 0, 2), (1, -0.5, 1, 0),
          (0, 0.0, 1, 0), (1, 0.5, 1, 0), (2, 0.0, 1, 1), (1, -0.5, 0, 0))
-HEIGHTS = {5: (5, 4, 2), 7: (7, 5, 2)}
+HEIGHTS = {3: (3, 2, 1), 5: (5, 4, 2), 7: (7, 5, 2)}
 TURN16 = (0, 0, 0, 1, 2, 3, 4, 4, 4, 4, 5, 6, 7, 0, 0, 0)       # a whole turn in 16 frames, lingering on its faces
-TURN4 = (0, 1, 4, 7)                                           # and in the four steps a gust takes over a tile: front, turning, back, turning
 SHADOW = (8, 44, 28)
 
 
@@ -115,8 +114,12 @@ def note(plot, cx, cy, w, hmax, pose, shade=None):
             elif hk == 0 and c == crease and k in "LH": col = NOTE["P"]
             elif hk == 0 and c == crease and k in "lm": col = NOTE["m"] if k == "l" else lerp(NOTE["m"], NOTE["P"], 0.4)
             if hk == 1 and slant < 0: col = lerp(col, SHADOW, 0.16)
+            fold = 0
+            if hk == 1 and w >= 11:                          # half turned it is folded: its far third stands up
+                far = c > crease if slant > 0 else c < w - 1 - crease
+                if far: fold, col = -1, lerp(col, NOTE["P"] if not back else NOTE["m"], 0.30)
             if shade: col = shade(k, col)
-            plot(x0 + c + sh, y0 + r + _bend(bend, c, w), col)
+            plot(x0 + c + sh, y0 + r + _bend(bend, c, w) + fold, col)
 
 
 def coin(plot, cx, cy, turn=0, r=1):
@@ -284,7 +287,7 @@ def frame(G, i):
         if y == G.PY0 + 1: return INK_D if k == 7 else INK_L if k in (2, 3, 4) else INK
         if y == G.PY1 - 1: return INK_K if k == 7 else INK if k in (2, 3, 4) else INK_D
         return INK if y < G.MID else INK_D
-    plate(px, G, fill, None, None, bevel=bevel, trim=trim)
+    plate(px, G, fill, None, bevel=bevel, trim=trim)
     # ---- the gem: a small gold coin
     for a, b, c in ((-1, -2, GOLD_L), (0, -2, GOLD_W), (1, -2, GOLD_L), (-2, -1, GOLD_L), (-1, -1, GOLD_W), (0, -1, GOLD_L), (1, -1, GOLD), (2, -1, GOLD),
                     (-2, 0, GOLD_L), (-1, 0, GOLD_L), (0, 0, GOLD_D), (1, 0, GOLD), (2, 0, GOLD_D),
@@ -311,38 +314,38 @@ def frame(G, i):
 
 
 # ------------------------------------------------------------------------------------------------
-# The chat banner: the vault's door. A bar of dark green steel (brushed, a faint row of rivets under its upper edge
-# and over its lower one, a seam every 64 columns) between two currency straps: each edge is a row of banknotes laid
-# end to end, 15 columns each with a gap of one (so the outline is notched), their oval in the middle. A steel jamb
-# closes each end. Before the left one stands an open money bag, notes in its mouth, a coin at its foot; after the
-# right one a neat stack of banded bundles.
-# While it idles one banknote rocks in the air beside the bag and one beside the stack. Every two seconds the bag
-# bursts: a flock of banknotes leaves its mouth and flies along the whole banner to the stack, each turning over as
-# it flies; gold coins bounce along the lower edge with them, and the straps catch the light as they pass. Most
-# notes fly half over the upper or the lower strap: they are bright on the edge rows (0-2, 15-17) and at the two
-# ends, and dim green over the words (C.hush), so the words stay plain to read; a few fly dim behind the words.
-# As the gust begins the bag squats, jumps and shakes, and throws a spray of bright notes up round its mouth.
+# The chat banner: money tossed in the air on a windy day, before the vault's door. A bar of dark green steel
+# (brushed, a faint row of rivets under its upper edge and over its lower one, a seam every 64 columns) between two
+# currency straps: each edge is a row of banknotes laid end to end, 15 columns each with a gap of one (so the
+# outline is notched), their oval in the middle. A steel jamb closes each end. Before the left one stands an open
+# money bag, notes in its mouth; after the right one a neat stack of banded bundles.
+# A loop of 16 frames, the whole banner in step. Banknotes drift all over the bar all the time, each like a falling
+# leaf: it slides to one side, stalls and turns over (edge on), slides back showing its other face, sinking all the
+# while (one rises in an updraft); near ones are large and bright, far ones small and dim, and a breeze pushes the
+# whole lot a little to and fro. They come in over the top edge and leave under the bottom one, so the loop has no
+# seam. Gold coins fall straight through them, fast. The bag puffs and a note leaves its mouth and is carried up
+# and away; the top note of the stack lifts and flaps.
+# The words: the theme's letters have a dark outline (CHAT_TINT), so a note behind them may be mid-bright: in the
+# text rows a near note is capped at luminance 0.30, a middle one at 0.22, a far one at 0.15; on the straps and at
+# the two ends they are fully bright. The steel itself stays under 0.05.
+# Tiling: the tile is 64 columns of two lanes of 32; no note ever crosses a lane's side, and the plate grows by 32
+# columns a step (grow), so the fill always ends on a lane's side and nothing is cut where it meets the right end.
 # ------------------------------------------------------------------------------------------------
-# the flock: (columns behind the front, the row its middle flies on, the pose it starts in)
-#   rows 3 and 14 are the two edges: such a note lies half over a strap, and is bright there; the others fly dim
-#   behind the words
-CHAT_FLOCK = ((8, 7, 1), (21, 3, 0), (33, 14, 2), (46, 3, 3), (58, 9, 1), (70, 14, 0), (82, 3, 1), (94, 14, 3), (104, 8, 2))
-# the burst at the bag's mouth, step by step: (columns right of the mouth, row, pose) of the notes it throws up
-CHAT_BURST = (((2, 3, 2), (5, 1, 1)),
-              ((6, 2, 1), (11, 6, 0), (1, 1, 2)),
-              ((9, 1, 7), (16, 10, 1), (4, 4, 6), (13, 5, 4)),
-              ((14, 2, 0), (8, 8, 3), (19, 13, 7), (3, 2, 2)),
-              ((19, 4, 1), (12, 11, 4), (6, 3, 6)),
-              ((17, 14, 2), (10, 2, 1)),
-              ((15, 6, 6),))
-# how the bag kicks, step by step: (its shift, rows, how wide, puffed): it squats, jumps and shakes itself out
-CHAT_KICK = ((0, 12, 7.8, 1), (0, 15, 6.4, 0), (1, 14, 6.8, 1), (-1, 13, 7.4, 1), (1, 13, 7.0, 0), (-1, 13, 7.2, 1), (1, 13, 7.0, 0), (0, 13, 7.2, 1))
-CHAT_COINS = ((17, 0), (47, 1), (63, 3), (92, 2))        # columns behind the front, where in its bounce
-CHAT_ROCK = ((0, 0, 0), (7, 1, 0), (0, 0, 1), (1, -1, 0))       # an idling note's four frames: pose, column, row
+CHAT_TINT = dict(title=((244, 255, 226), (150, 226, 130)), nick=((255, 250, 210), (255, 206, 90)), outline=(8, 28, 16))
+LANE = 32
+# a note's size: (columns, rows, luminance cap in the text rows, how much of its colour is kept there)
+CHAT_SIZE = {"near": (13, 7, 0.30, 0.62), "mid": (11, 5, 0.22, 0.54), "far": (7, 3, 0.15, 0.46)}
+# the notes of a tile: (size, column of its middle in the tile, sway, swings in a fall, where in its swing it comes in,
+#   notes on this way at a time (a fall takes 16 frames for each), frames it is ahead, rising?)
+CHAT_NOTES = (("far", 8, 2.5, 1.5, 0.3, 2, 3, 0), ("far", 24, 2.5, 2.0, 2.0, 2, 11, 0),
+              ("far", 44, 3.0, 1.5, 4.1, 2, 6, 1), ("far", 56, 1.5, 1.0, 1.2, 1, 9, 0),
+              ("mid", 20, 3.8, 2.0, 1.0, 2, 0, 0), ("mid", 52, 3.8, 1.5, 3.3, 2, 13, 0),
+              ("near", 15, 5.0, 1.5, 5.0, 2, 8, 0), ("near", 48, 6.0, 2.0, 0.0, 2, 4, 0))
+CHAT_COINS = ((3, 5), (29, 1), (36, 6), (61, 2))                  # falling coins: column in the tile, frames ahead
 
 
 def chat_geo(Geo):
-    return C.bar(Geo, TITLE, "gust")
+    return Geo(TITLE, tile=C.TILE, pointed=False, grow=LANE)
 
 
 def _phase(G, x):
@@ -351,28 +354,33 @@ def _phase(G, x):
     return x - G.TILE0 if x < G.R0 else x - G.R0
 
 
+def _leaf(size, t, sway, swings, phase, rising=0, drift=1.0):
+    """where a falling note is t of the way through its fall (0 .. 1): (column off its middle, row, pose). It
+    swings like a leaf: fastest and flat in the middle of a swing, stalling and edge on at its ends, where it
+    turns over; it sinks most while it slides and hangs a moment as it turns"""
+    w, h = CHAT_SIZE[size][:2]
+    th = 2 * math.pi * swings * t + phase
+    v = math.cos(th)                                         # how fast it slides, and which way
+    y = -(h / 2 + 1.5) + t * (C.ROWS + h + 3) - 0.9 * math.sin(2 * th) / max(1.0, swings)
+    if rising: y = C.ROWS - 1 - y
+    face = v > 0
+    if abs(v) > 0.72: pose = 0 if face else 4
+    elif abs(v) > 0.30: pose = (1 if face else 5) if (math.sin(th) < 0) == face else (7 if face else 3)
+    else: pose = 2 if face else 6
+    return sway * math.sin(th), y, pose
+
+
 def chat_frame(G, i):
     im, px = G.canvas()
-    step = i - C.CALM
-    idle = i % C.CALM
-    behind = (lambda x: G.flow_at(x, step)) if step >= 0 else (lambda x: -1)
-    bright0, bright1 = G.PX0 + 9, G.PX1 - 10                 # notes are bright up to / from these columns
-
-    def glow(x):
-        """1 where a note may be bright (the two ends), 0 over the words"""
-        return max(1 - (x - bright0) / 3, (x - bright1 + 3) / 3, 0.0) if bright0 < x < bright1 else 1.0
-
-    # the canonical picture's last tile is not a whole one (the game only ever lays whole cells: BannerLayout grows
-    # the plate by 16 columns a step); its last cell is drawn as a shorter note, so no note is cut by the right end
+    bright0, bright1 = G.PX0 + 9, G.PX1 - 10                 # notes are fully bright up to / from these columns
+    # the canonical picture's last tile is not a whole one; its last strap cell is drawn as a shorter note
     tail = (G.R0 - G.TILE0) % 16
     if tail < 6: tail = 0
     for (x, y) in G.inside:
         p = _phase(G, x)
         k, k64 = p % 16, p % 64
         ry = y - G.PY0
-        dl, dr = x - G.PX0, G.PX1 - x
-        d = min(dl, dr)
-        e = C.strength(behind(x), rise=6, body=14, total=44)       # the light that runs with the flock
+        d = min(x - G.PX0, G.PX1 - x)
         n = 16                                                   # this strap note's length (15 and a gap)
         if tail and G.R0 - tail <= x < G.R0: k, n = x - (G.R0 - tail), tail
         mid = (n - 2) // 2
@@ -380,8 +388,7 @@ def chat_frame(G, i):
             if d == 0 and ry in (0, 17): continue
             g = ry / 17
             c = (STEEL_K, C.lerp(STEEL_HI, STEEL_MID, g), C.lerp(STEEL_MID, (20, 46, 36), g))[d]
-            if d == 1 and ry in (0, 17): c = STEEL_K
-            if d == 2 and ry in (0, 17): c = STEEL_K
+            if d > 0 and ry in (0, 17): c = STEEL_K
             if d > 0 and ry in (4, 13): c = (190, 220, 200) if d == 1 else STEEL_K     # a bolt
         elif ry in (0, 17):                                      # a strap's outer row: the notes' paper
             if k == n - 1: continue                              # the gap between two notes
@@ -390,7 +397,6 @@ def chat_frame(G, i):
             if k in (mid - 1, mid + 1): c = INK_L if top else INK
             if k == mid: c = INK if top else INK_D
             if k in (2, n - 4): c = PAPER if top else PAPER_D
-            c = C.lerp(c, (255, 255, 255), 0.7 * e)
         elif ry in (1, 16):                                      # its inner row: the print
             top = ry == 1
             if k == n - 1: c = INK_K
@@ -398,7 +404,6 @@ def chat_frame(G, i):
             elif k in (mid - 1, mid + 1): c = INK if top else INK_D
             elif k == mid: c = PAPER_W if top else PAPER_S
             else: c = (INK_L if top else INK) if k % 2 else (PAPER if top else PAPER_D)
-            c = C.lerp(c, (255, 255, 255), 0.55 * e)
         else:
             g = (ry - 2) / 13
             c = C.lerp(STEEL_T, STEEL_B, g)
@@ -406,97 +411,84 @@ def chat_frame(G, i):
             if ry in (2, 15): c = C.lerp(c, (0, 0, 0), 0.55)                           # the strap's shadow
             if k64 == 0 and d > 3: c = C.lerp(c, (0, 0, 0), 0.6)                       # a seam
             if k64 == 1 and d > 3: c = C.lerp(c, (70, 120, 92), 0.35)
-            wash = C.strength(behind(x), rise=16, body=34, total=90)
-            c = C.lerp(c, (60, 130, 84), 0.16 * wash)
-            c = C.hush(c, 0.045 + 0.015 * wash)
+            c = C.hush(c, 0.045)
             for r0 in (3, 13):                                   # the rivets: a faint row under each strap
                 if k in (7, 8) and ry in (r0, r0 + 1):
                     lit = k == 7 and ry == r0
-                    if lit and step < 0 and (p // 16) % 4 == idle: c = (62, 108, 84)  # one glints in turn
+                    if lit and (p // 16 + i // 4) % 4 == 0: c = (62, 108, 84)          # one glints in turn
                     else: c = (56, 100, 78) if lit else (30, 62, 48) if (k == 8) != (ry == r0 + 1) else (2, 8, 6)
         px[x, y] = tuple(c) + (255,)
 
-    def plot_note(x, y, c):
-        """a note's pixel: bright at the two ends and on the edge rows (the straps and the row next to each), dim
-        over the words"""
-        if not G.PY0 <= y <= G.PY1: return
-        b = 1.0 if y <= G.PY0 + 2 or y >= G.PY1 - 2 else glow(x)
-        if b < 1: c = C.lerp(C.hush(tuple(int(v * 0.5) for v in c), 0.12), c, b)
-        C.put(px, G, x, y, c)
+    def plotter(size, x0=None, x1=None):
+        """plot(x, y, colour) for a note of this size: fully bright on the straps and at the two ends, capped over
+        the words; only on the plate between the jambs (x0 .. x1: the columns it may be drawn on)"""
+        cap, keep = CHAT_SIZE[size][2:]
+        lo = G.PX0 + 3 if x0 is None else x0
+        hi = G.PX1 - 3 if x1 is None else x1
+        def plot(x, y, c):
+            if not (G.PY0 <= y <= G.PY1 and lo <= x <= hi): return
+            ry = y - G.PY0
+            if bright0 < x < bright1:
+                if 3 <= ry <= 14: c = C.hush(tuple(int(v * keep) for v in c), cap)
+                elif ry in (2, 15): c = C.hush(tuple(int(v * (keep + 1) / 2) for v in c), min(0.45, cap * 1.5))
+                elif size == "far": c = C.lerp(c, STEEL_B, 0.35)
+            elif size == "far": c = C.lerp(c, STEEL_B, 0.35)
+            C.put(px, G, x, y, c)
+        return plot
+
+    # the notes in the air over the tiles: far ones first. A lane is drawn where it is whole (in the canonical
+    # picture the last one is not: there only what fits before the right end)
+    breeze = 1.2 * math.sin(2 * math.pi * i / N)
+    for size, col, sway, swings, phase, many, ahead, rising in CHAT_NOTES:
+        w, h = CHAT_SIZE[size][:2]
+        for x0 in range(G.TILE0, G.R0, C.TILE):
+            if x0 + col + sway + w // 2 + 3 >= G.R0: continue
+            for j in range(many):
+                t = ((i + ahead) % N + N * j) / (N * many)
+                dx, y, pose = _leaf(size, t, sway, swings, phase, rising)
+                note(plotter(size, G.TILE0, G.R0 - 1), x0 + col + dx + breeze * (0.5 if size == "far" else 1), G.PY0 + y, w, h, pose)
 
     def plot_coin(x, y, c):
-        if not G.PY0 <= y <= G.PY1: return
-        if glow(x) < 1 and y < G.PY0 + 16: c = C.hush(c, 0.30)
+        if not (G.PY0 <= y <= G.PY1 and G.PX0 + 3 <= x <= G.PX1 - 3): return
+        if bright0 < x < bright1 and 2 <= y - G.PY0 <= 15: c = C.hush(c, 0.30)
         C.put(px, G, x, y, c)
+    for col, ahead in CHAT_COINS:                                # coins: straight down, twice a loop
+        for x0 in range(G.TILE0, G.R0, C.TILE):
+            if x0 + col + 2 >= G.R0: continue
+            q = (i + ahead) % 8
+            coin(plot_coin, x0 + col, G.PY0 - 2 + q * 3.0, (0, 1, 2, 1)[q % 4])
 
-    lx, rx = G.PX0 + 3, G.PX1 - 4                            # where the two idling notes rock
+    # the left end: the bag puffs twice a loop, and each time a note leaves its mouth, slides out from behind the
+    # notes standing in it, and is carried up and away over the top edge; a coin at its foot
     mouth = G.PX0 - 12
-    lift = 0
-    if step < 0:
-        for x0, k in ((lx, idle), (rx, (idle + 2) % 4)):
-            pose, a, b = CHAT_ROCK[k]
-            note(plot_note, x0 + a, G.PY0 + 8 + b, 13, 7, pose)
-    else:
-        # the flock, part by part: a note is u = its place behind the front; the time since the gust began is the
-        # part's step and the steps the part starts late, so a note turns over the same way in every part
-        parts = [G.FLOW0] + list(range(G.TILE0, G.R0, G.TILE)) + [G.R0]
-        for n, p0 in enumerate(parts):
-            p1 = G.W if p0 == G.R0 else G.TILE0 if p0 == G.FLOW0 else min(p0 + G.TILE, G.R0)
-            pa = 0 if p0 == G.FLOW0 else p0
-            T = step + (p0 - G.FLOW0) // 16
-            clip = lambda f: (lambda x, y, c: f(x, y, c) if pa <= x < p1 else None)
-            for at, row, pose0 in CHAT_FLOCK:
-                x = p0 + G.FLOW * step - at
-                if not pa - 8 <= x < p1 + 8: continue
-                y = G.PY0 + row + (0, 1, 0, -1)[(T + at) % 4] * (1 if row < 11 else -1) * (0 if row in (3, 14) and (T + at) % 4 == 3 else 1)
-                if p0 == G.FLOW0:
-                    if x < mouth + 2 or (at == 8 and step < 2): continue      # still in the bag
-                    y = G.PY0 + 3 + (y - G.PY0 - 3) * C.smooth((x - mouth) / 24)
-                if p0 == G.R0:
-                    if x > G.PX1 + 12: continue                               # on the stack
-                    y = y + (G.PY0 + 4 - y) * C.smooth((x - (G.PX1 - 12)) / 22)
-                    if x > G.PX1 + 2: lift = 1
-                if row in (3, 14):                                            # a dark line beside it where it lies over a strap
-                    rec = {}
-                    note(lambda xx, yy, c: rec.__setitem__((xx, yy), c), x, y, 13, 7, TURN4[(pose0 + T) % 4])
-                    for (xx, yy) in rec:
-                        if G.PY0 + 1 < yy < G.PY1 - 1 or not G.PX0 + 3 <= xx <= G.PX1 - 3: continue
-                        for a in (-1, 1):
-                            if (xx + a, yy) not in rec: clip(plot_note)(xx + a, yy, (4, 16, 10))
-                note(clip(plot_note), x, y, 13, 7, TURN4[(pose0 + T) % 4])
-            for at, ph in CHAT_COINS:
-                x = p0 + G.FLOW * step - at
-                if not max(pa, G.PX0 + 5) <= x < min(p1, G.PX1 - 4): continue
-                hop = (T + ph) % 4                                            # a bounce is four steps: down, up, top, falling
-                coin(clip(plot_coin), x, G.PY0 + (15, 13, 11, 12)[hop], (0, 1, 2, 1)[hop])
-        # the two idling notes: the left one is carried off as the gust begins and a new one settles at its end;
-        # the right one is swept onto the stack when the flock comes, and a last note stays behind
-        if step < len(CHAT_BURST):
-            for a, b, pose in CHAT_BURST[step]: note(plot_note, mouth + a, G.PY0 + b, 13, 7, pose)
-        if step < 2: note(plot_note, lx + 2 * step, G.PY0 + 8 - step, 13, 7, (0, 1)[step])
-        elif step >= 9:
-            a, b, pose = ((-9, -4, 2), (-5, -2, 1), (-2, -1, 7))[step - 9]
-            note(plot_note, lx + a, G.PY0 + 8 + b, 13, 7, pose)
-        if step < 2: note(plot_note, rx, G.PY0 + 8 + (1, 0)[step], 13, 7, (0, 1)[step])
-        elif step == 2: note(plot_note, rx + 5, G.PY0 + 5, 13, 7, 2); lift = 1
-        elif step >= 10:
-            a, b, pose = ((-5, -3, 6), (-2, -1, 7))[step - 10]
-            note(plot_note, rx + a, G.PY0 + 8 + b, 13, 7, pose)
-
-    # the left end: the bag (it swells and shakes while it throws), a coin at its foot
+    for size, ahead, sway in (("near", 0, 2.0), ("mid", 8, -1.6)):
+        q = (i + ahead) % N
+        w, h = CHAT_SIZE[size][:2]
+        x = mouth + 3 + 1.25 * q + sway * math.sin(q * 0.8)
+        y = 5.5 + 0.35 * q - 0.062 * q * q
+        v = math.cos(q * 0.8)
+        pose = (0 if abs(v) > 0.7 else 1 if v > 0 else 7) if q % 8 < 5 else (2, 3, 4)[q % 8 - 5]
+        if q < 2: pose = 2
+        note(plotter(size, G.PX0 - 22, G.TILE0 - 1), x, G.PY0 + y, w, h, pose)
+    # a far note that turns in the air over the jamb
+    dx, y, pose = _leaf("far", ((i + 5) % N) / N, 2.0, 1.0, 2.2)
+    note(plotter("far", G.PX0 + 3, G.TILE0 - 1), G.PX0 + 10 + dx, G.PY0 + y, 7, 3, pose)
     plot = lambda x, y, c: C.put(px, G, x, y, c) if G.PY0 <= y <= G.PY1 else None
-    if 0 <= step < len(CHAT_KICK):
-        dx, rows, wide, puff = CHAT_KICK[step]
-        bag(plot, G.PX0 - 12 + dx, G.PY1 - (1 if step == 1 else 0), rows=rows, wide=wide, puff=puff, fan=0.72)
-        if step == 1:                                                    # dust under it as it jumps
-            for a in (-6, -3, 2, 5): plot(G.PX0 - 12 + a, G.PY1, SACK_D)
-    else:
-        bag(plot, G.PX0 - 12, G.PY1, rows=13, wide=7.0, fan=0.72)
+    puff = i % 8 < 2
+    bag(plot, G.PX0 - 12, G.PY1, rows=12 if i % 8 == 0 else 13, wide=7.6 if puff else 7.0, puff=1 if puff else 0, fan=0.72)
     coin(plot, G.PX0 - 2, G.PY1 - 1, 0, r=1)
     coin(plot, G.PX0 - 21, G.PY1 - 1, 0, r=1)
-    # the right end: the stack; its top bundle jumps when a note lands on it
-    stack(plot, G.PX1 + 4, G.PY1, n=3, w=15, lift=lift)
+    # the right end: a far note and a middle one in the air before the jamb, then the stack; its top note lifts in
+    # the wind and flaps
+    dx, y, pose = _leaf("far", ((i + 12) % N) / N, 2.0, 1.5, 0.6)
+    note(plotter("far", G.R0, G.PX1 - 3), G.PX1 - 9 + dx, G.PY0 + y, 7, 3, pose)
+    dx, y, pose = _leaf("mid", ((i + 2) % N) / N, 0.6, 1.0, 4.0)
+    note(plotter("mid", G.R0 + 1, G.PX1 - 3), G.PX1 - 9 + dx, G.PY0 + y, 11, 5, pose)
+    stack(plot, G.PX1 + 4, G.PY1, n=3, w=15)
     coin(plot, G.PX1 + 21, G.PY1 - 1, 0, r=1)
+    pose, a, b = ((0, 0, 0), (0, 0, 0), (1, 0, -1), (1, 1, -2), (2, 1, -3), (2, 1, -3), (7, 0, -2), (0, 0, -1),
+                  (0, 0, 0), (1, 0, -1), (2, 1, -2), (7, 0, -2), (7, 0, -1), (0, 0, 0), (0, 0, 0), (0, 0, 0))[i]
+    note(plot, G.PX1 + 4 + 7 + a, G.PY0 + 4 + b, 13, 5, pose)
     # the gem: a small gold coin
     GEM = ("..LWL..", ".LWLLG.", "LWLDLGG", "LLDLDGD", "LLLDGGD", ".GGGGD.", "..DDK..")
     pal = {"W": GOLD_W, "L": GOLD_L, "G": GOLD, "D": GOLD_D, "K": GOLD_K}

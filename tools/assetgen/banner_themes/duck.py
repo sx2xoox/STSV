@@ -259,72 +259,79 @@ def frame(G, i):
 
 
 # ------------------------------------------------------------------------------------------------
-# The chat banner: the pond at night, in one chat line. A bar of deep navy water, darker low down. Reeds stand in
-# it far off: dark stems that rise to the bar's top, where their tips and the heads of the cattails are lit (the
-# top edge). The bottom edge is the water's near surface: a moonlit line with ripples drifting along it over a
-# scalloped row. Off the left end a lotus opens on a lily pad, and a frog sits on a small pad at the bar's start;
-# the right end is a nest woven of reeds with eggs and a sleeping duckling in it, cattails behind.
-# While it idles the ripples drift. Every two seconds the family swims by along the waterline, from behind the
-# frog's pad into the nest: the white mother, three ducklings in line behind her, each with a V of wake, and a gap
-# after them the last one, wings up, kicking up water. The frog blinks as they set off; when they are home two
-# more heads look out of the nest.
+# The chat banner: the pond at night, in one chat line, and the ducks live in it. A bar of deep navy water, darker
+# low down. Reeds stand in it far off: dark stems that rise to the bar's top, where their tips and the heads of
+# the cattails are lit (the top edge). The bottom edge is the water's near surface: a moonlit line with ripples
+# drifting along it over a scalloped row. Off the left end the mother duck sits on a lily pad before a lotus, and
+# a frog faces her from a small pad at the bar's start; the right end is a nest woven of reeds with three eggs.
+# In every tile a duckling floats beside a lily leaf (its belly bright on the waterline, the rest of it a dim
+# shape behind the words).
+# Scattered: while a part idles only its ripples drift and a cattail sways. Then, each part at a time of its own:
+#   * the left end: a fly comes down, the frog's tongue takes it from under the mother's bill, the frog gulps, she
+#     quacks;
+#   * a tile: a duckling comes up out of the water in a ring of foam, shakes its head (drops fly), looks left and
+#     right and dives, tail up, rings spreading; the floating duckling paddles off, bumps into the lily leaf,
+#     turns round and paddles home; a ring spreads where a fish rose;
+#   * the right end: the middle egg wobbles, a duckling looks out of it with the shell on its head, and is gone.
+# What of a duck stands on the words' rows is dim (CHAT_DIM); bright are the two rows of the waterline and the ends.
 # ------------------------------------------------------------------------------------------------
-CHAT_MOTHER = ("........HWW....",
-               ".......HWWWW...",
-               ".......WWWKWOOO",
-               ".......WWWWWOo.",
-               ".......HWWW....",
-               "T......HWWW....",
-               "TT...HHWWWWs...",
-               "TWWWWWGGGWWWs..",
-               ".WWWWGGGGGWWs..",
-               ".HHWWWGGGWWWs..",
-               "..WWWWWWWWWs...")
-CHAT_DUCKLING = (("....hYY..",
-                  "...hYYYY.",
-                  "...YYYKOO",
-                  "y..YYYYo.",
-                  "yYYYYYY..",
-                  "hhYwwYYa.",
-                  ".YYYYYYa."),
-                 ("....hYY..",
-                  "...hYYYY.",
-                  "...YYYKOO",
-                  "...YYYYo.",
-                  "yyYYYYY..",
-                  "hhYwwYYa.",
-                  ".YYYYYYa."))
-CHAT_RUNNER = (("ww.....hYY..",
-                ".ww...hYYYY.",
-                "..ww..YYYKOO",
-                "...yYYYYYYo.",
-                "...YYYYYY...",
-                "..hhYYYYa...",
-                "...YYYYYa..."),
-               ("d......hYY..",
-                "......hYYYY.",
-                "......YYYKOO",
-                "...yYYYYYYo.",
-                ".wwYYYYYY...",
-                "wwhhYYYYa...",
-                "...YYYYYa..."))
-CHAT_FAMILY = (4, 26, 39, 52)                       # how far behind the front the bills are: the mother, three ducklings
-CHAT_LAST = 68                                      # and the fourth, when it has caught up
-CHAT_LAG = (0, 4, 8, 12, 16, 18, 12, 6)             # how far it falls back and catches up, step by step
 CHAT_DIM = 0.13                                     # how bright a duck may be on the words' rows: a dim shape there
-# the reeds of a tile: (column, kind, row of its tip, row its stem is lost in the water); kind 0 a blade leaning
-# left, 1 a blade leaning right, 2 a cattail
+C_MOTHER = (("........HWW....",
+             ".......HWWWW...",
+             ".......WWWKWOOO",
+             ".......WWWWWOo.",
+             ".......HWWW....",
+             "T......HWWW....",
+             "TT...HHWWWWs...",
+             "TWWWWWGGGWWWs..",
+             ".WWWWGGGGGWWs..",
+             ".sWWWWGGGWWss..",
+             "..sssssssss...."),
+            ("........HWW....",                    # her bill open: she quacks
+             ".......HWWWWOOO",
+             ".......WWWKWO..",
+             ".......WWWWWr..",
+             ".......HWWW.oo.",
+             "T......HWWW....",
+             "TT...HHWWWWs...",
+             "TWWWWWGGGWWWs..",
+             ".WWWWGGGGGWWs..",
+             ".sWWWWGGGWWss..",
+             "..sssssssss...."))
+C_DUCK = ("....hYYY...",                           # a duckling on the water: its last two rows are the waterline's
+          "...hYYYYY..",
+          "...YYYYKYOO",
+          "...YYYYYYo.",
+          "y...YYYY...",
+          "yyYYYYYY...",
+          "hhYwwYYYa..",
+          ".YYYYYYa...")
+C_DIVE = ("...y...",                                # its tail up, its feet kicking
+          "..yYy..",
+          ".OyYyO.",
+          ".YYYYY.",
+          "YhYYYYa",
+          "YYYYYYa")
+C_POP = ((5, 0), (2, 0), (0, 0), (0, -1), (0, 1), (0, 0), (0, 0), (0, 0))   # the diver, steps 1 .. 8: how deep it still is, its head's shake
+C_POP_FLIP = (6, 7)                                 # the steps it looks left
+C_SWIM = ((2, 0), (4, 0), (6, 0), (8, 0), (7, 0), (7, 1), (5, 1), (3, 1), (1, 1), (0, 1), (0, 1), (0, 0))   # the paddler: columns from home, turned round
+# the reeds of a tile: (column, kind, row of its tip, row its stem is lost in the water); kind 0 and 1 a blade,
+# 2 a cattail
 CHAT_REEDS = ((5, 2, 0, 12), (9, 1, 2, 8), (18, 1, 2, 7), (21, 0, 2, 10), (29, 2, 0, 11), (33, 0, 2, 8),
               (44, 0, 2, 7), (47, 1, 2, 10), (53, 2, 0, 12), (58, 1, 2, 9))
-CHAT_FROG = (("....gGGg..", "...gGWWKG.", "..gGGWKKG.", ".gGGGGGGGL", "gGGGGGLLL.", "GGdGGGLL..", "GddG.dGG..", "dGGGddGGG."),
-             ("....gGGg..", "...gGGGGG.", "..gGGkkkG.", ".gGGGGGGGL", "gGGGGGLLL.", "GGdGGGLL..", "GddG.dGG..", "dGGGddGGG."))
+C_FROG = (("..gGGg....", ".GKWWGg...", ".GKKWGGg..", "LGGGGGGGg.", ".LLLGGGGGg", "..LLGGGdGG", "..GGd.GddG", ".GGGddGGGd"),
+          ("..gGGg....", ".GGGGGg...", ".GkkkGGg..", "LGGGGGGGg.", ".LLLGGGGGg", "..LLGGGdGG", "..GGd.GddG", ".GGGddGGGd"),
+          ("..gGGg....", ".GGGGGg...", ".GkkkGGg..", "LLGGGGGGg.", "LLLLGGGGGg", ".LLLGGGdGG", "..GGd.GddG", ".GGGddGGGd"))   # open, shut, gulping
 CHAT_HEAD = (".hYY..", "hYYYY.", "YYYKOO", "YYYYo.")
-CHAT_SLEEP = ("..hYY..", ".hYYYY.", ".YYYYYO", "YYKKYOo", "YYYYYY.")
 CHAT_GEM = (".......", "..hYY..", ".hYYYY.", ".YYYKOO", ".YYYYOo", ".yYYYa.", "..aaa..")
+C_EGG = (".LL.", "LLEE", "LEED", "LEED")
+TONGUE = (255, 120, 150)
 
 
 def chat_geo(Geo):
-    return C.bar(Geo, TITLE, "gust")
+    # scattered: every part has its own event at a time of its own; the plate grows by cells of 16 columns, so a
+    # slice of the tile ends between what floats in it (the diver's cell, the fish's, the paddler's, the leaf's)
+    return Geo(TITLE, tile=C.TILE, flow=C.FLOW, pointed=False, scatter=True, grow=16)
 
 
 def _petal(px, G, bx, by, ang, L, W, light, mid, dark, rim=None):
@@ -352,9 +359,8 @@ def _petal(px, G, bx, by, ang, L, W, light, mid, dark, rim=None):
 
 def chat_frame(G, i):
     im, px = G.canvas()
-    step = i - C.CALM
-    idle = i % C.CALM
-    behind = (lambda x: G.flow_at(x, step)) if step >= 0 else (lambda x: -1)
+    step = i - C.CALM                                                    # < 0: an idle frame; else the step of the part's event
+    idle = i % C.CALM                                                    # the ripples and the reeds go round every four frames
     Y0 = G.PY0
 
     def phase(x):
@@ -374,9 +380,7 @@ def chat_frame(G, i):
 
     for (x, y) in G.inside:
         p = phase(x)
-        u = behind(x)
-        wash = C.strength(u, rise=10, body=84, total=108)
-        ph = (p + 2 * idle if step < 0 else p + 2 * (step % 4)) % 8      # ripples drift back, two columns a frame
+        ph = (p + 2 * idle) % 8                                          # ripples drift, two columns a frame
         if y == 0 or y == 1:
             # the reed bed's top: a fringe of leaves, their tips lit by the moon, ragged against the sky
             n = C.noise(p % 64 if p < 100 else p + 7, 0, 2, 4, 64, 16, 31)
@@ -390,13 +394,12 @@ def chat_frame(G, i):
             c = C.hush(lerp((16, 44, 52), water(x, y), 0.4 * C.noise(p % 64 if p < 100 else p + 7, 0, 2, 4, 64, 16, 41)), 0.045)
         elif y == 16:
             c = (150, 206, 240) if ph in (0, 1, 2) else (70, 126, 190) if ph in (3, 7) else (44, 88, 156)
-            c = lerp(c, (236, 250, 255), 0.5 * wash if ph < 4 else 0.15 * wash)
         elif y == 17:
             if ph in (0, 1): continue                                    # the scallops of the bottom edge
             c = (30, 62, 124) if ph in (2, 7) else (20, 42, 96)
         else:
             c = C.hush(water(x, y), 0.045)
-            if y == 15: c = lerp(c, (40, 84, 150), 0.25 + 0.3 * wash if ph in (4, 5, 6) else 0.0)
+            if y == 15: c = lerp(c, (40, 84, 150), 0.25 if ph in (4, 5, 6) else 0.0)
         if c is not None:
             px[x, y] = tuple(c) + (255,)
 
@@ -404,8 +407,7 @@ def chat_frame(G, i):
     def reed(x0, kind, top, foot):
         for y in range(top, foot + 1):
             f = (y - top) / max(1, foot - top)
-            lean = 0
-            x = x0 + lean
+            x = x0 + (1 if y == top and kind == 2 and idle >= 2 and (x0 // 8) % 2 else 0)   # a cattail's tip sways
             if not G.PX0 <= x <= G.PX1: continue
             if kind == 2:
                 if y == top: c = CAT_TIP
@@ -426,87 +428,132 @@ def chat_frame(G, i):
             x = x0 + col
             if G.PX0 + 12 <= x < G.R0 - 2: reed(x, kind, top, foot)
 
-    # ---- the family
-    if step >= 0:
-        def duck(rows, at, base, dim=CHAT_DIM, lo=G.PX0 + 11, hi=G.PX1 - 9):
-            """a sprite whose bill is `at` columns behind the front, standing on row base"""
-            w, h = len(rows[0]), len(rows)
-            for x in range(lo, hi + 1):
-                col = w - 1 - (behind(x) - at)
-                if not 0 <= col < w: continue
-                for r in range(h):
-                    v = rows[r][col]
-                    y = base - h + 1 + r
-                    if v == "." or not 0 <= y <= 17: continue
-                    c = D_PAL[v]
-                    if C.words_row(G, y) and v not in "K": c = C.hush(lerp(c, (120, 160, 255), 0.4) if v in "WHGsT" else c, dim)
-                    C.put(px, G, x, y, c)
+    D = dict(D_PAL, r=(200, 50, 60))
 
-        def wake(at, w, n):
-            """the V behind a duck whose stern is at + w behind the front: foam on the waterline, opening"""
-            for x in range(G.PX0 + 11, G.PX1 - 8):
-                k = behind(x) - at - w
-                if 0 <= k < 3: C.put(px, G, x, 16, FOAM)
-                elif 3 <= k < n: C.put(px, G, x, 16 if k % 4 < 2 else 17, FOAM if k < n - 3 else FOAM_M)
-                if k < 0 and k >= -2: C.put(px, G, x, 17, FOAM)
+    def stamp(rows, x0, base, flip=False, dim=True, lo=0, hi=G.W - 1, sink=0, shake=0, pal=D):
+        """a sprite standing on row base (sink: so many rows under it, cut off by the water; shake: its head's four
+        rows moved sideways); dim: what is on the words' rows is a dim shape. Only columns lo .. hi."""
+        w, h = len(rows[0]), len(rows)
+        for r in range(h):
+            y = base - h + 1 + r + sink
+            if y > base or y < 0: continue
+            for c_ in range(w):
+                v = rows[r][w - 1 - c_ if flip else c_]
+                x = x0 + c_ + (shake if r < 4 else 0)
+                if v == "." or not lo <= x <= hi: continue
+                c = pal[v]
+                if dim and C.words_row(G, y) and v != "K": c = C.hush(c, CHAT_DIM)
+                C.put(px, G, x, y, c)
 
-        # every part plays its steps late by where it starts, so the time since the gust began is the same
-        # all along the banner: the family's poses go by it
-        wake(CHAT_FAMILY[0], 15, 12)
-        for k, at in enumerate(CHAT_FAMILY[1:]):
-            wake(at, 9, 5)
-        for x0 in sorted({G.part(x) for x in range(G.PX0, G.PX1 + 1)}):
-            T = step + (x0 - G.FLOW0) // 16
-            lo, hi = max(G.PX0 + 11, x0), min(G.PX1 - 9, (G.TILE0 if x0 < G.TILE0 else x0 + 64 if x0 < G.R0 else G.W) - 1)
-            if x0 >= G.TILE0 and x0 < G.R0: hi = min(hi, G.R0 - 1)
-            duck(CHAT_MOTHER, CHAT_FAMILY[0], 17, lo=lo, hi=hi)
-            for k, at in enumerate(CHAT_FAMILY[1:]):
-                duck(CHAT_DUCKLING[(T + k) % 2], at, 17, lo=lo, hi=hi)
-            lag = CHAT_LAG[T % 8]
-            at = CHAT_LAST + lag
-            duck(CHAT_RUNNER[T % 2], at, 17, lo=lo, hi=hi)
-            for x in range(lo, hi + 1):                                  # the water it kicks up, and its sweat
-                k = behind(x) - at
-                for a, row in (((13, 12), (15, 14), (17, 11), (20, 13)) if T % 2 else ((14, 13), (16, 10), (19, 12), (22, 14))):
-                    if k == a: C.put(px, G, x, row, C.hush(D_PAL["d"], CHAT_DIM))
-                if 12 <= k < 30:                                         # a long trail of foam on the waterline
-                    C.put(px, G, x, 16, FOAM if (k + T) % 3 else FOAM_M)
-                    if (k + T) % 4 < 2 and k < 24: C.put(px, G, x, 17, FOAM if k % 2 else FOAM_M)
-                if k == 4: C.put(px, G, x, 9 - T % 2, C.hush(D_PAL["d"], CHAT_DIM))
+    def ring(cx, r, lo, hi, faint=False):
+        """a ring on the water, seen from the side: two flecks of foam r columns from its middle"""
+        for sg in (-1, 1):
+            for x, y, c in ((cx + sg * r, 16, FOAM_M if faint else FOAM), (cx + sg * (r + 1), 16, FOAM_M), (cx + sg * (r - 1), 17, FOAM_M)):
+                if lo <= x <= hi and not (faint and y == 17): C.put(px, G, x, y, c)
 
-    # ---- the left end: a lily pad off the bar with a lotus on it, a small pad at the bar's start with the frog
-    lx = G.PX0 - 11.0
-    for y in range(13, 18):                                              # the big pad: a flat disc seen from the side
-        for x in range(G.PX0 - 22, G.PX0 + 1):
-            d = math.hypot((x + 0.5 - lx) / 11.0, (y + 0.5 - 15.6) / 2.6)
+    def speck(x, y, lo, hi, c=None):
+        if lo <= x <= hi: C.put(px, G, x, y, C.hush(c or D["d"], CHAT_DIM) if C.words_row(G, y) else (c or D["d"]))
+
+    # ---- the tiles: what floats in each, and its event
+    for x0 in range(G.TILE0, G.R0, 64):
+        lo, hi = x0, min(x0 + 63, G.R0 - 1)
+        # the lily leaf, flat on the water, and the paddler beside it
+        bump = step == 3
+        for k in range(9):
+            x = x0 + 51 + k + bump
+            if not lo <= x <= hi: continue
+            C.put(px, G, x, 16, PAD_L if k in (1, 2, 5) else PAD)
+            if 0 < k < 8: C.put(px, G, x, 17, PAD_D)
+            if k == 8: C.put(px, G, x, 15, C.hush(PAD, CHAT_DIM))         # its rim, turned up
+        dx, turned = C_SWIM[step] if step >= 0 else (0, 0)
+        bx = x0 + 33 + dx
+        stamp(C_DUCK, bx, 17, flip=bool(turned), lo=lo, hi=hi, shake=-1 if step == 4 else 0)
+        if step >= 0 and step not in (4, 9, 10, 11):                      # its wake
+            for k in (1, 2, 4):
+                x = bx + 11 + k if turned else bx - k
+                if lo <= x <= hi: C.put(px, G, x, 16, FOAM if k < 4 else FOAM_M)
+        if step == 3:
+            for a, b in ((12, 13), (13, 11), (11, 10)): speck(bx + a, b, lo, hi, (255, 240, 150))   # bump
+        if step == 4:
+            for a, b in ((4, 8), (8, 7), (10, 9)): speck(bx + a, b, lo, hi, (255, 240, 150))        # it sees stars
+        # the diver
+        cx = x0 + 8
+        if step == 0: ring(cx, 1, lo, hi)
+        elif 1 <= step <= 8:
+            sink, shake = C_POP[step - 1]
+            stamp(C_DUCK, cx - 5, 17, flip=step in C_POP_FLIP, lo=lo, hi=hi, sink=sink, shake=shake)
+            if step <= 3: ring(cx, (4, 6, 8)[step - 1], lo, hi, faint=step == 3)
+            for a, b in {2: ((-5, 13), (5, 12)), 3: ((-6, 10), (7, 10), (-2, 8)), 4: ((-7, 9), (-4, 7), (6, 12)),
+                         5: ((8, 9), (4, 7), (-6, 12)), 6: ((-8, 13), (9, 13))}.get(step, ()):
+                speck(cx + a, b, lo, hi)                                  # the drops it shakes off
+        elif step == 9:
+            stamp(C_DIVE, cx - 3, 17, lo=lo, hi=hi)
+            ring(cx, 5, lo, hi)
+            speck(cx - 4, 12, lo, hi); speck(cx + 4, 11, lo, hi)
+        elif step == 10:
+            ring(cx, 3, lo, hi); ring(cx, 7, lo, hi, faint=True)
+            speck(cx, 14, lo, hi); speck(cx + 1, 12, lo, hi)             # bubbles
+        elif step == 11:
+            ring(cx, 6, lo, hi, faint=True)
+        # a fish rises between them: a ring that spreads and fades
+        if 5 <= step <= 9:
+            ring(x0 + 24, (1, 2, 4, 6, 7)[step - 5], lo, hi, faint=step >= 8)
+            if step == 5: speck(x0 + 24, 14, lo, hi)
+
+    # ---- the left end: a lily pad off the bar, a lotus on it, and before the lotus the mother duck
+    lx = G.PX0 - 15.0
+    for y in range(13, 18):                                              # the pad: a flat disc seen from the side
+        for x in range(G.PX0 - 22, G.PX0 + 2):
+            d = math.hypot((x + 0.5 - (G.PX0 - 10.5)) / 12.0, (y + 0.5 - 15.6) / 2.6)
             if d > 1: continue
             c = PAD_L if y == 13 or (y == 14 and d > 0.8 and x < lx) else PAD if y < 16 else PAD_D
             if y == 14 and (x - int(lx)) % 5 == 0: c = PAD_L             # its veins
             if d > 0.86 and y >= 15: c = (16, 62, 58)
             C.put(px, G, x, y, c)
-    C.put(px, G, G.PX0 - 19, 14, (0, 0, 0), 0); C.put(px, G, G.PX0 - 20, 14, (0, 0, 0), 0)   # the pad's notch
     by = 13.6
-    for ang, L, W, cols in ((-78, 8.5, 4.2, (LOT, LOT_D, LOT_K)), (78, 8.5, 4.2, (LOT_D, LOT_D, LOT_K)),
-                            (-50, 10.5, 4.6, (LOT_L, LOT, LOT_D)), (50, 10.5, 4.6, (LOT, LOT_D, LOT_K)),
-                            (-24, 12.0, 4.6, (LOT_L, LOT, LOT_D)), (24, 12.0, 4.6, (LOT_L, LOT, LOT_D)),
-                            (0, 12.6, 5.0, (LOT_W, LOT_L, LOT))):
+    for ang, L, W, cols in ((-78, 7.0, 3.8, (LOT, LOT_D, LOT_K)), (78, 7.0, 3.8, (LOT_D, LOT_D, LOT_K)),
+                            (-50, 9.0, 4.2, (LOT_L, LOT, LOT_D)), (50, 9.0, 4.2, (LOT, LOT_D, LOT_K)),
+                            (-24, 10.6, 4.4, (LOT_L, LOT, LOT_D)), (24, 10.6, 4.4, (LOT_L, LOT, LOT_D)),
+                            (0, 11.4, 4.8, (LOT_W, LOT_L, LOT))):
         _petal(px, G, lx, by, ang, L, W, *cols, rim=LOT_D if abs(ang) < 60 else None)
-    for a, b in ((-1, 0), (0, 0)):
+    for a in (-1, 0):
         C.put(px, G, lx + a, 12, LOT_Y)
+    quack = step in (6, 7, 8)
+    mx0 = G.PX0 - 14
+    for r, row in enumerate(C_MOTHER[quack]):                             # a dark line round her, so she stands before the lotus
+        for c_, v in enumerate(row):
+            if v == ".": continue
+            for a, b in DIRS4:
+                q = (c_ + a, r + b)
+                if not (0 <= q[1] < 11 and 0 <= q[0] < 15 and C_MOTHER[quack][q[1]][q[0]] != ".") and mx0 + q[0] < G.PX0:
+                    C.put(px, G, mx0 + q[0], 4 + q[1], INK)
+    stamp(C_MOTHER[quack], mx0, 14, dim=False)
+    if quack:                                                            # her quack
+        for a, b in (((4, 3), (5, 2)), ((4, 3), (5, 2), (5, 5), (6, 5)), ((5, 2), (6, 5)))[step - 6]:
+            C.put(px, G, G.PX0 + a - 2, b + 1, D["!"])
     # the frog's pad, in the water at the bar's start, and the frog
-    for x in range(G.PX0, G.PX0 + 12):
-        d = abs(x - (G.PX0 + 5.5)) / 6
+    for x in range(G.PX0 + 2, G.PX0 + 13):
+        d = abs(x - (G.PX0 + 7.5)) / 5.5
         C.put(px, G, x, 16, PAD if d < 0.8 else PAD_D)
         if d < 0.85: C.put(px, G, x, 15, PAD_L if x % 4 == 1 else PAD)
-        C.put(px, G, x, 17, PAD_D) if 0.1 < d < 0.8 else None
-    blink = step in (0, 1) or step == 9
-    for r, row in enumerate(CHAT_FROG[blink]):
+        if 0.1 < d < 0.8: C.put(px, G, x, 17, PAD_D)
+    fx0 = G.PX0 + 3
+    pose = 2 if step in (5, 6) else 1 if step in (4, 7) else 0
+    for r, row in enumerate(C_FROG[pose]):
         for c_, v in enumerate(row):
-            if v != ".": C.put(px, G, G.PX0 + 1 + c_, 7 + r, F_PAL[v])
-    if step < 0 and idle in (2, 3):                                      # its throat, in and out
-        C.put(px, G, G.PX0 + 10, 11, F_PAL["L"]); C.put(px, G, G.PX0 + 10, 12, F_PAL["L"])
+            if v != ".": C.put(px, G, fx0 + c_, 7 + r, F_PAL[v])
+    # the fly: down from the reeds to under the mother's bill, where the frog's tongue finds it
+    if 0 <= step <= 3:
+        fx, fy = ((9, 3), (7, 5), (4, 4), (1, 5))[step]
+        C.put(px, G, G.PX0 + fx, fy, FLY)
+        C.put(px, G, G.PX0 + fx + (1 if step % 2 else -1), fy - 1, FLY_GLOW)
+    elif step == 4:
+        for (x, y) in line(fx0, 10, G.PX0 + 1, 5): C.put(px, G, x, y, TONGUE)
+        C.put(px, G, G.PX0 + 1, 5, FLY); C.put(px, G, G.PX0 + 1, 6, (255, 170, 190))
+    elif step == 5:
+        for (x, y) in line(fx0, 10, G.PX0 + 2, 8): C.put(px, G, x, y, TONGUE)
 
-    # ---- the right end: cattails, and before them the nest: a bowl woven of reeds, eggs and a duckling in it
+    # ---- the right end: cattails, and before them the nest: a bowl woven of reeds, three eggs in it
     ex = G.PX1 + 5                                                       # the nest's middle column
     for x0, top in ((ex - 14, 1), (ex + 13, 0)):
         C.put(px, G, x0, top, CAT_TIP); C.put(px, G, x0, top + 1, CAT_TIP)
@@ -520,18 +567,25 @@ def chat_frame(G, i):
         for y in range(top, 12):
             x = x0 + lean * (2 if y < top + 2 else 1 if y < top + 5 else 0)
             C.put(px, G, x, y, R_L if y < top + 3 else R_M if y < top + 7 else R_D)
-    home = step >= 0 and behind(G.PX1 - 8) > CHAT_LAST + 14              # the family is in
-    heads = [(ex - 1, CHAT_HEAD if home else CHAT_SLEEP, 0)]
-    if home: heads += [(ex - 9, CHAT_HEAD, step % 2), (ex + 6, CHAT_HEAD, (step + 1) % 2)]
-    for hx, rows, up in heads:
-        for r, row in enumerate(rows):
+    egg = {"L": EGG_L, "E": EGG, "D": EGG_D}
+    for hx in (ex - 9, ex + 6):
+        for r, row in enumerate(C_EGG):
             for c_, v in enumerate(row):
-                if v != ".": C.put(px, G, hx + c_, 9 - len(rows) - up + r, D_PAL[v])
-    if not home:
-        for hx in (ex - 8, ex + 7):                                      # the eggs
-            for r, row in enumerate((".LL.", "LLEE", "LEED", "LEED")):
-                for c_, v in enumerate(row):
-                    if v != ".": C.put(px, G, hx + c_, 6 + r, {"L": EGG_L, "E": EGG, "D": EGG_D}[v])
+                if v != ".": C.put(px, G, hx + c_, 5 + r, egg[v])
+    # the middle egg: it wobbles, its top comes off on a duckling's head, and goes back on
+    lift = (0, 0, 0, 0, 2, 4, 4, 4, 4, 2, 0, 0)[step] if step >= 0 else 0
+    wob = (-1, 1, -1, 1, 0, 0, 0, 0, 0, 0, 1, 0)[step] if step >= 0 else 0
+    hx = ex - 2 + wob
+    for r, row in enumerate(C_EGG):
+        for c_, v in enumerate(row):
+            if v != ".": C.put(px, G, hx + c_, 5 + r - (lift if r < 2 else 0), egg[v])
+    if lift:
+        C.put(px, G, hx, 6 - lift, EGG_D); C.put(px, G, hx + 2, 6 - lift, EGG_L)     # the shell's broken edge
+        flip = step == 6
+        for r in range(lift):
+            row = CHAT_HEAD[r][::-1] if flip else CHAT_HEAD[r]
+            for c_, v in enumerate(row):
+                if v != ".": C.put(px, G, hx - 1 + c_, 7 - lift + r, D[v])
     rnd = random.Random(7)
     for y in range(9, 18):                                               # the bowl
         half = (15.5, 16.5, 16.5, 16, 15.5, 14.5, 13, 11, 8)[y - 9]
@@ -546,6 +600,7 @@ def chat_frame(G, i):
             C.put(px, G, x, y, c)
     for a, b, c in ((-17, 8, STRAW_L), (-16, 7, STRAW), (17, 8, STRAW), (18, 7, STRAW_L), (-12, 8, STRAW), (13, 8, STRAW_D), (-4, 8, STRAW_L), (3, 8, STRAW)):
         C.put(px, G, ex + a, b, c)                                       # straws that stick out
+
 
     # ---- the gem: a duckling's head
     pal = dict(D_PAL)
