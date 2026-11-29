@@ -4,7 +4,7 @@ The last duckling stops to stare at a firefly, drifts back with the water, notic
 catch up. Cattails stand at both ends; a lily pad with a lotus and a frog lies at the left, a reed nest with eggs
 at the right; the moon's reflection glitters under the family.
 
-Cut it with centre=30 (the family is the centre ornament) and tile=16.
+Cut it with centre=36 (the family is the centre ornament) and tile=16.
 
 chat_frame: its chat banner (banner_themes/chat.py), drawn for one chat line, a gust."""
 import math, random
@@ -142,14 +142,14 @@ def frame(G, i):
     # ---- the family (behind the plate's top edge, so a duck that bobs down sinks a row into the water)
     lag = (0, 1, 2, 3, 4, 5, 6, 7, 8, 8, 8, 6, 5, 3, 2, 1)[i]
     ducks = []                                                      # (sprite, x of its left column, height, bob)
-    mx = CX + 13
+    mx = CX + 17
     bob = lambda k: 1 if ((i + 3 * k) // 4) % 2 else 0
     ducks.append((MOTHER, mx, 0))
     for k in range(3):
-        ducks.append((DUCKLING, CX + 5 - 8 * k, k + 1))
-    lx = CX - 19 - lag
+        ducks.append((DUCKLING, CX + 9 - 8 * k, k + 1))
+    lx = CX - 15 - lag
     run = i >= 10
-    wakes = [(mx + 1, 4), (CX + 5, 2), (CX - 3, 2), (CX - 11, 2)]
+    wakes = [(mx + 1, 4), (CX + 9, 2), (CX + 1, 2), (CX - 7, 2)]
     for rows, x, k in ducks:
         sprite(px, G, rows, D_PAL, x, Y0 - len(rows) + bob(k), INK)
     if run:
@@ -167,7 +167,7 @@ def frame(G, i):
                 put(px, G, lx + 2, Y0 + b, INK); put(px, G, lx + 4, Y0 + b, INK)
     wakes.append((lx + (-1 if run else 0), 4 if run else 1))
     # the firefly it watches: it hovers over the duckling, then is off
-    hx, hy = CX - 13, Y0 - 9
+    hx, hy = CX - 9, Y0 - 9
     if i < 8: fx, fy = lx + 6 + (0, 0, 1, 1, 1, 0, 0, 0)[i], Y0 - 9 - (0, 1, 1, 0, 0, 0, 1, 1)[i]
     elif i < 12: fx, fy = lx + 6 - 2 * (i - 7), Y0 - 10 - (i - 7)
     else: fx, fy = hx + 2 * (16 - i), hy - (16 - i)                      # and comes back for more
@@ -412,7 +412,7 @@ def chat_frame(G, i):
                 elif y <= top + 4:
                     c = CAT_L if y < top + 4 else CAT
                     cc = CAT if y > top + 1 else CAT_D
-                    if y >= 2: c, cc = C.hush(c, 0.11), C.hush(cc, 0.08)
+                    if y >= 2: c, cc = C.hush(c, 0.085), C.hush(cc, 0.06)
                     if x + 1 <= G.PX1: C.put(px, G, x + 1, y, cc)
                 else:
                     c = lerp((34, 78, 62), water(x, y), f ** 1.5)
@@ -506,7 +506,7 @@ def chat_frame(G, i):
 
     # ---- the right end: cattails, and before them the nest: a bowl woven of reeds, eggs and a duckling in it
     ex = G.PX1 + 5                                                       # the nest's middle column
-    for x0, top in ((ex - 9, 1), (ex + 4, 0), (ex + 10, 3)):
+    for x0, top in ((ex - 14, 1), (ex + 13, 0)):
         C.put(px, G, x0, top, CAT_TIP); C.put(px, G, x0, top + 1, CAT_TIP)
         for y in range(top + 2, 12):
             if y < top + 8:
@@ -514,7 +514,7 @@ def chat_frame(G, i):
                 C.put(px, G, x0, y, CAT if y not in (top + 2,) else CAT_L); C.put(px, G, x0 + 1, y, CAT_D)
             else:
                 C.put(px, G, x0, y, R_M)
-    for x0, top, lean in ((ex - 13, 2, -1), (ex - 5, 0, 1), (ex + 14, 5, 1), (ex + 7, 1, -1)):
+    for x0, top, lean in ((ex - 17, 3, -1), (ex - 10, 0, 1), (ex + 16, 4, 1), (ex + 9, 1, -1)):
         for y in range(top, 12):
             x = x0 + lean * (2 if y < top + 2 else 1 if y < top + 5 else 0)
             C.put(px, G, x, y, R_L if y < top + 3 else R_M if y < top + 7 else R_D)
@@ -524,7 +524,7 @@ def chat_frame(G, i):
     for hx, rows, up in heads:
         for r, row in enumerate(rows):
             for c_, v in enumerate(row):
-                if v != ".": C.put(px, G, hx + c_, 6 - up + r, D_PAL[v])
+                if v != ".": C.put(px, G, hx + c_, 9 - len(rows) - up + r, D_PAL[v])
     if not home:
         for hx in (ex - 8, ex + 7):                                      # the eggs
             for r, row in enumerate((".LL.", "LLEE", "LEED", "LEED")):

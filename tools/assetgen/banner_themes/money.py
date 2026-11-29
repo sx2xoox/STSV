@@ -62,32 +62,41 @@ def _tex(c, r, w, h, back):
     return "H" if ir == 0 else "L"
 
 
-# the poses of a note turning over as it flies: (rows at full height 5 / 7, slant, back?, bend)
-#   bend: 0 flat, 1 its ends hang, 2 its ends lift, 3 left end up and right end down, 4 the other way
-POSES = ((0, 0.0, 0, 3), (1, 0.6, 0, 2), (2, 0.0, 0, 1), (1, -0.6, 1, 2),
-         (0, 0.0, 1, 4), (1, 0.6, 1, 1), (2, 0.0, 1, 2), (1, -0.6, 0, 1))
+# the poses of a note turning over as it flies: (rows: 0 full height, 1 half turned, 2 edge on; slant; back?; bend)
+#   bend (only edge on): 1 its ends hang, 2 its ends lift
+POSES = ((0, 0.0, 0, 0), (1, 0.5, 0, 0), (2, 0.0, 0, 2), (1, -0.5, 1, 0),
+         (0, 0.0, 1, 0), (1, 0.5, 1, 0), (2, 0.0, 1, 1), (1, -0.5, 0, 0))
 HEIGHTS = {5: (5, 4, 2), 7: (7, 5, 2)}
+TURN16 = (0, 0, 0, 1, 2, 3, 4, 4, 4, 4, 5, 6, 7, 0, 0, 0)       # a whole turn in 16 frames, lingering on its faces
+TURN10 = (0, 0, 1, 2, 3, 4, 4, 5, 6, 7)                        # and in ten steps
+SHADOW = (8, 44, 28)
 
 
 def _bend(kind, c, w):
     e = 2 if w < 13 else 3
     if kind == 1: return 1 if c < e or c >= w - e else 0
     if kind == 2: return -1 if c < e or c >= w - e else 0
-    if kind == 3: return -1 if c < e else 1 if c >= w - e else 0
-    if kind == 4: return 1 if c < e else -1 if c >= w - e else 0
     return 0
 
 
 def note(plot, cx, cy, w, hmax, pose, shade=None):
-    """a banknote about (cx, cy) in one of the eight POSES; plot(x, y, colour); shade(ink, colour) -> colour"""
+    """a banknote about (cx, cy) in one of the eight POSES; plot(x, y, colour); shade(ink, colour) -> colour.
+    Seen flat it has a crease (its right third in shade) and two dog-eared corners; half turned it is a slanted
+    strip, darker when it leans away from the light; edge on it is a bent line"""
     hk, slant, back, bend = POSES[pose % 8]
     h = HEIGHTS[hmax][hk]
     x0, y0 = int(round(cx)) - w // 2, int(round(cy)) - h // 2
+    crease = w - 1 - w // 3
     for r in range(h):
-        sh = int(round(slant * (r - (h - 1) / 2)))
+        sh = int(math.floor(slant * (r - (h - 1) / 2) + 0.5))
         for c in range(w):
+            if hk == 0 and (c, r) in ((w - 1, 0), (0, h - 1)): continue
             k = _tex(c, r, w, h, back)
             col = NOTE[k]
+            if hk == 0 and c > crease: col = lerp(col, SHADOW, 0.20)
+            elif hk == 0 and c == crease and k in "LH": col = NOTE["P"]
+            elif hk == 0 and c == crease and k in "lm": col = NOTE["m"] if k == "l" else lerp(NOTE["m"], NOTE["P"], 0.4)
+            if hk == 1 and slant < 0: col = lerp(col, SHADOW, 0.16)
             if shade: col = shade(k, col)
             plot(x0 + c + sh, y0 + r + _bend(bend, c, w), col)
 
@@ -96,11 +105,12 @@ def coin(plot, cx, cy, turn=0, r=1):
     """a gold coin about (cx, cy): r=1 three pixels across, r=2 five; turn 0 face on, 1 half turned, 2 edge on"""
     cx, cy = int(round(cx)), int(round(cy))
     if r == 1:
-        cols = ((-1, 0, 1), (0,), (0,))[turn] if turn else (-1, 0, 1)
         for a in ((-1, 0, 1) if turn == 0 else (0,)):
             for b in (-1, 0, 1):
                 c = GOLD_L if a + b < 0 else GOLD if a + b == 0 else GOLD_D
-                if a == 0 and b == 0 and turn == 0: c = GOLD_W
+                if (a, b) == (0, 0) and turn == 0: c = GOLD_W
+                if (a, b) == (-1, -1): c = GOLD
+                if (a, b) == (1, 1): c = GOLD_K
                 plot(cx + a, cy + b, c)
         return
     half = (2, 1, 0)[turn]
@@ -121,7 +131,7 @@ def coin(plot, cx, cy, turn=0, r=1):
 # The two end ornaments, shared by both banners
 # ------------------------------------------------------------------------------------------------
 
-def bag(plot, cx, bot, rows=13, wide=7.0, puff=0, fan=True):
+def bag(plot, cx, bot, rows=13, wide=7.0, puff=0, fan=1.0):
     """an open money bag: its foot on row bot, cx its middle column; rows from its rim to its foot. Burlap lit from
     the upper left, a rope round its neck, a $ on its belly, and banknotes standing out of its mouth.
     puff: 1 while it throws notes (its mouth wider, its belly a little fuller)"""
@@ -140,23 +150,21 @@ def bag(plot, cx, bot, rows=13, wide=7.0, puff=0, fan=True):
     for r, hw in enumerate(prof):
         for x in range(int(math.floor(cx - hw + 0.5)), int(math.floor(cx + hw + 0.5)) + 1):
             body[(x, top + r)] = r
-    if fan:                                                  # the notes in its mouth, fanned
-        for ang, dx, ln, back in ((-0.42, -2.6, 6.4, 1), (0.50, 2.8, 6.0, 1), (0.04, 0.2, 7.6, 0)):
+    if fan:                                                  # the notes in its mouth, fanned: two behind, one before
+        for ang, dx, ln, side in ((-0.50, -2.4, 6.6 * fan, 1), (0.56, 2.6, 6.2 * fan, 2), (0.05, 0.0, 8.2 * fan, 0)):
             ux, uy = math.sin(ang), -math.cos(ang)           # along the note, out of the bag
             pix = {}
-            for y in range(top - 9, top + 2):
-                for x in range(int(cx) - 10, int(cx) + 11):
-                    px_, py_ = x - (cx + dx), y - (top + 1.5)
-                    along, across = px_ * ux + py_ * uy, px_ * uy - py_ * ux
-                    if -1 <= along <= ln and abs(across) <= 2.3:
+            for y in range(top - 10, top + 2):
+                for x in range(int(cx) - 11, int(cx) + 12):
+                    px_, py_ = x + 0.5 - (cx + 0.5 + dx), y + 0.5 - (top + 1.5)
+                    along, across = px_ * ux + py_ * uy, -(px_ * uy - py_ * ux)
+                    if -1 <= along <= ln and abs(across) <= 2.6:
                         pix[(x, y)] = (along, across)
             for (x, y), (along, across) in pix.items():
                 rim = any((x + a, y + b) not in pix for a, b in DIRS4) and along > -0.5
-                if back: c = NOTE["b"] if rim else NOTE["m"] if abs(across) < 1.0 and along < ln - 2 else NOTE["l"]
-                else:
-                    c = NOTE["B"] if rim else NOTE["H"] if across < -0.8 else NOTE["L"]
-                    if not rim and abs(across) < 1.1 and abs(along - ln * 0.52) < 1.6: c = NOTE["M"]
-                    if not rim and abs(across) < 0.6 and abs(along - ln * 0.52) < 0.6: c = NOTE["P"]
+                c = NOTE["B"] if rim else NOTE["H"] if across < -0.6 and side != 2 else NOTE["L"]
+                if not rim and abs(across) < 1.2 and abs(along - (ln - 3.4)) < 1.3: c = NOTE["M"]
+                if side and not rim: c = lerp(c, NOTE["B"], 0.22 if side == 1 else 0.36)
                 plot(x, y, c)
     for (x, y), r in body.items():
         rim = any((x + a, y + b) not in body for a, b in DIRS4)
@@ -183,45 +191,48 @@ def bag(plot, cx, bot, rows=13, wide=7.0, puff=0, fan=True):
 
 
 def bundle(plot, x0, y0, w=15, face=False, lift=0):
-    """a banded bundle of bills, w columns from x0, its paper edges 3 rows from row y0; face: the top note shows
-    (3 more rows over it, drawn in perspective); lift: 1 = lit (a note has just landed on it)"""
-    mid = x0 + w // 2
+    """a banded bundle of bills, w columns from x0: three rows of paper edges from row y0 (lit from the upper left),
+    a strap round it a third along; face: the top note shows (4 more rows over it, in perspective, with its oval
+    and numerals); lift: 1 = lit (a note has just landed on it)"""
+    sx = x0 + 3                                              # the strap's first column (3 wide)
     for r in range(3):
         for c in range(w):
             x = x0 + c
             if c in (0, w - 1): col = INK_K
-            elif abs(x - mid) <= 1: col = (STRAP_W, STRAP, STRAP_D)[r] if x <= mid else (STRAP, STRAP_D, GOLD_K)[r]
-            elif abs(x - mid) == 2: col = (PAPER_S, PAPER_D, INK_D)[r]                # the strap's shadow
+            elif sx <= x < sx + 3: col = ((STRAP_W, STRAP, STRAP_D), (STRAP, STRAP, STRAP_D), (STRAP_D, STRAP_D, GOLD_K))[r][x - sx]
+            elif x == sx + 3: col = (PAPER_S, PAPER_D, PAPER_D)[r]                   # the strap's shadow
             else:
-                col = (PAPER_W, PAPER if c % 2 else PAPER_S, PAPER_D)[r]
-                if c == 1: col = (PAPER_W, PAPER_W, PAPER_S)[r]
-                if c == w - 2: col = (PAPER_S, PAPER_D, INK_D)[r]
+                col = (PAPER_W, PAPER, PAPER_S)[r]
+                if c >= w - 4: col = (PAPER, PAPER_S, PAPER_D)[r]
+                if r == 1 and c % 3 == 1 and c < w - 4: col = PAPER_S                # sheets
             plot(x, y0 + r, col)
     if face:
-        for r in range(3):                                   # the top note, seen from above: rows y0 - 3 .. y0 - 1
-            sh = 2 - r
-            for c in range(w - 1):
+        for r in range(4):                                   # the top note, seen from above: rows y0 - 4 .. y0 - 1
+            sh = 3 - r
+            for c in range(w):
                 x = x0 + c + sh
-                rim = r == 0 or c in (0, w - 2)
-                if rim: col = NOTE["B"]
-                elif abs(x - sh - mid + 1) <= 1: col = STRAP_W if lift else STRAP
-                elif r == 1 and c in (2, w - 4): col = NOTE["N"]
+                rim = r == 0 or c in (0, w - 1)
+                cc = c - (w // 2 + 2)
+                if rim: col = NOTE["B"] if not (r == 0 and lift) else NOTE["M"]
+                elif sx <= x0 + c < sx + 3: col = (STRAP_W, STRAP, STRAP_D)[x0 + c - sx] if not lift else (STRAP_W, STRAP_W, STRAP)[x0 + c - sx]
+                elif r in (1, 2, 3) and abs(cc) <= 1 and not (r == 3 and cc): col = NOTE["P"] if (r, cc) == (2, 0) else NOTE["M"]
+                elif (r, c) in ((1, w - 3), (3, w - 3)): col = NOTE["N"]
                 else: col = NOTE["P"] if lift else NOTE["H"] if r == 1 else NOTE["L"]
-                plot(x, y0 - 3 + r, col)
+                plot(x, y0 - 4 + r, col)
+                if c == w - 1 and r: plot(x + 1, y0 - 4 + r, INK_K)                   # its far edge's thickness
 
 
 def stack(plot, x0, bot, n=3, w=15, lift=0):
     """a neat stack of n banded bundles standing on row bot, its first column x0 (each a touch off the one under it)"""
     offs = (0, 1, 0, 1, 0)
+    for c in range(-1, w + 1): plot(x0 + c, bot + 1, INK_K) if False else None
     for k in range(n):
         y0 = bot - 2 - 4 * k
         top = k == n - 1
-        if not top:
-            for c in range(w): plot(x0 + offs[k] + c, y0 - 1, INK_K)                  # the shadow line between two bundles
+        for c in range(w): plot(x0 + offs[k] + c, y0 + 3, INK_K) if k else None         # the dark between two bundles
         bundle(plot, x0 + offs[k], y0 - (lift if top else 0), w, face=top, lift=lift)
         if top and lift:
             for c in range(w): plot(x0 + offs[k] + c, y0 + 2, INK_K)
-    for c in range(w + 1): plot(x0 + c, bot + 1, INK_K) if False else None
 
 
 # ------------------------------------------------------------------------------------------------
@@ -244,10 +255,9 @@ def frame(G, i):
         p = (i + ahead) % N
         y = G.PY0 - 24 + p * 1.75
         x = anchor[zone] + dx + sway * math.sin(2 * math.pi * (p / N) * 1.5 + dx)
-        pose = (pose0 + (p + 1) // 2) % 8
+        pose = TURN16[(p + 2 * pose0) % 16]
         if p == 0: pose = 2 if POSES[pose][2] == 0 else 6                 # it comes in edge on
-        dark = POSES[pose][1] > 0                                          # tilted away from the light
-        note(plot, x, y, 11, 5, pose, (lambda k, c: lerp(c, (10, 50, 30), 0.14)) if dark else None)
+        note(plot, x, y, 11, 5, pose)
     for zone, dx, ahead in COINS:
         p = (i + ahead) % N
         y = G.PY0 - 22 + p * 1.75 + 0.03 * p * p
@@ -256,12 +266,11 @@ def frame(G, i):
     def fill(x, y, g):
         c = lerp(STEEL_T, STEEL_B, g)
         k = (x - G.PX0) % 16
-        c = lerp(c, (44, 84, 64), 0.22 * C.noise(x - G.PX0, y, 8, 1, 16, 17, 31))      # brushed
-        if y in (G.PY0 + 2, G.PY1 - 2) and k % 8 == 3:                               # rivets
-            glint = (i // 2 + (k // 8) * 4) % 8 == 0
-            c = (96, 150, 120) if glint else (52, 98, 76)
-        elif y in (G.PY0 + 3, G.PY1 - 1) and k % 8 == 3: c = STEEL_K
-        elif y in (G.PY0 + 2, G.PY1 - 2) and k % 8 == 4: c = STEEL_K
+        c = lerp(c, (44, 84, 64), 0.15 * C.noise(x - G.PX0, y, 8, 1, 16, 17, 31))      # brushed
+        for y0, k0 in ((G.PY0 + 2, 3), (G.PY1 - 3, 11)):                                 # rivets
+            if (k, y) == (k0, y0): c = (104, 156, 126) if (i + k0) % 16 < 2 else (58, 104, 80)
+            elif (k, y) in ((k0 + 1, y0), (k0, y0 + 1)): c = (34, 70, 54)
+            elif (k, y) == (k0 + 1, y0 + 1): c = STEEL_K
         return c
     def trim(x, y):
         k = (x - G.PX0) % 8
@@ -365,13 +374,14 @@ def chat_frame(G, i):
             if ry in (2, 15): c = C.lerp(c, (0, 0, 0), 0.55)                           # the strap's shadow
             if k64 == 0 and d > 3: c = C.lerp(c, (0, 0, 0), 0.6)                       # a seam
             if k64 == 1 and d > 3: c = C.lerp(c, (70, 120, 92), 0.35)
-            c = C.lerp(c, (60, 130, 84), 0.22 * e)
-            c = C.hush(c, 0.045 + 0.02 * e)
+            wash = C.strength(behind(x), rise=16, body=34, total=90)
+            c = C.lerp(c, (60, 130, 84), 0.16 * wash)
+            c = C.hush(c, 0.045 + 0.015 * wash)
             for r0 in (3, 13):                                   # the rivets: a faint row under each strap
                 if k in (7, 8) and ry in (r0, r0 + 1):
                     lit = k == 7 and ry == r0
                     if lit and step < 0 and (p // 16) % 4 == idle: c = (86, 140, 110)  # one glints in turn
-                    else: c = (50, 94, 72) if lit else (36, 72, 56) if (k == 8) != (ry == r0 + 1) else STEEL_K
+                    else: c = (56, 100, 78) if lit else (30, 62, 48) if (k == 8) != (ry == r0 + 1) else (2, 8, 6)
         px[x, y] = tuple(c) + (255,)
 
     def plot_note(x, y, c):
@@ -379,7 +389,7 @@ def chat_frame(G, i):
         if not G.PY0 + 2 <= y <= G.PY1 - 2 and G.PX0 <= x <= G.PX1: return
         if not G.PY0 <= y <= G.PY1: return
         b = glow(x)
-        if b < 1: c = C.lerp(C.hush(tuple(int(v * 0.42) for v in c), 0.115), c, b)
+        if b < 1: c = C.lerp(C.hush(tuple(int(v * 0.5) for v in c), 0.12), c, b)
         C.put(px, G, x, y, c)
 
     def plot_coin(x, y, c):
@@ -414,7 +424,7 @@ def chat_frame(G, i):
                     if x > G.PX1 + 12: continue                               # on the stack
                     y = y + (G.PY0 + 4 - y) * C.smooth((x - (G.PX1 - 12)) / 22)
                     if x > G.PX1 + 2: lift = 1
-                note(clip(plot_note), x, y, 13, 7, pose0 + T)
+                note(clip(plot_note), x, y, 13, 7, TURN10[(pose0 + T) % 10])
             for at, ph in CHAT_COINS:
                 x = p0 + G.FLOW * step - at
                 if not max(pa, G.PX0 + 5) <= x < min(p1, G.PX1 - 4): continue
@@ -435,7 +445,7 @@ def chat_frame(G, i):
     # the left end: the bag (it swells and shakes while it throws), a coin at its foot
     plot = lambda x, y, c: C.put(px, G, x, y, c) if G.PY0 <= y <= G.PY1 else None
     throwing = 0 <= step < 8
-    bag(plot, G.PX0 - 12 + ((0, 1, 0, -1)[step % 4] if throwing else 0), G.PY1, rows=13, wide=7.0, puff=1 if throwing and step % 2 == 0 else 0)
+    bag(plot, G.PX0 - 12 + ((0, 1, 0, -1)[step % 4] if throwing else 0), G.PY1, rows=13, wide=7.0, puff=1 if throwing and step % 2 == 0 else 0, fan=0.72)
     coin(plot, G.PX0 - 2, G.PY1 - 1, 0, r=1)
     coin(plot, G.PX0 - 21, G.PY1 - 1, 0, r=1)
     # the right end: the stack; its top bundle jumps when a note lands on it

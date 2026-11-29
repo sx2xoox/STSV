@@ -9,7 +9,7 @@ import math, random
 from .lib_a import *
 from . import chat as C
 TITLE, SLUG = "라면의 달인", "ramen"
-GEO = dict(side=19, top=27, bot=5)
+GEO = dict(side=22, top=27, bot=5)
 STATIC = 0
 
 # the pot's yellow metal: glint, lit, body, shade, deep shade, outline
@@ -68,13 +68,13 @@ def _steam_tile(i):
             a = 0.4 + 2.3 * f
             x = xc + hand * a * math.sin(h * 0.55 - t + ph) + hand * 1.5 * f * f
             pulse = 0.66 + 0.34 * math.sin(h * 0.45 - t * 2 + ph * 2)
-            al = 205 * strong * (1 - f) ** 0.7 * pulse
+            al = 255 * strong * (1 - f) ** 0.6 * pulse
             dab(x, h, al)
-            if f < 0.5: dab(x + 1, h, al * 0.75)
+            if f < 0.6: dab(x + 1, h, al * 0.8)
         # the curl at its head: it hooks back over itself
         hx = xc + hand * 2.7 * math.sin(hmax * 0.55 - t + ph) + hand * 1.5
         for a_, b_, k in ((-hand, 0, 0.30), (-hand * 2, -1, 0.24), (-hand * 2, -2, 0.16)):
-            dab(hx + a_, hmax + b_, 205 * strong * k)
+            dab(hx + a_, hmax + b_, 255 * strong * k)
     return out
 
 
@@ -109,15 +109,15 @@ def frame(G, i):
             if c != tc(x): continue
             blend(px, G, x, Y0 - rise(x) - 1 - h, STEAM, int(al))
 
-    # ---- gas flames under the pot: a row of small blue tongues
+    # ---- gas flames under the pot: a row of small blue tongues licking its floor
     for x in range(X0 + 5, X1 - 4):
         c, k = tc(x) % 4, tc(x) // 4
         fl = (i + k * 3) % 4
-        h = (3, 4, 3, 2)[(fl + c) % 4] if c in (1, 2) else (1, 2, 1, 2)[(fl + c) % 4]
-        for r in range(h):
-            col = F_W if r == 0 and c in (1, 2) else F_L if r < 2 else F_M
-            if r == h - 1 and h > 1: col = F_D if c in (1, 2) else F_M
-            put(px, G, x, Y1 + 1 + r, col)
+        h = (3, 4, 3, 2)[(fl + c) % 4] if c in (1, 2) else (1, 2, 1, 1)[(fl + c) % 4]
+        for r in range(h):                                                # r: 0 at the tongue's foot
+            col = F_M if r == 0 else F_W if r == 1 and c in (1, 2) and h > 2 else F_L if r < h - 1 else F_M if h > 1 else F_D
+            put(px, G, x, Y1 + 4 - r, col)
+        if c in (0, 3) and h == 1: put(px, G, x, Y1 + 4, F_D)
 
     # ---- the pot
     for (x, y) in body:
@@ -136,15 +136,14 @@ def frame(G, i):
             s = 0.5 + 0.5 * math.sin(2 * math.pi * tc(x) / 16 + y * 0.7 - t)   # a slow swirl in the broth
             c = lerp(c, (130, 40, 10), 0.22 * s * (1 - g))
         px[x, y] = tuple(c) + (255,)
-    # noodles on the pot's floor: curly strands that undulate
-    for x in range(X0 + 3, X1 - 2):
-        for s, (row, ph, dr) in enumerate(((Y1 - 2, 0.0, 1), (Y1 - 1, 2.2, -1))):
+    # noodles on the pot's floor: two curly strands that undulate, one behind the other
+    for s_, (ph, dr, hi, lo) in enumerate(((2.2, -1, N_D, N_DD), (0.0, 1, N_L, N_M))):
+        for x in range(X0 + 3, X1 - 2):
             v = math.sin(2 * math.pi * tc(x) / 8 + ph + dr * t)
-            y = row + (0 if v > 0 else -1) if s == 0 else row + (0 if v > -0.2 else -1)
+            y = Y1 - 1 - (v > 0.1)
             if (x, y) not in body or (x, y) in wall or (x, y) in G.text_near: continue
-            c = (N_L if v < -0.5 else N_M) if s == 0 else (N_M if v < -0.6 else N_D)
-            if y <= Y1 - 3: c = lerp(c, N_D, 0.35)
-            put(px, G, x, y, c)
+            put(px, G, x, y, hi if v > 0.1 else lo)
+            if s_ and v > 0.85: put(px, G, x, y, N_W)
     # bubbles rising through the broth between the words (small and dim)
     br = random.Random(5)
     for k in range(P // 4):
@@ -193,7 +192,7 @@ def frame(G, i):
         if math.sin(2 * math.pi * tc(x) / 16 + r * 1.3 + t) > 0.8 and r >= 1: c = B_L   # a gloss that slides along
         px[x, y] = tuple(c) + (255,)
     # the noodles: curly strands, lit on their crests, a shadow under each
-    for row, lam, amp, ph, dr in ((1.0, 8, 1.0, 0.0, 1), (2.6, 16, 1.2, 1.7, -1), (3.6, 8, 0.8, 3.4, 1)):
+    for row, lam, amp, ph, dr in ((1.1, 8, 1.0, 0.0, 1), (3.2, 16, 1.0, 1.7, -1)):
         for x in range(X0 - 2, X1 + 3):
             a = 2 * math.pi * tc(x) / lam + ph + dr * t
             y = top_of(x) + int(round(row + amp * math.sin(a)))
@@ -206,14 +205,14 @@ def frame(G, i):
         def at(a, b, c, x0=x0):
             q = (x0 + a, Y0 - SH + 2 + b)
             if q in surf: put(px, G, q[0], q[1], c)
-        for ox, oy in ((2 + (bob > 0), 1), (19 - (bob < 0), 2)):
+        for ox, oy in ((18 - (bob < 0), 1),):
             for a, b, c in ((1, 0, O_W), (2, 0, O_L), (0, 1, O_L), (3, 1, O_M), (1, 2, O_M), (2, 2, O_D), (1, 1, B_D), (2, 1, B_DD)):
                 at(ox + a, oy + b, c)
-        for a, b, m in ((8, 0, bob < 0), (14, 4, bob > 0), (27, 1, bob > 0), (30, 4, bob < 0)):
+        for a, b, m in ((8, 0, bob < 0), (28, 2, bob > 0)):
             at(a + m, b, R_L); at(a + m + 1, b, R_M)
-        for a, b, m in ((7, 4, bob > 0), (24, 4, bob < 0), (15, 0, bob > 0)):
+        for a, b, m in ((3, 3, bob > 0), (13, 4, bob < 0)):
             at(a - m, b, O_L); at(a - m + 1, b, O_D)
-        for bx, by, off in ((11, 2, 0), (25, 2, 9), (5, 3, 5)):
+        for bx, by, off in ((10, 2, 0), (25, 3, 9)):
             q = (i + off) % N
             if q < 4: at(bx, by, B_W); at(bx + 1, by, B_L)
             elif q < 9:
@@ -225,69 +224,57 @@ def frame(G, i):
                 for a, b in ((-3, -2), (4, -2)): at(bx + a, by + b, B_L)
 
     # ---- the right end: half a boiled egg afloat
-    ex, ey = X1 - 5, Y0 - 4 + (1 if 5 <= i <= 10 else 0)
-    _stamp(px, G, ex - 4, ey - 4, BIG_EGG, EGG_PAL)
+    ex = X1 - 9 + (1 if 5 <= i <= 12 else 0)
+    for r, row in enumerate(BIG_EGG):
+        for c_, v in enumerate(row):
+            q = (ex + c_, Y0 - 7 + r)
+            if v != "." and (v != "o" or q in surf): put(px, G, q[0], q[1], EGG_PAL[v])
 
-    # ---- the lid, leaning against the pot's right handle
-    lx, ly = X1 + 19, Y0 + 8
-    RX, RY, CO, SI = 6.4, 12.6, 0.94, 0.34
+    # ---- the lid, leaning against the pot's right handle: a dented disc, its rim raised, a black knob
+    lx, ly = X1 + 20, Y0 + 7
+    RX, RY, CO, SI = 7.6, 12.8, 0.96, 0.28
     uv = {}
-    for y in range(Y0 - 8, Y1 + 8):
-        for x in range(X1 + 6, X1 + 32):
+    for y in range(Y0 - 9, Y1 + 8):
+        for x in range(X1 + 8, X1 + 34):
             dx, dy = x - lx, y - ly + 0.5
             u_, v_ = dx * CO - dy * SI, dx * SI + dy * CO
             if (u_ / RX) ** 2 + (v_ / RY) ** 2 <= 1: uv[(x, y)] = (u_ / RX, v_ / RY)
-    gl = ((i * 3) % 48) / 10 - 1.6                                         # a glint that slides down the lid
+    gl = ((i * 3) % 48) / 12 - 1.5                                         # a glint that slides down the lid
     for (x, y), (u_, v_) in uv.items():
         r = math.hypot(u_, v_)
         edge = any((x + a, y + b) not in uv for a, b in DIRS4)
-        lit = -(u_ * 0.8 + v_ * 0.6)                                       # light from the upper left
+        lit = -(u_ * 0.75 + v_ * 0.66) / max(r, 0.2)                      # the light comes from the upper left
         if edge: c = Y_O
-        elif r > 0.84: c = Y_W if lit > 0.62 else Y_L if lit > 0.1 else Y_D if lit > -0.5 else Y_DD
-        elif r > 0.68: c = Y_D if lit > -0.2 else Y_DD
+        elif r > 0.8: c = Y_W if lit > 0.8 else Y_L if lit > 0.2 else Y_M if lit > -0.45 else Y_D
+        elif r > 0.64: c = Y_DD if lit > 0.1 else Y_D if lit > -0.6 else Y_L     # the step inside the rim
         else:
-            c = Y_L if lit > 0.28 else Y_M if lit > -0.12 else Y_D
-            if 0.36 < lit and r > 0.3: c = Y_W
-            if abs(v_ - gl) < 0.09 and c in (Y_L, Y_M): c = Y_W
+            c = Y_L if lit * r > 0.2 else Y_M if lit * r > -0.22 else Y_D
+            if lit * r > 0.34 and r < 0.56: c = Y_W
+            if abs(v_ + u_ * 0.3 - gl) < 0.07: c = Y_W
         px[x, y] = tuple(c) + (255,)
-    _stamp(px, G, lx - 1, ly - 3, (".oo.", "oHko", "okKo", "oKKo", ".oo."), {"o": (22, 14, 16), "H": (170, 150, 140), "k": (84, 64, 58), "K": (48, 34, 34)})
+    for a, b in ((-4, 6), (-3, 6), (3, -7), (2, 9)): put(px, G, lx + a, ly + b, Y_D)   # dents
+    _stamp(px, G, lx - 2, ly - 3, (".ooo.", "oHhko", "ohkKo", "okKKo", "oKKKo", ".ooo.", "..ss."),
+           {"o": (22, 14, 16), "H": (196, 180, 170), "h": (120, 100, 92), "k": (76, 58, 54), "K": (44, 32, 32), "s": Y_DD})
 
     # ---- the left end: steel chopsticks lifting a hank of noodles
     tipx, tipy = X0 + 6, Y0 - 16
     sway = math.sin(t)
-    L = (Y0 - 3) - tipy
-    for s, (x_off, ph, tone) in enumerate(((-4, 0.0, 0), (-2, 1.6, 1), (0, 3.1, 0), (2, 4.4, 1), (4, 5.6, 2))):
-        for d in range(L + 1 + (s % 2)):
-            f = d / L
-            w = math.sin(d * 1.3 + ph + t)
-            x = tipx - 1 + x_off * (0.45 + 0.55 * min(1, f * 2.5)) + sway * 1.4 * f * f + 0.9 * w * min(1, d / 2)
-            y = tipy + 1 + d
-            xi = int(round(x))
-            c = (N_L, N_M, N_D)[tone]
-            if tone == 0 and w < -0.3: c = N_W
-            put(px, G, xi + 1, y, N_DD)
-            put(px, G, xi, y, c)
-    for a, b, c in ((-3, 0, N_M), (-2, -1, N_L), (-1, -1, N_W), (0, -1, N_L), (1, -1, N_M), (2, 0, N_D), (-2, 0, N_L), (-1, 0, N_L), (0, 0, N_M), (1, 0, N_D),
-                    (-3, -1, N_DD), (-2, -2, N_DD), (-1, -2, N_DD), (0, -2, N_DD), (1, -2, N_DD), (2, -1, N_DD)):
-        put(px, G, tipx - 1 + a, tipy + b, c)
-    for a, b in ((-5, 0), (5, -1)):                                        # splashes where the hank leaves the broth
-        if (i + a) % 4 < 2: put(px, G, tipx - 1 + a + round(sway), Y0 - 3 + b, B_W)
-    # the sticks: two flat steel bars from the upper left
-    for k, (dx0, dy0, dx1, dy1) in enumerate(((-18, -15, 3, 1), (-14, -17, 4, -1))):
-        pts = line(tipx + dx0, tipy + dy0, tipx + dx1, tipy + dy1)
-        S = set(pts) | {(x, y + 1) for x, y in pts}
-        for (x, y) in S:
-            for a, b in DIRS4:
-                q = (x + a, y + b)
-                if q not in S and 0 <= q[0] < G.W and 0 <= q[1] < G.H and px[q][:3] not in (S_W, S_L, S_M, S_D):
-                    put(px, G, q[0], q[1], S_O)
+    sticks = [line(tipx + a, tipy + b, tipx + c, tipy + d) for a, b, c, d in ((-19, -12, 4, 2), (-14, -18, 5, -2))]
+    for pts in sticks:
+        for (x, y) in pts:
+            for a, b in ((0, -1), (-1, 0), (1, 0), (0, 2), (-1, 1), (1, 1)): put(px, G, x + a, y + b, S_O)
+    for k, pts in enumerate(sticks):
         n = len(pts)
         for j, (x, y) in enumerate(pts):
             gl_ = (j - i * 2 + k * 9) % 32 < 3
             put(px, G, x, y, S_W if gl_ else S_L if j < n * 0.75 else S_M)
             put(px, G, x, y + 1, S_M if j < n * 0.75 else S_D)
         for j in (2, 4, 6):                                                # the grooves of the grip
-            x, y = pts[j]; put(px, G, x, y, S_D)
+            put(px, G, pts[j][0], pts[j][1], S_D)
+    # the hank: strands side by side, curling as they hang, swaying at the foot
+    _hank(px, G, put, tipx - 1, tipy, (Y0 - 3) - tipy, t)
+    for a, b in ((-5, 0), (6, -1)):                                        # splashes where the hank leaves the broth
+        if (i + a) % 4 < 2: put(px, G, tipx - 1 + a + round(sway), Y0 - 3 + b, B_W)
 
     # ---- the gem: half a boiled egg (recorded in the gem pass: it becomes a glyph of its own)
     cx, cy = G.DIV, G.MID
@@ -295,6 +282,22 @@ def frame(G, i):
         for c_, v in enumerate(row):
             if v != ".": gem_put(px, G, cx - 2 + c_, cy - 2 + r, EGG_PAL[v])
     return im
+
+
+def _hank(px, G, put, cx, y0, L, t):
+    """a hank of noodles hanging from (cx, y0) over L rows: four strands side by side (each lit, its shadow at
+    its right), curling together as they hang, spreading and swaying towards the foot"""
+    sway = math.sin(t)
+    for k in range(4):
+        for d in range(L + 1 + (k % 2)):
+            f = d / L
+            w = math.sin(d * 0.95 + t + 0.35 * k)
+            x = int(round(cx - 3 + 2 * k * (0.55 + 0.45 * min(1, d / 3)) + 0.5 * (1 - min(1, d / 3)) * 3 + 1.1 * w * min(1, d / 2) + 1.5 * sway * f * f))
+            put(px, G, x + 1, y0 + 1 + d, N_DD if k == 3 else N_D)
+            put(px, G, x, y0 + 1 + d, N_W if w < -0.25 and k < 3 else N_L if k < 3 else N_M)
+    for a, b, c in ((-3, 0, N_M), (-2, -1, N_L), (-1, -1, N_W), (0, -1, N_L), (1, -1, N_M), (2, 0, N_D), (-2, 0, N_L), (-1, 0, N_W), (0, 0, N_L), (1, 0, N_M),
+                    (-3, -1, N_DD), (-2, -2, N_DD), (-1, -2, N_DD), (0, -2, N_DD), (1, -2, N_DD), (2, -1, N_DD), (3, 0, N_DD)):
+        put(px, G, cx + a, y0 + b, c)
 
 
 BIG_EGG = ("..oooo...",
@@ -448,28 +451,17 @@ def chat_frame(G, i):
 
     # ---- off the left end: steel chopsticks holding up a hank of noodles
     tx, ty = X0 - 7, 7
-    for k, (ax, ay, bx, by) in enumerate(((X0 - 22, 1, tx + 1, ty + 2), (X0 - 19, 0, tx + 2, ty))):
-        pts = C.line(ax, ay, bx, by)
+    sticks = [C.line(ax, ay, bx, by) for ax, ay, bx, by in ((X0 - 22, 2, tx + 2, ty + 3), (X0 - 17, 0, tx + 3, ty))]
+    for pts in sticks:
+        for (x, y) in pts:
+            for a_, b_ in ((0, -1), (-1, 0), (1, 0), (0, 2), (-1, 1), (1, 1)): C.put(px, G, x + a_, y + b_, S_O)
+    for k, pts in enumerate(sticks):
         n = len(pts)
         for j, (x, y) in enumerate(pts):
             gl_ = (j - i * 2 + k * 7) % 32 < 3
-            C.put(px, G, x, y + 2, S_O)
             C.put(px, G, x, y, S_W if gl_ else S_L if j < n * 0.7 else S_M)
             C.put(px, G, x, y + 1, S_M if j < n * 0.7 else S_D)
-    sway = math.sin(t)
-    for s, (x_off, ph, tone) in enumerate(((-4, 0.0, 0), (-2, 1.6, 1), (0, 3.1, 0), (2, 4.4, 1), (4, 5.6, 2))):
-        for d_ in range(0, 18 - ty - 1):
-            f = d_ / 9
-            w = math.sin(d_ * 1.3 + ph + t)
-            x = tx - 2 + x_off * (0.5 + 0.5 * min(1, f * 2.5)) + sway * 1.4 * f * f + 0.9 * w * min(1, d_ / 2)
-            xi, y = int(round(x)), ty + 1 + d_
-            if y > 17 - (s % 2): continue
-            c = (N_L, N_M, N_D)[tone]
-            if tone == 0 and w < -0.3: c = N_W
-            C.put(px, G, xi + 1, y, N_DD); C.put(px, G, xi, y, c)
-    for a_, b_, c in ((-3, 0, N_M), (-2, -1, N_L), (-1, -1, N_W), (0, -1, N_L), (1, -1, N_M), (2, 0, N_D), (-2, 0, N_L), (-1, 0, N_L), (0, 0, N_M), (1, 0, N_D),
-                      (-3, -1, N_DD), (-2, -2, N_DD), (-1, -2, N_DD), (0, -2, N_DD), (1, -2, N_DD), (2, -1, N_DD)):
-        C.put(px, G, tx - 2 + a_, ty + b_, c)
+    _hank(px, G, C.put, tx - 2, ty, 17 - ty - 1, t)
     # the steam off the hank
     for xc, ph, hmax in ((X0 - 6.0, 0.0, 6), (X0 - 11.0, 2.4, 4)):
         for h in range(hmax):

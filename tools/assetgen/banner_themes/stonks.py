@@ -4,7 +4,7 @@ import math
 from .lib_a import *
 
 TITLE, SLUG = "떡상의 승부사", "stonks"
-GEO = dict(side=15, top=24, bot=2)
+GEO = dict(side=22, top=27, bot=2)
 STATIC = 0
 CENTRE = 12                   # half the width of the centre part (THEMES centre): the step the chart climbs
 
@@ -46,10 +46,38 @@ BULL_W, BULL_H = len(BULL[0]), len(BULL)
 assert all(len(r) == BULL_W for r in BULL)
 
 
-def bull_pixels(x0, y0, glow):
+# the same head for the full banner, a third larger
+BULL_BIG = ("hhK...........................KHg",
+            "hHHK.........................KHHg",
+            "KhHHK.......................KHHgK",
+            ".KhHHK.....................KHHgK.",
+            ".KhHHHK.....KKKKKKKKK.....KHHHgK.",
+            "..KhHHHKK.KKLLLLLLLMMKK.KKHHHgK..",
+            "...KhHHHHKLLLLLLLMMMMMMKHHHHgK...",
+            "....KgHHHHLLLLLMLMMMMMMHHHggK....",
+            ".....KKggLLLLMMMMMMMMMMMggKK.....",
+            ".KKKK..KLLLMMMMMMMMMMMMMMK..KKKK.",
+            "KLLLMKKKLLMMMMMMMMMMMMMMDKKKMMMDK",
+            "KLMMMDKKKKKKMMMMMMMMMKKKKKKDMDDDK",
+            ".KMMDDKLLKEEEKMMMMMKEEEKMDKDDDDK.",
+            "..KKKKKLMMKEEeKMMMKeEEKMMDKKKKK..",
+            "......KLMMMKKKMMMMMKKKMMMDK......",
+            "......KLMMMMMMMMMMMMMMMMDDK......",
+            ".....KLLMMMMMMMMMMMMMMMMMDDK.....",
+            ".....KSSSSSSSSSSSSSSSSSSsssK.....",
+            ".....KSSNNNSSSSSSSSSSNNNSssK.....",
+            ".....KSNNNNSSSSSSSSSSNNNNssK.....",
+            ".....KSSNNSSSRSSSSSRSSNNSssK.....",
+            "......KsSSSSSRSSSSSRSSSsssK......",
+            ".......KsssssRrsssrRsssssK.......",
+            "........KKKKKKRRRRRKKKKKK........")
+assert all(len(r) == 33 for r in BULL_BIG), [len(r) for r in BULL_BIG]
+
+
+def bull_pixels(x0, y0, glow, rows=BULL):
     """{pixel: colour} of the bull's head, its top left corner at (x0, y0); glow 0 .. 1: its eyes burning"""
     out = {}
-    for r, row in enumerate(BULL):
+    for r, row in enumerate(rows):
         for c, v in enumerate(row):
             if v == ".": continue
             col = BULL_COL[v]
@@ -90,8 +118,8 @@ def poly_mask(pts):
 # ---- the big banner's chart: candles four columns apart, (low, high, colour, wick low, wick high) over the plate
 PLATEAU = ((3, 7, "r", 2, 8), (5, 9, "r", 4, 11), (6, 8, "b", 5, 10), (5, 8, "r", 3, 9))
 CLIMB = ((4, 9, "r", 3, 10), (7, 12, "r", 6, 13), (10, 11, "b", 9, 13), (10, 15, "r", 9, 16), (12, 16, "r", 11, 18), (13, 15, "b", 12, 17))
-FINAL = ((10, 16, "r", 9, 17), (14, 19, "r", 13, 21), (17, 22, "r", 16, 23))
-STEP = 6                         # how much higher the chart stands after the climb
+FINAL = ((8, 13, "r", 7, 14), (11, 16, "r", 10, 18), (14, 20, "r", 13, 21))
+STEP = 8                         # how much higher the chart stands after the climb
 ZIG = (0, 0, 1, 1, 2, 2, 1, 1, 0, 0, -1, -1, 0, 1, 1, 0)
 
 
@@ -143,9 +171,9 @@ def frame(G, i):
         if x < c0: lv = 4.5
         elif x < c1: lv = 4.5 + STEP * ((x - c0) / (c1 - c0))
         elif x < RS: lv = 4.5 + STEP
-        else: lv = 4.5 + STEP + 9.0 * min(1.0, (x - RS) / 13.0) ** 1.2
+        else: lv = 4.5 + STEP + 8.0 * min(1.0, (x - RS) / 13.0) ** 1.2
         return top - int(round(lv + ZIG[x % 16]))
-    for x in range(G.PX0 + 2, G.PX1 + 5):
+    for x in range(G.PX0 + 5, G.PX1 + 5):
         y0, y1 = line_y(x), line_y(x + 1)
         bead = (x - 2 * i) % 32 < 2
         for y in range(min(y0, y1), max(y0, y1) + 1):
@@ -172,8 +200,8 @@ def frame(G, i):
 
     # ---- the arrow: off the plate's right tip, bent upward
     ax, ay = G.PX1, G.MID
-    arrow = poly_mask([(ax + 1, ay - 2), (ax + 6, ay - 2), (ax + 6, top - 12), (ax + 2, top - 12), (ax + 8, top - 21),
-                       (ax + 14, top - 12), (ax + 10, top - 12), (ax + 10, ay), (ax + 8, ay + 2), (ax + 1, ay + 2)])
+    arrow = poly_mask([(ax + 1, ay - 2), (ax + 6, ay - 2), (ax + 6, top - 15), (ax + 2, top - 15), (ax + 8, top - 24),
+                       (ax + 14, top - 15), (ax + 10, top - 15), (ax + 10, ay), (ax + 8, ay + 2), (ax + 1, ay + 2)])
     flash = (0.0, 1.0, 0.6, 0.25)[i % 16] if i % 16 < 4 else 0.0
     for q in ring(arrow):
         if empty(px, G, *q): put(px, G, q[0], q[1], lerp(UP_K, (255, 90, 70), flash))
@@ -182,7 +210,7 @@ def frame(G, i):
 
     # ---- the bull
     pulse = 0.5 + 0.5 * math.sin(2 * math.pi * i / N)
-    for q, c in bull_pixels(G.PX0 - 21, G.MID - 10, 0.25 + 0.75 * pulse).items():
+    for q, c in bull_pixels(G.PX0 - 28, G.MID - 14, 0.25 + 0.75 * pulse, BULL_BIG).items():
         put(px, G, q[0], q[1], c)
 
     # ---- the gem: a red up-triangle
@@ -252,7 +280,8 @@ def chat_frame(G, i):
         if y in (G.PY0, G.PY1) and (dl == 0 or dr == 0): continue
         xa = x - (G.R0 if x >= G.R0 else G.TILE0)
         n, k = divmod(xa, 4)
-        ux, u = behind(x), behind(x - k + 1)
+        ux = behind(x)
+        u = ux + k - 1 if step >= 0 else -1                      # the candle's own place behind the front: its middle column's
         e = chat_env(u)
         if e > 0 and u >= 8: e *= 0.8 + 0.2 * C.lattice(n, 3, 91)
         blue = e == 0 and n % 16 in CHAT_BLUE
