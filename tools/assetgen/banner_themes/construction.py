@@ -12,6 +12,7 @@ from . import chat as C
 TITLE, SLUG = "공사중", "construction"
 STATIC = 0
 GEO = dict(side=23, top=20, bot=4)
+HC = 12                        # half the width of the centre part (THEMES centre=12): the arrow board, columns CX - 12 .. CX + 11
 
 # hazard tape: (lit top row, body, shaded bottom row) for the yellow and the black stripes
 TAPE_Y = ((255, 238, 122), (250, 200, 22), (200, 140, 6))
@@ -130,9 +131,13 @@ def beacon_dome(px, G, cx, top, half, high, ang):
     return cells
 
 
+BAYER = ((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5))
+
+
 def beacon_light(px, G, cx, cy, ang, reach, y_lo, y_hi, keep=None):
-    """the beam of the beacon, thrown on the air round it: a wedge to the side the reflector points at, a round
-    glare when it faces the viewer. Only on pixels where nothing is drawn."""
+    """the beam of the beacon on the air round it: a wedge to the side the reflector points at, a round glare when
+    it faces the viewer. Drawn as light, not as a veil: a core of pale amber, then amber pixels that thin out
+    (an ordered dither) to nothing; every pixel is one of three bright tones. Only where nothing is drawn."""
     front, side = math.sin(ang), math.cos(ang)
     for y in range(max(0, y_lo), min(G.H, y_hi + 1)):
         for x in range(max(0, int(cx - reach - 1)), min(G.W, int(cx + reach + 2))):
@@ -142,14 +147,16 @@ def beacon_light(px, G, cx, cy, ang, reach, y_lo, y_hi, keep=None):
             d = math.hypot(dx, dy)
             if d < 0.5: continue
             a = 0.0
-            if front > -0.2:
-                a = max(a, (0.35 + 0.65 * max(0.0, front)) * max(0.0, 1 - d / (2.2 + 2.3 * max(0.0, front))) * 0.9)
+            if front > 0.1:
+                a = max(a, front * max(0.0, 1 - d / (3.0 + 3.0 * front)) * 1.25)
             along = dx * (1 if side > 0 else -1)
             if abs(side) > 0.3 and along > 0:
-                spread = 0.7 + along * 0.24
-                if abs(dy) <= spread:
-                    a = max(a, abs(side) * max(0.0, 1 - along / reach) ** 1.3 * (1 - 0.75 * abs(dy) / spread) * 0.95)
-            if a > 0.05: px[x, y] = lerp((255, 184, 50), (255, 236, 150), a) + (int(255 * min(0.95, 1.6 * a)),)
+                spread = 0.6 + along * 0.22
+                if abs(dy) <= spread + 0.5:
+                    a = max(a, abs(side) ** 0.7 * max(0.0, 1 - along / reach) * (1 - 0.7 * min(1.0, abs(dy) / (spread + 0.5))) * 1.45)
+            if a <= 0: continue
+            if a >= 1.0: px[x, y] = (255, 246, 184, 255)
+            elif a * 16 / 1.0 > BAYER[y % 4][x % 4] + 0.5: px[x, y] = ((255, 222, 110) if a > 0.6 else (255, 180, 44)) + (255,)
 
 
 def thick(px, G, x0, y0, x1, y1, half, tones):
@@ -281,13 +288,12 @@ def frame(G, i):
                 if k == 1 and ry in (4, 14): c = STEEL[0]                  # bolts
                 if k == 1 and ry in (5, 15): c = STEEL[3]
                 px[x, y] = c + (255,)
-        for k in (8, 9):
-            x = e - side * k
+    clips = [X0 + 8, X1 - 9, G.CX - HC, G.CX + HC - 2]             # each two columns: at the ends, at the centre part's edges
+    for x0 in clips:
+        for k in (0, 1):
             for band in (range(Y0, Y0 + 3), range(Y1 - 2, Y1 + 1)):
                 for n_, y in enumerate(band):
-                    if k == (8 if side < 0 else 9): c = (STEEL[0], STEEL[1], STEEL[2])[n_]
-                    else: c = (STEEL[1], STEEL[2], STEEL[3])[n_]
-                    px[x, y] = c + (255,)
+                    px[x0 + k, y] = ((STEEL[0], STEEL[1], STEEL[2]) if k == 0 else (STEEL[1], STEEL[2], STEEL[3]))[n_] + (255,)
     # its outline
     for y in range(Y0 - 1, Y1 + 2):
         for x in range(X0 - 1, X1 + 2):
@@ -326,6 +332,41 @@ def frame(G, i):
     for n_, q in enumerate(pts[1:]):
         put(px, G, q[0], q[1], (40, 36, 46) if n_ == 0 else BATON[0] if n_ in (2, 3) else BATON[1])
 
+    # ---- the centre: a detour board on two legs, three chevrons of lamps that light one after the other, a blinker
+    # on each top corner ----
+    cx = G.CX
+    for leg in (cx - 8, cx + 7):
+        for y in range(Y0 - 3, Y0):
+            put(px, G, leg - 1, y, OUT); put(px, G, leg, y, STEEL[0] if y < Y0 - 1 else STEEL[1]); put(px, G, leg + 1, y, STEEL[2]); put(px, G, leg + 2, y, OUT)
+    bt = Y0 - 14                                                    # the board: rows bt .. bt + 10, columns cx - 10 .. cx + 10
+    for y in range(bt - 1, bt + 12):
+        for x in range(cx - 11, cx + 12):
+            a, b = x - (cx - 10), y - bt
+            if not (0 <= a <= 20 and 0 <= b <= 10): c = OUT
+            elif b == 0 or a == 0: c = STEEL[0] if b == 0 and a < 20 else STEEL[1]
+            elif b == 10 or a == 20: c = STEEL[3] if b == 10 else STEEL[2]
+            else: c = lerp((44, 44, 54), (24, 24, 30), (b - 1) / 8)
+            if (a in (-1, 21)) and (b in (-1, 11)): continue
+            px[x, y] = c + (255,)
+    lit = (3, 0, 1, 2)[(i // 2) % 4]                                # frames 0-1 all three, then dark, one, two (twice a loop)
+    for n_ in range(3):
+        on = n_ < lit
+        for r in range(7):
+            off = 3 - abs(3 - r)
+            for w in (0, 1):
+                x, y = cx - 8 + 6 * n_ + off + w, bt + 2 + r
+                c = ((255, 246, 184) if (w == 1 and r in (2, 3, 4)) else (255, 200, 50) if r < 5 else (236, 140, 16)) if on else ((104, 58, 12) if w == 1 else (70, 40, 12))
+                px[x, y] = c + (255,)
+    for n_, x in enumerate((cx - 9, cx + 8)):                       # the blinkers take turns
+        on = ((i // 4) % 2 == n_)
+        for a in (0, 1):
+            for b in (0, 1):
+                put(px, G, x + a, bt - 3 + b, ((255, 246, 184) if (a, b) == (0, 0) else (255, 170, 30)) if on else ((150, 70, 8) if (a, b) == (0, 0) else (104, 44, 6)))
+        for a, b in ((-1, 0), (-1, 1), (2, 0), (2, 1), (0, -1), (1, -1)): put(px, G, x + a, bt - 3 + b, OUT)
+        put(px, G, x, bt - 1, STEEL[1]); put(px, G, x + 1, bt - 1, STEEL[2])
+        if on:
+            for a, b in ((-2, 0), (3, 0), (0, -2), (1, -2), (-1, -1), (2, -1)): put(px, G, x + a, bt - 3 + b, (255, 180, 44))
+
     # ---- the right end: the beacon on its pole, a small excavator digging beside the plate ----
     nod = (0, 0, 0, 1, 1, 2, 2, 2, 2, 2, 1, 1, 0, 0, 0, 0)[i]       # its arm dips and lifts
     mx = X1 + 17                                                    # the machine's first column
@@ -340,7 +381,7 @@ def frame(G, i):
     stamp(px, G, kx - 4, ky + 1, BUCKET, {"d": STEEL[3], "S": STEEL[0], "s": STEEL[2], "m": STEEL[1], "t": (236, 240, 248)})
     put(px, G, kx, ky, STEEL[0])
     # the pole and the beacon
-    bcx = X1 - 4
+    bcx = X1 - 1
     for y in range(Y0 - 6, Y0):
         put(px, G, bcx - 1, y, OUT); put(px, G, bcx, y, STEEL[0] if y % 3 else STEEL[1]); put(px, G, bcx + 1, y, STEEL[2]); put(px, G, bcx + 2, y, OUT)
     for x in range(bcx - 3, bcx + 5):
@@ -348,7 +389,7 @@ def frame(G, i):
     put(px, G, bcx - 4, Y0 - 7, OUT); put(px, G, bcx + 5, Y0 - 7, OUT); put(px, G, bcx - 4, Y0 - 8, OUT); put(px, G, bcx + 5, Y0 - 8, OUT)
     beacon_dome(px, G, bcx, Y0 - 15, 3, 7, ang)
     put(px, G, bcx + 4, Y0 - 9, (70, 26, 4)); put(px, G, bcx + 4, Y0 - 10, (70, 26, 4))
-    beacon_light(px, G, bcx + 0.5, Y0 - 12, ang, 13, Y0 - 20, Y0 - 5)
+    beacon_light(px, G, bcx, Y0 - 12, ang, 9, Y0 - 19, Y0 - 6, keep=lambda x, y: x >= X1 - 9)
 
     for r, row in enumerate(GEM_CONE):                              # the gem: a little traffic cone
         for k, v in enumerate(row):
@@ -357,8 +398,8 @@ def frame(G, i):
 
 
 # ------------------------------------------------------------------------------------------------
-# The chat banner (a loop): the same slab for one chat line. Tape on the two rows of each rail, its third row in
-# shade on the words' first and last row (C.hush); a cone before the left end, the beacon after the right one, its
+# The chat banner (a loop): the same slab for one chat line. Glossy tape on the two rows of each rail (the words'
+# rows keep clear of it); a cone before the left end, the beacon after the right one, its
 # amber on the tape and the road beside it; and once a loop the worker looks over the bottom edge in the left end's
 # padding, before the words, blinks and ducks. Tape and grain repeat every 8 and 64 columns (the plate grows by 16).
 # ------------------------------------------------------------------------------------------------
@@ -397,20 +438,19 @@ def chat_frame(G, i):
             if ry > 14: c = lerp(c, STEEL[3], 0.3 + 0.2 * (ry - 14))
             if d == 1 and ry in (4, 12): c = STEEL[0]
             if d == 1 and ry in (5, 13): c = STEEL[3]
-        elif ry < 3 or ry > 14:                                      # the tape: two rows on the rails, a third in
-            top = ry < 3                                             # shade on the words' first and last row
-            row = ry if top else ry - 15
+        elif ry < 2 or ry > 15:                                      # the tape, on the two rows of each rail: a lit
+            top = ry < 2                                             # row and a full one, glossy (the words' rows
+            row = ry if top else ry - 16                             # keep clear of it)
             u = (xt - 0.5 * i + row) if top else (xt + 0.5 * i + row)
-            x32 = xt % 32
-            gleam = (0.6 if x32 in (9, 10) else 0.3 if x32 in (8, 11) else 0.0) if row == 0 else 0.0
-            c = tape_colour(u, row, 3, 8, gleam if ry not in (2, 15) else 0.0)
-            if x32 == 25: c = lerp(c, (0, 0, 0), 0.18)
+            x16 = xt % 16
+            gleam = ((0.85, 0.5, 0.0)[min(2, abs(x16 - 5))] if row == 0 else (0.35, 0.0, 0.0)[min(2, abs(x16 - 6))])
+            c = tape_colour(u, row, 3, 8, gleam)
+            if x16 == 13: c = lerp(c, (0, 0, 0), 0.2)                # a crease
             if top and X1 - x < 16: c = lerp(c, (255, 214, 120), (0.2 + 0.4 * (1 - (X1 - x) / 16)) * max(beam, 0.6 * face))
-            if ry in (2, 15): c = C.hush(lerp(c, (0, 0, 0), 0.3), 0.075)
         else:
             g = (ry - 2) / 13
             c = asphalt(xt, ry, 64, 73, g)
-            if ry in (3, 14): c = lerp(c, (0, 0, 0), 0.45)           # the tape's shadow
+            if ry in (2, 15): c = lerp(c, (0, 0, 0), 0.6)            # the tape's shadow
             c = C.hush(c, 0.05)
             if X1 - x < 13:                                          # a breath of the beacon's amber on the road by it
                 c = lerp(c, (120, 60, 8), 0.5 * (1 - (X1 - x) / 13) * max(beam, 0.5 * face))
@@ -432,7 +472,7 @@ def chat_frame(G, i):
             if 0 <= x < G.W and px[x, y][3] == 0 and any(0 <= x + a < G.W and 0 <= y + b < G.H and px[x + a, y + b][3] == 255 and px[x + a, y + b][:3] != OUT and x + a > X1 for a, b in DIRS4):
                 px[x, y] = OUT + (255,)
     beacon_dome(px, G, bcx, G.PY0 + 2, 5, 12, ang)
-    beacon_light(px, G, bcx + 0.5, G.PY0 + 8, ang, 11, G.PY0, G.PY1 - 5)
+    beacon_light(px, G, bcx, G.PY0 + 8, ang, 12, G.PY0, G.PY1 - 5)
 
     # the worker looks over the bottom edge at the left end, before the words
     up = (0, 0, 0, 0, 0, 0, 2, 5, 7, 7, 7, 7, 7, 5, 2, 0)[i]

@@ -544,7 +544,7 @@ def chat_frame(G, i):
             if y >= 15: c = lerp(c, STRAW_K, 0.35 + 0.15 * (y - 15))
             if rnd.random() < 0.08 and 10 < y < 16: c = STRAW_K
             C.put(px, G, x, y, c)
-    for a, b, c in ((-17, 8, STRAW_L), (-18, 7, STRAW), (17, 8, STRAW), (18, 7, STRAW_L), (-12, 8, STRAW), (13, 8, STRAW_D), (-4, 8, STRAW_L), (3, 8, STRAW)):
+    for a, b, c in ((-17, 8, STRAW_L), (-16, 7, STRAW), (17, 8, STRAW), (18, 7, STRAW_L), (-12, 8, STRAW), (13, 8, STRAW_D), (-4, 8, STRAW_L), (3, 8, STRAW)):
         C.put(px, G, ex + a, b, c)                                       # straws that stick out
 
     # ---- the gem: a duckling's head

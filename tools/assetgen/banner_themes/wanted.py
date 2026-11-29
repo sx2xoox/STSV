@@ -122,8 +122,8 @@ STAMPER = (".....ooooo.....",
 STAMPER_PAL = {"o": (30, 18, 12), "h": (196, 126, 64), "w": (240, 188, 120), "m": (154, 92, 46), "d": (104, 58, 30),
                "b": (220, 176, 74), "y": (255, 232, 150), "B": (156, 112, 40), "r": SEAL_D}
 # the torn top edge: rows missing, by column of the tile of 32 (two long rips in it), and the torn bottom edge
-HEAD = (0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 2, 4, 3, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 2, 2, 1, 0, 0)
-FOOT = (0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 2, 3, 3, 1, 0, 0, 0, 0, 1, 0)
+HEAD = (0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 3, 4, 2, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 2, 1, 0, 0, 0)
+FOOT = (0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 3, 2, 0, 0, 0, 0, 0, 0, 1, 0)
 CORE = (255, 249, 228)                                           # a tear's fibre core
 MARKS = "###.##.####.###."
 HEADLINE = ("............#...", "#########..###..", "............#...")     # the head's ornament: a bar and a lozenge                                       # the print: marks that are no letters
@@ -212,7 +212,6 @@ def frame(G, i):
                 if y <= G.PY0 or x <= XL + 2:
                     c = C.lerp(PAPER_L, CORE, 0.55 + 0.45 * breath) if not on_paper(x, y - 1) else CORE
                 else: c = C.lerp(CORE, PAPER_D, 0.3)
-            elif ry < 0 and not on_paper(x, y - 2): c = C.lerp(c, PAPER_HI, 0.5)       # and the frayed paper under it
             P(x, y, c)
 
     # stains and a crease in the margins
