@@ -41,8 +41,8 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class Smith extends Ability {
 
     private static final int COPPER = 0xC8743A, HOT = 0xFF5A1F, IRON = 0x5C6170, SPARK = 0xFFD27A;
-    private static final BlockData MAGMA = Material.MAGMA_BLOCK.createBlockData(), CRACK = Material.BLACKSTONE.createBlockData(),
-            HEAT = Material.ORANGE_STAINED_GLASS.createBlockData();
+    // materials, not block data: block data needs a running server (the content tests build abilities without one)
+    private static final Material MAGMA = Material.MAGMA_BLOCK, CRACK = Material.BLACKSTONE, HEAT = Material.ORANGE_STAINED_GLASS;
 
     private boolean gone;
     private long sparkReady;
@@ -146,7 +146,7 @@ public final class Smith extends Ability {
         Fx.sound(from, Sound.ENTITY_GENERIC_EXPLODE, 0.6f, 0.7f);
         Fx.sound(from, "smith.slam", 1.6f, 1f);
         Location hitAt = from.clone().add(f.clone().multiply(1.2));
-        ToolsA.flash(ctx, hitAt.clone().add(0, 0.3, 0), HEAT, 1.4f, 4);
+        ToolsA.flash(ctx, hitAt.clone().add(0, 0.3, 0), HEAT.createBlockData(), 1.4f, 4);
         ToolsA.wave(ctx, hitAt, "ability_fx_ring_hot", Material.ORANGE_CARPET, len * 0.6, 4);
         Fx.shake(ctx.player());
         Fx.shakeAround(from, len + 2, ctx.audience());
@@ -158,7 +158,7 @@ public final class Smith extends Ability {
             Location b = from.clone().add(d.clone().multiply(len)).add(0, 0.03, 0);
             BlockDisplay crack = ToolsA.beam(ctx, a, b, Material.BLACKSTONE.createBlockData(), 1, 34);
             crack.setTransformation(flat(d, 0.32f, (float) a.distance(b)));
-            BlockDisplay seam = ToolsA.beam(ctx, a.clone().add(0, 0.02, 0), b.clone().add(0, 0.02, 0), MAGMA, 1, 28);
+            BlockDisplay seam = ToolsA.beam(ctx, a.clone().add(0, 0.02, 0), b.clone().add(0, 0.02, 0), MAGMA.createBlockData(), 1, 28);
             seam.setTransformation(flat(d, 0.14f, (float) a.distance(b)));
             // the seams cool: embers and smoke rising off them for a while
             Location ca = a.clone(), cb = b.clone();
@@ -248,7 +248,7 @@ public final class Smith extends Ability {
         Fx.sound(c, Sound.BLOCK_ANVIL_LAND, 2f, 0.5f);
         Fx.sound(c, "smith.anvil", 2.2f, 1f);
         // the moment: a flash of heat, a ring of red-hot light, a dome of it closing over, the card on their screens
-        ToolsA.flash(ctx, c.clone().add(0, 0.8, 0), HEAT, (float) r * 1.1f, 5);
+        ToolsA.flash(ctx, c.clone().add(0, 0.8, 0), HEAT.createBlockData(), (float) r * 1.1f, 5);
         ToolsA.wave(ctx, c, "ability_fx_ring_hot", Material.ORANGE_CARPET, r * 1.5, 6);
         ToolsA.dome(ctx, c, r + 1, COPPER, HOT, 12);
         ToolsA.cue(ctx, c, r + 4);
@@ -300,9 +300,9 @@ public final class Smith extends Ability {
             Vector d = new Vector(Math.cos(turn + Math.PI * 2 * i / n), 0, Math.sin(turn + Math.PI * 2 * i / n));
             double len = r * ThreadLocalRandom.current().nextDouble(0.9, 1.4);
             Location a = c.clone().add(d.clone().multiply(0.6)).add(0, 0.03, 0), b = c.clone().add(d.clone().multiply(len)).add(0, 0.03, 0);
-            BlockDisplay crack = ToolsA.beam(ctx, a, b, CRACK, 1, 70);
+            BlockDisplay crack = ToolsA.beam(ctx, a, b, CRACK.createBlockData(), 1, 70);
             crack.setTransformation(flat(d, 0.4f, (float) a.distance(b)));
-            BlockDisplay seam = ToolsA.beam(ctx, a.clone().add(0, 0.02, 0), b.clone().add(0, 0.02, 0), MAGMA, 1, 55);
+            BlockDisplay seam = ToolsA.beam(ctx, a.clone().add(0, 0.02, 0), b.clone().add(0, 0.02, 0), MAGMA.createBlockData(), 1, 55);
             seam.setTransformation(flat(d, 0.16f, (float) a.distance(b)));
         }
     }

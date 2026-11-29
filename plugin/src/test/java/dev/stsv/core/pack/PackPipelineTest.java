@@ -109,7 +109,7 @@ class PackPipelineTest {
             // and finial, the rapier's red edge and pommel
             "ability_weapon_gambler", "ability_weapon_curse", "ability_weapon_mirror", "ability_weapon_vampire",
             // and its effect models: the cards' glow, the die's pips, the chip's gem, the curse circle, the shards' edges, the blood moon
-            "ability_fx_card", "ability_fx_card_gold", "ability_fx_die", "ability_fx_coin", "ability_fx_sigil", "ability_fx_shard",
+            "ability_fx_card", "ability_fx_card_gold", "ability_fx_die", "ability_fx_coin", "ability_fx_sigil", "ability_fx_mirror_shard",
             "ability_fx_clone_shard", "ability_fx_moon",
             // 능력자 대전 worker E (models/ability_weapons_e.py): the star, the light blade's core, the spear's flame, the skull's eyes, the crystal;
             // and its effect models (ability_fx_*: meteors, light swords, phoenix wings, the dragon's eyes and fire)

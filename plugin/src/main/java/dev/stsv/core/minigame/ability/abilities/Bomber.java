@@ -49,7 +49,8 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class Bomber extends Ability {
 
     private static final int POWDER = 0xFF9F1C, FLAME = 0xFFE066, SOOT = 0x2A2420;
-    private static final BlockData SCORCH = Material.BLACK_CONCRETE_POWDER.createBlockData(), BURST = Material.ORANGE_STAINED_GLASS.createBlockData();
+    // materials, not block data: block data needs a running server (the content tests build abilities without one)
+    private static final Material SCORCH = Material.BLACK_CONCRETE_POWDER, BURST = Material.ORANGE_STAINED_GLASS;
     /** The pack's keg is this tall at scale 1, in blocks. */
     private static final float KEG = 0.63f;
     private static final NamespacedKey BRACE = new NamespacedKey("stsv", "ability_bomber_brace");
@@ -167,7 +168,7 @@ public final class Bomber extends Ability {
         boolean low = at.getY() - floor.getY() < r;
         Fx.sound(at, big ? "bomber.big" : "bomber.boom", big ? 2.2f : r >= 2.5 ? 1.4f : 0.9f, r >= 2.5 ? 1f : 1.25f);
         // t0: a flash of fire swelling and gone
-        ToolsA.flash(ctx, at, BURST, (float) r * (big ? 1.2f : 0.8f), big ? 5 : 3);
+        ToolsA.flash(ctx, at, BURST.createBlockData(), (float) r * (big ? 1.2f : 0.8f), big ? 5 : 3);
         if (low) ToolsA.wave(ctx, floor, "ability_fx_ring_fire", Material.ORANGE_CARPET, r + (big ? 1.5 : 0.5), big ? 6 : 4);
         if (big) {
             ToolsA.dome(ctx, floor, r + 1, POWDER, FLAME, 12);
@@ -192,7 +193,7 @@ public final class Bomber extends Ability {
         ctx.later(5, () -> Fx.particle(at.clone().add(0, 0.5, 0), Particle.CAMPFIRE_COSY_SMOKE, big ? 10 : 4, r * 0.2, 0.03));
         // after: a scorch on the floor, smoking for a while
         if (low) {
-            ToolsA.blot(ctx, floor, SCORCH, r * 0.7, big ? 4 : 2, big ? 90 : 50, false);
+            ToolsA.blot(ctx, floor, SCORCH.createBlockData(), r * 0.7, big ? 4 : 2, big ? 90 : 50, false);
             ToolsA.linger(ctx, floor, r * 0.7, 0.3, big ? 60 : 30, 4, big ? 3 : 1, m -> {
                 Fx.particle(m, Particle.SMOKE, 1, 0.03, 0.01);
                 if (ThreadLocalRandom.current().nextInt(3) == 0) ToolsA.fade(m, POWDER, SOOT, 0.8f, 1, 0.03);
@@ -271,7 +272,7 @@ public final class Bomber extends Ability {
             Fx.particle(m, Particle.SMALL_FLAME, 3, 0.35, 0.02);
             if (i % 4 == 0) Fx.sound(m, Sound.ENTITY_CREEPER_HURT, 0.5f, 0.6f + i * 0.05f);
             // it pulses brighter and faster, a swelling flash round the body
-            if (i % Math.max(2, 6 - i / 3) == 0) ToolsA.flash(ctx, m, BURST, 0.8f + 1.2f * i / Math.max(1, wind), 2);
+            if (i % Math.max(2, 6 - i / 3) == 0) ToolsA.flash(ctx, m, BURST.createBlockData(), 0.8f + 1.2f * i / Math.max(1, wind), 2);
         });
         ctx.telegraph(Shape.circle(p.num("charge_radius")), end, wind).then(() -> {
             brace(false);
@@ -307,7 +308,7 @@ public final class Bomber extends Ability {
             Fx.particle(at.clone().add(0, 0.5, 0), Particle.LARGE_SMOKE, 3, 0.3, 0.02);
             ToolsA.fade(at.clone().add(0, 0.8, 0), FLAME, SOOT, 1.6f, 6, 0.35);
             // burning footprints left on the way
-            if (i % 2 == 1) ToolsA.decal(ctx, ToolsA.floor(ctx, at.clone().add(0, 0.5, 0)), SCORCH, 0.9f, 50, false);
+            if (i % 2 == 1) ToolsA.decal(ctx, ToolsA.floor(ctx, at.clone().add(0, 0.5, 0)), SCORCH.createBlockData(), 0.9f, 50, false);
         }).then(() -> {
             if (gone || !me.isValid()) return;
             me.setVelocity(new Vector());

@@ -25,7 +25,7 @@ about y. Drawn about the pivot at 1 / k (Big) for fine texels.
     ability_fx_mask          the grinning white mask, flat, the same face on both sides (the 변장술사's bolt and theft)
     ability_fx_sigil         a curse circle lying flat (thin in y), 1.5 blocks across at scale 1: a glowing violet
                              ring of 16 strokes, an inner ring of 8, an eye-diamond in the middle
-    ability_fx_shard         a long silver mirror shard standing in the x-y plane, point up, a bright edge line
+    ability_fx_mirror_shard  a long silver mirror shard standing in the x-y plane, point up, a bright edge line
     ability_fx_clone_shard   the same shard in the 분신술사's cyan glass
     ability_fx_moon          a blood moon: a crimson glowing disc facing north / south, darker craters
 """
@@ -446,8 +446,8 @@ def _fx_shard(name, glass, edge):
     return _fx(m, 1.4)
 
 
-def ability_fx_shard():
-    return _fx_shard("ability_fx_shard", P_SHARD, P_SHARD_EDGE)
+def ability_fx_mirror_shard():
+    return _fx_shard("ability_fx_mirror_shard", P_SHARD, P_SHARD_EDGE)
 
 
 def ability_fx_clone_shard():
@@ -464,7 +464,7 @@ def ability_fx_moon():
 
 
 WEAPONS = (ability_weapon_gambler, ability_weapon_disguise, ability_weapon_curse, ability_weapon_mirror, ability_weapon_vampire)
-EFFECTS = (ability_fx_card, ability_fx_card_gold, ability_fx_die, ability_fx_coin, ability_fx_mask, ability_fx_sigil, ability_fx_shard,
+EFFECTS = (ability_fx_card, ability_fx_card_gold, ability_fx_die, ability_fx_coin, ability_fx_mask, ability_fx_sigil, ability_fx_mirror_shard,
            ability_fx_clone_shard, ability_fx_moon)
 
 ALL.update({f.__name__: f for f in WEAPONS + EFFECTS})

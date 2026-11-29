@@ -42,7 +42,8 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class Thunder extends Ability {
 
     private static final int VOLT = 0xF4F06B, CORE = 0xFFFFFF, CLOUD = 0x4A4E5C;
-    private static final BlockData WHITE = Material.WHITE_STAINED_GLASS.createBlockData(), SCORCH = Material.BLACK_CONCRETE_POWDER.createBlockData();
+    // materials, not block data: block data needs a running server (the content tests build abilities without one)
+    private static final Material WHITE = Material.WHITE_STAINED_GLASS, SCORCH = Material.BLACK_CONCRETE_POWDER;
 
     private final Map<UUID, Integer> charge = new HashMap<>();
     /** Who carries a charge (to draw it on them between stabs). */
@@ -120,9 +121,9 @@ public final class Thunder extends Ability {
         Location top = t.getLocation().add(ThreadLocalRandom.current().nextDouble(-0.6, 0.6), 6, ThreadLocalRandom.current().nextDouble(-0.6, 0.6));
         bolt(top, t.getLocation(), 0.12f, 5);
         ctx.later(2, () -> bolt(top, t.getLocation(), 0.07f, 2));
-        ToolsA.flash(ctx, at, WHITE, 1f, 3);
+        ToolsA.flash(ctx, at, WHITE.createBlockData(), 1f, 3);
         ToolsA.wave(ctx, t.getLocation(), "ability_fx_ring_volt", Material.YELLOW_CARPET, 1.3, 3);
-        ToolsA.decal(ctx, t.getLocation(), SCORCH, 0.9f, 40, false);
+        ToolsA.decal(ctx, t.getLocation(), SCORCH.createBlockData(), 0.9f, 40, false);
         Fx.sound(at, "thunder.strike", 0.6f, 1.5f);
         ctx.damage(t, p.num("charge_damage"), Hit.Kind.PASSIVE);
         Fx.particle(at, Particle.FLASH, 1, 0, 0, VOLT);
@@ -187,7 +188,7 @@ public final class Thunder extends Ability {
         Fx.sound(tip, Sound.BLOCK_BEACON_POWER_SELECT, 0.8f, 2f);
         Fx.particle(tip, Particle.ELECTRIC_SPARK, 20, 0.2, 0.3);
         Fx.sound(tip, "thunder.chain", 1.2f, 1f);
-        ToolsA.flash(ctx, tip, WHITE, 0.5f, 2);
+        ToolsA.flash(ctx, tip, WHITE.createBlockData(), 0.5f, 2);
         Fx.ring(tip, 0.5, 10, VOLT, 0.8f);
         double[] dmg = {p.num("chain_damage_1"), p.num("chain_damage_2"), p.num("chain_damage_3")};
         int gap = 3;
@@ -205,7 +206,7 @@ public final class Thunder extends Ability {
                     if (t.isValid()) bolt(from, Ctx.middle(t), 0.06f, 2);
                 });
                 ctx.damage(t, dmg[Math.min(k, dmg.length - 1)], Hit.Kind.ACTIVE);
-                ToolsA.flash(ctx, to, WHITE, 0.9f, 3);
+                ToolsA.flash(ctx, to, WHITE.createBlockData(), 0.9f, 3);
                 ToolsA.wave(ctx, t.getLocation(), "ability_fx_ring_volt", Material.YELLOW_CARPET, 1.4, 3);
                 Fx.sound(to, "thunder.zap", 1f, 0.9f + k * 0.15f);
                 ToolsA.linger(ctx, to.clone().add(0, -0.6, 0), 0.4, 1.4, k == 0 ? p.ticks("chain_stun") + 6 : 8, 2, 1,
@@ -277,7 +278,7 @@ public final class Thunder extends Ability {
         // the return stroke: the same channel lit again, thinner, two ticks later
         ctx.later(2, () -> bolt(sky, at.clone().add(0, 0.1, 0), 0.12f, 2));
         Fx.sound(at, "thunder.strike", 2f, 1f);
-        ToolsA.flash(ctx, at.clone().add(0, 1, 0), WHITE, 2.4f, 4);
+        ToolsA.flash(ctx, at.clone().add(0, 1, 0), WHITE.createBlockData(), 2.4f, 4);
         ToolsA.wave(ctx, at, "ability_fx_ring_volt", Material.YELLOW_CARPET, r + 0.8, 4);
         if (first) {
             ToolsA.dome(ctx, at, r + 1.5, VOLT, CORE, 10);
@@ -296,7 +297,7 @@ public final class Thunder extends Ability {
         at.getWorld().spawnParticle(Particle.BLOCK, at.clone().add(0, 0.2, 0), 40, r * 0.3, 0.1, r * 0.3, 0, ToolsA.floorData(at));
         ToolsA.debris(ctx, at, ToolsA.floorData(at), 3, 1.2);
         ToolsA.kick(at, ToolsA.floorData(at), r * 0.8, 10);
-        ToolsA.blot(ctx, at, SCORCH, r * 0.55, 2, 60, false);
+        ToolsA.blot(ctx, at, SCORCH.createBlockData(), r * 0.55, 2, 60, false);
         Fx.shakeAround(at, r + 6, ctx.audience());
         for (LivingEntity t : ctx.enemiesIn(Shape.circle(r), at)) {
             if (!struck.add(t.getUniqueId())) {

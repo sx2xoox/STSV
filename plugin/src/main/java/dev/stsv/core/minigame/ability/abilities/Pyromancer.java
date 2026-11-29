@@ -40,7 +40,8 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class Pyromancer extends Ability {
 
     private static final int FIRE = 0xFF7A2F, CORE = 0xFFE7A1, SOOT = 0x3A2A22;
-    private static final BlockData SCORCH = Material.BLACK_CONCRETE_POWDER.createBlockData(), GLOW = Material.SHROOMLIGHT.createBlockData();
+    // materials, not block data: block data needs a running server (the content tests build abilities without one)
+    private static final Material SCORCH = Material.BLACK_CONCRETE_POWDER, GLOW = Material.SHROOMLIGHT;
 
     private boolean gone;
 
@@ -69,7 +70,7 @@ public final class Pyromancer extends Ability {
     public void bolt(Projectile shot) {
         Location tip = ctx.player().getEyeLocation().add(ctx.player().getEyeLocation().getDirection().multiply(0.7));
         ToolsA.fade(tip, CORE, FIRE, 0.9f, 3, 0.08);
-        shot.look(at -> ctx.block(at, GLOW, 0.18f, true)).spin(30)
+        shot.look(at -> ctx.block(at, GLOW.createBlockData(), 0.18f, true)).spin(30)
                 .trail(at -> {
                     Fx.particle(at, Particle.FLAME, 1, 0.02, 0.005);
                     ToolsA.fade(at, CORE, SOOT, 0.9f, 1, 0.04);
@@ -110,13 +111,13 @@ public final class Pyromancer extends Ability {
         Fx.sound(eye, "pyro.cast", 1f, 1f);
         Fx.particle(tip, Particle.FLAME, 12, 0.12, 0.06);
         ToolsA.fade(tip, CORE, FIRE, 1.4f, 8, 0.15);
-        ToolsA.flash(ctx, tip, GLOW, 0.5f, 3);
+        ToolsA.flash(ctx, tip, GLOW.createBlockData(), 0.5f, 3);
         Fx.ring(tip, 0.55, 10, FIRE, 1f);
         BlockDisplay[] glow = new BlockDisplay[1];
         ctx.projectile(eye.clone().add(dir.clone().multiply(0.9)), dir)
                 .speed(p.num("fireball_speed")).gravity(0.012).radius(0.55).range(34)
                 .look(at -> {
-                    glow[0] = ctx.block(at, GLOW, 0.3f, true);
+                    glow[0] = ctx.block(at, GLOW.createBlockData(), 0.3f, true);
                     return Models.show(ctx, at, "ability_fx_fireball", Material.MAGMA_BLOCK, 1.1f);
                 })
                 .trail(at -> {
@@ -152,7 +153,7 @@ public final class Pyromancer extends Ability {
         Fx.sound(at, "pyro.burst", 1.3f, 1f);
         Fx.particle(at, Particle.EXPLOSION, 1, 0, 0);
         Fx.particle(at, Particle.FLASH, 1, 0, 0, FIRE);
-        ToolsA.flash(ctx, at, GLOW, (float) r * 0.9f, 4);
+        ToolsA.flash(ctx, at, GLOW.createBlockData(), (float) r * 0.9f, 4);
         Fx.particle(at, Particle.FLAME, 40, r * 0.3, 0.12);
         Fx.particle(at, Particle.LAVA, 8, 0.4, 0);
         Fx.shakeAround(at, r + 3, ctx.audience());
@@ -178,7 +179,7 @@ public final class Pyromancer extends Ability {
         });
         // after: a scorch on the floor, embers drifting off it for a couple of seconds
         if (low) {
-            ToolsA.blot(ctx, floor, SCORCH, r * 0.8, 3, 70, false);
+            ToolsA.blot(ctx, floor, SCORCH.createBlockData(), r * 0.8, 3, 70, false);
             ToolsA.linger(ctx, floor, r * 0.8, 0.4, 50, 3, 2, m -> {
                 ToolsA.fade(m, FIRE, SOOT, 0.8f, 1, 0.02);
                 if (ThreadLocalRandom.current().nextInt(4) == 0) Fx.particle(m, Particle.SMALL_FLAME, 1, 0.02, 0.01);
@@ -247,7 +248,7 @@ public final class Pyromancer extends Ability {
         Fx.sound(c0, "pyro.ring", 1.6f, 1f);
         Fx.shockwave(c0.clone().add(0, 0.1, 0), r, FIRE);
         ToolsA.wave(ctx, c0, "ability_fx_ring_fire", Material.ORANGE_CARPET, r + 0.5, 6);
-        ToolsA.flash(ctx, Ctx.middle(me), GLOW, 1.6f, 4);
+        ToolsA.flash(ctx, Ctx.middle(me), GLOW.createBlockData(), 1.6f, 4);
         ToolsA.dome(ctx, c0, r + 0.8, FIRE, CORE, 14);
         ToolsA.cue(ctx, c0, r + 3);
         ToolsA.stillness(ctx, c0, r + 1.2, 2);
@@ -301,7 +302,7 @@ public final class Pyromancer extends Ability {
                     for (int i = 0; i < 8; i++) {
                         double a = Math.PI * 2 * i / 8;
                         Location at = ToolsA.floor(ctx, c.clone().add(Math.cos(a) * r, 1, Math.sin(a) * r));
-                        ToolsA.decal(ctx, at, SCORCH, 1.3f, 60, false);
+                        ToolsA.decal(ctx, at, SCORCH.createBlockData(), 1.3f, 60, false);
                     }
                     ToolsA.linger(ctx, c, r + 0.3, 0.3, 40, 4, 3, m -> Fx.particle(m, Particle.SMOKE, 1, 0.05, 0.01));
                     ToolsA.aura(ctx, FIRE, 30);

@@ -38,7 +38,7 @@ import java.util.concurrent.ThreadLocalRandom;
  *   <li>ultimate 되갚음: mirror shards circle the holder (and a sign says so) for a few seconds: the next big hit is
  *       stopped and returned doubled to the one who struck</li>
  * </ul>
- * Colour language: silver, white glints, a cold blue shimmer. Pack: ability_fx_shard; sounds mirror.chime / wall /
+ * Colour language: silver, white glints, a cold blue shimmer. Pack: ability_fx_mirror_shard; sounds mirror.chime / wall /
  * shatter / payback.
  */
 public final class Mirror extends Ability {
@@ -118,7 +118,7 @@ public final class Mirror extends Ability {
         MindCues.glass(a, Material.WHITE_STAINED_GLASS, 6, 0.2);
         MindCues.sound(a, "mirror.chime", 1.1f, 1.2f, Sound.BLOCK_AMETHYST_BLOCK_HIT, 1f, 2f);
         Fx.sound(a, Sound.BLOCK_GLASS_HIT, 1f, 1.6f);
-        ItemDisplay sh = MindCues.model(ctx, a, "ability_fx_shard", Material.WHITE_STAINED_GLASS, 1f, 6);
+        ItemDisplay sh = MindCues.model(ctx, a, "ability_fx_mirror_shard", Material.WHITE_STAINED_GLASS, 1f, 6);
         Models.pose(sh, new Vector3f(), Models.upTo(b.toVector().subtract(a.toVector())), 1f, 0);
         Models.glide(sh, b, 2);
         ctx.later(2, () -> {
@@ -177,7 +177,7 @@ public final class Mirror extends Ability {
             MindCues.sound(c, "mirror.shatter", 0.9f, 1.1f, Sound.BLOCK_GLASS_BREAK, 0.9f, 1.4f);
             MindCues.glass(c, Material.WHITE_STAINED_GLASS, 24, 0.6);
             MindCues.fade(c, SILVER, SHIMMER, 1.2f, 14, 0.6);
-            MindCues.chunks(ctx, c, "ability_fx_shard", Material.WHITE_STAINED_GLASS, 0.8f, 5, 0.12, 14);
+            MindCues.chunks(ctx, c, "ability_fx_mirror_shard", Material.WHITE_STAINED_GLASS, 0.8f, 5, 0.12, 14);
         });
         Mirrors.wall(ctx, ticks, at -> inWall(at, dist, half, high), this::bounceBack);
         return Result.ok();
@@ -225,7 +225,7 @@ public final class Mirror extends Ability {
         MindCues.fade(at, GLINT, SHIMMER, 1f, 8, 0.2);
         MindCues.wave(ctx, at, 0.1, 0.8, 3, GLINT, SHIMMER, 0.8f);
         ctx.projectile(at, dir).speed(p.num("reflect_speed")).radius(0.45).range(40).homing(0.12)
-                .look(x -> MindCues.model(ctx, x, "ability_fx_shard", Material.WHITE_STAINED_GLASS, 1.1f, 0)).spin(36)
+                .look(x -> MindCues.model(ctx, x, "ability_fx_mirror_shard", Material.WHITE_STAINED_GLASS, 1.1f, 0)).spin(36)
                 .trail(x -> {
                     MindCues.fade(x, GLINT, SHIMMER, 0.8f, 1, 0.03);
                     Fx.particle(x, Particle.END_ROD, 1, 0.01, 0);
@@ -252,7 +252,7 @@ public final class Mirror extends Ability {
         retaliateUntil = ctx.now() + ticks;
         clearShards();
         for (int i = 0; i < 6; i++) {
-            ItemDisplay b = MindCues.model(ctx, me.getLocation().add(0, 1, 0), "ability_fx_shard", Material.WHITE_STAINED_GLASS, 0.01f, ticks + 4);
+            ItemDisplay b = MindCues.model(ctx, me.getLocation().add(0, 1, 0), "ability_fx_mirror_shard", Material.WHITE_STAINED_GLASS, 0.01f, ticks + 4);
             shards.add(b);
             ctx.later(1 + i, () -> Models.pose(b, new Vector3f(), new Quaternionf(), 1.7f, 4));
         }

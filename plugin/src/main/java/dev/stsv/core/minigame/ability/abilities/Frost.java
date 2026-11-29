@@ -48,8 +48,8 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class Frost extends Ability {
 
     private static final int ICE = 0x7FD4FF, WHITE = 0xF2FBFF, DEEP = 0x2F6FB0;
-    private static final BlockData FROSTED = Material.SNOW_BLOCK.createBlockData(), BLUE = Material.BLUE_ICE.createBlockData(),
-            CLEAR = Material.ICE.createBlockData(), PACKED = Material.PACKED_ICE.createBlockData();
+    // materials, not block data: block data needs a running server (the content tests build abilities without one)
+    private static final Material FROSTED = Material.SNOW_BLOCK, BLUE = Material.BLUE_ICE, CLEAR = Material.ICE, PACKED = Material.PACKED_ICE;
 
     /** The chill on each target: how many stacks, until when. */
     private record Chill(int stacks, long until) {}
@@ -108,7 +108,7 @@ public final class Frost extends Ability {
         Fx.soundVaried(ctx.player().getEyeLocation(), Sound.ENTITY_PLAYER_HURT_FREEZE, 0.25f, 1.8f);
         Location tip = ctx.player().getEyeLocation().add(ctx.player().getEyeLocation().getDirection().multiply(0.7));
         ToolsA.fade(tip, WHITE, ICE, 0.8f, 3, 0.06);
-        shot.look(at -> ctx.block(at, PACKED, 0.2f, true)).spin(40)
+        shot.look(at -> ctx.block(at, PACKED.createBlockData(), 0.2f, true)).spin(40)
                 .trail(at -> {
                     Fx.dust(at, ICE, 0.8f, 1, 0.03);
                     ToolsA.fade(at, WHITE, DEEP, 0.7f, 1, 0.03);
@@ -117,7 +117,7 @@ public final class Frost extends Ability {
                 .onEnd(at -> {
                     Fx.particle(at, Particle.ITEM_SNOWBALL, 5, 0.1, 0.05);
                     Fx.dust(at, WHITE, 0.7f, 4, 0.12);
-                    ToolsA.crumbs(at, CLEAR, 4, 0.08, 0.08);
+                    ToolsA.crumbs(at, CLEAR.createBlockData(), 4, 0.08, 0.08);
                     Fx.ring(at, 0.3, 6, WHITE, 0.6f);
                 });
     }
@@ -134,7 +134,7 @@ public final class Frost extends Ability {
             Fx.sound(at, "frost.shatter", 0.3f, 1.6f);
             Fx.particle(at, Particle.SNOWFLAKE, 6, 0.25, 0.03);
             Fx.dust(at, WHITE, 0.9f, 5, 0.25);
-            ToolsA.crumbs(at, CLEAR, 6, 0.15, 0.15);
+            ToolsA.crumbs(at, CLEAR.createBlockData(), 6, 0.15, 0.15);
             ToolsA.fade(at, WHITE, ICE, 1f, 3, 0.2);
         }
     }
@@ -178,7 +178,7 @@ public final class Frost extends Ability {
         Fx.particle(from, Particle.SNOWFLAKE, 16, 0.3, 0.08);
         Fx.ring(from, 0.6, 12, ICE, 1.2f);
         Fx.ring(from, 0.9, 14, WHITE, 0.8f);
-        ToolsA.flash(ctx, from, CLEAR, 0.6f, 3);
+        ToolsA.flash(ctx, from, CLEAR.createBlockData(), 0.6f, 3);
         ToolsA.fade(from, WHITE, ICE, 1.3f, 8, 0.25);
         float len = 2.4f;
         BlockDisplay[] shine = new BlockDisplay[1];
@@ -214,7 +214,7 @@ public final class Frost extends Ability {
                     m.getWorld().spawnParticle(Particle.BLOCK, m, 24, 0.3, 0.4, 0.3, 0, Material.ICE.createBlockData());
                     Fx.burst(m, ICE, 14, 0.1);
                     Fx.sound(m, "frost.shatter", 1.1f, 1f);
-                    ToolsA.flash(ctx, m, BLUE, 0.9f, 4);
+                    ToolsA.flash(ctx, m, BLUE.createBlockData(), 0.9f, 4);
                     Fx.hitStop(ctx, t, 2, null);
                     crystals(t, 3, 0.8f, p.ticks("lance_freeze") + 14);
                     rime(t, 110);
@@ -225,12 +225,12 @@ public final class Frost extends Ability {
                     if (shine[0] != null && shine[0].isValid()) shine[0].remove();
                     Fx.sound(at, Sound.BLOCK_GLASS_BREAK, 0.8f, 1.6f);
                     Fx.sound(at, "frost.shatter", 0.7f, 1.2f);
-                    at.getWorld().spawnParticle(Particle.BLOCK, at, 16, 0.25, 0.25, 0.25, 0, PACKED);
+                    at.getWorld().spawnParticle(Particle.BLOCK, at, 16, 0.25, 0.25, 0.25, 0, PACKED.createBlockData());
                     Fx.particle(at, Particle.SNOWFLAKE, 12, 0.3, 0.06);
                     Location floor = ToolsA.floor(ctx, at.clone().add(0, 0.5, 0));
                     if (at.getY() - floor.getY() < 1.6 && !gone) {
                         ToolsA.wave(ctx, floor, "ability_fx_ring_frost", Material.LIGHT_BLUE_CARPET, 1.6, 4);
-                        ToolsA.blot(ctx, floor, FROSTED, 1.2, 2, 50, false);
+                        ToolsA.blot(ctx, floor, FROSTED.createBlockData(), 1.2, 2, 50, false);
                         ToolsA.linger(ctx, floor, 1.2, 0.6, 40, 4, 1, m -> Fx.particle(m, Particle.SNOWFLAKE, 1, 0.02, 0.005));
                     }
                 })
@@ -266,7 +266,7 @@ public final class Frost extends Ability {
         Fx.sound(me.getLocation(), "frost.charge", 0.8f, 0.9f);
         // the caster draws the cold in: frost gathering into the staff while the circle frosts over
         ToolsA.gather(ctx, ToolsA.held(me, 2.15, 0.45, 0.25), 1.6, Math.min(12, p.ticks("prison_warning")), 2, m -> ToolsA.fade(m, WHITE, ICE, 0.9f, 1, 0));
-        ToolsA.blot(ctx, c, FROSTED, r * 0.5, 4, p.ticks("prison_warning") + p.ticks("prison_seconds") + 20, false);
+        ToolsA.blot(ctx, c, FROSTED.createBlockData(), r * 0.5, 4, p.ticks("prison_warning") + p.ticks("prison_seconds") + 20, false);
         // the warning: a whirl of snow over the circle
         ctx.repeat(p.ticks("prison_warning"), 2, (task, i) -> {
             double a = i * 0.5;
@@ -291,7 +291,7 @@ public final class Frost extends Ability {
         Fx.sound(c, "frost.prison", 2f, 1f);
         Fx.shockwave(c.clone().add(0, 0.1, 0), r, ICE);
         // the moment: a flash of ice, a ring of frost racing out, a dome of cold closing over, the card on their screens
-        ToolsA.flash(ctx, c.clone().add(0, 1, 0), BLUE, 2.2f, 5);
+        ToolsA.flash(ctx, c.clone().add(0, 1, 0), BLUE.createBlockData(), 2.2f, 5);
         ToolsA.wave(ctx, c, "ability_fx_ring_frost", Material.LIGHT_BLUE_CARPET, r + 0.6, 5);
         ToolsA.dome(ctx, c, r + 0.5, ICE, WHITE, 16);
         ToolsA.cue(ctx, c, r + 3);
@@ -324,10 +324,10 @@ public final class Frost extends Ability {
                 Location m = Ctx.middle(t);
                 ctx.damage(t, p.num("prison_damage"), Hit.Kind.ULTIMATE);
                 ctx.slow(t, p.ticks("prison_slow_seconds"), p.num("prison_slow") / 100.0);
-                m.getWorld().spawnParticle(Particle.BLOCK, m, 50, 0.5, 0.7, 0.5, 0, CLEAR);
+                m.getWorld().spawnParticle(Particle.BLOCK, m, 50, 0.5, 0.7, 0.5, 0, CLEAR.createBlockData());
                 Fx.burst(m, ICE, 20, 0.15);
-                ToolsA.flash(ctx, m, CLEAR, 1.4f, 4);
-                ToolsA.debris(ctx, t.getLocation(), PACKED, 3, 1.2);
+                ToolsA.flash(ctx, m, CLEAR.createBlockData(), 1.4f, 4);
+                ToolsA.debris(ctx, t.getLocation(), PACKED.createBlockData(), 3, 1.2);
                 ctx.later(2, () -> ToolsA.fade(m, WHITE, DEEP, 1.6f, 14, 0.5));
                 Fx.particle(m, Particle.SNOWFLAKE, 30, 0.4, 0.12);
                 Fx.hitStop(ctx, t, 3, null);
@@ -388,7 +388,7 @@ public final class Frost extends Ability {
             for (ItemDisplay s : made) {
                 if (!s.isValid()) continue;
                 Models.pose(s, new Vector3f(0, -0.3f, 0), s.getTransformation().getLeftRotation(), new Vector3f(0.05f, 0.01f, 0.05f), 8);
-                s.getWorld().spawnParticle(Particle.BLOCK, s.getLocation().add(0, 0.8, 0), 8, 0.2, 0.5, 0.2, 0, PACKED);
+                s.getWorld().spawnParticle(Particle.BLOCK, s.getLocation().add(0, 0.8, 0), 8, 0.2, 0.5, 0.2, 0, PACKED.createBlockData());
             }
         });
         Fx.dust(c.clone().add(0, 0.2, 0), DEEP, 1.6f, 20, r * 0.4);

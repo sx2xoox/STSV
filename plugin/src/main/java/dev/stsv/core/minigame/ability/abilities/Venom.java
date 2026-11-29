@@ -45,8 +45,8 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class Venom extends Ability {
 
     private static final int VENOM = 0x6FD34B, BILE = 0xC8F55A, DARK = 0x1F5A1A, BONE = 0xF3ECD8;
-    private static final BlockData SPLAT = Material.LIME_CONCRETE_POWDER.createBlockData(), SPLAT_DARK = Material.GREEN_CONCRETE_POWDER.createBlockData(),
-            GLASS = Material.LIME_STAINED_GLASS.createBlockData();
+    // materials, not block data: block data needs a running server (the content tests build abilities without one)
+    private static final Material SPLAT = Material.LIME_CONCRETE_POWDER, SPLAT_DARK = Material.GREEN_CONCRETE_POWDER, GLASS = Material.LIME_STAINED_GLASS;
 
     /** Poison on one target: how many doses, until when. */
     private static final class Dose {
@@ -187,7 +187,7 @@ public final class Venom extends Ability {
         Fx.sound(c, Sound.BLOCK_GLASS_BREAK, 0.8f, 1.4f);
         Fx.sound(c, Sound.ENTITY_SLIME_SQUISH, 1f, 0.6f);
         Fx.sound(c, "venom.splash", 1.4f, 1f);
-        ToolsA.flash(ctx, c.clone().add(0, 0.4, 0), GLASS, 1.2f, 3);
+        ToolsA.flash(ctx, c.clone().add(0, 0.4, 0), GLASS.createBlockData(), 1.2f, 3);
         ToolsA.wave(ctx, c, "ability_fx_ring_venom", Material.LIME_CARPET, r + 0.3, 5);
         ctx.later(2, () -> ToolsA.fade(c.clone().add(0, 0.6, 0), BILE, DARK, 1.5f, 16, r * 0.35));
         c.getWorld().spawnParticle(Particle.BLOCK, c.clone().add(0, 0.4, 0), 20, 0.3, 0.2, 0.3, 0, Material.LIME_STAINED_GLASS.createBlockData());
@@ -309,10 +309,10 @@ public final class Venom extends Ability {
         Fx.shockwave(t.getLocation().add(0, 0.1, 0), 1.6, VENOM);
         Fx.sound(m, "venom.burst", 1.5f, 1f);
         Location floor = ToolsA.floor(ctx, t.getLocation().add(0, 0.5, 0));
-        ToolsA.flash(ctx, m, GLASS, 1.6f, 4);
+        ToolsA.flash(ctx, m, GLASS.createBlockData(), 1.6f, 4);
         ToolsA.wave(ctx, floor, "ability_fx_ring_venom", Material.LIME_CARPET, 2.2, 4);
-        ToolsA.decal(ctx, floor, SPLAT, 1.6f, 70, false);
-        ToolsA.decal(ctx, floor, SPLAT_DARK, 0.9f, 60, false);
+        ToolsA.decal(ctx, floor, SPLAT.createBlockData(), 1.6f, 70, false);
+        ToolsA.decal(ctx, floor, SPLAT_DARK.createBlockData(), 0.9f, 60, false);
         ctx.later(2, () -> ToolsA.fade(m, BILE, BONE, 1.4f, 14, 0.6));
         ToolsA.linger(ctx, floor, 1.2, 0.8, 40, 4, 1, f -> ToolsA.fade(f, VENOM, DARK, 1.2f, 1, 0.05));
         if (n <= 0) return;
