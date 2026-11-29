@@ -1,0 +1,39 @@
+# 불사조 (능력자 대전). 코드: dev.stsv.core.minigame.ability.abilities.Phoenix
+name: 불사조
+color: "#ff8a65"
+group: 화려함
+difficulty: 2
+weapon:
+  name: 불새 깃 창
+  model: ability_weapon_phoenix
+  attack: melee
+  damage: 4.2
+  speed: 1.15
+  reach: 3.6
+  text: "길게 찌르는 불새의 깃"
+passive:
+  name: 부활
+  text: "한 판에 한 번, 쓰러질 피해를 받으면 재가 되었다가 {revive_delay}초 뒤 체력 {revive_health}%로 일어납니다. 그동안은 무적, 아무것도 못 합니다."
+active:
+  name: 불꽃 날개
+  cooldown: 8
+  text: "불꽃 날개로 앞으로 {dash_distance}칸 활강합니다. 부딪힌 적 {dash_damage} 피해, 지나간 길은 {trail_seconds}초 동안 타며 밟으면 0.5초마다 {trail_damage} 피해."
+ultimate:
+  name: 불사조 변신
+  text: "{fly_seconds}초 동안 불사조가 되어 날며 (최대 {fly_height}칸 위), {fire_every}초마다 아래로 불덩이를 떨어뜨립니다 (반지름 {fire_radius}칸 예고, {fire_damage} 피해). 끝나면 천천히 내려옵니다."
+params:
+  revive_delay: 1.5
+  revive_health: 50
+  revive_push_radius: 3
+  dash_seconds: 0.4
+  dash_distance: 10
+  dash_damage: 3
+  trail_seconds: 3
+  trail_damage: 1
+  fly_seconds: 4
+  fly_height: 10
+  glide_seconds: 4
+  fire_every: 0.5
+  fire_warning: 0.5
+  fire_radius: 2
+  fire_damage: 3

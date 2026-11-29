@@ -323,7 +323,16 @@ public final class Ctx {
         if (d.lengthSquared() < 1e-6) d = from.getDirection().setY(0);
         if (d.lengthSquared() < 1e-6) d = new Vector(0, 0, 1);
         if (!host.status().canMove(t) && host.status().hardLeft(t) > 0) power *= 0.3;
-        t.setVelocity(d.normalize().multiply(power).setY(up));
+        t.setVelocity(d.normalize().multiply(power * (1 - steady(t))).setY(up));
+    }
+
+    /**
+     * How much of a push t shrugs off, 0..1: its knock-back resistance (대지술사's 뿌리내림 raises it). Vanilla hits
+     * already honour it; {@link #knock} and {@link Fx#hitStop} scale their sideways push by 1 - this.
+     */
+    public static double steady(LivingEntity t) {
+        org.bukkit.attribute.AttributeInstance a = t.getAttribute(org.bukkit.attribute.Attribute.KNOCKBACK_RESISTANCE);
+        return a == null ? 0 : Math.clamp(a.getValue(), 0, 1);
     }
 
     /**

@@ -14,5 +14,10 @@ public final class RosterC {
     private RosterC() {}
 
     public static void into(Map<String, Supplier<Ability>> code) {
+        code.put("farmer", Farmer::new);
+        code.put("earth", Earth::new);
+        code.put("gravity", Gravity::new);
+        code.put("guardian", Guardian::new);
+        code.put("miner", Miner::new);
     }
 }

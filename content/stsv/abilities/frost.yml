@@ -1,0 +1,41 @@
+# 빙결술사 (능력자 대전). 글과 숫자를 바꾸면 /관리자 리로드 뒤 다음 경기부터 적용
+# 문서: docs/admin/능력자_대전_능력_만들기.md · 코드: dev.stsv.core.minigame.ability.abilities.Frost
+name: 빙결술사
+color: "#7fd4ff"
+group: 단순
+difficulty: 1
+weapon:
+  name: 고드름 지팡이
+  model: ability_weapon_frost
+  attack: bolt
+  damage: 2.5
+  interval: 10
+  range: 14
+  bolt-speed: 1.6
+  text: "얼음 조각을 쏩니다"
+passive:
+  name: 서리
+  text: "내 공격에 맞은 적은 {chill_seconds}초 동안 {chill_slow}% 느려집니다. 또 맞으면 더 느려집니다 (최대 {chill_max}%)."
+active:
+  name: 얼음 창
+  cooldown: 8
+  text: "곧게 날아가는 얼음 창. 적을 {lance_targets}명까지 꿰뚫고, 맞은 적마다 {lance_damage} 피해와 빙결 {lance_freeze}초."
+ultimate:
+  name: 얼음 감옥
+  text: "{prison_warning}초 뒤 보는 곳 {prison_radius}칸 안의 적을 얼음에 {prison_seconds}초 가둡니다. 얼음이 깨지며 {prison_damage} 피해, {prison_slow_seconds}초 동안 {prison_slow}% 느려짐."
+params:
+  chill_seconds: 1.5
+  chill_slow: 20
+  chill_max: 40
+  lance_speed: 2
+  lance_range: 26
+  lance_targets: 2
+  lance_damage: 4
+  lance_freeze: 1
+  prison_range: 24
+  prison_radius: 4
+  prison_warning: 1
+  prison_seconds: 2
+  prison_damage: 5
+  prison_slow: 40
+  prison_slow_seconds: 2

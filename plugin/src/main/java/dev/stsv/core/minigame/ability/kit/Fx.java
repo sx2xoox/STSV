@@ -201,7 +201,10 @@ public final class Fx {
         victim.setVelocity(new Vector());
         if (victim instanceof Player p) shake(p);
         ctx.later(Math.max(1, ticks), () -> {
-            if (victim.isValid() && knock != null) victim.setVelocity(knock);
+            if (victim.isValid() && knock != null) {
+                double keep = 1 - Ctx.steady(victim);
+                victim.setVelocity(new Vector(knock.getX() * keep, knock.getY(), knock.getZ() * keep));
+            }
         });
     }
 

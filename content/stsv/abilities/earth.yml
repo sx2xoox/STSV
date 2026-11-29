@@ -1,0 +1,39 @@
+# 대지술사 (능력자 대전). 글과 숫자를 바꾸면 /관리자 리로드 뒤 다음 경기부터 적용
+# 문서: docs/admin/능력자_대전_능력_만들기.md · 코드: dev.stsv.core.minigame.ability.abilities.Earth
+name: 대지술사
+color: "#a0784a"
+group: 제어·지형
+difficulty: 2
+weapon:
+  name: 바위 주먹 장갑
+  model: ability_weapon_earth
+  attack: melee
+  damage: 5.4
+  speed: 0.92
+  reach: 2.8
+  text: "느리고 무거운 주먹"
+passive:
+  name: 뿌리내림
+  text: "밀려나는 힘을 {steady_percent}% 덜 받습니다."
+active:
+  name: 땅 솟구침
+  cooldown: 9
+  text: "땅을 내리쳐 앞으로 {rise_length}칸, 땅이 차례로 솟구칩니다. 맞은 적은 {rise_damage} 피해를 입고 {rise_knockup}초 떠오릅니다."
+ultimate:
+  name: 지진
+  text: "{quake_warning}초 뒤 주변 {quake_radius}칸이 {quake_count}번 흔들립니다. 한 번마다 {quake_damage} 피해, {quake_slow_seconds}초 {quake_slow}% 느려짐."
+params:
+  steady_percent: 50
+  rise_length: 12
+  rise_width: 1.2
+  rise_seconds: 0.4
+  rise_damage: 4
+  rise_lift: 0.75
+  rise_knockup: 0.6
+  quake_radius: 7
+  quake_warning: 1
+  quake_count: 3
+  quake_interval: 0.5
+  quake_damage: 3
+  quake_slow: 30
+  quake_slow_seconds: 1

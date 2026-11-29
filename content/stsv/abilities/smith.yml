@@ -1,0 +1,39 @@
+# 대장장이 (능력자 대전). 글과 숫자를 바꾸면 /관리자 리로드 뒤 다음 경기부터 적용
+# 문서: docs/admin/능력자_대전_능력_만들기.md · 코드: dev.stsv.core.minigame.ability.abilities.Smith
+name: 대장장이
+color: "#c8743a"
+group: 단순
+difficulty: 1
+weapon:
+  name: 대장 망치
+  model: ability_weapon_smith
+  attack: melee
+  damage: 6.5
+  speed: 0.75
+  reach: 3.3
+  text: "느리고 묵직한 한 방"
+passive:
+  name: 강철 피부
+  text: "무기로 맞는 근접 피해를 {skin_reduction}% 덜 받습니다."
+active:
+  name: 내려찍기
+  cooldown: 9
+  text: "{slam_windup}초 들어 올렸다 내려찍어 앞 {slam_angle}도 · {slam_length}칸의 땅을 가릅니다. {slam_damage} 피해, 띄움 {slam_airborne}초."
+ultimate:
+  name: 모루 낙하
+  text: "보는 곳({anvil_range}칸) 하늘에 거대한 모루가 걸리고 {anvil_warning}초 뒤 떨어집니다. 반지름 {anvil_radius}칸, 가운데 {anvil_damage} 피해와 기절 {anvil_stun}초, 가장자리 {anvil_edge_damage}."
+params:
+  skin_reduction: 20
+  slam_windup: 0.3
+  slam_angle: 60
+  slam_length: 4
+  slam_damage: 5
+  slam_lift: 0.6
+  slam_airborne: 0.6
+  anvil_range: 24
+  anvil_radius: 3.5
+  anvil_warning: 1.2
+  anvil_core: 55
+  anvil_damage: 8
+  anvil_stun: 1.5
+  anvil_edge_damage: 4

@@ -30,6 +30,11 @@ public abstract class Ability {
         this.p = ctx.params();
     }
 
+    /** The file this instance was bound to (another ability may ask it: 변장술사's copy reads its target's skill). */
+    public final AbilitySpec abilitySpec() {
+        return ctx == null ? null : ctx.spec();
+    }
+
     public void start() {}
 
     public void tick(long tick) {}

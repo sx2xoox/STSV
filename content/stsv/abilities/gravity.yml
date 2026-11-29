@@ -1,0 +1,40 @@
+# 중력술사 (능력자 대전). 글과 숫자를 바꾸면 /관리자 리로드 뒤 다음 경기부터 적용
+# 문서: docs/admin/능력자_대전_능력_만들기.md · 코드: dev.stsv.core.minigame.ability.abilities.Gravity
+name: 중력술사
+color: "#7e57c2"
+group: 제어·지형
+difficulty: 3
+weapon:
+  name: 중력 구체 지팡이
+  model: ability_weapon_gravity
+  attack: bolt
+  damage: 3
+  interval: 12
+  range: 15
+  bolt-speed: 1.3
+  text: "웅웅대는 작은 중력탄"
+passive:
+  name: 추락
+  text: "공중에 뜬 적에게 주는 피해 {fall_bonus}% 증가."
+active:
+  name: 중력 구체
+  cooldown: 10
+  text: "느린 검은 구체가 {orb_range}칸 날아가며 {orb_seconds}초 동안 주변 {orb_pull_radius}칸의 적을 끌어당깁니다. 끝에 무너지며 {orb_damage} 피해."
+ultimate:
+  name: 들었다 내리꽂기
+  text: "{lift_warning}초 뒤 주변 {lift_radius}칸의 적이 {lift_seconds}초 떠올랐다가 땅에 내리꽂혀 {slam_damage} 피해."
+params:
+  fall_bonus: 30
+  orb_speed: 0.6
+  orb_range: 18
+  orb_seconds: 2
+  orb_pull_radius: 5
+  orb_pull: 0.15
+  orb_burst_radius: 3
+  orb_damage: 3
+  lift_radius: 6
+  lift_warning: 0.8
+  lift_seconds: 1
+  lift_power: 0.95
+  slam_speed: 2.2
+  slam_damage: 6

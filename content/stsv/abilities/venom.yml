@@ -1,0 +1,38 @@
+# 독술사 (능력자 대전). 글과 숫자를 바꾸면 /관리자 리로드 뒤 다음 경기부터 적용
+# 문서: docs/admin/능력자_대전_능력_만들기.md · 코드: dev.stsv.core.minigame.ability.abilities.Venom
+name: 독술사
+color: "#6fd34b"
+group: 단순
+difficulty: 2
+weapon:
+  name: 독침 단검
+  model: ability_weapon_venom
+  attack: melee
+  damage: 2.8
+  speed: 1.8
+  reach: 2.7
+  text: "짧고 빠른 연타"
+passive:
+  name: 중독
+  text: "내 공격마다 독 1겹 (최대 {poison_max}겹, {poison_seconds}초). 겹마다 1초에 {poison_damage} 피해."
+active:
+  name: 독 웅덩이
+  cooldown: 10
+  text: "던진 병이 깨지며 {pool_radius}칸 독 웅덩이가 {pool_seconds}초 동안 생깁니다. 안에 있으면 {pool_interval}초마다 {pool_damage} 피해, 독 1겹, {pool_slow}% 느려짐."
+ultimate:
+  name: 맹독 폭발
+  text: "{burst_range}칸 안의 중독된 적 전부가 {burst_delay}초 뒤 터집니다. 독 1겹마다 {burst_per_dose} 피해 (최대 {burst_max}), 독은 사라집니다."
+params:
+  poison_max: 5
+  poison_seconds: 4
+  poison_damage: 0.3
+  flask_speed: 0.9
+  pool_radius: 3
+  pool_seconds: 5
+  pool_interval: 0.5
+  pool_damage: 0.8
+  pool_slow: 20
+  burst_range: 30
+  burst_delay: 1
+  burst_per_dose: 2
+  burst_max: 8

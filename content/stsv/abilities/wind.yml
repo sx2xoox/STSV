@@ -1,0 +1,42 @@
+# 바람술사 (능력자 대전). 글과 숫자를 바꾸면 /관리자 리로드 뒤 다음 경기부터 적용
+# 문서: docs/admin/능력자_대전_능력_만들기.md · 코드: dev.stsv.core.minigame.ability.abilities.Wind
+name: 바람술사
+color: "#9be7c4"
+group: 이동
+difficulty: 2
+weapon:
+  name: 회오리 부채
+  model: ability_weapon_wind
+  attack: bolt
+  damage: 2.6
+  interval: 10
+  range: 12
+  bolt-speed: 1.8
+  text: "바람 고리를 날립니다"
+passive:
+  name: 가벼운 몸
+  text: "공중에서 점프를 한 번 더 할 수 있습니다."
+active:
+  name: 돌풍
+  cooldown: 7
+  text: "앞 {gust_angle}° 부채꼴 {gust_length}칸에 {gust_damage} 피해를 주고 크게 밀어냅니다. 나는 뒤로 높이 뛰고, 공중 점프가 다시 찹니다."
+ultimate:
+  name: 회오리
+  text: "{tornado_warning}초 뒤 보는 곳에 반지름 {tornado_radius}칸 회오리가 {tornado_seconds}초 섭니다. 안의 적은 가운데로 휘말리며 {tornado_interval}초마다 {tornado_damage} 피해를 입고 {tornado_lift_seconds}초 떠오릅니다."
+params:
+  air_jump_power: 0.62
+  air_jump_forward: 0.3
+  gust_angle: 70
+  gust_length: 6
+  gust_damage: 2
+  gust_push: 1.5
+  gust_recoil: 0.85
+  tornado_range: 24
+  tornado_radius: 3
+  tornado_warning: 0.8
+  tornado_seconds: 3
+  tornado_interval: 0.5
+  tornado_damage: 1
+  tornado_lift: 0.55
+  tornado_lift_seconds: 0.4
+  tornado_pull: 0.32

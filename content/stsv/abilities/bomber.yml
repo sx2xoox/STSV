@@ -1,0 +1,42 @@
+# 폭탄마 (능력자 대전). 글과 숫자를 바꾸면 /관리자 리로드 뒤 다음 경기부터 적용
+# 문서: docs/admin/능력자_대전_능력_만들기.md · 코드: dev.stsv.core.minigame.ability.abilities.Bomber
+name: 폭탄마
+color: "#ff9f1c"
+group: 단순
+difficulty: 2
+weapon:
+  name: 화약 망치
+  model: ability_weapon_bomber
+  attack: melee
+  damage: 5.5
+  speed: 0.9
+  reach: 3.2
+  text: "맞을 때마다 작게 펑"
+passive:
+  name: 점화
+  text: "망치에 맞은 적에게 불붙은 화약이 붙습니다 (최대 {fuse_max}개). {fuse_seconds}초 뒤, 또는 가득 차면 터져 개당 {fuse_damage} 피해 (주변 {fuse_radius}칸 적도)."
+active:
+  name: 튀는 폭탄
+  cooldown: 8
+  text: "두 번 튀는 화약통을 던집니다. 적에 닿거나 {bomb_fuse}초 뒤 터져 {bomb_radius}칸에 {bomb_damage} 피해, 밀어냄."
+ultimate:
+  name: 자폭 돌진
+  text: "체력 {charge_cost}을 써서 {charge_windup}초 웅크렸다가 앞으로 {charge_distance}칸 돌진, 멈춘 곳에서 폭발합니다. {charge_radius}칸에 {charge_damage} 피해, 띄움 {charge_airborne}초. 나는 다치지 않습니다."
+params:
+  fuse_max: 3
+  fuse_seconds: 2
+  fuse_damage: 1.5
+  fuse_radius: 2
+  bomb_speed: 1.2
+  bomb_gravity: 0.04
+  bomb_bounces: 2
+  bomb_fuse: 1.5
+  bomb_radius: 3
+  bomb_damage: 5
+  charge_cost: 6
+  charge_windup: 0.6
+  charge_distance: 8
+  charge_radius: 4
+  charge_damage: 8
+  charge_lift: 0.7
+  charge_airborne: 0.5

@@ -1,0 +1,34 @@
+# 흡혈귀 (능력자 대전). 코드: dev.stsv.core.minigame.ability.abilities.Vampire
+name: 흡혈귀
+color: "#b71c1c"
+group: 상황·심리전
+difficulty: 2
+weapon:
+  name: 핏빛 세검
+  model: ability_weapon_vampire
+  attack: melee
+  damage: 3.6
+  speed: 1.4
+  reach: 3.1
+  text: "가늘고 날랜 찌르기"
+passive:
+  name: 흡혈
+  text: "내가 준 모든 피해의 {drain_percent}%만큼 체력을 회복합니다."
+active:
+  name: 박쥐 떼
+  cooldown: 9
+  text: "박쥐 떼와 함께 {dash_distance}칸 돌진합니다. 지나간 적은 {dash_damage} 피해를 입고 {dash_dark_seconds}초 눈앞이 어두워집니다."
+ultimate:
+  name: 피의 밤
+  text: "{night_warning}초 뒤 나를 따라다니는 반지름 {night_radius}칸 붉은 원이 {night_seconds}초 동안 펼쳐집니다. 안의 적은 0.5초마다 {night_damage} 피해를 입고 어두워지며, 그만큼 내가 회복합니다."
+params:
+  drain_percent: 15
+  dash_distance: 6
+  dash_width: 1.6
+  dash_damage: 3
+  dash_dark_seconds: 1
+  night_warning: 0.5
+  night_radius: 7
+  night_seconds: 3
+  night_damage: 1
+  night_dark_seconds: 1.5

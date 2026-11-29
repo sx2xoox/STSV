@@ -14,5 +14,10 @@ public final class RosterD {
     private RosterD() {}
 
     public static void into(Map<String, Supplier<Ability>> code) {
+        code.put("gambler", Gambler::new);
+        code.put("disguise", Disguise::new);
+        code.put("curse", Curse::new);
+        code.put("mirror", Mirror::new);
+        code.put("vampire", Vampire::new);
     }
 }

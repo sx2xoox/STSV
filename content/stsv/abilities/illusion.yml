@@ -1,0 +1,33 @@
+# 환영술사 (능력자 대전). 코드: dev.stsv.core.minigame.ability.abilities.Illusion
+# 모든 환영은 그 적 한 사람에게만 보이고, 맞는 판정 · 위치는 언제나 진짜 (관전자는 진짜를 봄)
+name: 환영술사
+color: "#ce93d8"
+group: 환영
+difficulty: 3
+weapon:
+  name: 환영 지팡이
+  model: ability_weapon_illusion
+  attack: bolt
+  damage: 2.6
+  interval: 10
+  range: 14
+  bolt-speed: 1.6
+  text: "메아리치는 수정 조각을 쏩니다"
+passive:
+  name: 흔들림
+  text: "나를 때린 적에게 {shake_chance}% 확률로 ({shake_cooldown}초마다 한 번) 내가 비틀거리며 물러나는 것이 보이고, 진짜 나는 옆으로 {shake_step}칸 비켜 {shake_seconds}초 동안 그 적에게 안 보입니다."
+active:
+  name: 환영 분산
+  cooldown: 12
+  text: "적마다 서로 다른 가짜 내가 달아나는 것이 보이고, 진짜 나는 {scatter_seconds}초 동안 적들에게 안 보입니다. 공격하면 풀립니다."
+ultimate:
+  name: 모두가 나
+  text: "{all_seconds}초 동안 적마다 다른 모든 사람이 내 모습 · 내 이름으로 보입니다. 맞히면 진짜 그 사람이 맞습니다."
+params:
+  shake_chance: 25
+  shake_cooldown: 4
+  shake_step: 1
+  shake_seconds: 0.6
+  scatter_seconds: 2
+  scatter_speed: 5.6
+  all_seconds: 4

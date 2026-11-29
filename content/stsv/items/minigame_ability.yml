@@ -2,6 +2,26 @@
 # 아무에게도 주지 않음: 게임이 item_model stsv:<id> 로만 씀 (/관리자 지급 으로 볼 수는 있음).
 # 아이콘 = 공개 릴 · 연습장 고르기, ability_fx_* = 효과 그림 (아이템 디스플레이), 무기 = 경기 중 손에 드는 것
 
+ability_icon_angler:
+  material: paper
+  name: <#3fa7d6>낚시꾼
+  texture: ability_icon_angler
+  max-stack: 1
+ability_weapon_angler:
+  material: paper
+  name: <#3fa7d6>작살 낚싯대
+  model: ability_weapon_angler
+  max-stack: 1
+ability_icon_archer:
+  material: paper
+  name: <#8bc34a>궁수
+  texture: ability_icon_archer
+  max-stack: 1
+ability_weapon_archer:
+  material: paper
+  name: <#8bc34a>사냥꾼의 활
+  model: ability_weapon_archer
+  max-stack: 1
 ability_icon_blink:
   material: paper
   name: <#a66bff>순간이동술사
@@ -11,6 +31,26 @@ ability_weapon_blink:
   material: paper
   name: <#a66bff>균열 단검
   model: ability_weapon_blink
+  max-stack: 1
+ability_icon_bomber:
+  material: paper
+  name: <#ff9f1c>폭탄마
+  texture: ability_icon_bomber
+  max-stack: 1
+ability_weapon_bomber:
+  material: paper
+  name: <#ff9f1c>화약 망치
+  model: ability_weapon_bomber
+  max-stack: 1
+ability_icon_builder:
+  material: paper
+  name: <#b38b5d>건축가
+  texture: ability_icon_builder
+  max-stack: 1
+ability_weapon_builder:
+  material: paper
+  name: <#b38b5d>건축 망치
+  model: ability_weapon_builder
   max-stack: 1
 ability_icon_chrono:
   material: paper
@@ -32,6 +72,156 @@ ability_weapon_clone:
   name: <#4fd1e8>쌍거울 검
   model: ability_weapon_clone
   max-stack: 1
+ability_icon_courier:
+  material: paper
+  name: <#e0b84c>택배 기사
+  texture: ability_icon_courier
+  max-stack: 1
+ability_weapon_courier:
+  material: paper
+  name: <#e0b84c>택배 상자 망치
+  model: ability_weapon_courier
+  max-stack: 1
+ability_icon_curse:
+  material: paper
+  name: <#8e24aa>저주술사
+  texture: ability_icon_curse
+  max-stack: 1
+ability_weapon_curse:
+  material: paper
+  name: <#8e24aa>저주 인형 바늘
+  model: ability_weapon_curse
+  max-stack: 1
+ability_icon_disguise:
+  material: paper
+  name: <#bdbdbd>변장술사
+  texture: ability_icon_disguise
+  max-stack: 1
+ability_weapon_disguise:
+  material: paper
+  name: <#bdbdbd>가면 지팡이
+  model: ability_weapon_disguise
+  max-stack: 1
+ability_icon_dragon:
+  material: paper
+  name: <#43a047>용소환사
+  texture: ability_icon_dragon
+  max-stack: 1
+ability_weapon_dragon:
+  material: paper
+  name: <#43a047>용뼈 홀
+  model: ability_weapon_dragon
+  max-stack: 1
+ability_icon_earth:
+  material: paper
+  name: <#a0784a>대지술사
+  texture: ability_icon_earth
+  max-stack: 1
+ability_weapon_earth:
+  material: paper
+  name: <#a0784a>바위 주먹 장갑
+  model: ability_weapon_earth
+  max-stack: 1
+ability_icon_farmer:
+  material: paper
+  name: <#7cb342>농부
+  texture: ability_icon_farmer
+  max-stack: 1
+ability_weapon_farmer:
+  material: paper
+  name: <#7cb342>큰 낫
+  model: ability_weapon_farmer
+  max-stack: 1
+ability_icon_frost:
+  material: paper
+  name: <#7fd4ff>빙결술사
+  texture: ability_icon_frost
+  max-stack: 1
+ability_weapon_frost:
+  material: paper
+  name: <#7fd4ff>고드름 지팡이
+  model: ability_weapon_frost
+  max-stack: 1
+ability_icon_gambler:
+  material: paper
+  name: <#e94e77>도박사
+  texture: ability_icon_gambler
+  max-stack: 1
+ability_weapon_gambler:
+  material: paper
+  name: <#e94e77>카드 부채
+  model: ability_weapon_gambler
+  max-stack: 1
+ability_icon_gravity:
+  material: paper
+  name: <#7e57c2>중력술사
+  texture: ability_icon_gravity
+  max-stack: 1
+ability_weapon_gravity:
+  material: paper
+  name: <#7e57c2>중력 구체 지팡이
+  model: ability_weapon_gravity
+  max-stack: 1
+ability_icon_guardian:
+  material: paper
+  name: <#5c9ded>수호자
+  texture: ability_icon_guardian
+  max-stack: 1
+ability_weapon_guardian:
+  material: paper
+  name: <#5c9ded>수호자의 철퇴
+  model: ability_weapon_guardian
+  max-stack: 1
+ability_icon_illusion:
+  material: paper
+  name: <#ce93d8>환영술사
+  texture: ability_icon_illusion
+  max-stack: 1
+ability_weapon_illusion:
+  material: paper
+  name: <#ce93d8>환영 지팡이
+  model: ability_weapon_illusion
+  max-stack: 1
+ability_icon_meteor:
+  material: paper
+  name: <#ff6f91>유성술사
+  texture: ability_icon_meteor
+  max-stack: 1
+ability_weapon_meteor:
+  material: paper
+  name: <#ff6f91>별빛 지팡이
+  model: ability_weapon_meteor
+  max-stack: 1
+ability_icon_miner:
+  material: paper
+  name: <#9e8a6d>광부
+  texture: ability_icon_miner
+  max-stack: 1
+ability_weapon_miner:
+  material: paper
+  name: <#9e8a6d>광부 곡괭이
+  model: ability_weapon_miner
+  max-stack: 1
+ability_icon_mirror:
+  material: paper
+  name: <#cfd8dc>거울술사
+  texture: ability_icon_mirror
+  max-stack: 1
+ability_weapon_mirror:
+  material: paper
+  name: <#cfd8dc>거울 원반
+  model: ability_weapon_mirror
+  max-stack: 1
+ability_icon_phoenix:
+  material: paper
+  name: <#ff8a65>불사조
+  texture: ability_icon_phoenix
+  max-stack: 1
+ability_weapon_phoenix:
+  material: paper
+  name: <#ff8a65>불새 깃 창
+  model: ability_weapon_phoenix
+  max-stack: 1
 ability_icon_pyro:
   material: paper
   name: <#ff7a2f>화염술사
@@ -41,6 +231,76 @@ ability_weapon_pyro:
   material: paper
   name: <#ff7a2f>화염 지팡이
   model: ability_weapon_pyro
+  max-stack: 1
+ability_icon_shadow:
+  material: paper
+  name: <#5b4b8a>그림자
+  texture: ability_icon_shadow
+  max-stack: 1
+ability_weapon_shadow:
+  material: paper
+  name: <#5b4b8a>그림자 낫
+  model: ability_weapon_shadow
+  max-stack: 1
+ability_icon_skyblade:
+  material: paper
+  name: <#90caf9>천검
+  texture: ability_icon_skyblade
+  max-stack: 1
+ability_weapon_skyblade:
+  material: paper
+  name: <#90caf9>하늘 장검
+  model: ability_weapon_skyblade
+  max-stack: 1
+ability_icon_smith:
+  material: paper
+  name: <#c8743a>대장장이
+  texture: ability_icon_smith
+  max-stack: 1
+ability_weapon_smith:
+  material: paper
+  name: <#c8743a>대장 망치
+  model: ability_weapon_smith
+  max-stack: 1
+ability_icon_thunder:
+  material: paper
+  name: <#f4f06b>뇌전술사
+  texture: ability_icon_thunder
+  max-stack: 1
+ability_weapon_thunder:
+  material: paper
+  name: <#f4f06b>뇌신의 창
+  model: ability_weapon_thunder
+  max-stack: 1
+ability_icon_vampire:
+  material: paper
+  name: <#b71c1c>흡혈귀
+  texture: ability_icon_vampire
+  max-stack: 1
+ability_weapon_vampire:
+  material: paper
+  name: <#b71c1c>핏빛 세검
+  model: ability_weapon_vampire
+  max-stack: 1
+ability_icon_venom:
+  material: paper
+  name: <#6fd34b>독술사
+  texture: ability_icon_venom
+  max-stack: 1
+ability_weapon_venom:
+  material: paper
+  name: <#6fd34b>독침 단검
+  model: ability_weapon_venom
+  max-stack: 1
+ability_icon_wind:
+  material: paper
+  name: <#9be7c4>바람술사
+  texture: ability_icon_wind
+  max-stack: 1
+ability_weapon_wind:
+  material: paper
+  name: <#9be7c4>회오리 부채
+  model: ability_weapon_wind
   max-stack: 1
 ability_fx_warn:
   material: paper

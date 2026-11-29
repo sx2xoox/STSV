@@ -1,0 +1,36 @@
+# 택배 기사 (능력자 대전). 글과 숫자를 바꾸면 /관리자 리로드 뒤 다음 경기부터 적용
+# 문서: docs/admin/능력자_대전_능력_만들기.md · 코드: dev.stsv.core.minigame.ability.abilities.Courier
+name: 택배 기사
+color: "#e0b84c"
+group: 이동
+difficulty: 1
+weapon:
+  name: 택배 상자 망치
+  model: ability_weapon_courier
+  attack: melee
+  damage: 5.2
+  speed: 0.95
+  reach: 3
+  text: "묵직한 상자로 쿵"
+passive:
+  name: 배송 중
+  text: "늘 {walk_speed}% 빠릅니다. {run_seconds}초 넘게 달리면 {run_speed}% 빨라집니다."
+active:
+  name: 돌진
+  cooldown: 7
+  text: "{dash_seconds}초 동안 앞으로 {dash_distance}칸 돌진합니다. 처음 부딪힌 적은 {dash_damage} 피해를 입고 밀려나며 {dash_stun}초 기절합니다."
+ultimate:
+  name: 당일 배송
+  text: "{sameday_seconds}초 동안 돌진의 쿨타임이 {sameday_cooldown}% 줄고 {sameday_speed}% 더 빨라집니다."
+params:
+  walk_speed: 10
+  run_seconds: 3
+  run_speed: 20
+  dash_seconds: 0.25
+  dash_distance: 9
+  dash_damage: 4
+  dash_stun: 0.5
+  dash_knock: 1.1
+  sameday_seconds: 10
+  sameday_cooldown: 80
+  sameday_speed: 30

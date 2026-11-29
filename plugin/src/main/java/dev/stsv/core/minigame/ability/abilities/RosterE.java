@@ -14,5 +14,12 @@ public final class RosterE {
     private RosterE() {}
 
     public static void into(Map<String, Supplier<Ability>> code) {
+        // ── 화려함 ──
+        code.put("meteor", Meteor::new);
+        code.put("skyblade", Skyblade::new);
+        code.put("phoenix", Phoenix::new);
+        code.put("dragon", Dragon::new);
+        // ── 환영 ──
+        code.put("illusion", Illusion::new);
     }
 }

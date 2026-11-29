@@ -1,0 +1,43 @@
+# 도박사 (능력자 대전). 글과 숫자를 바꾸면 /관리자 리로드 뒤 다음 경기부터 적용
+# 문서: docs/admin/능력자_대전_능력_만들기.md · 코드: dev.stsv.core.minigame.ability.abilities.Gambler
+name: 도박사
+color: "#e94e77"
+group: 상황·심리전
+difficulty: 2
+weapon:
+  name: 카드 부채
+  model: ability_weapon_gambler
+  attack: bolt
+  damage: 2.4
+  interval: 9
+  range: 14
+  bolt-speed: 1.7
+  text: "카드를 튕겨 던집니다"
+passive:
+  name: 끗발
+  text: "처치할 때마다 다음 주사위에서 가장 나쁜 눈이 하나 빠집니다 (최대 {luck_max}개)."
+active:
+  name: 주사위
+  cooldown: 8
+  text: "주사위를 굴립니다. 1 내가 {face1_self_damage} 피해 · 2 적 {face2_slow_seconds}초 느림 · 3 적에게 카드 {face3_damage} · 4 체력 +{face4_heal} · 5 주변 {face5_radius}칸 {face5_damage} · 6 적에게 금 카드 {face6_damage} + 쿨타임 초기화."
+ultimate:
+  name: 올인
+  text: "{allin_spin_seconds}초 동안 룰렛이 돕니다. {allin_chance}% 대박: {allin_radius}칸 안 모든 적 {allin_damage} 피해, 체력 +{allin_heal}. 쪽박: 체력 {allin_loss} 잃음 (죽지는 않음)."
+params:
+  luck_max: 2
+  die_roll_seconds: 0.6
+  target_range: 20
+  face1_self_damage: 2
+  face2_slow_seconds: 2
+  face2_slow: 40
+  face3_damage: 4
+  face4_heal: 5
+  face5_radius: 6
+  face5_damage: 3
+  face6_damage: 6
+  allin_spin_seconds: 1
+  allin_chance: 50
+  allin_radius: 20
+  allin_damage: 6
+  allin_heal: 10
+  allin_loss: 8

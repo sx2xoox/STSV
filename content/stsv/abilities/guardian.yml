@@ -1,0 +1,33 @@
+# 수호자 (능력자 대전). 글과 숫자를 바꾸면 /관리자 리로드 뒤 다음 경기부터 적용
+# 문서: docs/admin/능력자_대전_능력_만들기.md · 코드: dev.stsv.core.minigame.ability.abilities.Guardian
+name: 수호자
+color: "#5c9ded"
+group: 제어·지형
+difficulty: 1
+weapon:
+  name: 수호자의 철퇴
+  model: ability_weapon_guardian
+  attack: melee
+  damage: 5.6
+  speed: 0.88
+  reach: 3
+  text: "등에는 탑 방패, 손에는 가시 철퇴"
+passive:
+  name: 버팀
+  text: "체력이 {brace_health}% 아래면 받는 피해 {brace_reduction}% 감소."
+active:
+  name: 보호막
+  cooldown: 12
+  text: "{barrier_seconds}초 동안 다음 피해 {barrier_amount}까지 막는 방벽을 두릅니다."
+ultimate:
+  name: 성역
+  text: "방패를 땅에 꽂아 {haven_seconds}초 동안 {haven_radius}칸 성역을 엽니다. 안의 적이 나에게 주는 피해 {haven_weaken}% 감소, 나는 안에서 0.5초마다 {haven_heal} 회복."
+params:
+  brace_health: 30
+  brace_reduction: 25
+  barrier_amount: 8
+  barrier_seconds: 4
+  haven_radius: 6
+  haven_seconds: 5
+  haven_weaken: 30
+  haven_heal: 0.5

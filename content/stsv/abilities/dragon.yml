@@ -1,0 +1,39 @@
+# 용소환사 (능력자 대전). 코드: dev.stsv.core.minigame.ability.abilities.Dragon
+name: 용소환사
+color: "#43a047"
+group: 화려함
+difficulty: 3
+weapon:
+  name: 용뼈 홀
+  model: ability_weapon_dragon
+  attack: bolt
+  damage: 3.2
+  interval: 13
+  range: 15
+  bolt-speed: 1.4
+  text: "으르렁거리는 불씨를 쏩니다"
+passive:
+  name: 용비늘
+  text: "투사체에 받는 피해가 {scale_guard}% 줄어듭니다."
+active:
+  name: 새끼 용
+  cooldown: 10
+  text: "어깨 위 새끼 용이 보는 쪽 부채꼴({breath_angle}°, {breath_length}칸)에 {breath_seconds}초 동안 불을 뿜습니다. {breath_every}초마다 {breath_damage} 피해."
+ultimate:
+  name: 용의 숨결
+  text: "보는 곳을 지나 경기장을 가로지르는 폭 {breath_width}칸 띠에 {breath_warning}초 예고 뒤 큰 용이 날며 불을 뿜습니다. {breath_ult_damage} 피해, {breath_burn_seconds}초 탐."
+params:
+  scale_guard: 25
+  breath_seconds: 1
+  breath_every: 0.25
+  breath_angle: 50
+  breath_length: 7
+  breath_damage: 1.2
+  breath_range: 40
+  breath_span: 60
+  breath_width: 3
+  breath_warning: 1.5
+  breath_pass_seconds: 1.2
+  fly_height: 6
+  breath_ult_damage: 7
+  breath_burn_seconds: 3

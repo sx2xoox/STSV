@@ -1,0 +1,32 @@
+# 그림자 (능력자 대전). 글과 숫자를 바꾸면 /관리자 리로드 뒤 다음 경기부터 적용
+# 문서: docs/admin/능력자_대전_능력_만들기.md · 코드: dev.stsv.core.minigame.ability.abilities.Shadow
+name: 그림자
+color: "#5b4b8a"
+group: 이동
+difficulty: 3
+weapon:
+  name: 그림자 낫
+  model: ability_weapon_shadow
+  attack: melee
+  damage: 4.6
+  speed: 1.05
+  reach: 3.5
+  text: "크게 휘두르는 낫"
+passive:
+  name: 등 뒤
+  text: "적의 등 뒤에서 벤 낫이 {back_bonus}% 더 아픕니다. 등을 보인 적은 나에게만 표시됩니다."
+active:
+  name: 그림자 숨기
+  cooldown: 12
+  text: "{hide_seconds}초 동안 모든 적에게 보이지 않습니다. {hide_seen_within}칸 안에서는 발밑 그림자가 보입니다. 적을 치면 풀립니다."
+ultimate:
+  name: 처형
+  text: "{execute_range}칸 안에서 체력이 {execute_below}% 아래인 가장 약한 적을 노립니다. {execute_warning}초 뒤 그 등 뒤에 나타나 {execute_damage} 피해."
+params:
+  back_bonus: 40
+  hide_seconds: 3
+  hide_seen_within: 4
+  execute_range: 30
+  execute_below: 40
+  execute_warning: 0.4
+  execute_damage: 7

@@ -46,7 +46,7 @@ public final class Projectile {
     private BiConsumer<LivingEntity, Location> onHit;
     private final Set<java.util.UUID> hitAlready = new HashSet<>();
     private Scheduler.Task task;
-    private boolean ended;
+    private boolean ended, quiet;
     private float angle;
 
     Projectile(Ctx ctx, Location from, Vector direction) {
@@ -164,7 +164,18 @@ public final class Projectile {
         if (ended) return;
         ended = true;
         if (display != null && display.isValid()) display.remove();
-        if (onEnd != null) onEnd.accept(at);
+        if (onEnd != null && !quiet) onEnd.accept(at);
+    }
+
+    /** Whose it is (a mirror asks before it catches it). */
+    public Ctx owner() {
+        return ctx;
+    }
+
+    /** Swallowed (a mirror caught it): gone without its onEnd. */
+    void absorb() {
+        quiet = true;
+        end();
     }
 
     private void step() {
@@ -184,6 +195,10 @@ public final class Projectile {
         double stepLen = len / n;
         for (int k = 0; k < n; k++) {
             Location from = pos.toLocation(ctx.world());
+            if (Mirrors.catches(this, from, stepV)) {
+                absorb();
+                return;
+            }
             if (stepLen > 1e-6) {
                 RayTraceResult block = ctx.world().rayTraceBlocks(from, stepV, stepLen, FluidCollisionMode.NEVER, true);
                 if (hitTargets(from, stepV, stepLen)) return;

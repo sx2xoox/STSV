@@ -1,0 +1,33 @@
+# 저주술사 (능력자 대전). 코드: dev.stsv.core.minigame.ability.abilities.Curse
+name: 저주술사
+color: "#8e24aa"
+group: 상황·심리전
+difficulty: 3
+weapon:
+  name: 저주 인형 바늘
+  model: ability_weapon_curse
+  attack: melee
+  damage: 3
+  speed: 1.6
+  reach: 2.8
+  text: "가늘고 빠른 찌르기"
+passive:
+  name: 낙인
+  text: "내 저주가 걸린 적은 벽 너머로도 나에게만 빛나 보입니다."
+active:
+  name: 저주
+  cooldown: 10
+  text: "보는 적({curse_range}칸)을 {curse_seconds}초 저주합니다. 그동안 나를 등지면 초당 {curse_dps} 피해."
+ultimate:
+  name: 금제
+  text: "{ban_radius}칸 안 모든 적에게 금지 하나(점프 · 달리기 · 스킬)를 머리 위에 써 붙입니다. {ban_grace}초 뒤부터 {ban_seconds}초 동안, 어길 때마다 {ban_damage} 피해."
+params:
+  curse_range: 20
+  curse_seconds: 6
+  curse_dps: 1.5
+  curse_cone: 120
+  ban_radius: 20
+  ban_grace: 1
+  ban_seconds: 6
+  ban_damage: 3
+  ban_sprint_every: 1

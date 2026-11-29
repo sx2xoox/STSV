@@ -1,0 +1,39 @@
+# 농부 (능력자 대전). 글과 숫자를 바꾸면 /관리자 리로드 뒤 다음 경기부터 적용
+# 문서: docs/admin/능력자_대전_능력_만들기.md · 코드: dev.stsv.core.minigame.ability.abilities.Farmer
+name: 농부
+color: "#7cb342"
+group: 제어·지형
+difficulty: 1
+weapon:
+  name: 큰 낫
+  model: ability_weapon_farmer
+  attack: melee
+  damage: 4.6
+  speed: 1.05
+  reach: 3.4
+  text: "넓게 휩쓰는 베기"
+passive:
+  name: 풀밭
+  text: "풀 위에 서 있으면 초당 {grass_heal}씩 회복합니다."
+active:
+  name: 덩굴 덫
+  cooldown: 10
+  text: "보는 곳에 씨앗을 던져 덫을 심습니다 (최대 {trap_max}개, {trap_seconds}초). 밟은 적은 {trap_root}초 묶이고 {trap_damage} 피해."
+ultimate:
+  name: 거대 덩굴
+  text: "보는 곳 {vine_radius}칸 원에 {vine_warning}초 뒤 덩굴이 솟아 안의 적을 가운데로 끌어오고 {vine_root}초 묶습니다. {vine_damage} 피해. 그 자리는 {meadow_seconds}초 동안 풀밭이 됩니다."
+params:
+  grass_heal: 0.4
+  trap_range: 18
+  trap_max: 2
+  trap_seconds: 20
+  trap_arm: 0.6
+  trap_radius: 1.2
+  trap_root: 1.5
+  trap_damage: 2
+  vine_range: 24
+  vine_radius: 5
+  vine_warning: 1
+  vine_root: 2
+  vine_damage: 4
+  meadow_seconds: 6

@@ -1,0 +1,36 @@
+# 광부 (능력자 대전). 글과 숫자를 바꾸면 /관리자 리로드 뒤 다음 경기부터 적용
+# 문서: docs/admin/능력자_대전_능력_만들기.md · 코드: dev.stsv.core.minigame.ability.abilities.Miner
+name: 광부
+color: "#9e8a6d"
+group: 단순
+difficulty: 1
+weapon:
+  name: 광부 곡괭이
+  model: ability_weapon_miner
+  attack: melee
+  damage: 5
+  speed: 1.0
+  reach: 3.2
+  text: "날이 둘인 무거운 곡괭이"
+passive:
+  name: 갱도 감각
+  text: "적의 보호막 · 피해 감소가 막은 내 피해의 {pierce_percent}%는 그대로 들어갑니다."
+active:
+  name: 광차 굴리기
+  cooldown: 9
+  text: "광석을 실은 광차가 땅을 따라 {cart_range}칸 굴러갑니다. 처음 부딪힌 적은 {cart_damage} 피해를 입고 멀리 밀려납니다."
+ultimate:
+  name: 낙석
+  text: "주변 {rock_area}칸에 돌덩이 {rock_count}개가 {rock_warning}초 예고 뒤 차례로 떨어집니다. 맞으면 {rock_damage} 피해, {rock_stun}초 기절."
+params:
+  pierce_percent: 30
+  cart_speed: 1
+  cart_range: 18
+  cart_damage: 5
+  cart_push: 1.5
+  rock_area: 8
+  rock_count: 6
+  rock_radius: 2
+  rock_warning: 1
+  rock_damage: 5
+  rock_stun: 1

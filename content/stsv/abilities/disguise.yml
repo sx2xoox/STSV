@@ -1,0 +1,31 @@
+# 변장술사 (능력자 대전). 코드: dev.stsv.core.minigame.ability.abilities.Disguise
+name: 변장술사
+color: "#bdbdbd"
+group: 상황·심리전
+difficulty: 3
+weapon:
+  name: 가면 지팡이
+  model: ability_weapon_disguise
+  attack: bolt
+  damage: 2.5
+  interval: 10
+  range: 13
+  bolt-speed: 1.5
+  text: "웃는 가면을 날립니다"
+passive:
+  name: 기습 가면
+  text: "위장에서 나오며 한 첫 공격이 {ambush_bonus}% 더 아픕니다."
+active:
+  name: 사물 위장
+  cooldown: 10
+  text: "적에게 나는 경기장 소품(짚더미 · 항아리 · 등)으로 보입니다. 움직이거나 공격하거나 맞으면 풀림, 최대 {prop_seconds}초."
+ultimate:
+  name: 능력 복사
+  text: "{copy_range}칸 안 보이는 적의 우클릭 기술을 {copy_seconds}초 동안 내 우클릭으로 씁니다 (숫자는 그 능력 것)."
+params:
+  ambush_bonus: 80
+  ambush_window: 1
+  prop_seconds: 8
+  prop_sway: 0.15
+  copy_range: 25
+  copy_seconds: 15

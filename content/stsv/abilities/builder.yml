@@ -1,0 +1,39 @@
+# 건축가 (능력자 대전). 글과 숫자를 바꾸면 /관리자 리로드 뒤 다음 경기부터 적용
+# 문서: docs/admin/능력자_대전_능력_만들기.md · 코드: dev.stsv.core.minigame.ability.abilities.Builder
+name: 건축가
+color: "#b38b5d"
+group: 제어·지형
+difficulty: 2
+weapon:
+  name: 건축 망치
+  model: ability_weapon_builder
+  attack: melee
+  damage: 4.2
+  speed: 1.2
+  reach: 3
+  text: "단단한 나무 망치"
+passive:
+  name: 내 땅
+  text: "내가 지은 블록 위나 {ground_within}칸 안에 있으면 받는 피해가 {ground_reduce}% 줄어듭니다."
+active:
+  name: 벽
+  cooldown: 9
+  text: "{wall_distance}칸 앞에 폭 {wall_width} · 높이 {wall_height} 나무 벽을 {wall_seconds}초 세웁니다. 사람이 선 자리는 비웁니다."
+ultimate:
+  name: 가두기
+  text: "보이는 적({cage_range}칸)을 노려 {cage_warning}초 뒤 돌 감옥에 {cage_seconds}초 가둡니다. 무너질 때 {cage_collapse_damage} 피해, {cage_slow_seconds}초 {cage_slow}% 느려짐."
+params:
+  ground_within: 3
+  ground_reduce: 20
+  wall_distance: 3
+  wall_width: 5
+  wall_height: 3
+  wall_seconds: 3
+  cage_range: 20
+  cage_warning: 0.5
+  cage_escape: 2
+  cage_seconds: 3
+  cage_height: 3
+  cage_collapse_damage: 4
+  cage_slow_seconds: 1
+  cage_slow: 30

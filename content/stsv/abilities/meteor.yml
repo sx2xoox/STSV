@@ -1,0 +1,40 @@
+# 유성술사 (능력자 대전). 코드: dev.stsv.core.minigame.ability.abilities.Meteor
+name: 유성술사
+color: "#ff6f91"
+group: 화려함
+difficulty: 2
+weapon:
+  name: 별빛 지팡이
+  model: ability_weapon_meteor
+  attack: bolt
+  damage: 3
+  interval: 12
+  range: 18
+  bolt-speed: 1.6
+  text: "반짝이는 별 조각을 쏩니다"
+passive:
+  name: 별자국
+  text: "기본 공격과 별똥에 맞은 적에게 별이 하나 새겨집니다 ({mark_seconds}초). {mark_max}개가 되면 터져 {mark_damage} 피해."
+active:
+  name: 별똥
+  cooldown: 8
+  text: "보는 곳({star_range}칸)에 {star_warning}초 뒤 별이 떨어집니다. {star_radius}칸 안에 {star_damage} 피해, 밀쳐 냅니다."
+ultimate:
+  name: 유성우
+  text: "보는 곳 반지름 {shower_radius}칸에 {shower_seconds}초 동안 별똥 {shower_count}개가 쏟아집니다. 하나마다 {shower_warning}초 예고, {shower_damage} 피해."
+params:
+  mark_seconds: 5
+  mark_max: 3
+  mark_damage: 4
+  star_range: 30
+  star_radius: 2.5
+  star_warning: 0.7
+  star_damage: 5
+  star_push: 0.75
+  shower_range: 30
+  shower_radius: 12
+  shower_seconds: 3
+  shower_count: 10
+  shower_warning: 0.8
+  shower_star_radius: 2.5
+  shower_damage: 4

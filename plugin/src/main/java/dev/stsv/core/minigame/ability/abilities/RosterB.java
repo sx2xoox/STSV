@@ -14,5 +14,10 @@ public final class RosterB {
     private RosterB() {}
 
     public static void into(Map<String, Supplier<Ability>> code) {
+        code.put("angler", Angler::new);
+        code.put("courier", Courier::new);
+        code.put("wind", Wind::new);
+        code.put("shadow", Shadow::new);
+        code.put("builder", Builder::new);
     }
 }

@@ -1,0 +1,43 @@
+# 뇌전술사 (능력자 대전). 글과 숫자를 바꾸면 /관리자 리로드 뒤 다음 경기부터 적용
+# 문서: docs/admin/능력자_대전_능력_만들기.md · 코드: dev.stsv.core.minigame.ability.abilities.Thunder
+name: 뇌전술사
+color: "#f4f06b"
+group: 단순
+difficulty: 2
+weapon:
+  name: 뇌신의 창
+  model: ability_weapon_thunder
+  attack: melee
+  damage: 4
+  speed: 1.2
+  reach: 3.6
+  text: "멀리 닿는 찌르기"
+passive:
+  name: 충전
+  text: "같은 적을 {charge_hits}번째 찌를 때마다 하늘에서 작은 번개가 떨어져 {charge_damage} 피해."
+active:
+  name: 번개 사슬
+  cooldown: 9
+  text: "보는 적({chain_range}칸)에게 번개를 쏘면 {chain_jump}칸 안의 다음 적으로 튑니다 (최대 {chain_targets}명). {chain_damage_1} / {chain_damage_2} / {chain_damage_3} 피해, 첫 적은 {chain_stun}초 기절."
+ultimate:
+  name: 낙뢰
+  text: "보는 곳에 {storm_radius}칸 번개가 {storm_strikes}번, 차례로 내 쪽으로 다가오며 떨어집니다 (각 {storm_warning}초 예고). 맞으면 {storm_damage} 피해 (한 번만)와 띄움 {storm_airborne}초."
+params:
+  charge_hits: 3
+  charge_damage: 3
+  chain_range: 20
+  chain_jump: 6
+  chain_targets: 3
+  chain_damage_1: 4
+  chain_damage_2: 3
+  chain_damage_3: 2
+  chain_stun: 0.5
+  storm_range: 26
+  storm_radius: 3
+  storm_strikes: 3
+  storm_step: 2.5
+  storm_warning: 0.8
+  storm_gap: 0.4
+  storm_damage: 6
+  storm_lift: 0.75
+  storm_airborne: 0.4
