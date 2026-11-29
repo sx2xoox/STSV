@@ -120,8 +120,8 @@ def face(pix, big, lid):
 
 # a potato still in the ground: the same shading in the soil's dark
 BURIED = {SKIN_OUT: (22, 13, 11), SKIN[0]: (48, 31, 20), SKIN[1]: (62, 42, 26), SKIN[2]: (80, 57, 34), SKIN[3]: (90, 66, 39), SKIN[4]: (100, 74, 44)}
-BIG_L = ((-3.4, -1.3, 6.3, 5.9), (3.9, 1.2, 5.7, 5.3), (0.4, 0.1, 7.6, 5.2), (-6.6, 1.6, 3.2, 3.6))
-BIG_R = ((3.2, -1.2, 5.9, 5.3), (-3.8, 1.1, 5.2, 4.5), (0.0, 0.3, 7.0, 4.4), (6.8, 1.4, 2.8, 3.2))
+BIG_L = ((0, 0, 9.3, 5.6), (-3.4, -1.2, 5.4, 5.2), (4.4, 1.4, 5.2, 4.9))
+BIG_R = ((0, 0, 8.6, 4.7), (3.4, -1.2, 5.2, 4.6), (-4.2, 1.2, 4.6, 4.2))
 CHAT_L = ((0, 0, 10.2, 7.2), (-4.4, -1.8, 6.2, 5.6), (5.0, 1.8, 5.6, 5.2))
 CHAT_R = ((0, 0, 9.2, 5.8), (4.2, -1.2, 5.6, 4.9), (-5.0, 1.2, 4.8, 4.4))
 
@@ -194,10 +194,10 @@ def frame(G, i):
         return SOIL_D if y < MID else SOIL_DD
 
     plate(px, G, fill, None, None, bevel=bev, trim=trim)
-    # stones in the soil: four to every 32 columns, no two alike in place (the tile is 32 wide), and one in each end
+    # stones in the soil: three to every 32 columns, no two alike in place (the tile is 32 wide), and one in each end
     first = X0 + 20
     for x0 in range(first, X1 - 9, 32):
-        for a, b, kind in ((5, 2, 1), (13, 12, 2), (21, 7, 2), (27, 11, 0)):
+        for a, b, kind in ((5, 2, 1), (14, 12, 2), (26, 11, 0)):
             if x0 + a + 3 < X1 - 9: stone(P, x0 + a, Y0 + b, kind, cap=0.06)
     stone(P, X0 + 12, Y0 + 3, 2, cap=0.06); stone(P, X1 - 7, Y0 + 11, 2, cap=0.06)
 
