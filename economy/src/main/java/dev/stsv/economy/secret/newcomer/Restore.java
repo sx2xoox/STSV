@@ -448,12 +448,59 @@ final class Restore implements BusModule.Watcher {
         return e instanceof Interaction && e.getPersistentDataContainer().has(TOUCH, PersistentDataType.BYTE);
     }
 
+    /** The last click on his stone per player: the click box and the look at the stone may both report one click. */
+    private final java.util.Map<UUID, Long> lastTouch = new ConcurrentHashMap<>();
+
+    /**
+     * Whether the player's eyes, looking along their view, meet his stone (a 1.3-wide, 1.9-high post at its foot)
+     * within reach and before the block they clicked, if any. The click box can be missing or missed (a client that
+     * picks the block behind it); this is the same click read from the look itself.
+     */
+    boolean looksAtStone(Player p, Location clickedBlock) {
+        Optional<Location> st = n.stone();
+        if (st.isEmpty() || !st.get().getWorld().equals(p.getWorld())) return false;
+        Location eye = p.getEyeLocation();
+        if (eye.distanceSquared(st.get()) > 36) return false;
+        org.bukkit.util.Vector d = eye.getDirection().normalize();
+        double limit = clickedBlock == null ? 4.5 : Math.min(4.5, eye.distance(clickedBlock.clone().add(0.5, 0.5, 0.5)) + 0.3);
+        Location at = st.get();
+        for (double t = 0; t <= limit; t += 0.05) {
+            double x = eye.getX() + d.getX() * t, y = eye.getY() + d.getY() * t, z = eye.getZ() + d.getZ() * t;
+            if (Math.abs(x - at.getX()) <= 0.65 && Math.abs(z - at.getZ()) <= 0.65 && y >= at.getY() - 0.05 && y <= at.getY() + 1.9) return true;
+        }
+        return false;
+    }
+
+    /** Why a click on his stone did nothing, told to an operator only (players see nothing, as before). */
+    private void why(Player p, String reason) {
+        n.plugin().getLogger().info("[비밀] 새로 온 사람: " + p.getName() + " 비석 클릭 무시 (" + reason + ")");
+        if (p.isOp()) p.sendMessage(Text.mm("<dark_gray>[비석 진단] <gray>" + reason));
+    }
+
     /** His stone was clicked: a shard goes in, a name tag is read, a bare hand may sign (once he stands there). */
     void touched(Player p) {
         UUID u = p.getUniqueId();
-        if (!n.openFor(u) || n.busyWith(p)) return;
+        long now = System.currentTimeMillis();
+        Long before = lastTouch.put(u, now);
+        if (before != null && now - before < 250) return;   // one click, reported twice
+        if (!n.isOn()) {
+            why(p, "새로 온 사람이 꺼져 있음");
+            return;
+        }
+        if (!n.openFor(u)) {
+            why(p, "이 사람에게는 닫혀 있음 (이미 풀렸거나 끝남)");
+            return;
+        }
+        if (n.busyWith(p)) {
+            why(p, "길라잡이 중이거나 그와 같은 이름의 사람이 접속해 있음");
+            return;
+        }
         Record r = n.record(u);
-        if (!r.found()) return;   // nobody has found it yet: it is a bare stone
+        if (!r.found()) {   // nobody has found it yet: it is a bare stone
+            why(p, test(u) ? "테스트 모드: 이 사람의 테스트 기록에서 아직 비석을 못 찾음 (단계 새로온사람 <이름> 2)"
+                    : "서버에서 아직 아무도 비석을 찾지 않음");
+            return;
+        }
         ItemStack hand = p.getInventory().getItemInMainHand();
         Optional<Shards.Shard> s = read(hand);
         if (s.isPresent()) {
@@ -461,6 +508,7 @@ final class Restore implements BusModule.Watcher {
             return;
         }
         if (look(hand).isPresent()) {   // one of the trace items without a shard in it (given by hand, not found): it only bounces
+            why(p, "조각 정보가 없는 아이템 (관리자 지급 등). 흔적에서 나온 조각이어야 함");
             p.sendMessage(n.incoming("…"));
             sign(p, false);
             return;
@@ -493,6 +541,7 @@ final class Restore implements BusModule.Watcher {
         UUID u = p.getUniqueId();
         int fresh = r.add(s, u);
         if (fresh <= 0) {   // nothing it could bring: it is handed back
+            why(p, "이 조각이 채울 새 글자가 없음 (" + s.tag() + ": 그 줄이 다 찼거나 같은 종류를 이미 넣음)");
             p.sendMessage(n.incoming("…"));
             sign(p, false);
             return;

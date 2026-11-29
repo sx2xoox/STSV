@@ -1654,6 +1654,23 @@ public final class Newcomer extends Secret {
     }
 
     /**
+     * A right click looking at his stone that did not land on the click box (it was not there yet, or the client picked
+     * the block behind it): the same as clicking the box. Only with an item a stone takes (a trace item, a name tag), so a
+     * bare hand still uses what it looks at.
+     */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onLookTouch(org.bukkit.event.player.PlayerInteractEvent e) {
+        if (e.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) return;
+        var a = e.getAction();
+        if (a != org.bukkit.event.block.Action.RIGHT_CLICK_AIR && a != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK) return;
+        ItemStack hand = e.getPlayer().getInventory().getItemInMainHand();
+        if (Restore.look(hand).isEmpty() && hand.getType() != org.bukkit.Material.NAME_TAG) return;
+        if (!restore.looksAtStone(e.getPlayer(), e.getClickedBlock() == null ? null : e.getClickedBlock().getLocation())) return;
+        e.setCancelled(true);
+        restore.touched(e.getPlayer());
+    }
+
+    /**
      * The figure standing at his stone (3단계): nothing may be done to him (a name tag would rename him, a lead, a bucket…).
      * Clicking him is taken as clicking his stone (people will reach for him, not for the stone behind him).
      */
