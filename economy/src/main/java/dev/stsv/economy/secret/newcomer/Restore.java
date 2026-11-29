@@ -412,6 +412,55 @@ final class Restore implements BusModule.Watcher {
         return clickable(r.found(), r.witness().isPresent() || n.module().closed(n), tester);
     }
 
+    /** A tester's own stone writing, shown to them alone over his stone (the real one is hidden from them meanwhile). */
+    private final java.util.Map<UUID, TextDisplay> testerText = new ConcurrentHashMap<>();
+
+    /**
+     * Test mode keeps a tester's record apart from the server's, so the stone in the world says what the server knows:
+     * a tester sees their own record's writing on it instead, in place of the real text, while they are near.
+     */
+    private void testerStones() {
+        Optional<Location> st = n.stone();
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            UUID u = p.getUniqueId();
+            TextDisplay had = testerText.get(u);
+            Record r = test(u) && n.isOn() ? n.record(u) : null;
+            boolean show = r != null && r.found() && st.isPresent() && st.get().getWorld().equals(p.getWorld())
+                    && st.get().distanceSquared(p.getLocation()) < 64 * 64;
+            if (!show) {
+                if (had != null) {
+                    if (had.isValid()) had.remove();
+                    testerText.remove(u);
+                    realText(p, st, true);
+                }
+                continue;
+            }
+            Location at = st.get().clone().add(0, 1.95, 0);
+            String text = r.text();
+            if (had == null || !had.isValid() || !had.getWorld().equals(at.getWorld()) || had.getLocation().distanceSquared(at) > 0.01) {
+                if (had != null && had.isValid()) had.remove();
+                TextDisplay t = n.module().haunt().text(p, at, text);
+                t.setLineWidth(120);
+                testerText.put(u, t);
+            } else {
+                had.text(Text.mm(text));
+            }
+            realText(p, st, false);
+        }
+        testerText.keySet().removeIf(u -> Bukkit.getPlayer(u) == null);
+    }
+
+    /** The monument's own text over his stone, shown to or hidden from one player. */
+    private void realText(Player p, Optional<Location> st, boolean show) {
+        if (st.isEmpty() || !st.get().getWorld().equals(p.getWorld())) return;
+        Location at = st.get();
+        for (Entity e : at.getWorld().getNearbyEntities(at.clone().add(0, 1.95, 0), 0.6, 0.6, 0.6)) {
+            if (!(e instanceof TextDisplay) || !e.getPersistentDataContainer().has(Stones.TAG, PersistentDataType.STRING)) continue;
+            if (show) p.showEntity(n.plugin(), e);
+            else p.hideEntity(n.plugin(), e);
+        }
+    }
+
     /** Each second: the unseen thing to click stands in his stone while there is anything left to do there. */
     void tick() {
         try {
@@ -421,6 +470,11 @@ final class Restore implements BusModule.Watcher {
         }
         if (++ticks % 60 == 0) mail();
         if (ticks % 3 != 0) return;
+        try {
+            testerStones();
+        } catch (RuntimeException e) {
+            n.plugin().getLogger().log(java.util.logging.Level.WARNING, "[비밀] newcomer 테스트 비석 글씨 오류", e);
+        }
         Optional<Location> st = n.stone();
         boolean want = st.isPresent() && n.isOn() && st.get().getWorld().isChunkLoaded(st.get().getBlockX() >> 4, st.get().getBlockZ() >> 4)
                 && wanted();
