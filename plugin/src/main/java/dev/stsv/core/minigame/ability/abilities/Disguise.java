@@ -97,7 +97,7 @@ public final class Disguise extends Ability {
         Fx.particle(at, Particle.FLASH, 1, 0, 0, MASK);
         Fx.dust(at, ASH, 1.4f, 14, 0.4);
         Fx.dust(at, GRIN, 1f, 8, 0.3);
-        if (hit.victim() instanceof Player tp) ctx.host().flash(tp, "<#bdbdbd><b>깜짝!</b> <gray>· 소품이 아니었다", 1200);
+        if (hit.victim() instanceof Player tp) ctx.host().flash(tp, "<#bdbdbd><b>깜짝!</b>", 1200);
         Fx.hitStop(ctx, hit.victim(), 3, hit.victim().getLocation().toVector().subtract(ctx.player().getLocation().toVector()).setY(0).normalize()
                 .multiply(0.5).setY(0.28));
     }

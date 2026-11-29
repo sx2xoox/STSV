@@ -118,7 +118,7 @@ def ability_weapon_thunder():
     round_y(m, "butt", 6.2, 9.8, 6.2, 9.8, -20.5, -18, P_COPPER, 0.75)
     round_y(m, "shaft", 6.6, 9.4, 6.6, 9.4, -18, 40, P_SPEARWOOD, 0.5)
     round_y(m, "grip", 6.2, 9.8, 6.2, 9.8, -3.5, 7.5, P_COPPER_WRAP, 0.75)
-    for y in (-5, 8.5, 14, 19.5, 25, 30.5):
+    for y in (-5, 8.5, 23):
         round_y(m, "wind", 6.3, 9.7, 6.3, 9.7, y, y + 1, P_COPPER, 0.6)
     m.group("socket")
     round_y(m, "socket", 5.6, 10.4, 5.6, 10.4, 36, 41, P_STEEL_DARK, 1)

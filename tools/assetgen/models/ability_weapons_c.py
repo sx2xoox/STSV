@@ -97,8 +97,6 @@ def ability_weapon_farmer():
         m.box("spine", (x0, y1 - 1, 7.25), (x1, y1, 8.75), P_IRON_DARK)
         m.box("edge", (x0, y0, 7.55), (x1, y0 + 1, 8.45), P_SILVER)
     m.box("tip", (-32, 39, 7.65), (-31, 41, 8.35), P_SILVER)
-    m.box("pit", (-9, 51, 7.2), (-7.5, 52.5, 8.8), P_RUST_DARK)
-    m.box("pit", (-19, 49.5, 7.2), (-18, 50.5, 8.8), P_RUST_DARK)
     return _sized(m, 1.35, 1.05)
 
 

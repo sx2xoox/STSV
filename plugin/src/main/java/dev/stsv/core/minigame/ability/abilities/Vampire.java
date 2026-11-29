@@ -146,7 +146,7 @@ public final class Vampire extends Ability {
                 Fx.sound(at, Sound.ENTITY_PLAYER_ATTACK_CRIT, 0.8f, 1.3f);
                 Fx.dust(at, BLOOD, 1.4f, 10, 0.3);
                 Fx.hitStop(ctx, t, 2, f.clone().multiply(0.35).setY(0.2));
-                if (t instanceof Player tp) ctx.host().flash(tp, "<#b71c1c>박쥐 떼 <gray>· 눈앞이 캄캄하다", 900);
+                if (t instanceof Player tp) ctx.host().flash(tp, "<#b71c1c>박쥐 떼", 900);
             }
         }).then(() -> {
             if (me.isValid()) me.setVelocity(me.getVelocity().multiply(0.35));

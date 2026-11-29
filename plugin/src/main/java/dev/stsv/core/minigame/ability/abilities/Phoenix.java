@@ -165,7 +165,7 @@ public final class Phoenix extends Ability {
         // the heap of embers it falls into
         BlockDisplay heap = ctx.track(ctx.block(at.clone().add(0, 0.15, 0), Material.MAGMA_BLOCK.createBlockData(), 1f, true), ticks + 2);
         heap.setTransformation(new Transformation(new Vector3f(-0.45f, -0.15f, -0.45f), new Quaternionf(), new Vector3f(0.9f, 0.3f, 0.9f), new Quaternionf()));
-        ctx.flash("<#ff8a65>재 속에서 다시 일어납니다");
+        ctx.flash("<#ff8a65><b>부활");
         ctx.repeat(ticks, 1, (task, i) -> {
             double a = i * 0.45, r = 1.6 * (1 - (double) i / ticks) + 0.2;
             for (int k = 0; k < 2; k++) {

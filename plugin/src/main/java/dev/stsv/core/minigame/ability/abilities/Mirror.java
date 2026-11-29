@@ -100,7 +100,7 @@ public final class Mirror extends Ability {
             if (!by.isValid() || !ctx.isEnemy(by)) return;
             ctx.damage(by, back, Hit.Kind.PASSIVE);
             Fx.dust(Ctx.middle(by), SILVER, 1.2f, 8, 0.25);
-            if (by instanceof Player bp) ctx.host().flash(bp, "<#cfd8dc>반사됨 <gray>· 거울에 튕겼다", 1000);
+            if (by instanceof Player bp) ctx.host().flash(bp, "<#cfd8dc>반사됨", 1000);
         });
     }
 
@@ -193,7 +193,7 @@ public final class Mirror extends Ability {
                     ctx.damageShot(t, p.num("wall_reflect_damage"), Hit.Kind.ACTIVE);
                     Fx.sound(x, Sound.BLOCK_GLASS_BREAK, 0.9f, 1.6f);
                     Fx.dust(x, SILVER, 1.3f, 10, 0.25);
-                    if (t instanceof Player tp) ctx.host().flash(tp, "<#cfd8dc>되돌아왔다 <gray>· 거울벽", 900);
+                    if (t instanceof Player tp) ctx.host().flash(tp, "<#cfd8dc>반사됨", 900);
                 })
                 .launch();
     }
@@ -263,7 +263,7 @@ public final class Mirror extends Ability {
             Fx.particle(Ctx.middle(by), Particle.FLASH, 1, 0, 0, SILVER);
             Fx.dust(Ctx.middle(by), SILVER, 1.6f, 16, 0.35);
             Fx.hitStop(ctx, by, 4, by.getLocation().toVector().subtract(me.getLocation().toVector()).setY(0).normalize().multiply(0.6).setY(0.3));
-            if (by instanceof Player bp) ctx.host().flash(bp, "<#cfd8dc><b>되갚음</b> <gray>· 내 공격이 돌아왔다 -" + Params.format(amount), 1400);
+            if (by instanceof Player bp) ctx.host().flash(bp, "<#cfd8dc><b>되갚음</b> <gray>-" + Params.format(amount), 1400);
         });
     }
 

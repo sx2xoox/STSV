@@ -1421,7 +1421,7 @@ ability:
   # 통합 메뉴 카드
   hub-off: "<gray>쉬는 중"
   hub-building: "<gray>경기장 짓는 중"
-  hub-quiet: "<gray>대기실 없음 · 눌러서 열기"
+  hub-quiet: "<gray>대기실 없음"
   hub-lobby: "<green>대기실 {count}/{max}명"
   hub-playing: "<yellow>경기 중 · 생존 {alive}/{count}"
   hub-mine-none: "<gray>아직 기록 없음"

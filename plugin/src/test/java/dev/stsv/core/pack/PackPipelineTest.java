@@ -94,6 +94,9 @@ class PackPipelineTest {
             "ability_weapon_angler", "ability_weapon_wind", "ability_weapon_shadow",
             // 능력자 대전 worker C (models/ability_weapons_c.py): the gauntlet's amber cracks, the violet sphere, the mace's blue studs, the pick's lamp
             "ability_weapon_earth", "ability_weapon_gravity", "ability_weapon_guardian", "ability_weapon_miner",
+            // 능력자 대전 worker D (models/ability_weapons_d.py): the glowing cards and rivet gem, the needle's rune, the mirror's gem
+            // and finial, the rapier's red edge and pommel
+            "ability_weapon_gambler", "ability_weapon_curse", "ability_weapon_mirror", "ability_weapon_vampire",
             // 능력자 대전 worker E (models/ability_weapons_e.py): the star, the light blade's core, the spear's flame, the skull's eyes, the crystal;
             // and its effect models (ability_fx_*: meteors, light swords, phoenix wings, the dragon's eyes and fire)
             "ability_weapon_meteor", "ability_weapon_skyblade", "ability_weapon_phoenix", "ability_weapon_dragon", "ability_weapon_illusion",
@@ -107,6 +110,7 @@ class PackPipelineTest {
             "ability_weapon_farmer", "ability_weapon_gravity", "ability_weapon_guardian",   // 능력자 대전 C: the scythe's sprig, the sphere's rings, the mace's spikes
             "ability_weapon_frost", "ability_weapon_venom",     // 능력자 대전 A: the staff's ice shards and crown, the fang dagger's gem pommel
             "ability_weapon_wind",                              // 능력자 대전: the fan's feathers spread 22.5 degrees apart
+            "ability_weapon_gambler", "ability_weapon_vampire", // 능력자 대전 D: the fanned cards, the rapier's ruby pommel turned 45 degrees
             "test_sword", "test_sword_skin", "test_greatsword", "test_slash", "test_rod", "test_rod_cast",
             "angel_wings", "demon_wings", "butterfly_wings",   // wings swept back 22.5 degrees
             "gumiho",                                           // nine tails fanned out
