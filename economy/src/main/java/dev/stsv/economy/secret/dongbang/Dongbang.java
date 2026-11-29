@@ -496,6 +496,23 @@ public final class Dongbang extends Secret {
                 meet(p);
             }
             if (newMinute) haunt(p, wet);
+            if (ticks % 5 == 0) freshNotices(p, u);
+        }
+    }
+
+    /**
+     * A notice is written when it comes, but the 본사 can be chosen again later (bought again, an admin's 단계): every
+     * notice a player carries is kept saying their current 본사, so its first line never contradicts the others.
+     */
+    private void freshNotices(Player p, UUID u) {
+        if (m.getLong(this, u, "x", Long.MIN_VALUE) == Long.MIN_VALUE) return;
+        ItemStack fresh = null;
+        for (ItemStack it : p.getInventory().getContents()) {
+            if (it == null || it.isEmpty() || !NOTICE.equals(Items.key(it))) continue;
+            if (fresh == null) fresh = noticeItem(u);
+            java.util.List<net.kyori.adventure.text.Component> want = fresh.getItemMeta().lore();
+            if (java.util.Objects.equals(it.getItemMeta().lore(), want)) continue;
+            it.editMeta(meta -> meta.lore(want));
         }
     }
 
