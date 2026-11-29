@@ -101,7 +101,8 @@ class PackPipelineTest {
             "ability_fx_phoenix_wing_r", "ability_fx_phoenix_tail", "ability_fx_dragon", "ability_fx_dragon_wing_l", "ability_fx_dragon_wing_r");
     private static final Set<String> ROTATED = Set.of(
             "ability_weapon_meteor", "ability_weapon_skyblade", "ability_weapon_illusion",   // 능력자 대전 E: the star's diagonals, the gem pommel, the crystal tip
-            "ability_fx_star", "ability_fx_phoenix_tail",       // 능력자 대전 E: the star's diagonals, the tail's drooping plumes"scarecrow", "easel", "easel_canvas",   // 이젤: the splayed tripod legs
+            "ability_fx_star", "ability_fx_phoenix_tail",       // 능력자 대전 E: the star's diagonals, the tail's drooping plumes
+            "scarecrow", "easel", "easel_canvas",   // 이젤: the splayed tripod legs
             "ability_weapon_blink", "ability_weapon_clone",     // 능력자 대전: the dagger's gem pommel, the twin blades' tips leaning in
             "ability_weapon_farmer", "ability_weapon_gravity", "ability_weapon_guardian",   // 능력자 대전 C: the scythe's sprig, the sphere's rings, the mace's spikes
             "ability_weapon_frost", "ability_weapon_venom",     // 능력자 대전 A: the staff's ice shards and crown, the fang dagger's gem pommel
