@@ -137,8 +137,7 @@ def frame(G, i):
         blade(px, G, e + side * -6, Y0 + 2, e + side * -10 + sway(k0 + 1), Y0 - 13, 1.5 * side, R_K, R_D)
         cattail(px, G, e + side * -1, Y0 + 3, e + side * 0 + sway(k0 + 2), Y0 - 17, 5)
         cattail(px, G, e + side * -4, Y0 + 3, e + side * -6 + sway(k0 + 1), Y0 - 12, 4)
-        blade(px, G, e + side * 1, Y0 + 5, e + side * 8 + sway(k0 + 2), Y0 - 5, -1.5 * side, R_K, R_D)
-        blade(px, G, e + side * 2, Y1 + 1, e + side * 5, Y0 + 2, -1 * side, R_K, R_D)
+        blade(px, G, e + side * 1, Y0 + 3, e + side * 8 + sway(k0 + 2), Y0 - 5, -1.5 * side, R_K, R_D)
 
     # ---- the family (behind the plate's top edge, so a duck that bobs down sinks a row into the water)
     lag = (0, 1, 2, 3, 4, 5, 6, 7, 8, 8, 8, 6, 5, 3, 2, 1)[i]
@@ -168,15 +167,14 @@ def frame(G, i):
                 put(px, G, lx + 2, Y0 + b, INK); put(px, G, lx + 4, Y0 + b, INK)
     wakes.append((lx + (-1 if run else 0), 4 if run else 1))
     # the firefly it watches: it hovers over the duckling, then is off
-    if i < 8:
-        fx, fy = lx + 6 + (0, 0, 1, 1, 1, 0, 0, 0)[i], Y0 - 9 - (0, 1, 1, 0, 0, 0, 1, 1)[i]
-    else:
-        fx, fy = lx + 6 - 2 * (i - 7), Y0 - 10 - (i - 7)
-    if i < 12:
-        put(px, G, fx, fy, FLY)
-        if i % 4 < 3:
-            for a, b in DIRS4:
-                if empty(px, G, fx + a, fy + b): put(px, G, fx + a, fy + b, FLY_GLOW, 120)
+    hx, hy = CX - 13, Y0 - 9
+    if i < 8: fx, fy = lx + 6 + (0, 0, 1, 1, 1, 0, 0, 0)[i], Y0 - 9 - (0, 1, 1, 0, 0, 0, 1, 1)[i]
+    elif i < 12: fx, fy = lx + 6 - 2 * (i - 7), Y0 - 10 - (i - 7)
+    else: fx, fy = hx + 2 * (16 - i), hy - (16 - i)                      # and comes back for more
+    put(px, G, fx, fy, FLY)
+    if i % 4 < 3 and i not in (11, 12):
+        for a, b in DIRS4:
+            if empty(px, G, fx + a, fy + b): put(px, G, fx + a, fy + b, FLY_GLOW, 120)
 
     # ---- the plate: the pond
     moon = CX - 1
@@ -191,13 +189,12 @@ def frame(G, i):
         return C.hush(c, 0.05 if 2 < r < 14 else 0.4)
 
     def moonlight(x, y):
-        """the moon's reflection low in the pond: a path of pale glints, widening down, that shimmer"""
+        """the moon's reflection low in the pond: bars of pale light, wider towards the near edge, that shimmer"""
         r = y - Y0
-        w = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1.2, 2.2, 3.2, 4.5, 6, 7.5)[r]
-        d = abs(x - moon - (1.2 * math.sin(t + r * 2.1) if r < 16 else 0))
-        if not w or d > w or abs(x - CX) > 28: return 0.0
-        if r < 15 and (int(x - moon + 40) + r + i // 2) % 3 == 0: return 0.0
-        return (1 - 0.6 * d / w) * (0.5 + 0.5 * math.sin(t * 2 + x * 1.7 + r) ** 2 if r < 16 else 1)
+        if r not in (12, 14, 16): return 0.0
+        w = {12: 1.0, 14: 2.5, 16: 4.5}[r]
+        d = abs(x - moon - (1, 0, -1, 0, 1, 1, 0, -1)[(i // 2 + r * 3) % 8])
+        return 0.0 if d > w else (1.0 if d < w - 1 else 0.6) * {12: 0.45, 14: 0.8, 16: 1.0}[r]
 
     def trim(x, y):
         if y == Y0:
@@ -214,12 +211,10 @@ def frame(G, i):
             return lerp((16, 32, 76), (236, 226, 176), 0.8 * moonlight(x, y))
         return (30, 60, 122) if y < G.MID else (14, 28, 68)
 
-    plate(px, G, lambda x, y, g: C.hush(lerp(fill(x, y, g), (236, 226, 176), 0.7 * moonlight(x, y)), 0.07 if y - Y0 < 13 else 0.3),
+    plate(px, G, lambda x, y, g: C.hush(lerp(fill(x, y, g), (236, 226, 176), 0.7 * moonlight(x, y)), 0.09 if y - Y0 < 13 else 0.6),
           None, None, bevel=bev, trim=trim)
-    for a in range(-5, 6):                                              # and its last glints on the rings under the plate
-        if (a + i // 2) % 3: put(px, G, moon + a, Y1 + 1, (226, 216, 170), 230)
-    for a in range(-3, 4):
-        if (a + i // 2) % 3 == 1: put(px, G, moon + a + (i // 4) % 2, Y1 + 2, (190, 184, 150), 170)
+    for a in range(-2, 3):                                              # and its last glint on the rings under the plate
+        put(px, G, moon + a + (i // 4) % 2, Y1 + 2, (226, 216, 170), 230 if abs(a) < 2 else 150)
     # the wakes: foam at each stern on the surface, and a V opening behind it under the surface
     for x, n in wakes:
         put(px, G, x, Y0, FOAM); put(px, G, x - 1, Y0, FOAM)
@@ -231,7 +226,6 @@ def frame(G, i):
         k = (x + i) % 16
         if k in (2, 3, 4): put(px, G, x, Y1 + 1, (60, 110, 180), 200)
         if k in (10, 11): put(px, G, x, Y1 + 1, (40, 80, 150), 150)
-        if (x + i + 6) % 16 in (0, 1) and (x // 16) % 2 == 0: pass
 
     # ---- the left end: a lily pad on the water with a lotus, and the frog on it
     for x in range(X0 - 7, X0 + 10):
@@ -317,7 +311,7 @@ CHAT_RUNNER = (("ww.....hYY..",
 CHAT_FAMILY = (4, 26, 39, 52)                       # how far behind the front the bills are: the mother, three ducklings
 CHAT_LAST = 68                                      # and the fourth, when it has caught up
 CHAT_LAG = (0, 4, 8, 12, 16, 18, 12, 6)             # how far it falls back and catches up, step by step
-CHAT_DIM = 0.50                                     # how bright a duck may be on the words' rows
+CHAT_DIM = 0.55                                     # how bright a duck may be on the words' rows
 # the reeds of a tile: (column, kind, row of its tip, row its stem is lost in the water); kind 0 a blade leaning
 # left, 1 a blade leaning right, 2 a cattail
 CHAT_REEDS = ((5, 2, 0, 12), (9, 1, 2, 8), (18, 1, 2, 7), (21, 0, 2, 10), (29, 2, 0, 11), (33, 0, 2, 8),
@@ -410,7 +404,7 @@ def chat_frame(G, i):
     def reed(x0, kind, top, foot):
         for y in range(top, foot + 1):
             f = (y - top) / max(1, foot - top)
-            lean = (-1 if kind == 0 else 1 if kind == 1 else 0) * (2 if y == top else 1 if y <= top + 2 else 0)
+            lean = 0
             x = x0 + lean
             if not G.PX0 <= x <= G.PX1: continue
             if kind == 2:
@@ -456,8 +450,6 @@ def chat_frame(G, i):
                 elif 3 <= k < n: C.put(px, G, x, 16 if k % 4 < 2 else 15, FOAM_M if k < n - 3 else (84, 140, 200))
                 if 2 <= k < n and k % 3 == 0: C.put(px, G, x, 17, FOAM_M)
 
-        for x in range(G.PX0 + 11, G.PX1 - 8):                           # the mother's and the ducklings' wakes
-            pass
         # every part plays its steps late by where it starts, so the time since the gust began is the same
         # all along the banner: the family's poses go by it
         wake(CHAT_FAMILY[0], 15, 12)
@@ -467,7 +459,7 @@ def chat_frame(G, i):
             T = step + (x0 - G.FLOW0) // 16
             lo, hi = max(G.PX0 + 11, x0), min(G.PX1 - 9, (G.TILE0 if x0 < G.TILE0 else x0 + 64 if x0 < G.R0 else G.W) - 1)
             if x0 >= G.TILE0 and x0 < G.R0: hi = min(hi, G.R0 - 1)
-            duck(CHAT_MOTHER, CHAT_FAMILY[0], 16 + (T % 2 == 0), dim=0.72, lo=lo, hi=hi)
+            duck(CHAT_MOTHER, CHAT_FAMILY[0], 16 + (T % 2 == 0), dim=0.7, lo=lo, hi=hi)
             for k, at in enumerate(CHAT_FAMILY[1:]):
                 duck(CHAT_DUCKLING[(T + k) % 2], at, 16 + ((T + k) % 2), lo=lo, hi=hi)
             lag = CHAT_LAG[T % 8]

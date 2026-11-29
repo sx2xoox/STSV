@@ -247,7 +247,7 @@ def frame(G, i):
     for y in range(int(sy - R - 2), int(sy + R + 3)):
         for x in range(int(sx - R - 3), int(sx + R + 4)):
             if not on_paper(x, y): continue
-            ink = seal_ink(x + 0.5 - sx, y + 0.5 - sy, R, rot, 961, 1.0 if hit else 0.0)
+            ink = seal_ink(x + 0.5 - sx, y + 0.5 - sy, R, rot, 861, 1.0 if hit else 0.0)
             if ink is None: continue
             P(x, y, seal_col(ink, px[x, y][:3], fresh, (x, y) not in G.inside))
     # specks of ink thrown out by the stamp
@@ -256,8 +256,8 @@ def frame(G, i):
         for n, ang in enumerate((-2.5, -1.9, -0.9, -0.2, 0.5, 1.2, 2.3, 2.9)):
             d = R + 1.5 + 2.2 * k + (n % 3)
             x, y = int(sx + d * math.cos(ang)), int(sy + d * math.sin(ang) * 0.85 + 0.25 * k * k)
-            if k == 3 and n % 2: continue
-            P(x, y, SEAL_L if k == 1 else SEAL if not on_paper(x, y) or (x, y) not in G.inside else SEAL)
+            if (k == 3 and n % 2) or (x, y) in G.inside: continue
+            P(x, y, SEAL_L if k == 1 else SEAL)
             if k == 1: P(x - (1 if math.cos(ang) > 0 else -1), y, SEAL)
     # the wooden stamp
     if i in STAMP_Y:
