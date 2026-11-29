@@ -2127,7 +2127,7 @@ public final class StoreModule extends EcoModule {
             switch (t.c.give()) {
                 case EXACT -> {
                     t.g.s.mood(spec.mood().exact());
-                    p.playSound(me, Sound.ENTITY_PLAYER_LEVELUP, 0.4f, 1.8f);
+                    p.playSound(me, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.9f, 1.5f);
                 }
                 case SHORT -> {
                     t.g.s.mood(spec.mood().shortChange());
@@ -2311,7 +2311,7 @@ public final class StoreModule extends EcoModule {
         int from = Math.max(0, ch.stock(place));
         if (!ch.restock(spec, place)) {
             HudModule.flash(p, Lang.mm("store.box-wrong", "box", Lang.raw("store.box." + box), "shelf", Lang.raw("store.place." + place)), 2500);
-            p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.5f, 1.2f);
+            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.7f, 0.6f);
             return;
         }
         if (hands.holds(p, StoreMotion.heldBox(box))) {   // §17: the box opened by the shelf, its things onto it one by one
@@ -2393,7 +2393,7 @@ public final class StoreModule extends EcoModule {
         }
         Location at = sh.shop.at(StoreLayout.of().oven());
         if (e == Chores.OvenEvent.DING) {
-            at.getWorld().playSound(at, Sound.BLOCK_NOTE_BLOCK_BELL, 1.0f, 2.0f);   // 띵
+            at.getWorld().playSound(at, Sound.BLOCK_NOTE_BLOCK_IRON_XYLOPHONE, 1.0f, 1.8f);   // 띵
             show.ding(sh);
             Player p = Bukkit.getPlayer(sh.worker);
             if (p != null && !ovenShown()) HudModule.flash(p, Lang.mm("store.oven-ding"), 2500);
@@ -4047,7 +4047,7 @@ public final class StoreModule extends EcoModule {
                 g.wrongUsual = true;
                 g.soured();
                 g.s.mood(life.regulars().wrong());
-                p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.5f, 1.2f);
+                p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.5f, 1.2f);
             }
             usualHint(g);
             return true;
@@ -4063,7 +4063,7 @@ public final class StoreModule extends EcoModule {
         g.s.mood(life.regulars().mood());
         g.tipX *= life.regulars().tip();
         sayLine(g, life.regulars().lines("right"));
-        p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.5f, 1.7f);
+        p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_YES, 0.6f, 1.3f);
         String name = spec.products().get(g.usualItem).name();
         boolean first = !sh.test && book.usual(p.getUniqueId(), g.type.id());
         HudModule.flash(p, Lang.mm(first ? "store.usual-learnt" : "store.usual-right", "item", name, "type", eco.bus().typeTag(g.type, g.s.shiny())), 3000);
@@ -4112,7 +4112,7 @@ public final class StoreModule extends EcoModule {
                     sh.log.fine(rules.id().fine());
                     payNow(sh);
                     sayLine(g, rules.id().lines("sold-minor"));
-                    p.playSound(me, Sound.ENTITY_VILLAGER_NO, 0.7f, 0.8f);
+                    p.playSound(me, Sound.BLOCK_ANVIL_LAND, 0.3f, 1.6f);
                     HudModule.flash(p, Lang.mm("store.id-fined", "g", gold(rules.id().fine())), 3500);
                 } else {
                     sayLine(g, rules.id().lines("sold"));
@@ -4130,7 +4130,7 @@ public final class StoreModule extends EcoModule {
                     g.s.mood(rules.id().refusedMinor());
                     g.soured();
                     sayLine(g, rules.id().lines("refused-minor"));
-                    p.playSound(me, Sound.ENTITY_PLAYER_LEVELUP, 0.4f, 1.8f);
+                    p.playSound(me, Sound.ITEM_BOOK_PUT, 0.9f, 1.3f);
                     HudModule.flash(p, Lang.mm("store.id-right", "g", gold(rules.id().bonus())), 2500);
                 } else {
                     g.s.mood(rules.id().refusedAdult());
@@ -4368,7 +4368,7 @@ public final class StoreModule extends EcoModule {
             p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.7f, 1.2f);
             HudModule.flash(p, Lang.mm("store.caught", "item", spec.products().get(g.stolen).name(), "g", gold(o.bonus())), 3000);
         } else {
-            p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.6f, 1.0f);
+            p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_HURT, 0.6f, 1.2f);
             HudModule.flash(p, Lang.mm("store.accused"), 2500);
         }
         return true;

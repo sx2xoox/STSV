@@ -610,7 +610,7 @@ final class StoreDay {
             Player p = m.worker(sh);
             if (p != null) {
                 p.sendMessage(Lang.msg("store.order-hit", "group", life().order().groups().get(o).name(), "g", StoreModule.gold(life().order().first())));
-                p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.6f);
+                p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.7f, 1.0f);
             }
         }
         return b;
