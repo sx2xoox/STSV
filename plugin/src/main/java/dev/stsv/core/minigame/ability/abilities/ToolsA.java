@@ -285,13 +285,14 @@ final class ToolsA {
     static void dome(Ctx ctx, Location at, double r, int rgb, int edge, int ticks, int n) {
         ThreadLocalRandom rnd = ThreadLocalRandom.current();
         Location c = at.clone();
-        ctx.repeat(Math.max(1, ticks / 2), 2, (task, i) -> {
+        // from the second tick on: the impact's own burst has the first one to itself (the particle budget)
+        ctx.later(2, () -> ctx.repeat(Math.max(1, ticks / 2), 2, (task, i) -> {
             for (int k = 0; k < n; k++) {
                 double a = rnd.nextDouble(Math.PI * 2), up = Math.asin(rnd.nextDouble());   // even over the hemisphere
                 Location p = c.clone().add(Math.cos(a) * Math.cos(up) * r, Math.sin(up) * r, Math.sin(a) * Math.cos(up) * r);
                 Fx.dust(p, k % 4 == 0 ? edge : rgb, 1.6f, 1, 0);
             }
-        });
+        }));
     }
 
     /** The ability's card flashed on the screens of the players within r of at but the owner (theirs is the ult banner). */
@@ -306,12 +307,6 @@ final class ToolsA {
     /** Everyone within r of at (the owner's enemies) held still for ticks: the blow's weight, a breath of slow motion. */
     static void stillness(Ctx ctx, Location at, double r, int ticks) {
         for (LivingEntity t : ctx.enemiesNear(at, r)) Fx.hitStop(ctx, t, ticks, null);
-    }
-
-    /** A sound of the pack (id.kind) and a vanilla one under it (a player without the pack still hears the second). */
-    static void sound(Location at, String packSound, float volume, float pitch, org.bukkit.Sound vanilla, float vVolume, float vPitch) {
-        Fx.sound(at, packSound, volume, pitch);
-        Fx.sound(at, vanilla, vVolume, vPitch);
     }
 
     /** A display's glow (outline) in the colour, gone after ticks (for a display: never a player). */

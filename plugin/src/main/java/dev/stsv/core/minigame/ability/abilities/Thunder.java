@@ -291,7 +291,7 @@ public final class Thunder extends Ability {
         Fx.sound(at, Sound.ENTITY_GENERIC_EXPLODE, 0.8f, 1.4f);
         Fx.particle(at.clone().add(0, 1, 0), Particle.FLASH, 2, 0.2, 0, CORE);
         Fx.particle(at.clone().add(0, 0.5, 0), Particle.EXPLOSION, 1, 0, 0);
-        Fx.particle(at.clone().add(0, 0.3, 0), Particle.ELECTRIC_SPARK, 60, r * 0.4, 0.5);
+        Fx.particle(at.clone().add(0, 0.3, 0), Particle.ELECTRIC_SPARK, 45, r * 0.4, 0.5);
         Fx.shockwave(at.clone().add(0, 0.05, 0), r, VOLT);
         at.getWorld().spawnParticle(Particle.BLOCK, at.clone().add(0, 0.2, 0), 40, r * 0.3, 0.1, r * 0.3, 0, ToolsA.floorData(at));
         ToolsA.debris(ctx, at, ToolsA.floorData(at), 3, 1.2);

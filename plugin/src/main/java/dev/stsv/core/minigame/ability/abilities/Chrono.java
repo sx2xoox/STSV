@@ -206,8 +206,8 @@ public final class Chrono extends Ability {
         FxLayersC.dome(ctx, c, r, 10, GREY, GOLD, 1.1f);
         sky.tint(ctx, c, r + 6, 12_400, null, ticks + 12);
         float yaw = me.getLocation().getYaw();
-        ItemDisplay minute = FxLayersC.decal(ctx, c.clone().add(0, 0.06, 0), "ability_fx_clock_hand", Material.CLOCK, (float) r * 0.55f, yaw, 6, ticks, 6);
-        ItemDisplay hour = FxLayersC.decal(ctx, c.clone().add(0, 0.07, 0), "ability_fx_clock_hand", Material.CLOCK, (float) r * 0.35f, yaw + 90, 6, ticks, 6);
+        ItemDisplay minute = FxLayersC.decal(ctx, c.clone().add(0, 0.1, 0), "ability_fx_clock_hand", Material.CLOCK, (float) r * 0.55f, yaw, 6, ticks, 6);
+        ItemDisplay hour = FxLayersC.decal(ctx, c.clone().add(0, 0.12, 0), "ability_fx_clock_hand", Material.CLOCK, (float) r * 0.35f, yaw + 90, 6, ticks, 6);
         List<LivingEntity> caught = ctx.enemiesIn(Shape.circle(r), c);
         FxLayersC.cue(ctx, caught);
         ctx.freezeField(c.clone().add(0, 1, 0), r + 1, ticks);

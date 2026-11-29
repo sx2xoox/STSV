@@ -965,6 +965,195 @@
       }
     ]
   },
+  "ability.pyro.cast": {
+    "sounds": [
+      {
+        "name": "stsv:ability/pyro_cast"
+      }
+    ]
+  },
+  "ability.pyro.burst": {
+    "sounds": [
+      {
+        "name": "stsv:ability/pyro_burst"
+      }
+    ]
+  },
+  "ability.pyro.ring": {
+    "sounds": [
+      {
+        "name": "stsv:ability/pyro_ring"
+      }
+    ]
+  },
+  "ability.frost.charge": {
+    "sounds": [
+      {
+        "name": "stsv:ability/frost_charge"
+      }
+    ]
+  },
+  "ability.frost.cast": {
+    "sounds": [
+      {
+        "name": "stsv:ability/frost_cast"
+      }
+    ]
+  },
+  "ability.frost.shatter": {
+    "sounds": [
+      {
+        "name": "stsv:ability/frost_shatter"
+      }
+    ]
+  },
+  "ability.frost.prison": {
+    "sounds": [
+      {
+        "name": "stsv:ability/frost_prison"
+      }
+    ]
+  },
+  "ability.thunder.zap": {
+    "sounds": [
+      {
+        "name": "stsv:ability/thunder_zap"
+      }
+    ]
+  },
+  "ability.thunder.chain": {
+    "sounds": [
+      {
+        "name": "stsv:ability/thunder_chain"
+      }
+    ]
+  },
+  "ability.thunder.charge": {
+    "sounds": [
+      {
+        "name": "stsv:ability/thunder_charge"
+      }
+    ]
+  },
+  "ability.thunder.strike": {
+    "sounds": [
+      {
+        "name": "stsv:ability/thunder_strike"
+      }
+    ]
+  },
+  "ability.smith.clang": {
+    "sounds": [
+      {
+        "name": "stsv:ability/smith_clang"
+      }
+    ]
+  },
+  "ability.smith.lift": {
+    "sounds": [
+      {
+        "name": "stsv:ability/smith_lift"
+      }
+    ]
+  },
+  "ability.smith.slam": {
+    "sounds": [
+      {
+        "name": "stsv:ability/smith_slam"
+      }
+    ]
+  },
+  "ability.smith.anvil": {
+    "sounds": [
+      {
+        "name": "stsv:ability/smith_anvil"
+      }
+    ]
+  },
+  "ability.archer.draw": {
+    "sounds": [
+      {
+        "name": "stsv:ability/archer_draw"
+      }
+    ]
+  },
+  "ability.archer.loose": {
+    "sounds": [
+      {
+        "name": "stsv:ability/archer_loose"
+      }
+    ]
+  },
+  "ability.archer.headshot": {
+    "sounds": [
+      {
+        "name": "stsv:ability/archer_headshot"
+      }
+    ]
+  },
+  "ability.archer.volley": {
+    "sounds": [
+      {
+        "name": "stsv:ability/archer_volley"
+      }
+    ]
+  },
+  "ability.venom.splash": {
+    "sounds": [
+      {
+        "name": "stsv:ability/venom_splash"
+      }
+    ]
+  },
+  "ability.venom.bubble": {
+    "sounds": [
+      {
+        "name": "stsv:ability/venom_bubble"
+      }
+    ]
+  },
+  "ability.venom.swell": {
+    "sounds": [
+      {
+        "name": "stsv:ability/venom_swell"
+      }
+    ]
+  },
+  "ability.venom.burst": {
+    "sounds": [
+      {
+        "name": "stsv:ability/venom_burst"
+      }
+    ]
+  },
+  "ability.bomber.fuse": {
+    "sounds": [
+      {
+        "name": "stsv:ability/bomber_fuse"
+      }
+    ]
+  },
+  "ability.bomber.boom": {
+    "sounds": [
+      {
+        "name": "stsv:ability/bomber_boom"
+      }
+    ]
+  },
+  "ability.bomber.big": {
+    "sounds": [
+      {
+        "name": "stsv:ability/bomber_big"
+      }
+    ]
+  },
+  "ability.bomber.primed": {
+    "sounds": [
+      {
+        "name": "stsv:ability/bomber_primed"
+      }
+    ]
+  },
   "ability.angler.cast": {
     "sounds": [
       {
@@ -1438,6 +1627,153 @@
     "sounds": [
       {
         "name": "stsv:ability/clone_maze"
+      }
+    ]
+  },
+  "ability.meteor.charge": {
+    "sounds": [
+      {
+        "name": "stsv:ability/meteor_charge"
+      }
+    ]
+  },
+  "ability.meteor.fall": {
+    "sounds": [
+      {
+        "name": "stsv:ability/meteor_fall"
+      }
+    ]
+  },
+  "ability.meteor.impact": {
+    "sounds": [
+      {
+        "name": "stsv:ability/meteor_impact"
+      }
+    ]
+  },
+  "ability.meteor.shower": {
+    "sounds": [
+      {
+        "name": "stsv:ability/meteor_shower"
+      }
+    ]
+  },
+  "ability.skyblade.summon": {
+    "sounds": [
+      {
+        "name": "stsv:ability/skyblade_summon"
+      }
+    ]
+  },
+  "ability.skyblade.launch": {
+    "sounds": [
+      {
+        "name": "stsv:ability/skyblade_launch"
+      }
+    ]
+  },
+  "ability.skyblade.hit": {
+    "sounds": [
+      {
+        "name": "stsv:ability/skyblade_hit"
+      }
+    ]
+  },
+  "ability.skyblade.descend": {
+    "sounds": [
+      {
+        "name": "stsv:ability/skyblade_descend"
+      }
+    ]
+  },
+  "ability.skyblade.slam": {
+    "sounds": [
+      {
+        "name": "stsv:ability/skyblade_slam"
+      }
+    ]
+  },
+  "ability.phoenix.cry": {
+    "sounds": [
+      {
+        "name": "stsv:ability/phoenix_cry"
+      }
+    ]
+  },
+  "ability.phoenix.wings": {
+    "sounds": [
+      {
+        "name": "stsv:ability/phoenix_wings"
+      }
+    ]
+  },
+  "ability.phoenix.rebirth": {
+    "sounds": [
+      {
+        "name": "stsv:ability/phoenix_rebirth"
+      }
+    ]
+  },
+  "ability.phoenix.blast": {
+    "sounds": [
+      {
+        "name": "stsv:ability/phoenix_blast"
+      }
+    ]
+  },
+  "ability.dragon.roar": {
+    "sounds": [
+      {
+        "name": "stsv:ability/dragon_roar"
+      }
+    ]
+  },
+  "ability.dragon.snarl": {
+    "sounds": [
+      {
+        "name": "stsv:ability/dragon_snarl"
+      }
+    ]
+  },
+  "ability.dragon.breath": {
+    "sounds": [
+      {
+        "name": "stsv:ability/dragon_breath"
+      }
+    ]
+  },
+  "ability.dragon.flap": {
+    "sounds": [
+      {
+        "name": "stsv:ability/dragon_flap"
+      }
+    ]
+  },
+  "ability.illusion.shimmer": {
+    "sounds": [
+      {
+        "name": "stsv:ability/illusion_shimmer"
+      }
+    ]
+  },
+  "ability.illusion.split": {
+    "sounds": [
+      {
+        "name": "stsv:ability/illusion_split"
+      }
+    ]
+  },
+  "ability.illusion.mirage": {
+    "sounds": [
+      {
+        "name": "stsv:ability/illusion_mirage"
+      }
+    ]
+  },
+  "ability.illusion.vanish": {
+    "sounds": [
+      {
+        "name": "stsv:ability/illusion_vanish"
       }
     ]
   }
