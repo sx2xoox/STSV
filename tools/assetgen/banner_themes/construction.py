@@ -154,7 +154,7 @@ def beacon_light(px, G, cx, cy, ang, start, reach, y_lo, y_hi, keep=None):
             if abs(side) > 0.3 and along >= 0:
                 spread = 1.2 + along * 0.45
                 if abs(dy) < spread:
-                    a = max(a, abs(side) ** 0.7 * max(0.0, 1 - along / reach) * (1 - abs(dy) / spread) * 2.0)
+                    a = max(a, abs(side) ** 0.7 * max(0.0, 1 - along / reach) * (1 - abs(dy) / spread) * 1.25)
             if a <= 0: continue
             if a >= 1.0: px[x, y] = (255, 246, 184, 255)
             elif a >= 0.62: px[x, y] = (255, 214, 92, 255)
@@ -391,7 +391,7 @@ def frame(G, i):
     put(px, G, bcx - 4, Y0 - 7, OUT); put(px, G, bcx + 5, Y0 - 7, OUT); put(px, G, bcx - 4, Y0 - 8, OUT); put(px, G, bcx + 5, Y0 - 8, OUT)
     beacon_dome(px, G, bcx, Y0 - 15, 3, 7, ang)
     put(px, G, bcx + 4, Y0 - 9, (70, 26, 4)); put(px, G, bcx + 4, Y0 - 10, (70, 26, 4))
-    beacon_light(px, G, bcx, Y0 - 12, ang, 4, 7, Y0 - 19, Y0 - 6, keep=lambda x, y: x >= X1 - 9)
+    beacon_light(px, G, bcx, Y0 - 12, ang, 5, 5.5, Y0 - 19, Y0 - 6, keep=lambda x, y: x >= X1 - 9)
 
     for r, row in enumerate(GEM_CONE):                              # the gem: a little traffic cone
         for k, v in enumerate(row):
@@ -474,7 +474,7 @@ def chat_frame(G, i):
             if 0 <= x < G.W and px[x, y][3] == 0 and any(0 <= x + a < G.W and 0 <= y + b < G.H and px[x + a, y + b][3] == 255 and px[x + a, y + b][:3] != OUT and x + a > X1 for a, b in DIRS4):
                 px[x, y] = OUT + (255,)
     beacon_dome(px, G, bcx, G.PY0 + 2, 5, 12, ang)
-    beacon_light(px, G, bcx, G.PY0 + 8, ang, 6, 7, G.PY0, G.PY1 - 5)
+    beacon_light(px, G, bcx, G.PY0 + 8, ang, 7, 5.5, G.PY0, G.PY1 - 5)
 
     # the worker looks over the bottom edge at the left end, before the words
     up = (0, 0, 0, 0, 0, 0, 2, 5, 7, 7, 7, 7, 7, 5, 2, 0)[i]
