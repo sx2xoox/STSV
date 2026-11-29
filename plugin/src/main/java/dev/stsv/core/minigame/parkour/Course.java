@@ -26,10 +26,12 @@ import java.util.List;
  * @param props      models standing about (checkpoint flags are added by the game, not listed here)
  * @param route      the stands from the start to the finish, for the jump checker (empty for a hand-built course)
  * @param time       the time of day the runner sees (6000 noon)
+ * @param fallDrop   dropping this far below the last checkpoint (or the start) is a fall too (0 = only killY and the
+ *                   boxes): a course in layers, where a slip would land on an earlier part
  */
 public record Course(String id, String name, String subtitle, int stars, int ox, int oz, Spot start, Box startPad, List<Checkpoint> checkpoints,
                      Box finish, Spot finishSpot, double killY, List<Box> killBoxes, List<Gadget> gadgets, Blocks blocks, List<Label> labels,
-                     List<Prop> props, List<Step> route, long time) {
+                     List<Prop> props, List<Step> route, long time, double fallDrop) {
 
     /** A checkpoint: stepping into its box saves it; a runner who falls comes back to its spot. */
     public record Checkpoint(Spot spot, Box trigger) {}
@@ -59,6 +61,12 @@ public record Course(String id, String name, String subtitle, int stars, int ox,
     public Gadget.Timed timedFrom(int checkpoint) {
         for (Gadget g : gadgets) if (g instanceof Gadget.Timed t && t.from() == checkpoint) return t;
         return null;
+    }
+
+    /** Is (x, y, z) (feet, course coordinates) a fall, with the last checkpoint reached (-1 = none)? */
+    public boolean fallen(double x, double y, double z, int checkpoint) {
+        if (fallDrop > 0 && y < respawn(checkpoint).y() - fallDrop) return true;
+        return fallen(x, y, z);
     }
 
     /** Is (x, y, z) (feet, course coordinates) a fall? */

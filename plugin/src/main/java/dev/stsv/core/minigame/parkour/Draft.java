@@ -21,6 +21,12 @@ public final class Draft {
     private Spot start, finishSpot;
     private Box startPad, finish;
     private int names;
+    private double fallDrop;
+
+    /** Dropping this far below the last checkpoint counts as a fall (see {@link Course#fallDrop()}). */
+    public void fallDrop(double d) {
+        fallDrop = d;
+    }
 
     // ------------------------------------------------------------------------------------------
     // Stands
@@ -98,6 +104,11 @@ public final class Draft {
         at = bigger;
     }
 
+    /** The moves drawn so far. */
+    public List<Course.Step> route() {
+        return route;
+    }
+
     /** Where the runner stands now. */
     public Course.Stand here() {
         return at;
@@ -167,6 +178,6 @@ public final class Draft {
     public Course course(String id, String name, String subtitle, int stars, int ox, int oz, double killY, long time) {
         if (start == null || finish == null) throw new IllegalStateException(id + ": no start or finish");
         return new Course(id, name, subtitle, stars, ox, oz, start, startPad, List.copyOf(checkpoints), finish, finishSpot, killY, List.copyOf(kills),
-                List.copyOf(gadgets), b, List.copyOf(labels), List.copyOf(props), List.copyOf(route), time);
+                List.copyOf(gadgets), b, List.copyOf(labels), List.copyOf(props), List.copyOf(route), time, fallDrop);
     }
 }

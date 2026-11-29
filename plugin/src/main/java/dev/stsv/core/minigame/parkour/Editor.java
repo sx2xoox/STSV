@@ -382,7 +382,7 @@ final class Editor implements Listener {
         low = Math.min(low, s.finish.y());
         double killY = s.killY != null ? s.killY : low - 6;
         Course c = new Course(s.id, s.name, "", 3, 0, 0, s.start, s.startPad, cps, CourseFile.around(s.finish), s.finish, killY, List.of(),
-                List.copyOf(s.gadgets), new Blocks(), List.of(), List.of(), List.of(), 6000);
+                List.copyOf(s.gadgets), new Blocks(), List.of(), List.of(), List.of(), 6000, 0);
         Path f = file(s.id);
         if (f == null) {
             ContentPack first = game.plugin().content().packs().isEmpty() ? null : game.plugin().content().packs().getFirst();

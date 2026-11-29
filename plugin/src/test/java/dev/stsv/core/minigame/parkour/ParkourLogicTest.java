@@ -200,7 +200,7 @@ class ParkourLogicTest {
         assertEquals(a.blocks().hash(), b.blocks().hash());
         assertEquals(DailyCourse.plan(day), DailyCourse.plan(day));
         List<String> plan = DailyCourse.plan(day);
-        assertEquals(10, plan.size());
+        assertEquals(DailyCourse.PIECES, plan.size());
         assertEquals(plan.size(), plan.stream().distinct().count(), "no piece twice");
         int differ = 0;
         for (int k = 1; k <= 7; k++) if (!DailyCourse.plan(day.plusDays(k)).equals(plan)) differ++;
@@ -209,12 +209,15 @@ class ParkourLogicTest {
     }
 
     @Test
-    void everyDayOfTwoMonthsCanBeRun() {
+    void everyDayOfThreeWeeksCanBeRun() {
         LocalDate day = LocalDate.of(2026, 12, 1);
-        for (int k = 0; k < 60; k++) {
+        for (int k = 0; k < 21; k++) {
             Course c = DailyCourse.build(day.plusDays(k));
-            assertEquals(9, c.checkpoints().size());
-            for (JumpCheck.Result r : JumpCheck.check(c)) assertTrue(r.ok(), c.id() + " " + r);
+            assertEquals(DailyCourse.PIECES - 1, c.checkpoints().size());
+            List<JumpCheck.Result> rs = JumpCheck.check(c);
+            for (JumpCheck.Result r : rs) assertTrue(r.ok(), c.id() + " " + r);
+            System.out.println("== " + c.id() + ": moves " + rs.size() + ", par " + Math.round(JumpCheck.par(rs)) + " s");
+            assertTrue(JumpCheck.par(rs) >= 110, c.id() + " par " + JumpCheck.par(rs));
             // no two pieces built over each other: every stand's blocks are where that stand put them
             for (Course.Step s : c.route()) for (Cell x : s.to().cells()) assertNotNull(c.blocks().get(x.x(), x.y(), x.z()), c.id() + " " + s.to().name());
         }

@@ -41,7 +41,7 @@ public final class CourseFile {
         }
         Blocks none = new Blocks();
         return new Course(id, y.getString("name", id), y.getString("subtitle", ""), Math.clamp(y.getInt("stars", 3), 1, 5), 0, 0, start, pad, cps,
-                around(fin), fin, y.getDouble("kill-y", start.y() - 20), List.of(), gadgets, none, List.of(), List.of(), List.of(), y.getLong("time", 6000));
+                around(fin), fin, y.getDouble("kill-y", start.y() - 20), List.of(), gadgets, none, List.of(), List.of(), List.of(), y.getLong("time", 6000), y.getDouble("fall-drop", 0));
     }
 
     /** The box a checkpoint (or the finish) counts in: three blocks wide round its spot, two and a half high. */
@@ -83,6 +83,7 @@ public final class CourseFile {
         y.set("finish", spot(c.finishSpot()));
         y.set("kill-y", c.killY());
         y.set("time", c.time());
+        if (c.fallDrop() > 0) y.set("fall-drop", c.fallDrop());
         List<Map<String, Object>> gs = new ArrayList<>();
         for (Gadget g : c.gadgets()) {
             Map<String, Object> m = new LinkedHashMap<>();

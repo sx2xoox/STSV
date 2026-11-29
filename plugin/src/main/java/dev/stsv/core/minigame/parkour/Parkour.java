@@ -104,7 +104,7 @@ import java.util.UUID;
 public final class Parkour implements Listener {
 
     /** Bump when the courses are drawn differently: every built course is built again on the next start. */
-    static final int LAYOUT_VERSION = 1;
+    static final int LAYOUT_VERSION = 2;
     static final String LIGHT = "minecraft:light[level=0,waterlogged=false]";
     public static final NamespacedKey ITEM = new NamespacedKey("stsv", "parkour_item");
     public static final NamespacedKey GHOST_CHOICE = new NamespacedKey("stsv", "parkour_ghost");
@@ -326,6 +326,13 @@ public final class Parkour implements Listener {
         String key = slot(id);
         Construction.Area old = area(built, key + ".area");
         Construction.Area area = Construction.areaOf(c.blocks(), c.ox(), c.oz());
+        // a course that changed: its old times are no longer comparable, its records and ghosts go
+        String was = built.getString(key + ".hash");
+        if (was != null && !was.equals(hashes.get(id)) && !c.daily()) {
+            store.reset(id, null);
+            ghosts.reset(id, null);
+            plugin.getLogger().info("[점프맵] '" + c.name() + "' 코스가 바뀌어 기록과 고스트를 지웠습니다");
+        }
         removeProps(world, c);
         plugin.getLogger().info("[점프맵] '" + c.name() + "' 짓는 중 (" + c.blocks().size() + "블록)");
         long started = System.currentTimeMillis();

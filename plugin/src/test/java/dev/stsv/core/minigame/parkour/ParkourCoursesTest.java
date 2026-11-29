@@ -11,8 +11,28 @@ class ParkourCoursesTest {
 
     static void report(Course c, List<JumpCheck.Result> rs) {
         System.out.println("== " + c.id() + " " + c.name() + ": blocks " + c.blocks().size() + ", checkpoints " + c.checkpoints().size()
-                + ", moves " + rs.size() + ", par " + Math.round(JumpCheck.par(rs)) + " s");
+                + ", moves " + rs.size() + ", par " + Math.round(JumpCheck.par(rs)) + " s, longest stretch " + Math.round(longest(c, rs)) + " s");
         for (JumpCheck.Result r : rs) System.out.println("   " + r);
+    }
+
+    /** The longest perfect-run time between two checkpoints (what a fall can cost at most, give or take). */
+    static double longest(Course c, List<JumpCheck.Result> rs) {
+        double best = 0, run = 0;
+        int cp = -1;
+        for (JumpCheck.Result r : rs) {
+            run += JumpCheck.par(List.of(r));
+            if (cp + 1 < c.checkpoints().size()) {
+                Spot next = c.checkpoints().get(cp + 1).spot();
+                for (Cell x : r.step().to().cells())
+                    if (x.x() == (int) Math.floor(next.x()) && x.z() == (int) Math.floor(next.z()) && Math.abs(x.y() + 1 - next.y()) <= 1) {
+                        cp++;
+                        best = Math.max(best, run);
+                        run = 0;
+                        break;
+                    }
+            }
+        }
+        return Math.max(best, run);
     }
 
     static void checkAll(Course c) throws Exception {
@@ -50,6 +70,49 @@ class ParkourCoursesTest {
             }
         }
         assertTrue(unknown.isEmpty(), unknown.toString());
+    }
+
+    /** Courses that count a long drop as a fall: no stand of the route lies that far below the checkpoint before it. */
+    @Test
+    void noStandIsBelowTheFallLine() {
+        List<Course> all = new java.util.ArrayList<>(List.of(CourseHanok.build(), CourseScaffold.build(), CourseSky.build()));
+        for (int k = 0; k < 7; k++) all.add(DailyCourse.build(java.time.LocalDate.of(2026, 11, 28).plusDays(k)));
+        for (Course c : all) {
+            if (c.fallDrop() <= 0) continue;
+            int cp = -1;
+            for (Course.Step s : c.route()) {
+                if (cp + 1 < c.checkpoints().size()) {
+                    Spot next = c.checkpoints().get(cp + 1).spot();
+                    for (Cell x : s.to().cells())
+                        if (x.x() == (int) Math.floor(next.x()) && x.z() == (int) Math.floor(next.z()) && Math.abs(x.y() + 1 - next.y()) <= 1) {
+                            cp++;
+                            break;
+                        }
+                }
+                double line = c.respawn(cp).y() - c.fallDrop();
+                for (Cell x : s.to().cells()) assertTrue(x.y() + 1 > line, c.id() + " " + s.to().name() + " is below the fall line of checkpoint " + cp);
+            }
+        }
+    }
+
+    /** The courses' plots keep apart, and away from the boards and tracks near z = 0 and z = -8189. */
+    @Test
+    void plotsKeepApart() {
+        List<Course> all = new java.util.ArrayList<>(List.of(CourseHanok.build(), CourseScaffold.build(), CourseSky.build()));
+        for (int k = 0; k < 7; k++) all.add(DailyCourse.build(java.time.LocalDate.of(2026, 11, 28).plusDays(k)));
+        List<Construction.Area> areas = new java.util.ArrayList<>();
+        for (Course c : all) {
+            Construction.Area a = Construction.areaOf(c.blocks(), c.ox(), c.oz());
+            System.out.println("== plot " + c.id() + ": x " + a.minX() + ".." + a.maxX() + ", y " + a.minY() + ".." + a.maxY() + ", z " + a.minZ() + ".." + a.maxZ());
+            assertTrue(a.minZ() > 2000, c.id() + " too near the boards and tracks");
+            assertTrue(a.minY() >= -64 && a.maxY() < 320, c.id() + " out of the world's height");
+            if (!c.daily()) {
+                for (Construction.Area o : areas)
+                    assertTrue(a.maxX() < o.minX() || o.maxX() < a.minX() || a.maxZ() < o.minZ() || o.maxZ() < a.minZ(), c.id() + " overlaps another course");
+                areas.add(a);
+            } else for (Construction.Area o : areas.subList(0, 3))
+                assertTrue(a.maxX() < o.minX() || o.maxX() < a.minX() || a.maxZ() < o.minZ() || o.maxZ() < a.minZ(), c.id() + " overlaps a fixed course");
+        }
     }
 
     @Test

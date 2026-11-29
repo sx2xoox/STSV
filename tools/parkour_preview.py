@@ -52,6 +52,8 @@ def props(data):
 def texture_candidates(n):
     """Texture names to try for a block's top and side."""
     c = []
+    if n.startswith("waxed_"):
+        n = n[6:]
     for suf, rep in (("_stairs", ""), ("_slab", ""), ("_wall", ""), ("_fence_gate", ""), ("_fence", ""), ("_pressure_plate", ""),
                      ("_button", ""), ("_carpet", "_wool"), ("_pane", "")):
         if n.endswith(suf):

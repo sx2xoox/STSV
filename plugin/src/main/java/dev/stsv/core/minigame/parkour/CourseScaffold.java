@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * 보통 · 공사장 비계: a high-rise going up at golden hour, climbed from the site office to the tip of the tower crane.
+ * 보통 · 공사장 비계: a building site at golden hour, climbed from the site office over two cranes to a helipad.
  *
  * <pre>
  *   start   the site office (stacked containers) in the south-west, the crane's jib against the sky
@@ -17,7 +17,9 @@ import java.util.Random;
  *   6       up through the core; the fifth floor's girders round the building; formwork boxes up            CP8
  *   7       the crane's pallet ferries you across to the next roof                                           CP9
  *   8       its springboard throws you onto the crane's mast; up the mast's ladder                           CP10, CP11
- *   finish  along the jib, over the trolley, to its tip 55 blocks over the site                             CP12
+ *   9       along the jib, over the trolley, to its tip 55 blocks over the site                             CP12
+ *   then    {@link ScaffoldWest}: the pump boom, the second building's frame, the pipe rack, gadgets over the
+ *           yard, the second crane, the helipad on the tallest roof (the finish)                     CP13..CP39
  * </pre>
  * Pure.
  */
@@ -197,7 +199,9 @@ final class CourseScaffold {
 
         // ---- finish: along the jib ---------------------------------------------------------------------------
         jib(d, b);
-        return d.course(ID, "공사장 비계", "비계와 철골을 타고 크레인 끝까지", 3, 400, 8192, 66.0, 12300);
+        ScaffoldWest.build(d, r, new Frame(-18, 118, -23, 2));
+        d.fallDrop(20);
+        return d.course(ID, "공사장 비계", "비계와 크레인을 넘어 옥상 헬기장까지", 3, 600, 8192, 66.0, 12300);
     }
 
     /** The two via points up a ladder at (x, z) facing `facing`: into its cell, then up against the wall behind it to topY. */
@@ -456,7 +460,7 @@ final class CourseScaffold {
         b.set(-17, 119, -26, "redstone_lamp[lit=true]");
         b.set(-17, 119, -21, "redstone_lamp[lit=true]");
         d.go(d.stand("지브 끝", tip));
-        d.finish(-14, -23, 90);
+        d.checkpoint(-14, -23, 90);
     }
 
     static List<int[]> row(int x1, int x2, int z) {

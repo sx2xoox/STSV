@@ -58,7 +58,7 @@ final class Construction {
     private final Map<String, BlockData> parsed = new HashMap<>();
     private final Set<String> bad = new HashSet<>();
     private BukkitTask task;
-    private int phase, pending;
+    private int pending;
     private long cursor, total, ops;
     private List<long[]> order;
     private List<String> datas;
@@ -92,6 +92,17 @@ final class Construction {
         return new Area(b.minX() + ox - 2, b.maxX() + ox + 2, b.minY() - 2, b.maxY() + 2, b.minZ() + oz - 2, b.maxZ() + oz + 2);
     }
 
+    private static final int CLEAR = 0, RESTORE = 1, SCAN = 2, PLACE = 3;
+    /** the steps still to do, each with its area (null for RESTORE / PLACE) */
+    private final List<int[]> steps = new ArrayList<>();
+    private final List<Area> stepAreas = new ArrayList<>();
+    private boolean loading = true;
+
+    private void step(int kind, Area a) {
+        steps.add(new int[]{kind});
+        stepAreas.add(a);
+    }
+
     void start() {
         datas = new ArrayList<>();
         order = new ArrayList<>();
@@ -102,8 +113,20 @@ final class Construction {
                 return datas.size() - 1;
             })}));
             order.sort((a, b) -> Long.compare(a[1], b[1]));
-        } else if (undo.isFile()) {
-            restore = readUndo(undo);
+            // a rebuild: the old build away and what stood there before it back, then a fresh look at the new area
+            if (old != null) step(CLEAR, old);
+            if (old != null && undo.isFile()) {
+                restore = readUndo(undo);
+                step(RESTORE, null);
+                step(SCAN, area);
+            } else if (!undo.isFile()) step(SCAN, area);
+            step(PLACE, null);
+        } else {
+            step(CLEAR, area);
+            if (undo.isFile()) {
+                restore = readUndo(undo);
+                step(RESTORE, null);
+            }
         }
         Set<Long> chunks = new HashSet<>();
         for (Area a : new Area[]{area, old}) {
@@ -111,8 +134,18 @@ final class Construction {
             for (int cx = Math.floorDiv(a.minX(), 16); cx <= Math.floorDiv(a.maxX(), 16); cx++)
                 for (int cz = Math.floorDiv(a.minZ(), 16); cz <= Math.floorDiv(a.maxZ(), 16); cz++) chunks.add((long) cx << 32 | (cz & 0xFFFFFFFFL));
         }
-        boolean scan = blocks != null && !undo.isFile();
-        total = (scan ? area.volume() / 16 : 0) + (old == null ? 0 : old.volume() / 16) + order.size() + (restore == null ? 0 : restore.size());
+        if (restore != null) for (String[] r : restore) {
+            int cx = Math.floorDiv(Integer.parseInt(r[0]), 16), cz = Math.floorDiv(Integer.parseInt(r[2]), 16);
+            chunks.add((long) cx << 32 | (cz & 0xFFFFFFFFL));
+        }
+        for (int k = 0; k < steps.size(); k++) {
+            Area a = stepAreas.get(k);
+            total += switch (steps.get(k)[0]) {
+                case CLEAR, SCAN -> a.volume() / 16;
+                case RESTORE -> restore.size();
+                default -> order.size();
+            };
+        }
         pending = chunks.size();
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
         for (long k : chunks) {
@@ -125,7 +158,6 @@ final class Construction {
                 pending--;
             }));
         }
-        phase = 0;
     }
 
     void cancel() {
@@ -139,72 +171,60 @@ final class Construction {
         return task != null;
     }
 
+    private void next() {
+        int kind = steps.removeFirst()[0];
+        stepAreas.removeFirst();
+        if (kind == SCAN) writeUndo();
+        cursor = 0;
+    }
+
     private void tick() {
-        if (phase == 0) {
+        if (loading) {
             if (pending > 0) return;
-            phase = blocks != null && !undo.isFile() ? 1 : 2;
+            loading = false;
             cursor = 0;
         }
         int budget = perTick;
         while (budget > 0) {
-            if (phase == 1) {
-                // what stands in the area before the first build: kept for demolishing
-                Area a = area;
+            if (steps.isEmpty()) {
+                finish();
+                return;
+            }
+            int kind = steps.getFirst()[0];
+            Area a = stepAreas.getFirst();
+            if (kind == CLEAR || kind == SCAN) {
                 int w = a.maxX() - a.minX() + 1, d = a.maxZ() - a.minZ() + 1;
                 if (cursor >= (long) w * d) {
-                    writeUndo();
-                    phase = 2;
-                    cursor = 0;
+                    next();
                     continue;
                 }
                 int x = a.minX() + (int) (cursor / d), z = a.minZ() + (int) (cursor % d);
                 for (int y = a.minY(); y <= a.maxY(); y++) {
                     Block b = world.getBlockAt(x, y, z);
-                    if (!b.getType().isAir()) saved.add(x + " " + y + " " + z + " " + b.getBlockData().getAsString());
+                    if (b.getType().isAir()) continue;
+                    if (kind == SCAN) saved.add(x + " " + y + " " + z + " " + b.getBlockData().getAsString());
+                    else b.setType(Material.AIR, false);
                 }
                 cursor++;
                 int cost = Math.max(1, (a.maxY() - a.minY()) / 16);
                 budget -= cost;
                 ops += cost;
-            } else if (phase == 2) {
-                // clearing: the last build's area (or, demolishing, this one)
-                Area a = blocks == null ? area : old;
-                if (a == null) {
-                    phase = 3;
-                    cursor = 0;
+            } else if (kind == RESTORE) {
+                if (cursor >= restore.size()) {
+                    next();
                     continue;
                 }
-                int w = a.maxX() - a.minX() + 1, d = a.maxZ() - a.minZ() + 1;
-                if (cursor >= (long) w * d) {
-                    phase = 3;
-                    cursor = 0;
-                    continue;
-                }
-                int x = a.minX() + (int) (cursor / d), z = a.minZ() + (int) (cursor % d);
-                for (int y = a.minY(); y <= a.maxY(); y++) {
-                    Block b = world.getBlockAt(x, y, z);
-                    if (!b.getType().isAir()) b.setType(Material.AIR, false);
-                }
-                cursor++;
-                int cost = Math.max(1, (a.maxY() - a.minY()) / 16);
-                budget -= cost;
-                ops += cost;
+                String[] r = restore.get((int) cursor++);
+                set(Integer.parseInt(r[0]), Integer.parseInt(r[1]), Integer.parseInt(r[2]), r[3]);
+                budget--;
+                ops++;
             } else {
-                if (blocks == null) {
-                    if (restore == null || cursor >= restore.size()) {
-                        finish();
-                        return;
-                    }
-                    String[] r = restore.get((int) cursor++);
-                    set(Integer.parseInt(r[0]), Integer.parseInt(r[1]), Integer.parseInt(r[2]), r[3]);
-                } else {
-                    if (cursor >= order.size()) {
-                        finish();
-                        return;
-                    }
-                    long[] b = order.get((int) cursor++);
-                    set((int) b[0] + ox, (int) b[1], (int) b[2] + oz, datas.get((int) b[3]));
+                if (cursor >= order.size()) {
+                    next();
+                    continue;
                 }
+                long[] b = order.get((int) cursor++);
+                set((int) b[0] + ox, (int) b[1], (int) b[2] + oz, datas.get((int) b[3]));
                 budget--;
                 ops++;
             }

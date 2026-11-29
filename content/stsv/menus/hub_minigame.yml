@@ -307,7 +307,7 @@ hub_parkour:
       label: "공사장 비계"
       accent: "#ffb347"
       name: "<white>보통 · 공사장 비계 <gold>★★★"
-      lore: ["<gray>비계와 철골, 크레인 끝까지", "<gray>{pk_scaffold_state}", "<gray>코스 기록 <white>{pk_scaffold_best}", "<gray>내 기록 <white>{pk_scaffold_mine}", "", "<yellow>클릭: 출발", "<yellow>우클릭: 순위"]
+      lore: ["<gray>비계와 크레인을 넘어 옥상 헬기장까지", "<gray>{pk_scaffold_state}", "<gray>코스 기록 <white>{pk_scaffold_best}", "<gray>내 기록 <white>{pk_scaffold_mine}", "", "<yellow>클릭: 출발", "<yellow>우클릭: 순위"]
     D:
       action: "hub:run:점프맵 시작 어려움|run:점프맵 기록 어려움"
       icon: stsv:gui/blank

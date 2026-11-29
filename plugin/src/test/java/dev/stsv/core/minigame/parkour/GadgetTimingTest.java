@@ -71,7 +71,12 @@ class GadgetTimingTest {
             for (Gadget g : c.gadgets()) kinds.add(g.getClass().getSimpleName());
         assertTrue(kinds.containsAll(List.of("Vanish", "Mover", "Launch", "Portal", "Gate", "LowGravity", "Timed")), kinds.toString());
         for (Course c : List.of(CourseHanok.build(), CourseScaffold.build(), CourseSky.build())) {
-            assertTrue(c.checkpoints().size() >= 8 && c.checkpoints().size() <= 15, c.id() + " checkpoints " + c.checkpoints().size());
+            int least = switch (c.id()) {
+                case "hanok" -> 20;
+                case "scaffold" -> 25;
+                default -> 30;
+            };
+            assertTrue(c.checkpoints().size() >= least && c.checkpoints().size() <= 60, c.id() + " checkpoints " + c.checkpoints().size());
             // every gadget block is a light block in the world: the game draws it per runner
             for (Gadget g : c.gadgets()) for (Cell k : g.cells()) assertTrue(c.blocks().get(k.x(), k.y(), k.z()).startsWith("minecraft:light"), c.id() + " " + g.id());
         }

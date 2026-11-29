@@ -8,7 +8,8 @@ import java.util.Random;
  * 쉬움 · 한옥 지붕: a hanok village at noon, run over its roofs to the top of the four-roofed pagoda in its middle.
  *
  * <pre>
- *   start   the 문루 (gate tower) in the south-west corner, the pagoda over the roofs ahead
+ *   start   {@link HanokSouth}: the ferry landing at the far end of the fields, the country up to the wall,
+ *           along the wall to the 문루 (gate tower) in the south-west corner, the pagoda over the roofs ahead
  *   1       along the village wall's tiled top (gaps where the little gates are) to the 장독대 terrace     CP1
  *   2       up the haystack onto the 안채 roof, over to the 사랑채 and along it to the 누마루 deck           CP2
  *   3       the lotus pond: stepping stones, the 정자's roof in the middle, lily pads to the far bank       CP3
@@ -43,14 +44,15 @@ final class CourseHanok {
         b.fill(4, 68, 81, 6, 68, 85, "stone_bricks");
         for (int x = 2; x <= 8; x += 6) for (int z = 80; z <= 86; z += 6) b.set(x, 69, z, "chiseled_stone_bricks");
         Course.Stand deck = d.pad("문루", 2, 70, 80, 8, 86, "spruce_planks");
-        Kit.railing(b, 2, 80, 8, 86, 71, "dark_oak_fence", gapsRow(4, 6, 80));
+        Kit.railing(b, 2, 80, 8, 86, 71, "dark_oak_fence", concat(gapsRow(4, 6, 80), gapsRow(4, 6, 86)));
         for (int[] c : new int[][]{{2, 80}, {8, 80}, {2, 86}, {8, 86}}) Kit.post(b, c[0], c[1], 71, 74, "stripped_spruce_log[axis=y]");
         Kit.hipRoof(b, 1, 79, 9, 87, 75, TILE, RIDGE, true);
         b.set(5, 79, 83, "gold_block");
         b.set(3, 74, 81, "lantern[hanging=true]");
         b.set(7, 74, 81, "lantern[hanging=true]");
-        d.label(5.5, 73.2, 80.2, 180, "<#ffd36b><b>한옥 지붕</b>", 1.6f);
-        d.start(deck, 5, 84, 180);
+        // the country south of the village first; its fortress wall ends on this deck
+        HanokSouth.build(d, r, deck);
+        d.checkpoint(5, 84, 180);
 
         // ---- 1: the village wall's top, to the 장독대 ------------------------------------------------------
         int[][] wallParts = {{72, 78}, {63, 69}, {57, 61}, {48, 54}};

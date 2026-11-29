@@ -15,7 +15,10 @@ import java.util.Random;
  *   west    the starlit low-gravity gaps; then 35 seconds for the fading stones and the long jumps   CP7 CP8 CP9
  *           (a timed section), the geyser that throws you up                                         CP10
  *   north   the garden gate (run before it shuts), the spiral round the old pillar, round the wall    CP11 CP12
- *   finish  the top garden under the cherry blossom
+ *           the top garden under the cherry blossom
+ *   outer   {@link SkyRings}: round the outside, higher and wider: the waterfall island, the ruined temple, the
+ *           ice cavern, the storm clouds                                                               CP14..CP51
+ *   finish  the last garden's portal into the great tree's crown
  * </pre>
  * Pure.
  */
@@ -76,18 +79,45 @@ final class CourseSky {
         d.retarget(top);
         Cell c = last.exit().cells().get(4);
         d.checkpoint(c.x(), c.z(), last.next().yaw());
+        int cx = (b.minX() + b.maxX()) / 2, cz = (b.minZ() + b.maxZ()) / 2;
 
-        // ---- finish: the portal in the top garden into the great tree's crown -------------------------------
-        int[] centre = greatTree(b, r);
-        Course.Stand deck = crownDeck(d, b, centre[0], centre[1]);
+        // ---- the outer rings: out of the garden and round the outside, up into the storm ------------------------
+        List<int[]> keepOut = new ArrayList<>();
+        Frame out = last.next().move(5, 0, 0);
+        for (Course.Step s : d.route()) {
+            Cell k = s.to().cells().getFirst();
+            if (Math.abs(k.x() - out.ox()) + Math.abs(k.z() - out.oz()) < 40) continue;
+            int x1 = Integer.MAX_VALUE, z1 = Integer.MAX_VALUE, x2 = Integer.MIN_VALUE, z2 = Integer.MIN_VALUE, y = k.y();
+            for (Cell q : s.to().cells()) {
+                x1 = Math.min(x1, q.x());
+                z1 = Math.min(z1, q.z());
+                x2 = Math.max(x2, q.x());
+                z2 = Math.max(z2, q.z());
+            }
+            keepOut.add(new int[]{x1 - 3, z1 - 3, x2 + 3, z2 + 3, y - 6, y + 6});
+        }
+        keepOut.add(new int[]{cx - 14, cz - 14, cx + 15, cz + 15, 100, 260});
+        Segments.Out end = SkyRings.build(d, r, out, keepOut);
+        Course.Stand top2 = garden(d, b, r, end);
+        d.retarget(top2);
+        c = end.exit().cells().get(4);
+        d.checkpoint(c.x(), c.z(), end.next().yaw());
+        last = end;
+
+        // ---- finish: the portal in the last garden into the great tree's crown ------------------------------
+        int crown = Math.max(CROWN, end.next().oy() + 12);
+        greatTree(b, r, cx, cz, crown);
+        Course.Stand deck = crownDeck(d, b, cx, cz, crown);
+        int[] centre = {cx, cz};
         Frame g = last.next().move(-2, 0, 0);
         Segments.Ctx ctx = new Segments.Ctx(d, g, SKY, "꼭대기");
         Segments.portalRing(ctx, 5, 0);
-        Spot onDeck = new Spot(centre[0] + 0.5, CROWN + 1, centre[1] + 3.5, 180);
+        Spot onDeck = new Spot(centre[0] + 0.5, crown + 1, centre[1] + 3.5, 180);
         Gadget.Portal into = d.gadget(new Gadget.Portal("crown", g.box(5, 1, 0, 5, 2, 0), onDeck, false));
         d.ride(deck, into.id());
         d.finish(centre[0], centre[1] + 3, 180);
-        return d.course(ID, "하늘 정원", "구름 위 섬들을 건너 큰 벚나무 꼭대기로", 5, 800, 8192, 100, SKY.time());
+        d.fallDrop(20);
+        return d.course(ID, "하늘 정원", "구름 위 섬들을 건너 큰 벚나무 꼭대기로", 5, 1300, 8192, 100, SKY.time());
     }
 
     /**
@@ -106,7 +136,7 @@ final class CourseSky {
     }
 
     /** The last pad's wings: ragged ledges of moss out to the sides, rock and roots under, a bush or a lantern on them. */
-    private static Course.Stand wings(Draft d, Segments.Out o, boolean left, boolean right, Random r) {
+    static Course.Stand wings(Draft d, Segments.Out o, boolean left, boolean right, Random r) {
         Blocks b = d.b;
         Frame g = o.next().move(-2, 0, 0);   // the pad's middle
         List<Cell> cells = new ArrayList<>(o.exit().cells());
@@ -172,48 +202,48 @@ final class CourseSky {
     static final int CROWN = 158;
 
     /** The deck in the crown: cherry planks round the trunk, a railing, lanterns, petals; the finish on it. */
-    private static Course.Stand crownDeck(Draft d, Blocks b, int cx, int cz) {
+    private static Course.Stand crownDeck(Draft d, Blocks b, int cx, int cz, int top) {
         List<Cell> cells = new ArrayList<>();
         for (int dx = -4; dx <= 5; dx++)
             for (int dz = -4; dz <= 5; dz++) {
                 double e = Math.pow(dx - 0.5, 2) + Math.pow(dz - 0.5, 2);
                 if (e > 24) continue;
-                for (int y = CROWN + 1; y <= CROWN + 3; y++) b.remove(cx + dx, y, cz + dz);
-                b.set(cx + dx, CROWN, cz + dz, "cherry_planks");
+                for (int y = top + 1; y <= top + 3; y++) b.remove(cx + dx, y, cz + dz);
+                b.set(cx + dx, top, cz + dz, "cherry_planks");
                 boolean trunk = dx >= -1 && dx <= 2 && dz >= -1 && dz <= 2;
-                if (!trunk) cells.add(new Cell(cx + dx, CROWN, cz + dz));
-                else b.set(cx + dx, CROWN + 1, cz + dz, "cherry_wood[axis=y]");
+                if (!trunk) cells.add(new Cell(cx + dx, top, cz + dz));
+                else b.set(cx + dx, top + 1, cz + dz, "cherry_wood[axis=y]");
             }
-        for (int[] q : new int[][]{{-3, -3}, {4, -3}, {-3, 4}, {4, 4}}) b.set(cx + q[0], CROWN + 1, cz + q[1], "lantern[hanging=false]");
+        for (int[] q : new int[][]{{-3, -3}, {4, -3}, {-3, 4}, {4, 4}}) b.set(cx + q[0], top + 1, cz + q[1], "lantern[hanging=false]");
         List<Cell> keep = new ArrayList<>();
         for (Cell c : cells) if (!b.has(c.x(), c.y() + 1, c.z())) keep.add(c);
         for (Cell c : keep) if ((c.x() * 7 + c.z() * 3) % 5 == 0) b.set(c.x(), c.y() + 1, c.z(), "pink_petals[facing=north,flower_amount=4]");
-        d.label(cx + 0.5, CROWN + 4.5, cz + 0.5, 0, "<#ffc0e0><b>하늘 정원 꼭대기</b>", 1.4f);
+        d.label(cx + 0.5, top + 4.5, cz + 0.5, 0, "<#ffc0e0><b>하늘 정원 꼭대기</b>", 1.4f);
         return d.stand("큰 벚나무 꼭대기", keep);
     }
 
     /** The great cherry tree in the middle of the square the course runs round: an island of roots, a trunk, a crown. */
-    private static int[] greatTree(Blocks b, Random r) {
-        int cx = (b.minX() + b.maxX()) / 2, cz = (b.minZ() + b.maxZ()) / 2;
+    private static void greatTree(Blocks b, Random r, int cx, int cz, int crown) {
+        int up = crown - CROWN;
         Kit.island(b, r, cx, 104, cz, 9, 12, "moss_block", "stone");
-        for (int y = 105; y <= 150; y++)
+        for (int y = 105; y <= 150 + up; y++)
             for (int dx = -1; dx <= 2; dx++)
                 for (int dz = -1; dz <= 2; dz++) {
                     boolean edge = dx == -1 || dx == 2 || dz == -1 || dz == 2;
-                    if (y > 140 && edge && r.nextInt(3) == 0) continue;
+                    if (y > 140 + up && edge && r.nextInt(3) == 0) continue;
                     b.set(cx + dx, y, cz + dz, "cherry_wood[axis=y]");
                 }
         // big boughs and the crown
         int[][] boughs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, -1}};
         for (int[] bo : boughs) {
-            for (int k = 1; k <= 8; k++) b.set(cx + bo[0] * k, 140 + k / 2, cz + bo[1] * k, "cherry_wood[axis=y]");
+            for (int k = 1; k <= 8; k++) b.set(cx + bo[0] * k, 140 + up + k / 2, cz + bo[1] * k, "cherry_wood[axis=y]");
             int ex = cx + bo[0] * 9, ez = cz + bo[1] * 9;
             for (int dx = -4; dx <= 4; dx++)
                 for (int dy = -2; dy <= 3; dy++)
                     for (int dz = -4; dz <= 4; dz++) {
                         double dd = dx * dx + dy * dy * 2.2 + dz * dz;
                         if (dd > 18 || dd > 12 && r.nextInt(3) == 0) continue;
-                        b.add(ex + dx, 145 + dy, ez + dz, Kit.leaves("cherry"));
+                        b.add(ex + dx, 145 + up + dy, ez + dz, Kit.leaves("cherry"));
                     }
         }
         for (int dx = -7; dx <= 7; dx++)
@@ -221,10 +251,9 @@ final class CourseSky {
                 for (int dz = -7; dz <= 7; dz++) {
                     double dd = dx * dx + dy * dy * 2.4 + dz * dz;
                     if (dd > 49 || dd > 36 && r.nextInt(3) == 0) continue;
-                    b.add(cx + dx, 152 + dy, cz + dz, Kit.leaves("cherry"));
+                    b.add(cx + dx, 152 + up + dy, cz + dz, Kit.leaves("cherry"));
                 }
         // a waterfall falling off the root island
         for (int y = 80; y <= 104; y++) b.set(cx + 8, y, cz, "water[level=0]");
-        return new int[]{cx, cz};
     }
 }

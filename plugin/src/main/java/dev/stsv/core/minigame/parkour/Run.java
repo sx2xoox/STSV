@@ -119,7 +119,7 @@ final class Run {
             if (!course.startPad().grow(0.5).contains(x, y + 0.1, z)) game.teleport(p, world(course.start()), false);
             return;
         }
-        if (course.fallen(x, y, z) || p.isInLava()) {
+        if (course.fallen(x, y, z, state.lastCheckpoint()) || p.isInLava()) {
             respawn(p, t, true);
             return;
         }
