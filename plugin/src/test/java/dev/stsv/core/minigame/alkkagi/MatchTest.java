@@ -173,6 +173,22 @@ class MatchTest {
     }
 
     @Test
+    void noOpeningFlickTakesTheirKing() {
+        // from the first position, any piece flicked up the board at full power: 한's 궁, behind its 졸, stays on
+        Match start = new Match(80);
+        for (int i = 0; i < start.size(); i++) {
+            if (start.side(i) != Piece.Side.CHO) continue;
+            for (double a = Math.PI / 2 - 0.8; a <= Math.PI / 2 + 0.8; a += 0.02) {
+                Match m = start.copy();
+                assertTrue(m.shoot(Piece.Side.CHO, i, a, 1.0));
+                m.physics().run();
+                assertTrue(m.kingOn(Piece.Side.HAN), start.kind(i) + " at " + a);
+                assertTrue(m.left(Piece.Side.HAN) >= 15, start.kind(i) + " at " + a);
+            }
+        }
+    }
+
+    @Test
     void allTheirPiecesOffWins() {
         List<Piece.Start> l = List.of(new Piece.Start(Piece.Side.CHO, Piece.Kind.KING, 4, 0), new Piece.Start(Piece.Side.HAN, Piece.Kind.KING, 4, 9));
         Match m = new Match(l, 80);
@@ -255,7 +271,7 @@ class MatchTest {
         c.shoot(Piece.Side.CHO, best.piece(), best.angle(), best.power());
         c.physics().run();
         assertTrue(c.kingOn(Piece.Side.CHO));
-        assertTrue(best.score() >= 0, "the best opening shot loses nothing: " + best.score());
+        assertTrue(best.score() >= Bot.evaluate(m, m, Piece.Side.CHO) - 1e-9, "the best opening shot leaves it no worse off: " + best.score());
     }
 
     @Test

@@ -134,6 +134,7 @@ public final class Bot {
             Piece.Kind k = after.kind(i);
             if (after.side(i) == them) {
                 if (lost) s += (k.value + 2) * 10;
+                else s += Math.max(0, 0.9 - edge(ph, i)) * (k.value + 2) * 4;
             } else {
                 if (lost) s -= (k.value + 2) * 12;
                 else s -= Math.max(0, 0.9 - edge(ph, i)) * (k.value + 2) * 6;

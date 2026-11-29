@@ -131,7 +131,7 @@ final class Table {
     /** ticks the shot stands still after a hard hit */
     private int hitStop;
     /** impulses that count as a real knock and as a heavy one; the speed a disc leaves a streak at; the stop when a king goes over */
-    private static final double HIT_MEDIUM = 3.5, HIT_HEAVY = 10, STREAK_SPEED = 5;
+    private static final double HIT_MEDIUM = 2.3, HIT_HEAVY = 6.5, STREAK_SPEED = 3.5;
     private static final int KING_STOP = 6;
     private static final org.bukkit.block.data.BlockData WOOD = org.bukkit.Material.STRIPPED_BIRCH_WOOD.createBlockData();
     private Piece.Side shooter;

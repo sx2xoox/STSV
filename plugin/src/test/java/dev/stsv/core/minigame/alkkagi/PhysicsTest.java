@@ -43,9 +43,9 @@ class PhysicsTest {
         p.flick(a.id, 8, 0);
         // until the hit
         while (b.vx == 0) p.tick();
-        // nearly all of a's speed went to b (restitution 0.85: a keeps a little)
+        // nearly all of a's speed went to b (restitution 0.7: a keeps some)
         assertTrue(b.vx > 6.0, "b " + b.vx);
-        assertTrue(Math.abs(a.vx) < b.vx * 0.15, "a " + a.vx);
+        assertTrue(Math.abs(a.vx) < b.vx * 0.25, "a " + a.vx);
         assertEquals(0, b.vz, 1e-9);
         p.run();
         assertTrue(b.x > a.x + 0.82);
@@ -127,7 +127,7 @@ class PhysicsTest {
         p.flick(shooter.id, 8, 0);
         p.run();
         Physics.Body last = row[3];
-        assertTrue(last.x > 1.98 + 2.0, "last went " + last.x);
+        assertTrue(last.x > 1.98 + 0.8, "last went " + last.x);
         for (int i = 0; i < 3; i++) assertTrue(row[i].x < last.x - 1.5, "middle " + i + " at " + row[i].x);
         // nothing overlaps at the end
         for (Physics.Body a : p.bodies()) for (Physics.Body b : p.bodies())
@@ -185,9 +185,11 @@ class PhysicsTest {
         assertTrue(Physics.flickSpeed(1, Piece.Kind.CHA.mass) > Physics.flickSpeed(1, Piece.Kind.KING.mass));
         assertEquals(Physics.MAX_SPEED, Physics.flickSpeed(1, Piece.Kind.CHA.mass), 1e-9);
         assertEquals(0, Physics.flickSpeed(0, 1), 0);
-        // full power crosses the board: v² / 2F > 10 blocks for the middle pieces
-        double v = Physics.flickSpeed(1, Piece.Kind.CHA.mass);
-        assertTrue(v * v / (2 * Physics.FRICTION) > 10);
+        // no flick crosses the whole board, and the 궁 goes about half of it
+        for (Piece.Kind k : Piece.Kind.values()) {
+            double v = Physics.flickSpeed(1, k.mass), far = v * v / (2 * Physics.FRICTION);
+            assertTrue(far < 8.5 && far > 4.5, k + " " + far);
+        }
     }
 
     @Test

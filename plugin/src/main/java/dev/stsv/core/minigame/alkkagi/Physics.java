@@ -28,7 +28,7 @@ public final class Physics {
     /** Sliding friction, blocks/s² (a disc at 12 blocks/s slides 12 blocks). */
     public static final double FRICTION = 6.0;
     /** Share of the closing speed that comes back after a hit. */
-    public static final double RESTITUTION = 0.85;
+    public static final double RESTITUTION = 0.7;
     /** Passes over the touching pairs per sub-step (chains of touching discs). */
     static final int ITERATIONS = 6;
     /** Slower than this (blocks/s) is stopped. */
@@ -251,11 +251,15 @@ public final class Physics {
 
     /** The speed of a flick at this power (0..1) for a disc of this mass: the light ones go faster. */
     public static double flickSpeed(double power, double mass) {
-        return MAX_SPEED * Math.clamp(power, 0, 1) * Math.sqrt(REFERENCE_MASS / mass);
+        return MAX_SPEED * Math.clamp(power, 0, 1) * Math.pow(REFERENCE_MASS / mass, MASS_POWER);
     }
 
-    /** A middle piece at full power: 12.5 blocks/s, about 13 blocks before it stops. */
-    public static final double MAX_SPEED = 12.5;
+    /**
+     * A middle piece at full power: 8.7 blocks/s, about 6 blocks before it stops (the 궁 about 5, a 졸 about 8): no flick
+     * sends a piece the length of the board, and one relayed through a piece in between arrives nearly spent.
+     */
+    public static final double MAX_SPEED = 8.7;
+    static final double MASS_POWER = 0.27;
     static final double REFERENCE_MASS = Piece.Kind.CHA.mass;
 
     /**

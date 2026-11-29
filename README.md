@@ -209,7 +209,7 @@ contents/mypack/
 - **나가기**: `/알까기 나가기`, 대기실 채팅의 **[나가기]**, 게임 중엔 단축바의 **방벽**(두 번 누르기, 패배). 게임 중엔 다른 명령어 · 순간이동 · 아이템 옮기기가 막힙니다(관리자 제외).
 - **관리자**: `/관리자 알까기 목록` · `건설`(판을 다시 지음, 처음 켤 때는 저절로) · `중지 [판|전체]` · `이동 [판]` · `기록초기화 <플레이어|전체> 확인`.
 - **설정**: `config.yml` 의 `minigames.alkkagi`(판 수 `tables` · 대기 시간 · 한 차례 시간 · 최대 수 · 서버 알림 · 관전). 판은 미니게임 월드 x = -8188, z = -8189 부터 48블록 간격(서킷 트랙과 멀리). 문구 = `messages.yml` 의 `alkkagi:`, 칭호 = `content/stsv/titles/minigame_alkkagi.yml`.
-- **만드는 법**: `dev.stsv.core.minigame.alkkagi` — `Physics`(원판 물리: 고정 시간 간격 1/160초, 미끄럼 마찰 6블록/초², 반발 0.85, 질량비 충돌 · 연쇄 · 판 밖 판정, 같은 수는 늘 같은 결과) · `Match`(차례 · 승패 규칙) · `Bot` · `Piece`(크기 · 무게 · 첫 배치) · `BoardLayout`(판 · 홈 · 길 · 방벽 블록) · `AlkkagiStore`(기록): 모두 단위 테스트. `Table`(대기실 · 게임 · 관전) · `PieceView`(알 표시: 움직일 때만 보간 이동) · `BoardBuilder` · `Alkkagi`. 모델 `janggi_*`(`tools/assetgen/models/minigame_extra.py`): 알 14종 · 판 칸(가운데 · 가장자리 · 모서리) · 궁성 대각선 · 조준 점 · 힘 고리. 모델이 없으면 색 판 · 검은 줄로 대신 그립니다.
+- **만드는 법**: `dev.stsv.core.minigame.alkkagi` — `Physics`(원판 물리: 고정 시간 간격 1/160초, 미끄럼 마찰 6블록/초², 반발 0.7, 질량비 충돌 · 연쇄 · 판 밖 판정, 같은 수는 늘 같은 결과) · `Match`(차례 · 승패 규칙) · `Bot` · `Piece`(크기 · 무게 · 첫 배치) · `BoardLayout`(판 · 홈 · 길 · 방벽 블록) · `AlkkagiStore`(기록): 모두 단위 테스트. `Table`(대기실 · 게임 · 관전) · `PieceView`(알 표시: 움직일 때만 보간 이동) · `BoardBuilder` · `Alkkagi`. 모델 `janggi_*`(`tools/assetgen/models/minigame_extra.py`): 알 14종 · 판 칸(가운데 · 가장자리 · 모서리) · 궁성 대각선 · 조준 점 · 힘 고리. 모델이 없으면 색 판 · 검은 줄로 대신 그립니다.
 
 ### 미니게임 · 점프맵 (/점프맵)
 
