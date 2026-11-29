@@ -49,6 +49,15 @@ public final class Fx {
     }
 
     /** A sound with a little random pitch, so repeated ones do not drone. */
+    /**
+     * One of 능력자 대전's own pack sounds (tools/assetgen/sounds_ability_*.py): "<id>.<kind>" plays
+     * stsv:ability.<id>.<kind>; a player without the pack hears nothing, so pair it with a vanilla layer where it matters.
+     */
+    public static void sound(Location at, String ability, float volume, float pitch) {
+        if (at.getWorld() == null) return;
+        at.getWorld().playSound(at, "stsv:ability." + ability, org.bukkit.SoundCategory.PLAYERS, volume, pitch);
+    }
+
     public static void soundVaried(Location at, Sound s, float volume, float pitch) {
         sound(at, s, volume, pitch + (float) ThreadLocalRandom.current().nextDouble(-0.06, 0.06));
     }

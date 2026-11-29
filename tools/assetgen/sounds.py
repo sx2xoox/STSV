@@ -568,7 +568,43 @@ def sounds_json():
     for mod in _extra():
         for v, kind in mod.NAMES:
             out[f"vehicle.{v}.{kind}"] = {"sounds": [{"name": f"stsv:vehicle/{v}_{kind}"}]}
+    for mod in _ability():
+        for a, kind in mod.NAMES:
+            out[f"ability.{a}.{kind}"] = {"sounds": [{"name": f"stsv:ability/{a}_{kind}"}]}
     return out
+
+
+# 능력자 대전's sounds, one module per worker (sounds_ability_a .. _e, each with NAMES [(ability id, kind)] and clips()
+# like the EXTRA modules): files under sounds/ability/, events stsv:ability.<id>.<kind>
+ABILITY_OUT = CONTENT / "assets" / "stsv" / "sounds" / "ability"
+
+
+def _ability():
+    import importlib
+    mods = []
+    for g in "abcde":
+        try:
+            mods.append(importlib.import_module("sounds_ability_" + g))
+        except ModuleNotFoundError:
+            pass
+    return mods
+
+
+def write_ability():
+    """Only 능력자 대전's clips (and sounds.json, under a lock: several workers may run this at once)."""
+    import fcntl
+    ABILITY_OUT.mkdir(parents=True, exist_ok=True)
+    written = []
+    for mod in _ability():
+        for (a, kind), (samples, quality) in mod.clips().items():
+            path = ABILITY_OUT / f"{a}_{kind}.ogg"
+            encode(samples, path, quality)
+            written.append((path, path.stat().st_size))
+    with open(SOUNDS_JSON.with_suffix(".lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        SOUNDS_JSON.write_text(json.dumps(sounds_json(), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    SOUNDS_JSON.with_suffix(".lock").unlink(missing_ok=True)
+    return written
 
 
 def write():
@@ -589,9 +625,10 @@ def write():
             path = OUT / f"{v}_{kind}.ogg"
             encode(samples, path, quality)
             written.append((path, path.stat().st_size))
+    written += write_ability()
     # nothing else of ours under sounds/vehicle: drop clips of vehicles or kinds that no longer exist
     keep = {p for p, _ in written}
-    for stale in OUT.glob("*.ogg"):
+    for stale in list(OUT.glob("*.ogg")) + list(ABILITY_OUT.glob("*.ogg")):
         if stale not in keep:
             stale.unlink()
     SOUNDS_JSON.write_text(json.dumps(sounds_json(), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -599,7 +636,7 @@ def write():
 
 
 def main():
-    written = write()
+    written = write_ability() if "--ability-only" in sys.argv else write()
     for path, size in written:
         print(f"sound   {path.relative_to(REPO)}  {size / 1024:.1f} KB")
     print(f"sound   {SOUNDS_JSON.relative_to(REPO)} ({len(sounds_json())} events)")
