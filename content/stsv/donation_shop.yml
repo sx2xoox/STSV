@@ -44,7 +44,7 @@ categories:
   banners:
     name: "칭호 배너"
     icon: "stsv:gui/flag"
-    products: [banner_fire, banner_lightning, banner_neon, banner_bloodmoon, banner_prism, banner_royal, banner_frost, banner_void, banner_toxic, banner_blossom]
+    products: [banner_fire, banner_lightning, banner_neon, banner_bloodmoon, banner_prism, banner_royal, banner_frost, banner_void, banner_toxic, banner_blossom, banner_money, banner_duck, banner_stonks, banner_construction, banner_ramen, banner_potato, banner_wanted]
   emotes:
     name: "감정표현"
     icon: "stsv:gui/emote_any"
@@ -190,6 +190,41 @@ products:
     price: 50           # 5,000원
     description: ["<gray>바람에 흩날리는 꽃잎."]
     unlocks: ["banner:blossom"]
+  banner_money:
+    name: "돈벼락 배너"
+    price: 50           # 5,000원
+    description: ["<gray>가방에서 터져 나오는 지폐."]
+    unlocks: ["banner:money"]
+  banner_duck:
+    name: "오리 배너"
+    price: 50           # 5,000원
+    description: ["<gray>연못을 건너는 오리 가족."]
+    unlocks: ["banner:duck"]
+  banner_stonks:
+    name: "떡상 배너"
+    price: 50           # 5,000원
+    description: ["<gray>빨간 양봉이 솟는 전광판."]
+    unlocks: ["banner:stonks"]
+  banner_construction:
+    name: "공사중 배너"
+    price: 50           # 5,000원
+    description: ["<gray>안전띠와 경광등."]
+    unlocks: ["banner:construction"]
+  banner_ramen:
+    name: "라면 배너"
+    price: 50           # 5,000원
+    description: ["<gray>끓는 양은 냄비."]
+    unlocks: ["banner:ramen"]
+  banner_potato:
+    name: "감자 배너"
+    price: 25           # 2,500원
+    description: ["<gray>감자."]
+    unlocks: ["banner:potato"]
+  banner_wanted:
+    name: "수배 배너"
+    price: 50           # 5,000원
+    description: ["<gray>낡은 현상수배 전단."]
+    unlocks: ["banner:wanted"]
 
   # 감정표현: 내 스킨을 입은 인형이 내 몸 대신 하는 동작. /감정표현 휠에 놓고 씀 (인사는 누구나 할 수 있음: config.yml emotes.free)
   emote_twerk:

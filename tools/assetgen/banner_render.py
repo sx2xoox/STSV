@@ -311,7 +311,8 @@ class WithPlain:
 # ------------------------------------------------------------------------------------------------
 
 THEME_NAMES = {"fire": "화염", "lightning": "번개", "neon": "네온", "bloodmoon": "혈월", "prism": "프리즘",
-               "royal": "황금", "frost": "서리", "void": "심연", "toxic": "맹독", "blossom": "벚꽃"}
+               "royal": "황금", "frost": "서리", "void": "심연", "toxic": "맹독", "blossom": "벚꽃", "money": "돈벼락", "duck": "오리",
+               "stonks": "떡상", "construction": "공사중", "ramen": "라면", "potato": "감자", "wanted": "수배", "secret_agent": "비밀 요원"}
 
 
 def find(comps, theme, title, nick, size):

@@ -16,7 +16,8 @@ class BannerLayoutTest {
 
     @Test
     void shipsTheThemes() {
-        assertEquals(List.of("fire", "lightning", "neon", "bloodmoon", "prism", "royal", "frost", "void", "toxic", "blossom", "secret_agent"),
+        assertEquals(List.of("fire", "lightning", "neon", "bloodmoon", "prism", "royal", "frost", "void", "toxic", "blossom", "money", "duck", "stonks",
+                        "construction", "ramen", "potato", "wanted", "secret_agent"),
                 List.copyOf(C.themes().keySet()));
         // every one of them has a chat banner of its own (the banner shown in chat, the tab list and over the head)
         for (BannerCatalog.Theme t : C.themes().values()) assertTrue(t.chat() != null && t.chat().height() == 18, t.id());
