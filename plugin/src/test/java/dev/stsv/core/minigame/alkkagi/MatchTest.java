@@ -150,8 +150,8 @@ class MatchTest {
     @Test
     void theKingRules() {
         assertEquals(Match.Result.NONE, Match.judge(Piece.Side.CHO, false, false));
-        assertEquals(Match.Result.CHO_WINS, Match.judge(Piece.Side.CHO, false, true), "their 궁 off: a win");
-        assertEquals(Match.Result.HAN_WINS, Match.judge(Piece.Side.CHO, true, false), "my own 궁 off: a loss");
+        assertEquals(Match.Result.CHO_WINS, Match.judge(Piece.Side.CHO, false, true), "their last off: a win");
+        assertEquals(Match.Result.HAN_WINS, Match.judge(Piece.Side.CHO, true, false), "my own last off: a loss");
         assertEquals(Match.Result.HAN_WINS, Match.judge(Piece.Side.CHO, true, true), "both at once: the shooter loses");
         assertEquals(Match.Result.CHO_WINS, Match.judge(Piece.Side.HAN, true, true));
         assertEquals(Piece.Side.CHO, Match.winner(Match.Result.CHO_WINS));
@@ -159,7 +159,7 @@ class MatchTest {
     }
 
     @Test
-    void knockingTheirKingOffWins() {
+    void theKingOffDoesNotEndIt() {
         // 초's 차 right behind 한's 궁 at the edge, flicked hard into it
         List<Piece.Start> l = List.of(new Piece.Start(Piece.Side.CHO, Piece.Kind.KING, 4, 0), new Piece.Start(Piece.Side.CHO, Piece.Kind.CHA, 4, 6),
                 new Piece.Start(Piece.Side.HAN, Piece.Kind.KING, 4, 8), new Piece.Start(Piece.Side.HAN, Piece.Kind.JOL, 0, 9));
@@ -167,6 +167,8 @@ class MatchTest {
         assertTrue(m.shoot(Piece.Side.CHO, 1, Math.PI / 2, 1.0));
         m.physics().run();
         assertFalse(m.kingOn(Piece.Side.HAN));
+        assertEquals(Match.Result.NONE, m.judge(Piece.Side.CHO), "한 still has a 졸: the game goes on");
+        m.physics().body(3).on = false;
         assertEquals(Match.Result.CHO_WINS, m.judge(Piece.Side.CHO));
     }
 
@@ -207,10 +209,10 @@ class MatchTest {
     // ------------------------------------------------------------------------------------------
 
     @Test
-    void botTakesTheKingWhenItCan() {
-        // 한's 궁 at the edge in front of 초's 차; a 졸 elsewhere it could also hit
+    void botTakesTheLastPieceWhenItCan() {
+        // 한's last piece at the edge in front of 초's 차
         List<Piece.Start> l = List.of(new Piece.Start(Piece.Side.CHO, Piece.Kind.KING, 4, 0), new Piece.Start(Piece.Side.CHO, Piece.Kind.CHA, 4, 5),
-                new Piece.Start(Piece.Side.HAN, Piece.Kind.KING, 4, 8.5 > 8 ? 9 : 8), new Piece.Start(Piece.Side.HAN, Piece.Kind.JOL, 0, 6));
+                new Piece.Start(Piece.Side.HAN, Piece.Kind.KING, 4, 9));
         Match m = new Match(l, 80);
         Bot.Shot s = Bot.rank(m, Piece.Side.CHO, 64).getFirst();
         assertEquals(1, s.piece());

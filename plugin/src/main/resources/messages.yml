@@ -1111,7 +1111,7 @@ circuit:
 # 장기알까기 (/알까기). README "미니게임 · 장기알까기". {side} = 초 · 한 (색 포함)
 alkkagi:
   usage: "<gray>/알까기 참가 · 준비 · 봇 [쉬움|보통|어려움] · 나가기 · 관전 [플레이어] · 기록 [플레이어] · 규칙"
-  rules: "<#e8c37a><b>장기알까기</b>\n<gray>내 차례에 내 알을 보고 <white>우클릭을 꾹</white> → 힘이 오르내림 → <white>떼면</white> 보는 쪽으로 튕김\n<gray>상대 <white>궁</white>을 떨어뜨리면 바로 승리, 상대 알을 다 떨어뜨려도 승리\n<gray>내 궁이 떨어지면 패배 (둘 다 떨어지면 튕긴 쪽이 짐)\n<gray>궁은 크고 무겁고, 사 · 졸은 작고 가벼움 · 한 차례 {seconds}초\n<gray>웅크리고 우클릭: 잡은 알 놓기"
+  rules: "<#e8c37a><b>장기알까기</b>\n<gray>내 차례에 내 알을 보고 <white>우클릭을 꾹</white> → 힘이 오르내림 → <white>떼면</white> 보는 쪽으로 튕김\n<gray>상대 알을 <white>전부</white> 떨어뜨리면 승리 (마지막 알이 같이 떨어지면 튕긴 쪽이 짐)\n<gray>궁은 크고 무겁고, 사 · 졸은 작고 가벼움 · 한 차례 {seconds}초\n<gray>웅크리고 우클릭: 잡은 알 놓기"
   table-name: "{number}번 판"
   side-cho: "<#2fa84f>초</#2fa84f>"
   side-han: "<#e0362c>한</#e0362c>"
@@ -1188,10 +1188,9 @@ alkkagi:
   results-win: "{side} <white>{player}</white> <gold><b>승리!"
   results-draw: "<white>무승부"
   results-left: "<gray>남은 알: <#2fa84f>초 {cho}</#2fa84f> · <#e0362c>한 {han}</#e0362c>"
-  end-king: "<gray>궁을 떨어뜨렸어요."
   end-all: "<gray>상대 알을 다 떨어뜨렸어요."
-  end-own-king: "<gray>{player}: 내 궁이 떨어졌어요."
-  end-both-kings: "<gray>궁이 둘 다 떨어져 튕긴 쪽({player})이 졌어요."
+  end-own: "<gray>{player}: 마지막 알이 떨어졌어요."
+  end-both: "<gray>마지막 알이 같이 떨어져 튕긴 쪽({player})이 졌어요."
   end-turns: "<gray>수가 다 차서 남은 알로 가렸어요."
   end-afk: "<gray>{player}: 세 번 연속 시간 초과."
   end-left: "<gray>{player} 님이 나갔어요."

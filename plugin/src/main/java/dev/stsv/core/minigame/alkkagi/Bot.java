@@ -91,8 +91,7 @@ public final class Bot {
                 if (d < 1e-6) continue;
                 double[] hit = ph.firstContact(a, dx / d, dz / d, 40);
                 if ((int) hit[1] < 0 || match.side((int) hit[1]) == me) continue;
-                // the 궁 first among equals: it is the game
-                double rank = d - (match.kind(b) == Piece.Kind.KING ? 3 : 0) - match.kind(b).value * 0.05;
+                double rank = d - match.kind(b).value * 0.05;
                 pairs.add(new Pair(a, b, rank));
             }
         }
@@ -125,7 +124,7 @@ public final class Bot {
     /** How good the board after is for me, compared with before. */
     static double evaluate(Match before, Match after, Piece.Side me) {
         Piece.Side them = me.other();
-        Match.Result r = Match.judge(me, !after.kingOn(me), !after.kingOn(them));
+        Match.Result r = Match.judge(me, after.left(me) == 0, after.left(them) == 0);
         if (r == Match.wins(them)) return -100_000;
         if (r == Match.wins(me)) return 100_000;
         double s = 0;
@@ -135,14 +134,9 @@ public final class Bot {
             Piece.Kind k = after.kind(i);
             if (after.side(i) == them) {
                 if (lost) s += (k.value + 2) * 10;
-                else if (k == Piece.Kind.KING) s += Math.max(0, 2.5 - edge(ph, i)) * 30;
             } else {
                 if (lost) s -= (k.value + 2) * 12;
-                else {
-                    double e = edge(ph, i);
-                    if (k == Piece.Kind.KING) s -= Math.max(0, 2.5 - e) * 60;
-                    else s -= Math.max(0, 0.9 - e) * (k.value + 2) * 6;
-                }
+                else s -= Math.max(0, 0.9 - edge(ph, i)) * (k.value + 2) * 6;
             }
         }
         return s;

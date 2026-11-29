@@ -802,9 +802,8 @@ final class Table {
         shotRunning = false;
         Match.Result r = match.judge(shooter);
         if (r != Match.Result.NONE) {
-            boolean both = !match.kingOn(Piece.Side.CHO) && !match.kingOn(Piece.Side.HAN);
-            boolean own = !match.kingOn(shooter);
-            end(r, both ? "alkkagi.end-both-kings" : own ? "alkkagi.end-own-king" : match.left(shooter.other()) == 0 ? "alkkagi.end-all" : "alkkagi.end-king");
+            boolean own = match.left(shooter) == 0, theirs = match.left(shooter.other()) == 0;
+            end(r, own && theirs ? "alkkagi.end-both" : own ? "alkkagi.end-own" : "alkkagi.end-all");
             return;
         }
         if (!lostThisShot.isEmpty()) {

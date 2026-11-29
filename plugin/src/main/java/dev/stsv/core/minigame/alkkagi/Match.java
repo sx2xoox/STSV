@@ -9,8 +9,8 @@ import java.util.List;
  * <h2>Rules</h2>
  * <ul>
  *   <li>초 moves first; turns alternate. A turn is one flick of one of your own pieces that is still on the board.</li>
- *   <li>A turn ends when everything has stopped. Then: if your own 궁 went off (even together with theirs) you lose; else
- *   if theirs went off you win (taking all their pieces takes their 궁 too).</li>
+ *   <li>A turn ends when everything has stopped. Then: if your last piece went off (even together with their last) you
+ *   lose; else if their last went off you win. The 궁 is only the biggest, heaviest piece: losing it ends nothing.</li>
  *   <li>A turn not taken in time is skipped; {@link #FORFEIT_TIMEOUTS} skipped in a row lose the game (nobody there).</li>
  *   <li>After {@link #maxTurns} turns the side with more pieces left wins; the same number is a draw.</li>
  * </ul>
@@ -133,13 +133,13 @@ public final class Match {
 
     /** The shot is over (everything stopped): who won by it, if anyone. */
     public Result judge(Piece.Side shooter) {
-        return judge(shooter, !kingOn(shooter), !kingOn(shooter.other()));
+        return judge(shooter, left(shooter) == 0, left(shooter.other()) == 0);
     }
 
-    /** The rule itself: your own 궁 off loses (also when both went off: the shooter loses), theirs off wins. */
-    public static Result judge(Piece.Side shooter, boolean ownKingOff, boolean theirKingOff) {
-        if (ownKingOff) return wins(shooter.other());
-        if (theirKingOff) return wins(shooter);
+    /** The rule itself: a side with nothing left loses (both emptied by one shot: the shooter loses). */
+    public static Result judge(Piece.Side shooter, boolean ownAllOff, boolean theirAllOff) {
+        if (ownAllOff) return wins(shooter.other());
+        if (theirAllOff) return wins(shooter);
         return Result.NONE;
     }
 

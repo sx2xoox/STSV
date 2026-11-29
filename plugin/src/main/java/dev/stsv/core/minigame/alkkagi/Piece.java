@@ -28,7 +28,7 @@ public final class Piece {
 
     /** Diameters as drawn (§6): king 1.0, middle 0.82, small 0.66 blocks. Masses grow with the disc's area. */
     public enum Kind {
-        KING("king", "궁", 1.00, 2.4, 0),
+        KING("king", "궁", 1.00, 2.4, 15),
         CHA("cha", "차", 0.82, 1.55, 13),
         PO("po", "포", 0.82, 1.55, 7),
         MA("ma", "마", 0.82, 1.55, 5),
@@ -41,7 +41,7 @@ public final class Piece {
         public final double diameter;
         public final double radius;
         public final double mass;
-        /** what losing it costs (janggi's usual piece values; the king is the game itself) */
+        /** what losing it costs (janggi's usual piece values; the king, the hardest to move, the most) */
         public final int value;
 
         Kind(String id, String label, double diameter, double mass, int value) {
