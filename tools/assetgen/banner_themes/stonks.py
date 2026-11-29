@@ -15,45 +15,43 @@ HOT = (255, 238, 222)
 GOLD_L, GOLD, GOLD_D = (255, 240, 170), (255, 200, 72), (190, 120, 30)
 STEEL_L, STEEL, STEEL_D, STEEL_K = (150, 156, 178), (86, 90, 112), (44, 46, 62), (20, 20, 30)
 LED_BG, LED_DOT = (7, 7, 10), (25, 24, 33)
-TICK = "AAA.RRRRR.BB.RR."        # the ticker strip: one period of its blocks (amber, red, blue)
+TICK = "RRR..A.RR...BB.."        # the ticker strip: one period of its blocks (amber, red, blue)
 TICK_COL = {"A": ((255, 206, 84), (206, 132, 30)), "R": ((255, 92, 78), (198, 26, 38)), "B": ((104, 164, 255), (44, 92, 214)),
             ".": ((18, 16, 23), (11, 10, 15))}
 
-# ---- the bull: its left half and middle column (the right half is the mirror, a tone darker: lit from the left)
-BULL = ("hK...........",
-        "hHK..........",
-        "hHHK.........",
-        "KhHHK...KKKKK",
-        ".KhHHKKKLLLLL",
-        "..KgHHHLLLMMM",
-        "...KKggLLMMMM",
-        ".KKKKKKLMMMMM",
-        "KLLMMDKKKMMMM",
-        ".KMMDDKEEKMMM",
-        "..KKKKMKEeMMM",
-        ".....KLMMMMMM",
-        ".....KDMMMMMM",
-        "......KSSSSSS",
-        "......KSNNSSS",
-        "......KsNNSSR",
-        ".......KsssRr",
-        "........KKKRR")
+# ---- the bull: a bronze head, lit from the upper left; its eyes sit in dark sockets under a scowl
+BULL = ("hK.....................Kg",
+        "hHK...................KHg",
+        "KhHK.................KHgK",
+        ".KhHHK....KKKKK....KHHgK.",
+        "..KhHHHKKKLLLLMKKKHHHgK..",
+        "...KgHHHLLLLLMMMMHHggK...",
+        "....KKgLLLMLMMMMMMgKK....",
+        ".KKKKKLLMMMMMMMMMMDKKKKK.",
+        "KLLMMKKKKKMMMMMKKKKKDMMDK",
+        "KMMDDKLKEEKMMMKEEKDKDDDDK",
+        ".KKKKKLMKEeKMKeEKMDKKKKK.",
+        ".....KLMMMMMMMMMMMDK.....",
+        "....KLLMMMMMMMMMMMDDK....",
+        "....KSSSSSSSSSSSSSssK....",
+        "....KSNNSSSSSSSSSNNsK....",
+        "....KSNNSSRSSSRSSNNsK....",
+        ".....KsssSRsssRssssK.....",
+        "......KKKKrRRRrKKKK......")
 BULL_COL = {"K": (40, 18, 14), "h": (255, 250, 226), "H": (236, 214, 164), "g": (168, 136, 96),
-            "L": (240, 176, 92), "M": (196, 120, 52), "D": (124, 66, 32),
-            "S": (250, 214, 176), "s": (196, 146, 112), "N": (70, 28, 22), "R": (255, 226, 110), "r": (200, 140, 40),
+            "L": (244, 182, 96), "M": (200, 122, 52), "D": (128, 68, 32),
+            "S": (252, 218, 182), "s": (200, 150, 116), "N": (70, 28, 22), "R": (255, 230, 120), "r": (204, 144, 40),
             "E": (255, 44, 40), "e": (150, 10, 18)}
-BULL_DARKER = {"h": "H", "H": "g", "L": "M", "M": "D", "S": "s", "R": "r"}
-BULL_W, BULL_H = 25, len(BULL)
+BULL_W, BULL_H = len(BULL[0]), len(BULL)
+assert all(len(r) == BULL_W for r in BULL)
 
 
 def bull_pixels(x0, y0, glow):
     """{pixel: colour} of the bull's head, its top left corner at (x0, y0); glow 0 .. 1: its eyes burning"""
     out = {}
     for r, row in enumerate(BULL):
-        for c in range(BULL_W):
-            v = row[c] if c <= 12 else row[24 - c]
+        for c, v in enumerate(row):
             if v == ".": continue
-            if c > 12: v = BULL_DARKER.get(v, v)
             col = BULL_COL[v]
             if v == "E": col = lerp(col, (255, 244, 220), glow)
             elif v == "e": col = lerp(col, (255, 70, 50), glow)
@@ -154,7 +152,7 @@ def frame(G, i):
             put(px, G, x, y, GOLD_L if bead else GOLD if y1 <= y0 else GOLD_D)
 
     # ---- the plate: a black LED board in a steel frame; the ticker runs under its top edge
-    glow(px, G, (255, 40, 50), 84)
+    glow(px, G, (200, 26, 38), 60)
     def fill(x, y, g):
         c = lerp((12, 12, 17), (5, 5, 8), g)
         if (x - G.PX0) % 2 == 0 and (y - top) % 2 == 1: c = lerp(c, LED_DOT, 0.9)
@@ -180,7 +178,7 @@ def frame(G, i):
     for q in ring(arrow):
         if empty(px, G, *q): put(px, G, q[0], q[1], lerp(UP_K, (255, 90, 70), flash))
     for q, c in shaded(arrow).items():
-        put(px, G, q[0], q[1], lerp(c, HOT, 0.7 * flash))
+        put(px, G, q[0], q[1], lerp(c, HOT, 0.45 * flash))
 
     # ---- the bull
     pulse = 0.5 + 0.5 * math.sin(2 * math.pi * i / N)
@@ -210,22 +208,20 @@ from . import chat as C
 
 CHAT_BASE = (3, 4, 2, 5, 3, 6, 4, 2, 3, 5, 4, 6, 3, 2, 4, 5)       # a tile's candles at rest: their heights
 CHAT_BLUE = (2, 7, 13)                                             # the ones that closed lower
-CHAT_ARROW = (".......#.......",
-              "......###......",
-              ".....#####.....",
-              "....#######....",
-              "...#########...",
-              "..###########..",
-              ".#############.",
-              "###############",
-              ".....#####.....",
-              ".....#####.....",
-              ".....#####.....",
-              "..########.....",
-              "##########.....",
-              "#########......",
-              "########.......",
-              "######.........")
+CHAT_ARROW = (".......#.....",
+              "......###....",
+              ".....#####...",
+              "....#######..",
+              "...#########.",
+              "..###########",
+              "......###....",
+              "......###....",
+              "......###....",
+              "......###....",
+              ".....####....",
+              "#########....",
+              "########.....",
+              "#######......")
 
 
 def chat_geo(Geo):
@@ -267,8 +263,10 @@ def chat_frame(G, i):
         wick = k == 1 and ytop - (2 if e == 0 else 1) <= y < ytop
         heat = C.strength(ux, rise=2, body=14, total=44)
         if y <= 1:                                                # the ticker strip
-            c = TICK_COL[TICK[(xa + 4 * idle) % 16]][y]
-            c = lerp(c, HOT, 0.85 * heat)
+            v = TICK[(xa + 4 * idle) % 16]
+            c = TICK_COL[v][0]
+            if y == 1: c = lerp((10, 9, 14), c, 0.0 if v == "." else 0.3)       # its light on the board under it
+            c = lerp(c, HOT if y == 0 else (190, 40, 40), 0.85 * heat)
         elif y >= 16:                                             # the candles' feet: the bottom edge
             if k == 3: c = lerp((14, 6, 10), (120, 14, 22), heat)
             else:
@@ -286,7 +284,7 @@ def chat_frame(G, i):
             front = 0 <= u < 16
             if body or wick:
                 lit = DN if blue else UP
-                cap = (0.115 if front else 0.036 + 0.03 * e) * ((1.3, 1.0, 0.62)[k] if body else 0.8)
+                cap = (0.115 if front else 0.028 + 0.036 * e) * ((1.3, 1.0, 0.62)[k] if body else 0.8)
                 if body and y == ytop: cap *= 1.5
                 c = C.hush(lit, cap if dot or front else cap * 0.55)
             else:
@@ -308,7 +306,7 @@ def chat_frame(G, i):
     for q in ring(arrow):
         if q[0] > G.PX1 and 0 <= q[1] < C.ROWS: C.put(px, G, q[0], q[1], lerp(UP_K, (255, 96, 76), flash))
     for q, c in shaded(arrow).items():
-        C.put(px, G, q[0], q[1], lerp(c, HOT, 0.75 * flash))
+        C.put(px, G, q[0], q[1], lerp(c, HOT, 0.5 * flash))
 
     # the bull
     flare = C.strength(behind(G.PX0) + 16, rise=4, body=44, total=110) if step >= 0 else 0.0

@@ -105,13 +105,23 @@ def blade(px, G, bx, by, tx, ty, bend, col=R_M, tip=R_L):
             last = q
 
 
-def lotus(px, G, cx, by, big=False):
-    """a lotus seen from the side, standing on (cx, by): pointed petals, pale at the tips, a gold heart"""
-    rows = (("...W...", "..WLW..", "L.LLL.L", "MLLMLLM", "DMLMLMD", ".DMDMD.") if not big else ())
-    for r, row in enumerate(rows):
-        for c, v in enumerate(row):
-            if v != ".": put(px, G, cx - 3 + c, by - 5 + r, {"W": LOT_W, "L": LOT_L, "M": LOT, "D": LOT_D}[v])
-    put(px, G, cx, by - 2, LOT_Y)
+LOTUS = ("...W...",
+         "..WLW..",
+         "L.WLL.L",
+         "MLLMLLM",
+         "DMLYLMD",
+         ".DMDMD.")
+LOTUS_PAL = {"W": LOT_W, "L": LOT_L, "M": LOT, "D": LOT_D, "Y": LOT_Y}
+FROG = (("..gGg.", ".GGWKG", "gGGGGL", "GGdGLL", "dG.dG."), ("..gGg.", ".GGkkG", "gGGGGL", "GGdGLL", "dG.dG."))
+NEST = ("....EE...EE...EE..",
+        "...EeeE.EeeE.EeeE.",
+        "l..EeeD.EeeD.EeeD.",
+        ".lSEedSlEedlSEedSl",
+        "lSlSLSlSLSlSLSlSlS",
+        ".SsSsSSsSsSSsSsSs.",
+        ".sSskSsSksSsSksSs.",
+        "..ssksskssksskss..")
+NEST_PAL = {"E": EGG_L, "e": EGG, "D": EGG_D, "d": EGG_D, "l": (255, 236, 170), "L": STRAW_L, "S": STRAW, "s": STRAW_D, "k": STRAW_K}
 
 
 def frame(G, i):
@@ -224,35 +234,21 @@ def frame(G, i):
         if (x + i + 6) % 16 in (0, 1) and (x // 16) % 2 == 0: pass
 
     # ---- the left end: a lily pad on the water with a lotus, and the frog on it
-    for x in range(X0 - 3, X0 + 13):
-        d = (x - (X0 + 4.5)) / 8
+    for x in range(X0 - 7, X0 + 10):
+        d = (x - (X0 + 1)) / 8.5
         if abs(d) > 1: continue
         put(px, G, x, Y0, PAD_D)
         if abs(d) < 0.92: put(px, G, x, Y0 - 1, PAD_L if x % 5 == 1 else PAD)
-    put(px, G, X0 + 7, Y0 - 1, PAD_D)                                   # the pad's notch
-    lotus(px, G, X0 + 9, Y0 - 2)
-    for a, b in ((-4, -4), (-3, -6), (-2, -7), (4, -4), (3, -6), (2, -7), (0, -8), (-1, -7), (1, -7), (-4, -3), (4, -3), (-3, -5), (3, -5)):
-        if px[X0 + 9 + a, Y0 + b][:3] not in (LOT_W, LOT_L, LOT, LOT_D, LOT_Y): put(px, G, X0 + 9 + a, Y0 + b, INK)
+        elif empty(px, G, x, Y0 - 1): put(px, G, x, Y0 - 1, INK)
+        if x < X0 + 6: put(px, G, x, Y0 + 1, INK)
+    put(px, G, X0 + 1, Y0 - 1, PAD_D)                                   # the pad's notch
+    sprite(px, G, LOTUS, LOTUS_PAL, X0 + 3, Y0 - 7, INK, over=True)
     blink = i in (5, 6)
-    frog = (".gG.gG.", "GWKGWKG" if not blink else "GkkGkkG", "GGGGGGG", "dLLLLLd", "GdLLLdG") if False else \
-           (("..gGg.", ".GGWKG", "gGGGGL", "GGdGLL", "dG.dG."), ("..gGg.", ".GGkkG", "gGGGGL", "GGdGLL", "dG.dG."))[blink]
-    sprite(px, G, frog, F_PAL, X0 - 3, Y0 - 6, INK, over=True)
-    if i in (12, 13): put(px, G, X0 + 3, Y0 - 3, (255, 150, 150))       # its throat swells
+    sprite(px, G, FROG[blink], F_PAL, X0 - 6, Y0 - 6, INK, over=True)
+    if i in (12, 13): put(px, G, X0 - 1, Y0 - 3, F_PAL["W"])            # its throat swells
 
     # ---- the right end: a nest of reeds on the water, three eggs in it
-    nx = X1 - 2
-    for a, c in ((-4, EGG), (-1, EGG_L), (2, EGG)):
-        for b in (-5, -4, -3):
-            put(px, G, nx + a, Y0 + b, EGG_L if b == -5 else c)
-            put(px, G, nx + a + 1, Y0 + b, c if b == -5 else EGG_D if a != -1 else EGG)
-        put(px, G, nx + a, Y0 - 6, INK) if empty(px, G, nx + a, Y0 - 6) else None
-    for r, (w, cols) in enumerate(((8, (STRAW_L, STRAW)), (8, (STRAW, STRAW_D)), (7, (STRAW, STRAW_D)), (5, (STRAW_D, STRAW_K)))):
-        for x in range(nx - w, nx + w + 1):
-            c = cols[(x + r * 2) % 3 == 0]
-            if r == 0 and (x + 1) % 4 == 0: c = (255, 236, 170)
-            put(px, G, x, Y0 - 3 + r, c)
-    for a, b, c in ((-9, -4, STRAW), (-10, -5, STRAW_L), (9, -4, STRAW), (10, -4, STRAW_D), (5, -4, STRAW_L), (-7, -4, STRAW_D)):
-        put(px, G, nx + a, Y0 + b, c)                                   # loose straws
+    sprite(px, G, NEST, NEST_PAL, X1 - 9, Y0 - 7, INK, over=True)
     # a firefly over each end, glowing now and then
     for fx, fy, off in ((X0 + 2, Y0 - 14, 3), (X1 + 5, Y0 - 9, 11)):
         ph = (i + off) % N
@@ -324,12 +320,12 @@ CHAT_LAG = (0, 4, 8, 12, 16, 18, 12, 6)             # how far it falls back and 
 CHAT_DIM = 0.50                                     # how bright a duck may be on the words' rows
 # the reeds of a tile: (column, kind, row of its tip, row its stem is lost in the water); kind 0 a blade leaning
 # left, 1 a blade leaning right, 2 a cattail
-CHAT_REEDS = ((3, 0, 0, 9), (5, 2, 0, 12), (8, 1, 1, 8), (17, 1, 0, 7), (20, 0, 1, 10), (29, 2, 0, 11), (31, 0, 0, 8),
-              (34, 1, 1, 9), (43, 0, 1, 7), (46, 1, 0, 10), (53, 2, 0, 12), (56, 1, 0, 8), (59, 0, 1, 9))
+CHAT_REEDS = ((5, 2, 0, 12), (9, 1, 2, 8), (18, 1, 2, 7), (21, 0, 2, 10), (29, 2, 0, 11), (33, 0, 2, 8),
+              (44, 0, 2, 7), (47, 1, 2, 10), (53, 2, 0, 12), (58, 1, 2, 9))
 CHAT_FROG = (("....gGGg..", "...gGWWKG.", "..gGGWKKG.", ".gGGGGGGGL", "gGGGGGLLL.", "GGdGGGLL..", "GddG.dGG..", "dGGGddGGG."),
              ("....gGGg..", "...gGGGGG.", "..gGGkkkG.", ".gGGGGGGGL", "gGGGGGLLL.", "GGdGGGLL..", "GddG.dGG..", "dGGGddGGG."))
 CHAT_HEAD = (".hYY..", "hYYYY.", "YYYKOO", "YYYYo.")
-CHAT_SLEEP = (".hYY..", "hYYYY.", "YYkkOO", "YYYYo.")
+CHAT_SLEEP = ("..hYY..", ".hYYYY.", ".YYYYYO", "YYKKYOo", "YYYYYY.")
 CHAT_GEM = (".......", "..hYY..", ".hYYYY.", ".YYYKOO", ".YYYYOo", ".yYYYa.", "..aaa..")
 
 
@@ -388,9 +384,16 @@ def chat_frame(G, i):
         wash = C.strength(u, rise=10, body=84, total=108)
         ph = (p + 2 * idle if step < 0 else p + 2 * (step % 4)) % 8      # ripples drift back, two columns a frame
         if y == 0 or y == 1:
-            c = None                                                     # the reeds' tips are drawn below; else air / the far bank
-            if y == 1:
-                c = lerp((26, 66, 74), (40, 96, 84), C.noise(p % 64, 0, 4, 4, 64, 16, 31))
+            # the reed bed's top: a fringe of leaves, their tips lit by the moon, ragged against the sky
+            n = C.noise(p % 64 if p < 100 else p + 7, 0, 2, 4, 64, 16, 31)
+            n2 = C.noise(p % 64 if p < 100 else p + 7, 0, 5, 4, 60, 16, 37)
+            if y == 0:
+                if n < 0.42: continue
+                c = R_L if n > 0.7 else R_M
+            else:
+                c = lerp(R_D, R_M, 0.9 * n2) if n < 0.42 else R_D if n < 0.6 else lerp(R_D, R_K, 0.5)
+        elif y == 2:
+            c = C.hush(lerp((16, 44, 52), water(x, y), 0.4 * C.noise(p % 64 if p < 100 else p + 7, 0, 2, 4, 64, 16, 41)), 0.045)
         elif y == 16:
             c = (150, 206, 240) if ph in (0, 1, 2) else (70, 126, 190) if ph in (3, 7) else (44, 88, 156)
             c = lerp(c, (236, 250, 255), 0.5 * wash if ph < 4 else 0.15 * wash)
@@ -412,8 +415,8 @@ def chat_frame(G, i):
             if not G.PX0 <= x <= G.PX1: continue
             if kind == 2:
                 if y == top: c = CAT_TIP
-                elif y <= top + 5:
-                    c = CAT_L if y < top + 5 else CAT
+                elif y <= top + 4:
+                    c = CAT_L if y < top + 4 else CAT
                     cc = CAT if y > top + 1 else CAT_D
                     if y >= 2: c, cc = C.hush(c, 0.11), C.hush(cc, 0.08)
                     if x + 1 <= G.PX1: C.put(px, G, x + 1, y, cc)
@@ -421,7 +424,7 @@ def chat_frame(G, i):
                     c = lerp((34, 78, 62), water(x, y), f ** 1.5)
             else:
                 c = (R_L, R_M)[y - top] if y <= top + 1 and y < 2 else lerp((44, 96, 66), water(x, y), f ** 1.2)
-            if y >= 2 and not (kind == 2 and y <= top + 5): c = C.hush(c, 0.06)
+            if y >= 2 and not (kind == 2 and y <= top + 4): c = C.hush(c, 0.055)
             C.put(px, G, x, y, c)
 
     for x0 in range(G.TILE0 - 64, G.R0, 64):
@@ -431,7 +434,7 @@ def chat_frame(G, i):
 
     # ---- the family
     if step >= 0:
-        def duck(rows, at, base, dim=True, lo=G.PX0 + 11, hi=G.PX1 - 9):
+        def duck(rows, at, base, dim=CHAT_DIM, lo=G.PX0 + 11, hi=G.PX1 - 9):
             """a sprite whose bill is `at` columns behind the front, standing on row base"""
             w, h = len(rows[0]), len(rows)
             for x in range(lo, hi + 1):
@@ -442,7 +445,7 @@ def chat_frame(G, i):
                     y = base - h + 1 + r
                     if v == "." or not 0 <= y <= 17: continue
                     c = D_PAL[v]
-                    if dim and C.words_row(G, y) and v not in "K": c = C.hush(c, CHAT_DIM)
+                    if C.words_row(G, y) and v not in "K": c = C.hush(c, dim)
                     C.put(px, G, x, y, c)
 
         def wake(at, w, n):
@@ -464,7 +467,7 @@ def chat_frame(G, i):
             T = step + (x0 - G.FLOW0) // 16
             lo, hi = max(G.PX0 + 11, x0), min(G.PX1 - 9, (G.TILE0 if x0 < G.TILE0 else x0 + 64 if x0 < G.R0 else G.W) - 1)
             if x0 >= G.TILE0 and x0 < G.R0: hi = min(hi, G.R0 - 1)
-            duck(CHAT_MOTHER, CHAT_FAMILY[0], 16 + (T % 2 == 0), lo=lo, hi=hi)
+            duck(CHAT_MOTHER, CHAT_FAMILY[0], 16 + (T % 2 == 0), dim=0.72, lo=lo, hi=hi)
             for k, at in enumerate(CHAT_FAMILY[1:]):
                 duck(CHAT_DUCKLING[(T + k) % 2], at, 16 + ((T + k) % 2), lo=lo, hi=hi)
             lag = CHAT_LAG[T % 8]
@@ -529,7 +532,7 @@ def chat_frame(G, i):
     for hx, rows, up in heads:
         for r, row in enumerate(rows):
             for c_, v in enumerate(row):
-                if v != ".": C.put(px, G, hx + c_, 6 - up + r, D_PAL[v] if v != "k" else D_PAL["a"])
+                if v != ".": C.put(px, G, hx + c_, 6 - up + r, D_PAL[v])
     if not home:
         for hx in (ex - 8, ex + 7):                                      # the eggs
             for r, row in enumerate((".LL.", "LLEE", "LEED", "LEED")):
