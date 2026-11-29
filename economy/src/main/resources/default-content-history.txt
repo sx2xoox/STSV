@@ -1193,6 +1193,7 @@ e4574aa6af6ac86a647ac630a84c859102aff4b6 economy/menus/hub.yml
 f6363cdf5ef1d819aed5c0532b88104865ebeef6 economy/menus/hub.yml
 264af958d1c1f8a82abadbc2e0dfd359115d27ec economy/menus/hub_minigame.yml
 556957fea0ba86f2fd0fbdb2e2c305a82389cf03 economy/menus/hub_minigame.yml
+a5e000b76d57d2a0554f1c59182c7be09d2c4fec economy/menus/hub_minigame.yml
 c09bc55207fbf0409a6976c6492f73e422e34f2f economy/menus/hub_minigame.yml
 c5486c0e1604c37c482dfbd38937e3e55342a090 economy/menus/hub_minigame.yml
 c71af41203688691b35ebff0da6a133d30ba43c3 economy/menus/hub_minigame.yml
