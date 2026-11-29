@@ -34,6 +34,8 @@ from pathlib import Path
 
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # python3 -I keeps the script's folder off the path: the modules below live here
+
 HERE = Path(__file__).parent
 REPO = HERE.parent.parent
 CONTENT = REPO / "content" / "stsv"
