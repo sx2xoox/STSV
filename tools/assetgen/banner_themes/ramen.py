@@ -157,7 +157,7 @@ def frame(G, i):
     for x in range(X0 - 2, X1 + 3):
         d = min(x - (X0 - 2), (X1 + 2) - x)
         dent = tc(x) in (4, 5, 12, 21, 22, 27)
-        glint = (tc(x) - i) % P in (0, 1) or tc(x) in (9, 17, 30)
+        glint = (tc(x) - i) % 16 in (0, 1) or tc(x) in (9, 30)
         top = Y_W if glint else Y_L if not dent else Y_M
         low = Y_M if not dent else Y_D
         if tc(x) in (13, 23): low = Y_L
@@ -177,7 +177,7 @@ def frame(G, i):
     for (x, y) in mouth:
         if (x, y) in back:
             c = Y_L if x < X1 - 8 else Y_M
-            if (tc(x) + i) % P in (7, 8) and (x, y - 1) not in mouth: c = Y_W
+            if (tc(x) + i) % 16 in (7, 8) and (x, y - 1) not in mouth: c = Y_W
             if (x, y - 1) in mouth: c = Y_M if x < X0 + 8 else Y_D
         elif (x, y) in inner:
             c = Y_D if tc(x) not in (2, 9, 10, 20, 27) else Y_DD
@@ -386,8 +386,8 @@ def chat_frame(G, i):
             a, b = 2 * math.pi * ph / 16 + t, 2 * math.pi * ph / 8 - t + 1.0
             sa, sb = math.sin(a), math.sin(b)
             sc = math.sin(2 * math.pi * (ph + 0.5) / 8 + t)
-            if y == 16: c = N_W if sc > 0.5 else N_L if sc > -0.3 else N_M if sc > -0.9 else B_D
-            elif y == 17: c = N_M if sb > 0.35 else N_D if sb > -0.7 else N_DD
+            if y == 16: c = N_W if sc > 0.5 else N_L if sc > -0.3 else N_M if sc > -0.75 else B_D
+            elif y == 17: c = N_L if sb > 0.6 else N_M if sb > -0.2 else N_D if sb > -0.9 else B_DD
             elif y == 15 and sa > 0.2: c = C.hush((250, 170, 40), 0.13 if sa > 0.7 else 0.10)
             elif y == 14 and sa > 0.86: c = C.hush((250, 170, 40), 0.075)
         px[x, y] = tuple(c) + (255,)

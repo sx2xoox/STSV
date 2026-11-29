@@ -30,7 +30,7 @@ STRAP_W, STRAP, STRAP_D = (255, 244, 186), (240, 206, 112), (176, 132, 56)
 # N numerals, E its edge seen side on) and its back (b border, l ground, m the printed panel, h the panel's middle)
 NOTE = {"B": (40, 112, 64), "L": (172, 226, 150), "H": (216, 248, 190), "M": (78, 156, 90), "P": (236, 252, 212),
         "N": (40, 112, 64), "E": (226, 246, 200),
-        "b": (22, 74, 48), "l": (70, 140, 88), "m": (112, 176, 114), "h": (56, 118, 76)}
+        "b": (22, 74, 48), "l": (78, 150, 94), "m": (132, 196, 130), "h": (60, 124, 80)}
 # the notes that stand in the bag's mouth: one upright before two that lean out (8 rows, and 6 for the chat line)
 FAN8 = (".....BBBBB.....",
         ".BB..BHLLB..BB.",
@@ -226,7 +226,6 @@ def bundle(plot, x0, y0, w=15, face=False, lift=0):
 def stack(plot, x0, bot, n=3, w=15, lift=0):
     """a neat stack of n banded bundles standing on row bot, its first column x0 (each a touch off the one under it)"""
     offs = (0, 1, 0, 1, 0)
-    for c in range(-1, w + 1): plot(x0 + c, bot + 1, INK_K) if False else None
     for k in range(n):
         y0 = bot - 2 - 4 * k
         top = k == n - 1
@@ -239,11 +238,12 @@ def stack(plot, x0, bot, n=3, w=15, lift=0):
 # ------------------------------------------------------------------------------------------------
 # The full banner
 # ------------------------------------------------------------------------------------------------
-# the rain: (zone, column from the zone's anchor, frames it is ahead, sway, pose it starts in, front layer?)
+# the rain: (zone, column from the zone's anchor, frames it is ahead, sway, where in its turn it starts, the row
+#   under the plate's top where it is out of sight: behind the plate, the bag or a stack)
 #   zones: 0 the left end (anchor PX0), 1 the centre part (anchor CX), 2 the right end (anchor PX1)
-RAIN = ((1, -19, 0, 1.6, 0, 0), (1, -6, 9, 1.2, 3, 0), (1, 7, 4, 1.8, 5, 0), (1, 19, 12, 1.4, 2, 0),
-        (1, -12, 6, 1.0, 6, 0), (1, 13, 15, 1.2, 1, 0),
-        (0, -2, 5, 1.2, 4, 0), (0, -17, 13, 1.0, 7, 0), (2, 4, 2, 1.2, 2, 0), (2, 17, 10, 1.0, 5, 0))
+RAIN = ((1, -19, 0, 1.6, 0, 2), (1, -6, 9, 1.2, 3, 2), (1, 7, 4, 1.8, 5, 2), (1, 19, 12, 1.4, 2, 2),
+        (1, -12, 6, 1.0, 6, 2), (1, 13, 15, 1.2, 1, 2),
+        (0, -9, 5, 0.5, 4, 10), (0, -9, 13, 0.5, 7, 10), (2, 4, 2, 1.2, 2, 2), (2, 13, 10, 0.5, 5, 10))
 COINS = ((1, -1, 2), (1, 23, 11), (0, -9, 8), (2, 11, 6))        # falling coins: zone, column, frames ahead
 
 
@@ -252,9 +252,9 @@ def frame(G, i):
     plot = lambda x, y, c: put(px, G, x, y, c)
     anchor = (G.PX0, G.CX, G.PX1)
     # ---- the rain, behind the plate: every note falls from the sky to behind the plate in the 16 frames
-    for zone, dx, ahead, sway, pose0, _ in RAIN:
+    for zone, dx, ahead, sway, pose0, drop in RAIN:
         p = (i + ahead) % N
-        y = G.PY0 - 24 + p * 1.75
+        y = G.PY0 - 24 + p * (24 + drop) / 15
         x = anchor[zone] + dx + sway * math.sin(2 * math.pi * (p / N) * 1.5 + dx)
         pose = TURN16[(p + 2 * pose0) % 16]
         if p == 0: pose = 2 if POSES[pose][2] == 0 else 6                 # it comes in edge on
