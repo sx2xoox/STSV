@@ -455,7 +455,17 @@ public final class StoreLayout {
         edge(STREET_R, "out");
         edge("street_m", "out");
         edge("street_m", STREET_L);
+        // a 수학여행 group waiting outside for room (StoreDay): on the pavement right of the door, clear of the walk
+        // (out - street_r along z 1.0) and of the lantern (x 7, z 2)
+        for (int i = 0; i < WAIT.length; i++) {
+            node(WAIT_NODE + i, WAIT[i][0], WAIT[i][1], (float) WAIT[i][2]);
+            edge(WAIT_NODE + i, "out");
+        }
     }
+
+    /** Where a group waits outside (x, z, the way they face) and the nodes' names (wait_0 ..). */
+    public static final double[][] WAIT = {{5.9, 2.3, 200}, {6.65, 2.35, 165}, {6.2, 0.3, 330}, {7.05, 0.35, 15}};
+    public static final String WAIT_NODE = "wait_";
 
     // ------------------------------------------------------------------------------------------ paths
 

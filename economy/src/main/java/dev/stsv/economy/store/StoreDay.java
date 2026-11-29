@@ -262,6 +262,7 @@ final class StoreDay {
         StoreLife.Crowd c = life().events().group();
         sh.crowdLeft = StoreLife.between(c.min(), c.max(), ThreadLocalRandom.current());
         sh.crowdClock = 0;
+        gather(sh, c);
         if (p != null) {
             HudModule.flash(p, Lang.mm("store.crowd-flash", "n", sh.crowdLeft), 3000);
             p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_CELEBRATE, 0.7f, 1.3f);
@@ -270,18 +271,70 @@ final class StoreDay {
     }
 
     private void crowd(StoreModule.Shift sh, int hour) {
-        if (sh.crowdLeft <= 0 || --sh.crowdClock > 0) return;
-        StoreLife.Crowd c = life().events().group();
+        if (sh.crowdLeft <= 0) {
+            endCrowd(sh);
+            return;
+        }
         ThreadLocalRandom rnd = ThreadLocalRandom.current();
+        if (!sh.waiting.isEmpty() && rnd.nextDouble() < 0.08) {   // the ones outside chatter while they wait
+            org.bukkit.entity.Mannequin w = sh.waiting.get(rnd.nextInt(sh.waiting.size()));
+            if (w.isValid()) w.swingMainHand();
+        }
+        if (--sh.crowdClock > 0) return;
+        StoreLife.Crowd c = life().events().group();
         sh.crowdClock = StoreLife.between(c.gapMin(), c.gapMax(), rnd);
         if (sh.guests.size() >= sh.shop.maxInside()) return;   // (the store holds as many as it holds: they wait outside)
-        StoreModule.Guest g = m.spawn(sh, c.kinds().get(rnd.nextInt(c.kinds().size())), hour, null, false, null);
+        String kind = c.kinds().get(rnd.nextInt(c.kinds().size()));
+        if (!sh.waiting.isEmpty()) {   // the next one in is one of those waiting outside: from where they stood
+            org.bukkit.entity.Mannequin w = sh.waiting.removeFirst();
+            int spot = sh.waitSpots.removeFirst();
+            String type = w.getPersistentDataContainer().get(WAIT_KIND, PersistentDataType.STRING);
+            if (type != null) kind = type;
+            w.remove();
+            sh.enterFrom = StoreLayout.WAIT_NODE + spot;
+        }
+        StoreModule.Guest g = m.spawn(sh, kind, hour, null, false, null);
+        sh.enterFrom = null;
         if (g == null) {
             sh.crowdLeft = 0;
+            endCrowd(sh);
             return;
         }
         sh.crowdLeft--;
         if (rnd.nextDouble() < 0.6) m.sayLine(g, life().events().lines("group"), Bubbles.Kind.CHATTER);
+    }
+
+    /** On a waiting mannequin: the bus kind it stands for. */
+    static final org.bukkit.NamespacedKey WAIT_KIND = new org.bukkit.NamespacedKey("economy", "store_wait_kind");
+
+    /** The group gathers on the pavement right of the door (as many as there are spots, the rest come along later). */
+    private void gather(StoreModule.Shift sh, StoreLife.Crowd c) {
+        BusModule bus = m.eco().bus();
+        if (bus == null || bus.spec() == null || !sh.shop.loaded()) return;
+        ThreadLocalRandom rnd = ThreadLocalRandom.current();
+        int n = Math.min(StoreLayout.WAIT.length, sh.crowdLeft);
+        for (int i = 0; i < n; i++) {
+            String kind = c.kinds().get(rnd.nextInt(c.kinds().size()));
+            BusSpec.Type type = bus.spec().types().get(kind);
+            if (type == null) continue;
+            double[] at = StoreLayout.WAIT[i];
+            Location l = sh.shop.at(at[0], 0, at[1], (float) at[2]);
+            Mannequin x = bus.spawnGuest(l, type, BusModule.pickSkin(type, false), false, y -> {
+                y.getPersistentDataContainer().set(StoreModule.GUEST, PersistentDataType.BYTE, (byte) 1);
+                y.getPersistentDataContainer().set(WAIT_KIND, PersistentDataType.STRING, kind);
+                y.setDescription(net.kyori.adventure.text.Component.empty());
+            });
+            if (x == null) continue;
+            sh.waiting.add(x);
+            sh.waitSpots.add(i);
+        }
+    }
+
+    /** The group is in (or the shift is over): whoever still waits outside goes. */
+    void endCrowd(StoreModule.Shift sh) {
+        for (Mannequin x : sh.waiting) if (x.isValid()) x.remove();
+        sh.waiting.clear();
+        sh.waitSpots.clear();
     }
 
     // ---- 본사 점검
@@ -321,15 +374,16 @@ final class StoreDay {
         BusSpec.Type type = bus == null || bus.spec() == null ? null : bus.spec().types().get(in.kind());
         if (type == null) return false;
         StoreLayout.Layout l = sh.shop.layout();
-        List<String> things = new ArrayList<>();
-        for (String place : l.spots().keySet()) {
-            for (StoreSpec.Product pr : m.spec().products().values()) if (pr.place().equals(place)) {
-                things.add(pr.id());
-                break;
-            }
-        }
-        List<Shopper.Stop> round = Shopper.plan(l, things, id -> m.spec().products().get(id).place(), "door");
-        Shopper s = new Shopper(type.id(), false, round, List.of(), 80, m.spec().spawn().speed() * 0.8, 1, 140, l.nodes().get("out"));
+        Chores ch = sh.shop.chores;
+        List<Integer> cups = new ArrayList<>();
+        for (int i = 0; i < StoreLayout.EAT.size(); i++) if (ch.cup(i)) cups.add(i);
+        // every shelf, and whatever is wrong in the store when they come in (StoreDay.check at each)
+        List<Shopper.Stop> round = Inspection.route(l, place -> {
+            for (StoreSpec.Product pr : m.spec().products().values()) if (pr.place().equals(place)) return pr.id();
+            return null;
+        }, new ArrayList<>(ch.spills()), cups, sh.shop.has("kettle") && ch.water(m.rules().mess().water()) <= 0, !ch.boxes().isEmpty());
+        Shopper s = new Shopper(type.id(), false, round, List.of(), 80, m.spec().spawn().speed() * 0.8, 1, 70,
+                l.nodes().get(ThreadLocalRandom.current().nextBoolean() ? StoreLayout.STREET_L : StoreLayout.STREET_R));
         Location at = sh.shop.at(s.x(), 0, s.z(), s.yaw());
         if (!at.getWorld().isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4)) return false;
         Mannequin man = bus.spawnGuest(at, type, in.skin(), false, x -> {
@@ -337,6 +391,11 @@ final class StoreDay {
             x.setDescription(net.kyori.adventure.text.Component.empty());   // (not "NPC")
             x.customName(Lang.mm("store.inspector-name"));
             x.setCustomNameVisible(true);
+            if (m.has(CLIPBOARD) && x.getEquipment() != null) {   // the clipboard in hand
+                org.bukkit.inventory.ItemStack clip = StoreBuilder.shown(m.core(), CLIPBOARD);
+                clip.editMeta(meta -> meta.getPersistentDataContainer().set(StoreModule.GUEST, PersistentDataType.BYTE, (byte) 1));
+                x.getEquipment().setItemInMainHand(clip);
+            }
         });
         StoreModule.Guest g = new StoreModule.Guest(s, type, man);
         g.inspector = true;
@@ -346,24 +405,41 @@ final class StoreDay {
         sh.inspector = g;
         sh.inspectUntil = System.currentTimeMillis() + in.seconds() * 1000L;
         s.begin(new Look(sh));
-        World w = at.getWorld();
-        Location door = sh.shop.at(StoreLayout.DOOR0 + 0.5, 2, StoreLayout.FRONT + 1.5, 0);
-        w.playSound(door, Sound.BLOCK_NOTE_BLOCK_BELL, 0.8f, 1.7f);
         if (p != null) {
             p.sendMessage(Lang.msg("store.inspect", "s", in.seconds(), "pass", in.pass()));
         }
         return true;
     }
 
-    /** One tick of the inspector: along the shelves, a word at each, out when done (or the time is up), then the verdict. */
+    /** The clipboard the inspector carries, and leaves on the counter with the score. */
+    static final String CLIPBOARD = "economy:store_clipboard";
+
+    /**
+     * One tick of the inspector: along the shelves and to whatever was wrong, a nod or the head shaken at each (a word now
+     * and then, a note on the clipboard where it is bad), out when done (or the time is up), then the verdict.
+     */
     void stepInspector(StoreModule.Shift sh, StoreModule.Guest g) {
         Look env = new Look(sh);
+        if (!g.entered && g.s.z() >= StoreLayout.FRONT + 0.5) {   // in through the door: its bell
+            g.entered = true;
+            World w = sh.shop.world();
+            if (w != null) w.playSound(sh.shop.at(StoreLayout.DOOR0 + 0.5, 2, StoreLayout.FRONT + 1.5, 0), Sound.BLOCK_NOTE_BLOCK_BELL, 0.8f, 1.7f);
+        }
         Shopper.Event e = g.s.tick(env);
         m.move(sh, g);
         if (e == Shopper.Event.BROWSING && g.s.browsing() != null) {
-            boolean bad = "empty".equals(sh.shop.chores.state(m.spec(), g.s.browsing().place()))
-                    || (g.s.browsing().place().equals(m.rules().waste().place()) && sh.shop.chores.expired(g.s.browsing().place()) > 0);
-            m.sayLine(g, life().events().lines(bad ? "inspect-bad" : "inspect-good"));
+            boolean bad = wrong(sh, g.s.browsing().place());
+            int[][] look = Inspection.gesture(bad);
+            int at = 6;   // (a moment to look first)
+            for (int[] l : look) {
+                int when = at;
+                Bukkit.getScheduler().runTaskLater(m.eco(), () -> m.look(g, l[0], l[1], l[2] + 1, false), when);
+                at += l[2];
+            }
+            if (bad) Bukkit.getScheduler().runTaskLater(m.eco(), () -> {
+                if (g.m.isValid()) g.m.swingMainHand();   // a note on the clipboard
+            }, at + 4L);
+            if (bad || ThreadLocalRandom.current().nextDouble() < 0.25) m.sayLine(g, life().events().lines(bad ? "inspect-bad" : "inspect-good"));
         }
         Shopper.State st = g.s.state();
         if ((st == Shopper.State.QUEUE || System.currentTimeMillis() > sh.inspectUntil) && st != Shopper.State.LEAVE && st != Shopper.State.GONE) {
@@ -376,7 +452,23 @@ final class StoreDay {
         }
     }
 
-    /** The inspection's verdict (once): its score, a bonus or a fine. */
+    /** Whether what the inspector looks at (a stop's place) is wrong now. */
+    private boolean wrong(StoreModule.Shift sh, String place) {
+        Chores ch = sh.shop.chores;
+        if (place.startsWith(Inspection.MESS)) return ch.spills().contains(place.substring(Inspection.MESS.length()));
+        if (place.startsWith(Inspection.CUP)) {
+            try {
+                return ch.cup(Integer.parseInt(place.substring(Inspection.CUP.length())));
+            } catch (NumberFormatException x) {
+                return false;
+            }
+        }
+        if (place.equals(Inspection.KETTLE)) return ch.water(m.rules().mess().water()) <= 0;
+        if (place.equals(Inspection.BOXES)) return !ch.boxes().isEmpty();
+        return "empty".equals(ch.state(m.spec(), place)) || (place.equals(m.rules().waste().place()) && ch.expired(place) > 0);
+    }
+
+    /** The inspection's verdict (once): its score, a bonus or a fine; the score sheet left on the counter. */
     private void judge(StoreModule.Shift sh) {
         if (sh.inspector == null) return;
         StoreModule.Guest g = sh.inspector;
@@ -390,13 +482,14 @@ final class StoreDay {
         StoreLife.Inspect in = life().events().inspect();
         StoreLife.Inspect.Verdict v = in.verdict(score);
         Player p = m.worker(sh);
+        sheet(sh, g, score, v);
         switch (v) {
             case GOOD -> {
                 sh.log.bonus(in.good());
                 long paid = m.payNow(sh);
                 if (p != null) {
                     p.sendMessage(Lang.msg("store.inspect-good", "score", score, "g", StoreModule.gold(paid)));
-                    p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.4f);
+                    p.playSound(p.getLocation(), Sound.UI_TOAST_IN, 0.9f, 1.2f);
                 }
             }
             case BAD -> {
@@ -404,13 +497,48 @@ final class StoreDay {
                 m.payNow(sh);
                 if (p != null) {
                     p.sendMessage(Lang.msg("store.inspect-bad", "score", score, "g", StoreModule.gold(in.fine())));
-                    p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.7f, 0.8f);
+                    p.playSound(p.getLocation(), Sound.BLOCK_ANVIL_LAND, 0.3f, 1.6f);
                 }
             }
             default -> {
                 if (p != null) p.sendMessage(Lang.msg("store.inspect-ok", "score", score));
             }
         }
+    }
+
+    /** How long the score sheet lies on the counter (ticks). */
+    static final int SHEET_TICKS = 20 * 15;
+
+    /**
+     * The score sheet: the inspector's arm, and a clipboard on the counter by the customer display with the score written
+     * on it (red under the pass mark), for a while.
+     */
+    private void sheet(StoreModule.Shift sh, StoreModule.Guest g, int score, StoreLife.Inspect.Verdict v) {
+        if (!m.has(CLIPBOARD) || !sh.shop.loaded()) return;
+        if (g.m.isValid()) g.m.swingMainHand();
+        org.bukkit.entity.ItemDisplay board = m.display(sh.shop.at(StoreLayout.PROP_X, StoreLayout.TOP, StoreLayout.PROP_Z + 0.12, 270), CLIPBOARD, 0.75f);
+        String colour = v == StoreLife.Inspect.Verdict.BAD ? "<#c0302a>" : v == StoreLife.Inspect.Verdict.GOOD ? "<#1f9d55>" : "<#303030>";
+        Location at = sh.shop.at(StoreLayout.PROP_X, StoreLayout.TOP + 0.012, StoreLayout.PROP_Z + 0.12, 270);
+        TextDisplay mark = at.getWorld().spawn(at, TextDisplay.class, d -> {
+            d.setPersistent(false);
+            d.text(dev.stsv.core.util.Text.mm(colour + "<b>" + score + "</b>"));
+            d.setBillboard(Display.Billboard.FIXED);
+            d.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
+            d.setShadowed(false);
+            // lying on the sheet, its top away from the worker (they read it from behind the counter)
+            d.setTransformation(new Transformation(new Vector3f(0, 0, 0.02f), new Quaternionf().rotationX((float) Math.toRadians(-90)),
+                    new Vector3f(0.45f, 0.45f, 0.45f), new Quaternionf()));
+            d.setViewRange(0.3f);
+            d.getPersistentDataContainer().set(StoreModule.GUEST, PersistentDataType.BYTE, (byte) 1);
+        });
+        sh.fx.add(board);
+        sh.fx.add(mark);
+        Bukkit.getScheduler().runTaskLater(m.eco(), () -> {
+            board.remove();
+            mark.remove();
+            sh.fx.remove(board);
+            sh.fx.remove(mark);
+        }, SHEET_TICKS);
     }
 
     // ------------------------------------------------------------------------------------------ 발주

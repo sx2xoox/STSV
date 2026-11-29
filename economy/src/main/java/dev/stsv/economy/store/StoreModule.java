@@ -135,6 +135,39 @@ public final class StoreModule extends EcoModule {
     /** §17: what a worker holds in place of the scanner, and the actions shown in the world */
     private final StoreHands hands = new StoreHands(this);
     private final StoreShow show = new StoreShow(this);
+    /** the doors and the 24시 sticker of every loaded store */
+    private final StoreFront front = new StoreFront(this);
+    /** customers still walking out after the shift ended (nobody serves them any more) */
+    private final List<Out> leaving = new ArrayList<>();
+
+    /** A customer on their way out of a closed store, gone by `until` (tick) at the latest. */
+    private record Out(Shop shop, Guest g, long until) {}
+
+    /** The walk out of a closed store: no shelves to take from, no line. */
+    private static final Shopper.Env AWAY = new Shopper.Env() {
+        @Override
+        public List<StoreLayout.Node> path(String from, String to) {
+            return StoreLayout.path(StoreLayout.of(), from, to);
+        }
+
+        @Override
+        public boolean take(String place) {
+            return false;
+        }
+
+        @Override
+        public int line(Shopper s) {
+            return -1;
+        }
+
+        @Override
+        public StoreLayout.Node queueSpot(int i) {
+            List<StoreLayout.Node> q = StoreLayout.of().queue();
+            return q.get(Math.min(i, q.size() - 1));
+        }
+    };
+    /** The longest a customer walks out of a closed store (ticks). */
+    static final int WALK_OUT = 20 * 20;
 
     private record Confirm(String what, String key, long at) {}
 
@@ -201,6 +234,9 @@ public final class StoreModule extends EcoModule {
     protected void stop() {
         if (job != null && job.running()) job.cancel();
         for (Shop s : shops.values()) if (s.shift != null) clockOut(s, "store.out-reload");
+        for (Out o : leaving) gone(o.g());
+        leaving.clear();
+        front.clear();
         working.clear();
         bubbles.clear();
         for (Shop s : shops.values()) if (s.label != null) s.label.remove();
@@ -472,6 +508,10 @@ public final class StoreModule extends EcoModule {
         ItemDisplay visitProp;
         /** an admin's 단골: the next customer asks for their usual */
         boolean forceUsual, forceBus;
+        /** 수학여행: the group waiting outside for room (mannequins only); the node the next customer starts from (once) */
+        final List<Mannequin> waiting = new ArrayList<>();
+        String enterFrom;
+        final List<Integer> waitSpots = new ArrayList<>();
         final List<Guest> guests = new ArrayList<>();
         final List<Shopper> line = new ArrayList<>();
         final Map<String, ItemDisplay> boxes = new HashMap<>();
@@ -647,7 +687,11 @@ public final class StoreModule extends EcoModule {
             for (Guest g : new ArrayList<>(sh.guests)) step(sh, g);
             oven(sh);
         }
-        if (ticks % 4 == 0) aim();
+        if (!leaving.isEmpty()) walkOut();
+        if (ticks % 4 == 0) {
+            aim();
+            front.tick(shops.values(), ticks);
+        }
     }
 
     /** What each worker looks at (a POS key, a thing to scan, a box) glows, so a click lands where they think it does. */
@@ -707,9 +751,9 @@ public final class StoreModule extends EcoModule {
             // the truck
             List<String> came = shop.chores.delivery(spec, Chores.slot(w.getFullTime(), spec.deliveries()), day.orderedBox(shop));   // 발주: its box too
             if (!came.isEmpty()) {
-                showBoxes(sh);
+                showBoxes(sh, came);
                 p.sendMessage(Lang.msg("store.delivery", "n", came.size()));
-                truck(sh);
+                truck(sh, came.size());
             }
             // customers
             sh.nextSpawn -= 1;
@@ -813,7 +857,7 @@ public final class StoreModule extends EcoModule {
         for (UUID u : sh.helper == null ? List.of(sh.worker) : List.of(sh.worker, sh.helper)) {
             Player x = Bukkit.getPlayer(u);
             if (x == null) continue;
-            if (isTool(x.getInventory().getChestplate())) x.getInventory().setChestplate(tool(vest(u, night)));
+            if (isTool(x.getInventory().getChestplate())) StoreVest.wear(x.getInventory(), tool(vest(u, night)));
             if (night) x.sendMessage(Lang.msg("store.in-night", "x", String.format(java.util.Locale.ROOT, "%.1f", life.night().pay())));
         }
     }
@@ -830,15 +874,15 @@ public final class StoreModule extends EcoModule {
         sh.emptySince = now;
         String box = ch.quick(spec);
         if (box == null) return;
-        showBoxes(sh);
-        truck(sh);
+        showBoxes(sh, List.of(box));
+        truck(sh, 1);
         p.sendMessage(Lang.msg("store.delivery", "n", 1));
     }
 
     static final long QUICK_MS = 120_000;
 
-    /** The truck was here: the stockroom door swings open and shut, a thud. */
-    private void truck(Shift sh) {
+    /** The truck was here: the stockroom door swings open, the boxes come in one by one (showBoxes), the door shuts. */
+    private void truck(Shift sh, int boxes) {
         Shop shop = sh.shop;
         World w = shop.world();
         if (w == null) return;
@@ -848,8 +892,11 @@ public final class StoreModule extends EcoModule {
         Bukkit.getScheduler().runTaskLater(eco, () -> {
             backDoor(shop, false);
             w.playSound(at, Sound.BLOCK_IRON_DOOR_CLOSE, 0.8f, 1.0f);
-        }, 24L);
+        }, BOX_FIRST + (long) BOX_GAP * Math.max(0, boxes - 1) + 16L);
     }
+
+    /** A delivery's boxes come in through the back door: the first this many ticks after it opens, the rest this far apart. */
+    static final int BOX_FIRST = 6, BOX_GAP = 6;
 
     private static void backDoor(Shop shop, boolean open) {
         World w = shop.world();
@@ -1012,7 +1059,12 @@ public final class StoreModule extends EcoModule {
         // a mess or a 취객 asleep at the bar sours them the moment they walk in
         double start = spec.mood().start() + rules.mess().mood() * Math.min(rules.mess().most(), shop.chores.messes());
         for (Guest x : sh.guests) if (x.sleeping) start -= 5;
-        Shopper s = new Shopper(typeId, shiny, round, Shopper.counterThings(things, placeOf), start, speed, type.mood(), browse,
+        String from = sh.enterFrom;   // (one of a group waiting outside: from where they stood, home up the pavement)
+        sh.enterFrom = null;
+        Shopper s = from != null && l.nodes().containsKey(from)
+                ? new Shopper(typeId, shiny, round, Shopper.counterThings(things, placeOf), start, speed, type.mood(), browse, l.nodes().get(from),
+                StoreLayout.STREET_R)
+                : new Shopper(typeId, shiny, round, Shopper.counterThings(things, placeOf), start, speed, type.mood(), browse,
                 l.nodes().get(rnd.nextBoolean() ? StoreLayout.STREET_L : StoreLayout.STREET_R));   // walking up the pavement
         Location at = sh.shop.at(s.x(), 0, s.z(), s.yaw());
         if (!at.getWorld().isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4)) return null;
@@ -1135,7 +1187,11 @@ public final class StoreModule extends EcoModule {
 
     /** The mannequin (and a partner) where its shopper is now. */
     void move(Shift sh, Guest g) {
-        Location to = sh.shop.at(g.s.x(), 0, g.s.z(), g.s.yaw());
+        move(sh.shop, g);
+    }
+
+    private void move(Shop shop, Guest g) {
+        Location to = shop.at(g.s.x(), 0, g.s.z(), g.s.yaw());
         if (ticks < g.lookUntil) {   // a glance, a nod, the head down
             to.setYaw(g.lookTurn ? g.lookYaw : to.getYaw() + g.lookYaw);
             to.setPitch(g.lookPitch);
@@ -1153,7 +1209,7 @@ public final class StoreModule extends EcoModule {
             // a step behind on their right
             double r = Math.toRadians(g.s.yaw());
             double px = g.s.x() - Math.sin(r) * 0.55 + Math.cos(r) * 0.5, pz = g.s.z() - Math.cos(r) * 0.55 - Math.sin(r) * 0.5;
-            g.partner.teleport(sh.shop.at(px, 0, pz, g.s.yaw()));
+            g.partner.teleport(shop.at(px, 0, pz, g.s.yaw()));
         }
     }
 
@@ -1165,21 +1221,34 @@ public final class StoreModule extends EcoModule {
         if (c != null && c.isValid()) c.remove();
     }
 
-    /** What they took shows in their hand (the last thing). */
+    /** What they took shows in their hands: one thing, two (one a hand), from three a basket (StoreMotion.carry). */
     private void hold(Guest g) {
         if (g.s.got().isEmpty()) return;
         EntityEquipment eq = g.m.getEquipment();
         if (eq == null) return;
-        ItemStack it = StoreBuilder.shown(core, spec.products().get(g.s.got().getLast()).item());
-        if (eq.getItemInMainHand().getType().isAir() || eq.getItemInMainHand().getPersistentDataContainer().has(GUEST)) {
-            it.editMeta(m -> m.getPersistentDataContainer().set(GUEST, PersistentDataType.BYTE, (byte) 1));
-            eq.setItemInMainHand(it);
-        } else eq.setItemInOffHand(it);
+        String[] c = StoreMotion.carry(g.s.got(), own(eq.getItemInMainHand()), own(eq.getItemInOffHand()), has(StoreMotion.BASKET));
+        for (int h = 0; h < 2; h++) {
+            if (c[h] == null) continue;
+            ItemStack it = null;
+            if (!c[h].isEmpty()) {
+                StoreSpec.Product pr = spec.products().get(c[h]);
+                it = StoreBuilder.shown(core, pr != null ? pr.item() : c[h]);
+                it.editMeta(m -> m.getPersistentDataContainer().set(GUEST, PersistentDataType.BYTE, (byte) 1));
+            }
+            if (h == 0) eq.setItemInMainHand(it);
+            else eq.setItemInOffHand(it);
+        }
     }
 
-    /** They leave without buying (angry, waited too long): ★1, nothing earned. */
+    /** A hand holding the customer's own thing (not the store's: a bus prop). */
+    private static boolean own(ItemStack it) {
+        return it != null && !it.getType().isAir() && !it.getPersistentDataContainer().has(GUEST);
+    }
+
+    /** They leave without buying (angry, waited too long): ★1, nothing earned. What they carried of the store's stays. */
     private void lose(Shift sh, Guest g, Shopper.Exit why) {
         clearPrompts(sh, g);
+        emptyHands(g);
         g.s.hold(false);
         if (sh.till != null && sh.till.g == g) clearTill(sh);
         if (sh.parked != null && sh.parked.g == g) sh.parked = null;
@@ -1213,6 +1282,64 @@ public final class StoreModule extends EcoModule {
         if (g.m.isValid()) g.m.remove();
         if (g.partner != null && g.partner.isValid()) g.partner.remove();
     }
+
+    /** A customer's mannequins away at once (no walk). */
+    private void gone(Guest g) {
+        bubbles.forget(g.m);
+        bubbles.forget(g.partner);
+        stand(g);
+        if (g.m.isValid()) g.m.remove();
+        if (g.partner != null && g.partner.isValid()) g.partner.remove();
+    }
+
+    /** The shift is over: this customer puts back what they had not paid for and walks out the door, back up the pavement. */
+    private void sendOut(Shop shop, Guest g) {
+        stand(g);
+        g.s.hold(false);
+        g.lookUntil = 0;
+        if (!g.tallied) emptyHands(g);
+        g.s.leave(AWAY, Shopper.Exit.EMPTY);
+        leaving.add(new Out(shop, g, ticks + WALK_OUT));
+    }
+
+    /** What a customer carries of the store's (their goods, the basket) goes back: their own things stay in their hands. */
+    private static void emptyHands(Guest g) {
+        EntityEquipment eq = g.m.isValid() ? g.m.getEquipment() : null;
+        if (eq == null) return;
+        if (eq.getItemInMainHand().getPersistentDataContainer().has(GUEST)) eq.setItemInMainHand(null);
+        if (eq.getItemInOffHand().getPersistentDataContainer().has(GUEST)) eq.setItemInOffHand(null);
+    }
+
+    /** One tick of the customers walking out of closed stores. */
+    private void walkOut() {
+        for (java.util.Iterator<Out> i = leaving.iterator(); i.hasNext(); ) {
+            Out o = i.next();
+            Guest g = o.g();
+            if (shops.get(o.shop().name) != o.shop() || !g.m.isValid() || !o.shop().loaded() || ticks > o.until()
+                    || g.s.tick(AWAY) == Shopper.Event.LEFT) {
+                gone(g);
+                i.remove();
+                continue;
+            }
+            move(o.shop(), g);
+        }
+    }
+
+    /** The customers in and about a store now (its shift's, and those still walking out of it). */
+    List<Guest> guestsAt(Shop shop) {
+        List<Guest> out = new ArrayList<>();
+        if (shop.shift != null) out.addAll(shop.shift.guests);
+        for (Out o : leaving) if (o.shop() == shop) out.add(o.g());
+        return out;
+    }
+
+    /** Whether this store is being built (or taken down) now. */
+    boolean building(String store) {
+        return job != null && job.running() && store.equals(jobStore);
+    }
+
+    /** Where the basket of the customer at the till is set down: by their feet, its floor (drawn 6 px up the model) on the floor. */
+    static final double BASKET_X = -1.6, BASKET_Y = 6 / 16.0, BASKET_Z = 7.98;
 
     /** A customer says a line of their kind (a speech bubble over them). */
     void say(Guest g, String situation) {
@@ -1254,9 +1381,12 @@ public final class StoreModule extends EcoModule {
         }
         reach(g, Math.min(3, things.size()), 3);
         EntityEquipment eq = g.m.getEquipment();
-        if (eq != null) {
-            if (eq.getItemInMainHand().getPersistentDataContainer().has(GUEST)) eq.setItemInMainHand(null);
-            if (eq.getItemInOffHand().getPersistentDataContainer().has(GUEST)) eq.setItemInOffHand(null);
+        boolean basket = eq != null && ((StoreMotion.BASKET.equals(dev.stsv.economy.util.Items.key(eq.getItemInMainHand())) || StoreMotion.BASKET.equals(dev.stsv.economy.util.Items.key(eq.getItemInOffHand()))));
+        emptyHands(g);
+        if (basket && has(StoreMotion.BASKET_EMPTY)) {   // the basket down at their feet while their things go up on the counter
+            ItemDisplay b = display(sh.shop.at(BASKET_X, BASKET_Y, BASKET_Z, 90), StoreMotion.BASKET_EMPTY, 1f);
+            putDown(b, 1f, 0);
+            t.extra.add(b);
         }
         if (g.usual) {   // 단골 메뉴: "늘 먹던 걸로" — the worker fetches it from its shelf
             t.hold = true;
@@ -2097,13 +2227,41 @@ public final class StoreModule extends EcoModule {
 
     /** The boxes waiting by the back door, as displays (again from the chores). */
     private void showBoxes(Shift sh) {
+        showBoxes(sh, List.of());
+    }
+
+    /**
+     * The same; the boxes of `came` (a delivery now) are carried in through the back door one after another: each slides
+     * from the doorway to its place on the pile with a thud.
+     */
+    private void showBoxes(Shift sh, List<String> came) {
         for (ItemDisplay d : sh.boxes.values()) d.remove();
         sh.boxes.clear();
         List<HallLayout.Point> spots = StoreLayout.of().boxes();
-        int i = 0;
+        int i = 0, k = 0;
+        Shop shop = sh.shop;
         for (String box : sh.shop.chores.boxes()) {
             HallLayout.Point p = spots.get(Math.min(i++, spots.size() - 1));
-            sh.boxes.put(box, display(sh.shop.at(p), "economy:store_box_" + box, 1f));
+            ItemDisplay d = display(shop.at(p), "economy:store_box_" + box, 1f);
+            sh.boxes.put(box, d);
+            if (!came.contains(box)) continue;
+            // in from the doorway (5.5, 15): hidden there until its turn, then over to its place
+            double[] o = shop.site.at(p.x(), p.y(), p.z()), door = shop.site.at(StoreLayout.DOOR1 + 0.5, 0, StoreLayout.BACK + 0.4);
+            Transformation t = d.getTransformation();
+            Vector3f from = new Vector3f((float) (door[0] - o[0]), (float) (door[1] - o[1]), (float) (door[2] - o[2]));
+            d.setTransformation(new Transformation(from, t.getLeftRotation(), new Vector3f(0.01f, 0.01f, 0.01f), t.getRightRotation()));
+            int when = BOX_FIRST + BOX_GAP * k++;
+            Bukkit.getScheduler().runTaskLater(eco, () -> {
+                if (!d.isValid()) return;
+                d.setTransformation(new Transformation(from, t.getLeftRotation(), t.getScale(), t.getRightRotation()));
+                Bukkit.getScheduler().runTaskLater(eco, () -> {
+                    if (!d.isValid()) return;
+                    d.setInterpolationDelay(0);
+                    d.setInterpolationDuration(4);
+                    d.setTransformation(t);
+                    d.getWorld().playSound(d.getLocation(), Sound.BLOCK_WOOD_PLACE, 0.5f, 0.8f);
+                }, 1L);
+            }, when);
         }
     }
 
@@ -2424,8 +2582,7 @@ public final class StoreModule extends EcoModule {
         }
         World sw = shop.world();
         boolean night = !test && sw != null && life.night().at(Chores.hour(sw.getTime()));
-        PlayerInventory inv = p.getInventory();
-        if (inv.getChestplate() == null || inv.getChestplate().getType().isAir()) inv.setChestplate(tool(vest(p.getUniqueId(), night)));
+        StoreVest.wear(p.getInventory(), tool(vest(p.getUniqueId(), night)));   // (a chest piece worn goes inside the vest)
         Shift sh = new Shift(shop, p.getUniqueId(), test);
         sh.night = night;
         Location l = p.getLocation();
@@ -2468,17 +2625,18 @@ public final class StoreModule extends EcoModule {
         working.remove(sh.worker);
         clearTill(sh);
         Player worker = Bukkit.getPlayer(sh.worker);
+        // the customers go out through the door (the server stopping, an admin's work: gone at once)
+        boolean walk = !"store.out-reload".equals(why) && !"store.out-admin".equals(why) && shop.loaded();
         for (Guest g : new ArrayList<>(sh.guests)) {
             if (g.visit != null && !g.visitDone && g.visitor != null && worker != null) {   // another module's customer never served
                 g.visitDone = true;
                 g.visitor.missed(worker, shop.name, g.visit);
             }
-            bubbles.forget(g.m);
-            bubbles.forget(g.partner);
-            stand(g);
-            if (g.m.isValid()) g.m.remove();
-            if (g.partner != null && g.partner.isValid()) g.partner.remove();
+            clearPrompts(sh, g);
+            if (walk && g.m.isValid()) sendOut(shop, g);
+            else gone(g);
         }
+        day.endCrowd(sh);
         sh.guests.clear();
         sh.line.clear();
         sh.parked = null;
@@ -2588,8 +2746,7 @@ public final class StoreModule extends EcoModule {
             p.sendMessage(Lang.msg("store.inventory-full"));
             return;
         }
-        PlayerInventory inv = p.getInventory();
-        if (inv.getChestplate() == null || inv.getChestplate().getType().isAir()) inv.setChestplate(tool(vest(p.getUniqueId(), sh.night)));
+        StoreVest.wear(p.getInventory(), tool(vest(p.getUniqueId(), sh.night)));
         sh.helper = p.getUniqueId();
         sh.helperLog = new ShiftLog();
         sh.helperStarted = System.currentTimeMillis();
@@ -2695,7 +2852,7 @@ public final class StoreModule extends EcoModule {
         p.getWorld().spawnParticle(Particle.FIREWORK, p.getLocation().add(0, 1.2, 0), 40, 0.4, 0.5, 0.4, 0.12);
         Shop at = working.get(u);
         if (at != null && at.shift != null) {   // the vest of the new rank on at once; whoever works beside them hears
-            if (isTool(p.getInventory().getChestplate())) p.getInventory().setChestplate(tool(vest(u, at.shift.night)));
+            if (isTool(p.getInventory().getChestplate())) StoreVest.wear(p.getInventory(), tool(vest(u, at.shift.night)));
             UUID other = u.equals(at.shift.worker) ? at.shift.helper : at.shift.worker;
             Player x = other == null ? null : Bukkit.getPlayer(other);
             if (x != null) x.sendMessage(Lang.msg("store.rank-other", "player", p.getName(), "rank", r.name()));
@@ -2774,11 +2931,42 @@ public final class StoreModule extends EcoModule {
     }
 
     private static void stripTools(Player p) {
+        stripTools(p, true);
+    }
+
+    /**
+     * Takes the scanner, the vest and anything held away; `giveBack`: the chest piece the vest kept goes back on (or into
+     * the bag, or at their feet). Without it (a death that drops everything) the drops already carry it.
+     */
+    private static void stripTools(Player p, boolean giveBack) {
         PlayerInventory inv = p.getInventory();
-        for (int i = 0; i < inv.getSize(); i++) if (isTool(inv.getItem(i))) inv.setItem(i, null);
-        if (isTool(inv.getChestplate())) inv.setChestplate(null);
-        if (isTool(inv.getItemInOffHand())) inv.setItemInOffHand(null);
-        if (isTool(p.getItemOnCursor())) p.setItemOnCursor(null);
+        List<ItemStack> own = new ArrayList<>();
+        java.util.function.Consumer<ItemStack> keep = it -> {
+            ItemStack o = StoreVest.own(it);
+            if (o != null) own.add(o);
+        };
+        for (int i = 0; i < inv.getSize(); i++) if (isTool(inv.getItem(i))) {
+            keep.accept(inv.getItem(i));
+            inv.setItem(i, null);
+        }
+        if (isTool(inv.getChestplate())) {
+            keep.accept(inv.getChestplate());
+            inv.setChestplate(null);
+        }
+        if (isTool(inv.getItemInOffHand())) {
+            keep.accept(inv.getItemInOffHand());
+            inv.setItemInOffHand(null);
+        }
+        if (isTool(p.getItemOnCursor())) {
+            keep.accept(p.getItemOnCursor());
+            p.setItemOnCursor(null);
+        }
+        if (!giveBack) return;
+        for (ItemStack o : own) {
+            ItemStack chest = inv.getChestplate();
+            if (chest == null || chest.getType().isAir()) inv.setChestplate(o);
+            else for (ItemStack left : inv.addItem(o).values()) p.getWorld().dropItem(p.getLocation(), left);
+        }
     }
 
     // ------------------------------------------------------------------------------------------ events
@@ -2921,7 +3109,16 @@ public final class StoreModule extends EcoModule {
 
     @EventHandler
     public void onDeath(PlayerDeathEvent e) {
-        e.getDrops().removeIf(StoreModule::isTool);
+        if (!e.getKeepInventory()) {   // everything drops: the chest piece the vest kept drops in its place
+            for (java.util.ListIterator<ItemStack> i = e.getDrops().listIterator(); i.hasNext(); ) {
+                ItemStack it = i.next();
+                if (!isTool(it)) continue;
+                ItemStack own = StoreVest.own(it);
+                if (own != null) i.set(own);
+                else i.remove();
+            }
+            stripTools(e.getPlayer(), false);
+        } else e.getDrops().removeIf(StoreModule::isTool);
         quit(e.getPlayer().getUniqueId(), "store.out-death");
     }
 

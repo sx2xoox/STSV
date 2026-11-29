@@ -41,6 +41,35 @@ public final class StoreMotion {
         return MOP.equals(held) || JUG.equals(held) || PDA.equals(held) || HELD_ID.equals(held);
     }
 
+    // ------------------------------------------------------------------------------------------ 장바구니: what a customer carries
+
+    /** The basket a customer carries three things or more in (store_basket), the empty one set down at the till. */
+    public static final String BASKET = "economy:store_basket", BASKET_EMPTY = "economy:store_basket_empty";
+    /** From this many things a customer takes a basket. */
+    public static final int BASKET_AT = 3;
+
+    /**
+     * What a customer's hands show after taking another thing: {main, off}, each a product id, {@link #BASKET}, "" (empty
+     * that hand) or null (leave it as it is). A hand holding the customer's own thing (`mainOwn`, `offOwn`: a bus prop, a
+     * cane) is never used. One thing: in the first free hand; two: one in each (when both are free); three or more: the
+     * basket (when the pack has it) in the first free hand, the other free hand empty.
+     */
+    public static String[] carry(List<String> got, boolean mainOwn, boolean offOwn, boolean basket) {
+        String[] out = new String[2];
+        int n = got.size();
+        if (n == 0 || (mainOwn && offOwn)) return out;
+        int first = mainOwn ? 1 : 0;
+        boolean both = !mainOwn && !offOwn;
+        if (basket && n >= BASKET_AT) {
+            out[first] = BASKET;
+            if (both) out[1] = "";
+        } else if (n >= 2 && both) {
+            out[0] = got.get(n - 1);
+            out[1] = got.get(n - 2);
+        } else out[first] = got.get(n - 1);
+        return out;
+    }
+
     // ------------------------------------------------------------------------------------------ 대걸레: the spill's stages
 
     /** Strokes of the mop a spill takes (store_spill → _2 → _3 → gone). */

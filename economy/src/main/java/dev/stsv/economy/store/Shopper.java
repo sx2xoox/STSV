@@ -79,6 +79,12 @@ public final class Shopper {
      */
     public Shopper(String type, boolean shiny, List<Stop> round, List<String> atCounter, double mood, double speed, double sensitivity,
                    int browseTicks, StoreLayout.Node start) {
+        this(type, shiny, round, atCounter, mood, speed, sensitivity, browseTicks, start, start.id());
+    }
+
+    /** The same, starting at `start` but going home to another node (one of a group waiting outside goes up the pavement). */
+    public Shopper(String type, boolean shiny, List<Stop> round, List<String> atCounter, double mood, double speed, double sensitivity,
+                   int browseTicks, StoreLayout.Node start, String home) {
         this.type = type;
         this.shiny = shiny;
         this.round = List.copyOf(round);
@@ -91,7 +97,7 @@ public final class Shopper {
         this.z = start.z();
         this.yaw = start.yaw();
         this.goal = start.id();
-        this.home = start.id();
+        this.home = home;
     }
 
     /**
