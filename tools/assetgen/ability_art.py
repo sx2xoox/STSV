@@ -140,6 +140,14 @@ def icon_clone(c):
 
 ICONS = {"pyro": icon_pyro, "blink": icon_blink, "chrono": icon_chrono, "clone": icon_clone}
 
+# the rest of the roster, one module per worker (ability_art_a .. _e: each defines ICONS like above)
+import importlib as _il
+for _g in "abcde":
+    try:
+        ICONS.update(_il.import_module("ability_art_" + _g).ICONS)
+    except ModuleNotFoundError:
+        pass
+
 
 def icon_badge(colour, name):
     """An ability without its own icon yet: a round badge of its colour with the first letter of its name."""

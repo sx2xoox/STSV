@@ -358,6 +358,17 @@ ALL = {f.__name__: f for f in (ability_weapon_pyro, ability_weapon_blink, abilit
 ROWS = [("ability_weapon_pyro", "화염 지팡이 (무거움: 키만 한 지팡이)"), ("ability_weapon_blink", "균열 단검 (가벼움: 작고 날카롭게)"),
         ("ability_weapon_chrono", "시곗바늘 검 (무거움: 팔보다 긴 대검)"), ("ability_weapon_clone", "쌍거울 검 (중간)")]
 
+
+# the rest of the roster, one module per worker (models/ability_weapons_a .. _e: each defines ALL and ROWS like above)
+import importlib as _il
+for _g in "abcde":
+    try:
+        _m = _il.import_module("models.ability_weapons_" + _g)
+    except ModuleNotFoundError:
+        continue
+    ALL.update(_m.ALL)
+    ROWS += _m.ROWS
+
 TITLE = "능력자 대전 무기"
 
 

@@ -30,6 +30,12 @@ public final class Abilities {
         CODE.put("clone", Cloner::new);
         // ── 화려함 ──
         // ── 환영 ──
+        // the rest of the roster, one file per worker (abilities/RosterA..E)
+        dev.stsv.core.minigame.ability.abilities.RosterA.into(CODE);
+        dev.stsv.core.minigame.ability.abilities.RosterB.into(CODE);
+        dev.stsv.core.minigame.ability.abilities.RosterC.into(CODE);
+        dev.stsv.core.minigame.ability.abilities.RosterD.into(CODE);
+        dev.stsv.core.minigame.ability.abilities.RosterE.into(CODE);
     }
 
     private Abilities() {}
