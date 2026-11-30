@@ -1090,6 +1090,7 @@ fd6938f68bb59be54f3c80739cbebdadaf41f7a9 stsv/items/cosmetics_donation.yml
 684f20b6ff81ba8f70b0712c2ba7c82f840adb6d stsv/items/decor.yml
 3baa1a0a72406234de9fc2d50db4d793b6670e86 stsv/items/economy.yml
 c0798ada1b895205b34f70af6e36018b01b6ed25 stsv/items/economy.yml
+5f9fca5e166b056651118041a9cd7b1ff94c5a8c stsv/items/frames.yml
 e9652198113b35231ca7e72356291a4b84caaf44 stsv/items/furniture_easel.yml
 a88443bc8fe4f88c372e0d92e2882cc7bbab3708 stsv/items/furniture_farm.yml
 fc1c432e2286b1c1d992d85ad953f7e6dead92d9 stsv/items/furniture_farm.yml
@@ -3390,6 +3391,7 @@ e5adc5ad70b0e2fc2d49db51dafb3bd19e02de93 stsv/models/yeontan_stove.bbmodel
 0f890a089659d06bcca754ee6fa27bdfe47247e6 stsv/models/zabuton.bbmodel
 1202dcb97d80e67f9f7f6dd7c0f4b078c4520cb1 stsv/models/zabuton.bbmodel
 2f46303e4e4bf636fd9cb65027968dfb140c73da stsv/pack.yml
+0f4610f08b85588cf12c5ec139ffa97d16b420f0 stsv/recipes/frames.yml
 6b6f3d5c626ec26316c8857c7dc4ebd37a388cf7 stsv/recipes/machines.yml
 aa4dbe4f81ce2ec9721c94d65eb8d6a43864b366 stsv/recipes/machines.yml
 0da45a4eb0fa536022571b3b45808bfc22c5720d stsv/recipes/materials.yml
