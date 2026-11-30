@@ -164,7 +164,7 @@ public final class Looks {
             out.add(ring("shock", p, g, Turn.floor(), r * 0.3, r * 1.35, 5).rank(0).at(1));
             out.add(Sprite.fx("scorch").tint(Tint.flat(Vfx.mix(p.edge(), 0x000000, 0.5))).rank(2).at(2)
                     .from(Pose.of(g.up(-0.03), Turn.floor(), r * 0.8)).to(Pose.of(g.up(-0.03), Turn.floor(), r * 1.7), 2).hold(16).gone(6));
-            out.addAll(rubble(new Tint(p.body(), Vfx.mix(p.edge(), 0x2A2420, 0.5), 0), g, 6, r * 1.3, 0.3, seed + 1));
+            out.addAll(rubble(new Tint(p.core(), Vfx.mix(p.body(), 0x70645A, 0.55), 0), g, 6, r * 1.3, 0.3, seed + 1));
         }
         out.addAll(smoke(Tint.SMOKE, c.up(r * 0.2), 4, r * 0.8, r * 0.9, 3, seed + 2));
         return out;
@@ -406,7 +406,7 @@ public final class Looks {
         int n = Math.max(3, (int) (len / 1.4));
         for (int i = 0; i < n; i++) {
             double z = len * (i + 0.5) / n;
-            List<Sprite> r = rubble(new Tint(p.body(), Vfx.mix(p.edge(), 0x2A2420, 0.5), 0), v((rnd.nextDouble() - 0.5) * width * 0.5, 0, z), 2, 0.9, 0.26, seed + i);
+            List<Sprite> r = rubble(new Tint(p.core(), Vfx.mix(p.body(), 0x70645A, 0.55), 0), v((rnd.nextDouble() - 0.5) * width * 0.5, 0, z), 2, 0.9, 0.26, seed + i);
             out.addAll(Sprite.delayed(r, (int) (ticks * (i + 0.5) / n)));
         }
         return out;

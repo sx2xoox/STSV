@@ -174,7 +174,7 @@ public final class Strikes {
         land.add(Sprite.fx("crack").tint(Tint.hot(p)).rank(1)
                 .from(Pose.of(g.up(0.04), Turn.of(Turn.y(seed % 90), Turn.floor()), 0.8 * k)).to(Pose.of(g.up(0.04), Turn.of(Turn.y(seed % 90), Turn.floor()), 2.5 * k), 2)
                 .recolor(Tint.of(p)).hold(4).recolor(Tint.cool(p)).hold(4).gone(3));
-        land.addAll(Looks.rubble(new Tint(p.body(), Vfx.mix(p.edge(), 0x3A342E, 0.6), 0), g, fin ? 6 : 3, 1.3 * k, 0.26, seed));
+        land.addAll(Looks.rubble(new Tint(p.core(), Vfx.mix(p.body(), 0x70645A, 0.55), 0), g, fin ? 6 : 3, 1.3 * k, 0.26, seed));
         if (fin) {
             land.add(ring("ring", p, g.up(0.12), Turn.floor(), 0.4, 2.6, 6).at(1).rank(1));
             land.addAll(Looks.spikes(p, g.up(0.1), 5, 1.5, 0.3, seed + 3).stream().peek(s -> s.rank(2)).toList());
@@ -258,7 +258,7 @@ public final class Strikes {
                 out.add(ring("ring", p, v(0, 0, -0.2), Turn.none(), 0.2, 0.75 * power, 4).at(1).rank(1));
             }
             case SMASH -> {
-                out.addAll(Looks.rubble(new Tint(p.body(), Vfx.mix(p.edge(), 0x3A342E, 0.6), 0), v(0, -0.2, 0.2), fin ? 3 : 0, 1.0, 0.22, seed));
+                out.addAll(Looks.rubble(new Tint(p.core(), Vfx.mix(p.body(), 0x70645A, 0.55), 0), v(0, -0.2, 0.2), fin ? 3 : 0, 1.0, 0.22, seed));
                 out.add(ring("shock", p, at, Turn.none(), 0.2, 0.95 * power, 4).rank(1));
             }
             case FIST -> {
