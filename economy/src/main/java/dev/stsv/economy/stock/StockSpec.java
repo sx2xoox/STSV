@@ -13,9 +13,18 @@ import java.util.Map;
  */
 public record StockSpec(Settings settings, Map<String, Industry> industries, Map<String, Company> companies) {
 
+    /**
+     * The market's rules. limit = the day's band (±30%: 상한가/하한가), floor / ceiling = how far from its listing price a
+     * company can ever go (it never reaches 0 or runs away), market- / industry-volatility = the moves every company of the
+     * market / of an industry shares (per tick), trend-days = how long a run (momentum) lasts on average, bubble = how far
+     * above (or below) its value a price goes before a crash (or rebound) becomes likely, news-follow = the chance a news'
+     * move keeps going (else it fades: 재료 소멸).
+     */
     public record Settings(int tickMinutes, double limit, double holdingCap, double fee, int sellWaitMinutes, double newsPerDay,
                            double activityCap, double activityScale, double reversionDays, double baseReversionDays,
-                           double dividendShare, long minInvested, List<Double> alerts, double eventShock, double earningsDays) {
+                           double dividendShare, long minInvested, List<Double> alerts, double eventShock, double earningsDays,
+                           double marketVolatility, double industryVolatility, double trendDays, double bubble, double floor, double ceiling,
+                           double newsFollow, double newsBaseShare, Map<Integer, Tier> tiers) {
 
         public int ticksPerDay() {
             return Math.max(1, 1440 / Math.max(1, tickMinutes));
@@ -30,9 +39,30 @@ public record StockSpec(Settings settings, Map<String, Industry> industries, Map
         public double baseKappa() {
             return Math.log(2) / (baseReversionDays * ticksPerDay());
         }
+
+        /** The personality of a risk class (1 대형 안정주, 2 보통, 3 소형 급등락주); an unknown one is the middle one. */
+        public Tier tier(int risk) {
+            Tier t = tiers.get(risk);
+            return t != null ? t : tiers.getOrDefault(2, Tier.DEFAULT);
+        }
     }
 
-    public record Industry(String id, String name, String job, String icon, String color) {}
+    /**
+     * A risk class: volatility (own move per tick), shares, dividend weight, trend (how strong a run gets: the spread of
+     * the daily drift), news (the size of a news move in %, min and max), big (the chance a news is a big one, up to the
+     * limit), per (the fair PER the 'PER' in the window is counted from), weight (how often its companies are in the news).
+     */
+    public record Tier(double volatility, long shares, double dividend, double trend, double newsMin, double newsMax, double big,
+                       double per, double weight) {
+        static final Tier DEFAULT = new Tier(0.004, 5000, 0.5, 0.025, 5, 12, 0.05, 12, 1);
+    }
+
+    /** swing = how strongly its own industry-wide moves go (1 = as the settings say; 바이오 above, 식품 below). */
+    public record Industry(String id, String name, String job, String icon, String color, double swing) {
+        public Industry(String id, String name, String job, String icon, String color) {
+            this(id, name, job, icon, color, 1);
+        }
+    }
 
     /** A company as configured (or listed by an admin): price = listing price = starting base value. */
     public record Company(String id, String name, String industry, int risk, long shares, double price,
@@ -42,11 +72,34 @@ public record StockSpec(Settings settings, Map<String, Industry> industries, Map
         ConfigurationSection s = c.getConfigurationSection("settings");
         if (s == null) s = c.createSection("settings");
         List<Double> alerts = s.getDoubleList("alerts");
-        Settings settings = new Settings(Math.max(1, s.getInt("tick-minutes", 10)), s.getDouble("limit", 0.2), s.getDouble("holding-cap", 0.3),
+        ConfigurationSection rs = c.getConfigurationSection("risk");
+        Map<Integer, Tier> tiers = new LinkedHashMap<>();
+        for (int risk = 1; risk <= 3; risk++) {
+            ConfigurationSection r = rs == null ? null : rs.getConfigurationSection(String.valueOf(risk));
+            Tier d = switch (risk) {
+                case 1 -> new Tier(0.0017, 10000, 1.0, 0.012, 3, 8, 0.02, 8, 0.7);
+                case 3 -> new Tier(0.0085, 2000, 0.0, 0.05, 8, 20, 0.1, 20, 1.6);
+                default -> Tier.DEFAULT;
+            };
+            if (r == null) {
+                tiers.put(risk, d);
+                continue;
+            }
+            List<Double> news = r.getDoubleList("news");
+            tiers.put(risk, new Tier(r.getDouble("volatility", d.volatility()), r.getLong("shares", d.shares()), r.getDouble("dividend", d.dividend()),
+                    r.getDouble("trend", d.trend()), news.size() == 2 ? news.get(0) : d.newsMin(), news.size() == 2 ? news.get(1) : d.newsMax(),
+                    r.getDouble("big", d.big()), r.getDouble("per", d.per()), r.getDouble("news-weight", d.weight())));
+        }
+        double limit = Math.clamp(s.getDouble("limit", 0.3), 0.01, 0.9);
+        Settings settings = new Settings(Math.max(1, s.getInt("tick-minutes", 10)), limit, s.getDouble("holding-cap", 0.3),
                 s.getDouble("fee", 0.01), s.getInt("sell-wait-minutes", 10), s.getDouble("news-per-day", 5), s.getDouble("activity-cap", 0.03),
-                s.getDouble("activity-scale", 0.03), s.getDouble("reversion-days", 3), s.getDouble("base-reversion-days", 30),
+                s.getDouble("activity-scale", 0.03), Math.max(0.1, s.getDouble("reversion-days", 3)), Math.max(0.1, s.getDouble("base-reversion-days", 30)),
                 s.getDouble("dividend-share", 0.15), s.getLong("min-invested", 1000), alerts.isEmpty() ? List.of(0.1, 0.2) : alerts,
-                s.getDouble("event-shock", 0.02), s.getDouble("earnings-days", 8));
+                s.getDouble("event-shock", 0.02), s.getDouble("earnings-days", 8),
+                Math.max(0, s.getDouble("market-volatility", 0)), Math.max(0, s.getDouble("industry-volatility", 0)),
+                Math.max(0.1, s.getDouble("trend-days", 2)), Math.max(0.05, s.getDouble("bubble", 0.4)),
+                Math.clamp(s.getDouble("floor", 0.05), 0.001, 0.9), Math.max(1.1, s.getDouble("ceiling", 20)),
+                Math.clamp(s.getDouble("news-follow", 0.7), 0, 1), Math.clamp(s.getDouble("news-base-share", 0.3), 0, 1), tiers);
         Map<String, Industry> industries = new LinkedHashMap<>();
         ConfigurationSection is = c.getConfigurationSection("industries");
         if (is != null) {
@@ -54,10 +107,9 @@ public record StockSpec(Settings settings, Map<String, Industry> industries, Map
                 ConfigurationSection i = is.getConfigurationSection(id);
                 if (i == null) continue;
                 industries.put(id, new Industry(id, i.getString("name", id), i.getString("job"), i.getString("icon", "minecraft:paper"),
-                        i.getString("color", "white")));
+                        i.getString("color", "white"), Math.max(0, i.getDouble("swing", 1))));
             }
         }
-        ConfigurationSection rs = c.getConfigurationSection("risk");
         Map<String, Company> companies = new LinkedHashMap<>();
         ConfigurationSection cs = c.getConfigurationSection("companies");
         if (cs != null) {
@@ -70,17 +122,14 @@ public record StockSpec(Settings settings, Map<String, Industry> industries, Map
                     continue;
                 }
                 int risk = Math.clamp(x.getInt("risk", 2), 1, 3);
-                ConfigurationSection r = rs == null ? null : rs.getConfigurationSection(String.valueOf(risk));
+                Tier t = settings.tier(risk);
                 double price = x.getDouble("price", 0);
                 if (price <= 0) {
                     problems.add("companies." + id + ": price 필요");
                     continue;
                 }
-                companies.put(id, new Company(id, x.getString("name", id), ind, risk,
-                        x.getLong("shares", r == null ? 5000 : r.getLong("shares", 5000)), price,
-                        x.getDouble("volatility", r == null ? 0.004 : r.getDouble("volatility", 0.004)),
-                        x.getDouble("sensitivity", 1.0),
-                        x.getDouble("dividend", r == null ? 0.5 : r.getDouble("dividend", 0.5))));
+                companies.put(id, new Company(id, x.getString("name", id), ind, risk, x.getLong("shares", t.shares()), price,
+                        x.getDouble("volatility", t.volatility()), x.getDouble("sensitivity", 1.0), x.getDouble("dividend", t.dividend())));
             }
         }
         if (companies.isEmpty()) problems.add("companies: 회사가 없음");
