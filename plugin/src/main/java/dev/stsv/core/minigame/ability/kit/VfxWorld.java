@@ -67,6 +67,14 @@ public final class VfxWorld implements Vfx.Sink {
             case GLOW -> Particle.GLOW;
             case SCRAPE -> Particle.SCRAPE;
             case NOTE -> Particle.NOTE;
+            case LARGE_SMOKE -> Particle.LARGE_SMOKE;
+            case EXPLOSION -> Particle.EXPLOSION;
+            case SONIC_BOOM -> Particle.SONIC_BOOM;
+            case SOUL -> Particle.SOUL;
+            case TOTEM -> Particle.TOTEM_OF_UNDYING;
+            case CAMPFIRE_SMOKE -> Particle.CAMPFIRE_COSY_SMOKE;
+            case WHITE_SMOKE -> Particle.WHITE_SMOKE;
+            case DUST_PLUME -> Particle.DUST_PLUME;
         };
     }
 
@@ -80,6 +88,27 @@ public final class VfxWorld implements Vfx.Sink {
     @Override
     public void sound(V at, String key, float volume, float pitch) {
         w.playSound(new Location(w, at.x(), at.y(), at.z()), key, SoundCategory.PLAYERS, volume, pitch);
+    }
+
+    @Override
+    public void trail(V at, V to, int rgb, int ticks) {
+        w.spawnParticle(Particle.TRAIL, at.x(), at.y(), at.z(), 1, 0, 0, 0, 0,
+                new Particle.Trail(new Location(w, to.x(), to.y(), to.z()), Color.fromRGB(rgb & 0xFFFFFF), Math.max(1, ticks)));
+    }
+
+    @Override
+    public void fling(Kind kind, V at, V vel, int rgb) {
+        Particle p = particle(kind);
+        Class<?> type = p.getDataType();
+        // count 0: the offsets are the direction, speed its multiplier
+        if (type == Void.class) w.spawnParticle(p, at.x(), at.y(), at.z(), 0, vel.x(), vel.y(), vel.z(), 1);
+        else if (type == Color.class) w.spawnParticle(p, at.x(), at.y(), at.z(), 0, vel.x(), vel.y(), vel.z(), 1, Color.fromRGB(rgb & 0xFFFFFF));
+        else spawn(kind, at, 1, 0, vel.len(), rgb);
+    }
+
+    @Override
+    public long now() {
+        return ctx.now();
     }
 
     @Override

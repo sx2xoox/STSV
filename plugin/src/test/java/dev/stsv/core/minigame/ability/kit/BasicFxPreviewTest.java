@@ -2,7 +2,6 @@ package dev.stsv.core.minigame.ability.kit;
 
 import dev.stsv.core.minigame.ability.kit.BasicFx.Pose;
 import dev.stsv.core.minigame.ability.kit.BasicFx.Style;
-import dev.stsv.core.minigame.ability.kit.Vfx.Kind;
 import dev.stsv.core.minigame.ability.kit.Vfx.V;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
@@ -14,7 +13,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.TreeMap;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -53,60 +51,7 @@ class BasicFxPreviewTest {
     static final V EYE = new V(0, 1.62, 0), LOOK = new V(0, -0.08, 1).norm(), VICTIM = new V(0, 0.99, 2.7), FAR = new V(0.4, 0.99, 8);
 
     /** A Sink that keeps everything with its tick. */
-    static final class Recorder implements Vfx.Sink {
-        int tick;
-        final List<String> events = new ArrayList<>();
-        final TreeMap<Integer, List<Runnable>> queue = new TreeMap<>();
-        final Map<Integer, Integer> perTick = new TreeMap<>();
-
-        private void count(int n) {
-            perTick.merge(tick, n, Integer::sum);
-        }
-
-        private String pos(V at) {
-            return String.format(Locale.ROOT, "\"x\":%.3f,\"y\":%.3f,\"z\":%.3f", at.x(), at.y(), at.z());
-        }
-
-        @Override
-        public void dust(V at, int from, int to, float size) {
-            count(1);
-            events.add(String.format(Locale.ROOT, "{\"t\":%d,\"k\":\"dust\",%s,\"c\":%d,\"c2\":%d,\"s\":%.2f}", tick, pos(at), from, to, size));
-        }
-
-        @Override
-        public void spawn(Kind kind, V at, int count, double spread, double speed, int rgb) {
-            count(count);
-            events.add(String.format(Locale.ROOT, "{\"t\":%d,\"k\":\"%s\",%s,\"n\":%d,\"sp\":%.3f,\"v\":%.3f,\"c\":%d}", tick,
-                    kind.name().toLowerCase(Locale.ROOT), pos(at), count, spread, speed, rgb));
-        }
-
-        @Override
-        public void crumbs(V at, int count, double spread, int rgb) {
-            count(count);
-            events.add(String.format(Locale.ROOT, "{\"t\":%d,\"k\":\"crumb\",%s,\"n\":%d,\"sp\":%.3f,\"c\":%d}", tick, pos(at), count, spread, rgb));
-        }
-
-        @Override
-        public void sound(V at, String key, float volume, float pitch) {
-            events.add(String.format(Locale.ROOT, "{\"t\":%d,\"k\":\"sound\",%s,\"key\":\"%s\",\"vol\":%.2f,\"pitch\":%.2f}", tick, pos(at), key, volume, pitch));
-        }
-
-        @Override
-        public void later(int ticks, Runnable r) {
-            if (ticks <= 0) r.run();
-            else queue.computeIfAbsent(tick + ticks, k -> new ArrayList<>()).add(r);
-        }
-
-        void advance() {
-            tick++;
-            List<Runnable> now = queue.remove(tick);
-            if (now != null) for (Runnable r : now) r.run();
-        }
-
-        int worst() {
-            return perTick.values().stream().mapToInt(Integer::intValue).max().orElse(0);
-        }
-    }
+    static final class Recorder extends FxRecorder {}
 
     private static AbilitySpec spec(String id) throws Exception {
         YamlConfiguration y = new YamlConfiguration();
