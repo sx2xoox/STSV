@@ -235,8 +235,8 @@ public final class Vampire extends Ability {
     static void takeoff(Sink s, V feet, Palette p) {
         Vfx.pulse(s, feet.up(0.15), V.UP, p, 1.8, 4);
         s.crumbs(feet, 10, 0.4, p.edge());
-        for (int i = 0; i < 6; i++) s.fling(Kind.LARGE_SMOKE, feet.up(1), V.random().mul(0.08), 0);
-        s.spawn(Kind.SMOKE, feet.up(1.2), 8, 0.4, 0.1, 0);
+        for (int i = 0; i < 6; i++) s.fling(Kind.LARGE_SMOKE, feet.up(0.4), V.random().flat().mul(0.12), 0);
+        s.spawn(Kind.SMOKE, feet.up(0.5), 8, 0.4, 0.1, 0);
     }
 
     /** The swarm round the dashing body (tick i): n bats wheeling, each a dark body and a flick of wing. */
@@ -263,7 +263,6 @@ public final class Vampire extends Ability {
 
     /** 피의 밤 falls: a wave of crimson over the floor, a ring at the waist. */
     static void nightfall(Sink s, V feet, Palette p, double r) {
-        s.spawn(Kind.FLASH, feet.up(1), 1, 0, 0, p.body());
         Vfx.shockwave(s, feet, p, r, 8);
         s.later(1, () -> Vfx.pulse(s, feet.up(1), V.UP, p, r * 0.5, 5));
     }

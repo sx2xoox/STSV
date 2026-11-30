@@ -151,7 +151,6 @@ public final class Skyblade extends Ability {
             ItemDisplay d = go.get(i);
             // each one turns to point the way it flies, flashes, then leaves a beat after the one before
             Models.pose(d, new Vector3f(), new Quaternionf().rotateX((float) Math.PI / 2), 1.1f, 3);
-            s.spawn(Kind.FLASH, VfxWorld.v(d.getLocation()), 1, 0, 0, pal.body());
             ctx.later(2 + i * 4, () -> launch(d, aim));
         }
         return Result.ok();
@@ -237,10 +236,7 @@ public final class Skyblade extends Ability {
     /** A sword drawn out of the air: motes streaming in, then a ring of light as it takes its place. */
     static void forge(Sink s, V at, Palette p) {
         Vfx.gather(s, at, p, 0.8, 4);
-        s.later(4, () -> {
-            s.spawn(Kind.FLASH, at, 1, 0, 0, p.body());
-            Vfx.pulse(s, at, V.UP, p, 0.9, 3);
-        });
+        s.later(4, () -> Vfx.pulse(s, at, V.UP, p, 0.9, 3));
     }
 
     /** The sword hand thrown forward: three motes of light running out to the mark. */
@@ -270,10 +266,6 @@ public final class Skyblade extends Ability {
         V a = from.up(1.1), b = to.up(1.1);
         s.spawn(Kind.FLASH, a, 1, 0, 0, p.body());
         Vfx.dash(s, from, to, p, 1.8);
-        s.later(1, () -> {
-            Vfx.beam(s, a, b, p, 0.45, 5);
-            s.spawn(Kind.FLASH, b, 1, 0, 0, p.body());
-            s.spawn(Kind.SWEEP, b, 2, 0.4, 0, 0);
-        });
+        s.later(1, () -> Vfx.beam(s, a, b, p, 0.45, 5));
     }
 }

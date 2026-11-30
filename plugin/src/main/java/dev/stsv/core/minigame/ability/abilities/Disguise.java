@@ -395,7 +395,7 @@ public final class Disguise extends Ability {
     static void pop(Sink s, V feet, V eye, Palette p) {
         s.spawn(Kind.POOF, feet.up(0.8), 14, 0.3, 0.05, 0);
         Vfx.pulse(s, feet.up(0.15), V.UP, p, 1.6, 4);
-        Vfx.sparkle(s, feet.up(1.1), eye, p, 0.6, 5);
+        Vfx.sparkle(s, feet.up(2.4), eye, p, 0.5, 5);
     }
 
     /** The ambush lands: a heavy strike and a puff of smoke out of the back of it. */
@@ -412,8 +412,7 @@ public final class Disguise extends Ability {
 
     /** The mask reaches the thief: their colour bursts round the thief in a ring and glints. */
     static void worn(Sink s, V feet, V eye, Palette theirs) {
-        s.spawn(Kind.FLASH, feet.up(1), 1, 0, 0, theirs.body());
         Vfx.pulse(s, feet.up(0.2), V.UP, theirs, 2.5, 5);
-        Vfx.sparkle(s, feet.up(1.3), eye, theirs, 0.8, 7);
+        Vfx.sparkle(s, feet.up(2.6), eye, theirs, 0.6, 7);
     }
 }

@@ -2075,7 +2075,7 @@ stamp:
   cell-last: "<gold>마지막 칸: 이달의 선물"
   cell-next: "<yellow>다음 도장이 여기에 찍혀요"
   shop-price: "<gray>값: <#ffd166>도장 {price}개"
-  shop-lore-buy: "<yellow>클릭: 바꾸기"
+  shop-lore-buy: "<yellow>두 번 클릭: 바꾸기"
   shop-lore-confirm: "<gold><b>한 번 더 클릭: 도장 {price}개로 바꾸기</b>"
   shop-lore-short: "<red>도장이 {need}개 모자라요"
   shop-lore-owned: "<green>✔ 가지고 있음"

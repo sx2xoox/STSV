@@ -264,6 +264,11 @@ public final class Meteor extends Ability {
         return g.add(back.len() < 1e-3 ? new V(0, 0, -1) : back.norm(), big ? 5 : 4).up(big ? 13 : 11);
     }
 
+    /** The staff calls the sky: n motes of star-light shooting up off its tip. */
+    static void call(Sink s, V tip, Palette p, int n) {
+        for (int i = 0; i < n; i++) s.later(i / 2, () -> s.trail(tip.up(0.2), tip.up(7).add(V.random(), 1.2), p.core(), 6));
+    }
+
     /** The look of a falling star (pure): ring cue, burning fall, then the burst (and hit) where it lands. */
     static void star(Sink s, V from, V g, Palette p, double r, int ticks, boolean big, Runnable hit) {
         Vfx.ring(s, g.up(0.1), V.UP, r, Math.max(16, (int) (r * 7)), p.body(), p.edge(), 0.6f, 0);
@@ -295,7 +300,7 @@ public final class Meteor extends Ability {
         Location g = Models.aimGround(ctx, p.num("star_range"));
         if (g == null) return Result.fail("별이 떨어질 곳이 없음");
         double r = p.num("star_radius");
-        Vfx.gather(VfxWorld.active(ctx), VfxWorld.v(tip(me)), ctx.spec().palette(), 0.8, 4);
+        call(VfxWorld.active(ctx), VfxWorld.v(tip(me)), ctx.spec().palette(), 3);
         Fx.sound(me.getLocation(), "meteor.charge", 1f, 1.2f);
         fall(g, p.ticks("star_fall"), 2.2f, false, () -> land(g, r, p.num("star_damage"), Hit.Kind.ACTIVE, p.num("star_push"), false));
         return Result.ok();
@@ -307,7 +312,7 @@ public final class Meteor extends Ability {
         Location g = Models.aimGround(ctx, p.num("big_range"));
         if (g == null) return Result.fail("별이 떨어질 곳이 없음");
         double r = p.num("big_radius");
-        Vfx.pulse(VfxWorld.ult(ctx), VfxWorld.v(tip(me)), V.UP, ctx.spec().palette(), 1.2, 4);
+        call(VfxWorld.ult(ctx), VfxWorld.v(tip(me)), ctx.spec().palette(), 7);
         Fx.sound(me.getLocation(), "meteor.shower", 1.6f, 1.1f);
         Fx.sound(me.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 1.2f, 0.8f);
         fall(g, p.ticks("big_fall"), 4f, true, () -> land(g, r, p.num("big_damage"), Hit.Kind.ULTIMATE, 0, true));

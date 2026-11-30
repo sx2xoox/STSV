@@ -283,7 +283,7 @@ public final class Illusion extends Ability {
         for (Clone c : new ArrayList<>(fakes)) c.remove(false);
         fakes.clear();
         Location l = ctx.player().getLocation();
-        gone(VfxWorld.active(ctx), VfxWorld.v(l), VfxWorld.v(l).up(1.6).add(VfxWorld.v(l.getDirection()), 3), ctx.spec().palette());
+        Vfx.pulse(VfxWorld.active(ctx), VfxWorld.v(l).up(0.15), V.UP, ctx.spec().palette(), 1.4, 4);
         Fx.sound(ctx.player().getLocation(), "illusion.vanish", 0.9f, 0.8f);
         echo(ctx.player().getLocation(), Sound.ENTITY_ILLUSIONER_MIRROR_MOVE, 0.6f, 1.6f);
     }
@@ -382,10 +382,9 @@ public final class Illusion extends Ability {
 
     /** The split (and 모두가 나): a ring of lilac air off the floor, the body breaking into glints for a blink. */
     static void mirage(Sink s, V feet, V eye, Palette p, double r) {
-        s.spawn(Kind.FLASH, feet.up(1), 1, 0, 0, p.body());
         Vfx.pulse(s, feet.up(0.15), V.UP, p, r, 5);
         s.later(1, () -> Vfx.pulse(s, feet.up(1.1), V.UP, p, r * 0.6, 4));
-        Vfx.sparkle(s, feet.up(1), eye, p, 0.8, 8);
+        s.later(2, () -> Vfx.sparkle(s, feet.up(2.6), eye, p, 0.6, 6));
     }
 
     /** A copy gone: a pop of glints, a few motes floating off. */

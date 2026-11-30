@@ -193,7 +193,7 @@ public final class Curse extends Ability {
         MindCues.sound(me.getLocation(), "curse.hex", 1f, 1f, Sound.ENTITY_EVOKER_PREPARE_ATTACK, 0.9f, 1.3f);
         Sink s = VfxWorld.active(ctx);
         Palette pal = ctx.spec().palette();
-        hex(s, VfxWorld.v(a.clone().add(a.getDirection().multiply(0.6))), VfxWorld.v(h), pal);
+        hex(s, VfxWorld.v(a.clone().add(a.getDirection().multiply(1.1))), VfxWorld.v(h), pal);
         MindCues.sound(h, "curse.pierce", 1.1f, 0.85f, Sound.ENTITY_ELDER_GUARDIAN_CURSE, 0.35f, 1.6f);
         ItemDisplay eye = ctx.sprite(t.getLocation().add(0, t.getHeight() + 0.6, 0), "ability_icon_curse", Material.ENDER_EYE, 0.5f, Display.Billboard.CENTER, true);
         ctx.track(eye, ticks);
@@ -347,7 +347,6 @@ public final class Curse extends Ability {
 
     /** 금제: a seal of violet racing out over the floor, a ring at chest height closing the circle. */
     static void seal(Sink s, V feet, Palette p, double r) {
-        s.spawn(Kind.FLASH, feet.up(1), 1, 0, 0, p.body());
         Vfx.shockwave(s, feet, p, r, 8);
         s.later(1, () -> Vfx.pulse(s, feet.up(1.1), V.UP, p, r * 0.6, 6));
     }

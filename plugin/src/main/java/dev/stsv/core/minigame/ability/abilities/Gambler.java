@@ -161,7 +161,6 @@ public final class Gambler extends Ability {
         MindCues.sound(eye, "gambler.roll", 1f, 1f, Sound.ENTITY_ITEM_FRAME_ROTATE_ITEM, 0.9f, 1.4f);
         Sink s = VfxWorld.active(ctx);
         Palette pal = ctx.spec().palette();
-        Vfx.pulse(s, VfxWorld.v(from), VfxWorld.v(f), pal, 0.6, 3);
         Location start = from.clone();
         start.setYaw(0);
         start.setPitch(0);
@@ -242,7 +241,7 @@ public final class Gambler extends Ability {
                 Fx.particle(c.clone().add(0, 1, 0), Particle.HEART, 5, 0.4, 0);
                 Vfx.pulse(s, VfxWorld.v(c).up(0.2), V.UP, pal, 1.4, 4);
                 Vfx.aura(s, () -> me.isValid() ? VfxWorld.v(me.getLocation()) : null, pal, 1.9, 30);
-                Vfx.sparkle(s, VfxWorld.v(c).up(1.2), VfxWorld.v(c).up(1.2).add(VfxWorld.v(c.getDirection()), 3), pal, 0.8, 6);
+                Vfx.sparkle(s, VfxWorld.v(c).up(2.6), VfxWorld.v(c).up(2.6).add(VfxWorld.v(c.getDirection()), 3), pal, 0.6, 6);
             }
             case 5 -> {
                 double r = p.num("face5_radius");
@@ -291,7 +290,6 @@ public final class Gambler extends Ability {
         Fx.sound(eye, Sound.ITEM_TRIDENT_THROW, 0.6f, gold ? 1.2f : 1.6f);
         Sink s = VfxWorld.active(ctx);
         Palette pal = gold ? LUCKY : ctx.spec().palette();
-        Vfx.pulse(s, VfxWorld.v(eye.clone().add(dir.clone().normalize().multiply(0.8))), VfxWorld.v(dir), pal, 0.8, 3);
         ctx.projectile(eye.clone().add(dir.clone().normalize().multiply(0.6)), dir).speed(1.5).homing(0.35).radius(0.5).range(p.num("target_range") + 6)
                 .look(at -> card(at, gold, size * 1.9f)).spin(40)
                 .trail(at -> cardTrail(s, VfxWorld.v(at), pal))
@@ -418,10 +416,9 @@ public final class Gambler extends Ability {
 
     /** 5: fireworks round the gambler: a wave racing out over the floor, a ring at the waist, gold glints bursting over it. */
     static void fireworks(Sink s, V feet, V eye, Palette p, double r) {
-        s.spawn(Kind.FLASH, feet.up(1), 1, 0, 0, p.body());
         Vfx.shockwave(s, feet, p, r, 6);
         s.later(1, () -> Vfx.pulse(s, feet.up(1.1), V.UP, p, r * 0.6, 5));
-        s.later(2, () -> Vfx.sparkle(s, feet.up(2.2), eye, LUCKY, 1.4, 10));
+        s.later(2, () -> Vfx.sparkle(s, feet.up(3), eye, LUCKY, 1.2, 10));
         for (int i = 0; i < 8; i++) s.fling(Kind.FIREWORK, feet.up(1.2), V.random().mul(0.35), 0);
     }
 
@@ -434,10 +431,9 @@ public final class Gambler extends Ability {
 
     /** 올인 pays out: a wave over the floor, a ring at the waist, glints raining; 잭팟 adds a fountain of gold. */
     static void allIn(Sink s, V feet, V eye, Palette p, double r, boolean jackpot) {
-        s.spawn(Kind.FLASH, feet.up(1), 1, 0, 0, p.body());
         Vfx.shockwave(s, feet, p, r, 7);
         Vfx.pulse(s, feet.up(1.1), V.UP, p, r * 0.7, 5);
-        s.later(2, () -> Vfx.sparkle(s, feet.up(2.2), eye, p, 1.6, 12));
+        s.later(2, () -> Vfx.sparkle(s, feet.up(3), eye, p, 1.3, 12));
         if (!jackpot) return;
         s.later(1, () -> Vfx.pillar(s, feet, p, 0.9, 4.5, 4));
         s.later(3, () -> s.spawn(Kind.TOTEM, feet.up(1.5), 40, 0.6, 0.6, 0));

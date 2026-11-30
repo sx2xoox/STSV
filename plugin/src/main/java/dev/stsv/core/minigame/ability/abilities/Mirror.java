@@ -290,7 +290,6 @@ public final class Mirror extends Ability {
 
     /** The wall rises: grit along its foot, light running up its face from the floor to its top. */
     static void rise(Sink s, V foot, V right, double half, double high, Palette p) {
-        s.spawn(Kind.FLASH, foot.up(high / 2), 1, 0, 0, p.body());
         for (int k = 0; k <= 10; k++) {
             V at = foot.add(right, half * (k / 5.0 - 1));
             s.crumbs(at.up(0.1), 2, 0.1, p.edge());
@@ -323,9 +322,12 @@ public final class Mirror extends Ability {
 
     /** 되갚음 breaks out: a wave of glass-light over the floor, a ring at chest height, glints bursting round the holder. */
     static void burst(Sink s, V feet, V eye, Palette p, double r) {
-        s.spawn(Kind.FLASH, feet.up(1), 1, 0, 0, p.body());
         Vfx.shockwave(s, feet, p, r, 6);
         Vfx.pulse(s, feet.up(1.1), V.UP, p, r * 0.8, 4);
-        s.later(1, () -> Vfx.sparkle(s, feet.up(1.2), eye, p, 1.5, 14));
+        for (int i = 0; i < 18; i++) {
+            V d = V.random().flat().norm().up(Math.random() * 0.6 - 0.2);
+            s.trail(feet.up(1.1).add(d, 1.0), feet.up(1.1).add(d, r * 0.8).up(-0.8), i % 3 == 0 ? p.core() : p.body(), 7);
+        }
+        s.later(2, () -> Vfx.sparkle(s, feet.up(2.8), eye, p, 1.0, 8));
     }
 }

@@ -202,8 +202,7 @@ public final class Dragon extends Ability {
         Location jaws = perch(me).add(me.getEyeLocation().getDirection().multiply(0.35));
         Sink s = VfxWorld.active(ctx);
         Palette pal = ctx.spec().palette();
-        Vfx.pulse(s, VfxWorld.v(jaws), VfxWorld.v(me.getEyeLocation().getDirection()), pal, 0.8, 3);
-        s.spawn(Kind.FLASH, VfxWorld.v(jaws), 1, 0, 0, pal.body());
+        s.spawn(Kind.LAVA, VfxWorld.v(jaws), 2, 0.05, 0, 0);
         boolean[] scorched = {false};
         ctx.repeat(ticks, 1, (task, i) -> {
             if (!me.isValid()) return;

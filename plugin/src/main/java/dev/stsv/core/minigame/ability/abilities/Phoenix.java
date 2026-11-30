@@ -179,13 +179,12 @@ public final class Phoenix extends Ability {
         Sink s = VfxWorld.active(ctx);
         Vfx.explosion(s, VfxWorld.v(at).up(1), ctx.spec().palette(), 1.3);
         s.later(4, () -> Vfx.gather(s, VfxWorld.v(at).up(0.5), ctx.spec().palette(), 1.6, ticks - 4));
-        // the heap of embers it falls into
         BlockDisplay heap = ctx.track(ctx.block(at.clone().add(0, 0.15, 0), Material.MAGMA_BLOCK.createBlockData(), 1f, true), ticks + 2);
         heap.setTransformation(new Transformation(new Vector3f(-0.45f, -0.15f, -0.45f), new Quaternionf(), new Vector3f(0.9f, 0.3f, 0.9f), new Quaternionf()));
         ctx.flash("<#ff8a65><b>부활");
         ctx.repeat(ticks, 1, (task, i) -> {
+            if (i % 9 == 0) Vfx.pulse(s, VfxWorld.v(at).up(0.3), V.UP, ctx.spec().palette(), 0.8 + 0.02 * i, 3);     // a heartbeat
             if (i % 9 == 0) Fx.sound(at, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 1f, 0.6f + 0.1f * i / 9);
-            if (i % 9 == 0) Vfx.pulse(s, VfxWorld.v(at).up(0.3), V.UP, ctx.spec().palette(), 0.8 + 0.1 * (i / 9), 3);     // the heartbeat
         }).then(this::rise);
     }
 
@@ -201,7 +200,9 @@ public final class Phoenix extends Ability {
         Fx.sound(at, "phoenix.cry", 1.5f, 1.1f);
         Fx.sound(at, Sound.ITEM_TOTEM_USE, 0.9f, 1.2f);
         fx().light(at.clone().add(0, 1, 0), 15, 10);
-        rebirth(VfxWorld.ult(ctx), VfxWorld.v(at), ctx.spec().palette(), p.num("revive_push_radius"));
+        Sink s = VfxWorld.ult(ctx);
+        s.later(2, () -> Vfx.pillar(s, VfxWorld.v(at), ctx.spec().palette(), 1.0, 5, 4));
+        rebirth(s, VfxWorld.v(at), ctx.spec().palette(), p.num("revive_push_radius"));
         fx().scatter(at.clone().add(0, 1.2, 0), "ability_fx_feather", Material.FEATHER, 8, 2.4, 0.9f, 1.4, 9);
         for (LivingEntity t : ctx.enemiesNear(at, p.num("revive_push_radius"))) ctx.knock(t, at, 0.9, 0.35);
         // the wings open wide once, then fold away
@@ -238,7 +239,6 @@ public final class Phoenix extends Ability {
         Palette pal = ctx.spec().palette();
         Location start = me.getLocation();
         Vfx.pulse(s, VfxWorld.v(start).up(0.2), V.UP, pal, 1.8, 4);
-        s.spawn(Kind.FLAME, VfxWorld.v(start).up(1.3), 10, 0.5, 0.06, 0);
         float[] scorchYaw = {me.getLocation().getYaw()};
         ctx.repeat(ticks, 1, (task, i) -> {
             if (!me.isValid()) return;
@@ -417,11 +417,13 @@ public final class Phoenix extends Ability {
 
     // The looks (pure: drawn through a sink, so a test draws them as the match does)
 
-    /** Out of the ashes, or taking wing: a column of fire bursting up, a wave of heat racing over the floor. */
+    /** Out of the ashes, or taking wing: a wave of heat racing over the floor, flame lifting off round them like wings. */
     static void rebirth(Sink s, V feet, Palette p, double r) {
-        s.spawn(Kind.FLASH, feet.up(1), 1, 0, 0, p.body());
-        Vfx.pillar(s, feet, p, 1.0, 5, 4);
-        s.later(1, () -> Vfx.shockwave(s, feet, p, r + 0.5, 6));
+        Vfx.shockwave(s, feet, p, r + 0.5, 6);
+        for (int i = 0; i < 16; i++) {
+            V d = V.random().flat().norm();
+            s.later(i % 3, () -> s.trail(feet.add(d, 1.3).up(0.2), feet.add(d, 2.2).up(4 + Math.random() * 2), i % 4 == 0 ? p.core() : p.body(), 8));
+        }
     }
 
     /** The wake of a flying body going along dir: flame peeling off the wings and streaming back, embers dropping. */
@@ -432,10 +434,9 @@ public final class Phoenix extends Ability {
             s.trail(o, o.add(f, -1.6 * size).up(-0.3).add(V.random(), 0.2), i < 2 ? p.core() : p.body(), 6);
         }
         s.dust(feet.up(1).add(f, -0.6), p.at(0.4), p.edge(), (float) (1.2 * size));
-        s.spawn(Kind.FLAME, feet.up(1), 2, 0.3, 0.02, 0);
+        s.spawn(Kind.FLAME, feet.up(1).add(f, -0.9), 2, 0.3, 0.02, 0);
     }
 
-    /** The burning strip: flame licking up off a point of it. */
     static void burn(Sink s, V g, Palette p) {
         s.spawn(Kind.FLAME, g.up(0.2), 1, 0.3, 0.01, 0);
         V o = g.add(V.random().flat(), 0.4).up(0.1);
