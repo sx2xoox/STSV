@@ -132,6 +132,18 @@ minigames:
     max-watchers: 16
     # 연습장 (/능력자대전 연습)
     practice: true
+    # 이펙트 (디스플레이 엔티티) 예산: 한 번에 쓸 수 있는 디스플레이 수. 넘치면 덜 중요한 조각부터 빠짐
+    # (docs/plans/능력자_대전_이펙트_설계.md)
+    fx:
+      # 기본 공격 한 번 · 액티브 한 번 · 궁극기 한 번
+      basic-sprites: 16
+      active-sprites: 44
+      ultimate-sprites: 80
+      # 한 플레이어의 이펙트가 동시에 · 경기 전체가 동시에
+      per-player: 130
+      global: 420
+      # 이펙트가 보이는 거리 (칸)
+      view-distance: 64
 
 # 건축월드 / 야생월드. 인벤토리는 두 월드가 함께 씀
 worlds:

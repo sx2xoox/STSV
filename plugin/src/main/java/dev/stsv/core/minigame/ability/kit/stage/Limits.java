@@ -7,7 +7,7 @@ package dev.stsv.core.minigame.ability.kit.stage;
  */
 public record Limits(int basic, int active, int ultimate, int perPlayer, int global, float viewRange) {
 
-    public static final Limits DEFAULT = new Limits(14, 44, 80, 130, 420, 1.0f);
+    public static final Limits DEFAULT = new Limits(16, 44, 80, 130, 420, 1.0f);
 
     public Limits {
         basic = Math.clamp(basic, 0, 64);

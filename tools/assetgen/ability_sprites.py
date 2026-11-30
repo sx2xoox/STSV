@@ -89,11 +89,12 @@ def seg_dist(x, y, ax, ay, bx, by):
     return np.hypot(x - ax - t * dx, y - ay - t * dy), t
 
 
-def f_crescent(n=64):
-    """A slash: a crescent with a sharp outer rim, hottest behind its leading tip (right), torn to a thin tail (left)."""
+def f_crescent(n=64, thin=1.0):
+    """A slash: a crescent with a sharp outer rim, hottest behind its leading tip (right), torn to a thin tail (left).
+    thin below 1: the same arc worn down to its rim (the frame a slash dies in)."""
     x, y = grid(n)
     r, th = np.hypot(x, y), np.arctan2(y, x)
-    cx, cy, ri, ro = -0.2, -0.34, 0.84, 0.96
+    cx, cy, ri, ro = -0.2 * thin, -0.34 * thin, 0.84 + 0.115 * (1 - thin), 0.96
     cp = np.cos(th) * cx + np.sin(th) * cy
     rin = cp + np.sqrt(np.maximum(cp * cp - (cx * cx + cy * cy) + ri * ri, 0))     # the inner circle along this ray
     thick = np.maximum(ro - rin, 1e-3)
@@ -102,6 +103,8 @@ def f_crescent(n=64):
     u = np.clip((np.degrees(th) % 360 - 5) / 215, 0, 1)                            # 0 head .. 1 tail
     heat = np.clip(1 - d, 0, 1) ** 1.25 * (1 - 0.55 * u ** 1.5)
     tear = noise(n, n, 16, 5) * sstep(0.3, 1.0, np.clip(d, 0, 1)) * sstep(0.25, 0.9, u)
+    if thin < 1:
+        tear = np.maximum(tear, noise(n, n, 20, 6) * 0.9 * sstep(0.1, 0.8, u + 0.25))
     return np.where(band, np.clip(heat * (0.9 + 0.1 * noise(n, n, 9, 3)) - tear * 0.6, 0, 1), 0)
 
 
@@ -324,6 +327,7 @@ def f_cube(n=16):
 # name: (field, shape, (edge from, body from, core from), camera-facing hint, what it is)
 SPRITES = {
     "crescent": (f_crescent, "flat", (0.04, 0.2, 0.62), "베기 궤적 (머리가 오른쪽 위, 꼬리가 왼쪽)"),
+    "crescent_thin": (lambda: f_crescent(thin=0.5), "flat", (0.06, 0.24, 0.7), "베기 궤적이 스러지는 프레임"),
     "ring": (f_ring, "flat", (0.08, 0.3, 0.78), "얇은 고리"),
     "shock": (f_shock, "flat", (0.05, 0.25, 0.7), "충격파 고리 (안쪽이 갈라짐)"),
     "flare": (f_flare, "flat", (0.06, 0.22, 0.6), "별빛 섬광"),

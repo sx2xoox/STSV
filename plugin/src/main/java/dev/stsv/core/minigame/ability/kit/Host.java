@@ -36,6 +36,9 @@ public interface Host {
 
     Scheduler scheduler();
 
+    /** The match's display effects (sprite timelines, budgets). */
+    dev.stsv.core.minigame.ability.kit.stage.StagePlayer stage();
+
     Status status();
 
     TempBlocks tempBlocks();

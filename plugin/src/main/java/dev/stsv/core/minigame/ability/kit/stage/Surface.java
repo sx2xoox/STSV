@@ -25,7 +25,7 @@ public interface Surface {
     /** The display's entity moves to pos over ticks (client teleport interpolation). */
     void move(Object handle, V pos, int ticks);
 
-    /** The display now shows this model / these colours (null: as before). */
+    /** The display now shows this model in these colours. */
     void look(Object handle, Sprite sprite, String model, Tint tint);
 
     void remove(Object handle);

@@ -330,6 +330,12 @@ public final class ContentModule implements StsvModule, org.bukkit.event.Listene
         } else if (sec.isString("item-model")) {
             model = new ModelRef(ModelRef.Kind.RAW, sec.getString("item-model"), handheld);
         }
+        // tint: dye = the model's tinted faces take the item's dye colour (and two custom_model_data colours)
+        if (sec.isString("tint")) {
+            if (!sec.getString("tint").equals("dye")) throw new IllegalArgumentException("tint 는 dye 만 가능");
+            if (model == null || model.kind() == ModelRef.Kind.RAW) throw new IllegalArgumentException("tint 는 model / texture 가 있어야 함");
+            model = model.tinted("dye");
+        }
 
         Integer maxStack = sec.contains("max-stack") ? Math.clamp(sec.getInt("max-stack"), 1, 99) : null;
         Boolean glint = sec.contains("glint") ? sec.getBoolean("glint") : null;

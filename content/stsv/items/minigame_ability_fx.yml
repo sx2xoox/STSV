@@ -8,6 +8,12 @@ ability_fx_sp_crescent:
   model: ability_fx_sp_crescent
   tint: dye
   max-stack: 1
+ability_fx_sp_crescent_thin:
+  material: leather_horse_armor
+  name: <gray>이펙트 · 베기 궤적이 스러지는 프레임
+  model: ability_fx_sp_crescent_thin
+  tint: dye
+  max-stack: 1
 ability_fx_sp_ring:
   material: leather_horse_armor
   name: <gray>이펙트 · 얇은 고리

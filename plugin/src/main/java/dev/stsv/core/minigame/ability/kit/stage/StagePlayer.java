@@ -116,12 +116,16 @@ public final class StagePlayer {
         long targetFrom, targetAt;
         boolean fading, ended;
         V lastPos;
+        String model;
+        Tint tint;
 
         Actor(Run run, Sprite sprite, long startAt) {
             this.run = run;
             this.sprite = sprite;
             this.keys = sprite.keys();
             this.startAt = startAt;
+            this.model = sprite.model();
+            this.tint = sprite.tint();
         }
 
         boolean billboard() {
@@ -177,7 +181,11 @@ public final class StagePlayer {
                     return false;
                 }
                 Sprite.Key k = keys.get(next++);
-                if (k.model() != null || k.tint() != null) surface.look(handle, sprite, k.model(), k.tint());
+                if (k.model() != null || k.tint() != null) {
+                    if (k.model() != null) model = k.model();
+                    if (k.tint() != null) tint = k.tint();
+                    surface.look(handle, sprite, model, tint);
+                }
                 if (!same(k.pose(), target)) aim(k.pose(), k.ticks());
                 nextAt = now + k.ticks();
             }
@@ -267,7 +275,6 @@ public final class StagePlayer {
 
     /** One game tick: what is due appears, moves on, or goes. */
     public void tick() {
-        now++;
         ticking = true;
         try {
             for (Iterator<Run> it = runs.iterator(); it.hasNext(); ) {
@@ -298,6 +305,9 @@ public final class StagePlayer {
             ticking = false;
             runs.addAll(added);
             added.clear();
+            // counted up last: whatever is played before the next tick() spawns now and gets its first keyframe a tick
+            // later at the earliest (a display must exist on the client before it can be moved smoothly)
+            now++;
         }
     }
 

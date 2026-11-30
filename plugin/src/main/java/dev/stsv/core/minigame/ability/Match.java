@@ -103,6 +103,8 @@ final class Match implements Host {
     final Map<UUID, Fighter> fighters = new LinkedHashMap<>();
     final Set<UUID> watchers = new HashSet<>();
     private final Scheduler scheduler;
+    private final dev.stsv.core.minigame.ability.kit.stage.StageWorld stageWorld;
+    private final dev.stsv.core.minigame.ability.kit.stage.StagePlayer stage;
     private final Status status = new Status();
     private final TempBlocks temp;
     private final Decoys decoys = new Decoys();
@@ -141,6 +143,9 @@ final class Match implements Host {
         this.clock = mode == Mode.PRACTICE ? new MatchClock(1, 1, 1, Integer.MAX_VALUE / 2, 1, 1)
                 : new MatchClock(s.lobbyTicks(), s.revealTicks(), s.prepTicks(), s.fightTicks(), s.resultTicks(), s.minPlayers());
         this.scheduler = new Scheduler(battle.plugin().getLogger());
+        // every effect display is also tracked by the scheduler for its owner (a hard lifetime: nothing outlives a match)
+        this.stageWorld = new dev.stsv.core.minigame.ability.kit.stage.StageWorld(world, s.fx().viewRange(), (owner, e) -> scheduler.track(owner, e, 20 * 30));
+        this.stage = new dev.stsv.core.minigame.ability.kit.stage.StagePlayer(stageWorld, s.fx());
         this.temp = new TempBlocks(battle.journal(), battle.plugin().getLogger());
         this.illusions = new Illusions(battle.plugin());
         this.spawns = mode == Mode.PRACTICE ? List.of(ArenaPlan.yardStart()) : battle.spawns();
@@ -273,6 +278,7 @@ final class Match implements Host {
         }
         if (closed) return;
         scheduler.tick();
+        stage.tick();
         status.tick(now);
         temp.tick(now);
         illusions.tick(now);
@@ -647,6 +653,7 @@ final class Match implements Host {
         f.ability = null;
         f.started = false;
         scheduler.release(f.id);
+        stage.release(f.id);
         temp.release(f.id);
         illusions.release(f.id);
         Player p = f.player();
@@ -770,7 +777,8 @@ final class Match implements Host {
         double charge = charge(f);
         f.lastSwing = now;
         Ability a = f.ability;
-        if (w.attack() == AbilitySpec.Attack.MELEE) guard(f, "basicFx", () -> basicFx(f).swing(new VfxWorld(f.ctx), pose(p), charge, now));
+        if (w.attack() == AbilitySpec.Attack.MELEE)
+            guard(f, "basicFx", () -> basicFx(f).swing(new VfxWorld(f.ctx), () -> basicCast(f), pose(p), charge, now));
         guard(f, "swing", a::swing);
         if (w.attack() != AbilitySpec.Attack.BOLT || now - f.lastBolt < w.interval()) return;
         f.lastBolt = now;
@@ -778,10 +786,10 @@ final class Match implements Host {
         Projectile shot = f.ctx.projectile(eye.clone().add(eye.getDirection().multiply(0.4)).add(0, -0.15, 0), eye.getDirection())
                 .speed(w.boltSpeed()).range(w.range()).radius(0.35)
                 .onHit((t, at) -> damage(p, t, w.damage(), Hit.Kind.BASIC, w.name(), true));
-        // the weapon's own look under the ability's (BasicFx): its flare now, its head and trail as it flies, its end
+        // the weapon's own look under the ability's (BasicFx): its flare now, its head and tail riding on it, its end
         guard(f, "basicFx", () -> {
             VfxWorld sink = new VfxWorld(f.ctx);
-            BasicFx.Shot look = basicFx(f).shot(sink, pose(p));
+            BasicFx.Shot look = basicFx(f).shot(sink, () -> basicCast(f), pose(p), (int) Math.ceil(w.range() / Math.max(0.1, w.boltSpeed())));
             shot.under(at -> look.fly(sink, VfxWorld.v(at), VfxWorld.v(at.getDirection())),
                     at -> look.end(sink, VfxWorld.v(at), VfxWorld.v(at.getDirection())));
         });
@@ -792,6 +800,11 @@ final class Match implements Host {
     /** How charged the weapon was at this swing (0..1): ticks since the last swing against its attacks a second. */
     private double charge(Fighter f) {
         return Math.min(1, (now - f.lastSwing) * f.spec.weapon().speed() / 20.0);
+    }
+
+    /** The displays one basic attack of f may use. */
+    private dev.stsv.core.minigame.ability.kit.stage.StagePlayer.Cast basicCast(Fighter f) {
+        return stage.cast(f.id, dev.stsv.core.minigame.ability.kit.stage.Limits.Tier.BASIC);
     }
 
     private BasicFx basicFx(Fighter f) {
@@ -807,7 +820,7 @@ final class Match implements Host {
     /** A landed basic hit's look on the victim (the burst, the slash mark, the sound). */
     private void basicHit(Fighter af, Player by, LivingEntity victim, boolean projectile) {
         if (af.ctx == null || af.spec == null) return;
-        guard(af, "basicFx", () -> basicFx(af).hit(new VfxWorld(af.ctx), pose(by), VfxWorld.v(Ctx.middle(victim)), charge(af), now, projectile));
+        guard(af, "basicFx", () -> basicFx(af).hit(new VfxWorld(af.ctx), () -> basicCast(af), pose(by), VfxWorld.v(Ctx.middle(victim)), charge(af), now, projectile));
     }
 
     /** A right click with the weapon. */
@@ -1352,6 +1365,8 @@ final class Match implements Host {
         }
         watchers.clear();
         closed = true;
+        stage.releaseAll();
+        stageWorld.clear();
         scheduler.releaseAll();
         temp.releaseAll();
         status.forgetAll();
@@ -1497,6 +1512,11 @@ final class Match implements Host {
     @Override
     public Scheduler scheduler() {
         return scheduler;
+    }
+
+    @Override
+    public dev.stsv.core.minigame.ability.kit.stage.StagePlayer stage() {
+        return stage;
     }
 
     @Override

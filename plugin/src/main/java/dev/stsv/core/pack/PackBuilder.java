@@ -499,6 +499,26 @@ public final class PackBuilder {
         }
     }
 
+    /**
+     * tint: dye of an item: tintindex 0 from the item's dyed_color, 1 and 2 from its custom_model_data colors (white
+     * without them, so an undyed item shows the model's own picture).
+     */
+    private static JsonArray dyeTints() {
+        JsonArray tints = new JsonArray();
+        JsonObject dye = new JsonObject();
+        dye.addProperty("type", "minecraft:dye");
+        dye.addProperty("default", 0xFFFFFF);
+        tints.add(dye);
+        for (int i = 0; i < 2; i++) {
+            JsonObject c = new JsonObject();
+            c.addProperty("type", "minecraft:custom_model_data");
+            c.addProperty("index", i);
+            c.addProperty("default", 0xFFFFFF);
+            tints.add(c);
+        }
+        return tints;
+    }
+
     private void writeItemDefinition(CustomItem item) {
         ModelRef ref = item.model();
         if (ref == null || ref.kind() == ModelRef.Kind.RAW) return;
@@ -507,6 +527,7 @@ public final class PackBuilder {
         JsonObject model = new JsonObject();
         model.addProperty("type", "minecraft:model");
         model.addProperty("model", ns + ":" + modelPath);
+        if ("dye".equals(ref.tint())) model.add("tints", dyeTints());
         JsonObject def = new JsonObject();
         def.add("model", ref.kind() == ModelRef.Kind.BBMODEL && ref.icon() != null ? withIcon(model, ns + ":item/" + ref.icon()) : model);
         json("assets/" + item.key().getNamespace() + "/items/" + item.key().getKey() + ".json", def);

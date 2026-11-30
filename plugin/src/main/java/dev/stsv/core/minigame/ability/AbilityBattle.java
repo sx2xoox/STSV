@@ -88,7 +88,8 @@ public final class AbilityBattle implements Listener, TabExecutor {
     record Settings(int minPlayers, int maxPlayers, int lobbyTicks, int revealTicks, int prepTicks, int fightTicks, int resultTicks,
                     double maxHealth, int rerolls, int zoneDelayTicks, int zoneShrinkTicks, double zoneEnd, double zoneDamage, double zoneOffset,
                     double perDealt, double perTaken, double perSecond, int lockTicks, int regenAfterTicks, double regenPerSecond,
-                    double killHeal, double killGauge, long time, boolean announce, int maxWatchers, boolean practice) {
+                    double killHeal, double killGauge, long time, boolean announce, int maxWatchers, boolean practice,
+                    dev.stsv.core.minigame.ability.kit.stage.Limits fx) {
 
         UltGauge gauge() {
             return new UltGauge(perDealt, perTaken, perSecond, lockTicks);
@@ -107,7 +108,15 @@ public final class AbilityBattle implements Listener, TabExecutor {
                     Math.max(0, c.getInt(b + "gauge.lock-seconds")) * 20, Math.max(1, c.getInt(b + "regen.after-seconds")) * 20,
                     Math.max(0, c.getDouble(b + "regen.per-second")), Math.max(0, c.getDouble(b + "kill.heal")), Math.max(0, c.getDouble(b + "kill.gauge")),
                     c.getLong(b + "time-of-day"), c.getBoolean(b + "announce"), Math.clamp(c.getInt(b + "max-watchers"), 0, 64),
-                    c.getBoolean(b + "practice"));
+                    c.getBoolean(b + "practice"), fx(c, b + "fx."));
+        }
+
+        /** The effects' display budgets (minigames.ability.fx), the defaults for what a file leaves out. */
+        static dev.stsv.core.minigame.ability.kit.stage.Limits fx(FileConfiguration c, String b) {
+            dev.stsv.core.minigame.ability.kit.stage.Limits d = dev.stsv.core.minigame.ability.kit.stage.Limits.DEFAULT;
+            return new dev.stsv.core.minigame.ability.kit.stage.Limits(c.getInt(b + "basic-sprites", d.basic()), c.getInt(b + "active-sprites", d.active()),
+                    c.getInt(b + "ultimate-sprites", d.ultimate()), c.getInt(b + "per-player", d.perPlayer()), c.getInt(b + "global", d.global()),
+                    (float) (c.getDouble(b + "view-distance", d.viewRange() * 64) / 64));
         }
     }
 

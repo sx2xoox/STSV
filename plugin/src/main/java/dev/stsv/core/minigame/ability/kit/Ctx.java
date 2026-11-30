@@ -260,6 +260,17 @@ public final class Ctx {
         return track(Fx.item(at, model == null ? null : new NamespacedKey("stsv", model), fallback, scale, billboard, lit), 0);
     }
 
+    /**
+     * The displays one use of a skill may spawn (its budget: minigames.ability.fx): play {@code Looks} shapes through it.
+     * <pre>
+     * Cast c = ctx.cast(Limits.Tier.ACTIVE);
+     * c.play(Place.at(VfxWorld.v(at)), Looks.explosion(pal, 3, 0.5, seed));
+     * </pre>
+     */
+    public dev.stsv.core.minigame.ability.kit.stage.StagePlayer.Cast cast(dev.stsv.core.minigame.ability.kit.stage.Limits.Tier tier) {
+        return host.stage().cast(owner(), tier);
+    }
+
     public Projectile projectile(Location from, Vector direction) {
         return new Projectile(this, from, direction);
     }
