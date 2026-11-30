@@ -33,6 +33,14 @@ final class Suspend {
         return k.getNamespace().equals("stsv") && k.getKey().startsWith(OWN);
     }
 
+    /**
+     * The game's own modifiers (minecraft:sprinting, its potion effects ...) stay: taking minecraft:sprinting off once
+     * a second is what made every sprint in a match die within a second.
+     */
+    static boolean vanilla(NamespacedKey k) {
+        return k.getNamespace().equals(NamespacedKey.MINECRAFT);
+    }
+
     /** Takes every foreign modifier off p (stashed to give back). */
     void strip(Player p) {
         List<Saved> saved = stash.computeIfAbsent(p.getUniqueId(), k -> new ArrayList<>());
@@ -40,7 +48,7 @@ final class Suspend {
             AttributeInstance in = p.getAttribute(a);
             if (in == null) continue;
             for (AttributeModifier m : new ArrayList<>(in.getModifiers())) {
-                if (own(m.getKey())) continue;
+                if (own(m.getKey()) || vanilla(m.getKey())) continue;
                 in.removeModifier(m);
                 saved.removeIf(s -> s.attribute == a && s.modifier.getKey().equals(m.getKey()));
                 saved.add(new Saved(a, m));

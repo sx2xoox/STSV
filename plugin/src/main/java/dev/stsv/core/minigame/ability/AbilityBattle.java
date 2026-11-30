@@ -814,6 +814,25 @@ public final class AbilityBattle implements Listener, TabExecutor {
         }
     }
 
+    /** /관리자 능력자대전 진단: who wants a line each time their sprint stops (to find what stops it). */
+    private final java.util.Set<java.util.UUID> sprintDiag = new java.util.HashSet<>();
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onSprint(org.bukkit.event.player.PlayerToggleSprintEvent e) {
+        Player p = e.getPlayer();
+        if (e.isSprinting() || !sprintDiag.contains(p.getUniqueId())) return;
+        StringBuilder mods = new StringBuilder();
+        var speed = p.getAttribute(org.bukkit.attribute.Attribute.MOVEMENT_SPEED);
+        if (speed != null) for (var m : speed.getModifiers()) mods.append(m.getKey().getKey()).append('=').append(String.format(java.util.Locale.ROOT, "%.2f", m.getAmount())).append(' ');
+        StringBuilder fx = new StringBuilder();
+        for (var pe : p.getActivePotionEffects()) fx.append(pe.getType().getKey().getKey()).append(' ');
+        org.bukkit.util.Vector v = p.getVelocity();
+        p.sendMessage(Text.mm("<dark_gray>[달리기 꺼짐] 허기 " + p.getFoodLevel() + " · 포화 " + String.format(java.util.Locale.ROOT, "%.1f", p.getSaturation())
+                + " · 속도 " + String.format(java.util.Locale.ROOT, "%.3f", Math.hypot(v.getX(), v.getZ())) + " · 땅 " + p.isOnGround() + " · 물 " + p.isInWater()
+                + " · 웅크림 " + p.isSneaking() + " · 손 " + p.isHandRaised() + " · 막기 " + p.isBlocking() + " · 비행허용 " + p.getAllowFlight()
+                + " · 효과 [" + fx.toString().trim() + "] · 이속 [" + mods.toString().trim() + "] · 캔슬 " + e.isCancelled()));
+    }
+
     @EventHandler(priority = EventPriority.LOWEST)
     public void onQuit(PlayerQuitEvent e) {
         leaveAsk.remove(e.getPlayer().getUniqueId());
@@ -875,6 +894,12 @@ public final class AbilityBattle implements Listener, TabExecutor {
                     teleport(p, new Location(w, ArenaPlan.yardX(i) + 0.5, ArenaPlan.BASE_Y + 2, ArenaPlan.ORIGIN_Z + 0.5));
                 } else teleport(p, new Location(w, ArenaPlan.ORIGIN_X + 0.5, ArenaPlan.BASE_Y + 12, ArenaPlan.ORIGIN_Z + 0.5));
             }
+            case "진단" -> {
+                if (!(s instanceof Player p)) return;
+                boolean on = !sprintDiag.remove(p.getUniqueId());
+                if (on) sprintDiag.add(p.getUniqueId());
+                s.sendMessage(Text.mm("<gray>달리기 진단 " + (on ? "켬: 달리기가 꺼질 때마다 그때 상태가 채팅에 찍힘" : "끔")));
+            }
             case "통계" -> {
                 s.sendMessage(Text.mm("<gold>능력별 기록 <gray>(판 · 승 · 처치 · 판당 피해)"));
                 for (BattleStore.Pick pk : store.picks()) {
@@ -909,7 +934,7 @@ public final class AbilityBattle implements Listener, TabExecutor {
     }
 
     List<String> adminComplete(String[] a) {
-        if (a.length == 1) return List.of("목록", "건설", "시작", "중지", "이동", "통계", "기록초기화");
+        if (a.length == 1) return List.of("목록", "건설", "시작", "중지", "이동", "통계", "진단", "기록초기화");
         if (a.length == 2 && a[0].equals("이동")) return List.of("연습");
         if (a.length == 2 && a[0].equals("기록초기화")) return List.of("전체");
         return List.of();
