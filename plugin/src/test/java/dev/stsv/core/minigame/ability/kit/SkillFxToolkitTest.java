@@ -38,7 +38,7 @@ class SkillFxToolkitTest {
                 .at(0, s -> Vfx.lightning(s, dummy(1), SKY, 12, 3)).at(6, s -> Vfx.lightning(s, dummy(0), SKY, 12, 2)).record(40), 120);
         check("pillar", SkillScene.of("toolkit_pillar").title("pillar").at(0, s -> Vfx.pillar(s, dummy(1), FIRE, 1.1, 6, 4)).record(40), 150);
         check("vortex", SkillScene.of("toolkit_vortex").title("vortex").at(0, s -> Vfx.vortex(s, dummy(1), JADE, 2.2, 5, 24)).record(40), 300);
-        check("dome", SkillScene.of("toolkit_dome").title("dome").at(0, s -> Vfx.dome(s, new V(0, 0, 0), SKY, 2.6, 20, false)).record(40), 100);
+        check("dome", SkillScene.of("toolkit_dome").title("dome").at(0, s -> Vfx.dome(s, dummy(1), SKY, 2.6, 20, false)).record(40), 100);
         check("bubble", SkillScene.of("toolkit_bubble").title("bubble (full)").at(0, s -> Vfx.dome(s, body(1), VIOLET, 1.3, 20, true)).record(40), 100);
         check("aura", SkillScene.of("toolkit_aura").title("aura (follows)").at(0, s -> Vfx.aura(s, () -> new V(0, 0, 0), FIRE, 1.9, 30)).record(40), 150);
         check("dash", SkillScene.of("toolkit_dash").title("dash").at(0, s -> Vfx.dash(s, new V(-3, 0, 1), new V(3, 0, 6), VIOLET, 1.8)).record(40), 80);

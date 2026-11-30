@@ -4,15 +4,46 @@ import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * The look of a hit: shapes drawn with particles (a sweeping crescent, a thrust's streak, a ring on the floor, a burst
- * off a body, a slash mark), each in an ability's {@link Palette}. It knows nothing of Bukkit: it draws through a
- * {@link Sink}, so the match draws into the world ({@link VfxWorld}) and a test draws into a recorder (and a picture of
- * it). Positions are {@link V}s, directions are taken from a {@link Frame}.
+ * The look of a hit and of a skill: shapes drawn with particles, each in an ability's {@link Palette}. It knows nothing
+ * of Bukkit: it draws through a {@link Sink}, so the match draws into the world ({@link VfxWorld}) and a test draws into
+ * a recorder (and a picture of it). Positions are {@link V}s, directions are taken from a {@link Frame}.
  *
  * <p>How a shape is built, so it reads in a fight: a bright core (the palette's core, almost white) on the leading or
  * outer edge, the ability's colour behind it, and its dark edge innermost and in what is left behind. Dust that
  * changes colour as it fades (core to body, body to edge) makes a shape's tail darken by itself. Vanilla particles
  * (crit sparks, a sweep, a flash) are accents: a few, never the body of a shape.
+ *
+ * <h2>Using it for a skill (right click, F)</h2>
+ * <pre>
+ * Palette pal = ctx.spec().palette();
+ * Sink s = VfxWorld.ult(ctx);                 // or VfxWorld.active(ctx): the world, capped at 120 (80) a tick
+ * V at = VfxWorld.v(Ctx.middle(target));      // Location -&gt; V; VfxWorld.v(loc.getDirection()) for a direction
+ * Vfx.gather(s, VfxWorld.v(me.getEyeLocation()).add(look, 1), pal, 1.4, 6);
+ * s.later(6, () -&gt; { Vfx.explosion(s, at, pal, 3); Vfx.shockwave(s, feet, pal, 7, 8); });
+ * Fx.sound(loc, "pyro.ult", 1f, 1f);          // sounds stay the ability's own (stsv:ability.&lt;id&gt;.*)
+ * </pre>
+ * <ul>
+ *   <li>Every shape schedules its own later ticks through {@link Sink#later} (tied to the fighter's ctx: gone when they
+ *   are), and every one ends by itself; {@link #aura} and {@link #orbit} follow a body through a Supplier and stop when
+ *   it returns null.</li>
+ *   <li>Budget: one ultimate at most {@link #ULT_BUDGET} particles a tick for all its shapes, one active
+ *   {@link #ACTIVE_BUDGET}. Draw a whole skill use through one {@link #capped} sink (VfxWorld.ult/active do it) and the
+ *   shapes share it. Each shape's javadoc gives its own peak; every one alone stays under 80.</li>
+ *   <li>Motion is cheap with {@link Sink#trail} (a mote the client flies from a to b in n ticks, then gone): crests,
+ *   debris, sparks, motes drawn in. Dust lingers 8-40 ticks times its size, so big dust is for flashes and hearts.</li>
+ *   <li>Rules: nothing on the caster's own screen, no decal lying on the floor (a wave travels and is gone), an
+ *   ultimate lands at once (a thin 0.5 s ring cue at most before it). Fx models (Models.show) still fit on top: a
+ *   meteor's rock over {@link #fall}, a shield's shell inside {@link #dome}.</li>
+ *   <li>Preview: record a scene in a test with SkillScene (plugin/src/test/.../kit/SkillScene.java, see
+ *   SkillFxToolkitTest) to build/skillfx/&lt;name&gt;.json, then
+ *   {@code python3 -I tools/abilityfx/skill_preview.py plugin/build/skillfx <out> --only <prefix>} for GIFs and a
+ *   contact sheet.</li>
+ * </ul>
+ *
+ * <p>Skill shapes: {@link #explosion}, {@link #shockwave}, {@link #beam}, {@link #lightning}, {@link #pillar},
+ * {@link #vortex}, {@link #dome}, {@link #aura}, {@link #dash}, {@link #fall}, {@link #rain}, {@link #breath},
+ * {@link #orbit}, {@link #sparkle}, {@link #strike}, {@link #gather}, {@link #pulse}; helpers {@link #shell},
+ * {@link #ring}, {@link #trace}, {@link #jagged}, {@link #sphereDir}, {@link #capped}.
  */
 public final class Vfx {
 
@@ -881,40 +912,53 @@ public final class Vfx {
      * a whole sphere (round a body's middle); else a dome on the floor at c. Peak ~65 a tick.
      */
     public static void dome(Sink s, V c, Palette p, double r, int ticks, boolean full) {
-        double lowest = full ? -1 : 0;
-        int n = full ? 120 : 72;
+        double lowest = full ? -0.92 : 0.04;
         double spin = rnd().nextDouble(Math.PI * 2);
+        // the lattice: rings of latitude and arcs of longitude (unit directions)
         List<V> pts = new java.util.ArrayList<>();
-        for (int i = 0; i < (full ? n : n * 2); i++) {
-            V d = sphereDir(i, full ? n : n * 2, spin);
-            if (d.y() >= lowest - 1e-9) pts.add(d);
+        int lats = full ? 7 : 4;
+        for (int i = 0; i < lats; i++) {
+            double y = lowest + (0.94 - lowest) * i / Math.max(1, lats - 1), rr = Math.sqrt(1 - y * y);
+            int n = Math.max(6, (int) Math.round(rr * 2 * Math.PI * r / 0.45));
+            for (int j = 0; j < n; j++) {
+                double a = spin + Math.PI * 2 * j / n + i * 0.3;
+                pts.add(new V(Math.cos(a) * rr, y, Math.sin(a) * rr));
+            }
         }
+        int mer = 8;
+        int along = Math.max(4, (int) Math.round(r * (1 - lowest) * 1.6 / 0.45));
+        for (int m = 0; m < mer; m++)
+            for (int i = 1; i < along; i++) {
+                double y = 1 - (1 - lowest) * i / along, rr = Math.sqrt(Math.max(0, 1 - y * y)), a = spin + Math.PI * 2 * m / mer;
+                pts.add(new V(Math.cos(a) * rr, y, Math.sin(a) * rr));
+            }
+        // it draws itself from the top down, a bright band leading
         for (int k = 0; k < 3; k++) {
-            double hi = 1 - (1 - lowest) * k / 3, lo = 1 - (1 - lowest) * (k + 1) / 3;
+            double hi = 1.01 - (1.01 - lowest) * k / 3, lo = 1.01 - (1.01 - lowest) * (k + 1) / 3 - 0.01;
             s.later(k, () -> {
-                for (V d : pts) if (d.y() <= hi && d.y() > lo - 1e-9) fade(s, c.add(d, r), p.at(0.3), p.edge, 1.0f);
-                ring(s, c.up(lo * r), V.UP, r * Math.sqrt(1 - lo * lo), 26, p.core, p.body, 1.1f, jitter(1));
+                int drawn = 0;
+                for (V d : pts)
+                    if (d.y() <= hi && d.y() > lo && drawn++ < 52) fade(s, c.add(d, r), p.at(0.3), p.edge, 0.8f);
+                ring(s, c.up(lo * r), V.UP, r * Math.sqrt(Math.max(0, 1 - lo * lo)), 22, p.core, p.body, 1.1f, jitter(1));
             });
         }
-        for (int k = 4; k < ticks; k += 5) {
+        // while it holds: a glinting band climbs it every few ticks
+        for (int k = 4; k < ticks; k += 4) {
+            int kk = k;
             s.later(k, () -> {
-                for (int i = 0; i < 4; i++) {
-                    double y = lowest + (1 - lowest) * (i + 0.5) / 4;
-                    ring(s, c.up(y * r), V.UP, r * Math.sqrt(1 - y * y), 14, p.body, p.edge, 0.7f, jitter(3));
-                }
-                for (int i = 0; i < 10; i++) {
-                    V d = pts.get(rnd().nextInt(pts.size()));
-                    fade(s, c.add(d, r * 1.01), p.core, p.body, 1.2f);
-                }
+                double y = lowest + (1 - lowest) * ((kk / 4) % 4 + 0.5) / 4;
+                ring(s, c.up(y * r), V.UP, r * Math.sqrt(1 - y * y) * 1.01, 20, p.core, p.body, 0.8f, jitter(3));
+                for (int i = 0; i < 14; i++) fade(s, c.add(pts.get(rnd().nextInt(pts.size())), r * 1.01), p.body, p.edge, 0.7f);
                 s.spawn(Kind.END_ROD, c.add(pts.get(rnd().nextInt(pts.size())), r), 1, 0.05, 0.01, 0);
             });
         }
+        // and breaks into motes
         s.later(Math.max(3, ticks), () -> {
-            for (int i = 0; i < 24; i++) {
+            for (int i = 0; i < 26; i++) {
                 V d = pts.get(rnd().nextInt(pts.size()));
-                s.trail(c.add(d, r), c.add(d, r * rand(1.25, 1.6)).up(0.2), i % 2 == 0 ? p.body : p.edge, rnd().nextInt(6, 11));
+                s.trail(c.add(d, r), c.add(d, r * rand(1.2, 1.5)).up(0.2), i % 2 == 0 ? p.body : p.edge, rnd().nextInt(6, 11));
             }
-            ring(s, c.up(lowest > -1 ? 0.1 : 0), V.UP, r * 1.05, 24, p.core, p.edge, 0.9f, 0);
+            ring(s, c.up(full ? 0 : 0.1), V.UP, r * 1.05, 24, p.core, p.edge, 0.9f, 0);
         });
     }
 
@@ -1146,18 +1190,20 @@ public final class Vfx {
         Frame fr = Frame.look(c, n);
         s.spawn(Kind.FLASH, c, 1, 0, 0, p.body);
         for (int i = 0; i < 6; i++) fade(s, c.add(V.random(), 0.12 * power), p.core, p.body, (float) (1.5 + 0.4 * power));
-        int spikes = (int) (8 + 4 * power);
+        int spikes = (int) (6 + 4 * power);
         for (int i = 0; i < spikes; i++) {
             double a = Math.PI * 2 * i / spikes + jitter(0.25);
             V d = fr.f.mul(rand(0.3, 1.2)).add(fr.r, Math.cos(a)).add(fr.u, Math.sin(a)).norm();
-            double far = power * rand(0.9, 1.6);
-            s.trail(c.add(d, 0.25), c.add(d, far), i % 2 == 0 ? p.core : p.body, 4);
-            fade(s, c.add(d, 0.45 * power), p.core, p.body, 0.9f);
+            double far = power * rand(0.9, 1.5);
+            s.trail(c.add(d, 0.3 * far), c.add(d, far * 1.3), p.core, 4);
+            // the spike itself: bright near the body, the colour, then dark at its point
+            fade(s, c.add(d, 0.3 * far), p.core, p.body, 1.0f);
+            fade(s, c.add(d, 0.6 * far), p.body, p.edge, 0.75f);
         }
         V front = c.add(n, 0.25);
-        ring(s, front, n, 0.45 * power, 18, p.core, p.body, 0.9f, jitter(1));
+        ring(s, front, n, 0.45 * power, 16, p.core, p.body, 0.9f, jitter(1));
         s.fling(Kind.CRIT, c, n.mul(0.4), 0xFFFFFF);
-        s.spawn(Kind.CRIT, c, (int) (4 + 3 * power), 0.2, 0.45, 0xFFFFFF);
+        s.spawn(Kind.CRIT, c, (int) (4 + 2 * power), 0.2, 0.45, 0xFFFFFF);
         s.later(1, () -> {
             ring(s, front.add(n, 0.15), n, 0.95 * power, 26, p.body, p.edge, 0.8f, jitter(1));
             for (int i = 0; i < 5; i++) fade(s, c.add(V.random(), 0.3 * power), p.at(0.6), p.edge, 1.2f);

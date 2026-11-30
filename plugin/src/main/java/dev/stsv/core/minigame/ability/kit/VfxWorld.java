@@ -21,6 +21,16 @@ public final class VfxWorld implements Vfx.Sink {
         this.w = ctx.world();
     }
 
+    /** The fighter's world for one active's effects: every shape drawn through it shares {@link Vfx#ACTIVE_BUDGET} a tick. */
+    public static Vfx.Sink active(Ctx ctx) {
+        return Vfx.capped(new VfxWorld(ctx), Vfx.ACTIVE_BUDGET);
+    }
+
+    /** The fighter's world for one ultimate's effects: every shape drawn through it shares {@link Vfx#ULT_BUDGET} a tick. */
+    public static Vfx.Sink ult(Ctx ctx) {
+        return Vfx.capped(new VfxWorld(ctx), Vfx.ULT_BUDGET);
+    }
+
     public static V v(Location l) {
         return new V(l.getX(), l.getY(), l.getZ());
     }
