@@ -1562,7 +1562,40 @@ public final class MachineModule extends EcoModule {
         });
     }
 
-    /** Shift-click from the player's inventory: onto the same item in an open lane, else into the first free input slot. */
+    /**
+     * How well a shift-clicked item fits a lane, lower first: 0 a lane fixed on a recipe that uses it; 1 a 자동 lane whose
+     * inputs go into one recipe (open at this tier) together with it; 2 an empty 자동 lane; 3 a 자동 lane holding things it
+     * does not go with; 4 a lane fixed on a recipe that does not use it (last: there it would only sit).
+     */
+    static int shiftRank(List<MachineSpec.Recipe> recipes, int tier, int fixed, Set<String> laneItems, String item,
+                         BiPredicate<String, String> tagged) {
+        if (fixed >= 0 && fixed < recipes.size()) {
+            boolean uses = recipes.get(fixed).inputs().keySet().stream().anyMatch(in -> MachineSpec.fits(in, item, tagged));
+            return uses ? 0 : 4;
+        }
+        if (laneItems.isEmpty()) return 2;
+        Map<String, Integer> with = new LinkedHashMap<>();
+        for (String k : laneItems) with.put(k, 1);
+        with.put(item, 1);
+        for (MachineSpec.Recipe r : recipes) {
+            if (r.tier() > tier || !MachineSpec.only(r, with, tagged)) continue;
+            return 1;
+        }
+        return 3;
+    }
+
+    /** The open lanes in the order a shift-click fills them: by {@link #shiftRank}, then top to bottom. */
+    static List<Integer> shiftOrder(int[] ranks) {
+        List<Integer> order = new ArrayList<>();
+        for (int k = 0; k < ranks.length; k++) order.add(k);
+        order.sort(java.util.Comparator.comparingInt(k -> ranks[k]));   // stable: equal ranks keep top to bottom
+        return order;
+    }
+
+    /**
+     * Shift-click from the player's inventory: onto the same item in an open lane, else into the first free input slot;
+     * lanes whose recipe (fixed, or what 자동 makes of what is in it) uses the item first (see {@link #shiftRank}).
+     */
     private void shiftIn(Player p, Machine m, InventoryClickEvent e) {
         ItemStack it = e.getCurrentItem();
         if (it == null || it.isEmpty()) return;
@@ -1575,8 +1608,13 @@ public final class MachineModule extends EcoModule {
         it = Items.stripSize(it);                               // a sized fish: the units that go in, plain (they stack with their kind)
         boolean sized = it != src;                              // (a fish that could not be stripped goes in as it is)
         int before = it.getAmount();
+        String key = Items.key(it);
+        int[] ranks = new int[m.open()];
+        for (int k = 0; k < ranks.length; k++) ranks[k] = shiftRank(m.spec.recipes(), m.tier, m.lanes[k].recipe, have(m, k).keySet(), key, TAGGED);
+        List<Integer> order = shiftOrder(ranks);
         for (int pass = 0; pass < 2 && !it.isEmpty(); pass++) {
-            for (int k = 0; k < m.open() && !it.isEmpty(); k++) {
+            for (int k : order) {
+                if (it.isEmpty()) break;
                 for (int i = 0; i < 3 && !it.isEmpty(); i++) {
                     int slot = input(k, i);
                     ItemStack in = m.inv.getItem(slot);
