@@ -28,10 +28,15 @@ final class StageKitC {
 
     /** A blow landing on a body at the origin (turned to the camera): the jagged star, speed lines off it, a ring of force. */
     static List<Sprite> hit(Palette p, double s) {
+        return hit(p, v(0, 0, 0), s);
+    }
+
+    /** As {@link #hit(Palette, double)}, at a point of the frame. */
+    static List<Sprite> hit(Palette p, V at, double s) {
         List<Sprite> out = new ArrayList<>();
-        out.add(Looks.burst(p, v(0, 0, 0), Turn.none(), 2.1 * s, 1).camera().lift(0.2));
-        out.add(Looks.lines(p, v(0, 0, 0), Turn.none(), 1.2 * s, 3.4 * s, 4).camera().rank(1));
-        out.add(Looks.ring("shock", p, v(0, 0, 0), Turn.none(), 0.2 * s, 1.1 * s, 4).camera().lift(-0.1).rank(2));
+        out.add(Looks.burst(p, at, Turn.none(), 2.1 * s, 1).camera().lift(0.2));
+        out.add(Looks.lines(p, at, Turn.none(), 1.2 * s, 3.4 * s, 4).camera().rank(1));
+        out.add(Looks.ring("shock", p, at, Turn.none(), 0.2 * s, 1.1 * s, 4).camera().lift(-0.1).rank(2));
         return out;
     }
 

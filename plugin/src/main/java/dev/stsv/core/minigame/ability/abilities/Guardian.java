@@ -6,12 +6,15 @@ import dev.stsv.core.minigame.ability.kit.Ctx;
 import dev.stsv.core.minigame.ability.kit.Fx;
 import dev.stsv.core.minigame.ability.kit.Hit;
 import dev.stsv.core.minigame.ability.kit.Result;
-import dev.stsv.core.minigame.ability.kit.Shape;
-import dev.stsv.core.minigame.ability.kit.Vfx;
 import dev.stsv.core.minigame.ability.kit.Vfx.Palette;
-import dev.stsv.core.minigame.ability.kit.Vfx.Sink;
 import dev.stsv.core.minigame.ability.kit.Vfx.V;
 import dev.stsv.core.minigame.ability.kit.VfxWorld;
+import dev.stsv.core.minigame.ability.kit.stage.Limits;
+import dev.stsv.core.minigame.ability.kit.stage.Looks;
+import dev.stsv.core.minigame.ability.kit.stage.Place;
+import dev.stsv.core.minigame.ability.kit.stage.Sprite;
+import dev.stsv.core.minigame.ability.kit.stage.StagePlayer.Cast;
+import dev.stsv.core.minigame.ability.kit.stage.StagePlayer.Run;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -20,7 +23,6 @@ import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Display;
-import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.util.Transformation;
@@ -40,7 +42,8 @@ import java.util.UUID;
  *   <li>ultimate 철벽: at once the shield slams down round them, hurting and throwing back everyone close; then for a
  *       few seconds a barrier swallows damage and every hit that gets through is smaller</li>
  * </ul>
- * Colour language: shield blue, white light, steel.
+ * Colour language: shield blue, white light, steel. The skills are drawn with the stage (display sprites:
+ * {@link GuardianLooks}); the tower shield on the back is the only thing built of block displays.
  */
 public final class Guardian extends Ability implements Blocking {
 
@@ -48,7 +51,8 @@ public final class Guardian extends Ability implements Blocking {
 
     /** The tower shield: its parts and where each sits on the back (display space: +z ahead, y up from the feet). */
     private final List<BlockDisplay> shield = new ArrayList<>();
-    private final List<BlockDisplay> bubble = new ArrayList<>();
+    /** The barrier's sprites (riding on the guardian), while one is up. */
+    private Run bubble;
     private long steelUntil = Long.MIN_VALUE;
     private double absorb;
     private long absorbUntil, swallowedAt = Long.MIN_VALUE;
@@ -89,16 +93,8 @@ public final class Guardian extends Ability implements Blocking {
             if (!braced) for (BlockDisplay b : shield) if (b.isValid()) b.setBrightness(null);
             Fx.sound(me.getLocation(), Sound.BLOCK_BEACON_DEACTIVATE, 0.8f, 1.3f);
         }
-        Sink s = new VfxWorld(ctx);
         Palette pal = ctx.spec().palette();
-        if (!bubble.isEmpty()) {
-            if (now >= absorbUntil || absorb <= 0) pop(absorb > 0);
-            else {
-                Location mid = flat(me.getLocation().add(0, 0.95, 0), 0);
-                for (BlockDisplay b : bubble) if (b.isValid()) b.teleport(mid);
-                barrierFx(s, pal, VfxWorld.v(mid), now);
-            }
-        }
+        if (bubble != null && (now >= absorbUntil || absorb <= 0)) pop(absorb > 0);
         boolean low = me.getHealth() < maxHealth(me) * p.num("brace_health") / 100.0;
         if (low != braced) {
             braced = low;
@@ -108,16 +104,15 @@ public final class Guardian extends Ability implements Blocking {
                 ctx.flash("<#5c9ded>버팀");
                 Fx.sound(me.getLocation(), Sound.ITEM_ARMOR_EQUIP_IRON, 1f, 0.6f);
                 Fx.sound(me.getLocation(), "guardian.ward", 0.8f, 0.7f);
-                Vfx.pulse(s, VfxWorld.v(me.getLocation()).up(0.1), V.UP, pal, 1.5, 4);
-                Vfx.aura(s, () -> me.isValid() ? VfxWorld.v(me.getLocation()) : null, pal, 1.9, 14);
+                Cast c = ctx.cast(Limits.Tier.ACTIVE);
+                c.play(Place.at(VfxWorld.v(me.getLocation())), GuardianLooks.braced(pal));
+                c.follow(() -> me.isValid() ? Place.at(VfxWorld.v(me.getLocation())) : null, Looks.aura(pal, 0.9, 14));
             }
         }
-        if ((braced || steelUntil != Long.MIN_VALUE) && now % 3 == 0) {
-            // a slow blue ward turning round the waist while braced (or steeled)
-            double a = now * 0.12;
-            for (int k = 0; k < 3; k++)
-                s.dust(VfxWorld.v(me.getLocation()).add(new V(Math.cos(a + k * 2.09) * 0.75, 0.9, Math.sin(a + k * 2.09) * 0.75)), pal.core(), pal.body(), 0.6f);
-        }
+        // a slow blue ward turning round the waist while braced (or steeled): one sprite, renewed every two seconds
+        if ((braced || steelUntil != Long.MIN_VALUE) && now % 40 == 0)
+            ctx.cast(Limits.Tier.BASIC).follow(() -> me.isValid() && (braced || steelUntil != Long.MIN_VALUE) ? Place.at(VfxWorld.v(me.getLocation())) : null,
+                    GuardianLooks.ward(pal, 40));
     }
 
     private static double maxHealth(LivingEntity e) {
@@ -178,13 +173,9 @@ public final class Guardian extends Ability implements Blocking {
             Fx.sound(at, Sound.ITEM_SHIELD_BLOCK, 1f, 0.9f);
             Fx.sound(at, Sound.BLOCK_AMETHYST_BLOCK_HIT, 1f, 0.7f);
             Fx.sound(at, "guardian.clang", 0.7f, 1.4f);
-            // where the blow met the barrier: a flash on its skin facing the attacker, glints and a ring rippling out from it
-            if (hit.by() != null) blockedFx(new VfxWorld(ctx), ctx.spec().palette(), VfxWorld.v(at), VfxWorld.v(Ctx.middle(hit.by())));
-            for (BlockDisplay b : bubble) {
-                float s = b.getTransformation().getScale().x;
-                sized(b, s * 1.2f, 1);
-                ctx.later(2, () -> sized(b, s, 3));
-            }
+            // where the blow met the barrier: a star on its skin facing the attacker, rings rippling out from it, the shell flaring
+            V mid = VfxWorld.v(at), from = hit.by() == null ? mid.add(VfxWorld.v(me.getLocation().getDirection())) : VfxWorld.v(Ctx.middle(hit.by()));
+            ctx.cast(Limits.Tier.BASIC).play(Place.look(mid, from.sub(mid)), GuardianLooks.blocked(ctx.spec().palette()));
         }
     }
 
@@ -208,63 +199,44 @@ public final class Guardian extends Ability implements Blocking {
 
     @Override
     public Result active() {
-        raise(p.num("barrier_amount"), p.ticks("barrier_seconds"), VfxWorld.active(ctx));
+        raise(p.num("barrier_amount"), p.ticks("barrier_seconds"), ctx.cast(Limits.Tier.ACTIVE));
         return Result.ok();
     }
 
     /** The faceted barrier round them, swallowing amount of damage for ticks. */
-    private void raise(double amount, int ticks, Sink fx) {
+    private void raise(double amount, int ticks, Cast fx) {
         Player me = ctx.player();
         pop(false);
         absorb = amount;
         absorbUntil = ctx.now() + ticks;
-        Location mid = flat(me.getLocation().add(0, 0.95, 0), 0);
-        for (int i = 0; i < 2; i++) {
-            BlockDisplay b = ctx.block(mid, (i == 0 ? Material.LIGHT_BLUE_STAINED_GLASS : Material.WHITE_STAINED_GLASS).createBlockData(), 0.01f, true);
-            b.setTeleportDuration(1);
-            Quaternionf q = i == 0 ? new Quaternionf() : new Quaternionf().rotateY((float) Math.PI / 4).rotateX((float) Math.PI / 4);
-            b.setTransformation(new Transformation(new Vector3f(), q, new Vector3f(0.01f), new Quaternionf()));
-            bubble.add(b);
-            float s = i == 0 ? 2.1f : 1.7f;
-            ctx.later(1, () -> sized(b, s, 4));
-        }
+        Palette pal = ctx.spec().palette();
+        bubble = fx.follow(() -> me.isValid() ? Place.at(VfxWorld.v(me.getLocation())) : null, GuardianLooks.barrier(pal, ticks + 4));
         Fx.sound(me.getLocation(), Sound.BLOCK_BEACON_POWER_SELECT, 1f, 1.4f);
         Fx.sound(me.getLocation(), Sound.ITEM_ARMOR_EQUIP_IRON, 1f, 0.8f);
         Fx.sound(me.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 0.8f, 1.2f);
         Fx.sound(me.getLocation(), "guardian.ward", 1.2f, 1f);
-        raiseFx(fx, ctx.spec().palette(), VfxWorld.v(me.getLocation()));
-    }
-
-    /** A cube display to side s about its own middle (whatever its turn), over ticks. */
-    private static void sized(BlockDisplay b, float s, int ticks) {
-        if (!b.isValid()) return;
-        Quaternionf q = b.getTransformation().getLeftRotation();
-        Fx.grow(b, new Quaternionf(q).transform(new Vector3f(-s / 2)), s, ticks);
+        fx.play(Place.at(VfxWorld.v(me.getLocation())), GuardianLooks.raise(pal));
     }
 
     /** The barrier goes: shattered (spent) or fading (its time is up). */
     private void pop(boolean timeUp) {
-        if (bubble.isEmpty()) return;
+        if (bubble == null) return;
         Location at = ctx.player().getLocation().add(0, 1, 0);
-        Sink fx = new VfxWorld(ctx);
+        Cast fx = ctx.cast(Limits.Tier.ACTIVE);
         Palette pal = ctx.spec().palette();
         if (timeUp) {
             Fx.sound(at, Sound.BLOCK_BEACON_DEACTIVATE, 0.8f, 1.5f);
-            Vfx.sparkle(fx, VfxWorld.v(at), VfxWorld.v(at).up(3), pal, 1.1, 6);
-            for (BlockDisplay b : bubble) Fx.grow(b, new Vector3f(), 0.01f, 5);
-            List<BlockDisplay> old = new ArrayList<>(bubble);
-            ctx.later(6, () -> old.forEach(b -> {
-                if (b.isValid()) b.remove();
-            }));
+            bubble.fade(5);
+            fx.play(Place.at(VfxWorld.v(at)), GuardianLooks.lapse(pal, ctx.now()));
         } else {
             Fx.sound(at, Sound.BLOCK_GLASS_BREAK, 1.2f, 0.8f);
             Fx.sound(at, Sound.ITEM_SHIELD_BREAK, 1f, 1f);
             Fx.sound(at, "guardian.shatter", 1.2f, 1f);
             // spent: a flash, shards of the barrier thrown off and falling, a ring of blue bursting outward
-            shatterFx(fx, pal, VfxWorld.v(at));
-            for (BlockDisplay b : bubble) if (b.isValid()) b.remove();
+            bubble.stop();
+            fx.play(Place.at(VfxWorld.v(at)), GuardianLooks.shatter(pal, ctx.now()));
         }
-        bubble.clear();
+        bubble = null;
         absorb = 0;
     }
 
@@ -281,13 +253,13 @@ public final class Guardian extends Ability implements Blocking {
         Fx.sound(c, Sound.ITEM_MACE_SMASH_GROUND_HEAVY, 1.4f, 0.8f);
         Fx.sound(c, Sound.BLOCK_BELL_RESONATE, 1f, 1.4f);
         Fx.sound(c, "guardian.sanctum", 2f, 1f);
-        Sink fx = VfxWorld.ult(ctx);
+        Cast fx = ctx.cast(Limits.Tier.ULTIMATE);
         Palette pal = ctx.spec().palette();
-        slamFx(fx, pal, VfxWorld.v(c), r);
+        fx.play(Place.at(VfxWorld.v(c)), GuardianLooks.slam(pal, r, ctx.now()));
         // the shield swung round and slammed down: everyone close is hurt and thrown back
         for (LivingEntity t : ctx.enemiesNear(c.clone().add(0, 1, 0), r)) {
             ctx.damage(t, p.num("steel_damage"), Hit.Kind.ULTIMATE);
-            fx.later(1, () -> Vfx.strike(fx, VfxWorld.v(Ctx.middle(t)), VfxWorld.v(c).up(1), pal, 1.5));
+            fx.play(Place.at(VfxWorld.v(Ctx.middle(t))), Sprite.delayed(StageKitB.impact(pal, new V(0, 0, 0), 1.8), 1));
             Fx.hitStop(ctx, t, 2, ToolsB.away(c, t.getLocation()).multiply(1.2).setY(0.45));
             if (t instanceof Player tp) Fx.shake(tp);
         }
@@ -302,53 +274,8 @@ public final class Guardian extends Ability implements Blocking {
 
     @Override
     public void end() {
-        bubble.clear();
+        bubble = null;
         shield.clear();
         steelUntil = Long.MIN_VALUE;
-    }
-
-    // ------------------------------------------------------------------------------------------
-    // the look (pure: drawn into the world, or recorded by the preview)
-    // ------------------------------------------------------------------------------------------
-
-    /** The barrier held: a band of light climbing its skin every 4 ticks, a facet glinting now and then. */
-    static void barrierFx(Sink s, Palette p, V mid, long now) {
-        if (now % 4 == 0) {
-            double y = -0.9 + (now / 4 % 5) * 0.45, rr = Math.sqrt(Math.max(0.05, 1.3 - y * y));
-            Vfx.ring(s, mid.up(y), V.UP, rr, 16, now % 8 == 0 ? p.core() : p.body(), p.edge(), 0.7f, now * 0.3);
-        }
-        if (now % 5 == 0) s.spawn(Vfx.Kind.END_ROD, mid.add(V.random(), 1.1), 1, 0, 0, 0);
-    }
-
-    /** A blow swallowed: glints on the skin facing the attacker, a ring rippling out from that spot. */
-    static void blockedFx(Sink s, Palette p, V mid, V from) {
-        V d = from.sub(mid).norm(), skin = mid.add(d, 1.1);
-        s.spawn(Vfx.Kind.FLASH, skin, 1, 0, 0, p.core());
-        Vfx.sparkle(s, skin, from, p, 0.35, 4);
-        Vfx.ring(s, skin, d, 0.4, 12, p.core(), p.body(), 0.8f, 0);
-        s.later(1, () -> Vfx.ring(s, skin.add(d, -0.05), d, 0.8, 16, p.body(), p.edge(), 0.6f, 0));
-    }
-
-    /** Raised: a faceted shell of light drawn round them top-down, a ring of air out from their feet. */
-    static void raiseFx(Sink s, Palette p, V feet) {
-        Vfx.dome(s, feet.up(0.95), p, 1.25, 8, true);
-        s.later(3, () -> Vfx.pulse(s, feet.up(0.1), V.UP, p, 1.8, 4));
-    }
-
-    /** Spent: a flash and the shell's shards thrown out, falling as they go, a ring of blue racing out. */
-    static void shatterFx(Sink s, Palette p, V mid) {
-        s.spawn(Vfx.Kind.FLASH, mid, 1, 0, 0, p.core());
-        for (int i = 0; i < 28; i++) {
-            V d = Vfx.sphereDir(i, 28, 0.4), at = mid.add(d, 1.15);
-            s.dust(at, p.core(), p.body(), 1.0f);
-            s.trail(at, at.add(d, 1.4).up(-0.9 - (i % 3) * 0.3), i % 3 == 0 ? p.core() : p.body(), 7 + i % 4);
-        }
-        Vfx.pulse(s, mid.up(-0.8), V.UP, p, 2.6, 5);
-    }
-
-    /** 철벽: the shield driven into the floor: a column of light, then a wave of it rolling out to the edge. */
-    static void slamFx(Sink s, Palette p, V c, double r) {
-        Vfx.pillar(s, c, p, 0.7, 4.5, 3);
-        s.later(1, () -> Vfx.shockwave(s, c, p, r + 0.5, 6));
     }
 }

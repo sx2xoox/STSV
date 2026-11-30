@@ -35,7 +35,8 @@ final class BlinkLooks {
                 .hold(hold).to(Pose.of(mid, Turn.none(), w * 0.05, h, w * 0.05), 2));
         Pose rift = Pose.of(mid, Turn.none(), h * 0.9);
         out.add(StageKitA.prop("blink_rift").facing(Sprite.Facing.UPRIGHT).lift(0.3).at(at + 1).from(rift.scaled(0.2, 1, 1)).to(rift, 2).hold(hold).to(rift.scaled(0.05, 1.1, 1), 2));
-        out.add(Looks.glow(Tint.of(p), mid, h * 0.9, 2, hold, 3).lift(-0.4).rank(2).at(at));
+        Pose cross = Pose.of(mid, Turn.z(90), w * 0.5, h * 1.1, w * 0.5);
+        out.add(Sprite.fx("lance").tint(Tint.hot(p)).rank(1).at(at).from(cross.scaled(1, 0.2, 1)).to(cross, 2).recolor(Tint.of(p)).to(cross.scaled(0.1, 1.5, 0.1), 3));
         return out;
     }
 
@@ -52,11 +53,10 @@ final class BlinkLooks {
         out.add(StageKitA.line(p, StageKitA.O, to, 0.45, 2));
         Pose blade = Pose.of(to.mul(0.5), Turn.along(to), 1.1, to.len(), 1.1);
         out.add(Sprite.fx("spear").tint(Tint.of(p)).rank(1).from(blade.scaled(1, 0.2, 1).at(to.mul(0.15))).to(blade, 1).hold(1).recolor(Tint.cool(p)).to(blade.scaled(0.08, 1, 0.08), 3));
-        int n = Math.clamp((int) (to.len() / 2), 2, 4);
+        int n = Math.clamp((int) (to.len() / 2.5), 2, 3);
         for (int i = 0; i < n; i++) {
-            Pose g = Pose.of(to.mul((i + 0.6) / (n + 0.6)).up(-0.1), Turn.none(), 0.9, 2.0, 0.9);
-            out.add(Sprite.fx("glow").tint(Tint.of(p)).facing(Sprite.Facing.UPRIGHT).rank(2).at(1).from(g.scaled(1.3, 0.8, 1)).to(g, 1).hold(1 + i * 2)
-                    .recolor(Tint.cool(p)).to(g.scaled(0.05, 1.1, 1), 3));
+            V at = to.mul((i + 0.7) / (n + 0.4));
+            out.add(Looks.ring("ring", p, at, Turn.zTo(to), 0.9, 0.25, 3).rank(2).at(1 + i));
         }
         // out of the far tear
         out.addAll(tear(p, to, 2.2, 3, 2));
@@ -112,11 +112,11 @@ final class BlinkLooks {
             java.util.function.DoubleFunction<V> at = f -> a.lerp(b, f).add(new V(side * bow * Math.sin(Math.PI * f), 0.8 * Math.sin(Math.PI * f), 0));
             java.util.function.DoubleFunction<Pose> tail = f -> {
                 V here = at.apply(f), d = here.sub(at.apply(Math.max(0, f - 0.12)));
-                double l = Math.min(4.5, to.len() * 0.45);
+                double l = Math.min(2.6, to.len() * 0.3);
                 return Pose.of(here.add(d.norm(), -l * 0.5), Turn.along(d), 1.0, l, 1.0);
             };
-            out.add(Sprite.fx("glow").tint(Tint.hot(p)).camera().rank(0).from(Pose.of(a, Turn.none(), 0.6)).path(5, 5, f -> Pose.of(at.apply(f), Turn.none(), 1.5)).gone(2));
-            out.add(Sprite.fx("tail").tint(i == 0 ? Tint.of(p) : Tint.hot(p)).rank(0).at(1).from(tail.apply(0.15).scaled(1, 0.2, 1)).path(4, 4, f -> tail.apply(0.2 + 0.8 * f))
+            out.add(Sprite.fx("glow").tint(Tint.hot(p)).camera().rank(0).from(Pose.of(a, Turn.none(), 0.6)).path(5, 5, f -> Pose.of(at.apply(f), Turn.none(), 1.3)).gone(2));
+            out.add(Sprite.fx("tail").tint(i == 0 ? Tint.of(p) : Tint.hot(p)).rank(0).at(1).from(tail.apply(0.15).scaled(1, 0.2, 1)).path(4, 4, f -> tail.apply(0.25 + 0.75 * f))
                     .recolor(Tint.cool(p)).to(tail.apply(1).scaled(0.1, 0.3, 0.1), 2));
         }
         // the victim thrown out where the caster stood

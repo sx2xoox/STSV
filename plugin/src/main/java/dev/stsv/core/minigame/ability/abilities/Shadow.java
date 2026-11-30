@@ -4,27 +4,24 @@ import dev.stsv.core.minigame.ability.kit.Ability;
 import dev.stsv.core.minigame.ability.kit.Ctx;
 import dev.stsv.core.minigame.ability.kit.Fx;
 import dev.stsv.core.minigame.ability.kit.Hit;
-import dev.stsv.core.minigame.ability.kit.Models;
 import dev.stsv.core.minigame.ability.kit.Result;
 import org.bukkit.Color;
-import dev.stsv.core.minigame.ability.kit.Vfx;
 import dev.stsv.core.minigame.ability.kit.Vfx.Palette;
-import dev.stsv.core.minigame.ability.kit.Vfx.Sink;
 import dev.stsv.core.minigame.ability.kit.Vfx.V;
 import dev.stsv.core.minigame.ability.kit.VfxWorld;
 import org.bukkit.Location;
-import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
-import org.bukkit.attribute.Attribute;
-import org.bukkit.attribute.AttributeInstance;
-import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
-import org.joml.Quaternionf;
 
 import java.util.ArrayList;
+import dev.stsv.core.minigame.ability.kit.stage.Limits;
+import dev.stsv.core.minigame.ability.kit.stage.Place;
+import dev.stsv.core.minigame.ability.kit.stage.Sprite;
+import dev.stsv.core.minigame.ability.kit.stage.StagePlayer.Cast;
+
 import java.util.List;
 
 /**
@@ -37,25 +34,14 @@ import java.util.List;
  *   <li>ultimate 처형: at once the shadow blinks behind the nearest enemies (up to three) in turn, one cut each
  *       blink, three cuts in all; it only ever lands on free ground behind or beside them</li>
  * </ul>
- * Colour language: dusk violet, ink black, a thin white edge.
+ * Colour language: dusk violet, ink black, a thin white edge. The skills are drawn with the stage (display sprites:
+ * {@link ShadowLooks}); particles are only the marks one viewer alone sees, and a little ink.
  */
 public final class Shadow extends Ability {
 
     private static final int DUSK = 0x5B4B8A, INK = 0x120C1E, EDGE = 0xE9E2FF, HAZE = 0x8C7BC4;
 
-    private static final String CRESCENT = "ability_fx_shadow_crescent";
-
     private long hiddenUntil = Long.MIN_VALUE;
-
-    /** The crescent model laid across a cut: its arc in the plane of right and up, tilted by tilt (radians). */
-    private ItemDisplay crescent(Location at, Vector face, float scale, float tilt, int life) {
-        Vector right = new Vector(-face.getZ(), 0, face.getX()).normalize();
-        Location c = at.clone();
-        c.setYaw(0);
-        c.setPitch(0);
-        Quaternionf rot = Models.basis(right, new Vector(0, 1, 0)).rotateZ(tilt);
-        return ToolsB.pop(ctx, c, CRESCENT, Material.BLACK_DYE, rot, scale * 0.4f, scale, 2, life);
-    }
 
     /** Is at behind victim (in the back quarter of where it faces: more than 135 degrees from its look, on the ground plane)? */
     static boolean behind(double faceX, double faceZ, double toAttackerX, double toAttackerZ) {
@@ -151,12 +137,10 @@ public final class Shadow extends Ability {
             Fx.sound(at, Sound.ENTITY_PHANTOM_BITE, 0.8f, 0.6f);
             Fx.sound(at, Sound.BLOCK_SCULK_BREAK, 1f, 0.5f);
             Fx.sound(at, "shadow.cut", 1f, 1f);
-            // the cut in layers: a dusk flash, a crescent of shadow through the back, ink and a white edge spraying,
-            // a ring of ink on the ground, then ink motes hanging where it happened
+            // the cut: a crescent of dusk swept through the back with a white edge after it, ink out the far side
             Vector away = ToolsB.away(ctx.player().getLocation(), t.getLocation());
-            crescent(at.clone().add(0, 0.3, 0), away, 1.4f, -0.45f, 7);
-            Fx.particle(at, Particle.SQUID_INK, 10, 0.2, 0.08);
-            cutFx(VfxWorld.active(ctx), ctx.spec().palette(), VfxWorld.v(at), VfxWorld.v(ctx.player().getEyeLocation()), false);
+            ctx.cast(Limits.Tier.ACTIVE).play(Place.facing(VfxWorld.v(at), VfxWorld.v(away)), ShadowLooks.cut(ctx.spec().palette(), false, true, ctx.now()));
+            Fx.particle(at, Particle.SQUID_INK, 4, 0.2, 0.08);
             Fx.hitStop(ctx, t, 3, away.clone().multiply(0.55).setY(0.3));
         } else {
             Fx.particle(at, Particle.LARGE_SMOKE, 6, 0.2, 0.02);
@@ -184,7 +168,8 @@ public final class Shadow extends Ability {
         Fx.sound(at, Sound.ENTITY_ENDERMAN_TELEPORT, 0.4f, 0.5f);
         Fx.sound(at, "shadow.hide", 1f, 1f);
         // sinking: the body's colour draining down into its own shadow, smoke closing over it
-        hideFx(VfxWorld.active(ctx), ctx.spec().palette(), VfxWorld.v(at));
+        ctx.cast(Limits.Tier.ACTIVE).play(Place.at(VfxWorld.v(at)), ShadowLooks.hide(ctx.spec().palette(), ctx.now()));
+        Fx.particle(at.clone().add(0, 0.9, 0), Particle.LARGE_SMOKE, 5, 0.35, 0.02);
         ctx.flash("<#5b4b8a>그림자 속");
         return Result.ok();
     }
@@ -195,7 +180,7 @@ public final class Shadow extends Ability {
         ctx.host().illusions().release(ctx.owner());
         Player me = ctx.player();
         Location at = me.getLocation().add(0, 1, 0);
-        emergeFx(VfxWorld.active(ctx), ctx.spec().palette(), VfxWorld.v(me.getLocation()), struck);
+        ctx.cast(Limits.Tier.ACTIVE).play(Place.at(VfxWorld.v(me.getLocation())), ShadowLooks.emerge(ctx.spec().palette(), struck, ctx.now()));
         Fx.sound(at, Sound.ENTITY_PHANTOM_FLAP, 0.8f, struck ? 0.5f : 0.9f);
         if (struck) {
             Fx.sound(at, Sound.ENTITY_WARDEN_ATTACK_IMPACT, 0.6f, 1.4f);
@@ -224,8 +209,7 @@ public final class Shadow extends Ability {
         List<LivingEntity> marks = targets;
         int cuts = p.integer("execute_cuts"), gap = p.ticks("execute_gap");
         Location from = me.getLocation();
-        Sink fx = VfxWorld.ult(ctx);
-        Fx.particle(from.clone().add(0, 1, 0), Particle.LARGE_SMOKE, 12, 0.35, 0.03);
+        Fx.particle(from.clone().add(0, 1, 0), Particle.LARGE_SMOKE, 6, 0.35, 0.03);
         Fx.sound(from, Sound.ENTITY_PHANTOM_SWOOP, 1f, 0.5f);
         Fx.sound(from, "shadow.execute", 1.4f, 1.1f);
         ctx.repeat(cuts, gap, (task, i) -> {
@@ -233,7 +217,7 @@ public final class Shadow extends Ability {
             if (!t.isValid() || !ctx.isEnemy(t)) {
                 for (LivingEntity o : marks) if (o.isValid() && ctx.isEnemy(o)) t = o;
             }
-            if (t.isValid() && ctx.isEnemy(t)) strike(t, i, i == cuts - 1, fx);
+            if (t.isValid() && ctx.isEnemy(t)) strike(t, i, i == cuts - 1);
         }).then(() -> emerge(false));
         return Result.ok();
     }
@@ -252,7 +236,7 @@ public final class Shadow extends Ability {
     }
 
     /** One blink behind t and a cut through it; the last cut is the big one. */
-    private void strike(LivingEntity t, int n, boolean last, Sink fx) {
+    private void strike(LivingEntity t, int n, boolean last) {
         Player me = ctx.player();
         if (!me.isValid()) return;
         Vector face = t.getLocation().getDirection().setY(0);
@@ -260,8 +244,11 @@ public final class Shadow extends Ability {
         face.normalize();
         Location spot = behindOf(t, face);
         Palette pal = ctx.spec().palette();
+        // each blink and cut of the execution has its own budget
+        Cast fx = ctx.cast(Limits.Tier.ULTIMATE);
         if (spot != null) {
-            Vfx.dash(fx, VfxWorld.v(me.getLocation()), VfxWorld.v(spot), pal, 1.8);
+            V from = VfxWorld.v(me.getLocation()), to = VfxWorld.v(spot);
+            fx.play(Place.facing(from, to.sub(from)), ShadowLooks.blink(pal, to.sub(from).flat().len(), ctx.now() + n));
             spot.setDirection(Ctx.middle(t).toVector().subtract(spot.clone().add(0, 1.6, 0).toVector()));
             ctx.teleport(me, spot);
             me.setFallDistance(0);
@@ -271,11 +258,9 @@ public final class Shadow extends Ability {
         Fx.sound(at, Sound.ENTITY_PLAYER_ATTACK_SWEEP, 1.2f, 0.5f + n * 0.1f);
         Fx.sound(at, "shadow.cut", 1.1f, 0.9f + n * 0.1f);
         if (t instanceof Player tp) Fx.shake(tp);
-        // each cut: a crescent of shadow through the body, the blow bursting out its front, a spray of ink
-        crescent(at.clone().add(0, 0.4, 0), face, last ? 2.6f : 1.6f, n % 2 == 0 ? 0.4f : -0.4f, 8);
-        Fx.particle(at, Particle.SQUID_INK, 10, 0.3, 0.1);
-        V mid = VfxWorld.v(at), eye = VfxWorld.v(me.getEyeLocation());
-        fx.later(1, () -> cutFx(fx, pal, mid, eye, last));
+        // each cut: a crescent of dusk through the body from behind, the blow bursting out its front, a spray of ink
+        fx.play(Place.facing(VfxWorld.v(at), VfxWorld.v(face)), Sprite.delayed(ShadowLooks.cut(pal, last, n % 2 == 1, ctx.now() + n), 1));
+        Fx.particle(at, Particle.SQUID_INK, 4, 0.3, 0.1);
         if (!last) {
             Fx.hitStop(ctx, t, 2, null);
             return;
@@ -287,44 +272,8 @@ public final class Shadow extends Ability {
     @Override
     public void killed(LivingEntity victim) {
         Location at = Ctx.middle(victim);
-        Fx.particle(at, Particle.LARGE_SMOKE, 16, 0.4, 0.05);
+        Fx.particle(at, Particle.LARGE_SMOKE, 6, 0.4, 0.05);
         Fx.sound(at, Sound.ENTITY_PHANTOM_DEATH, 0.8f, 0.6f);
-        emergeFx(VfxWorld.active(ctx), ctx.spec().palette(), VfxWorld.v(victim.getLocation()), true);
-    }
-
-    // ------------------------------------------------------------------------------------------
-    // the look (pure: drawn into the world, or recorded by the preview)
-    // ------------------------------------------------------------------------------------------
-
-    /** A cut landing (from behind, or the execution's): the blow bursting out the body's front, a slash of light across it. */
-    static void cutFx(Sink s, Palette p, V mid, V from, boolean big) {
-        Vfx.strike(s, mid, from, p, big ? 2 : 1.1);
-        V along = mid.sub(from).flat().norm();
-        Vfx.mark(s, mid, from.sub(mid), new V(-along.z(), 0.6, along.x()), p, big ? 2.4 : 1.6, big);
-        if (big) s.later(2, () -> Vfx.shockwave(s, mid.up(-0.95), p, 3.2, 5));
-    }
-
-    /** Sinking into its own shadow: dark motes drawn down from the body into the feet, smoke closing over, a thin ring. */
-    static void hideFx(Sink s, Palette p, V feet) {
-        for (int i = 0; i < 24; i++) {
-            V d = V.random().flat().mul(0.4);
-            V from = feet.add(d).up(0.2 + 1.7 * (i / 24.0));
-            s.trail(from, feet.add(d, 1.6).up(0.05), i % 4 == 0 ? p.core() : p.body(), 5 + i % 4);
-        }
-        s.spawn(Vfx.Kind.LARGE_SMOKE, feet.up(0.9), 14, 0.35, 0.02, 0);
-        s.later(1, () -> Vfx.vortex(s, feet, p, 0.8, 2, 6));
-        s.later(6, () -> Vfx.pulse(s, feet.up(0.08), V.UP, p, 1.6, 4));
-        s.later(4, () -> s.spawn(Vfx.Kind.SMOKE, feet.up(0.1), 10, 0.4, 0.01, 0));
-    }
-
-    /** Out of the shadow: smoke and ink thrown off, a ring of dark (struck: a burst, the dark flung wide). */
-    static void emergeFx(Sink s, Palette p, V feet, boolean struck) {
-        V mid = feet.up(1);
-        s.spawn(Vfx.Kind.LARGE_SMOKE, mid, struck ? 14 : 8, 0.35, 0.04, 0);
-        for (int i = 0; i < (struck ? 18 : 10); i++) {
-            V d = V.random();
-            s.trail(mid.add(d, 0.3), mid.add(d, struck ? 1.8 : 1.1), i % 3 == 0 ? p.core() : p.edge(), 6);
-        }
-        if (struck) Vfx.pulse(s, feet.up(0.15), V.UP, p, 2.2, 4);
+        ctx.cast(Limits.Tier.ACTIVE).play(Place.at(VfxWorld.v(victim.getLocation())), ShadowLooks.emerge(ctx.spec().palette(), true, ctx.now()));
     }
 }

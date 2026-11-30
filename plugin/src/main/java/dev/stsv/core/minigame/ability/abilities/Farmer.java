@@ -7,7 +7,6 @@ import dev.stsv.core.minigame.ability.kit.Hit;
 import dev.stsv.core.minigame.ability.kit.Result;
 import dev.stsv.core.minigame.ability.kit.Shape;
 import org.bukkit.FluidCollisionMode;
-import dev.stsv.core.minigame.ability.kit.Vfx;
 import dev.stsv.core.minigame.ability.kit.Vfx.Palette;
 import dev.stsv.core.minigame.ability.kit.Vfx.Sink;
 import dev.stsv.core.minigame.ability.kit.Vfx.V;
@@ -29,6 +28,12 @@ import org.bukkit.util.Vector;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
+import dev.stsv.core.minigame.ability.kit.stage.Limits;
+import dev.stsv.core.minigame.ability.kit.stage.Looks;
+import dev.stsv.core.minigame.ability.kit.stage.Place;
+import dev.stsv.core.minigame.ability.kit.stage.Sprite;
+import dev.stsv.core.minigame.ability.kit.stage.StagePlayer.Cast;
+
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -44,7 +49,8 @@ import java.util.concurrent.ThreadLocalRandom;
  *   <li>ultimate 거대 덩굴: giant vines burst at once from a circle where they look, arch over and drag everyone
  *       inside to the middle, hurting and binding them; a meadow is left behind (grass to heal on)</li>
  * </ul>
- * Colour language: leaf green, white, a wheat-gold accent.
+ * Colour language: leaf green, white, a wheat-gold accent. The skills are drawn with the stage (display sprites:
+ * {@link FarmerLooks}); the trap itself is a little plant of block displays; particles are only leaves and clods.
  */
 public final class Farmer extends Ability {
 
@@ -80,7 +86,7 @@ public final class Farmer extends Ability {
                 if (now % 20 == 0) {
                     Fx.particle(me.getLocation().add(0, 0.3, 0), Particle.HAPPY_VILLAGER, 2, 0.3, 0);
                     // mending: green motes rising up out of the grass round them
-                    mendFx(s, pal, VfxWorld.v(me.getLocation()), now * 0.2);
+                    ctx.cast(Limits.Tier.BASIC).play(Place.at(VfxWorld.v(me.getLocation())), FarmerLooks.mend(pal, now));
                 }
             }
         }
@@ -144,23 +150,24 @@ public final class Farmer extends Ability {
         Location ground = aimGround(p.num("trap_range"));
         if (ground == null) return Result.fail("덫을 놓을 곳이 없음");
         Location from = me.getEyeLocation().add(me.getEyeLocation().getDirection().multiply(0.6)).add(0, -0.3, 0);
-        ItemDisplay seed = ctx.sprite(from, null, Material.WHEAT_SEEDS, 0.45f, Display.Billboard.CENTER, false);
         double dist = from.distance(ground);
         int n = (int) Math.clamp(Math.round(dist / 1.3), 4, 14);
         Fx.sound(from, Sound.ENTITY_SNOWBALL_THROW, 0.8f, 0.6f);
         Fx.sound(from, Sound.ITEM_BUNDLE_DROP_CONTENTS, 0.6f, 1.3f);
-        // a handful of seeds flung: a puff of chaff at the hand
-        Sink fx = VfxWorld.active(ctx);
+        // a handful of seeds flung: a glint at the hand, a bright pouch of them on its arc
+        Cast fx = ctx.cast(Limits.Tier.ACTIVE);
         Palette pal = ctx.spec().palette();
-        Vfx.muzzle(fx, VfxWorld.v(from), VfxWorld.v(me.getEyeLocation().getDirection()), pal);
+        fx.play(Place.look(VfxWorld.v(from), VfxWorld.v(me.getEyeLocation().getDirection())), FarmerLooks.toss(pal));
         Vector span = ground.toVector().subtract(from.toVector());
+        V[] seed = {VfxWorld.v(from)};
+        fx.follow(() -> seed[0] == null ? null : Place.at(seed[0]), FarmerLooks.seed(pal, n + 2));
         ctx.repeat(n, 1, (task, i) -> {
             double t = (i + 1) / (double) n;
             Location at = from.clone().add(span.clone().multiply(t)).add(0, Math.sin(t * Math.PI) * Math.min(3, dist * 0.25), 0);
-            if (seed.isValid()) seed.teleport(at);
-            seedFx(fx, pal, VfxWorld.v(at), i);
+            seed[0] = VfxWorld.v(at);
+            if (i % 2 == 0) Fx.particle(at, Particle.TINTED_LEAVES, 1, 0.05, 0, LEAF);
         }).then(() -> {
-            if (seed.isValid()) seed.remove();
+            seed[0] = null;
             plant(ground, fx, pal);
         });
         return Result.ok();
@@ -178,7 +185,7 @@ public final class Farmer extends Ability {
         return ground != null && ctx.host().inArena(ground) ? ground : null;
     }
 
-    private void plant(Location at, Sink fx, Palette pal) {
+    private void plant(Location at, Cast fx, Palette pal) {
         while (traps.size() >= p.integer("trap_max")) wither(traps.removeFirst(), true);
         Location base = flatAt(at);
         List<Display> parts = new ArrayList<>();
@@ -204,12 +211,12 @@ public final class Farmer extends Ability {
         traps.add(new Trap(at.clone(), parts, now + p.ticks("trap_arm"), now + p.ticks("trap_seconds")));
         Fx.sound(at, Sound.ITEM_CROP_PLANT, 1f, 0.8f);
         Fx.sound(at, "farmer.sprout", 1f, 1f);
-        plantFx(fx, pal, VfxWorld.v(at), p.num("trap_radius"));
+        fx.play(Place.at(VfxWorld.v(at)), FarmerLooks.plant(pal, p.num("trap_radius"), ctx.now()));
         // armed: a wheat-gold pulse round it, the sprout shivering
         Location armAt = at.clone();
         ctx.later(p.ticks("trap_arm"), () -> {
             if (!sprout.isValid()) return;
-            Vfx.pulse(fx, VfxWorld.v(armAt).up(0.12), V.UP, pal, p.num("trap_radius"), 6);
+            fx.play(Place.at(VfxWorld.v(armAt)), FarmerLooks.armed(pal, p.num("trap_radius")));
             FxLayersC.turn(sprout, turn + 70, 1.35f, 2);
             ctx.later(3, () -> FxLayersC.turn(sprout, turn + 40, 1.25f, 3));
             Fx.sound(armAt, Sound.BLOCK_SWEET_BERRY_BUSH_PLACE, 0.6f, 1.4f);
@@ -262,42 +269,17 @@ public final class Farmer extends Ability {
         Fx.sound(at, Sound.BLOCK_SWEET_BERRY_BUSH_BREAK, 1f, 0.8f);
         Fx.particle(at.clone().add(0, 0.6, 0), Particle.TINTED_LEAVES, 10, 0.4, 0, LEAF);
         Fx.sound(at, "farmer.snap", 1.2f, 1f);
-        snapFx(VfxWorld.active(ctx), ctx.spec().palette(), VfxWorld.v(at));
         if (e instanceof Player tp) Fx.shake(tp);
         Fx.hitStop(ctx, e, 2, null);
-        vines(e, 5, root);
+        vines(ctx.cast(Limits.Tier.ACTIVE), e, 5, root);
     }
 
-    /** Tendrils whipping up round a body's legs, held for ticks, then let go. */
-    private void vines(LivingEntity e, int n, int ticks) {
-        Location base = flatAt(e.getLocation());
-        List<BlockDisplay> made = new ArrayList<>();
-        double turn = ThreadLocalRandom.current().nextDouble(Math.PI * 2);
-        for (int i = 0; i < n; i++) {
-            double a = turn + Math.PI * 2 * i / n;
-            Location foot = base.clone().add(Math.cos(a) * 0.75, 0.02, Math.sin(a) * 0.75);
-            Vector to = new Vector(Math.cos(a + 1.1) * 0.25 - Math.cos(a) * 0.75, 0.9 + (i % 2) * 0.35, Math.sin(a + 1.1) * 0.25 - Math.sin(a) * 0.75);
-            BlockDisplay v = ctx.track(ctx.block(foot, (i % 2 == 0 ? Material.MOSS_BLOCK : Material.AZALEA_LEAVES).createBlockData(), 1f, false), ticks + 8);
-            beam(v, to, 0.01f, 0.17f, 0);
-            made.add(v);
-            float len = (float) to.length();
-            ctx.later(1, () -> beam(v, to, len, 0.17f, 3));
-        }
+    /** Vines whipping up round a body's legs, held for ticks, then let go (they ride on it). */
+    private void vines(Cast fx, LivingEntity e, int n, int ticks) {
+        fx.follow(() -> e.isValid() ? Place.at(VfxWorld.v(e.getLocation())) : null, FarmerLooks.snare(ctx.spec().palette(), n, ticks, n > 3, ctx.now() + e.getEntityId()));
         ctx.later(ticks, () -> {
-            for (BlockDisplay v : made) if (v.isValid()) Fx.grow(v, v.getTransformation().getTranslation(), 0.01f, 6);
             if (e.isValid()) Fx.particle(e.getLocation().add(0, 0.5, 0), Particle.TINTED_LEAVES, 6, 0.4, 0, DEEP);
         });
-    }
-
-    /** Lays a block display along dir from its own spot: thick square, len long (interpolated over ticks if > 0). */
-    private static void beam(Display d, Vector dir, float len, float thick, int ticks) {
-        if (!d.isValid()) return;
-        Vector u = dir.clone().normalize();
-        Quaternionf q = new Quaternionf().rotationTo(new Vector3f(0, 0, 1), new Vector3f((float) u.getX(), (float) u.getY(), (float) u.getZ()));
-        Vector3f shift = q.transform(new Vector3f(-thick / 2, -thick / 2, 0));
-        d.setInterpolationDelay(0);
-        d.setInterpolationDuration(ticks);
-        d.setTransformation(new Transformation(shift, q, new Vector3f(thick, thick, len), new Quaternionf()));
     }
 
     private void wither(Trap t, boolean replaced) {
@@ -330,26 +312,11 @@ public final class Farmer extends Ability {
         Fx.sound(c, Sound.BLOCK_AZALEA_LEAVES_BREAK, 1.4f, 0.7f);
         Fx.shakeAround(c, r + 4, ctx.others());
         // the signature: a green wave rolling out, motes torn in to the middle like a closing hand, and the vines themselves
-        Sink fx = VfxWorld.ult(ctx);
+        // (the giant vines: out of the edge, arching over the middle like a closing hand, a bloom where they meet)
+        Cast fx = ctx.cast(Limits.Tier.ULTIMATE);
         Palette pal = ctx.spec().palette();
-        vinesFx(fx, pal, VfxWorld.v(c), r);
-        // the giant vines: out of the edge, arching over the middle like a closing hand
-        int n = 10;
-        List<BlockDisplay> arms = new ArrayList<>();
-        Location base = flatAt(c);
-        for (int i = 0; i < n; i++) {
-            double a = Math.PI * 2 * i / n;
-            Location foot = base.clone().add(Math.cos(a) * r, 0, Math.sin(a) * r);
-            Vector in = new Vector(-Math.cos(a) * r * 0.85, 2.6 + (i % 3) * 0.5, -Math.sin(a) * r * 0.85);
-            BlockDisplay v = ctx.track(ctx.block(foot, (i % 3 == 0 ? Material.AZALEA_LEAVES : Material.MOSS_BLOCK).createBlockData(), 1f, false), root + 14);
-            beam(v, in, 0.01f, 0.45f, 0);
-            float len = (float) in.length();
-            ctx.later(i % 2, () -> beam(v, in, len, 0.45f, 3));
-            arms.add(v);
-            clods(foot.clone().add(0, 0.3, 0), Material.ROOTED_DIRT, 6, 0.3);
-        }
-        BlockDisplay bloom = ctx.track(ctx.block(base.clone().add(0, 0.2, 0), Material.FLOWERING_AZALEA.createBlockData(), 0.01f, false), root + 14);
-        ctx.later(2, () -> Fx.grow(bloom, new Vector3f(-1.1f, 0, -1.1f), 2.2f, 6));
+        fx.play(Place.at(VfxWorld.v(c)), FarmerLooks.vines(pal, r, root, ctx.now()));
+        for (int i = 0; i < 10; i += 2) clods(c.clone().add(Math.cos(i * 0.628) * r, 0.3, Math.sin(i * 0.628) * r), Material.ROOTED_DIRT, 5, 0.3);
         List<LivingEntity> caught = ctx.enemiesIn(Shape.circle(r), c);
         int shown = 0;
         for (LivingEntity t : caught) {
@@ -366,10 +333,10 @@ public final class Farmer extends Ability {
                 });
             }
             if (shown++ < 4) ctx.later(6, () -> {
-                if (t.isValid()) vines(t, 3, root - 6);
+                if (t.isValid()) vines(fx, t, 3, root - 6);
             });
             Fx.particle(Ctx.middle(t), Particle.TINTED_LEAVES, 8, 0.3, 0, LEAF);
-            fx.later(2, () -> Vfx.strike(fx, VfxWorld.v(Ctx.middle(t)), VfxWorld.v(c).up(1), pal, 1.4));
+            fx.play(Place.at(VfxWorld.v(Ctx.middle(t))), Sprite.delayed(StageKitB.impact(pal, new V(0, 0, 0), 1.7), 2));
             if (t instanceof Player tp) tp.playSound(tp, Sound.BLOCK_ROOTS_BREAK, 1f, 0.5f);
         }
         meadow(c, r);
@@ -380,12 +347,10 @@ public final class Farmer extends Ability {
             Fx.particle(c.clone().add(Math.cos(a) * d, 0.6, Math.sin(a) * d), Particle.FIREFLY, 2, 0.4, 0);
         });
         Player me = ctx.player();
-        Vfx.aura(fx, () -> me.isValid() ? VfxWorld.v(me.getLocation()) : null, pal, 1.8, 40);
+        fx.follow(() -> me.isValid() ? Place.at(VfxWorld.v(me.getLocation())) : null, Looks.aura(pal, 0.9, 40));
         ctx.later(root, () -> {
-            for (BlockDisplay v : arms) if (v.isValid()) Fx.grow(v, v.getTransformation().getTranslation(), 0.01f, 8);
-            Fx.grow(bloom, new Vector3f(), 0.01f, 8);
             Fx.sound(c, Sound.BLOCK_AZALEA_LEAVES_BREAK, 1.2f, 0.9f);
-            Fx.particle(c.clone().add(0, 1, 0), Particle.TINTED_LEAVES, 30, r * 0.4, 0, LEAF);
+            Fx.particle(c.clone().add(0, 1, 0), Particle.TINTED_LEAVES, 12, r * 0.4, 0, LEAF);
         });
     }
 
@@ -406,48 +371,5 @@ public final class Farmer extends Ability {
     public void end() {
         for (Trap t : traps) for (Display d : t.parts) if (d.isValid()) d.remove();
         traps.clear();
-    }
-
-    // ------------------------------------------------------------------------------------------
-    // the look (pure: drawn into the world, or recorded by the preview)
-    // ------------------------------------------------------------------------------------------
-
-    /** 풀밭 mending: green motes rising up out of the grass round them. */
-    static void mendFx(Sink s, Palette p, V feet, double phase) {
-        for (int i = 0; i < 5; i++) {
-            double a = phase + i * Math.PI * 2 / 5;
-            V o = feet.add(new V(Math.cos(a), 0, Math.sin(a)), 0.5).up(0.1);
-            s.trail(o, o.up(1.4).add(new V(-Math.sin(a), 0, Math.cos(a)), 0.3), i % 2 == 0 ? p.core() : p.body(), 10);
-        }
-    }
-
-    /** The seeds in flight: a glint, chaff peeling off behind. */
-    static void seedFx(Sink s, Palette p, V at, int i) {
-        s.dust(at, p.core(), p.body(), 0.9f);
-        s.trail(at, at.add(V.random(), 0.4).up(-0.5), i % 2 == 0 ? p.body() : p.core(), 6);
-    }
-
-    /** Planted: a green wave out to the snare's edge, the turf kicked up, shoots flicking up from the patch. */
-    static void plantFx(Sink s, Palette p, V at, double r) {
-        Vfx.shockwave(s, at, p, r, 4);
-        s.later(1, () -> Vfx.pillar(s, at, p, 0.35, 1.4, 3));
-        s.crumbs(at.up(0.15), 6, 0.35, p.edge());
-        for (int i = 0; i < 8; i++) s.trail(at.up(0.1).add(V.random().flat(), 0.4), at.up(0.9 + (i % 3) * 0.2).add(V.random().flat(), 0.3), i % 2 == 0 ? p.core() : p.body(), 5);
-    }
-
-    /** The snare shuts: the blow bursting up off the legs, a green whirl winding up them. */
-    static void snapFx(Sink s, Palette p, V feet) {
-        Vfx.strike(s, feet.up(0.5), feet.up(-1), p, 1);
-        s.later(1, () -> Vfx.vortex(s, feet, p, 0.65, 1.6, 8));
-    }
-
-    /** 거대 덩굴: a green wave rolling out, then everything torn in to the middle like a closing hand, a flash in the middle. */
-    static void vinesFx(Sink s, Palette p, V c, double r) {
-        Vfx.shockwave(s, c, p, r, 5);
-        s.later(1, () -> Vfx.gather(s, c.up(1.4), p, r, 6));
-        s.later(7, () -> {
-            s.spawn(Vfx.Kind.FLASH, c.up(1.4), 1, 0, 0, p.core());
-            Vfx.pulse(s, c.up(1.2), V.UP, p, r * 0.8, 5);
-        });
     }
 }

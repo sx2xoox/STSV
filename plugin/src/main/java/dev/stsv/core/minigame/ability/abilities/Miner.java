@@ -7,11 +7,14 @@ import dev.stsv.core.minigame.ability.kit.Fx;
 import dev.stsv.core.minigame.ability.kit.Hit;
 import dev.stsv.core.minigame.ability.kit.Result;
 import dev.stsv.core.minigame.ability.kit.Shape;
-import dev.stsv.core.minigame.ability.kit.Vfx;
 import dev.stsv.core.minigame.ability.kit.Vfx.Palette;
 import dev.stsv.core.minigame.ability.kit.Vfx.Sink;
 import dev.stsv.core.minigame.ability.kit.Vfx.V;
 import dev.stsv.core.minigame.ability.kit.VfxWorld;
+import dev.stsv.core.minigame.ability.kit.stage.Limits;
+import dev.stsv.core.minigame.ability.kit.stage.Place;
+import dev.stsv.core.minigame.ability.kit.stage.Sprite;
+import dev.stsv.core.minigame.ability.kit.stage.StagePlayer.Cast;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -45,7 +48,8 @@ import java.util.concurrent.ThreadLocalRandom;
  *   <li>ultimate 낙석: three boulders crash down where they look, one on the spot and one each side, right after
  *       each other; whoever they catch is crushed and stunned (once each)</li>
  * </ul>
- * Colour language: dusty khaki, stone grey, the lamp's warm yellow.
+ * Colour language: dusty khaki, stone grey, the lamp's warm yellow. The skills are drawn with the stage (display sprites:
+ * {@link MinerLooks}) round the cart and the boulders (block displays); particles are only chips of plank and stone.
  */
 public final class Miner extends Ability {
 
@@ -123,8 +127,8 @@ public final class Miner extends Ability {
         Fx.sound(at, Sound.ITEM_SHIELD_BREAK, 0.5f, 1.6f);
         Fx.sound(at, "miner.pick", 1f, 0.7f);
         debris(at, Material.COBBLED_DEEPSLATE, 8, 0.25);
-        // through the guard: a lamp-yellow seam split across them, sparks pouring out of it
-        pierceFx(new VfxWorld(ctx), ctx.spec().palette(), VfxWorld.v(at), VfxWorld.v(ctx.player().getEyeLocation()));
+        // through the guard: a lamp-yellow crack split across them, sparks thrown out of it
+        ctx.cast(Limits.Tier.ACTIVE).play(Place.at(VfxWorld.v(at)), MinerLooks.pierce(ctx.spec().palette(), ctx.now()));
     }
 
     // ------------------------------------------------------------------------------------------
@@ -160,18 +164,23 @@ public final class Miner extends Ability {
         Fx.sound(start, Sound.ENTITY_PLAYER_ATTACK_KNOCKBACK, 1f, 0.6f);
         Fx.sound(start, "miner.cart", 1.3f, 1f);
         // the shove: a ring of air off the cart's back, the floor scuffed
-        Sink fx = VfxWorld.active(ctx);
+        Cast fx = ctx.cast(Limits.Tier.ACTIVE);
         Palette pal = ctx.spec().palette();
-        shoveFx(fx, pal, VfxWorld.v(start), VfxWorld.v(dir));
+        V way = VfxWorld.v(dir);
+        fx.play(Place.facing(VfxWorld.v(start), way), MinerLooks.shove(pal, ctx.now()));
         double speed = p.num("cart_speed");
         int steps = (int) Math.ceil(p.num("cart_range") / speed);
         Location[] pos = {start};
+        // riding on the cart: a bow wave ahead of it, the lantern's light streaming behind, sparks off the wheels
+        boolean[] over = {false};
+        fx.follow(() -> over[0] ? null : Place.facing(VfxWorld.v(pos[0]), way), MinerLooks.roll(pal, steps + 2));
         ctx.every(1, 1, (task, i) -> {
             Location here = pos[0];
             Location want = here.clone().add(dir.clone().multiply(speed));
             Location next = ctx.standAt(want);
             if (i >= steps || next == null || Math.abs(next.getY() - here.getY()) > 1.1 || !ctx.host().inArena(next)) {
                 task.cancel();
+                over[0] = true;
                 crash(cart, here, dir, false, fx, pal);
                 return;
             }
@@ -180,7 +189,7 @@ public final class Miner extends Ability {
             pos[0] = next;
             for (Part c : cart) if (c.d.isValid()) c.d.teleport(next);
             if (i % 3 == 0) Fx.sound(next, i % 6 == 0 ? Sound.BLOCK_CHAIN_STEP : Sound.BLOCK_METAL_STEP, 1f, 0.7f);
-            rollFx(fx, pal, VfxWorld.v(next), VfxWorld.v(dir), i);
+            if (i % 3 == 1) fx.play(Place.at(VfxWorld.v(next)), MinerLooks.puff(i));
             LivingEntity hit = null;
             for (LivingEntity t : ctx.enemiesIn(Shape.circle(0.9), next)) if (t.getLocation().getY() - next.getY() < 1.6) hit = t;
             if (hit == null) return;
@@ -188,6 +197,7 @@ public final class Miner extends Ability {
             ctx.damage(hit, p.num("cart_damage"), Hit.Kind.ACTIVE);
             Fx.hitStop(ctx, hit, 3, dir.clone().multiply(p.num("cart_push")).setY(0.45));
             if (hit instanceof Player tp) tp.playSound(tp, Sound.ENTITY_PLAYER_HURT, 1f, 0.7f);
+            over[0] = true;
             crash(cart, next, dir, true, fx, pal);
         });
         return Result.ok();
@@ -220,7 +230,7 @@ public final class Miner extends Ability {
     }
 
     /** The parts fly apart (tumbling out and dropping), then are gone; planks and ore in the air. */
-    private void crash(List<Part> parts, Location at, Vector dir, boolean hard, Sink fx, Palette pal) {
+    private void crash(List<Part> parts, Location at, Vector dir, boolean hard, Cast fx, Palette pal) {
         ThreadLocalRandom r = ThreadLocalRandom.current();
         Fx.sound(at, Sound.ENTITY_ZOMBIE_BREAK_WOODEN_DOOR, hard ? 1f : 0.6f, 0.8f);
         Fx.sound(at, Sound.BLOCK_ANVIL_LAND, hard ? 0.6f : 0.3f, 0.7f);
@@ -230,9 +240,9 @@ public final class Miner extends Ability {
             Fx.shakeAround(at, 6, ctx.others());
         }
         // the wreck: the cart bursting (hard: a real blast of lamp fire and dust), planks and ore flying
-        wreckFx(fx, pal, VfxWorld.v(at), hard);
-        debris(at.clone().add(0, 0.6, 0), Material.SPRUCE_PLANKS, 12, 0.5);
-        debris(at.clone().add(0, 0.6, 0), Material.GOLD_ORE, 6, 0.4);
+        fx.play(Place.facing(VfxWorld.v(at), VfxWorld.v(dir)), MinerLooks.wreck(pal, hard, ctx.now()));
+        debris(at.clone().add(0, 0.6, 0), Material.SPRUCE_PLANKS, 6, 0.5);
+        debris(at.clone().add(0, 0.6, 0), Material.GOLD_ORE, 3, 0.4);
         for (Part c : parts) {
             if (!c.d.isValid()) continue;
             Transformation t = c.d.getTransformation();
@@ -284,16 +294,15 @@ public final class Miner extends Ability {
         Fx.sound(c, "miner.cart", 1.2f, 0.55f);
         int fall = p.ticks("rock_warning");
         Set<UUID> hit = new HashSet<>();
-        Sink fx = VfxWorld.ult(ctx);
+        Cast fx = ctx.cast(Limits.Tier.ULTIMATE);
         Palette pal = ctx.spec().palette();
         for (int k = 0; k < spots.size(); k++) {
             Location at = spots.get(k);
             int when = fall + k * 2;
             List<Part> boulder = boulder(at);
             ctx.later(k * 2 + 1, () -> drop(boulder, fall - 1));
-            // the rock's streak of dust and sparks on its way down (it lands with the boulder model)
-            V spot = VfxWorld.v(at);
-            fx.later(k * 2 + 1, () -> Vfx.fall(fx, spot.up(SKY), spot.up(1), pal, 0.5, fall - 1, null));
+            // the rock's shadow closing on its spot, a tail of dust torn out behind it on its way down
+            fx.play(Place.at(VfxWorld.v(at)), Sprite.delayed(MinerLooks.falling(pal, p.num("rock_radius"), SKY, fall - 1), k * 2 + 1));
             ctx.later(when, () -> land(at, boulder, hit, fx, pal));
         }
         return Result.ok();
@@ -339,7 +348,7 @@ public final class Miner extends Ability {
         }
     }
 
-    private void land(Location at, List<Part> boulder, Set<UUID> hit, Sink fx, Palette pal) {
+    private void land(Location at, List<Part> boulder, Set<UUID> hit, Cast fx, Palette pal) {
         double r = p.num("rock_radius");
         Fx.sound(at, Sound.ENTITY_GENERIC_EXPLODE, 1f, 0.7f);
         Fx.sound(at, Sound.BLOCK_STONE_BREAK, 1.4f, 0.5f);
@@ -347,8 +356,8 @@ public final class Miner extends Ability {
         Fx.shakeAround(at, r + 5, ctx.others());
         Fx.sound(at, "miner.rockfall", 1.6f, 0.9f + ThreadLocalRandom.current().nextFloat() * 0.2f);
         // the landing: a blast of dust and sparks, stone bursting off the impact, a wave rolling out
-        debris(at.clone().add(0, 0.5, 0), Material.STONE, 16, r * 0.4);
-        rockFx(fx, pal, VfxWorld.v(at), r);
+        debris(at.clone().add(0, 0.5, 0), Material.STONE, 8, r * 0.4);
+        fx.play(Place.at(VfxWorld.v(at)), MinerLooks.rock(pal, r, ctx.now() + at.getBlockX()));
         for (LivingEntity t : ctx.enemiesIn(Shape.circle(r), at)) {
             if (!hit.add(t.getUniqueId())) continue;
             ctx.damage(t, p.num("rock_damage"), Hit.Kind.ULTIMATE);
@@ -380,58 +389,5 @@ public final class Miner extends Ability {
 
     private static void debris(Location at, Material m, int n, double spread) {
         at.getWorld().spawnParticle(Particle.BLOCK, at, n, spread, spread * 0.6, spread, 0.1, m.createBlockData());
-    }
-
-    // ------------------------------------------------------------------------------------------
-    // the look (pure: drawn into the world, or recorded by the preview)
-    // ------------------------------------------------------------------------------------------
-
-    /** 갱도 감각 through a guard: a lamp-yellow crack split across them, sparks pouring out of it. */
-    static void pierceFx(Sink s, Palette p, V mid, V from) {
-        s.spawn(Vfx.Kind.FLASH, mid, 1, 0, 0, p.core());
-        V n = from.sub(mid).norm();
-        Vfx.mark(s, mid, n, new V(-n.z(), 1.4, n.x()), p, 1.3, false);
-        Vfx.spikes(s, mid.add(n, 0.3), n, p, 7, 0.7);
-        s.spawn(Vfx.Kind.SPARK, mid, 8, 0.3, 0.3, 0);
-    }
-
-    /** The shove: a ring of air off the cart's back, grit and a puff of dust. */
-    static void shoveFx(Sink s, Palette p, V start, V dir) {
-        Vfx.pulse(s, start.up(0.6).add(dir, -0.6), dir, p, 1.4, 4);
-        s.crumbs(start.up(0.1), 8, 0.4, p.edge());
-        s.spawn(Vfx.Kind.DUST_PLUME, start.up(0.3), 5, 0.3, 0.05, 0);
-    }
-
-    /** A tick of the cart rolling: sparks off the wheels, the lantern's light streaming behind, grit thrown up. */
-    static void rollFx(Sink s, Palette p, V at, V dir, int i) {
-        V side = new V(-dir.z(), 0, dir.x());
-        for (int k = -1; k <= 1; k += 2) {
-            V wheel = at.up(0.1).add(side, 0.6 * k);
-            s.trail(wheel, wheel.add(dir, -0.9).add(side, 0.3 * k).up(0.35), p.core(), 3);
-        }
-        V lamp = at.up(0.85).add(dir, 0.5).add(side, 0.45);
-        s.trail(lamp, lamp.add(dir, -1.6), p.core(), 6);
-        s.spawn(Vfx.Kind.DUST_PLUME, at.up(0.15), 1, 0.3, 0.01, 0);
-        if (i % 2 == 0) s.crumbs(at.up(0.1), 3, 0.35, p.edge());
-    }
-
-    /** The cart coming apart: a hard crash is a blast of lamp fire and dust; a soft one a burst of grit and sparks. */
-    static void wreckFx(Sink s, Palette p, V at, boolean hard) {
-        if (hard) {
-            Vfx.explosion(s, at.up(0.6), p, 1.6);
-            s.later(1, () -> Vfx.shockwave(s, at, p, 2.6, 5));
-            return;
-        }
-        for (int i = 0; i < 10; i++) {
-            V d = V.random();
-            s.trail(at.up(0.5), at.up(0.5).add(d, 1.2).up(-0.3), i % 2 == 0 ? p.core() : p.body(), 5);
-        }
-        s.crumbs(at.up(0.2), 8, 0.4, p.edge());
-    }
-
-    /** A rock lands: a blast of dust and sparks, stone thrown up, a wave rolling out over the floor. */
-    static void rockFx(Sink s, Palette p, V at, double r) {
-        Vfx.explosion(s, at.up(0.5), p, Math.min(2.4, r));
-        s.later(1, () -> Vfx.shockwave(s, at, p, r + 1, 6));
     }
 }

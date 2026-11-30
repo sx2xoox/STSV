@@ -7,12 +7,14 @@ import dev.stsv.core.minigame.ability.kit.Hit;
 import dev.stsv.core.minigame.ability.kit.Models;
 import dev.stsv.core.minigame.ability.kit.Result;
 import dev.stsv.core.minigame.ability.kit.Shape;
-import dev.stsv.core.minigame.ability.kit.Vfx;
 import dev.stsv.core.minigame.ability.kit.Vfx.Kind;
 import dev.stsv.core.minigame.ability.kit.Vfx.Palette;
-import dev.stsv.core.minigame.ability.kit.Vfx.Sink;
-import dev.stsv.core.minigame.ability.kit.Vfx.V;
 import dev.stsv.core.minigame.ability.kit.VfxWorld;
+import dev.stsv.core.minigame.ability.kit.stage.Limits;
+import dev.stsv.core.minigame.ability.kit.stage.Looks;
+import dev.stsv.core.minigame.ability.kit.stage.Place;
+import dev.stsv.core.minigame.ability.kit.stage.StagePlayer.Cast;
+import dev.stsv.core.minigame.ability.kit.stage.StagePlayer.Run;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -49,7 +51,8 @@ import java.util.UUID;
  *       the ground under them every half second (no warning: the streak of fire lands at once), then sail slowly down</li>
  * </ul>
  * Colour language: coral flame, a gold-white heart, ash grey. While the rebirth is still to come, embers drift up off
- * their shoulders (ash once it is spent). Its own sounds: phoenix.cry, .wings, .rebirth, .blast.
+ * their shoulders (ash once it is spent). Its own sounds: phoenix.cry, .wings, .rebirth, .blast. The skills are drawn
+ * with the stage (display sprites: {@link PhoenixLooks}); the wings and tail are models of its own.
  */
 public final class Phoenix extends Ability {
 
@@ -96,7 +99,7 @@ public final class Phoenix extends Ability {
     private Location ashAt;
     private double ceiling;
     private Form form;
-    private Sink flight;
+    private Run flight;
     private ToolsE fx;
 
     private ToolsE fx() {
@@ -176,14 +179,13 @@ public final class Phoenix extends Ability {
         Fx.sound(at, "phoenix.cry", 1.2f, 0.7f);
         Location floor = Models.ground(ctx, at, 2);
         fx().decal(floor != null ? floor : at, "ability_fx_scorch", Material.BLACK_CONCRETE, 2.2f, ticks + 30);
-        Sink s = VfxWorld.active(ctx);
-        Vfx.explosion(s, VfxWorld.v(at).up(1), ctx.spec().palette(), 1.3);
-        s.later(4, () -> Vfx.gather(s, VfxWorld.v(at).up(0.5), ctx.spec().palette(), 1.6, ticks - 4));
+        Cast cast = ctx.cast(Limits.Tier.ACTIVE);
+        cast.play(Place.at(VfxWorld.v(at).up(1)), Looks.explosion(ctx.spec().palette(), 1.3, 1.0, ctx.now()));
+        cast.play(Place.at(VfxWorld.v(at)), PhoenixLooks.ashes(ctx.spec().palette(), ticks));
         BlockDisplay heap = ctx.track(ctx.block(at.clone().add(0, 0.15, 0), Material.MAGMA_BLOCK.createBlockData(), 1f, true), ticks + 2);
         heap.setTransformation(new Transformation(new Vector3f(-0.45f, -0.15f, -0.45f), new Quaternionf(), new Vector3f(0.9f, 0.3f, 0.9f), new Quaternionf()));
         ctx.flash("<#ff8a65><b>부활");
         ctx.repeat(ticks, 1, (task, i) -> {
-            if (i % 9 == 0) Vfx.pulse(s, VfxWorld.v(at).up(0.3), V.UP, ctx.spec().palette(), 0.8 + 0.02 * i, 3);     // a heartbeat
             if (i % 9 == 0) Fx.sound(at, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 1f, 0.6f + 0.1f * i / 9);
         }).then(this::rise);
     }
@@ -200,9 +202,7 @@ public final class Phoenix extends Ability {
         Fx.sound(at, "phoenix.cry", 1.5f, 1.1f);
         Fx.sound(at, Sound.ITEM_TOTEM_USE, 0.9f, 1.2f);
         fx().light(at.clone().add(0, 1, 0), 15, 10);
-        Sink s = VfxWorld.ult(ctx);
-        s.later(2, () -> Vfx.pillar(s, VfxWorld.v(at), ctx.spec().palette(), 1.0, 5, 4));
-        rebirth(s, VfxWorld.v(at), ctx.spec().palette(), p.num("revive_push_radius"));
+        ctx.cast(Limits.Tier.ULTIMATE).play(Place.at(VfxWorld.v(at)), PhoenixLooks.rebirth(ctx.spec().palette(), p.num("revive_push_radius")));
         fx().scatter(at.clone().add(0, 1.2, 0), "ability_fx_feather", Material.FEATHER, 8, 2.4, 0.9f, 1.4, 9);
         for (LivingEntity t : ctx.enemiesNear(at, p.num("revive_push_radius"))) ctx.knock(t, at, 0.9, 0.35);
         // the wings open wide once, then fold away
@@ -235,35 +235,40 @@ public final class Phoenix extends Ability {
         Fx.sound(me.getLocation(), Sound.ENTITY_ENDER_DRAGON_FLAP, 0.8f, 1.4f);
         // the wings snap open wide before the glide: a burst of flame off them, a ring of heat off the floor
         ctx.later(1, () -> f.place(me.getLocation(), me.getLocation().getYaw(), 0.9, 1));
-        Sink s = VfxWorld.active(ctx);
         Palette pal = ctx.spec().palette();
+        Cast cast = ctx.cast(Limits.Tier.ACTIVE);
         Location start = me.getLocation();
-        Vfx.pulse(s, VfxWorld.v(start).up(0.2), V.UP, pal, 1.8, 4);
+        long began = ctx.now();
+        int burnTicks = p.ticks("trail_seconds");
+        cast.play(Place.facing(VfxWorld.v(start), VfxWorld.v(dir)), PhoenixLooks.open(pal));
+        Run wake = cast.follow(() -> me.isValid() ? Place.facing(VfxWorld.v(me.getLocation()), VfxWorld.v(dir)) : null, PhoenixLooks.wake(pal, ticks + 2, 1, true));
         float[] scorchYaw = {me.getLocation().getYaw()};
         ctx.repeat(ticks, 1, (task, i) -> {
             if (!me.isValid()) return;
             ctx.dash(dir.clone().multiply(speed).setY(i == 0 ? 0.25 : 0.02));
             Location here = me.getLocation();
             f.place(here, here.getYaw(), 0.35 * Math.sin(i * 1.3), 1);
-            wake(s, VfxWorld.v(here), VfxWorld.v(dir), pal, 1);
             Location g = Models.ground(ctx, here, 3);
             if (g != null && (trail.isEmpty() || trail.getLast().distanceSquared(g) > 0.8)) {
                 // a burn on the ground every few blocks of the glide, lasting as long as its fire
                 if (trail.size() % 3 == 0) fx().decal(g, "ability_fx_scorch", Material.BLACK_CONCRETE, 1.6f, 1.9f, scorchYaw[0], p.ticks("trail_seconds") + 10);
                 trail.add(g);
+                // a tongue of fire standing on every point of the strip for as long as it burns
+                int left = burnTicks - (int) (ctx.now() - began);
+                if (left > 8) cast.play(Place.at(VfxWorld.v(g)), PhoenixLooks.burn(pal, left, trail.size()));
             }
             for (LivingEntity t : ctx.enemiesNear(Ctx.middle(me), 1.8)) {
                 if (!struck.add(t.getUniqueId())) continue;
                 ctx.damage(t, p.num("dash_damage"), Hit.Kind.ACTIVE);
                 Fx.hitStop(ctx, t, 2, dir.clone().multiply(0.6).setY(0.3));
-                Vfx.strike(s, VfxWorld.v(Ctx.middle(t)), VfxWorld.v(Ctx.middle(me)), pal, 1);
+                ctx.cast(Limits.Tier.BASIC).play(Place.at(VfxWorld.v(Ctx.middle(t))), StageKitC.hit(pal, 1.2));
                 Fx.sound(t.getLocation(), Sound.ENTITY_BLAZE_HURT, 0.8f, 1.2f);
                 Fx.sound(t.getLocation(), "phoenix.blast", 0.7f, 1.4f);
             }
         }).then(() -> {
             if (me.isValid()) me.setVelocity(dir.clone().multiply(0.25));
             f.fade();
-            if (me.isValid()) Vfx.dash(s, VfxWorld.v(start), VfxWorld.v(me.getLocation()), pal, 1.9);
+            wake.fade(3);
         });
         burning(trail);
         return Result.ok();
@@ -272,17 +277,13 @@ public final class Phoenix extends Ability {
     /** The strip of fire a glide leaves (its points come in while it glides). */
     private void burning(List<Location> trail) {
         double dmg = p.num("trail_damage");
-        Sink s = VfxWorld.active(ctx);
         ctx.every(1, 2, (task, i) -> {
             if (i * 2 >= p.ticks("trail_seconds")) {
                 task.cancel();
                 for (Location g : trail) Fx.particle(g.clone().add(0, 0.3, 0), Particle.SMOKE, 3, 0.2, 0.01);
                 return;
             }
-            for (int k = 0; k < trail.size(); k++) {
-                Location g = trail.get(k);
-                if ((k + i) % 2 == 0) burn(s, VfxWorld.v(g), ctx.spec().palette());
-            }
+            if (i % 3 == 0 && !trail.isEmpty()) Fx.particle(trail.get((i / 3) % trail.size()).clone().add(0, 0.3, 0), Particle.FLAME, 1, 0.3, 0.01);
             if (i % 5 != 0) return;
             for (LivingEntity t : ctx.enemies()) {
                 Location l = t.getLocation();
@@ -317,7 +318,10 @@ public final class Phoenix extends Ability {
         Location at = me.getLocation();
         Fx.sound(at, "phoenix.cry", 2f, 0.9f);
         Fx.sound(at, Sound.ENTITY_ENDER_DRAGON_FLAP, 1.6f, 0.8f);
-        rebirth(flight = VfxWorld.ult(ctx), VfxWorld.v(at), ctx.spec().palette(), 4);
+        Cast cast = ctx.cast(Limits.Tier.ULTIMATE);
+        cast.play(Place.at(VfxWorld.v(at)), PhoenixLooks.rebirth(ctx.spec().palette(), 4));
+        flight = cast.follow(() -> me.isValid() && flying ? Place.facing(VfxWorld.v(me.getLocation()), VfxWorld.v(me.getLocation().getDirection())) : null, true,
+                PhoenixLooks.wake(ctx.spec().palette(), p.ticks("fly_seconds") + 2, 1.6, false));
         fx().scatter(at.clone().add(0, 1.4, 0), "ability_fx_feather", Material.FEATHER, 6, 2.8, 1f, 1.8, 10);
         return Result.ok();
     }
@@ -355,8 +359,6 @@ public final class Phoenix extends Ability {
         if (l.getY() > ceiling) me.setVelocity(me.getVelocity().setY(-0.25));
         long age = now - flyStart;
         form.place(l, l.getYaw(), 0.55 * Math.sin(age * 0.45) + 0.1, 2);
-        // the tail of flame streaming behind: embers that cool to ash as they fall away
-        wake(flight, VfxWorld.v(l), VfxWorld.v(l.getDirection().setY(0)), ctx.spec().palette(), 1.6);
         if (age % 9 == 0) Fx.sound(l, Sound.ENTITY_ENDER_DRAGON_FLAP, 0.7f, 1.3f);
         if (age % 18 == 9) Fx.sound(l, "phoenix.wings", 0.9f, 0.85f);
         int every = p.ticks("fire_every");
@@ -368,7 +370,7 @@ public final class Phoenix extends Ability {
         Location g = Models.ground(ctx, from, 30);
         if (g == null || from.getY() - g.getY() < 1.5) return;
         double r = p.num("fire_radius");
-        dive(flight, VfxWorld.v(from), VfxWorld.v(g), ctx.spec().palette(), r);
+        ctx.cast(Limits.Tier.ULTIMATE).play(Place.at(VfxWorld.v(g).up(0.5)), PhoenixLooks.dive(ctx.spec().palette(), VfxWorld.v(from).sub(VfxWorld.v(g).up(0.5)), r));
         Fx.sound(g, "phoenix.blast", 1.4f, 1f);
         Fx.sound(from, Sound.ENTITY_BLAZE_SHOOT, 0.9f, 0.9f);
         Fx.shakeAround(g, r + 1, ctx.others());
@@ -388,6 +390,8 @@ public final class Phoenix extends Ability {
         glide(true);
         if (form != null) form.fade();
         form = null;
+        if (flight != null) flight.fade(4);
+        flight = null;
         Fx.sound(me.getLocation(), Sound.ENTITY_BLAZE_AMBIENT, 1f, 0.6f);
         Fx.sound(me.getLocation(), "phoenix.wings", 1f, 0.7f);
         Fx.particle(me.getLocation().add(0, 1.2, 0), Particle.WHITE_ASH, 20, 0.6, 0.02);
@@ -412,42 +416,5 @@ public final class Phoenix extends Ability {
         }
         glide(false);
         if (fx != null) fx.restore();
-    }
-
-    // The looks (pure: drawn through a sink, so a test draws them as the match does)
-
-    /** Out of the ashes, or taking wing: a wave of heat over the floor, flame lifting off round them like wings. */
-    static void rebirth(Sink s, V feet, Palette p, double r) {
-        Vfx.shockwave(s, feet, p, r + 0.5, 6);
-        for (int i = 0; i < 16; i++) {
-            V d = V.random().flat().norm();
-            s.later(i % 3, () -> s.trail(feet.add(d, 1.3).up(0.2), feet.add(d, 2.2).up(4 + Math.random() * 2), p.at(Math.random() < 0.3 ? 0 : 0.5), 8));
-        }
-    }
-
-    /** The wake of a flying body going along dir: flame peeling off the wings and streaming back, embers dropping. */
-    static void wake(Sink s, V feet, V dir, Palette p, double size) {
-        V f = dir.flat().len() < 1e-3 ? new V(0, 0, 1) : dir.flat().norm(), r = f.cross(V.UP).norm();
-        for (int i = 0; i < 6; i++) {
-            V o = feet.up(1.2 + Math.random() * 0.4).add(r, (i % 2 == 0 ? 1 : -1) * size * (0.3 + Math.random() * 0.6));
-            s.trail(o, o.add(f, -1.6 * size).up(-0.3).add(V.random(), 0.2), i < 2 ? p.core() : p.body(), 6);
-        }
-        s.dust(feet.up(1).add(f, -0.6), p.at(0.4), p.edge(), (float) (1.2 * size));
-        s.spawn(Kind.FLAME, feet.up(1).add(f, -0.9), 2, 0.3, 0.02, 0);
-    }
-
-    static void burn(Sink s, V g, Palette p) {
-        s.spawn(Kind.FLAME, g.up(0.2), 1, 0.3, 0.01, 0);
-        V o = g.add(V.random().flat(), 0.4).up(0.1);
-        s.trail(o, o.up(0.7 + Math.random() * 0.5), Math.random() < 0.5 ? p.body() : p.at(0.75), 8);
-    }
-
-    /** A fireball dropped from the flying phoenix: a streak of fire onto the floor, a burst and a ring of heat there. */
-    static void dive(Sink s, V from, V g, Palette p, double r) {
-        for (int i = 0; i < 6; i++) s.trail(from.add(V.random(), 0.25), g.up(0.3).add(V.random(), 0.3), i < 2 ? p.core() : p.body(), 2);
-        s.later(2, () -> {
-            Vfx.explosion(s, g.up(0.5), p, r * 0.6);
-            Vfx.shockwave(s, g, p, r + 0.3, 4);
-        });
     }
 }

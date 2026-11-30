@@ -2,6 +2,7 @@
 # 문서: docs/admin/능력자_대전_능력_만들기.md · 코드: dev.stsv.core.minigame.ability.abilities.Smith
 name: 대장장이
 color: "#c8743a"
+palette: ["#fff0c4", "#ff7a2a", "#3a1c10"]   # 효과의 밝은 심 · 몸 색 · 어두운 테
 group: 단순
 difficulty: 1
 weapon:

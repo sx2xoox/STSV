@@ -22,7 +22,7 @@ final class ChronoLooks {
 
     /** The pack's clock hand lying on the floor at the origin, len long from the hub to its tip, pointing deg clockwise from +z (seen from above). */
     private static Pose hand(double y, double len, double deg, double width) {
-        return Pose.of(0, y, 0, Turn.y(180 - deg), width * len * 1.2, 1, len / 0.97);
+        return Pose.of(0, y, 0, Turn.y(180 - deg), width * len * 1.2, 1 + len, len / 0.97);
     }
 
     /** A hand turned through sweep degrees over ticks (keyframes of at most 120 degrees), from deg. */
@@ -55,11 +55,11 @@ final class ChronoLooks {
 
     /**
      * 되감기 (origin: the feet where they land, upright, +z back to where they were; from: that place, relative): a
-     * clock face under them whose hands spin BACKWARDS, a thread of gold reeled in from where they were with their
-     * afterimages going out one by one towards the clock, a ring closing where they left. About 20 sprites.
+     * clock face under them whose hands spin BACKWARDS, a thread of gold reeled in from where they were with arrowheads
+     * lit one after another back along it, a ring closing where they left. About 20 sprites.
      */
     static List<Sprite> rewind(Palette p, V from) {
-        double r = 1.9;
+        double r = 2.3;
         List<Sprite> out = new ArrayList<>(face(p, r, 16, 16, 0));
         out.add(sweep(StageKitA.prop("clock_hand").at(1).from(hand(0.16, r * 0.3, 60, 0.4)).to(hand(0.16, r * 0.82, 60, 0.4), 2), 0.16, r * 0.82, 0.4, 60, -720, 9)
                 .to(hand(0.16, r * 0.82, 60 - 720 + 12, 0.4), 1).to(hand(0.16, r * 0.82, 60 - 720, 0.4), 1).hold(2).gone(3));
@@ -70,12 +70,14 @@ final class ChronoLooks {
         Pose thread = Pose.of(b.lerp(a, 0.5), Turn.along(d), 0.5, d.len(), 0.5);
         out.add(Sprite.fx("beam").tint(Tint.hot(p)).rank(0).from(thread.scaled(1.6, 1, 1.6)).to(thread, 1).hold(1).recolor(Tint.of(p))
                 .to(Pose.of(b.add(d, 0.08), Turn.along(d), 0.2, d.len() * 0.16, 0.2), 5).gone(1));
-        int n = Math.clamp((int) (d.len() / 1.6), 2, 5);
+        // the sign of it: arrowheads along the way, pointing back, lit one after another towards the clock
+        int n = Math.clamp((int) (d.len() / 1.8), 2, 4);
+        Quaternionf back = Turn.of(Turn.along(d.mul(-1)), Turn.y(-45));
         for (int i = 0; i < n; i++) {
-            double f = (i + 1.0) / (n + 0.4);
-            Pose g = Pose.of(b.lerp(a, f).up(-0.1), Turn.none(), 0.95, 2.0, 0.95);
-            out.add(Sprite.fx("glow").tint(new Tint(p.core(), p.body(), p.body())).facing(Sprite.Facing.UPRIGHT).rank(1 + i % 2).from(g.scaled(1.2, 0.9, 1)).to(g, 1)
-                    .hold(1 + (n - i) * 2).recolor(Tint.cool(p)).to(g.at(b.lerp(a, Math.max(0, f - 0.25)).up(-0.1)).scaled(0.1, 1.05, 1), 3));
+            double f = (n - i) / (n + 0.6);
+            Pose g = Pose.of(b.lerp(a, f), back, 1.5, 2.0, 1);
+            out.add(Sprite.fx("arrow").tint(Tint.hot(p)).rank(1).at(i * 2).from(g.scaled(0.4)).to(g, 1).recolor(Tint.of(p)).to(g.at(b.lerp(a, f - 0.1)), 3)
+                    .recolor(Tint.cool(p)).to(g.at(b.lerp(a, f - 0.16)).scaled(0.15, 1, 1), 2));
         }
         out.add(Looks.ring("ring", p, from.up(0.08), Turn.floor(), 1.7, 0.15, 5).rank(1));
         out.add(Looks.ring("shock", p, new V(0, 0.07, 0), Turn.floor(), r * 0.4, r * 1.3, 4).rank(1).at(9));
@@ -85,25 +87,23 @@ final class ChronoLooks {
     /**
      * 시간 정지 (origin: the caster's feet) for ticks: a great clock face thrown open over the whole reach, its long
      * hand racing round and STOPPING dead, a ring of gold rushing out; then everything gold goes grey and stays, the
-     * hands still, a dome of stopped air over it; at the end the face lets go. About 20 sprites.
+     * hands still, its rim heavy; at the end the face lets go. About 20 sprites.
      */
     static List<Sprite> stop(Palette p, double r, int ticks) {
         int warm = 9;
         List<Sprite> out = new ArrayList<>(face(p, r, ticks, warm, 0));
         Tint gold = new Tint(0xFFFFFF, p.core(), p.body());
-        Sprite big = StageKitA.prop("clock_hand").from(hand(0.2, r * 0.25, 30, 0.28)).to(hand(0.2, r * 0.8, 30, 0.28), 2);
-        out.add(sweep(big, 0.2, r * 0.8, 0.28, 30, 330, 5).to(hand(0.2, r * 0.8, 366, 0.28), 1).to(hand(0.2, r * 0.8, 360, 0.28), 1).hold(Math.max(1, ticks - 9))
-                .to(hand(0.2, r * 0.8, 400, 0.28), 2).gone(2));
-        Sprite small = StageKitA.prop("clock_hand").from(hand(0.16, r * 0.15, 250, 0.45)).to(hand(0.16, r * 0.5, 250, 0.45), 2);
-        out.add(sweep(small, 0.16, r * 0.5, 0.45, 250, 50, 5).hold(Math.max(1, ticks - 7)).gone(3));
+        Sprite big = StageKitA.prop("clock_hand").from(hand(0.2, r * 0.25, 30, 0.5)).to(hand(0.2, r * 0.8, 30, 0.5), 2);
+        out.add(sweep(big, 0.2, r * 0.8, 0.5, 30, 330, 5).to(hand(0.2, r * 0.8, 366, 0.5), 1).to(hand(0.2, r * 0.8, 360, 0.5), 1).hold(Math.max(1, ticks - 9))
+                .to(hand(0.2, r * 0.8, 400, 0.5), 2).gone(2));
+        Sprite small = StageKitA.prop("clock_hand").from(hand(0.16, r * 0.15, 250, 0.8)).to(hand(0.16, r * 0.5, 250, 0.8), 2);
+        out.add(sweep(small, 0.16, r * 0.5, 0.8, 250, 50, 5).hold(Math.max(1, ticks - 7)).gone(3));
         out.add(Looks.flash(p, new V(0, 0.4, 0), r * 0.7, 2));
         out.add(Looks.ring("shock", p, new V(0, 0.12, 0), Turn.floor(), r * 0.1, r * 1.05, 6).rank(0));
-        // light beating on the hub while it turns, then the stopped air: a dome, grey, until time runs again
+        // light beating on the hub while it turns, then the stopped air: the rim heavy and grey until time runs again
         out.add(Looks.glow(gold, new V(0, 0.5, 0), 1.6, 2, warm - 3, 3).rank(1));
-        double w = r * 2 / 0.9, hgt = r * 0.62 / 0.88;
-        Pose dome = Pose.of(0, hgt / 2, 0, Turn.none(), w, hgt, w);
-        out.add(Sprite.fx("dome").tint(Tint.of(p)).facing(Sprite.Facing.UPRIGHT).rank(1).at(3).from(dome.scaled(0.3, 0.2, 0.3).at(0, hgt * 0.1, 0)).to(dome, 4).recolor(GREY)
-                .hold(Math.max(1, ticks - 8)).to(dome.scaled(1.04, 0.05, 1.04).at(0, 0.05, 0), 3));
+        Pose edge = Pose.of(0, 0.05, 0, Turn.floor(), r * 2 / 0.95);
+        out.add(Sprite.fx("shock").tint(Tint.of(p)).rank(1).at(6).from(edge.scaled(0.97)).to(edge, 2).recolor(GREY).hold(Math.max(1, ticks - 10)).to(edge.scaled(1.1), 2).gone(1));
         return out;
     }
 

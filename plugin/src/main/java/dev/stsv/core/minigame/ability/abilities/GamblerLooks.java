@@ -32,8 +32,8 @@ final class GamblerLooks {
 
     /** Rides on the tumbling die for ticks: a glow behind it, so the white cube reads against any floor. */
     static List<Sprite> rolling(Palette p, int ticks) {
-        Pose g = Pose.of(0, 0, 0, Turn.none(), 1.3);
-        return List.of(Looks.pulse(Sprite.fx("glow").tint(Tint.of(p)).camera().lift(-0.45).rank(0), g, 1.25, 4, ticks));
+        Pose g = Pose.of(0, 0, 0, Turn.none(), 1.0);
+        return List.of(Looks.pulse(Sprite.fx("glow").tint(Tint.hot(p)).camera().lift(-0.45).rank(0), g, 1.25, 4, ticks));
     }
 
     /** The die skips on the floor (origin: there): a quick ring, chips. */
@@ -100,7 +100,7 @@ final class GamblerLooks {
         List<Sprite> out = new ArrayList<>(Looks.shockwave(p, r, 6));
         for (int i = 0; i < 8; i++) {
             double deg = i * 45 + 10;
-            Pose a = StageKitC.around(deg, 0.5, 1.2, 0.6), b = StageKitC.around(deg + 50, r * 0.8, 1.0, 2.2);
+            Pose a = StageKitC.around(deg, 0.5, 1.2, 0.8), b = StageKitC.around(deg + 50, r * 0.8, 1.1, 3.2);
             out.add(Sprite.model(i % 4 == 0 ? GOLD_CARD : CARD).rank(i % 2).from(a).to(a.mix(b, 0.7f), 3).to(b.turned(Turn.z(i % 2 == 0 ? 160 : -160)), 5).gone(3));
         }
         for (int i = 0; i < 3; i++) {
@@ -129,14 +129,14 @@ final class GamblerLooks {
         List<Sprite> out = new ArrayList<>();
         for (int i = 0; i < 6; i++) {
             double a0 = i * 60;
-            Sprite s = Sprite.model(i % 2 == 0 ? GOLD_CARD : CARD).rank(0).from(StageKitC.around(a0, 0.3, 1.1, 0.3)).to(StageKitC.around(a0 + 40, 1.5, 1.1, 2.6), 2);
-            StageKitC.circling(s, a0 + 40, 40, 1, Math.max(1, spin - 2), deg -> StageKitC.around(deg, 1.5, 1.1 + 0.12 * Math.sin(Math.toRadians(deg * 3)), 2.6));
+            Sprite s = Sprite.model(i % 2 == 0 ? GOLD_CARD : CARD).rank(0).from(StageKitC.around(a0, 0.3, 1.2, 0.3)).to(StageKitC.around(a0 + 40, 1.8, 1.2, 3.6), 2);
+            StageKitC.circling(s, a0 + 40, 40, 1, Math.max(1, spin - 2), deg -> StageKitC.around(deg, 1.8, 1.2 + 0.15 * Math.sin(Math.toRadians(deg * 3)), 3.6));
             double end = a0 + 40 * spin;
-            out.add(s.to(StageKitC.around(end + 60, reach, 2.4, 3.0).turned(Turn.z(120)), 5).gone(3));
+            out.add(s.to(StageKitC.around(end + 60, reach, 2.6, 4.0).turned(Turn.z(120)), 5).gone(3));
         }
-        Pose ring = StageKitC.flat(v(0, 0.08, 0), 4.2, 0);
+        Pose ring = StageKitC.flat(v(0, 0.08, 0), 5.0, 0);
         out.add(Looks.spinFrame(Sprite.fx("swirl").tint(Tint.of(LUCKY)).rank(1).from(ring.scaled(0.3)), ring, 'y', -36, 4, spin).gone(2));
-        out.add(Looks.pulse(Sprite.fx("ring").tint(Tint.of(p)).rank(1), StageKitC.flat(v(0, 0.06, 0), 3.9, 0), 1.15, 6, spin).gone(2));
+        out.add(Looks.pulse(Sprite.fx("ring").tint(Tint.of(p)).rank(1), StageKitC.flat(v(0, 0.06, 0), 4.6, 0), 1.15, 6, spin).gone(2));
         out.add(Looks.glow(Tint.hot(LUCKY), v(0, 1.1, 0), 1.6, Math.max(2, spin - 2), 1, 2).rank(2));
         return out;
     }

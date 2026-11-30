@@ -8,11 +8,11 @@ import dev.stsv.core.minigame.ability.kit.Models;
 import dev.stsv.core.minigame.ability.kit.Projectile;
 import dev.stsv.core.minigame.ability.kit.Result;
 import dev.stsv.core.minigame.ability.kit.Shape;
-import dev.stsv.core.minigame.ability.kit.Vfx;
-import dev.stsv.core.minigame.ability.kit.Vfx.Palette;
-import dev.stsv.core.minigame.ability.kit.Vfx.Sink;
 import dev.stsv.core.minigame.ability.kit.Vfx.V;
 import dev.stsv.core.minigame.ability.kit.VfxWorld;
+import dev.stsv.core.minigame.ability.kit.stage.Limits;
+import dev.stsv.core.minigame.ability.kit.stage.Place;
+import dev.stsv.core.minigame.ability.kit.stage.StagePlayer.Cast;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -43,7 +43,8 @@ import java.util.concurrent.ThreadLocalRandom;
  *   <li>ultimate 대유성: one big star, straight down where they look, almost at once: one heavy hit and a knock-up</li>
  * </ul>
  * Colour language: rose pink, white star-light, a deep night blue. Its own sounds: meteor.charge (the staff calls),
- * meteor.fall (a star coming), meteor.impact, meteor.shower.
+ * meteor.fall (a star coming), meteor.impact, meteor.shower. The skills are drawn with the stage (display sprites:
+ * {@link MeteorLooks}).
  */
 public final class Meteor extends Ability {
 
@@ -57,13 +58,6 @@ public final class Meteor extends Ability {
     }
 
     private final Map<UUID, Mark> marks = new HashMap<>();
-    private ToolsE fx;
-
-    private ToolsE fx() {
-        if (fx == null) fx = new ToolsE(ctx);
-        return fx;
-    }
-
     /** The staff's star, in front of and over the raised hand. */
     private Location tip(Player me) {
         Location eye = me.getEyeLocation();
@@ -136,7 +130,7 @@ public final class Meteor extends Ability {
         // a thread of star-light from the staff to the new mark, and a glint where it lands
         Location tip = tip(ctx.player());
         if (tip.getWorld().equals(head.getWorld()) && tip.distanceSquared(head) < 30 * 30)
-            thread(VfxWorld.active(ctx), VfxWorld.v(tip), VfxWorld.v(head), ctx.spec().palette(), m.stacks);
+            ctx.cast(Limits.Tier.BASIC).play(Place.at(VfxWorld.v(tip)), MeteorLooks.mark(ctx.spec().palette(), VfxWorld.v(head).sub(VfxWorld.v(tip)), m.stacks));
         Fx.sound(head, Sound.BLOCK_AMETHYST_CLUSTER_PLACE, 0.6f, 1.2f + 0.25f * m.stacks);
         if (m.stacks >= p.integer("mark_max")) {
             drop(t.getUniqueId(), m);
@@ -154,28 +148,9 @@ public final class Meteor extends Ability {
         Location head = t.getLocation().add(0, t.getHeight() + 0.6, 0);
         Fx.sound(head, "meteor.impact", 0.9f, 1.35f);
         Fx.sound(head, Sound.ENTITY_FIREWORK_ROCKET_TWINKLE, 1f, 1.1f);
-        ItemDisplay nova = fx().model(head, "ability_fx_star", Material.PINK_STAINED_GLASS, 8);
-        if (nova != null) {
-            nova.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
-            ctx.later(1, () -> Models.pose(nova, new Vector3f(), new Quaternionf(), 1.6f, 3));
-            ctx.later(5, () -> Models.pose(nova, new Vector3f(), new Quaternionf().rotateZ(0.8f), 0.01f, 3));
-        }
-        nova(VfxWorld.active(ctx), VfxWorld.v(head), VfxWorld.v(Ctx.middle(t)), VfxWorld.v(ctx.player().getEyeLocation()), ctx.spec().palette());
+        ctx.cast(Limits.Tier.ACTIVE).play(Place.at(VfxWorld.v(head)), MeteorLooks.nova(ctx.spec().palette(), head.getY() - Ctx.middle(t).getY()));
         ctx.damage(t, p.num("mark_damage"), Hit.Kind.PASSIVE);
         Fx.hitStop(ctx, t, 2, null);
-    }
-
-    /** A mark lands: a shooting star from the staff to the star over their head, brighter with each mark. */
-    static void thread(Sink s, V tip, V head, Palette p, int stacks) {
-        for (int i = 0; i < 2 + stacks; i++) s.later(i, () -> s.trail(tip.add(V.random(), 0.08), head.add(V.random(), 0.12), p.core(), 5));
-        s.later(5, () -> Vfx.pulse(s, head, V.UP, p, 0.5 + 0.15 * stacks, 3));
-    }
-
-    /** The star over a head bursts: a nova of glints round it, the blow landing on the body from above. */
-    static void nova(Sink s, V head, V mid, V eye, Palette p) {
-        Vfx.pulse(s, head, V.UP, p, 1.8, 4);
-        Vfx.sparkle(s, head, eye, p, 0.8, 9);
-        s.later(2, () -> Vfx.strike(s, mid, head.up(1), p, 1.4));
     }
 
     @Override
@@ -207,12 +182,8 @@ public final class Meteor extends Ability {
         if (now % 6 == 0 && stars.size() > 1) {
             for (int i = 0; i + 1 < stars.size(); i++) {
                 Location a = stars.get(i), b = stars.get(i + 1);
-                if (a.getWorld().equals(b.getWorld()) && a.distanceSquared(b) < 24 * 24) {
-                    // a mote of star-light running the line between them
-                    Sink s = VfxWorld.active(ctx);
-                    s.trail(VfxWorld.v(a), VfxWorld.v(b), ctx.spec().palette().core(), 6);
-                    s.trail(VfxWorld.v(b).up(-0.1), VfxWorld.v(a).up(-0.1), ctx.spec().palette().body(), 6);
-                }
+                if (a.getWorld().equals(b.getWorld()) && a.distanceSquared(b) < 24 * 24)
+                    ctx.cast(Limits.Tier.BASIC).play(Place.at(VfxWorld.v(a)), MeteorLooks.link(ctx.spec().palette(), VfxWorld.v(b).sub(VfxWorld.v(a))));
             }
         }
     }
@@ -238,46 +209,21 @@ public final class Meteor extends Ability {
     // ------------------------------------------------------------------------------------------
 
     /**
-     * A star falls on ground over ticks, slanting in from high over the caster's side: the meteor model riding a burning
-     * head and tail, a thin ring under it (the only warning); then land runs and the star bursts.
+     * A star falls on ground over ticks, slanting in from high over the caster's side: the meteor model on a line of
+     * fire, a thin ring under it (the only warning); then land runs and the star bursts.
      */
-    private void fall(Location ground, int ticks, float size, boolean big, Runnable land) {
+    private void fall(Cast cast, Location ground, int ticks, boolean big, Runnable land) {
         V g = VfxWorld.v(ground), from = sky(g, VfxWorld.v(ctx.player().getLocation()), big);
-        Location top = new Location(ground.getWorld(), from.x(), from.y(), from.z());
-        ItemDisplay rock = fx().model(top, "ability_fx_meteor", Material.MAGMA_BLOCK, ticks + 4);
-        if (rock != null) {
-            Models.pose(rock, new Vector3f(), Models.upTo(top.toVector().subtract(ground.toVector())), size, 0);
-            ctx.later(1, () -> Models.glide(rock, ground.clone().add(0, 0.4, 0), Math.max(1, ticks - 1)));
-        }
         Fx.sound(ground, "meteor.fall", 1.3f, 1.3f);
-        Sink s = big ? VfxWorld.ult(ctx) : VfxWorld.active(ctx);
         double r = p.num(big ? "big_radius" : "star_radius");
-        star(s, from, g, ctx.spec().palette(), r, ticks, big, () -> {
-            if (rock != null && rock.isValid()) rock.remove();
-            land.run();
-        });
+        cast.play(Place.at(g), MeteorLooks.star(ctx.spec().palette(), from.sub(g), r, ticks, big));
+        ctx.later(ticks, land);
     }
 
     /** Where a star falling on g starts: 11 up, 4 (big: 5) back towards the caster, so it slants in. */
     static V sky(V g, V caster, boolean big) {
         V back = caster.sub(g).flat();
         return g.add(back.len() < 1e-3 ? new V(0, 0, -1) : back.norm(), big ? 5 : 4).up(big ? 13 : 11);
-    }
-
-    /** The staff calls the sky: n motes of star-light shooting up off its tip. */
-    static void call(Sink s, V tip, Palette p, int n) {
-        for (int i = 0; i < n; i++) s.later(i / 2, () -> s.trail(tip.up(0.2), tip.up(7).add(V.random(), 1.2), p.core(), 6));
-    }
-
-    /** The look of a falling star (pure): ring cue, burning fall, then the burst (and hit) where it lands. */
-    static void star(Sink s, V from, V g, Palette p, double r, int ticks, boolean big, Runnable hit) {
-        Vfx.ring(s, g.up(0.1), V.UP, r, Math.max(16, (int) (r * 7)), p.body(), p.edge(), 0.6f, 0);
-        Vfx.fall(s, from, g.up(0.5), p, big ? 1.1 : 0.55, ticks, () -> {
-            Vfx.explosion(s, g.up(big ? 0.9 : 0.5), p, big ? 3.4 : 1.8);
-            s.later(1, () -> Vfx.shockwave(s, g, p, r + 0.6, big ? 7 : 5));
-            if (big) s.later(4, () -> Vfx.sparkle(s, g.up(2.2), g.up(2.2).add(from.sub(g).flat().norm(), 6), p, r * 0.5, 12));
-            if (hit != null) hit.run();
-        });
     }
 
     /** The landing: damage and a shove for everyone in r. */
@@ -300,9 +246,10 @@ public final class Meteor extends Ability {
         Location g = Models.aimGround(ctx, p.num("star_range"));
         if (g == null) return Result.fail("별이 떨어질 곳이 없음");
         double r = p.num("star_radius");
-        call(VfxWorld.active(ctx), VfxWorld.v(tip(me)), ctx.spec().palette(), 3);
+        Cast cast = ctx.cast(Limits.Tier.ACTIVE);
+        cast.play(Place.at(VfxWorld.v(tip(me))), MeteorLooks.call(ctx.spec().palette(), 3));
         Fx.sound(me.getLocation(), "meteor.charge", 1f, 1.2f);
-        fall(g, p.ticks("star_fall"), 2.2f, false, () -> land(g, r, p.num("star_damage"), Hit.Kind.ACTIVE, p.num("star_push"), false));
+        fall(cast, g, p.ticks("star_fall"), false, () -> land(g, r, p.num("star_damage"), Hit.Kind.ACTIVE, p.num("star_push"), false));
         return Result.ok();
     }
 
@@ -312,10 +259,11 @@ public final class Meteor extends Ability {
         Location g = Models.aimGround(ctx, p.num("big_range"));
         if (g == null) return Result.fail("별이 떨어질 곳이 없음");
         double r = p.num("big_radius");
-        call(VfxWorld.ult(ctx), VfxWorld.v(tip(me)), ctx.spec().palette(), 7);
+        Cast cast = ctx.cast(Limits.Tier.ULTIMATE);
+        cast.play(Place.at(VfxWorld.v(tip(me))), MeteorLooks.call(ctx.spec().palette(), 7));
         Fx.sound(me.getLocation(), "meteor.shower", 1.6f, 1.1f);
         Fx.sound(me.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 1.2f, 0.8f);
-        fall(g, p.ticks("big_fall"), 4f, true, () -> land(g, r, p.num("big_damage"), Hit.Kind.ULTIMATE, 0, true));
+        fall(cast, g, p.ticks("big_fall"), true, () -> land(g, r, p.num("big_damage"), Hit.Kind.ULTIMATE, 0, true));
         return Result.ok();
     }
 
@@ -323,6 +271,5 @@ public final class Meteor extends Ability {
     public void end() {
         for (Mark m : marks.values()) if (m.star != null && m.star.isValid()) m.star.remove();
         marks.clear();
-        if (fx != null) fx.restore();
     }
 }

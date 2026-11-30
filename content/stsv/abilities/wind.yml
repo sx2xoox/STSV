@@ -2,6 +2,7 @@
 # 문서: docs/admin/능력자_대전_능력_만들기.md · 코드: dev.stsv.core.minigame.ability.abilities.Wind
 name: 바람술사
 color: "#9be7c4"
+palette: ["#f2fff9", "#86e6c0", "#256e58"]   # 효과의 밝은 심 · 몸 색 · 어두운 테
 group: 이동
 difficulty: 2
 weapon:

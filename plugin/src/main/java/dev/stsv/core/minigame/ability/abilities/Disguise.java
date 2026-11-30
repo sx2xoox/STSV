@@ -11,18 +11,17 @@ import dev.stsv.core.minigame.ability.kit.Host;
 import dev.stsv.core.minigame.ability.kit.Models;
 import dev.stsv.core.minigame.ability.kit.Projectile;
 import dev.stsv.core.minigame.ability.kit.Result;
-import dev.stsv.core.minigame.ability.kit.Vfx;
-import dev.stsv.core.minigame.ability.kit.Vfx.Kind;
 import dev.stsv.core.minigame.ability.kit.Vfx.Palette;
-import dev.stsv.core.minigame.ability.kit.Vfx.Sink;
-import dev.stsv.core.minigame.ability.kit.Vfx.V;
 import dev.stsv.core.minigame.ability.kit.VfxWorld;
+import dev.stsv.core.minigame.ability.kit.stage.Limits;
+import dev.stsv.core.minigame.ability.kit.stage.Looks;
+import dev.stsv.core.minigame.ability.kit.stage.Place;
+import dev.stsv.core.minigame.ability.kit.stage.StagePlayer.Cast;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.entity.BlockDisplay;
-import org.bukkit.entity.Display;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -47,6 +46,7 @@ import java.util.logging.Level;
  *       numbers). The stolen skill runs on a host that never lets it hurt the thief.</li>
  * </ul>
  * Colour language: ash grey, white mask, a black grin. Pack: ability_fx_mask; sounds disguise.poof / ambush / steal.
+ * The skills are drawn with the stage (display sprites: {@link DisguiseLooks}).
  */
 public final class Disguise extends Ability {
 
@@ -113,10 +113,7 @@ public final class Disguise extends Ability {
         Fx.sound(at, Sound.ENTITY_PLAYER_ATTACK_CRIT, 1f, 0.8f);
         Fx.sound(at, Sound.ENTITY_PLAYER_ATTACK_STRONG, 0.9f, 0.9f);
         // the blow out of nowhere, and the grin itself bursting out of it
-        ambush(VfxWorld.active(ctx), VfxWorld.v(at), VfxWorld.v(Ctx.middle(ctx.player())), ctx.spec().palette());
-        ItemDisplay grin = MindCues.facing(ctx, at.clone().add(0, 0.9, 0), "ability_fx_mask", Material.CARVED_PUMPKIN, 0.01f, 16);
-        ctx.later(1, () -> Models.pose(grin, new Vector3f(), new Quaternionf(), 1.6f, 3));
-        ctx.later(9, () -> MindCues.vanish(ctx, grin, 6));
+        ctx.cast(Limits.Tier.ACTIVE).play(Place.at(VfxWorld.v(at)), DisguiseLooks.ambush(ctx.spec().palette()));
         if (hit.victim() instanceof Player tp) ctx.host().flash(tp, "<#bdbdbd><b>깜짝!</b>", 1200);
         Fx.hitStop(ctx, hit.victim(), 4, hit.victim().getLocation().toVector().subtract(ctx.player().getLocation().toVector()).setY(0).normalize()
                 .multiply(0.5).setY(0.28));
@@ -189,7 +186,7 @@ public final class Disguise extends Ability {
         body.entity().setCustomNameVisible(false);
         body.entity().getEquipment().clear();
         // the puff (the one fair tell of where they went): a burst of smoke rolling out, a twist of ash going up
-        smokeBomb(VfxWorld.active(ctx), VfxWorld.v(at), ctx.spec().palette());
+        ctx.cast(Limits.Tier.ACTIVE).play(Place.at(VfxWorld.v(at)), DisguiseLooks.smokeBomb(ctx.spec().palette()));
         MindCues.sound(at, "disguise.poof", 1f, 1f, Sound.ENTITY_ILLUSIONER_MIRROR_MOVE, 0.8f, 1.5f);
         Fx.sound(at, Sound.BLOCK_WOOL_PLACE, 1f, 0.8f);
         ctx.flash("<#bdbdbd>위장 <gray>· 움직이면 풀림");
@@ -202,12 +199,11 @@ public final class Disguise extends Ability {
             if (now >= copyUntil) dropCopy(true);
             else {
                 guard("tick", () -> copy.tick(now));
-                if (now % 4 == 0 && copied != null) {
+                if (now % 20 == 0 && copied != null && !used) {
                     // the borrowed colour circling the thief's hand: they are holding someone else's trick
                     Player me = ctx.player();
-                    int rgb = Integer.parseInt(copied.color().substring(1), 16);
-                    double a = now * 0.3;
-                    MindCues.fade(me.getLocation().add(Math.cos(a) * 0.6, 1.1 + Math.sin(now * 0.15) * 0.3, Math.sin(a) * 0.6), rgb, MASK, 0.8f, 1, 0);
+                    ctx.cast(Limits.Tier.BASIC).follow(() -> me.isValid() && copy != null && !used ? Place.at(VfxWorld.v(me.getLocation())) : null,
+                            DisguiseLooks.held(theirs(copied), 20));
                 }
             }
         }
@@ -247,8 +243,7 @@ public final class Disguise extends Ability {
         prop = null;
         body = null;
         ctx.host().illusions().release(ctx.owner());
-        pop(VfxWorld.active(ctx), VfxWorld.v(me.getLocation()), VfxWorld.v(me.getEyeLocation().add(me.getLocation().getDirection().multiply(3))),
-                ctx.spec().palette());
+        ctx.cast(Limits.Tier.ACTIVE).play(Place.at(VfxWorld.v(me.getLocation())), DisguiseLooks.pop(ctx.spec().palette()));
         MindCues.sound(at, "disguise.poof", 0.9f, 1.25f, Sound.ENTITY_ILLUSIONER_MIRROR_MOVE, 0.8f, 1.8f);
         ambushUntil = ctx.now() + p.ticks("ambush_window");
         if (attacking) Fx.sound(at, Sound.ENTITY_WITCH_CELEBRATE, 0.9f, 1.2f);
@@ -278,35 +273,26 @@ public final class Disguise extends Ability {
         guard("start", a::start);
         ctx.cooldown(0);
         String col = spec.color();
-        int rgb = Integer.parseInt(col.substring(1), 16);
         // the theft: the victim freezes a beat and sees their own card flash; a mask peels off their face, flies to
         // the thief trailing the stolen colour and lands with a flash; the stolen skill's name rides over the thief
         Location from = Ctx.middle(t);
-        Sink s = VfxWorld.ult(ctx);
-        Palette theirs2 = Palette.of(rgb);
+        Palette theirs2 = theirs(spec);
+        Cast cast = ctx.cast(Limits.Tier.ULTIMATE);
         Fx.hitStop(ctx, t, 3, null);
         if (t instanceof Player tp) tp.showTitle(dev.stsv.core.minigame.ability.BattleArt.title(dev.stsv.core.minigame.ability.BattleArt.badge(spec),
                 net.kyori.adventure.text.Component.empty(), 0, 5, 8));
         MindCues.sound(from, "disguise.steal", 1.2f, 1f, Sound.ENTITY_ILLUSIONER_CAST_SPELL, 0.8f, 1.4f);
-        Vfx.strike(s, VfxWorld.v(from), VfxWorld.v(Ctx.middle(me)), theirs2, 1.5);
-        Vfx.aura(s, () -> t.isValid() ? VfxWorld.v(t.getLocation()) : null, theirs2, 1.9, 30);
+        cast.follow(() -> t.isValid() ? Place.at(VfxWorld.v(t.getLocation())) : null, Looks.aura(theirs2, 0.9, 30));
         Location mFrom = from.clone().add(0, 0.5, 0);
-        ItemDisplay stolen = MindCues.facing(ctx, mFrom, "ability_fx_mask", Material.CARVED_PUMPKIN, 1.1f, 16);
         int fly = 8;
+        cast.play(Place.at(VfxWorld.v(mFrom)), DisguiseLooks.steal(theirs2, VfxWorld.v(Ctx.middle(me).add(0, 0.5, 0)).sub(VfxWorld.v(mFrom)), fly));
         ctx.repeat(fly, 1, (task, i) -> {
-            if (!me.isValid()) return;
-            double k = (i + 1) / (double) fly;
-            Location target = Ctx.middle(me).add(0, 0.5, 0);
-            Location at = mFrom.clone().add(target.toVector().subtract(mFrom.toVector()).multiply(k)).add(0, Math.sin(k * Math.PI) * 1.2, 0);
-            if (stolen.isValid()) stolen.teleport(at);
-            streak(s, VfxWorld.v(at), theirs2);
         }).then(() -> {
-            MindCues.vanish(ctx, stolen, 3);
             if (!me.isValid()) return;
             Location here = Ctx.middle(me);
             Fx.sound(here, Sound.ENTITY_WITCH_CELEBRATE, 1f, 1.1f);
-            worn(s, VfxWorld.v(me.getLocation()), VfxWorld.v(me.getEyeLocation().add(me.getLocation().getDirection().multiply(3))), theirs2);
-            Vfx.aura(s, () -> me.isValid() ? VfxWorld.v(me.getLocation()) : null, theirs2, 1.9, 24);
+            cast.play(Place.at(VfxWorld.v(me.getLocation())), DisguiseLooks.worn(theirs2));
+            cast.follow(() -> me.isValid() ? Place.at(VfxWorld.v(me.getLocation())) : null, Looks.aura(theirs2, 0.9, 24));
         });
         copySign = MindCues.sign(ctx, me.getLocation().add(0, 2.6, 0), "<#bdbdbd>복사 <" + col + "><b>" + spec.active().name(), 1.1f, ticks + 2, null, false);
         MindCues.pop(ctx, copySign, 1.1f);
@@ -326,7 +312,7 @@ public final class Disguise extends Ability {
             copyUntil = ctx.now() + 120;
             if (copySign != null && copySign.isValid()) copySign.remove();
             Location c = ctx.player().getLocation();
-            Vfx.pulse(VfxWorld.active(ctx), VfxWorld.v(c).up(1), V.UP, Palette.of(Integer.parseInt(copied.color().substring(1), 16)), 1.4, 4);
+            ctx.cast(Limits.Tier.BASIC).play(Place.at(VfxWorld.v(c)), DisguiseLooks.spent(theirs(copied)));
             Fx.sound(c, Sound.ENTITY_ILLUSIONER_MIRROR_MOVE, 0.5f, 1.7f);
         }
         return r[0];
@@ -364,6 +350,11 @@ public final class Disguise extends Ability {
         }
     }
 
+    /** The colours of the ability a trick was stolen from. */
+    private static Palette theirs(AbilitySpec spec) {
+        return spec.palette();
+    }
+
     /** The stolen ability runs on borrowed code: a mistake in it is logged and ends nothing but that call. */
     private void guard(String what, Runnable r) {
         try {
@@ -378,41 +369,5 @@ public final class Disguise extends Ability {
         dropAmbushMask(true);
         if (prop != null) unmask(false);
         dropCopy(false);
-    }
-
-    // ------------------------------------------------------------------------------------------
-    // The looks (pure: drawn through a sink, so a test draws them as the match does)
-    // ------------------------------------------------------------------------------------------
-
-    /** Into a prop: a stage magician's smoke bomb (a flash, a grey ball of smoke swelling and rolling up, a wave of dust). */
-    static void smokeBomb(Sink s, V feet, Palette p) {
-        Vfx.explosion(s, feet.up(0.8), p, 1.3);
-        s.later(1, () -> Vfx.shockwave(s, feet, p, 2, 4));
-        for (int i = 0; i < 10; i++) s.fling(Kind.POOF, feet.up(0.9), V.random().flat().mul(0.25).up(0.05), 0);
-    }
-
-    /** Out of a prop: a pop of smoke, a ring of air off the floor, a few glints. */
-    static void pop(Sink s, V feet, V eye, Palette p) {
-        s.spawn(Kind.POOF, feet.up(0.8), 14, 0.3, 0.05, 0);
-        Vfx.pulse(s, feet.up(0.15), V.UP, p, 1.6, 4);
-        Vfx.sparkle(s, feet.up(2.4), eye, p, 0.5, 5);
-    }
-
-    /** The ambush lands: a heavy strike and a puff of smoke out of the back of it. */
-    static void ambush(Sink s, V mid, V from, Palette p) {
-        Vfx.strike(s, mid, from, p, 2);
-        s.later(1, () -> s.spawn(Kind.POOF, mid, 8, 0.3, 0.06, 0));
-    }
-
-    /** The stolen mask in flight: the victim's colour streaming off it. */
-    static void streak(Sink s, V at, Palette theirs) {
-        s.dust(at, theirs.core(), theirs.body(), 1.3f);
-        for (int i = 0; i < 3; i++) s.trail(at.add(V.random(), 0.15), at.add(V.random(), 0.5).up(-0.2), i == 0 ? theirs.core() : theirs.body(), 6);
-    }
-
-    /** The mask reaches the thief: their colour bursts round the thief in a ring and glints. */
-    static void worn(Sink s, V feet, V eye, Palette theirs) {
-        Vfx.pulse(s, feet.up(0.2), V.UP, theirs, 2.5, 5);
-        Vfx.sparkle(s, feet.up(2.6), eye, theirs, 0.6, 7);
     }
 }

@@ -31,6 +31,11 @@ final class StageKitB {
         return new Tint(p.body(), Vfx.mix(p.body(), p.edge(), 0.72), p.edge());
     }
 
+    /** The palette with its body darkened towards its edge (spikes and rings of ink that still have a bright core). */
+    static Palette inkPalette(Palette p) {
+        return new Palette(p.core(), Vfx.mix(p.body(), p.edge(), 0.55), p.edge());
+    }
+
     /** A blow landing on a body at a point: the jagged star turned to the camera over a ball of light, speed lines off it. 3 sprites. */
     static List<Sprite> impact(Palette p, V at, double size) {
         List<Sprite> out = new ArrayList<>();

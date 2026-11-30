@@ -22,6 +22,8 @@ final class CourierLooks {
     private CourierLooks() {}
 
     static final Material BOX = Material.PACKED_MUD;
+    /** A parcel: kraft cardboard with a pale edge of tape. */
+    private static final Tint KRAFT = new Tint(0xF4EEDC, 0xC08A4E, 0x6A4520);
 
     /** 배송 중 at full speed (origin: the feet, +z the way they look): two gold speed lines peeling off the shoulders. */
     static List<Sprite> speed(Palette p) {
@@ -68,15 +70,13 @@ final class CourierLooks {
         return out;
     }
 
-    /** Where the charge went (origin: its start on the floor, +z along it, len long): afterimages standing on the way, going out in a row. */
+    /** Where the charge went (origin: its start on the floor, +z along it, len long): the line of light it left, thinning away. */
     static List<Sprite> wake(Palette p, double len) {
         List<Sprite> out = new ArrayList<>();
-        int n = Math.clamp((int) (len / 2.2), 2, 4);
-        for (int i = 0; i < n; i++) {
-            Pose g = Pose.of(0, 0.95, len * (i + 0.5) / n, Turn.none(), 0.95, 2.0, 0.95);
-            out.add(Sprite.fx("glow").tint(new Tint(p.core(), p.body(), p.body())).facing(Sprite.Facing.UPRIGHT).rank(2).at(i)
-                    .from(g).hold(1 + i).recolor(Tint.cool(p)).to(g.scaled(0.4, 1.05, 1), 3).to(g.scaled(0.05, 1.1, 1), 2));
-        }
+        Pose line = Pose.of(0, 1.1, len * 0.5, Turn.forward(), 0.9, len, 0.9);
+        out.add(Sprite.fx("spear").tint(Tint.of(p)).rank(1).from(line).recolor(Tint.cool(p)).to(line.scaled(0.08, 1, 0.08), 5));
+        Pose core = Pose.of(0, 1.1, len * 0.5, Turn.forward(), 0.4, len, 0.4);
+        out.add(Sprite.fx("beam").tint(Tint.hot(p)).rank(2).from(core).to(core.scaled(0.08, 1, 0.08), 4));
         return out;
     }
 
@@ -106,14 +106,14 @@ final class CourierLooks {
             double a = Math.PI * 2 * (i + rnd.nextDouble() * 0.6) / n, sp = 0.05 + 0.07 * rnd.nextDouble();
             int ticks = 12 + rnd.nextInt(6);
             V vel = drift.add(new V(Math.cos(a) * sp, 0.16 + 0.1 * rnd.nextDouble(), Math.sin(a) * sp));
-            out.add(Looks.toss(Sprite.block(BOX).rank(i == 0 ? 1 : 2).at(i % 2), at, vel, 2 * vel.y() / ticks * 1.25, ticks, size * (0.8 + 0.4 * rnd.nextDouble()), rnd));
+            out.add(Looks.toss(Sprite.fx("cube").tint(KRAFT).rank(i == 0 ? 1 : 2).at(i % 2), at, vel, 2 * vel.y() / ticks * 1.25, ticks, size * (0.8 + 0.4 * rnd.nextDouble()), rnd));
         }
         return out;
     }
 
     /** Dazed (rides on the top of the head) for ticks: gold sparks circling it. */
     static List<Sprite> dazed(Palette p, int ticks) {
-        return List.of(StageKitB.orbit(Tint.hot(p), v(0, 0.1, 0), 0.5, 12, 32, ticks));
+        return List.of(StageKitB.orbit(Tint.of(p), v(0, 0.1, 0), 0.55, 12, 32, ticks));
     }
 
     /**

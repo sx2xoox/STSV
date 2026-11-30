@@ -14,6 +14,9 @@ import dev.stsv.core.minigame.ability.kit.Vfx.Palette;
 import dev.stsv.core.minigame.ability.kit.Vfx.Sink;
 import dev.stsv.core.minigame.ability.kit.Vfx.V;
 import dev.stsv.core.minigame.ability.kit.VfxWorld;
+import dev.stsv.core.minigame.ability.kit.stage.Limits;
+import dev.stsv.core.minigame.ability.kit.stage.Place;
+import dev.stsv.core.minigame.ability.kit.stage.StagePlayer.Cast;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -40,7 +43,8 @@ import java.util.concurrent.ThreadLocalRandom;
  * </ul>
  * Colour language: lilac, white, a deep violet haze; sounds come twice (an echo). The tricks' own sparkle is drawn
  * for the fooled viewer only (their copy's afterimages, its vanishing). While 흔들림 is ready, two lilac motes circle
- * the caster. Its own sounds: illusion.shimmer, .split, .mirage, .vanish.
+ * the caster. Its own sounds: illusion.shimmer, .split, .mirage, .vanish. What everyone sees is drawn with the stage
+ * (display sprites: {@link IllusionLooks}); what one fooled viewer alone sees stays that viewer's particles.
  */
 public final class Illusion extends Ability {
 
@@ -48,13 +52,6 @@ public final class Illusion extends Ability {
 
     private final List<Clone> fakes = new ArrayList<>();
     private long shakeReady, blurUntil = Long.MIN_VALUE;
-    private ToolsE fx;
-
-    private ToolsE fx() {
-        if (fx == null) fx = new ToolsE(ctx);
-        return fx;
-    }
-
     /** What only one viewer sees (an illusion's sparkle: the others, and spectators, never see it), capped as an active. */
     private Sink seen(Player v) {
         return Vfx.capped(new Sink() {
@@ -192,7 +189,7 @@ public final class Illusion extends Ability {
         }
         echo(at, Sound.ENTITY_ILLUSIONER_MIRROR_MOVE, 0.8f, 1.2f);
         Fx.sound(at, "illusion.shimmer", 0.9f, 1f);
-        Vfx.pulse(VfxWorld.active(ctx), VfxWorld.v(at).up(0.15), V.UP, ctx.spec().palette(), 1.2, 3);
+        ctx.cast(Limits.Tier.BASIC).play(Place.at(VfxWorld.v(at)), IllusionLooks.slip(ctx.spec().palette()));
         // the blow lands on glass: for the one who hit, shards of light fly off the reeling copy
         Vfx.strike(seen(by), VfxWorld.v(at).up(1.1), VfxWorld.v(Ctx.middle(by)), ctx.spec().palette(), 1);
     }
@@ -226,7 +223,7 @@ public final class Illusion extends Ability {
         echo(at, Sound.ENTITY_ILLUSIONER_CAST_SPELL, 1f, 1.3f);
         Fx.sound(at, "illusion.split", 1.3f, 1f);
         Fx.sound(at, Sound.ENTITY_ILLUSIONER_MIRROR_MOVE, 1f, 0.9f);
-        mirage(VfxWorld.active(ctx), VfxWorld.v(at), VfxWorld.v(me.getEyeLocation().add(at.getDirection().multiply(4))), ctx.spec().palette(), 3);
+        ctx.cast(Limits.Tier.ACTIVE).play(Place.at(VfxWorld.v(at)), IllusionLooks.mirage(ctx.spec().palette(), 3));
         // the real one is only a shimmer in the air while it lasts
         ctx.repeat(ticks / 4, 4, (task, i) -> {
             if (ctx.now() >= blurUntil) return;
@@ -283,7 +280,8 @@ public final class Illusion extends Ability {
         for (Clone c : new ArrayList<>(fakes)) c.remove(false);
         fakes.clear();
         Location l = ctx.player().getLocation();
-        Vfx.pulse(VfxWorld.active(ctx), VfxWorld.v(l).up(0.15), V.UP, ctx.spec().palette(), 1.4, 4);
+        ctx.cast(Limits.Tier.BASIC).play(Place.at(VfxWorld.v(l)), List.of(StageKitC.floor("ring", ctx.spec().palette(), 0.08, 0.3, 1.5, 4),
+                StageKitC.floor("shock", ctx.spec().palette(), 1.0, 0.2, 1.0, 4)));
         Fx.sound(ctx.player().getLocation(), "illusion.vanish", 0.9f, 0.8f);
         echo(ctx.player().getLocation(), Sound.ENTITY_ILLUSIONER_MIRROR_MOVE, 0.6f, 1.6f);
     }
@@ -302,8 +300,8 @@ public final class Illusion extends Ability {
         foes.sort(java.util.Comparator.comparingDouble(t -> t.getLocation().distanceSquared(at)));
         int n = p.integer("all_copies"), life = p.ticks("all_seconds");
         double speed = p.num("all_speed") / 20.0;
-        Sink s = VfxWorld.ult(ctx);
         Palette pal = ctx.spec().palette();
+        Cast cast = ctx.cast(Limits.Tier.ULTIMATE);
         for (int k = 0; k < n; k++) {
             LivingEntity t = foes.get(k % foes.size());
             Vector side = turn(at.getDirection().setY(0).normalize(), Math.PI * 2 * k / n).multiply(1.2);
@@ -312,6 +310,9 @@ public final class Illusion extends Ability {
             boolean[] done = {false};
             Clone c = ctx.clone(me, from).glow(LILAC).life(life + 2).onHit((by, kind) -> done[0] = true).spawn();
             fakes.add(c);
+            // the copy drags its afterimages behind it for as long as it runs
+            cast.follow(() -> c.alive() && !done[0] ? Place.facing(VfxWorld.v(c.location()), VfxWorld.v(c.location().getDirection())) : null, true,
+                    IllusionLooks.chase(pal, life));
             ctx.repeat(life, 1, (task, i) -> {
                 if (!c.alive() || done[0]) {
                     task.cancel();
@@ -329,28 +330,26 @@ public final class Illusion extends Ability {
                 next.setDirection(to);
                 next.setPitch(0);
                 c.move(next);
-                chase(s, VfxWorld.v(now), VfxWorld.v(next), pal);
-            }).then(() -> shatter(s, c, done[0]));
+            }).then(() -> shatter(c, done[0]));
         }
         echo(at, Sound.ENTITY_ILLUSIONER_PREPARE_MIRROR, 1.5f, 1f);
         Fx.sound(at, "illusion.mirage", 1.6f, 1f);
-        mirage(s, VfxWorld.v(at), VfxWorld.v(me.getEyeLocation().add(at.getDirection().multiply(4))), pal, 4);
+        cast.play(Place.at(VfxWorld.v(at)), IllusionLooks.mirage(pal, 4));
         return Result.ok();
     }
 
     /** A copy breaks: on a foe (or struck) it bursts in violet glass and hurts whoever is close; run out, it just fades. */
-    private void shatter(Sink s, Clone c, boolean burst) {
+    private void shatter(Clone c, boolean burst) {
         if (!c.alive()) return;
         Location at = c.location(), mid = at.clone().add(0, 1, 0);
         c.remove(true);
         fakes.remove(c);
         if (!burst) {
-            gone(s, VfxWorld.v(at), VfxWorld.v(ctx.player().getEyeLocation()), ctx.spec().palette());
+            ctx.cast(Limits.Tier.BASIC).play(Place.at(VfxWorld.v(at)), IllusionLooks.gone(ctx.spec().palette()));
             return;
         }
         double r = p.num("all_radius");
-        burst(s, VfxWorld.v(mid), VfxWorld.v(ctx.player().getEyeLocation()), ctx.spec().palette(), r);
-        fx().scatter(mid, "ability_fx_shard", Material.PURPLE_STAINED_GLASS, 5, 1.6, 0.5f, 0.6, 7);
+        ctx.cast(Limits.Tier.ACTIVE).play(Place.at(VfxWorld.v(mid)), IllusionLooks.burst(ctx.spec().palette(), r, 1));
         echo(at, Sound.BLOCK_GLASS_BREAK, 1f, 1.3f);
         Fx.sound(at, "illusion.vanish", 1f, 1f);
         for (LivingEntity t : ctx.enemiesNear(mid, r)) {
@@ -361,55 +360,30 @@ public final class Illusion extends Ability {
 
     @Override
     public void tick(long now) {
-        // 흔들림 ready: two lilac motes circling the waist, one a beat behind the other (an echo of it)
-        if (now < shakeReady || now % 3 != 0 || ctx.now() < blurUntil) return;
-        Location c = ctx.player().getLocation().add(0, 0.9, 0);
-        double a = now * 0.21;
-        Fx.dust(c.clone().add(Math.cos(a) * 0.7, 0.15 * Math.sin(a * 1.5), Math.sin(a) * 0.7), LILAC, 0.6f, 1, 0);
-        Fx.dust(c.clone().add(Math.cos(a - 0.6) * 0.7, 0.15 * Math.sin((a - 0.6) * 1.5), Math.sin(a - 0.6) * 0.7), WHITE, 0.4f, 1, 0);
+        // 흔들림 ready: sparks of lilac circling the waist
+        if (now < shakeReady || now % 20 != 0 || ctx.now() < blurUntil) return;
+        Player me = ctx.player();
+        ctx.cast(Limits.Tier.BASIC).follow(() -> me.isValid() && ctx.now() >= shakeReady && ctx.now() >= blurUntil ? Place.at(VfxWorld.v(me.getLocation())) : null,
+                IllusionLooks.ready(ctx.spec().palette(), 20));
     }
 
     @Override
     public void end() {
         for (Clone c : fakes) c.remove(true);
         fakes.clear();
-        if (fx != null) fx.restore();
     }
 
     // ------------------------------------------------------------------------------------------
-    // The looks (pure: drawn through a sink, so a test draws them as the match does)
+    // What one fooled viewer alone sees (particles through that viewer's own sink)
     // ------------------------------------------------------------------------------------------
 
-    /** The split (and 모두가 나): a ring of lilac air off the floor, the body breaking into glints for a blink. */
-    static void mirage(Sink s, V feet, V eye, Palette p, double r) {
-        Vfx.pulse(s, feet.up(0.15), V.UP, p, r, 5);
-        s.later(1, () -> Vfx.pulse(s, feet.up(1.1), V.UP, p, r * 0.6, 4));
-        s.later(2, () -> Vfx.sparkle(s, feet.up(2.6), eye, p, 0.6, 6));
-    }
-
-    /** A copy gone: a pop of glints, a few motes floating off. */
-    static void gone(Sink s, V feet, V eye, Palette p) {
+    /** A copy gone, for its viewer: a pop of glints, a few motes floating off. */
+    private static void gone(Sink s, V feet, V eye, Palette p) {
         Vfx.sparkle(s, feet.up(1), eye, p, 0.6, 6);
         s.spawn(Kind.WITCH, feet.up(1), 6, 0.3, 0.02, 0);
         for (int i = 0; i < 6; i++) {
             V o = feet.up(0.4 + Math.random() * 1.4).add(V.random().flat(), 0.3);
             s.trail(o, o.up(0.8).add(V.random(), 0.3), i % 2 == 0 ? p.body() : p.edge(), 10);
         }
-    }
-
-    /** A copy running at a foe (from at to next this tick): a smear of lilac left behind its body. */
-    static void chase(Sink s, V at, V next, Palette p) {
-        V back = at.sub(next);
-        for (int i = 0; i < 4; i++) {
-            V o = at.up(0.3 + 0.45 * i).add(V.random(), 0.1);
-            s.trail(o, o.add(back, 2.5), i == 2 ? p.core() : p.body(), 5);
-        }
-    }
-
-    /** A copy bursts on a foe: violet glass and light flying out, glints, a ring off the floor. */
-    static void burst(Sink s, V mid, V eye, Palette p, double r) {
-        Vfx.strike(s, mid, eye, p, 1.6);
-        s.later(1, () -> Vfx.pulse(s, mid.up(-0.85), V.UP, p, r, 4));
-        s.later(1, () -> Vfx.sparkle(s, mid, eye, p, r * 0.4, 8));
     }
 }

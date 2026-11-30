@@ -50,12 +50,12 @@ final class EarthLooks {
     /**
      * One spike of the line (origin: the floor where it breaks out, +z along the line): a tall shard of stone with an
      * amber heart thrust up at a lean, a slab of the ground's own block riding up beside it, the floor split open under
-     * it; they stand a moment and sink back. 4 sprites.
+     * it; they stand a moment and sink back. 3 sprites.
      */
     static List<Sprite> spike(Palette p, Material ground, int i, long seed) {
         Random r = new Random(seed);
         List<Sprite> out = new ArrayList<>();
-        double h = 2.5 + (i % 3) * 0.45 + r.nextDouble() * 0.4, w = 1.25 + r.nextDouble() * 0.3, lean = (i % 2 == 0 ? 1 : -1) * (8 + r.nextDouble() * 10);
+        double h = 2.5 + (i % 3) * 0.45 + r.nextDouble() * 0.4, w = 1.7 + r.nextDouble() * 0.4, lean = (i % 2 == 0 ? 1 : -1) * (8 + r.nextDouble() * 10);
         Quaternionf q = Turn.of(Turn.y(r.nextDouble() * 90), Turn.z(lean), Turn.x(-10));
         int stand = 13 + r.nextInt(5);
         Pose up = Pose.of(0, h * 0.42, 0, q, w, h, w), down = Pose.of(0, -h * 0.5, 0, q, w * 0.8, h * 0.6, w * 0.8);
@@ -65,9 +65,8 @@ final class EarthLooks {
         Quaternionf bq = Turn.of(Turn.y(r.nextDouble() * 360), Turn.x((r.nextDouble() - 0.5) * 30));
         Pose slab = Pose.of(side, bh * 0.3, 0.2, bq, bw, bh, bw), sunk = Pose.of(side, -bh * 0.6, 0.2, bq, bw, bh, bw);
         out.add(Sprite.block(ground).rank(1).from(sunk).to(slab, 2).hold(stand + 2).to(sunk, 6));
-        out.add(Looks.ring("shock", p, v(0, 0.07, 0), Turn.floor(), 0.25, 1.15, 3).rank(2));
-        if (i % 2 == 0) out.add(StageKitB.decal("crack", p, v(0, 0.04, 0), r.nextDouble() * 360, 2.4, 6).rank(1));
-        else out.addAll(Looks.rubble(rock(p), v(0, 0, 0), 1, 1.1, 0.3, seed + 3));
+        if (i % 2 == 0) out.add(StageKitB.decal("crack", p, v(0, 0.04, 0), r.nextDouble() * 360, 2.6, 6).rank(1));
+        else out.add(Looks.ring("shock", p, v(0, 0.07, 0), Turn.floor(), 0.25, 1.3, 3).rank(2));
         return out;
     }
 
@@ -99,16 +98,16 @@ final class EarthLooks {
             // the ring of stone thrown up: crests standing in a circle, shards between them and the middle
             int n = 9;
             for (int k = 0; k < n; k++) {
-                double a = Math.PI * 2 * k / n, d = r * 0.78, hgt = 2.2 + (k % 3) * 0.5, wid = 3.3;
+                double a = Math.PI * 2 * k / n, d = r * 0.78, hgt = 3.4 + (k % 3) * 0.8, wid = 4.8;
                 Quaternionf q = Turn.y(90 - Math.toDegrees(a));
                 Pose full = Pose.of(Math.cos(a) * d, hgt * 0.5, Math.sin(a) * d, q, wid, hgt, 1), flat = Pose.of(Math.cos(a) * d, 0.05, Math.sin(a) * d, q, wid * 0.7, 0.1, 1);
                 out.add(Sprite.fx("crest").tint(Tint.hot(p)).rank(k % 2).at(2 + k % 2).from(flat).to(full.scaled(1, 1.15, 1), 2).recolor(rock(p)).to(full, 2).hold(7)
                         .recolor(Tint.cool(p)).to(flat, 5));
             }
             for (int k = 0; k < 7; k++) {
-                double a = k * 2.4 + 0.5, d = r * (0.2 + 0.4 * rnd.nextDouble()), h = 2.2 + rnd.nextDouble() * 1.4;
+                double a = k * 2.4 + 0.5, d = r * (0.2 + 0.4 * rnd.nextDouble()), h = 3.6 + rnd.nextDouble() * 1.8;
                 Quaternionf q = Turn.of(Turn.y(rnd.nextDouble() * 90), Turn.z((rnd.nextDouble() - 0.5) * 34));
-                Pose up = Pose.of(Math.cos(a) * d, h * 0.42, Math.sin(a) * d, q, 1.2, h, 1.2), down = up.moved(0, -h * 0.9, 0).scaled(0.8, 0.5, 0.8);
+                Pose up = Pose.of(Math.cos(a) * d, h * 0.42, Math.sin(a) * d, q, 2.0, h, 2.0), down = up.moved(0, -h * 0.9, 0).scaled(0.8, 0.5, 0.8);
                 out.add(Sprite.fx("shard").tint(Tint.hot(p)).rank(1).at(1 + k % 3).from(down).to(up, 2).recolor(rock(p)).hold(9).recolor(Tint.cool(p)).to(down, 5));
             }
         }

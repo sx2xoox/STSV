@@ -5,11 +5,13 @@ import dev.stsv.core.minigame.ability.kit.Ctx;
 import dev.stsv.core.minigame.ability.kit.Fx;
 import dev.stsv.core.minigame.ability.kit.Hit;
 import dev.stsv.core.minigame.ability.kit.Result;
-import dev.stsv.core.minigame.ability.kit.Shape;
+import dev.stsv.core.minigame.ability.kit.stage.Limits;
+import dev.stsv.core.minigame.ability.kit.stage.Looks;
+import dev.stsv.core.minigame.ability.kit.stage.Place;
+import dev.stsv.core.minigame.ability.kit.stage.StagePlayer.Cast;
+import dev.stsv.core.minigame.ability.kit.stage.StagePlayer.Run;
 import org.bukkit.Bukkit;
-import dev.stsv.core.minigame.ability.kit.Vfx;
 import dev.stsv.core.minigame.ability.kit.Vfx.Palette;
-import dev.stsv.core.minigame.ability.kit.Vfx.Sink;
 import dev.stsv.core.minigame.ability.kit.Vfx.V;
 import dev.stsv.core.minigame.ability.kit.VfxWorld;
 import org.bukkit.Location;
@@ -39,7 +41,8 @@ import java.util.Set;
  *   <li>ultimate 요새: at once stone walls (barred windows at the top) slam up round the builder, throwing out and
  *       hurting anyone too close; inside, the builder heals while the walls stand</li>
  * </ul>
- * Colour language: pale oak, sawdust, grey stone, the iron of the mallet's band.
+ * Colour language: pale oak, sawdust, grey stone, the iron of the mallet's band. The skills are drawn with the stage
+ * (display sprites: {@link BuilderLooks}) round the real blocks; particles are only splinters.
  */
 public final class Builder extends Ability {
 
@@ -50,6 +53,8 @@ public final class Builder extends Ability {
     /** Blocks this builder put up, and until when (the passive's ground). */
     private final Map<Block, Long> mine = new LinkedHashMap<>();
     private boolean onMine;
+    /** The sawdust turning round the builder on their own ground (renewed when it runs out). */
+    private Run guard;
 
     // ------------------------------------------------------------------------------------------
     // Pure layout (tested): where a wall's columns and a cell's walls go
@@ -130,9 +135,18 @@ public final class Builder extends Ability {
             Fx.sound(at, data == BRICK ? Sound.BLOCK_STONE_BREAK : Sound.BLOCK_WOOD_BREAK, 1.2f, 0.7f);
             Fx.sound(at, Sound.BLOCK_SCAFFOLDING_BREAK, 1f, 0.6f);
             Fx.sound(at, "builder.collapse", data == BRICK ? 1.3f : 0.8f, data == BRICK ? 1f : 1.3f);
-            // pieces of it fall away with weight, sawdust or stone dust hangs a moment
-            Sink fx = VfxWorld.active(ctx);
-            for (int i = 0; i < blocks.size(); i += 3) splintersFx(fx, ctx.spec().palette(), VfxWorld.v(blocks.get(i).getLocation()).add(new V(0.5, 0.5, 0.5)));
+            // pieces of it fall away with weight (its own blocks, thrown down), sawdust or stone dust hangs a moment
+            double x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
+            for (Block b : blocks) {
+                x0 = Math.min(x0, b.getX());
+                x1 = Math.max(x1, b.getX() + 1);
+                y0 = Math.min(y0, b.getY());
+                y1 = Math.max(y1, b.getY() + 1);
+                z0 = Math.min(z0, b.getZ());
+                z1 = Math.max(z1, b.getZ() + 1);
+            }
+            ctx.cast(Limits.Tier.ACTIVE).play(Place.at(new V((x0 + x1) / 2, y0, (z0 + z1) / 2)),
+                    BuilderLooks.crumble(data, Math.max(x1 - x0, z1 - z0), y1 - y0, ctx.now()));
         }
     }
 
@@ -155,17 +169,14 @@ public final class Builder extends Ability {
                 break;
             }
         }
-        Sink s = new VfxWorld(ctx);
         Palette pal = ctx.spec().palette();
-        // on their own ground: sawdust motes turning slowly round the builder (everyone can read the guard)
-        if (onMine) {
-            double a = now * 0.25;
-            s.dust(VfxWorld.v(feet).add(new V(Math.cos(a) * 0.75, 0.6 + 0.3 * Math.sin(a * 0.7), Math.sin(a) * 0.75)), pal.core(), pal.body(), 0.8f);
-        }
+        // on their own ground: sawdust turning slowly round the builder (everyone can read the guard)
+        if (onMine && (guard == null || guard.done()))
+            guard = ctx.cast(Limits.Tier.BASIC).follow(() -> onMine && me.isValid() ? Place.at(VfxWorld.v(me.getLocation())) : null, BuilderLooks.guard(pal, 40));
         if (onMine && !was) {
             Fx.sound(feet, Sound.BLOCK_WOOD_STEP, 0.7f, 0.8f);
             Fx.sound(feet, "builder.knock", 0.5f, 0.8f);
-            Vfx.pulse(s, VfxWorld.v(feet).up(0.1), V.UP, pal, 1.2, 4);
+            ctx.cast(Limits.Tier.BASIC).play(Place.at(VfxWorld.v(feet)), BuilderLooks.ground(pal));
         }
     }
 
@@ -176,7 +187,7 @@ public final class Builder extends Ability {
         Location at = Ctx.middle(ctx.player());
         Fx.sound(at, Sound.BLOCK_WOOD_HIT, 0.6f, 0.8f);
         Fx.sound(at, "builder.knock", 0.6f, 0.7f);
-        Vfx.sparkle(new VfxWorld(ctx), VfxWorld.v(at), VfxWorld.v(at).up(2), ctx.spec().palette(), 0.6, 4);
+        ctx.cast(Limits.Tier.BASIC).play(Place.at(VfxWorld.v(at)), BuilderLooks.knock(ctx.spec().palette()));
     }
 
     // ------------------------------------------------------------------------------------------
@@ -228,11 +239,14 @@ public final class Builder extends Ability {
         Fx.sound(at, Sound.ITEM_BOOK_PAGE_TURN, 0.8f, 0.6f);
         Fx.sound(c, "builder.wall", 1.2f, 1f);
         // it rises row by row
-        Location first = bases.get(0).getLocation().add(0.5, 0.05, 0.5), last = bases.get(bases.size() - 1).getLocation().add(0.5, 0.05, 0.5);
-        Sink fx = VfxWorld.active(ctx);
+        Location first = bases.get(0).getLocation().add(0.5, 0, 0.5), last = bases.get(bases.size() - 1).getLocation().add(0.5, 0, 0.5);
+        Cast fx = ctx.cast(Limits.Tier.ACTIVE);
         Palette pal = ctx.spec().palette();
+        // a frame of light the planks fill in: the wall's line on the floor, posts climbing at its ends (the wall runs along the frame's x)
         V wa = VfxWorld.v(first), wb = VfxWorld.v(last);
-        groundFx(fx, pal, wa, wb);
+        double wide = wb.sub(wa).len() + 1;
+        Place wall = Place.facing(wa.lerp(wb, 0.5), VfxWorld.v(f));
+        fx.play(wall, BuilderLooks.frame(pal, wide, height, 2, ctx.now()));
         List<Block> built = new ArrayList<>();
         // up it goes, a row a tick: posts at the ends, planks between, a darker beam on top
         ctx.repeat(height, 2, (task, row) -> {
@@ -244,7 +258,7 @@ public final class Builder extends Ability {
             }
             Fx.sound(c.clone().add(0, row, 0), Sound.BLOCK_WOOD_PLACE, 1f, 0.7f + row * 0.15f);
             Fx.sound(c.clone().add(0, row, 0), "builder.knock", 0.7f, 0.85f + row * 0.12f);
-            rowFx(fx, pal, wa, wb, row, row == height - 1);
+            fx.play(wall, BuilderLooks.row(pal, wide, row, row == height - 1));
         });
         ctx.later(ticks - 1, () -> crumble(built, PLANK));
         return Result.ok();
@@ -267,18 +281,18 @@ public final class Builder extends Ability {
         Fx.sound(centre, Sound.BLOCK_STONE_PLACE, 1.5f, 0.5f);
         Fx.sound(centre, Sound.BLOCK_ANVIL_LAND, 0.6f, 0.6f);
         Fx.sound(centre, "builder.slam", 1.6f, 1f);
-        Sink fx = VfxWorld.ult(ctx);
+        Cast fx = ctx.cast(Limits.Tier.ULTIMATE);
         Palette pal = ctx.spec().palette();
         // the walls slam up from the floor: everyone too close is thrown out and hurt first, so the fort is the builder's alone
         for (LivingEntity t : ctx.enemiesNear(centre, p.num("fort_push"))) {
             ctx.damage(t, p.num("fort_damage"), Hit.Kind.ULTIMATE);
             Fx.hitStop(ctx, t, 2, ToolsB.away(mid, t.getLocation()).multiply(1.3).setY(0.5));
-            Vfx.strike(fx, VfxWorld.v(Ctx.middle(t)), VfxWorld.v(centre), pal, 1.4);
+            fx.play(Place.at(VfxWorld.v(Ctx.middle(t))), StageKitB.impact(pal, new V(0, 0, 0), 1.8));
             if (t instanceof Player tp) Fx.shake(tp);
         }
         // the slam: a wave of dust racing out, stone chips off the rising walls, dust bursting up their faces
-        fortFx(fx, pal, VfxWorld.v(mid), h);
-        centre.getWorld().spawnParticle(Particle.BLOCK, centre, 24, 1.6, 0.6, 1.6, 0, BRICK.createBlockData());
+        fx.play(Place.at(VfxWorld.v(mid)), BuilderLooks.fort(pal, h, ctx.now()));
+        centre.getWorld().spawnParticle(Particle.BLOCK, centre, 12, 1.6, 0.6, 1.6, 0, BRICK.createBlockData());
         Fx.shakeAround(centre, 6, ctx.others());
         List<int[]> ring = cellRing(corner[0], corner[1]);
         List<Block> built = new ArrayList<>();
@@ -297,7 +311,7 @@ public final class Builder extends Ability {
         // inside, the builder patches themself up while the walls stand
         int every = 10;
         double each = p.num("fort_heal") / Math.max(1, ticks / every);
-        Vfx.aura(fx, () -> me.isValid() ? VfxWorld.v(me.getLocation()) : null, pal, 1.9, ticks);
+        fx.follow(() -> me.isValid() ? Place.at(VfxWorld.v(me.getLocation())) : null, Looks.aura(pal, 0.9, ticks));
         ctx.repeat(Math.max(1, ticks / every), every, (task, i) -> {
             if (!me.isValid()) return;
             ctx.heal(each);
@@ -314,53 +328,5 @@ public final class Builder extends Ability {
     private static BlockData window(int[] col, int[] c0) {
         boolean alongX = col[1] == c0[1] - 1 || col[1] == c0[1] + 2;
         return Bukkit.createBlockData(alongX ? "minecraft:iron_bars[east=true,west=true]" : "minecraft:iron_bars[north=true,south=true]");
-    }
-
-    // ------------------------------------------------------------------------------------------
-    // the look (pure: drawn into the world, or recorded by the preview)
-    // ------------------------------------------------------------------------------------------
-
-    /** The wall's line marked on the floor: sawdust bursting up along it, the floor's grit kicked out. */
-    static void groundFx(Sink s, Palette p, V a, V b) {
-        int n = 10;
-        for (int i = 0; i <= n; i++) {
-            V at = a.lerp(b, (double) i / n);
-            s.trail(at.up(0.05), at.up(0.9 + (i % 3) * 0.3).add(V.random().flat(), 0.3), i % 3 == 0 ? p.core() : p.body(), 5);
-        }
-        s.crumbs(a.lerp(b, 0.5).up(0.1), 12, a.sub(b).len() * 0.3, p.edge());
-        s.spawn(Vfx.Kind.DUST_PLUME, a.lerp(b, 0.5).up(0.2), 6, a.sub(b).len() * 0.3, 0.04, 0);
-    }
-
-    /** A row going up: sawdust puffed off its top edge, the last row nailed along with sparks and a bright seam. */
-    static void rowFx(Sink s, Palette p, V a, V b, int row, boolean last) {
-        for (int i = 0; i < 6; i++) {
-            V at = a.lerp(b, (i + 0.5) / 6).up(row + 0.95);
-            s.trail(at, at.up(0.5).add(V.random(), 0.35), i % 2 == 0 ? p.core() : p.body(), 6);
-        }
-        if (!last) return;
-        V top = a.up(row + 1), end = b.up(row + 1);
-        for (int i = 0; i <= 12; i++) s.trail(top.lerp(end, i / 12.0), top.lerp(end, i / 12.0).up(0.08), i % 2 == 0 ? p.core() : p.body(), 8 + i % 3);
-        s.spawn(Vfx.Kind.CRIT, a.lerp(b, 0.5).up(row + 1), 8, 0.6, 0.25, 0);
-    }
-
-    /** Something of theirs coming apart: splinters thrown out and falling, dust hanging a moment. */
-    static void splintersFx(Sink s, Palette p, V at) {
-        for (int i = 0; i < 6; i++) {
-            V d = V.random();
-            s.trail(at, at.add(d, 0.9).up(-0.6), i % 2 == 0 ? p.body() : p.edge(), 6 + i % 3);
-        }
-        s.spawn(Vfx.Kind.DUST_PLUME, at, 2, 0.3, 0.02, 0);
-    }
-
-    /** 요새: the walls slam up: a wave of dust racing out, dust jetting up the four corners. */
-    static void fortFx(Sink s, Palette p, V mid, int h) {
-        Vfx.shockwave(s, mid, p, 4.5, 6);
-        s.later(2, () -> {
-            for (int cx = -1; cx <= 1; cx += 2) for (int cz = -1; cz <= 1; cz += 2) {
-                V corner = mid.add(new V(cx * 1.5, 0, cz * 1.5));
-                for (int i = 0; i < 6; i++) s.trail(corner.up(0.1).add(V.random().flat(), 0.3), corner.up(h + 0.6 + i * 0.15), i % 2 == 0 ? p.core() : p.body(), 4 + i % 3);
-            }
-        });
-        s.later(h + 2, () -> Vfx.sparkle(s, mid.up(h + 0.2), mid.up(h + 3), p, 1.8, 8));
     }
 }

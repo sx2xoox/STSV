@@ -22,7 +22,9 @@ final class CloneLooks {
 
     /** Mirror shards (the pack's) thrown out of at. */
     private static List<Sprite> shards(Palette p, V at, int n, double speed, long seed) {
-        return StageKitA.scatter(i -> i % 3 == 2 ? Sprite.fx("shard").tint(Tint.hot(p)) : StageKitA.prop(i % 2 == 0 ? "clone_shard" : "mirror_shard"), at, n, speed, 1.5, 9, seed);
+        List<Sprite> out = StageKitA.scatter(i -> StageKitA.prop(i % 2 == 0 ? "clone_shard" : "mirror_shard"), at, n - n / 3, speed, 1.6, 9, seed);
+        out.addAll(StageKitA.scatter(i -> Sprite.fx("shard").tint(Tint.hot(p)), at, n / 3, speed * 1.2, 0.8, 8, seed + 7));
+        return out;
     }
 
     /**
@@ -36,8 +38,10 @@ final class CloneLooks {
         Pose thin = Pose.of(from.up(1.05), Turn.of(q, Turn.y(80)), 0.5, 1.6, 0.05), full = Pose.of(to.up(1.05), q, 1.15, 2.1, 0.06);
         out.add(Sprite.block(GLASS).rank(0).at(at).from(thin).to(full, slide).hold(stand).to(full.scaled(1.25, 1.12, 1), 1).gone(1));
         // its bright rim and the glint
-        Pose rim = Pose.of(to.up(1.05), q, 1.5, 2.5, 1);
-        out.add(Sprite.fx("card").tint(new Tint(0xFFFFFF, p.core(), p.body())).rank(1).at(at + slide).from(rim.scaled(0.9)).to(rim, 1).hold(Math.max(1, stand - 1)).gone(1));
+        for (int side = -1; side <= 1; side += 2) {
+            Pose edge = Pose.of(to.add(Turn.apply(q, new V(side * 0.58, 1.05, 0))), q, 0.22, 2.5, 0.22);
+            out.add(Sprite.fx("beam").tint(Tint.hot(p)).rank(1).at(at + slide).from(edge.scaled(1, 0.2, 1)).to(edge, 1).hold(Math.max(1, stand - 1)).gone(1));
+        }
         Pose glint = Pose.of(to.up(1.9), Turn.of(q, Turn.z(35)), 0.35, 1.9, 0.35);
         out.add(Sprite.fx("lance").tint(Tint.WHITE).rank(1).at(at + slide).from(glint.scaled(1, 0.3, 1)).to(glint.at(to.up(1.05)), 2).to(glint.at(to.up(0.3)).scaled(0.2, 0.6, 0.2), 2));
         int br = at + slide + stand;
@@ -54,8 +58,8 @@ final class CloneLooks {
      */
     static List<Sprite> split(Palette p, V to, long seed) {
         List<Sprite> out = new ArrayList<>(pane(p, StageKitA.O, to, 0, 3, 3, 0, seed));
-        out.add(StageKitA.line(p, new V(0, 1.05, 0), to.up(1.05), 0.5, 1));
         out.add(Looks.flash(p, new V(0, 1.1, 0), 1.8, 1));
+        out.add(Looks.ring("ring", p, new V(0, 0.08, 0), Turn.floor(), 0.3, 1.2, 3).rank(2));
         return out;
     }
 
