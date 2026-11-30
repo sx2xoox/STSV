@@ -1,7 +1,7 @@
 """
 능력자 대전's pictures (minigame · ability battle, plugin dev.stsv.core.minigame.ability), and only these:
 
-  * content/stsv/textures/ability_icon_<id>.png   each ability's icon (32 x 32 pixel art, outlined), an item of
+  * content/stsv/textures/ability_icon_<id>.png   each ability's icon (16 x 16 pixel art, vanilla item style), an item of
                                                   items/minigame_ability.yml: the reveal's reel and the practice picker
   * assets/stsv/font/ability/<id>.json            each ability's card for the title: the icon at 2x in a frame of its
                                                   colour, character U+E000 (BattleArt.CARD)
@@ -14,7 +14,7 @@
     python3 tools/assetgen/ability_art.py [--weapons] [--preview]
     python3 tools/assetgen/toys_preview.py docs/previews/ability_weapons.png --module ability_weapons
 
-Adding an ability: draw its icon in ICONS (a function painting a 32 x 32 RGBA image; an ability without one gets a
+Adding an ability: draw its icon in ICONS (a function returning a 16 x 16 RGBA image, usually _grid(rows, palette); an ability without one gets a
 plain badge with the first letter of its name in its colour, so nothing is ever missing), its weapon in
 models/ability_weapons.py, then run this. The ability's id, name, colour and weapon model are read from its file
 (content/stsv/abilities/<id>.yml); AbilityContentTest checks that everything is there.
@@ -58,8 +58,20 @@ def outline(im, colour=INK):
     return out
 
 
+def _grid(rows, pal):
+    """A 16 x 16 icon from a literal pixel grid: 16 strings of 16 chars, '.' transparent, pal maps char -> "#rrggbb"."""
+    assert len(rows) == 16 and all(len(r) == 16 for r in rows), "an icon is 16 rows of 16 pixels"
+    im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    px = im.load()
+    for y, row in enumerate(rows):
+        for x, ch in enumerate(row):
+            if ch != ".":
+                px[x, y] = _hex(pal[ch])
+    return im
+
+
 # ================================================================================================
-# The icons (32 x 32)
+# The icons (16 x 16, vanilla item style: a literal pixel grid per icon, see _grid)
 # ================================================================================================
 
 def icon_pyro(c):
