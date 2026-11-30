@@ -45,12 +45,12 @@ class SkillLooks3Test {
         V tip = EYE.add(LOOK, 0.9).up(0.45), g = dummy(1);
         check("meteor_active", SkillScene.of("meteor_active").title("meteor active: falling star (+ mark nova at 22)").camera(new V(-7, 5, -4), new V(0.3, 3, 6))
                 .budget(Vfx.ACTIVE_BUDGET)
-                .at(0, s -> Vfx.gather(s, tip, p, 0.8, 4))
+                .at(0, s -> Meteor.call(s, tip, p, 3))
                 .at(0, s -> Meteor.star(s, Meteor.sky(g, CASTER, false), g, p, 2.5, 8, false, null))
                 .at(20, s -> Meteor.thread(s, tip, dummy(2).up(2.4), p, 3))
                 .at(25, s -> Meteor.nova(s, dummy(2).up(2.4), body(2), EYE, p)).record(60), Vfx.ACTIVE_BUDGET);
         check("meteor_ult", SkillScene.of("meteor_ult").title("meteor ult: great star").camera(new V(-9, 6, -5), new V(0.3, 3, 7)).budget(Vfx.ULT_BUDGET)
-                .at(0, s -> Vfx.pulse(s, tip, V.UP, p, 1.2, 4))
+                .at(0, s -> Meteor.call(s, tip, p, 7))
                 .at(0, s -> Meteor.star(s, Meteor.sky(g, CASTER, true), g, p, 5, 10, true, null)).record(60), Vfx.ULT_BUDGET);
         done();
     }
@@ -66,8 +66,7 @@ class SkillLooks3Test {
     void gambler() throws Exception {
         Palette p = SkillLooks1Test.pal("gambler");
         V from = EYE.add(LOOK, 0.6).up(-0.3), land = new V(0, 0.19, 2.4);
-        SkillScene sc = SkillScene.of("gambler_active").title("gambler active: die (6 -> gold card; 5 at 40)").budget(Vfx.ACTIVE_BUDGET)
-                .at(0, s -> Vfx.pulse(s, from, LOOK, p, 0.6, 3));
+        SkillScene sc = SkillScene.of("gambler_active").title("gambler active: die (6 -> gold card; 5 at 40)").budget(Vfx.ACTIVE_BUDGET);
         for (int i = 0; i < 12; i++) {
             double t = (i + 1) / 12.0, h = t < 0.65 ? Math.sin(t / 0.65 * Math.PI) * 0.9 : Math.sin((t - 0.65) / 0.35 * Math.PI) * 0.25;
             V at = from.lerp(land, t);
@@ -77,7 +76,6 @@ class SkillLooks3Test {
         }
         sc.at(12, s -> Gambler.land(s, land, EYE, p, 6));
         V hand = EYE.add(body(1).sub(EYE).norm(), 0.6);
-        sc.at(18, s -> Vfx.pulse(s, hand, body(1).sub(EYE), Gambler.LUCKY, 0.8, 3));
         List<V> fly = path(hand, body(1), 5);
         for (int i = 0; i < fly.size(); i++) {
             V v = fly.get(i);
@@ -228,10 +226,7 @@ class SkillLooks3Test {
         Palette p = SkillLooks1Test.pal("skyblade");
         V[] fan = {new V(0, 2.05, -0.55), new V(0.75, 1.75, -0.6), new V(-0.75, 1.75, -0.6)};
         SkillScene sc = SkillScene.of("skyblade_active").title("skyblade active: swords (+forge at 50)").budget(Vfx.ACTIVE_BUDGET)
-                .at(0, s -> {
-                    Skyblade.point(s, EYE.add(LOOK, 1).up(-0.3), body(1), p);
-                    for (V v : fan) s.spawn(Vfx.Kind.FLASH, v, 1, 0, 0, p.body());
-                });
+                .at(0, s -> Skyblade.point(s, EYE.add(LOOK, 1).up(-0.3), body(1), p));
         for (int k = 0; k < 3; k++) {
             V from = fan[k];
             int t0 = 2 + k * 4;
@@ -260,10 +255,7 @@ class SkillLooks3Test {
         Palette p = SkillLooks1Test.pal("phoenix");
         V end = new V(0, 0, 10);
         SkillScene sc = SkillScene.of("phoenix_active").title("phoenix active: wings of fire (+burning strip)").budget(Vfx.ACTIVE_BUDGET)
-                .at(0, s -> {
-                    Vfx.pulse(s, CASTER.up(0.2), V.UP, p, 1.8, 4);
-                    s.spawn(Vfx.Kind.FLAME, CASTER.up(1.3), 10, 0.5, 0.06, 0);
-                });
+                .at(0, s -> Vfx.pulse(s, CASTER.up(0.2), V.UP, p, 1.8, 4));
         List<V> trail = new ArrayList<>();
         for (int i = 0; i < 8; i++) {
             V at = CASTER.lerp(end, (i + 1) / 8.0);
@@ -293,7 +285,8 @@ class SkillLooks3Test {
         check("phoenix_revive", SkillScene.of("phoenix_revive").title("phoenix passive: to ashes, rebirth at 30").budget(Vfx.ULT_BUDGET)
                 .at(0, s -> Vfx.explosion(s, new V(0, 1, 3), p, 1.3))
                 .at(4, s -> Vfx.gather(s, new V(0, 0.5, 3), p, 1.6, 26))
-                .at(30, s -> Phoenix.rebirth(s, new V(0, 0, 3), p, 3)).record(60), Vfx.ULT_BUDGET);
+                .at(30, s -> Phoenix.rebirth(s, new V(0, 0, 3), p, 3))
+                .at(32, s -> Vfx.pillar(s, new V(0, 0, 3), p, 1.0, 5, 4)).record(60), Vfx.ULT_BUDGET);
         done();
     }
 
@@ -302,10 +295,7 @@ class SkillLooks3Test {
         Palette p = SkillLooks1Test.pal("dragon");
         V jaws = new V(-0.48, 1.62, 0.35), dir = new V(0, -0.08, 1).norm();
         SkillScene sc = SkillScene.of("dragon_active").title("dragon active: whelp's breath").budget(Vfx.ACTIVE_BUDGET)
-                .at(0, s -> {
-                    Vfx.pulse(s, jaws, dir, p, 0.8, 3);
-                    s.spawn(Vfx.Kind.FLASH, jaws, 1, 0, 0, p.body());
-                });
+                .at(0, s -> s.spawn(Vfx.Kind.LAVA, jaws, 2, 0.05, 0, 0));
         for (int t = 0; t < 20; t++) {
             int tt = t;
             sc.at(t, s -> {

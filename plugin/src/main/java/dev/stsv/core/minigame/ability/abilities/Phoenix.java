@@ -317,8 +317,7 @@ public final class Phoenix extends Ability {
         Location at = me.getLocation();
         Fx.sound(at, "phoenix.cry", 2f, 0.9f);
         Fx.sound(at, Sound.ENTITY_ENDER_DRAGON_FLAP, 1.6f, 0.8f);
-        flight = VfxWorld.ult(ctx);
-        rebirth(flight, VfxWorld.v(at), ctx.spec().palette(), 4);
+        rebirth(flight = VfxWorld.ult(ctx), VfxWorld.v(at), ctx.spec().palette(), 4);
         fx().scatter(at.clone().add(0, 1.4, 0), "ability_fx_feather", Material.FEATHER, 6, 2.8, 1f, 1.8, 10);
         return Result.ok();
     }
