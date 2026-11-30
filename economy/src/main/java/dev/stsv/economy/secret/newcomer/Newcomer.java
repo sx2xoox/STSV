@@ -936,7 +936,10 @@ public final class Newcomer extends Secret {
     private boolean arrive(String night, int from, String why) {
         long now = System.currentTimeMillis();
         // everything is back on his stone: he asks nothing any more, he says where he will be and stands there (Vigil)
-        boolean waiting = record(null).waiting(night);
+        Record whole = record(null);
+        boolean firstBack = whole.restored() && !whole.armed();
+        if (whole.restored()) whole.arm();
+        boolean waiting = whole.waiting(night);
         Visit v = new Visit(null, night, false, waiting ? List.of() : tonight(LocalDate.parse(night)), waiting ? 0 : Math.max(0, from));
         v.nextAt = now + gap(v, true) + (v.next < v.qs.size() ? typing(v.qs.get(v.next).text()) : 0);
         boolean join = !night.equals(eco.kv().get(JOINED));
@@ -956,7 +959,7 @@ public final class Newcomer extends Secret {
                 v.nextAt = Math.max(v.nextAt, at + 8000L + typing(v.qs.get(v.next).text()));
             }
         }
-        owed(v, now, night, waiting && join);
+        owed(v, now, night, waiting && (join || firstBack));
         eco.getLogger().info("[비밀] 새로 온 사람 (" + who + ") " + (join ? "이 들어온 것처럼 보였습니다 (가짜 입장 줄"
                 : "이 질문을 이어 갑니다 (입장 줄은 이 밤에 이미 떴으므로 없음") + " · 접속 " + Bukkit.getOnlinePlayers().size() + "명 · " + why
                 + " · " + night + " 밤, 질문 " + v.next + "/" + count() + "부터)");

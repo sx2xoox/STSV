@@ -199,14 +199,28 @@ final class Record {
     }
 
     void wholeNight(String night) {
-        if (night == null) keep.remove(prefix + "whole");
-        else set("whole", night);
+        if (night == null) {
+            keep.remove(prefix + "whole");
+            keep.remove(prefix + "whole.armed");
+        } else set("whole", night);
     }
 
-    /** Whether he waits at his stone on this night: all three lines back, on a night after the one they came back in. */
+    /** He has come in again since everything was back (his next arrival, the same night or a later one). */
+    boolean armed() {
+        return get("whole.armed") != null;
+    }
+
+    void arm() {
+        set("whole.armed", "1");
+    }
+
+    /**
+     * Whether he waits at his stone on this night: all three lines back, and he has arrived again since (an arrival
+     * later the same night counts: an admin's 시작, or his own next night), or it is a night after the one they came back in.
+     */
     boolean waiting(String night) {
         String w = wholeNight();
-        return restored() && w != null && night != null && night.compareTo(w) > 0;
+        return restored() && w != null && night != null && (armed() || night.compareTo(w) > 0);
     }
 
     // ---- the witness
