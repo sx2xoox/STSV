@@ -381,7 +381,7 @@ class RulesTest {
         assertEquals(miner, spec.ofMachine("gem_bench"));
         // fishing: the rare-bite chance and the Lv20 doubles (the fish themselves are in fish.yml)
         JobSpec.Finds fish = spec.jobs().get("fisher").finds();
-        assertEquals(0.355, fish.chance().at(30, 30), 1e-9, "2026-11: 22 -> 36% when the fish bench became tier processing, 35.5% when the ring went");
+        assertEquals(0.26, fish.chance().at(30, 30), 1e-9, "2026-11: 22 -> 36% when the fish bench became tier processing, 35.5% when the ring went, 26% when the fisher got a line of its own (the 손질대's 어묵 · 젓갈 · 회: BalanceTest R17 ties the two)");
         assertEquals(0.05, fish.chance().at(1, 30), 1e-9, "2026-11: 6 -> 5% when the ring went (it lost some rare and legend fish below Lv30)");
         assertEquals(0.15, spec.jobs().get("fisher").bonus("save", 20), 1e-9, "Lv20: the fish bench keeps an input 15% of the time");
         assertEquals(0, spec.jobs().get("fisher").bonus("save", 19), 1e-9);

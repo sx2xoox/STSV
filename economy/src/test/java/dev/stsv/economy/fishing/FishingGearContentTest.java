@@ -35,7 +35,8 @@ class FishingGearContentTest {
             "economy:salted_mackerel", "economy:flatfish_hoe", "economy:dried_fish", "economy:saeujeot");
     /**
      * The fisher's own line (2026-11 말: nine of the old goods made again, on the 손질대): 어묵 반죽 -> 어묵, 액젓 -> 젓갈, 모둠회, 훈제 생선,
-     * 전복 숙회, 캐비아 -> 해물 한상. Made of the 손질대's own goods, fish and what anyone picks up (다시마, 막대기, 통나무): no farm goods.
+     * 전복 숙회, 캐비아 -> 해물 한상. Made of fish, the 손질대's own goods, the fisher's own finds (전복) and what anyone picks up (다시마,
+     * 막대기, 통나무): no farm goods, nothing of another job's machine.
      */
     static final List<String> SOLO_LINE = List.of("economy:fish_paste", "economy:fish_sauce", "economy:fishcake", "economy:seabream_sashimi",
             "economy:smoked_salmon", "economy:sukhoe", "economy:jeotgal", "economy:caviar", "economy:seafood_feast");
@@ -112,6 +113,8 @@ class FishingGearContentTest {
         bench.recipes().forEach(r -> own.add(r.output()));
         own.addAll(SOLO_EXTRAS);
         List<String> problems = new ArrayList<>();
+        JobSpec.parse(TrapSpecTest.yaml("jobs.yml"), problems).specials().values().stream().filter(sp -> sp.job().equals("fisher"))
+                .forEach(sp -> own.add(sp.item()));
         ShopCatalog shop = ShopCatalog.parse(TrapSpecTest.yaml("shop.yml"), problems);
         Set<String> tabbed = new java.util.HashSet<>();
         shop.sellCategories().forEach(c -> tabbed.addAll(c.items()));

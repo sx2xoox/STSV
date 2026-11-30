@@ -1074,7 +1074,7 @@ saeujeot:
 fish_paste:
   material: paper
   name: "<#4fc3f7>어묵 반죽"
-  lore: ["<gray>생선살을 다시마와 함께 으깬 반죽 · 어묵 재료"]
+  lore: ["<gray>흔한 물고기를 다시마와 함께 간 반죽 · 어묵 재료"]
   texture: fish_paste
 
 mulhoe:

@@ -317,15 +317,15 @@ sell:
       economy:polished_pearl: { base: 179, q: 4 }   # 연마 진주
       economy:royal_eoran: { base: 2860, q: 1 }   # 진상 어란 (4강)
       economy:gulbi_dureum: { base: 1380, q: 1 }   # 굴비 두름 (4강)
-      # 어부 혼자 만드는 줄 (2026-11 말, 손질대): 예전 물건이던 것을 다시 만들 수 있게 함
-      economy:fish_paste: { base: 28.5, q: 16 }   # 어묵 반죽
-      economy:fishcake: { base: 38, q: 16 }   # 어묵 (예전 34G)
-      economy:seabream_sashimi: { base: 56, q: 8 }   # 모둠회 (예전 45G)
+      # 어부 혼자 만드는 줄 (2026-11 말, 손질대): 예전 물건이던 것을 다시 만들 수 있게 함 (남은 예전 물건은 맨 아래 legacy)
+      economy:fish_paste: { base: 15.5, q: 16 }   # 어묵 반죽 (예전 28.5G: 이제 흔한 물고기로 바로 만드는 재료)
+      economy:seabream_sashimi: { base: 55, q: 8 }   # 모둠회 (예전 45G)
+      economy:fish_sauce: { base: 75, q: 8 }   # 액젓 (숙성 · 예전 이름 까나리 액젓)
+      economy:fishcake: { base: 34, q: 16 }   # 어묵
       economy:smoked_salmon: { base: 53, q: 8 }   # 훈제 생선 (예전 이름 훈제 연어)
       economy:sukhoe: { base: 62, q: 8 }   # 전복 숙회 (예전 이름 숙회)
-      economy:fish_sauce: { base: 75, q: 8 }   # 액젓 (숙성)
       economy:jeotgal: { base: 133, q: 8 }   # 젓갈 (숙성)
-      economy:caviar: { base: 232, q: 4 }   # 캐비아 (예전 228G)
+      economy:caviar: { base: 228, q: 4 }   # 캐비아
       economy:seafood_feast: { base: 1900, q: 1 }   # 해물 한상 (4강 · 예전 1185G)
   dishes:
     name: "요리·술"

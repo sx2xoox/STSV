@@ -202,17 +202,19 @@ fish_bench:
     - { in: { economy:fine_fish_meat: 4 }, out: economy:fish_glue, amount: 3, seconds: 240, tier: 3 }   # 부레풀 (4세대 재료: 고급 생선살의 부레를 고아) · 거래 참고가 68G
     - { in: { economy:treasure_fish_meat: 2, economy:jang_set: 1, economy:hanji: 2 }, out: economy:royal_eoran, seconds: 1080, tier: 4 }   # 진상 어란 (진귀한 생선살의 알을 전통 장에 재워 한지에 싸 말림) 2860G
     - { in: { economy:prime_fish_meat: 16, economy:paddy: 32 }, out: economy:gulbi_dureum, seconds: 720, tier: 4 }   # 굴비 두름 (특선 생선살을 엮어 볏짚으로 두름) 1380G
-    # ── 어부 혼자 만드는 줄 (2026-11 말): 어묵 · 젓갈 · 회. 생선살과 다시마 · 막대기 · 통나무만 들어가 농부 없이도 이어 만듦 ──
-    # 값은 생선살로 그냥 팔 때의 1.2~1.9배: 요리사에게 넘겨 만드는 요리보다는 분명히 낮게 둠 (같은 생선살이면 요리가 더 받음).
-    # 시간 · 값을 바꾸면 어부 수입이 달라져 BalanceTest R17 (tools/parity) 을 다시 맞춰야 함. 맨 뒤에 붙임 (줄에 고정한 레시피 번호 유지)
-    - { in: { economy:fish_meat: 2, kelp: 4 }, out: economy:fish_paste, amount: 2, seconds: 140 }   # 어묵 반죽 28.5G x 2
-    - { in: { "#economy:fish_common_small": 32, kelp: 4 }, out: economy:fish_sauce, amount: 3, seconds: 1500, tier: 1, aging: true }   # 액젓 75G x 3 (숙성)
-    - { in: { economy:fish_paste: 2, economy:fine_fish_meat: 1, stick: 1 }, out: economy:fishcake, amount: 5, seconds: 480, tier: 1 }   # 어묵 38G x 5
-    - { in: { economy:prime_fish_meat: 2, kelp: 4 }, out: economy:seabream_sashimi, amount: 3, seconds: 360, tier: 1 }   # 모둠회 56G x 3
-    - { in: { economy:fine_fish_meat: 2, "#logs": 2 }, out: economy:smoked_salmon, amount: 2, seconds: 210, tier: 2 }   # 훈제 생선 53G x 2
-    - { in: { economy:abalone: 1, economy:fine_fish_meat: 1 }, out: economy:sukhoe, amount: 2, seconds: 200, tier: 2 }   # 전복 숙회 62G x 2
-    - { in: { economy:fish_meat: 8, economy:fish_sauce: 1 }, out: economy:jeotgal, amount: 5, seconds: 2100, tier: 2, aging: true }   # 젓갈 133G x 5 (숙성)
-    - { in: { economy:treasure_fish_meat: 3, kelp: 2 }, out: economy:caviar, amount: 5, seconds: 660, tier: 3 }   # 캐비아 232G x 5
+    # ── 어부 혼자 만드는 줄 (2026-11 말): 어묵 · 젓갈 · 회. 물고기 · 생선살과 다시마 · 막대기 · 통나무만 들어가 농부 없이도 이어 만듦 ──
+    # 요리사에게 넘겨 만드는 요리보다 생선살 하나당 값은 낮고 (같은 생선살이면 요리가 더 받음), 오래 걸림. 예전 물건이던 아이템을 다시 씀.
+    # 어묵 반죽은 흔한 물고기를 통째로 갈아 만듦 (다시마가 있어야 이 레시피: 물고기만 넣으면 위의 생선살). 생선살보다 조금 더 받고 느림.
+    # 시간 · 값 · 단계를 바꾸면 어부 수입이 달라져 BalanceTest R17 (tools/parity) 을 다시 맞춰야 함: 지금 값은 1시간 Lv15 어부가 직업 균형
+    # 15% 안에 겨우 드는 값 (jobs.yml 어부 희귀 입질 5~26% 와 한 묶음). 맨 뒤에 붙임 (줄에 고정한 레시피 번호 유지)
+    - { in: { "#economy:fish_common": 4, kelp: 2 }, out: economy:fish_paste, amount: 2, seconds: 80 }   # 어묵 반죽 15.5G x 2 = 31G
+    - { in: { economy:prime_fish_meat: 2, kelp: 4 }, out: economy:seabream_sashimi, amount: 3, seconds: 1200, tier: 1 }   # 모둠회 55G x 3 = 165G
+    - { in: { "#economy:fish_common_small": 32, kelp: 4 }, out: economy:fish_sauce, amount: 3, seconds: 2500, tier: 2, aging: true }   # 액젓 75G x 3 = 225G (숙성)
+    - { in: { economy:fish_paste: 2, economy:fine_fish_meat: 1, stick: 1 }, out: economy:fishcake, amount: 4, seconds: 1080, tier: 2 }   # 어묵 34G x 4 = 136G
+    - { in: { economy:fine_fish_meat: 2, "#logs": 2 }, out: economy:smoked_salmon, amount: 2, seconds: 480, tier: 2 }   # 훈제 생선 53G x 2 = 106G
+    - { in: { economy:abalone: 1, economy:fine_fish_meat: 1 }, out: economy:sukhoe, amount: 2, seconds: 480, tier: 2 }   # 전복 숙회 62G x 2 = 124G
+    - { in: { economy:fish_meat: 8, economy:fish_sauce: 1 }, out: economy:jeotgal, amount: 5, seconds: 2340, tier: 2, aging: true }   # 젓갈 133G x 5 = 665G (숙성)
+    - { in: { economy:treasure_fish_meat: 4, kelp: 2 }, out: economy:caviar, amount: 7, seconds: 1120, tier: 3 }   # 캐비아 228G x 7 = 1596G
     - { in: { economy:jeotgal: 2, economy:caviar: 2, economy:fish_glue: 2 }, out: economy:seafood_feast, seconds: 900, tier: 4 }   # 해물 한상 1900G (4강)
 
 forge:
