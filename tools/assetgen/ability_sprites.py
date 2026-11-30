@@ -654,7 +654,7 @@ def write(built):
         name = PREFIX + key
         (MODELS / f"{name}.bbmodel").write_text(json.dumps(model(name, shape, images), ensure_ascii=False), encoding="utf-8")
         lines += [f"{name}:", "  material: leather_horse_armor", f"  name: <gray>이펙트 · {SPRITES[key][3]}", f"  model: {name}",
-                  "  tint: dye", "  max-stack: 1"]
+                  "  tint: dye", "  max-stack: 1", "  browse: false"]
     ITEMS.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
