@@ -134,6 +134,72 @@ ability_fx_sp_star:
   model: ability_fx_sp_star
   tint: dye
   max-stack: 1
+ability_fx_sp_spear:
+  material: leather_horse_armor
+  name: <gray>이펙트 · 창끝 빛 (끝이 +y, 넓은 창날)
+  model: ability_fx_sp_spear
+  tint: dye
+  max-stack: 1
+ability_fx_sp_bow:
+  material: leather_horse_armor
+  name: <gray>이펙트 · 충격 원뿔 (코가 +y)
+  model: ability_fx_sp_bow
+  tint: dye
+  max-stack: 1
+ability_fx_sp_burst:
+  material: leather_horse_armor
+  name: <gray>이펙트 · 타격 별 (뾰족뾰족)
+  model: ability_fx_sp_burst
+  tint: dye
+  max-stack: 1
+ability_fx_sp_lines:
+  material: leather_horse_armor
+  name: <gray>이펙트 · 집중선 고리
+  model: ability_fx_sp_lines
+  tint: dye
+  max-stack: 1
+ability_fx_sp_arrow:
+  material: leather_horse_armor
+  name: <gray>이펙트 · 빛 화살 (끝이 +y)
+  model: ability_fx_sp_arrow
+  tint: dye
+  max-stack: 1
+ability_fx_sp_card:
+  material: leather_horse_armor
+  name: <gray>이펙트 · 카드 (가로 2 : 세로 3 으로 보일 것)
+  model: ability_fx_sp_card
+  tint: dye
+  max-stack: 1
+ability_fx_sp_mask:
+  material: leather_horse_armor
+  name: <gray>이펙트 · 가면 (카메라를 봄)
+  model: ability_fx_sp_mask
+  tint: dye
+  max-stack: 1
+ability_fx_sp_wisp:
+  material: leather_horse_armor
+  name: <gray>이펙트 · 혼령 (세로로 카메라를 봄)
+  model: ability_fx_sp_wisp
+  tint: dye
+  max-stack: 1
+ability_fx_sp_puff:
+  material: leather_horse_armor
+  name: <gray>이펙트 · 불덩이 (카메라를 봄)
+  model: ability_fx_sp_puff
+  tint: dye
+  max-stack: 1
+ability_fx_sp_crest:
+  material: leather_horse_armor
+  name: <gray>이펙트 · 땅 물결의 마루 (가로로 넓음)
+  model: ability_fx_sp_crest
+  tint: dye
+  max-stack: 1
+ability_fx_sp_orbit:
+  material: leather_horse_armor
+  name: <gray>이펙트 · 도는 불티 셋 (y축으로 돌릴 것)
+  model: ability_fx_sp_orbit
+  tint: dye
+  max-stack: 1
 ability_fx_sp_cube:
   material: leather_horse_armor
   name: <gray>이펙트 · 돌 조각 (한 가지 색)

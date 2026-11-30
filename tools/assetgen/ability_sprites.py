@@ -319,6 +319,139 @@ def f_spike(n=32, m=64):
     return np.clip(1 - np.abs(x) / (half + 1e-4), 0, 1) * (1 - 0.5 * h) * (half > 0.02)
 
 
+def f_spear(n=32, m=64):
+    """A lance of light, point up: a broad leaf-shaped head on a shaft of light that thins away below."""
+    x, y = grid(n, m)
+    h = (y + 1) / 2
+    head = np.where(h > 0.64, np.clip((1 - h) / 0.36, 0, 1) ** 0.75, np.clip((h - 0.38) / 0.26, 0, 1) ** 1.6) * 0.94
+    shaft = np.clip(h / 0.5, 0, 1) ** 1.1 * 0.36 * (h < 0.7)
+    half = np.maximum(head, shaft)
+    return np.clip(1 - np.abs(x) / (half + 1e-4), 0, 1) ** 0.75 * (0.5 + 0.5 * h) * (half > 0.02)
+
+
+def f_bow(n=48, m=64):
+    """A bow shock, point up: the air torn open ahead of something fast, thick at its nose, its arms thinning back."""
+    x, y = grid(n, m)
+    d = (0.92 - 1.9 * x * x) - y                    # 0 on the front, growing behind it
+    along = np.clip(np.abs(x) / 0.95, 0, 1)
+    thick = 0.5 * (1 - along) ** 1.1 + 0.07
+    tear = 0.75 + 0.25 * noise(n, m, 9, 23)
+    return np.clip(1 - d / thick, 0, 1) ** 0.9 * (d >= 0) * (1 - 0.55 * along) * tear * (np.abs(x) < 0.96)
+
+
+def f_burst(n=64):
+    """An impact: a jagged many-pointed star (the comic-book hit), hot in the middle."""
+    x, y = grid(n)
+    r, th = np.hypot(x, y), np.arctan2(y, x)
+    k = 11
+    a = (th / (2 * np.pi) + 0.5) * k
+    i = np.floor(a).astype(int) % k
+    tri = 1 - np.abs(2 * (a - np.floor(a)) - 1)
+    outer = 0.66 + 0.32 * np.random.default_rng(101).random(k)
+    rad = 0.36 + (outer[i] - 0.36) * tri ** 1.25
+    return np.where(r < rad, np.clip(1.08 - r / rad * 0.9, 0, 1), 0)
+
+
+def f_lines(n=64):
+    """Speed lines flying out of a point: a ring of thin wedges of uneven length (one sprite, a whole burst)."""
+    x, y = grid(n)
+    r, th = np.hypot(x, y), np.arctan2(y, x)
+    k = 14
+    rng = np.random.default_rng(111)
+    a = (th / (2 * np.pi) + 0.5) * k
+    i = np.floor(a).astype(int) % k
+    f = np.abs(a - np.floor(a) - 0.5)
+    r0, r1, w = (0.26 + 0.2 * rng.random(k))[i], (0.7 + 0.28 * rng.random(k))[i], (0.2 + 0.2 * rng.random(k))[i]
+    t = np.clip((r - r0) / (r1 - r0), 0, 1)
+    wid = w * np.sin(np.pi * np.clip(t * 0.8 + 0.2, 0, 1)) ** 0.7
+    return np.clip(1 - f / (wid + 1e-4), 0, 1) * (1 - 0.5 * t) * (r > r0) * (r < r1)
+
+
+def f_arrow(n=32, m=64):
+    """An arrow of light, point up: a broad barbed head, a shaft, swept vanes."""
+    x, y = grid(n, m)
+    h = (y + 1) / 2
+    ax = np.abs(x)
+    head = (h > 0.66) * np.clip(1 - ax / (np.clip((1 - h) / 0.34, 0, 1) * 0.78 + 1e-4), 0, 1) ** 0.6
+    head = head * (1 - 0.75 * ((h < 0.74) & (ax < 0.3 * (0.74 - h) / 0.08)))          # the notch between the barbs
+    shaft = (h > 0.1) * (h <= 0.7) * np.clip(1 - ax / 0.2, 0, 1) ** 0.5 * 0.78
+    vane = (h < 0.3) * np.clip(1 - ax / (0.2 + 0.5 * np.clip((0.3 - h) / 0.26, 0, 1)), 0, 1) ** 0.5 * 0.5 * (h > 0.02)
+    return np.clip(np.maximum(np.maximum(head, shaft), vane), 0, 1)
+
+
+def f_card(n=32, m=48):
+    """A playing card: a bright border, a coloured face, a diamond pip (drawn 2 wide to 3 tall)."""
+    x, y = grid(n, m)
+    ax, ay = np.abs(x), np.abs(y)
+    corner = np.hypot(np.maximum(ax - 0.62, 0) * 1.0, np.maximum(ay - 0.75, 0) * 1.5 / 1.0)
+    inside = (ax < 0.94) & (ay < 0.96) & (corner < 0.3)
+    border = (ax > 0.7) | (ay > 0.8) | (corner > 0.12)
+    pip = (ax / 0.42 + ay / 0.44) < 1
+    small = ((np.abs(ax - 0.5) / 0.14 + np.abs(ay - 0.6) / 0.11) < 1) & (x * y > 0)
+    v = np.where(border, 1.0, 0.5)
+    v = np.where(pip | small, 1.0, v)
+    v = np.where((pip & ((ax / 0.42 + ay / 0.44) > 0.72)), 0.2, v)        # the pip's dark outline
+    return np.where(inside, v, 0)
+
+
+def f_mask(n=48):
+    """A grinning mask: a pointed oval face, slanted eyes and a mouth cut out of it, a bright rim and brow."""
+    x, y = grid(n)
+    wide = 0.8 * np.where(y > 0, 1.0, 1 - 0.55 * np.clip(-y, 0, 1) ** 1.6)
+    e = np.hypot(x / wide, (y - 0.02) / 0.95)
+    face = e < 1
+    eye = np.hypot((np.abs(x) - 0.34) / 0.2 - (y - 0.2) * 0.9, (y - 0.2 - 0.25 * (np.abs(x) - 0.34)) / 0.1) < 1
+    grin = (np.abs(y + 0.42 - 0.5 * x * x) < 0.07) & (np.abs(x) < 0.4)
+    brow = np.clip(1 - np.hypot(x / 0.16, (y - 0.62) / 0.2), 0, 1)
+    v = 0.42 + 0.58 * sstep(0.72, 0.9, e) + brow
+    v = np.where(eye | grin, 0.0, v)
+    ring = (np.hypot((np.abs(x) - 0.34) / 0.28 - (y - 0.2) * 0.9, (y - 0.2 - 0.25 * (np.abs(x) - 0.34)) / 0.16) < 1) & ~eye
+    v = np.where(ring, 0.18, v)
+    return np.where(face, np.clip(v, 0, 1), 0)
+
+
+def f_wisp(n=32, m=48):
+    """A little ghost: a round head, a body trailing away to a curl, two eyes."""
+    x, y = grid(n, m)
+    h = (y + 1) / 2
+    sway = 0.28 * np.sin((1 - h) * 4.2) * (1 - h)
+    half = np.where(h > 0.62, np.sqrt(np.clip(1 - ((h - 0.66) / 0.33) ** 2, 0, 1)) * 0.8, 0.8 * np.clip(h / 0.62, 0, 1) ** 0.8)
+    d = np.abs(x - sway) / (half + 1e-4)
+    v = np.clip(1 - d, 0, 1) ** 0.55 * (0.5 + 0.5 * h)
+    eye = np.hypot((np.abs(x) - 0.3) / 0.14, (h - 0.7) / 0.07) < 1
+    return np.where(eye, 0.0, v) * (half > 0.02)
+
+
+def f_puff(n=48):
+    """A ball of fire (camera-facing): lumps of flame, each hot at its heart."""
+    x, y = grid(n)
+    v = np.zeros(x.shape)
+    for cx, cy, rr in ((0, 0, 0.74), (-0.42, 0.2, 0.46), (0.4, 0.26, 0.48), (0.1, -0.44, 0.46), (-0.34, -0.36, 0.4), (0.42, -0.3, 0.38), (-0.06, 0.5, 0.42)):
+        v = np.maximum(v, np.clip(1 - np.hypot(x - cx, y - cy) / rr, 0, 1) ** 0.75)
+    core = np.clip(1 - np.hypot(x, y) / 0.6, 0, 1) ** 0.8
+    return np.clip(np.maximum(v * (0.62 + 0.3 * fbm(n, n, 5, 131)), core), 0, 1)
+
+
+def f_crest(n=64, m=32):
+    """A wave of earth (or water, or fire) thrown up, seen from the front: a ridge of teeth, hot at its root."""
+    x, y = grid(n, m)
+    h = (y + 1) / 2
+    k = 13
+    col = np.clip(((x + 1) / 2 * k).astype(int), 0, k - 1)
+    fx = (x + 1) / 2 * k - col
+    rng = np.random.default_rng(141)
+    peak = 0.5 + 0.5 * rng.random(k)
+    tooth = peak[col] * (1 - np.abs(2 * fx - 1) ** 1.4 * 0.75)
+    top = (1 - np.abs(x) ** 2.4) * tooth * 0.98
+    return np.clip(1 - h / (top + 1e-4), 0, 1) ** 0.6 * (top > 0.03) * (0.8 + 0.2 * noise(n, m, 8, 143))
+
+
+def f_mote(n=16):
+    """A spark: a small four-pointed glint."""
+    x, y = grid(n)
+    return np.clip(np.maximum(1 - (np.abs(x) + np.abs(y)) / 0.98, 1 - np.hypot(x, y) / 0.5), 0, 1) ** 0.6
+
+
 def f_cube(n=16):
     x, y = grid(n)
     e = np.maximum(np.abs(x), np.abs(y))
@@ -349,6 +482,17 @@ SPRITES = {
     "scorch": (f_scorch, "flat", (0.08, 0.4, 0.8), "그을음 자국"),
     "swirl": (f_swirl, "flat", (0.06, 0.26, 0.68), "소용돌이 바람"),
     "star": (f_star, "flat", (0.05, 0.3, 0.72), "별"),
+    "spear": (f_spear, "cross4", (0.07, 0.24, 0.52), "창끝 빛 (끝이 +y, 넓은 창날)"),
+    "bow": (f_bow, "cross", (0.07, 0.26, 0.6), "충격 원뿔 (코가 +y)"),
+    "burst": (f_burst, "flat", (0.05, 0.3, 0.62), "타격 별 (뾰족뾰족)"),
+    "lines": (f_lines, "flat", (0.06, 0.24, 0.6), "집중선 고리"),
+    "arrow": (f_arrow, "cross", (0.1, 0.3, 0.72), "빛 화살 (끝이 +y)"),
+    "card": (f_card, "flat", (0.1, 0.3, 0.8), "카드 (가로 2 : 세로 3 으로 보일 것)"),
+    "mask": (f_mask, "flat", (0.1, 0.3, 0.8), "가면 (카메라를 봄)"),
+    "wisp": (f_wisp, "flat", (0.08, 0.26, 0.62), "혼령 (세로로 카메라를 봄)"),
+    "puff": (f_puff, "flat", (0.08, 0.3, 0.64), "불덩이 (카메라를 봄)"),
+    "crest": (f_crest, "flat", (0.05, 0.28, 0.62), "땅 물결의 마루 (가로로 넓음)"),
+    "orbit": (f_mote, "orbit", (0.1, 0.3, 0.62), "도는 불티 셋 (y축으로 돌릴 것)"),
     "cube": (f_cube, "cube", None, "돌 조각 (한 가지 색)"),
 }
 
@@ -365,7 +509,7 @@ def layers(field, cuts):
         field, veil = field
     e0, b0, c0 = cuts
     out = []
-    for lo, soft, alpha, lum0 in ((e0, 0.05, 0.92, 0.82), (b0, 0.06, 1.0, 0.8), (c0, 0.08, 1.0, 0.94)):
+    for lo, soft, alpha, lum0 in ((e0, 0.05, 0.92, 0.88), (b0, 0.06, 1.0, 0.9), (c0, 0.08, 1.0, 0.97)):
         a = sstep(lo, lo + soft, field) * alpha
         lum = np.clip(lum0 + (1 - lum0) * sstep(lo, min(1.0, lo + 0.45), field), 0, 1)
         img = np.zeros(field.shape + (4,), dtype=np.uint8)
@@ -415,6 +559,17 @@ def model(name, shape, images):
                 f = {"north": {"uv": [u1, 0, u0, 16], "texture": tex, "tint": tint},
                      "south": {"uv": [u0, 0, u1, 16], "texture": tex, "tint": tint}}
                 els.append((f"h{half}_l{li}", [x0, 0, 8 - e], [x1, 16, 8 + e], [0, turn, 0], f))
+    elif shape == "orbit":
+        # three sparks on a circle about the y axis, at three heights: turning the display makes them orbit
+        for k in range(3):
+            ang = 2 * math.pi * k / 3
+            cx, cz, cy, hs = 8 + 6.2 * math.cos(ang), 8 + 6.2 * math.sin(ang), 8 + (k - 1) * 2.2, 1.9
+            for li, (tex, tint) in enumerate(ORDER):
+                e = EPS * (li + 1)
+                els.append((f"m{k}_z_l{li}", [cx - hs, cy - hs, cz - e], [cx + hs, cy + hs, cz + e], [0, 0, 0],
+                            {"north": {"uv": [0, 0, 16, 16], "texture": tex, "tint": tint}, "south": {"uv": [16, 0, 0, 16], "texture": tex, "tint": tint}}))
+                els.append((f"m{k}_x_l{li}", [cx - e - 0.01, cy - hs, cz - hs], [cx + e + 0.01, cy + hs, cz + hs], [0, 0, 0],
+                            {"east": {"uv": [0, 0, 16, 16], "texture": tex, "tint": tint}, "west": {"uv": [16, 0, 0, 16], "texture": tex, "tint": tint}}))
     else:
         for pi, (axis, turn) in enumerate(planes(shape)):
             for li, (tex, tint) in enumerate(ORDER):
