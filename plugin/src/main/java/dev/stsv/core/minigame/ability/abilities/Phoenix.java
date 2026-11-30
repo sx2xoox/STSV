@@ -416,12 +416,12 @@ public final class Phoenix extends Ability {
 
     // The looks (pure: drawn through a sink, so a test draws them as the match does)
 
-    /** Out of the ashes, or taking wing: a wave of heat racing over the floor, flame lifting off round them like wings. */
+    /** Out of the ashes, or taking wing: a wave of heat over the floor, flame lifting off round them like wings. */
     static void rebirth(Sink s, V feet, Palette p, double r) {
         Vfx.shockwave(s, feet, p, r + 0.5, 6);
         for (int i = 0; i < 16; i++) {
             V d = V.random().flat().norm();
-            s.later(i % 3, () -> s.trail(feet.add(d, 1.3).up(0.2), feet.add(d, 2.2).up(4 + Math.random() * 2), i % 4 == 0 ? p.core() : p.body(), 8));
+            s.later(i % 3, () -> s.trail(feet.add(d, 1.3).up(0.2), feet.add(d, 2.2).up(4 + Math.random() * 2), p.at(Math.random() < 0.3 ? 0 : 0.5), 8));
         }
     }
 

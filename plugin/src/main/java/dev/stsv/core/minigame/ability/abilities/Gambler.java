@@ -282,7 +282,6 @@ public final class Gambler extends Ability {
             return;
         }
         boolean gold = size > 1.2f;
-        int col = gold ? GOLD : ROSE;
         Location eye = me.getEyeLocation();
         Vector dir = Ctx.middle(t).toVector().subtract(eye.toVector());
         Fx.sound(eye, Sound.ITEM_BOOK_PAGE_TURN, 1f, 1.3f);
@@ -356,7 +355,6 @@ public final class Gambler extends Ability {
         Location c = me.getLocation();
         double r = p.num(jackpot ? "jackpot_radius" : "allin_radius");
         double dmg = p.num(jackpot ? "jackpot_damage" : "allin_damage");
-        int col = jackpot ? GOLD : ROSE;
         if (sign.isValid()) MindCues.punch(ctx, sign, jackpot ? "<#ffd54a><b>잭팟!" : "<#e94e77><b>대박!", 2.2f);
         MindCues.scatter(ctx, wheel, c, r * 0.6, 1.5, 6);
         MindCues.sound(c, "gambler.jackpot", 1.4f, jackpot ? 1f : 1.15f, Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.9f, 1.3f);
