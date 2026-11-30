@@ -252,7 +252,7 @@ public final class StockGraph {
             String t = label(high ? realHi : realLo);
             int w = textWidth(t);
             int cx = start + at * step;
-            int x = cx + BODY + 2 + w <= tagLeft - 2 ? cx + BODY + 2 : Math.max(LEFT - 10, cx - 2 - w);
+            int x = cx + BODY + 2 + w <= tagLeft - 2 ? cx + BODY + 2 : Math.max(ORIGIN, cx - 2 - w);
             int top = Math.clamp(row(high ? realHi : realLo, lo, hi) - 2, 0, H - 5);
             if (Math.abs(top - tagTop) < 6 && x + w >= tagLeft - 2) continue;   // never over the price tag
             pen.text(x, t, top, true);
@@ -261,7 +261,7 @@ public final class StockGraph {
         if (avgRow >= 0 && marks.averageText() != null && !marks.averageText().isEmpty()) {
             String t = marks.averageText();
             int w = textWidth(t) + 4, top = Math.clamp(avgRow - TAG_H / 2, 0, H - TAG_H);
-            int left = LEFT - 10;
+            int left = ORIGIN;
             for (int x = left; x < left + w; x++) pen.put(x, mark(AVG_TAG, top, TAG_H), 2);
             pen.text(left + 2, t, top + 1, false);
         }

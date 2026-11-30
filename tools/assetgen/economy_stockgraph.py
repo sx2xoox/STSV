@@ -11,6 +11,12 @@ Codes from 0xF100: dash (3 px on, up / down colour) at 0xF100 + t and 0xF120 + t
 tag (7 px tall, top row t) at 0xF140 + t and 0xF160 + t, the tag's white digits and comma (3 x 5, top
 row t) at 0xF200 + t * 16 + d (d 0..9, 10 = comma).
 
+The detailed chart's marks from 0xF400 (StockGraph.MARKS): 1 px dots for the 5-candle (gold) and 20-candle (violet)
+moving averages and the grid (dim grey) at 0xF400 / 0xF420 / 0xF440 + t, my average price's gold dash (3 px) at
+0xF460 + t and gold tag column (7 px) at 0xF480 + t, the news marker (a 3 x 3 gold triangle) at 0xF4A0 + t, the
+limit bars (5 x 2, bright red / bright blue) at 0xF4C0 / 0xF4E0 + t, grey label digits at 0xF500 + t * 16 + d.
+Digits are 0-9 , % + - . (d 0..14).
+
 Spaces 0xF001.. move the pen by +-1..128 px. The layout must match
 economy/src/main/java/dev/stsv/economy/stock/StockGraph.java.
 """
@@ -46,8 +52,19 @@ DIGITS = {
     "8": ["###", "#.#", "###", "#.#", "###"],
     "9": ["###", "#.#", "###", "..#", "##."],
     ",": ["...", "...", "...", "#..", "#.."],   # one pixel wide, so its advance is 2
+    "%": ["#.#", "..#", ".#.", "#..", "#.#"],
+    "+": ["...", ".#.", "###", ".#.", "..."],
+    "-": ["...", "...", "###", "...", "..."],
+    ".": ["...", "...", "...", "...", "#.."],   # one pixel wide
 }
-CHARS = "0123456789,"
+CHARS = "0123456789,%+-."
+GOLD = (246, 196, 72)
+VIOLET = (190, 140, 255)
+GRID = (96, 96, 110)
+GREY = (200, 200, 206)
+LIMIT_UP = (255, 60, 60)
+LIMIT_DOWN = (60, 130, 255)
+MARKS = 0xF400
 
 
 def strip(width, c):
@@ -102,15 +119,36 @@ def build(assets: Path):
             bitmap(f"stockgraph_dash_{name}", t, 1, chr(EXTRA + k * 32 + t))
         for t in range(H - TAG_H + 1):
             bitmap(f"stockgraph_tag_{name}", t, TAG_H, chr(EXTRA + 64 + k * 32 + t))
-    digits = Image.new("RGBA", (3 * len(CHARS), 5), (0, 0, 0, 0))
-    for i, ch in enumerate(CHARS):
-        for y, row in enumerate(DIGITS[ch]):
-            for x, v in enumerate(row):
-                if v == "#":
-                    digits.putpixel((i * 3 + x, y), WHITE + (255,))
-    digits.save(tex_dir / "stockgraph_digits.png")
-    for t in range(H - 4):
-        bitmap("stockgraph_digits", t, 5, "".join(chr(EXTRA + 0x100 + t * 16 + d) for d in range(len(CHARS))))
+    for file, colour, base in (("stockgraph_digits", WHITE, EXTRA + 0x100), ("stockgraph_label", GREY, MARKS + 0x100)):
+        digits = Image.new("RGBA", (3 * len(CHARS), 5), (0, 0, 0, 0))
+        for i, ch in enumerate(CHARS):
+            for y, row in enumerate(DIGITS[ch]):
+                for x, v in enumerate(row):
+                    if v == "#":
+                        digits.putpixel((i * 3 + x, y), colour + (255,))
+        digits.save(tex_dir / f"{file}.png")
+        for t in range(H - 4):
+            bitmap(file, t, 5, "".join(chr(base + t * 16 + d) for d in range(len(CHARS))))
+    # the detailed chart's marks
+    def solid(name, w, h, colour):
+        im = Image.new("RGBA", (w, h), colour + (255,))
+        im.save(tex_dir / f"stockgraph_{name}.png")
+    solid("ma_short", 1, 1, GOLD)
+    solid("ma_long", 1, 1, VIOLET)
+    solid("grid", 1, 1, GRID)
+    solid("avg_dash", 3, 1, GOLD)
+    solid("avg_tag", 1, TAG_H, GOLD)
+    solid("limit_up", BODY, 2, LIMIT_UP)
+    solid("limit_down", BODY, 2, LIMIT_DOWN)
+    news = Image.new("RGBA", (3, 3), (0, 0, 0, 0))
+    for x, y in ((0, 0), (1, 0), (2, 0), (1, 1)):
+        news.putpixel((x, y), GOLD + (255,))
+    news.save(tex_dir / "stockgraph_news.png")
+    for name, base, h in (("ma_short", MARKS, 1), ("ma_long", MARKS + 0x20, 1), ("grid", MARKS + 0x40, 1), ("avg_dash", MARKS + 0x60, 1),
+                          ("avg_tag", MARKS + 0x80, TAG_H), ("news", MARKS + 0xA0, 3), ("limit_up", MARKS + 0xC0, 2),
+                          ("limit_down", MARKS + 0xE0, 2)):
+        for t in range(H - h + 1):
+            bitmap(f"stockgraph_{name}", t, h, chr(base + t))
     (font_dir / "stockgraph.json").write_text(json.dumps({"providers": providers}, ensure_ascii=True))
     return len(providers)
 
