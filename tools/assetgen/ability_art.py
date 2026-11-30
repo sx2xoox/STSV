@@ -1,11 +1,11 @@
 """
 능력자 대전's pictures (minigame · ability battle, plugin dev.stsv.core.minigame.ability), and only these:
 
-  * content/stsv/textures/ability_icon_<id>.png   each ability's icon (16 x 16 pixel art, vanilla item style), an item of
+  * content/stsv/textures/ability_icon_<id>.png   each ability's icon (32 x 32 pixel art, outlined), an item of
                                                   items/minigame_ability.yml: the reveal's reel and the practice picker
-  * assets/stsv/font/ability/<id>.json            each ability's card for the title: the icon at 2x in a frame of its
-                                                  colour, character U+E000 (BattleArt.CARD)
-  * assets/stsv/font/ability_ui.json              the title banners: 전투 시작! 승리! 탈락 궁극기! 능력 공개, the reel's frame
+  * assets/stsv/font/ability/<id>.json            each ability's icon as one letter for the title (beside its name),
+                                                  character U+E000 (BattleArt.CARD)
+  * assets/stsv/font/ability_ui.json              the reel's frame (and the old title banners, now unused: the titles are plain text)
   * content/stsv/textures/ability_fx_*.png        effect sprites shown by item displays: the red ground warning
                                                   (Telegraph.DECAL), the time-stop clock face
   * content/stsv/items/minigame_ability.yml       the items (icons, effect sprites, weapons) — regenerated
@@ -14,7 +14,7 @@
     python3 tools/assetgen/ability_art.py [--weapons] [--preview]
     python3 tools/assetgen/toys_preview.py docs/previews/ability_weapons.png --module ability_weapons
 
-Adding an ability: draw its icon in ICONS (a function returning a 16 x 16 RGBA image, usually _grid(rows, palette); an ability without one gets a
+Adding an ability: draw its icon in ICONS (a function painting a 32 x 32 RGBA image; an ability without one gets a
 plain badge with the first letter of its name in its colour, so nothing is ever missing), its weapon in
 models/ability_weapons.py, then run this. The ability's id, name, colour and weapon model are read from its file
 (content/stsv/abilities/<id>.yml); AbilityContentTest checks that everything is there.
@@ -58,20 +58,8 @@ def outline(im, colour=INK):
     return out
 
 
-def _grid(rows, pal):
-    """A 16 x 16 icon from a literal pixel grid: 16 strings of 16 chars, '.' transparent, pal maps char -> "#rrggbb"."""
-    assert len(rows) == 16 and all(len(r) == 16 for r in rows), "an icon is 16 rows of 16 pixels"
-    im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-    px = im.load()
-    for y, row in enumerate(rows):
-        for x, ch in enumerate(row):
-            if ch != ".":
-                px[x, y] = _hex(pal[ch])
-    return im
-
-
 # ================================================================================================
-# The icons (16 x 16, vanilla item style: a literal pixel grid per icon, see _grid)
+# The icons (32 x 32)
 # ================================================================================================
 
 def icon_pyro(c):
@@ -180,22 +168,9 @@ def icon_badge(colour, name):
 # ================================================================================================
 
 def card(icon, colour):
-    """The icon at 2x on a dark tile framed in the ability's colour, with corner studs: 76 x 76."""
-    s = 76
-    im = Image.new("RGBA", (s, s), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    col = _hex(colour)
-    d.rounded_rectangle([0, 0, s - 1, s - 1], 10, fill=INK)
-    d.rounded_rectangle([2, 2, s - 3, s - 3], 9, fill=col)
-    d.rounded_rectangle([5, 5, s - 6, s - 6], 7, fill=_mix(col, (16, 14, 22), 0.78))
-    for y in range(6, s - 6):
-        t = (y - 6) / (s - 12)
-        d.line([(6, y), (s - 7, y)], fill=_mix(_mix(col, (16, 14, 22), 0.62), (16, 14, 22), t * 0.6))
-    for (x, y) in ((5, 5), (s - 9, 5), (5, s - 9), (s - 9, s - 9)):
-        d.rectangle([x, y, x + 3, y + 3], fill=_mix(col, (255, 255, 255), 0.5))
-    big = icon.resize((64, 64), Image.NEAREST)
-    im.alpha_composite(big, (6, 6))
-    return im
+    """The title's picture of an ability: just its icon, shown as one letter beside the name (no frame or tile, so
+    it sits in the line like a Minecraft item would)."""
+    return icon.copy()
 
 
 def banners():
@@ -295,7 +270,7 @@ def write(weapons=False):
         icon = fn(y["color"]) if fn else icon_badge(y["color"], y["name"])
         icon.save(TEXTURES / f"ability_icon_{aid}.png")
         card(icon, y["color"]).save(folder / f"card_{aid}.png")
-        font = {"providers": [{"type": "bitmap", "file": f"stsv:font/ability/card_{aid}.png", "ascent": 14, "height": 28, "chars": [""]}]}
+        font = {"providers": [{"type": "bitmap", "file": f"stsv:font/ability/card_{aid}.png", "ascent": 8, "height": 10, "chars": [""]}]}
         (ASSETS / "font" / "ability" / f"{aid}.json").write_text(json.dumps(font, ensure_ascii=True, indent=1) + "\n")
         items[f"ability_icon_{aid}"] = {"material": "paper", "name": f"<{y['color']}>{y['name']}", "texture": f"ability_icon_{aid}", "max-stack": 1}
         w = y.get("weapon", {})

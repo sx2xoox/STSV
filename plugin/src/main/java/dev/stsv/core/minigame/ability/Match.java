@@ -463,7 +463,7 @@ final class Match implements Host {
                 f.reelShown = front;
                 AbilitySpec s = battle.catalog().get(f.reelFaces.get(front));
                 if (s != null) {
-                    p.showTitle(BattleArt.title(BattleArt.card(s.id()), Text.mm("<" + s.color() + ">" + s.name()), 0, 10, 0));
+                    p.showTitle(BattleArt.title(BattleArt.badge(s), Component.empty(), 0, 10, 0));
                     p.playSound(p, Sound.BLOCK_NOTE_BLOCK_HAT, SoundCategory.MASTER, 0.8f, 0.8f + (float) k);
                     p.playSound(p, Sound.UI_BUTTON_CLICK, SoundCategory.MASTER, 0.25f, 1.8f);
                 }
@@ -475,7 +475,7 @@ final class Match implements Host {
 
     private void landReel(Fighter f, Player p, List<ItemDisplay> reel) {
         AbilitySpec s = f.spec;
-        p.showTitle(BattleArt.title(BattleArt.card(s.id()), Text.mm("<" + s.color() + "><b>" + s.name() + "</b> <gray>· " + s.weapon().name()), 0, 50, 10));
+        p.showTitle(BattleArt.title(BattleArt.badge(s), BattleArt.weaponLine(s), 0, 50, 10));
         p.playSound(p, Sound.UI_TOAST_CHALLENGE_COMPLETE, SoundCategory.MASTER, 0.7f, 1.3f);
         p.playSound(p, Sound.BLOCK_AMETHYST_BLOCK_RESONATE, SoundCategory.MASTER, 1f, 1.2f);
         int rgb = Integer.parseInt(s.color().substring(1), 16);
@@ -559,7 +559,7 @@ final class Match implements Host {
         f.rerolls--;
         f.spec = battle.catalog().get(next);
         giveWeapon(f, p, f.rerolls > 0);
-        p.showTitle(BattleArt.title(BattleArt.card(f.spec.id()), Text.mm("<" + f.spec.color() + "><b>" + f.spec.name()), 0, 40, 10));
+        p.showTitle(BattleArt.title(BattleArt.badge(f.spec), BattleArt.weaponLine(f.spec), 0, 40, 10));
         p.playSound(p, Sound.ENTITY_PLAYER_LEVELUP, SoundCategory.MASTER, 0.7f, 1.4f);
         List<ItemDisplay> reel = reels.get(f.id);
         if (reel != null && f.reelChosen >= 0 && f.reelChosen < reel.size()) {
@@ -625,7 +625,7 @@ final class Match implements Host {
         f.spec = spec;
         startAbility(f, p);
         f.gauge.fill();
-        p.showTitle(BattleArt.title(BattleArt.card(spec.id()), Text.mm("<" + spec.color() + "><b>" + spec.name()), 0, 30, 8));
+        p.showTitle(BattleArt.title(BattleArt.badge(spec), BattleArt.weaponLine(spec), 0, 30, 8));
         p.playSound(p, Sound.ENTITY_PLAYER_LEVELUP, SoundCategory.MASTER, 0.6f, 1.5f);
         for (String line : spec.lore()) p.sendMessage(Text.mm("  " + line));
     }

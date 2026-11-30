@@ -242,7 +242,7 @@ final class FxLayersC {
 
     /** The ability's card flashed on the screens of the players in who (caught by an ultimate: they see whose). */
     static void cue(Ctx ctx, Collection<? extends LivingEntity> who) {
-        Component card = BattleArt.card(ctx.spec().id());
+        Component card = BattleArt.badge(ctx.spec());
         for (LivingEntity t : who) {
             if (t instanceof Player p && !p.equals(ctx.player())) p.showTitle(BattleArt.title(card, Component.empty(), 0, 8, 6));
         }

@@ -297,7 +297,7 @@ final class ToolsA {
 
     /** The ability's card flashed on the screens of the players within r of at but the owner (theirs is the ult banner). */
     static void cue(Ctx ctx, Location at, double r) {
-        Component card = BattleArt.card(ctx.spec().id());
+        Component card = BattleArt.badge(ctx.spec());
         for (Player p : ctx.audience()) {
             if (p.equals(ctx.player()) || !p.getWorld().equals(at.getWorld()) || p.getLocation().distanceSquared(at) > r * r) continue;
             p.showTitle(BattleArt.title(card, Component.empty(), 0, 6, 5));

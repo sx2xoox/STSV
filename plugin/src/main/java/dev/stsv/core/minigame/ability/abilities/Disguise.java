@@ -289,7 +289,7 @@ public final class Disguise extends Ability {
         // the thief trailing the stolen colour and lands with a flash; the stolen skill's name rides over the thief
         Location from = Ctx.middle(t), to = Ctx.middle(me);
         Fx.hitStop(ctx, t, 3, null);
-        if (t instanceof Player tp) tp.showTitle(dev.stsv.core.minigame.ability.BattleArt.title(dev.stsv.core.minigame.ability.BattleArt.card(spec.id()),
+        if (t instanceof Player tp) tp.showTitle(dev.stsv.core.minigame.ability.BattleArt.title(dev.stsv.core.minigame.ability.BattleArt.badge(spec),
                 net.kyori.adventure.text.Component.empty(), 0, 5, 8));
         MindCues.sound(from, "disguise.steal", 1.2f, 1f, Sound.ENTITY_ILLUSIONER_CAST_SPELL, 0.8f, 1.4f);
         MindCues.fade(from, rgb, ASH, 1.4f, 14, 0.35);

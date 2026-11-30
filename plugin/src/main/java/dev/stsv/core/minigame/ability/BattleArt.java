@@ -11,7 +11,7 @@ import java.time.Duration;
  * The match's pictures from the resource pack (tools/assetgen/ability_art.py draws them into content/stsv/assets/stsv):
  * <ul>
  *   <li>stsv:ability_ui: the slot machine's frame (the big title words are plain bold text, {@link #banner})</li>
- *   <li>stsv:ability/&lt;id&gt;: each ability's card (its icon in a frame in its colour), the reveal's reels</li>
+ *   <li>stsv:ability/&lt;id&gt;: each ability's icon as one letter (beside its name in the titles), the reveal's reels</li>
  * </ul>
  * The characters here and the script's must agree (AbilityArtTest). Without the pack the titles fall back to words.
  */
@@ -28,8 +28,21 @@ public final class BattleArt {
         return Key.key("stsv", "ability/" + id);
     }
 
+    /** Just the ability's icon, at the size of a letter (stsv:ability/&lt;id&gt;). */
     public static Component card(String id) {
         return Component.text(String.valueOf(CARD)).font(cardFont(id)).color(NamedTextColor.WHITE);
+    }
+
+    /** The ability as the title shows it: its icon beside its name, bold in its colour, in Minecraft's own font. */
+    public static Component badge(dev.stsv.core.minigame.ability.kit.AbilitySpec s) {
+        net.kyori.adventure.text.format.TextColor c = net.kyori.adventure.text.format.TextColor.fromHexString(s.color());
+        return Component.text().append(card(s.id())).append(Component.text(" "))
+                .append(Component.text(s.name(), c == null ? NamedTextColor.WHITE : c, net.kyori.adventure.text.format.TextDecoration.BOLD)).build();
+    }
+
+    /** The weapon's name in grey, for under {@link #badge}. */
+    public static Component weaponLine(dev.stsv.core.minigame.ability.kit.AbilitySpec s) {
+        return Component.text(s.weapon().name(), NamedTextColor.GRAY);
     }
 
     /**

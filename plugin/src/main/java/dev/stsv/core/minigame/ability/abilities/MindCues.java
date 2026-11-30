@@ -317,7 +317,7 @@ final class MindCues {
     static void signature(Ctx ctx, Location c, double r, int rgb, int freezeTicks) {
         dome(c, Math.min(r, 6), rgb, 1.3f, 4);
         Player me = ctx.player();
-        Component card = BattleArt.card(ctx.spec().id());
+        Component card = BattleArt.badge(ctx.spec());
         for (Player o : ctx.audience()) {
             if (o.equals(me) || !o.getWorld().equals(c.getWorld()) || o.getLocation().distanceSquared(c) > r * r) continue;
             o.showTitle(BattleArt.title(card, Component.empty(), 0, 4, 6));

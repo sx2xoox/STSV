@@ -252,7 +252,7 @@ final class ToolsE {
 
     /** The ability's card flashing on screen (a subtitle, so the middle stays clear) for who, but not the owner. */
     void cue(Collection<Player> who) {
-        Component card = BattleArt.card(ctx.spec().id());
+        Component card = BattleArt.badge(ctx.spec());
         for (Player p : who) {
             if (p.equals(ctx.player())) continue;
             p.showTitle(BattleArt.title(Component.empty(), card, 0, 8, 6));
