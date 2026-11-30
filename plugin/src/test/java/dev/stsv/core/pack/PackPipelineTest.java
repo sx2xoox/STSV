@@ -122,6 +122,7 @@ class PackPipelineTest {
     private static final Set<String> ROTATED = Set.of(
             "ability_weapon_meteor", "ability_weapon_skyblade", "ability_weapon_illusion",   // 능력자 대전 E: the star's diagonals, the gem pommel, the crystal tip
             "ability_fx_star", "ability_fx_phoenix_tail",       // 능력자 대전 E: the star's diagonals, the tail's drooping plumes
+            "ability_fx_sp_crescent", "ability_fx_sp_crescent_thin", "ability_fx_sp_pillar",   // stage sprites: the folded crescents, the pillar's diagonal planes
             "ability_fx_ring_rose", "ability_fx_ring_sky", "ability_fx_ring_flame", "ability_fx_ring_jade", "ability_fx_ring_lilac",
             "ability_fx_shard",                                 // 능력자 대전 E: the rings' diagonal bars, the shard's diamond section
             "scarecrow", "easel", "easel_canvas",   // 이젤: the splayed tripod legs

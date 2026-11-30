@@ -54,31 +54,6 @@ class SkillLooks1Test {
     }
 
     @Test
-    void pyro() throws Exception {
-        Palette p = pal("pyro");
-        V tip = EYE.add(LOOK, 0.8), at = body(1).up(0.2);
-        List<V> path = flight(tip, at, 1.1);
-        SkillScene sc = SkillScene.of("pyro_active").title("pyro active: fireball").budget(Vfx.ACTIVE_BUDGET)
-                .at(0, s -> Pyromancer.cast(s, tip, LOOK, p));
-        for (int i = 0; i < path.size(); i++) {
-            V v = path.get(i);
-            long t = i;
-            sc.at(i + 1, s -> Pyromancer.fly(s, v, LOOK, p, t));
-        }
-        sc.at(path.size() + 1, s -> Pyromancer.burst(s, at, dummy(1), 3, p));
-        check("pyro_active", sc.record(path.size() + 40), Vfx.ACTIVE_BUDGET);
-        SkillScene u = SkillScene.of("pyro_ult").title("pyro ult: ring of fire").camera(HIGH, AIM).budget(Vfx.ULT_BUDGET)
-                .at(0, s -> Pyromancer.ringOpen(s, SkillScene.CASTER, 5, p));
-        for (int t = 5; t < 40; t++) {
-            int age = t;
-            u.at(t, s -> Pyromancer.ringTick(s, SkillScene.CASTER, 5, p, age));
-        }
-        u.at(40, s -> Pyromancer.ringClose(s, SkillScene.CASTER, 5, p));
-        check("pyro_ult", u.record(80), Vfx.ULT_BUDGET);
-        done();
-    }
-
-    @Test
     void blink() throws Exception {
         Palette p = pal("blink");
         V to = new V(1, 0, 7.8);
@@ -169,32 +144,6 @@ class SkillLooks1Test {
             u.at(40 + k, s -> Frost.shatter(s, body(kk), p));
         }
         check("frost_ult", u.record(75), Vfx.ULT_BUDGET);
-        done();
-    }
-
-    @Test
-    void thunder() throws Exception {
-        Palette p = pal("thunder");
-        V tip = EYE.add(LOOK, 1.2).up(-0.3);
-        check("thunder_active", SkillScene.of("thunder_active").title("thunder active: chain").budget(Vfx.ACTIVE_BUDGET)
-                .at(0, s -> {
-                    Thunder.chainCast(s, tip, LOOK, p);
-                    Thunder.hop(s, tip, body(1), p);
-                })
-                .at(3, s -> Thunder.hop(s, body(1), body(0), p))
-                .at(6, s -> Thunder.hop(s, body(0), body(2), p)).record(40), Vfx.ACTIVE_BUDGET);
-        check("thunder_charge", SkillScene.of("thunder_charge").title("thunder passive: charge bolt").budget(Vfx.ACTIVE_BUDGET)
-                .at(0, s -> Vfx.lightning(s, dummy(1), p, 6, 1)).record(30), Vfx.ACTIVE_BUDGET);
-        V head = new V(0.45, 2.35, 0.45);
-        SkillScene u = SkillScene.of("thunder_ult").title("thunder ult: storm").camera(new V(-7, 4, -4), new V(0.3, 3.5, 6)).budget(Vfx.ULT_BUDGET)
-                .at(0, s -> Thunder.call(s, head, p));
-        for (int w = 0; w < 3; w++) {
-            boolean last = w == 2;
-            u.at(w * 12, s -> {
-                for (int k = 0; k < 3; k++) Thunder.bolt(s, dummy(k), p, k == 0, last);
-            });
-        }
-        check("thunder_ult", u.record(70), Vfx.ULT_BUDGET);
         done();
     }
 

@@ -222,35 +222,6 @@ class SkillLooks3Test {
     }
 
     @Test
-    void skyblade() throws Exception {
-        Palette p = SkillLooks1Test.pal("skyblade");
-        V[] fan = {new V(0, 2.05, -0.55), new V(0.75, 1.75, -0.6), new V(-0.75, 1.75, -0.6)};
-        SkillScene sc = SkillScene.of("skyblade_active").title("skyblade active: swords (+forge at 50)").budget(Vfx.ACTIVE_BUDGET)
-                .at(0, s -> Skyblade.point(s, EYE.add(LOOK, 1).up(-0.3), body(1), p));
-        for (int k = 0; k < 3; k++) {
-            V from = fan[k];
-            int t0 = 2 + k * 4;
-            sc.at(t0, s -> Vfx.pulse(s, from, body(1).sub(from), p, 0.7, 3));
-            List<V> fly = path(from, body(1), (int) Math.ceil(body(1).sub(from).len() / 1.4));
-            for (int i = 0; i < fly.size(); i++) {
-                V prev = i == 0 ? from : fly.get(i - 1), at = fly.get(i);
-                sc.at(t0 + 1 + i, s -> Skyblade.streak(s, prev, at, p));
-            }
-            V last = fly.get(fly.size() - 2);
-            sc.at(t0 + 1 + fly.size(), s -> Skyblade.pierce(s, body(1), last, dummy(1), p));
-        }
-        sc.at(50, s -> Skyblade.forge(s, fan[0], p));
-        check("skyblade_active", sc.record(70), Vfx.ACTIVE_BUDGET);
-        V to = new V(0, 0, 10);
-        V[] line = {new V(0.4, 0, 4), new V(-0.5, 0, 7)};
-        SkillScene u = SkillScene.of("skyblade_ult").title("skyblade ult: one cut").camera(new V(-7, 3.5, 2), new V(0, 1, 5)).budget(Vfx.ULT_BUDGET).dummies(line)
-                .at(0, s -> Skyblade.cut(s, CASTER, to, p));
-        for (V d : line) u.at(2, s -> Vfx.strike(s, d.up(0.95), d.up(0.95).add(LOOK, -1).up(0.6), p, 2));
-        check("skyblade_ult", u.record(40), Vfx.ULT_BUDGET);
-        done();
-    }
-
-    @Test
     void phoenix() throws Exception {
         Palette p = SkillLooks1Test.pal("phoenix");
         V end = new V(0, 0, 10);

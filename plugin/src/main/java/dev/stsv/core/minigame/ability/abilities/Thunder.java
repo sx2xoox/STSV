@@ -171,8 +171,8 @@ public final class Thunder extends Ability {
         java.util.Random rnd = new java.util.Random(seed);
         V top = new V(rnd.nextDouble() * 3 - 1.5, height, rnd.nextDouble() * 3 - 1.5);
         List<Sprite> out = new ArrayList<>(Looks.lightning(p, top, new V(0, 0.1, 0), 1.1, seed));
-        Pose col = Pose.of(top.x() / 2, height / 2, top.z() / 2, Turn.yTo(top), 0.9, height * 1.02, 0.9);
-        out.add(Sprite.fx("beam").tint(Tint.hot(p)).rank(1).from(col.scaled(1.6, 1, 1.6)).to(col.scaled(0.5, 1, 0.5), 2).recolor(Tint.of(p)).to(col.scaled(0.05, 1, 0.05), 2));
+        Pose col = Pose.of(top.x() / 2, height / 2, top.z() / 2, Turn.yTo(top), 0.5, height * 1.02, 0.5);
+        out.add(Sprite.fx("beam").tint(Tint.hot(p)).rank(1).from(col.scaled(1.5, 1, 1.5)).to(col.scaled(0.1, 1, 0.1), 2));
         out.add(Looks.ring("shock", p, new V(0, 0.07, 0), Turn.floor(), 0.3, last ? 2.0 : 1.5, 4).rank(0));
         if (last) {
             out.add(Looks.ring("ring", p, new V(0, 0.12, 0), Turn.floor(), 0.4, 3.2, 6).at(1).rank(1));

@@ -208,16 +208,16 @@ public final class Pyromancer extends Ability {
         Sprite inner = Sprite.fx("swirl").tint(Tint.of(p)).rank(1).at(4).from(Pose.of(0, 0.1, 0, Turn.floor(), r * 1.2));
         for (int t = 0, a = 0; t < ticks - 4; t += 4) {
             ring.to(floor.scaled(t % 8 == 0 ? 1.03 : 0.99), 4);
-            inner.to(Pose.of(0, 0.1, 0, Turn.of(Turn.y(a += 60), Turn.floor()), r * 1.9), 4);
+            inner.to(Pose.of(0, 0.1, 0, Turn.of(Turn.y(a += 60), Turn.floor()), r * 1.5), 4);
         }
         out.add(ring.gone(3));
         out.add(inner.gone(3));
         for (int i = 0; i < TONGUES; i++) {
             double a = Math.PI * 2 * i / TONGUES, x = Math.cos(a) * r, z = Math.sin(a) * r;
             boolean tall = i % 2 == 0;
-            double w = tall ? 1.5 : 1.15, h = tall ? 3.0 : 2.0;
+            double w = tall ? 2.3 : 1.7, h = tall ? 3.2 : 2.1;
             Quaternionf q = Turn.y(Math.toDegrees(-a) + rnd.nextInt(4) * 45);
-            Sprite s = Sprite.fx("flame").tint(tall ? Tint.of(p) : Tint.hot(p)).rank(tall ? 0 : 1).at(3 + i % 3)
+            Sprite s = Sprite.fx(tall ? "pillar" : "flame").tint(tall ? Tint.of(p) : Tint.hot(p)).rank(tall ? 0 : 1).at(3 + i % 3)
                     .from(Pose.of(x, 0.1, z, q, w, 0.2, w)).to(Pose.of(x, h * 0.62, z, q, w, h * 1.25, w), 3);
             int left = ticks - 8 - i % 3;
             while (left > 0) {

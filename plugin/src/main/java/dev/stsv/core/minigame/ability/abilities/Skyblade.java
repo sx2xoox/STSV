@@ -255,8 +255,8 @@ public final class Skyblade extends Ability {
     /** A sword in flight (rides on it, +z along its flight) for life ticks: a blade of light round it, a long white streak and a blue one behind. */
     static List<Sprite> flight(Palette p, int life) {
         Quaternionf q = Turn.x(90);
-        Pose aura = Pose.of(0, 0, 0.1, q, 0.75, 2.4, 0.75), tail = Pose.of(0, 0, -2.4, q, 0.3, 4.4, 0.3), wide = Pose.of(0, 0, -1.7, q, 0.6, 3.0, 0.6);
-        return List.of(Sprite.fx("lance").tint(Tint.of(p)).rank(0).from(aura.scaled(0.4)).to(aura, 2).hold(life),
+        Pose aura = Pose.of(0, 0, 0.1, q, 1.2, 3.0, 1.2), tail = Pose.of(0, 0, -2.6, q, 0.4, 4.8, 0.4), wide = Pose.of(0, 0, -1.9, q, 0.9, 3.4, 0.9);
+        return List.of(Sprite.fx("lance").tint(Tint.hot(p)).rank(0).from(aura.scaled(0.4)).to(aura, 2).hold(life),
                 Sprite.fx("streak").tint(Tint.hot(p)).rank(0).from(tail.scaled(1, 0.1, 1).at(0, 0, -0.3)).to(tail, 3).hold(life),
                 Sprite.fx("streak").tint(Tint.of(p)).rank(1).from(wide.scaled(1, 0.1, 1).at(0, 0, -0.3)).to(wide, 3).hold(life));
     }

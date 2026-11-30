@@ -155,7 +155,7 @@ public final class Looks {
         out.add(flash(p, c, r * 2.6, 1));
         Pose orb = Pose.of(c, Turn.none(), r * 1.9);
         out.add(Sprite.fx("glow").tint(Tint.hot(p)).camera().rank(0).from(orb.scaled(0.2)).ease(orb, 3).recolor(Tint.of(p)).hold(2)
-                .recolor(Tint.cool(p)).to(orb.scaled(0.8), 3).gone(2));
+                .to(orb.scaled(0.75), 2).gone(2));
         Pose shell = Pose.of(c, Turn.none(), r * 2.3);
         out.add(Sprite.fx("shell").tint(Tint.of(p)).camera().rank(1).at(1).from(shell.scaled(0.3)).ease(shell, 4).recolor(Tint.cool(p)).to(shell.scaled(1.12), 2));
         out.addAll(spikes(p, c, 8, r * 1.5, 0.3 + r * 0.08, seed));
@@ -215,7 +215,7 @@ public final class Looks {
 
     /**
      * Lightning from a to b (local points): a jagged channel of bolt segments that flashes white, flickers once and is
-     * gone, a flare where it lands. width: the channel's thickness (0.5 to 0.9 reads well). About 4 + len / 2.2 sprites.
+     * gone, a flare where it lands. width: about twice the channel's thickness (0.5 to 1 reads well). About 4 + len / 2.2 sprites.
      */
     public static List<Sprite> lightning(Palette p, V a, V b, double width, long seed) {
         Random rnd = new Random(seed);
@@ -225,7 +225,8 @@ public final class Looks {
         for (int i = 0; i + 1 < pts.size(); i++) {
             V x = pts.get(i), y = pts.get(i + 1), d = y.sub(x);
             Quaternionf q = new Quaternionf(Turn.yTo(d)).mul(Turn.y(rnd.nextInt(4) * 90));
-            Pose full = Pose.of(x.lerp(y, 0.5), q, width, d.len() * 1.06, width);
+            double w = width * 2.2;      // the channel is a fifth of the picture's width
+            Pose full = Pose.of(x.lerp(y, 0.5), q, w, d.len() * 1.06, w);
             out.add(Sprite.fx(rnd.nextBoolean() ? "bolt_a" : "bolt_b").tint(Tint.hot(p)).rank(i % 2)
                     .from(full).hold(1).recolor(Tint.of(p)).to(full.scaled(0.35, 1, 0.35), 1)
                     .recolor(Tint.hot(p)).to(full.scaled(1.15, 1, 1.15), 1).hold(1).recolor(Tint.cool(p)).to(full.scaled(0.1, 1, 0.1), 2));

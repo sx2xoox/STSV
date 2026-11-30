@@ -14,8 +14,9 @@ public record Tint(int core, int body, int edge) {
     public static final Tint SMOKE = new Tint(0x6E6A68, 0x44403F, 0x24201F);
     public static final Tint DUST = new Tint(0xD8CCB4, 0xA89A82, 0x6E6252);
 
+    /** The palette for sprites: its core and body, and a rim half way to its dark edge (a full-dark rim reads as mud at a sprite's size). */
     public static Tint of(Palette p) {
-        return new Tint(p.core(), p.body(), p.edge());
+        return new Tint(p.core(), p.body(), Vfx.mix(p.body(), p.edge(), 0.5));
     }
 
     /** One colour: itself, washed towards white inside, darkened outside. */
@@ -25,12 +26,12 @@ public record Tint(int core, int body, int edge) {
 
     /** White-hot: the palette pushed towards its core (the first frames of a flash). */
     public static Tint hot(Palette p) {
-        return new Tint(0xFFFFFF, p.core(), p.body());
+        return new Tint(0xFFFFFF, p.core(), Vfx.mix(p.core(), p.body(), 0.7));
     }
 
     /** Cooling: the palette pushed towards its edge (the last frames of something dying away). */
     public static Tint cool(Palette p) {
-        return new Tint(Vfx.mix(p.core(), p.body(), 0.6), Vfx.mix(p.body(), p.edge(), 0.3), Vfx.mix(p.body(), p.edge(), 0.75));
+        return new Tint(Vfx.mix(p.core(), p.body(), 0.6), Vfx.mix(p.body(), p.edge(), 0.3), Vfx.mix(p.body(), p.edge(), 0.7));
     }
 
     /** All three layers one colour (a flat silhouette). */
