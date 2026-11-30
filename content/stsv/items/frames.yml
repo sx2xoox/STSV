@@ -1,0 +1,19 @@
+# 투명 액자: 물건을 넣으면 액자 틀이 사라지고 물건만 보임. 비우면 틀이 다시 보여서 찾아 뗄 수 있음.
+# 바닐라 액자 아이템에 커스텀 id 를 붙인 것 (반짝임으로 구분). 걸면 액자에 표시가 남고, 떼면 이 아이템이 다시 나옴.
+# 만들기: recipes/frames.yml (액자 + 유리판). 코드 InvisibleFrameModule (아이템 id 를 바꾸면 코드도 같이)
+
+invisible_frame:
+  material: item_frame
+  name: "<#bfe6ff>투명 액자"
+  lore:
+    - "<gray>물건을 넣으면 틀이 사라짐"
+    - "<gray>비우면 다시 보여요"
+  glint: true
+
+invisible_glow_frame:
+  material: glow_item_frame
+  name: "<#bfe6ff>투명 발광 액자"
+  lore:
+    - "<gray>물건을 넣으면 틀이 사라짐 · 빛남"
+    - "<gray>비우면 다시 보여요"
+  glint: true

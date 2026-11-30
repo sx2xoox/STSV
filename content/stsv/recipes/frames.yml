@@ -1,0 +1,11 @@
+# 투명 액자 (items/frames.yml): 액자 + 유리판 아무 데나
+
+invisible_frame:
+  type: shapeless
+  ingredients: [minecraft:item_frame, minecraft:glass_pane]
+  result: stsv:invisible_frame
+
+invisible_glow_frame:
+  type: shapeless
+  ingredients: [minecraft:glow_item_frame, minecraft:glass_pane]
+  result: stsv:invisible_glow_frame

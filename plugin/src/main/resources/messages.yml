@@ -536,6 +536,10 @@ party-firework:
   wait: "<gray>폭죽 준비 중 <white>{seconds}초"
   not-now: "<red>지금은 폭죽을 쏠 수 없습니다."
 
+# 투명 액자
+invisible-frame:
+  converted: "<gray>투명 액자로 바꿨어요"
+
 tuning:
   kind:
     paint: "도색"

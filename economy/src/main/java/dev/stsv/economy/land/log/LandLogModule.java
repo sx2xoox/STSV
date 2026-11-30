@@ -382,8 +382,10 @@ public final class LandLogModule extends EcoModule {
         }
     }
 
-    /** The item a frame, painting or armor stand is made from. */
+    /** The item a frame, painting or armor stand is made from (an invisible frame: the core's 투명 액자). */
     private static ItemStack itemOf(Entity en) {
+        ItemStack invisible = dev.stsv.core.fun.InvisibleFrameModule.itemOf(en);
+        if (invisible != null) return invisible;
         Material m = Material.matchMaterial(en.getType().name());
         return m != null && m.isItem() ? new ItemStack(m) : null;
     }

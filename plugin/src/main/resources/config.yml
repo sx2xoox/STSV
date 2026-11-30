@@ -488,6 +488,11 @@ party-firework:
   # 나는 중에 다시 쏘기까지 (초)
   flight-cooldown-seconds: 1.0
 
+# 투명 액자 (contents/stsv/items/frames.yml, 만들기: 액자 + 유리판). 물건이 들어 있으면 틀이 안 보이고, 비면 보임
+invisible-frame:
+  # 물건이 든 보통 액자를 유리판을 들고 웅크리고 우클릭하면 투명 액자로 바꿈 (유리판 1개 씀)
+  convert-with-pane: true
+
 
 # 화면 표시 (HUD): 오른쪽 사이드바, 체력·배고픔·방어 바, 화면 아래 안내 문구
 hud:
