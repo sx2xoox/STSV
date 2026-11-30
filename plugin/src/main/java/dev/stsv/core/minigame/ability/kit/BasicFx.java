@@ -156,6 +156,8 @@ public final class BasicFx {
     public Swing swing(Sink s, Supplier<Cast> stage, Pose pose, double charge, long now) {
         Swing w = begin(stage, pose, charge, now);
         if (drawn == now || !style.melee()) return w;
+        // a click before the weapon has charged shows and sounds nothing: spam-clicking must not spray small effects
+        if (!w.full()) return w;
         drawn = now;
         Frame fr = w.frame(), level = fr.roll(-w.roll());
         V ear = fr.o();
@@ -236,6 +238,7 @@ public final class BasicFx {
             return;
         }
         Swing w = begin(stage, attacker, charge, now);
+        if (!w.full()) return;      // an uncharged poke: the damage number says enough
         boolean first = hitAt != now;
         hitAt = now;
         double power = !w.full() ? 0.55 : w.finisher() ? 1.6 : 1.0;

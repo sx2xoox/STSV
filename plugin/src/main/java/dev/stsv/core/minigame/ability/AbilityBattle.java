@@ -683,6 +683,14 @@ public final class AbilityBattle implements Listener, TabExecutor {
         }
     }
 
+    /** Nobody gets hungry in a match: a long fight would otherwise run the food bar down to where sprinting stops. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onFood(org.bukkit.event.entity.FoodLevelChangeEvent e) {
+        if (!(e.getEntity() instanceof Player p) || !present(p)) return;
+        e.setCancelled(true);
+        if (p.getFoodLevel() < 20) p.setFoodLevel(20);
+    }
+
     @EventHandler(priority = EventPriority.HIGH)
     public void onRegain(EntityRegainHealthEvent e) {
         if (!(e.getEntity() instanceof Player p) || !present(p)) return;

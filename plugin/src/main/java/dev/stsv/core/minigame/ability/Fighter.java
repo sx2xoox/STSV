@@ -32,6 +32,9 @@ final class Fighter {
     int kills, assists;
     double dealt, taken;
     long lastBolt = Long.MIN_VALUE / 2, lastRightClick = Long.MIN_VALUE / 2, lastSwing = Long.MIN_VALUE / 2;
+    /** Whom the vanilla hit of this tick's swing landed on (the sweep leaves them out), and when. */
+    java.util.UUID basicVictim;
+    long basicVictimAt = Long.MIN_VALUE / 2;
     long lastHurt = Long.MIN_VALUE / 2;
     boolean ultReadyTold;
     int spawn;

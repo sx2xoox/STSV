@@ -52,12 +52,23 @@ public final class StageWorld implements Surface {
         this.track = track;
     }
 
+    /**
+     * The pack's item model of a sprite's id. Items declared in the content (the tintable sprites, the weapons, the
+     * icons, the two flat decals) are "stsv:&lt;id&gt;"; a bare 3D model of content/stsv/models (the anvil, the mask, the rift
+     * ...) only has the definition every model gets, "stsv:model/&lt;id&gt;" (PackBuilder.convertModels).
+     */
+    static String key(String model) {
+        if (model.startsWith("model/") || model.startsWith("ability_fx_sp_") || model.startsWith("ability_weapon_")
+                || model.startsWith("ability_icon_") || model.equals("ability_fx_warn") || model.equals("ability_fx_clock")) return model;
+        return "model/" + model;
+    }
+
     /** The item that shows model in tint: any dyeable item, its model and three colours set (see ability_sprites.py). */
     private ItemStack stack(String model, Tint tint) {
         return stacks.computeIfAbsent(model + "|" + tint.core() + "|" + tint.body() + "|" + tint.edge(), k -> {
             ItemStack it = new ItemStack(Material.LEATHER_HORSE_ARMOR);
             it.editMeta(LeatherArmorMeta.class, m -> {
-                m.setItemModel(new NamespacedKey("stsv", model));
+                m.setItemModel(new NamespacedKey("stsv", key(model)));
                 m.setColor(Color.fromRGB(tint.body() & 0xFFFFFF));
                 CustomModelDataComponent c = m.getCustomModelDataComponent();
                 c.setColors(List.of(Color.fromRGB(tint.core() & 0xFFFFFF), Color.fromRGB(tint.edge() & 0xFFFFFF)));

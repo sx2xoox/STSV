@@ -12,6 +12,7 @@ import dev.stsv.core.minigame.ability.kit.Fx;
 import dev.stsv.core.minigame.ability.kit.Hit;
 import dev.stsv.core.minigame.ability.kit.Host;
 import dev.stsv.core.minigame.ability.kit.Illusions;
+import dev.stsv.core.minigame.ability.kit.Shape;
 import dev.stsv.core.minigame.ability.kit.Projectile;
 import dev.stsv.core.minigame.ability.kit.Result;
 import dev.stsv.core.minigame.ability.kit.Scheduler;
@@ -779,7 +780,9 @@ final class Match implements Host {
         Ability a = f.ability;
         if (w.attack() == AbilitySpec.Attack.MELEE)
             guard(f, "basicFx", () -> basicFx(f).swing(new VfxWorld(f.ctx), () -> basicCast(f), pose(p), charge, now));
-        guard(f, "swing", a::swing);
+        if (w.attack() == AbilitySpec.Attack.MELEE && charge >= 0.9) sweep(f, p, w);
+        // the ability's own swing extras only with a charged swing (a staff's click is gated by its bolt interval below)
+        if (w.attack() != AbilitySpec.Attack.MELEE || charge >= 0.9) guard(f, "swing", a::swing);
         if (w.attack() != AbilitySpec.Attack.BOLT || now - f.lastBolt < w.interval()) return;
         f.lastBolt = now;
         Location eye = p.getEyeLocation();
@@ -795,6 +798,49 @@ final class Match implements Host {
         });
         guard(f, "bolt", () -> a.bolt(shot));
         shot.launch();
+    }
+
+    /** Secondary targets of a sweep take this share of the weapon's damage. */
+    private static final double SWEEP_SHARE = 0.7;
+
+    /**
+     * A charged melee swing hits what its effect covers, not only the body under the crosshair: a slash everyone in
+     * the arc, a thrust everyone on the line, a smash everyone round where it lands. Whoever the vanilla hit landed
+     * on (this same tick, before the swing arrives) took the full blow already; without one the nearest takes it.
+     * The others take {@link #SWEEP_SHARE}. Nothing through walls.
+     */
+    private void sweep(Fighter f, Player p, AbilitySpec.Weapon w) {
+        Location feet = p.getLocation();
+        Vector look = feet.getDirection().setY(0);
+        if (look.lengthSquared() < 1e-6) return;
+        look.normalize();
+        double reach = w.reach();
+        Shape shape;
+        Location centre = feet;
+        switch (w.fx()) {
+            case THRUST -> shape = Shape.line(look, reach + 1.0, 0.7);
+            case SMASH -> {
+                shape = Shape.circle(2.0);
+                centre = feet.clone().add(look.clone().multiply(Math.max(1.2, reach * 0.65)));
+            }
+            case FIST -> shape = Shape.cone(look, Math.toRadians(35), reach + 0.3);
+            default -> shape = Shape.cone(look, Math.toRadians(60), reach + 0.5);
+        }
+        boolean hadVictim = f.basicVictimAt == now && f.basicVictim != null;
+        List<LivingEntity> in = new ArrayList<>();
+        for (LivingEntity t : targetsOf(f.id)) {
+            if (!t.isValid() || !t.getWorld().equals(feet.getWorld())) continue;
+            if (hadVictim && t.getUniqueId().equals(f.basicVictim)) continue;
+            if (Math.abs(t.getLocation().getY() - feet.getY()) > 2.5) continue;
+            if (shape.contains(centre, t) && p.hasLineOfSight(t)) in.add(t);
+        }
+        if (in.isEmpty()) return;
+        in.sort(java.util.Comparator.comparingDouble(t -> t.getLocation().distanceSquared(feet)));
+        boolean first = !hadVictim;
+        for (LivingEntity t : in) {
+            damage(p, t, first ? w.damage() : w.damage() * SWEEP_SHARE, Hit.Kind.BASIC, w.name(), false);
+            first = false;
+        }
     }
 
     /** How charged the weapon was at this swing (0..1): ticks since the last swing against its attacks a second. */
@@ -1004,7 +1050,16 @@ final class Match implements Host {
         }
         if (by instanceof Player bp && landed > 0 && anyCtx() != null) Fx.number(af != null && af.ctx != null ? af.ctx : anyCtx(), Ctx.middle(victim).add(0, 0.5, 0), landed,
                 kind == Hit.Kind.BASIC ? 0xFFFFFF : af != null && af.ctx != null ? af.ctx.rgb() : 0xFFFFFF, landed >= 6, viewersOf(bp));
+        if (kind == Hit.Kind.BASIC && pend == null && af != null) {
+            af.basicVictim = victim.getUniqueId();
+            af.basicVictimAt = now;
+        }
         if (kind == Hit.Kind.BASIC && by instanceof Player bp && af != null && landed > 0) basicHit(af, bp, victim, projectile);
+        // vanilla drops the sprint of whoever lands a sprinting hit; in a fight that is every other swing, so give it back
+        if (kind == Hit.Kind.BASIC && !projectile && by instanceof Player sp && sp.isSprinting())
+            scheduler.later(NOBODY, "sprint", 2, () -> {
+                if (sp.isValid() && !sp.isSprinting() && sp.getFoodLevel() > 6 && !sp.isSneaking()) sp.setSprinting(true);
+            });
         if (dummy) {
             dummyHit.put(victim.getUniqueId(), now);
             if (finalDamage >= health) {
