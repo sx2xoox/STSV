@@ -12,6 +12,7 @@ import dev.stsv.core.minigame.ability.kit.stage.Limits;
 import dev.stsv.core.minigame.ability.kit.stage.Looks;
 import dev.stsv.core.minigame.ability.kit.stage.Place;
 import dev.stsv.core.minigame.ability.kit.stage.Pose;
+import org.joml.Quaternionf;
 import dev.stsv.core.minigame.ability.kit.stage.Sprite;
 import dev.stsv.core.minigame.ability.kit.stage.StagePlayer.Cast;
 import dev.stsv.core.minigame.ability.kit.stage.Tint;
@@ -134,22 +135,43 @@ public final class Thunder extends Ability {
     // The looks (pure sprite timelines: previewed by StageLooksTest)
     // ------------------------------------------------------------------------------------------
 
-    /** The spear lifting the chain (origin: its tip, +z along the aim): a star of light, a ring of it thrown forward. */
+    /** The chain leaves the spear (origin: its head, +z along the aim): a flare, a jagged burst, a shock ring, lines flying off. */
     static List<Sprite> chainCast(Palette p) {
-        return List.of(Looks.flash(p, new V(0, 0, 0), 1.7, 1), Looks.ring("shock", p, new V(0, 0, 0.3), Turn.none(), 0.15, 0.75, 3).rank(1));
+        return List.of(Looks.flash(p, new V(0, 0, 0), 2.4, 1), Looks.burst(p, new V(0, 0, 0.15), Turn.none(), 1.8, 1).rank(1),
+                Looks.ring("shock", p, new V(0, 0, 0.3), Turn.none(), 0.15, 1.0, 3).rank(1), Looks.lines(p, new V(0, 0, 0.35), Turn.none(), 1.2, 3.2, 3));
     }
 
     /**
-     * One jump of the chain (origin: where it leaps from; to: where it lands, relative): the jagged channel flashing
-     * and flickering, and on the struck body a burst of light, a ring snapping out round it, sparks of lightning off it.
+     * One jump of the chain (origin: where it leaps from; to: where it lands, relative): a thick jagged channel
+     * flashing and flickering round a straight white core, and on the struck body a ball of light, a jagged burst and
+     * a shock ring snapping out, lines and sparks of lightning off it. At most 14 sprites (three jumps fit an active).
      */
     static List<Sprite> hop(Palette p, V to, long seed) {
-        List<Sprite> out = new ArrayList<>(Looks.lightning(p, new V(0, 0, 0), to, 0.8, seed));
-        out.add(Looks.ring("shock", p, to, Turn.zTo(to.mul(-1)), 0.2, 1.0, 3).at(1).rank(1));
+        List<Sprite> out = new ArrayList<>();
         java.util.Random rnd = new java.util.Random(seed);
-        for (int i = 0; i < 3; i++) {
-            V d = Looks.sphere(i, 3, rnd.nextDouble() * 6).add(V.UP, 0.4).norm();
-            Pose a = Pose.of(to.add(d, 0.3), Turn.yTo(d), 0.35, 0.5, 0.35), b = Pose.of(to.add(d, 0.9), Turn.yTo(d), 0.4, 1.3, 0.4);
+        double len = to.len();
+        // the channel: few, fat segments (read from across an arena), each flashing white, flickering, gone
+        List<V> pts = Looks.jagged(new V(0, 0, 0), to, Math.max(2.2, len / 5), Math.min(1.0, len * 0.11), rnd);
+        for (int i = 0; i + 1 < pts.size(); i++) {
+            V x = pts.get(i), y = pts.get(i + 1), d = y.sub(x);
+            Quaternionf q = new Quaternionf(Turn.along(d)).mul(Turn.y(rnd.nextInt(2) * 90));
+            Pose full = Pose.of(x.lerp(y, 0.5), q, 3.4, d.len() * 1.08, 3.4);
+            out.add(Sprite.fx(rnd.nextBoolean() ? "bolt_a" : "bolt_b").tint(Tint.hot(p)).rank(i % 2)
+                    .from(full).hold(1).recolor(Tint.of(p)).to(full.scaled(0.4, 1, 0.4), 1)
+                    .recolor(Tint.hot(p)).to(full.scaled(1.2, 1, 1.2), 1).hold(1).recolor(Tint.cool(p)).to(full.scaled(0.1, 1, 0.1), 2));
+        }
+        Pose core = Pose.of(to.mul(0.5), Turn.along(to), 0.55, len, 0.55);
+        out.add(Sprite.fx("beam").tint(Tint.hot(p)).rank(0).from(core.scaled(1.6, 1, 1.6)).to(core, 1).hold(1).recolor(Tint.of(p)).to(core.scaled(0.08, 1, 0.08), 3));
+        // the struck body
+        Quaternionf face = Turn.zTo(to.mul(-1));
+        out.add(Looks.flash(p, to, 3.6, 2));
+        out.add(Looks.glow(Tint.hot(p), to, 2.3, 1, 2, 3).rank(0));
+        out.add(Looks.burst(p, to, face, 2.6, 1).rank(1));
+        out.add(Looks.ring("shock", p, to, face, 0.2, 1.4, 3).at(1).rank(1));
+        out.add(Looks.lines(p, to, face, 1.4, 4.0, 3).at(1));
+        for (int i = 0; i < 2; i++) {
+            V d = Looks.sphere(i, 2, rnd.nextDouble() * 6).add(V.UP, 0.6).norm();
+            Pose a = Pose.of(to.add(d, 0.4), Turn.along(d), 0.9, 0.7, 0.9), b = Pose.of(to.add(d, 1.2), Turn.along(d), 1.1, 1.9, 1.1);
             out.add(Sprite.fx(i % 2 == 0 ? "bolt_a" : "bolt_b").tint(Tint.hot(p)).rank(2).at(1).from(a).to(b, 2).recolor(Tint.of(p)).to(b.scaled(0.15, 1.1, 0.15), 2));
         }
         return out;

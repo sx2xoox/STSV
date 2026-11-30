@@ -166,7 +166,7 @@ ability_fx_sp_arrow:
   max-stack: 1
 ability_fx_sp_card:
   material: leather_horse_armor
-  name: <gray>이펙트 · 카드 (가로 2 : 세로 3 으로 보일 것)
+  name: <gray>이펙트 · 카드 (가로 2, 세로 3 비율로 보일 것)
   model: ability_fx_sp_card
   tint: dye
   max-stack: 1
@@ -192,6 +192,18 @@ ability_fx_sp_crest:
   material: leather_horse_armor
   name: <gray>이펙트 · 땅 물결의 마루 (가로로 넓음)
   model: ability_fx_sp_crest
+  tint: dye
+  max-stack: 1
+ability_fx_sp_funnel:
+  material: leather_horse_armor
+  name: <gray>이펙트 · 회오리 깔때기 (y축, 위가 넓음)
+  model: ability_fx_sp_funnel
+  tint: dye
+  max-stack: 1
+ability_fx_sp_tail:
+  material: leather_horse_armor
+  name: <gray>이펙트 · 혜성 꼬리 (머리가 +y, 끝이 풀림)
+  model: ability_fx_sp_tail
   tint: dye
   max-stack: 1
 ability_fx_sp_orbit:

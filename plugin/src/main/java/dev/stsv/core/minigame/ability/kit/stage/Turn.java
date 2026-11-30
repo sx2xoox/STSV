@@ -38,6 +38,25 @@ public final class Turn {
         return x(90);
     }
 
+    /**
+     * A long sprite (a beam, a spear, a streak) laid along +z, and rolled an eighth turn about its length: its two
+     * crossed planes then show as an X, so from above, beside and behind one of them catches the light (laid flat, the
+     * upright plane is in shade from the side and the level one is dark from below).
+     */
+    public static Quaternionf forward() {
+        return of(x(90), y(45));
+    }
+
+    /** As {@link #forward()}, pointing back along -z. */
+    public static Quaternionf backward() {
+        return of(x(-90), y(45));
+    }
+
+    /** As {@link #yTo(V)}, rolled an eighth turn about dir (see {@link #forward()}). */
+    public static Quaternionf along(V dir) {
+        return yTo(dir).mul(y(45));
+    }
+
     /** Takes a long sprite's own +y to dir (a beam, a shard, a streak pointed some way). */
     public static Quaternionf yTo(V dir) {
         Vector3f to = new Vector3f((float) dir.x(), (float) dir.y(), (float) dir.z());

@@ -1,7 +1,7 @@
 # 직업 발견품, 직업 기계 생산품, 직업 기계, 공용 기계(압착기)와 그 생산품. 설명은 꼭 필요한 것만 (만드는 법은 기계의 레시피 목록에, 만든 사람은 제작 표시에).
 # 생산품은 누구나 직업 기계로 만들 수 있음 (그 직업이면 경험치·직업 효과). 레시피는 machines.yml.
 # 아이콘: tools/assetgen/economy_goods.py (4세대: goods_tier4.py), 기계 모델: tools/assetgen/economy_machines.py
-# 관리자 아이템 목록: 예전 손질감 (더 만들 수 없음) 은 browse: false (정확한 id 로 검색할 때만), 낚시 발견품 물고기는 browse-tab: fish.
+# 관리자 아이템 목록: 예전 손질감 (더 만들 수 없음: 2026-11 말 손질대에서 다시 만들게 된 어묵 · 젓갈 줄은 빼고) 은 browse: false (정확한 id 로 검색할 때만), 낚시 발견품 물고기는 browse-tab: fish.
 
 # ── 발견품 (광부: 광석에서, 어부: 낚시로) ──────────────────────────
 rough_ruby:
@@ -249,7 +249,7 @@ dried_pollack:
   lore: ["<gray>명태를 꼬챙이에 꿰어 바닷바람에 말린 포"]
   texture: dried_pollack
 
-# ── 손질대 · 어부 (연마 진주) · 예전 손질감 (2026-11 전: 이제 만들 수 없고 상점에 팔 수만 있음) ─────────
+# ── 손질대 · 어부 (연마 진주 · 혼자 만드는 어묵 · 젓갈 · 회) · 예전 손질감 (예전 물건 lore 가 붙은 것: 만들 수 없고 상점에 팔 수만 있음) ─────────
 cod_fillet:
   browse: false
   material: paper
@@ -272,17 +272,15 @@ prepared_puffer:
   texture: prepared_puffer
 
 smoked_salmon:
-  browse: false
   material: paper
-  name: "<#4fc3f7>훈제 연어"
-  lore: ["<dark_gray>예전 물건 · 더 만들 수 없음", "<gray>상점에 팔 수 있음"]
+  name: "<#4fc3f7>훈제 생선"
+  lore: ["<gray>고급 생선살을 장작 연기에 익힌 것"]
   texture: smoked_salmon
 
 seabream_sashimi:
-  browse: false
   material: paper
   name: "<#4fc3f7>모둠회"
-  lore: ["<dark_gray>예전 물건 · 더 만들 수 없음", "<gray>상점에 팔 수 있음"]
+  lore: ["<gray>특선 생선살을 썰어 다시마에 올린 회"]
   texture: seabream_sashimi
 
 tuna_sashimi:
@@ -298,31 +296,27 @@ polished_pearl:
   texture: polished_pearl
 
 sukhoe:
-  browse: false
   material: paper
-  name: "<#4fc3f7>숙회"
-  lore: ["<dark_gray>예전 물건 · 더 만들 수 없음", "<gray>상점에 팔 수 있음"]
+  name: "<#4fc3f7>전복 숙회"
+  lore: ["<gray>전복과 생선살을 살짝 데친 것"]
   texture: sukhoe
 
 fishcake:
-  browse: false
   material: paper
   name: "<#4fc3f7>어묵"
-  lore: ["<dark_gray>예전 물건 · 더 만들 수 없음", "<gray>상점에 팔 수 있음"]
+  lore: ["<gray>어묵 반죽을 꼬치에 꿰어 익힌 것"]
   texture: fishcake
 
 caviar:
-  browse: false
   material: paper
   name: "<#4fc3f7>캐비아"
-  lore: ["<dark_gray>예전 물건 · 더 만들 수 없음", "<gray>상점에 팔 수 있음"]
+  lore: ["<gray>진귀한 생선살의 알을 소금에 절인 것"]
   texture: caviar
 
 seafood_feast:
-  browse: false
   material: paper
   name: "<#4fc3f7>해물 한상"
-  lore: ["<dark_gray>예전 물건 · 더 만들 수 없음", "<gray>상점에 팔 수 있음"]
+  lore: ["<gray>젓갈과 캐비아를 한 상에 차린 것"]
   texture: seafood_feast
 
 shrimp_meat:
@@ -354,10 +348,9 @@ hongeo:
   texture: hongeo
 
 jeotgal:
-  browse: false
   material: paper
   name: "<#4fc3f7>젓갈"
-  lore: ["<dark_gray>예전 물건 · 더 만들 수 없음", "<gray>상점에 팔 수 있음"]
+  lore: ["<gray>생선살을 액젓에 오래 삭힌 것"]
   texture: jeotgal
 
 salted_mackerel:
@@ -368,10 +361,9 @@ salted_mackerel:
   texture: salted_mackerel
 
 fish_sauce:
-  browse: false
   material: paper
-  name: "<#4fc3f7>까나리 액젓"
-  lore: ["<dark_gray>예전 물건 · 더 만들 수 없음", "<gray>상점에 팔 수 있음"]
+  name: "<#4fc3f7>액젓"
+  lore: ["<gray>잔 물고기를 통째로 오래 삭힌 장"]
   texture: fish_sauce
 
 # ── 대장간 · 대장장이 ─────────────────────────────────────────
@@ -1080,10 +1072,9 @@ saeujeot:
   texture: saeujeot
 
 fish_paste:
-  browse: false
   material: paper
   name: "<#4fc3f7>어묵 반죽"
-  lore: ["<dark_gray>예전 물건 · 더 만들 수 없음", "<gray>상점에 팔 수 있음"]
+  lore: ["<gray>생선살을 다시마와 함께 으깬 반죽 · 어묵 재료"]
   texture: fish_paste
 
 mulhoe:

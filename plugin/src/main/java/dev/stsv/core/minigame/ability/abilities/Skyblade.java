@@ -238,40 +238,73 @@ public final class Skyblade extends Ability {
     // The looks (pure sprite timelines: previewed by StageLooksTest)
     // ------------------------------------------------------------------------------------------
 
-    /** A sword drawn out of the air (origin: its place, upright): a star, a ring of light opening round it, a blade of light closing to it. */
+    /**
+     * A sword drawn out of the air (origin: its place, upright): a star, a jagged burst of light and a ring opening
+     * round it, lines flying off, a broad blade of light closing to the sword and lingering as a thin line. 5 sprites.
+     */
     static List<Sprite> forge(Palette p) {
-        Pose blade = Pose.of(0, 0, 0, Turn.none(), 0.5, 2.6, 0.5);
-        return List.of(Looks.flash(p, new V(0, 0, 0), 1.3, 1), Looks.ring("ring", p, new V(0, 0, 0), Turn.none(), 0.15, 0.9, 4).rank(1),
-                Sprite.fx("lance").tint(Tint.hot(p)).rank(1).from(blade.scaled(2.2, 0.2, 2.2)).to(blade, 2).recolor(Tint.of(p)).to(blade.scaled(0.1, 1.2, 0.1), 3));
+        Quaternionf up = Turn.y(45);
+        Pose blade = Pose.of(0, 0.1, 0, up, 0.9, 3.4, 0.9);
+        return List.of(Looks.flash(p, new V(0, 0, 0), 2.0, 1), Looks.burst(p, new V(0, 0, 0), Turn.none(), 1.9, 0).rank(1),
+                Looks.ring("shock", p, new V(0, 0, 0), Turn.none(), 0.15, 1.2, 4).rank(1), Looks.lines(p, new V(0, 0, 0), Turn.none(), 1.0, 3.0, 4),
+                Sprite.fx("spear").tint(Tint.hot(p)).rank(0).from(blade.scaled(1.4, 0.3, 1.4)).to(blade, 2).recolor(Tint.of(p)).hold(1)
+                        .recolor(Tint.cool(p)).to(blade.scaled(0.1, 1.2, 0.1), 3));
     }
 
-    /** The sword hand thrown forward (origin: the hand, +z to the mark len away): a thin line of light snapping out and thinning away. */
+    /**
+     * The sword hand thrown forward (origin: the hand, +z to the mark len away): a lance of light snapping out to the
+     * mark and thinning away, the air popped open at the hand, a ring and a star on the mark: the order to go. 5 sprites.
+     */
     static List<Sprite> point(Palette p, double len) {
-        Pose line = Pose.of(0, 0, len / 2, Turn.x(90), 0.22, len, 0.22);
-        return List.of(Sprite.fx("beam").tint(Tint.hot(p)).rank(0).from(line.scaled(1, 0.15, 1).at(0, 0, len * 0.08)).to(line, 2).recolor(Tint.of(p))
-                .to(line.scaled(0.1, 1, 0.1), 3), Looks.flash(p, new V(0, 0, len), 0.9, 1).at(2));
+        Quaternionf q = Turn.forward();
+        Pose line = Pose.of(0, 0, len / 2, q, 0.75, len, 0.75), core = Pose.of(0, 0, len / 2, q, 0.3, len, 0.3);
+        Pose b0 = Pose.of(0, 0, 0.3, q, 0.6, 0.6, 0.6), b1 = Pose.of(0, 0, 1.2, q, 1.7, 1.4, 1.7);
+        V mark = new V(0, 0, len);
+        return List.of(Sprite.fx("spear").tint(Tint.hot(p)).rank(0).from(line.scaled(1, 0.15, 1).at(0, 0, len * 0.08)).to(line, 2).recolor(Tint.of(p)).hold(1)
+                        .recolor(Tint.cool(p)).to(line.scaled(0.1, 1, 0.1), 3),
+                Sprite.fx("beam").tint(Tint.hot(p)).rank(0).from(core.scaled(1, 0.15, 1).at(0, 0, len * 0.08)).to(core, 2).hold(3).to(core.scaled(0.1, 1, 0.1), 3),
+                Sprite.fx("bow").tint(Tint.hot(p)).rank(1).from(b0).to(b1, 2).recolor(Tint.cool(p)).to(b1.moved(0, 0, 0.8).scaled(1.3, 0.25, 1.3), 3),
+                Looks.flash(p, mark, 1.8, 2).at(2), Looks.ring("ring", p, mark, Turn.none(), 0.2, 1.1, 4).at(2).rank(1));
     }
 
-    /** A sword in flight (rides on it, +z along its flight) for life ticks: a blade of light round it, a long white streak and a blue one behind. */
+    /**
+     * A sword in flight (rides on it, +z along its flight) for life ticks: a broad blade of light round it, the air
+     * torn open at its point, a ball of light on it (bright from every side), a long white streak inside a wide blue
+     * one behind. 5 sprites.
+     */
     static List<Sprite> flight(Palette p, int life) {
-        Quaternionf q = Turn.x(90);
-        Pose aura = Pose.of(0, 0, 0.1, q, 1.2, 3.0, 1.2), tail = Pose.of(0, 0, -2.6, q, 0.4, 4.8, 0.4), wide = Pose.of(0, 0, -1.9, q, 0.9, 3.4, 0.9);
-        return List.of(Sprite.fx("lance").tint(Tint.hot(p)).rank(0).from(aura.scaled(0.4)).to(aura, 2).hold(life),
+        Quaternionf q = Turn.forward();
+        Pose aura = Pose.of(0, 0, 0.2, q, 1.7, 3.6, 1.7), tail = Pose.of(0, 0, -2.9, q, 0.6, 5.4, 0.6), wide = Pose.of(0, 0, -2.0, q, 1.5, 3.8, 1.5),
+                nose = Pose.of(0, 0, 1.2, q, 1.9, 1.6, 1.9);
+        return List.of(Sprite.fx("spear").tint(Tint.hot(p)).rank(0).from(aura.scaled(0.4)).to(aura, 2).hold(life),
+                Looks.pulse(Sprite.fx("glow").tint(Tint.hot(p)).camera().rank(0), Pose.of(0, 0, 0.5, Turn.none(), 1.3), 1.25, 6, life),
+                Sprite.fx("bow").tint(Tint.of(p)).rank(1).from(nose.scaled(0.4)).to(nose, 2).hold(life),
                 Sprite.fx("streak").tint(Tint.hot(p)).rank(0).from(tail.scaled(1, 0.1, 1).at(0, 0, -0.3)).to(tail, 3).hold(life),
                 Sprite.fx("streak").tint(Tint.of(p)).rank(1).from(wide.scaled(1, 0.1, 1).at(0, 0, -0.3)).to(wide, 3).hold(life));
     }
 
-    /** A sword strikes home (origin: where, +z back the way it came; drop: how far the floor is under it): a burst, a ring, splinters of light, a ring over the floor. */
+    /**
+     * A sword strikes home (origin: where, +z back the way it came; drop: how far the floor is under it): a flash, a
+     * jagged burst and a shock ring thrown back, lines flying off, the blade of light going on through and out of the
+     * back, splinters of light tossed off, a ring over the floor. 10 sprites.
+     */
     static List<Sprite> pierce(Palette p, double drop, long seed) {
         List<Sprite> out = new ArrayList<>();
-        out.add(Looks.flash(p, new V(0, 0, 0.2), 2.0, 1));
-        out.add(Looks.ring("shock", p, new V(0, 0, 0.2), Turn.none(), 0.2, 1.0, 3).rank(1));
+        V at = new V(0, 0, 0.2);
+        out.add(Looks.flash(p, at, 2.8, 1));
+        out.add(Looks.burst(p, at, Turn.none(), 2.6, 1));
+        out.add(Looks.ring("shock", p, at, Turn.none(), 0.2, 1.4, 3).rank(1));
+        out.add(Looks.lines(p, at.add(new V(0, 0, 0.1)), Turn.none(), 1.4, 3.8, 3));
+        Quaternionf back = Turn.backward();
+        Pose out0 = Pose.of(0, 0, -0.4, back, 1.0, 0.8, 1.0), out1 = Pose.of(0, 0, -1.7, back, 1.5, 3.2, 1.5);
+        out.add(Sprite.fx("spear").tint(Tint.hot(p)).rank(0).from(out0).to(out1, 2).recolor(Tint.of(p)).hold(1).recolor(Tint.cool(p))
+                .to(out1.scaled(0.1, 1.15, 0.1).moved(0, 0, -0.5), 3));
         java.util.Random rnd = new java.util.Random(seed);
         for (int i = 0; i < 4; i++) {
             V d = new V(Math.cos(i * 1.57 + 0.5), Math.sin(i * 1.57 + 0.5), 0.5).norm();
-            out.add(Looks.toss(Sprite.fx("shard").tint(i % 2 == 0 ? Tint.hot(p) : Tint.of(p)).rank(2), new V(0, 0, 0.2), d.mul(0.2).up(0.08), 0.05, 7, 0.5, rnd));
+            out.add(Looks.toss(Sprite.fx("shard").tint(i % 2 == 0 ? Tint.hot(p) : Tint.of(p)).rank(2), at, d.mul(0.24).up(0.1), 0.05, 8, 0.7, rnd));
         }
-        out.add(Looks.ring("ring", p, new V(0, -drop + 0.1, 0), Turn.zTo(V.UP), 0.3, 1.6, 4).at(1).rank(2));
+        out.add(Looks.ring("ring", p, new V(0, -drop + 0.1, 0), Turn.zTo(V.UP), 0.3, 1.9, 4).at(1).rank(2));
         return out;
     }
 

@@ -109,7 +109,7 @@ class DockTest {
                 "economy:steel_ingot", "economy:compressed_stone", "economy:hanjeongsik", "economy:treasure_fish_meat"))
             assertTrue(finished.contains(id), id);
         // the 손질대's old goods (shop.yml legacy: still sold to the shop, made by nothing) are not finished goods any more
-        for (String id : List.of("economy:seafood_feast", "economy:caviar", "economy:cod_fillet")) {
+        for (String id : List.of("economy:gulbi", "economy:tuna_sashimi", "economy:cod_fillet")) {
             assertTrue(shop.sell().containsKey(id), id);
             assertFalse(finished.contains(id), id);
         }

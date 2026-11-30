@@ -409,7 +409,9 @@ def farm_supply(W_, lv, farmer=True):
 # ------------------------------------------------------------------------------------------------ machines
 class Routes:
     """How to make one unit of each good of a machine at a tier, for an operator's bonuses: lane seconds and bought/own
-    inputs per unit (own-machine intermediates made in the same lanes, the cheapest group member used)."""
+    inputs per unit. An own-machine intermediate with one way to make it is made in the same lanes (expanded into its inputs);
+    one with several ways (`stocked`: the 손질대's 생선살 from any fish of a band, 액젓 from any small fish) is not expanded: it
+    stays an input, made by its own routes and drawn from the machine's stock by run_machine."""
 
     def __init__(self, W_, mid, tier, job, lv):
         self.W, self.mid, self.tier = W_, mid, tier
@@ -442,6 +444,11 @@ class Routes:
                 if self.makes[o] is r and m == cheapest:
                     continue
                 self.routes[f"{o}|{i}|{m}"] = (r, {gk[0]: m})
+        # goods with more than one route that another recipe here takes: expanding them through the first recipe at the cheapest
+        # member (as unit did until 2026-11) ties the whole chain to that one fish, so they go through the stock instead
+        multi = {self.real(k) for k in self.routes if "|" in k}
+        taken = {M.norm(k) for r in self.recipes for k in r["in"] if M.norm(k) != M.norm(r["out"])}
+        self.stocked = multi & taken
 
     def batch_secs(self, r):
         t = float(r.get("seconds", 10)) / (1 + self.speed) * self.t_mult
@@ -469,7 +476,7 @@ class Routes:
             elif k in self.W.w.groups:
                 vals = [(self.W.value(x), x) for x in self.W.w.groups[k] if not x.startswith("#")]
                 k = min(vals)[1] if vals else k
-            if k in self.makes and depth < 6 and k != self.real(item):
+            if k in self.makes and k not in self.stocked and depth < 6 and k != self.real(item):
                 s2, i2 = self.unit(k, depth + 1)
                 secs += s2 * need
                 for a, b in i2.items():
@@ -573,13 +580,24 @@ ABUNDANT_DAY = 1000      # units of one abundant item a player buys from trading
 
 def run_machine(W_, L, routes, lanes_secs, own, mk, pending, steps=200, handle=math.inf):
     """Greedy: spend lane seconds on the good with the best marginal profit per lane second. own = {item: count} the
-    player's own catch (cost: what selling it would pay now), the rest from the market mk. Returns made, used own, spent."""
+    player's own catch (cost: what selling it would pay now), the rest from the market mk. A stocked intermediate
+    (Routes.stocked) is only drawn from what these lanes made of it so far (cost: what selling it would pay now; never bought,
+    not handled again); what is left of it is sold like any good. Returns made (net of the stock drawn), used own, spent."""
     made = defaultdict(float)
     used = defaultdict(float)
+    drawn = defaultdict(float)      # stocked intermediates later steps took
+    stocked = routes.stocked
     spent = 0.0
     budget = lanes_secs
     chunk = lanes_secs / steps
-    for _ in range(steps * 3):
+
+    def own_left(i):
+        return max(0.0, own.get(i, 0.0) - used[i])
+
+    def stock(i):
+        return max(0.0, made[i] - drawn[i])
+
+    for _ in range(steps * (6 if stocked else 3)):
         if budget <= 1e-6:
             break
         best = None
@@ -587,35 +605,43 @@ def run_machine(W_, L, routes, lanes_secs, own, mk, pending, steps=200, handle=m
             g = routes.real(key)
             secs, ins = routes.unit(key)
             n = min(chunk, budget) / secs
-            per_item = 1 + sum(ins.values())       # items handled a unit: its inputs and itself
+            per_item = 1 + sum(c for i, c in ins.items() if i not in stocked)   # items handled a unit: its inputs and itself
             n = min(n, handle / per_item)
             for i, c in ins.items():        # how many units the inputs allow
-                avail = max(0.0, own.get(i, 0.0) - used[i]) + mk.left(i)
+                avail = stock(i) if i in stocked else own_left(i) + mk.left(i)
                 if c > 0:
                     n = min(n, avail / c)
             if n <= 1e-6:
                 continue
-            rev = n * L.price(g, pending[g] + made[g] + n / 2)
+            rev = n * L.price(g, pending[g] + made[g] - drawn[g] + n / 2)
             cost = 0.0
             for i, c in ins.items():
                 need = c * n
-                take = min(max(0.0, own.get(i, 0.0) - used[i]), need)
+                if i in stocked:
+                    cost += need * L.price(i, pending[i] + made[i] - drawn[i] - need / 2)
+                    continue
+                take = min(own_left(i), need)
                 cost += take * L.price(i, pending[i] + used[i]) + (need - take) * mk.price(i)
             prof = (rev - cost) / (n * secs)
             if best is None or prof > best[0]:
-                best = (prof, g, n, ins, secs)
+                best = (prof, g, n, ins, secs, per_item)
         if best is None or best[0] <= 0:
             break
-        _, g, n, ins, secs = best
+        _, g, n, ins, secs, per_item = best
         made[g] += n
-        handle -= n * (1 + sum(ins.values()))
+        handle -= n * per_item
         budget -= n * secs
         for i, c in ins.items():
             need = c * n
-            take = min(max(0.0, own.get(i, 0.0) - used[i]), need)
+            if i in stocked:
+                drawn[i] += need
+                continue
+            take = min(own_left(i), need)
             used[i] += take
             mk.bought[i] += need - take
             spent += (need - take) * mk.price(i)
+    for i, n in drawn.items():
+        made[i] = max(0.0, made[i] - n)
     return made, used, spent
 
 

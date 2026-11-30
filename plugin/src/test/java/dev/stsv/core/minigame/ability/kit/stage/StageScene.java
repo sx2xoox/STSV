@@ -43,6 +43,7 @@ public final class StageScene {
 
     private final String name;
     private int ticks = 60;
+    private int[] sheet;
     private double[] eye = {-3.1, 3.3, -3.0}, target = {0.2, 0.9, 2.6};
     private double fov = 62;
     private final List<String> figures = new ArrayList<>();
@@ -68,6 +69,12 @@ public final class StageScene {
 
     public StageScene ticks(int n) {
         this.ticks = n;
+        return this;
+    }
+
+    /** The ticks the preview's contact sheet shows for this scene (default: 1, 2, 3, 4, 6, 8, 11, 15 after the first spawn). */
+    public StageScene sheet(int... ticks) {
+        this.sheet = ticks;
         return this;
     }
 
@@ -123,8 +130,9 @@ public final class StageScene {
     public StageScene write() throws Exception {
         Files.createDirectories(OUT);
         String json = String.format(Locale.ROOT, "{\"name\":\"%s\",\"ticks\":%d,\"camera\":{\"eye\":[%.3f,%.3f,%.3f],\"target\":[%.3f,%.3f,%.3f],\"fov\":%.1f},"
-                        + "\"peak\":%d,\"spawned\":%d,\"packets\":%d,\"figures\":[%s],\"events\":[\n%s\n]}\n", name, ticks, eye[0], eye[1], eye[2], target[0], target[1],
-                target[2], fov, rec.peak(), rec.spawned(), rec.packets(), String.join(",", figures), String.join(",\n", rec.events));
+                        + "\"peak\":%d,\"spawned\":%d,\"packets\":%d,%s\"figures\":[%s],\"events\":[\n%s\n]}\n", name, ticks, eye[0], eye[1], eye[2], target[0], target[1],
+                target[2], fov, rec.peak(), rec.spawned(), rec.packets(), sheet == null ? "" : "\"sheet\":" + java.util.Arrays.toString(sheet).replace(" ", "") + ",",
+                String.join(",", figures), String.join(",\n", rec.events));
         Files.writeString(OUT.resolve(name + ".json"), json);
         synchronized (MODELS) {
             if (MODELS.addAll(rec.models) || !Files.exists(OUT.resolve("models.json"))) writeModels();

@@ -44,6 +44,7 @@ public final class Sprite {
     Tint tint = Tint.WHITE;
     Facing facing = Facing.FIXED;
     int start, rank = 1;
+    float lift;
     Pose first;
     final List<Key> keys = new ArrayList<>();
     private String nextModel;
@@ -93,6 +94,20 @@ public final class Sprite {
         return facing(Facing.CAMERA);
     }
 
+    /**
+     * A camera-facing (or upright) sprite drawn this many blocks nearer the viewer than its centre (negative: farther).
+     * Layers at one point need it: a glow behind a face (lift -0.2), a core over a glow (0.1). Without it two
+     * camera-facing sprites at one centre fight for the same depth. Nothing for a fixed sprite.
+     */
+    public Sprite lift(double blocks) {
+        this.lift = (float) blocks;
+        return this;
+    }
+
+    public float lift() {
+        return lift;
+    }
+
     /** Appears this many ticks after the effect starts. */
     public Sprite at(int start) {
         this.start = Math.max(0, start);
@@ -129,6 +144,23 @@ public final class Sprite {
         if (ticks < 3) return to(p, ticks);
         int quick = Math.max(1, ticks / 3);
         return to(last().mix(p, 0.72f), quick).to(p, ticks - quick);
+    }
+
+    /**
+     * A curve: steps keyframes over ticks, the pose at each taken from f (0 just after the start .. 1 at the end). The
+     * client moves straight between keyframes, so an arc needs a few (a quarter turn of a circle: two or three; a
+     * thrown thing's rise and fall: four or five). One packet a keyframe.
+     */
+    public Sprite path(int ticks, int steps, java.util.function.DoubleFunction<Pose> f) {
+        ticks = Math.max(1, ticks);
+        steps = Math.clamp(steps, 1, ticks);
+        int done = 0;
+        for (int i = 1; i <= steps; i++) {
+            int t = Math.round(ticks * i / (float) steps);
+            to(f.apply(i / (double) steps), Math.max(1, t - done));
+            done = Math.max(t, done + 1);
+        }
+        return this;
     }
 
     /** Stays as it is for ticks (no packet, unless a recolor / swap is waiting). */
@@ -221,6 +253,7 @@ public final class Sprite {
     /** Everything k times as big and as far from the origin (a whole shape resized). */
     public Sprite grown(double k) {
         float f = (float) k;
+        lift *= f;
         first = new Pose(new org.joml.Vector3f(first.at()).mul(f), first.turn(), new org.joml.Vector3f(first.size()).mul(f));
         keys.replaceAll(key -> new Key(new Pose(new org.joml.Vector3f(key.pose().at()).mul(f), key.pose().turn(), new org.joml.Vector3f(key.pose().size()).mul(f)),
                 key.ticks(), key.model(), key.tint()));
@@ -234,6 +267,7 @@ public final class Sprite {
         s.facing = facing;
         s.start = start + ticks;
         s.rank = rank;
+        s.lift = lift;
         s.first = first;
         s.keys.addAll(keys);
         return s;

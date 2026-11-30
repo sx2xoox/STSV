@@ -75,6 +75,62 @@ public final class Looks {
                 .recolor(Tint.cool(p)).to(b.scaled(1.07), 2);
     }
 
+    /**
+     * The jagged star of a blow (the comic-book hit) at a point, facing (its picture's plane): pops to size across in a
+     * tick, holds, cools and shrinks away turning a little. One sprite; the bold heart of an impact.
+     */
+    public static Sprite burst(Palette p, V at, Quaternionf facing, double size, int hold) {
+        Pose full = Pose.of(at, facing, size);
+        return Sprite.fx("burst").tint(Tint.hot(p)).rank(0).from(full.scaled(0.3)).to(full, 1).hold(hold)
+                .recolor(Tint.of(p)).to(full.scaled(0.8).turned(Turn.z(18)), 2).recolor(Tint.cool(p)).to(full.scaled(0.25).turned(Turn.z(30)), 2);
+    }
+
+    /**
+     * Speed lines flying out of a point (one sprite: a whole ring of them), facing: from d0 across to d1 over ticks,
+     * then thinning away. Round a punch, off a hit, round something that just left.
+     */
+    public static Sprite lines(Palette p, V at, Quaternionf facing, double d0, double d1, int ticks) {
+        Pose a = Pose.of(at, facing, d0), b = Pose.of(at, facing, d1);
+        return Sprite.fx("lines").tint(Tint.hot(p)).rank(2).from(a).recolor(Tint.of(p)).ease(b, ticks)
+                .recolor(Tint.cool(p)).to(b.scaled(1.18).turned(Turn.z(12)), 2);
+    }
+
+    /**
+     * Keeps a sprite turning for ticks: every step ticks it is turned on by degPerTick * step about its own axis
+     * (own: 'x', 'y' or 'z' of the sprite itself, e.g. 'z' a ring or a swirl about its middle, 'y' a long sprite about
+     * its length or the orbit sprite's sparks round their centre). Keep degPerTick * step under 170.
+     */
+    public static Sprite spin(Sprite s, Pose base, char own, double degPerTick, int step, int ticks) {
+        if (s.first() == null) s.from(base);
+        double a = 0;
+        for (int t = 0; t < ticks; t += step) {
+            int n = Math.min(step, ticks - t);
+            a += degPerTick * n;
+            s.to(base.turned(own == 'x' ? Turn.x(a) : own == 'y' ? Turn.y(a) : Turn.z(a)), n);
+        }
+        return s;
+    }
+
+    /** As {@link #spin}, about an axis of the effect's frame through the sprite's centre ('y': something lying or standing turning about the upright). */
+    public static Sprite spinFrame(Sprite s, Pose base, char axis, double degPerTick, int step, int ticks) {
+        if (s.first() == null) s.from(base);
+        double a = 0;
+        for (int t = 0; t < ticks; t += step) {
+            int n = Math.min(step, ticks - t);
+            a += degPerTick * n;
+            s.to(base.turn(Turn.of(axis == 'x' ? Turn.x(a) : axis == 'y' ? Turn.y(a) : Turn.z(a), base.turn())), n);
+        }
+        return s;
+    }
+
+    /** Swells and settles for ticks: base, then k times as big and back, every beat ticks (a head breathing, a ring pulsing). */
+    public static Sprite pulse(Sprite s, Pose base, double k, int beat, int ticks) {
+        if (s.first() == null) s.from(base.scaled(0.5)).to(base, 1);
+        int half = Math.max(1, beat / 2);
+        for (int t = 1; t < ticks; t += half * 2) s.to(base.scaled(k), half).to(base, half);
+        return s;
+    }
+
     /** Lines bursting out of a point: n spikes of length len along directions spread over the sphere (flat: in facing's plane). */
     public static List<Sprite> spikes(Palette p, V at, int n, double len, double width, long seed) {
         Random rnd = new Random(seed);
@@ -92,21 +148,19 @@ public final class Looks {
 
     /**
      * Something thrown that falls: from at with velocity vel (blocks a tick), pulled down by gravity, tumbling, for
-     * ticks; it shrinks away at the end. (Four keyframes: the arc is drawn in three straight pieces.)
+     * ticks; it shrinks away at the end. (A keyframe every two ticks or so: the arc reads as an arc.)
      */
     public static Sprite toss(Sprite s, V at, V vel, double gravity, int ticks, double size, Random rnd) {
-        Quaternionf q = new Quaternionf().rotateXYZ(rnd.nextFloat() * 6f, rnd.nextFloat() * 6f, rnd.nextFloat() * 6f);
-        Quaternionf step = new Quaternionf().rotateAxis((float) Math.toRadians(100 + 60 * rnd.nextDouble()), rnd.nextFloat() - 0.5f, rnd.nextFloat() - 0.5f,
-                rnd.nextFloat() - 0.5f + 0.01f);
-        s.from(Pose.of(at, q, size * 0.6));
-        int parts = 3, done = 0;
-        for (int i = 1; i <= parts; i++) {
-            int t = Math.round(ticks * i / (float) parts);
-            q = new Quaternionf(q).mul(step);
-            V pos = at.add(vel, t).up(-0.5 * gravity * t * t);
-            s.to(Pose.of(pos, q, i == parts ? size * 0.8 : size), Math.max(1, t - done));
-            done = t;
-        }
+        Quaternionf q0 = new Quaternionf().rotateXYZ(rnd.nextFloat() * 6f, rnd.nextFloat() * 6f, rnd.nextFloat() * 6f);
+        float ax = rnd.nextFloat() - 0.5f, ay = rnd.nextFloat() - 0.5f, az = rnd.nextFloat() - 0.5f + 0.01f;
+        double total = Math.toRadians(100 + 60 * rnd.nextDouble()) * 3;
+        s.from(Pose.of(at, q0, size * 0.6));
+        int parts = Math.clamp(Math.round(ticks / 2f), 3, 6);
+        s.path(ticks, parts, f -> {
+            double t = ticks * f;
+            Quaternionf q = new Quaternionf(q0).rotateAxis((float) (total * f), ax, ay, az);
+            return Pose.of(at.add(vel, t).up(-0.5 * gravity * t * t), q, f >= 1 ? size * 0.8 : size);
+        });
         return s.gone(2);
     }
 
@@ -253,31 +307,68 @@ public final class Looks {
     }
 
     /**
-     * A whirlwind standing on the origin: rings of wind stacked up to height h, wider with height, each turning about
-     * the upright axis, for ticks. levels rings (4 to 6).
+     * A whirlwind standing on the origin, radius r at its top, height h, for ticks: a funnel of wind turning one way
+     * and a hot one inside it turning the other, levels (4 to 6) tilted rings of wind stacked up it turning against
+     * each other, streaks spiralling up round it, a ring of dust swept over the floor. About 14 + levels + ticks / 3 sprites.
      */
     public static List<Sprite> vortex(Palette p, double r, double h, int ticks, int levels) {
         List<Sprite> out = new ArrayList<>();
-        for (int i = 0; i < levels; i++) {
-            double f = (i + 0.5) / levels, y = h * f, rad = r * (0.35 + 0.75 * f), d = rad * 2.1;
-            double spin = (i % 2 == 0 ? 1 : -1) * 115;
-            Sprite s = Sprite.fx("swirl").tint(i == levels - 1 ? Tint.hot(p) : Tint.of(p)).rank(i == 0 ? 0 : 1).at(i);
-            Quaternionf q = Turn.of(Turn.y(i * 47), Turn.floor());
-            s.from(Pose.of(0, y * 0.4, 0, q, d * 0.3));
-            double a = i * 47;
-            int left = ticks - i, first = 3;
-            a += spin * 0.7;
-            s.to(Pose.of(0, y, 0, Turn.of(Turn.y(a), Turn.floor()), d), first);
-            left -= first;
+        // the funnel (crossed planes: turning it is what makes it whirl), and a narrower white-hot one inside it
+        for (int i = 0; i < 2; i++) {
+            double w = r * (i == 0 ? 2.25 : 1.3), hh = h * (i == 0 ? 1.04 : 0.86), spin = i == 0 ? 34 : -46;
+            Pose small = Pose.of(0, hh * 0.12, 0, Turn.none(), w * 0.35, hh * 0.24, w * 0.35), full = Pose.of(0, hh / 2, 0, Turn.none(), w, hh, w);
+            Sprite s = Sprite.fx("funnel").tint(i == 0 ? Tint.of(p) : Tint.hot(p)).rank(0).at(i).from(small).to(full.turned(Turn.y(spin * 3)), 3);
+            int left = Math.max(1, ticks - 3 - i);
+            double a = spin * 3;
             while (left > 0) {
                 int n = Math.min(4, left);
-                a += spin * n / 4.0;
-                s.to(Pose.of(0, y + 0.12 * Math.sin(a), 0, Turn.of(Turn.y(a), Turn.floor()), d), n);
+                a += spin * n;
+                // breathing as it turns
+                s.to(full.turned(Turn.y(a)).scaled(1 + 0.06 * Math.sin(a), 1, 1 + 0.06 * Math.sin(a)), n);
                 left -= n;
             }
-            a += spin * 0.5;
-            out.add(s.recolor(Tint.cool(p)).to(Pose.of(0, y + 0.5, 0, Turn.of(Turn.y(a), Turn.floor()), d * 1.25), 2).gone(2));
+            out.add(s.recolor(Tint.cool(p)).to(Pose.of(0, hh * 0.6, 0, Turn.y(a + spin * 3), w * 0.2, hh * 1.2, w * 0.2), 3));
         }
+        // rings of wind up the funnel, each tilted (flat ones are lines from the side) and turning against the next
+        for (int i = 0; i < levels; i++) {
+            double f = (i + 0.6) / levels, y = h * f, d = r * (0.3 + 0.8 * f) * 2.5, spin = (i % 2 == 0 ? 1 : -1) * 38, tilt = 90 - (i % 2 == 0 ? 20 : -16);
+            Sprite s = Sprite.fx("swirl").tint(i % 2 == 1 ? Tint.hot(p) : Tint.of(p)).rank(1).at(1 + i);
+            double a = i * 47;
+            s.from(Pose.of(0, y * 0.4, 0, Turn.of(Turn.y(a), Turn.x(tilt)), d * 0.3));
+            a += spin * 3;
+            s.to(Pose.of(0, y, 0, Turn.of(Turn.y(a), Turn.x(tilt)), d), 3);
+            int left = Math.max(1, ticks - 4 - i);
+            while (left > 0) {
+                int n = Math.min(4, left);
+                a += spin * n;
+                s.to(Pose.of(0, y + 0.15 * Math.sin(a), 0, Turn.of(Turn.y(a), Turn.x(tilt)), d), n);
+                left -= n;
+            }
+            a += spin * 2;
+            out.add(s.recolor(Tint.cool(p)).to(Pose.of(0, y + 0.6, 0, Turn.of(Turn.y(a), Turn.x(tilt)), d * 1.3), 2).gone(2));
+        }
+        // streaks torn up round it on a rising spiral
+        int waves = Math.max(1, (ticks - 6) / 7);
+        for (int w = 0; w < waves; w++)
+            for (int k = 0; k < 3; k++) {
+                double a0 = k * 2.094 + w * 1.1, turn = 3.6, len = 0.9 + 0.25 * k;
+                java.util.function.DoubleFunction<Pose> at = f -> {
+                    double a = a0 + turn * f, rad = r * (0.4 + 0.75 * f) * 1.08;
+                    V tan = new V(-Math.sin(a) * rad * turn, h * 0.9, Math.cos(a) * rad * turn).norm();
+                    return Pose.of(Math.cos(a) * rad, 0.2 + h * 0.9 * f, Math.sin(a) * rad, Turn.along(tan), 0.3, len * (0.6 + f), 0.3);
+                };
+                out.add(Sprite.fx("streak").tint(k == 0 ? Tint.hot(p) : Tint.of(p)).rank(2).at(2 + w * 7 + k * 2).from(at.apply(0).scaled(0.4)).path(10, 5, at).gone(1));
+            }
+        // the floor under it: dust swept round, a ring thrown out as it lands
+        Pose dust = Pose.of(0, 0.08, 0, Turn.floor(), r * 2.6);
+        Sprite sw = Sprite.fx("swirl").tint(Tint.cool(p)).rank(1).from(dust.scaled(0.3)).to(dust.turn(Turn.of(Turn.y(-90), Turn.floor())), 3);
+        double a = -90;
+        for (int left = Math.max(1, ticks - 3); left > 0; left -= 4) {
+            a -= 30 * Math.min(4, left);
+            sw.to(dust.turn(Turn.of(Turn.y(a), Turn.floor())), Math.min(4, left));
+        }
+        out.add(sw.gone(3));
+        out.add(ring("shock", p, v(0, 0.06, 0), Turn.floor(), r * 0.3, r * 1.25, 5).rank(1));
         return out;
     }
 
@@ -296,52 +387,66 @@ public final class Looks {
     }
 
     /**
-     * An aura round a body standing on the origin (play it with follow): two rings of wind turning about them at knee
-     * and chest height, motes rising, for ticks. r: about 0.9 for a player.
+     * An aura round a body standing on the origin (play it with follow) for ticks: a ring on the floor that pulses,
+     * wind turning over it, sparks orbiting them at knee and chest height (one display each: the orbit sprite turned),
+     * motes rising. r: about 0.9 for a player. About 5 + ticks / 6 sprites.
      */
     public static List<Sprite> aura(Palette p, double r, int ticks) {
         List<Sprite> out = new ArrayList<>();
+        int body = Math.max(1, ticks - 2);
+        // the floor: a ring breathing, the wind turning inside it
+        Pose ring = Pose.of(0, 0.07, 0, Turn.floor(), r * 1.25 * 2 / 0.86);
+        out.add(pulse(Sprite.fx("ring").tint(Tint.of(p)).rank(0).from(ring.scaled(0.3)).recolor(Tint.hot(p)).to(ring, 2), ring, 1.22, 8, body).recolor(Tint.cool(p)).gone(3));
+        Pose wind = Pose.of(0, 0.11, 0, Turn.floor(), r * 2.5);
+        out.add(spinFrame(Sprite.fx("swirl").tint(Tint.hot(p)).rank(1).from(wind.scaled(0.4)), wind, 'y', 30, 4, body).gone(3));
+        // sparks in orbit (the sprite's three sparks sit 0.39 of its size from its axis)
         for (int i = 0; i < 2; i++) {
-            double y = 0.35 + 0.95 * i, d = r * (2.3 - 0.4 * i), spin = i == 0 ? 120 : -120, a = 0;
-            Sprite s = Sprite.fx("swirl").tint(i == 0 ? Tint.of(p) : Tint.hot(p)).rank(i).from(Pose.of(0, y, 0, Turn.floor(), d * 0.4));
-            int left = ticks - 2;
-            s.to(Pose.of(0, y, 0, Turn.of(Turn.y(spin * 0.5), Turn.floor()), d), 2);
-            a = spin * 0.5;
-            while (left > 0) {
-                int n = Math.min(4, left);
-                a += spin * n / 4.0;
-                s.to(Pose.of(0, y, 0, Turn.of(Turn.y(a), Turn.floor()), d), n);
-                left -= n;
-            }
-            out.add(s.gone(3));
+            Pose o = Pose.of(0, 0.55 + 0.8 * i, 0, Turn.y(i * 60), r * (1.05 - 0.2 * i) / 0.39);
+            out.add(spin(Sprite.fx("orbit").tint(i == 0 ? Tint.hot(p) : Tint.of(p)).rank(i).from(o.scaled(0.3, 1, 0.3)), o, 'y', i == 0 ? 30 : -36, 4, body).gone(3));
         }
-        int motes = Math.max(2, ticks / 8);
+        int motes = Math.max(2, ticks / 6);
         for (int i = 0; i < motes; i++) {
-            double a = i * 2.4, rr = r * 0.75;
-            V from = v(Math.cos(a) * rr, 0.2, Math.sin(a) * rr);
-            Pose m = Pose.of(from, Turn.x(0), 0.12, 0.5, 0.12);
-            out.add(Sprite.fx("streak").tint(Tint.hot(p)).rank(2).at(i * 8).from(m.scaled(0.3)).to(m.at(from.up(0.5)), 2).to(m.at(from.up(1.7)), 5).gone(2));
+            double a = i * 2.4, rr = r * 0.8;
+            V from = v(Math.cos(a) * rr, 0.15, Math.sin(a) * rr);
+            Pose m = Pose.of(from, Turn.y(45), 0.2, 0.7, 0.2);
+            out.add(Sprite.fx("streak").tint(Tint.hot(p)).rank(2).at(1 + i * 6).from(m.scaled(0.3)).to(m.at(from.up(0.5)), 2).to(m.at(from.up(1.9)), 5).gone(2));
         }
         return out;
     }
 
     /**
-     * A dash from the origin len blocks along +z (play it at the start, facing the way of the dash): a blade of light
-     * along the path that thins away, speed lines beside it, a ring punched through at the start, a flash at the end.
+     * A dash from the origin len blocks along +z (play it at the start, facing the way of the dash; height: the middle
+     * of the one dashing above the floor, about 1.1): a spear of light along the path with a white core that lingers,
+     * a row of afterimages left standing on the way that go out one after another, speed lines beside it, a ring
+     * punched through at the start, the air torn open and a flash at the end. 10 + len / 2 sprites at most.
      */
     public static List<Sprite> dash(Palette p, double len, double height) {
         List<Sprite> out = new ArrayList<>();
-        Quaternionf q = Turn.x(90);
-        Pose line = Pose.of(0, height, len / 2, q, 0.7, len, 0.7);
-        out.add(Sprite.fx("lance").tint(Tint.hot(p)).rank(0).from(Pose.of(0, height, len * 0.2, q, 0.5, len * 0.4, 0.5)).to(line.scaled(1.4, 1.08, 1.4), 1)
-                .recolor(Tint.of(p)).to(line, 2).hold(2).recolor(Tint.cool(p)).to(line.scaled(0.1, 1, 0.1), 4));
+        Quaternionf q = Turn.forward();
+        Pose line = Pose.of(0, height, len * 0.48, q, 1.5, len * 1.04, 1.5);
+        out.add(Sprite.fx("spear").tint(Tint.hot(p)).rank(0).from(Pose.of(0, height, len * 0.2, q, 1.0, len * 0.4, 1.0)).to(line.scaled(1.25, 1, 1.25), 1)
+                .recolor(Tint.of(p)).to(line, 2).hold(1).recolor(Tint.cool(p)).to(line.scaled(0.1, 1, 0.1), 3));
+        Pose core = Pose.of(0, height, len / 2, q, 0.6, len, 0.6);
+        out.add(Sprite.fx("beam").tint(Tint.hot(p)).rank(0).from(core.scaled(1, 0.3, 1).at(0, height, len * 0.15)).to(core, 1).hold(4)
+                .recolor(Tint.of(p)).to(core.scaled(0.08, 1, 0.08), 4));
+        // afterimages: where the body was, standing (turned to the camera about the upright), going out in a row
+        int n = Math.clamp((int) (len / 2), 3, 5);
+        for (int i = 0; i < n; i++) {
+            double z = len * (i + 0.4) / n;
+            Pose g = Pose.of(0, height * 0.86, z, Turn.none(), 0.95, height * 1.9, 0.95);
+            out.add(Sprite.fx("glow").tint(new Tint(p.core(), p.body(), p.body())).facing(Sprite.Facing.UPRIGHT).rank(1).at(i / 2)
+                    .from(g.scaled(1.3, 0.8, 1)).to(g, 1).hold(2 + i).recolor(Tint.cool(p)).to(g.scaled(0.45, 1.05, 1), 3).to(g.scaled(0.05, 1.1, 1), 2));
+        }
         for (int i = 0; i < 4; i++) {
-            double x = (i % 2 == 0 ? 1 : -1) * (0.45 + 0.2 * (i / 2)), y = height + (i < 2 ? 0.45 : -0.5), l = len * (0.55 + 0.1 * i);
-            Pose sl = Pose.of(x, y, len * 0.45, q, 0.14, l, 0.14);
+            double x = (i % 2 == 0 ? 1 : -1) * (0.55 + 0.25 * (i / 2)), y = height + (i < 2 ? 0.5 : -0.55), l = len * (0.55 + 0.1 * i);
+            Pose sl = Pose.of(x, y, len * 0.45, q, 0.22, l, 0.22);
             out.add(Sprite.fx("streak").tint(Tint.of(p)).rank(2).at(1).from(sl.scaled(1, 0.3, 1)).to(sl, 1).hold(1 + i % 2).to(sl.scaled(0.2, 1.1, 0.2).moved(0, 0, len * 0.2), 3));
         }
-        out.add(ring("ring", p, v(0, height, 0.3), Turn.none(), 0.3, 1.5, 4).rank(1));
-        out.add(flash(p, v(0, height, len), 2.4, 2).at(1));
+        out.add(ring("shock", p, v(0, height, 0.3), Turn.none(), 0.3, 1.5, 4).rank(1));
+        Pose bow = Pose.of(0, height, len - 0.2, q, 2.4, 1.7, 2.4);
+        out.add(Sprite.fx("bow").tint(Tint.hot(p)).rank(1).at(1).from(bow.scaled(0.4).moved(0, 0, -1.2)).to(bow, 1).recolor(Tint.of(p)).to(bow.moved(0, 0, 0.5).scaled(1.2, 0.8, 1.2), 2)
+                .recolor(Tint.cool(p)).to(bow.moved(0, 0, 0.9).scaled(1.5, 0.2, 1.5), 2));
+        out.add(flash(p, v(0, height, len), 2.6, 2).at(1));
         return out;
     }
 
@@ -366,49 +471,84 @@ public final class Looks {
     }
 
     /**
-     * A breath of fire (frost, venom) from the origin along +z: tongues thrown out in a cone len long, half as wide at
-     * its end as spread, wave after wave for ticks.
+     * A breath of fire (frost, venom) from the origin along +z for ticks, a cone len long and about spread wide at its
+     * end: wave after wave of a rolling ball of it (bright from every side), a tongue through each and a darker, wider
+     * one round every other; a white jet down the middle, a flare at the mouth. 3 + ticks * 5 / 4 sprites.
      */
     public static List<Sprite> breath(Palette p, double len, double spread, int ticks, long seed) {
         Random rnd = new Random(seed);
         List<Sprite> out = new ArrayList<>();
-        int n = Math.max(4, ticks * 3 / 2);
-        for (int i = 0; i < n; i++) {
-            int at = i * ticks / n;
-            double ang = rnd.nextDouble() * 6.283, off = Math.sqrt(rnd.nextDouble()) * spread;
-            V d = new V(Math.cos(ang) * off, Math.sin(ang) * off * 0.7, len).norm();
-            double l = len * (0.75 + 0.3 * rnd.nextDouble()), w = 0.5 + 0.5 * rnd.nextDouble();
-            Quaternionf q = new Quaternionf(Turn.yTo(d)).mul(Turn.y(rnd.nextInt(4) * 45));
-            Pose a = Pose.of(d.mul(0.4), q, w * 0.4, 0.6, w * 0.4), b = Pose.of(d.mul(l * 0.55), q, w * 1.2, l * 0.55, w * 1.2),
-                    c = Pose.of(d.mul(l * 0.95), q, w * 1.9, l * 0.35, w * 1.9);
-            out.add(Sprite.fx("flame").tint(i % 3 == 0 ? Tint.hot(p) : Tint.of(p)).rank(i % 3 == 0 ? 0 : 1).at(at)
-                    .from(a).to(b, 3).recolor(Tint.cool(p)).to(c, 3).gone(2));
+        int waves = Math.max(3, ticks / 2);
+        for (int i = 0; i < waves; i++) {
+            int at = i * ticks / waves;
+            double ang = rnd.nextDouble() * 6.283, off = Math.sqrt(rnd.nextDouble()) * spread * 0.7;
+            V d = new V(Math.cos(ang) * off, Math.sin(ang) * off * 0.6, len).norm();
+            double far = len * (0.8 + 0.2 * rnd.nextDouble()), big = spread * (1.2 + 0.4 * rnd.nextDouble()) + 0.6;
+            Quaternionf roll = Turn.z(rnd.nextDouble() * 360);
+            // the body: a ball of fire rolling out, swelling, cooling
+            out.add(Sprite.fx("puff").tint(Tint.hot(p)).camera().rank(i % 2).at(at)
+                    .from(Pose.of(d.mul(0.5), roll, 0.7)).recolor(Tint.of(p)).to(Pose.of(d.mul(far * 0.5), roll, big * 0.8), 3)
+                    .to(Pose.of(d.mul(far * 0.9), new Quaternionf(roll).rotateZ(0.9f), big * 1.15), 3).recolor(Tint.cool(p)).to(Pose.of(d.mul(far).up(0.3), roll, big * 0.4), 2));
+            // the core: a tongue through it
+            double l = far * (0.75 + 0.2 * rnd.nextDouble()), w = 1.1 + 0.6 * rnd.nextDouble();
+            Quaternionf q = new Quaternionf(Turn.yTo(d)).mul(Turn.y(45 + rnd.nextInt(2) * 22));
+            out.add(Sprite.fx("flame").tint(Tint.hot(p)).rank(0).at(at)
+                    .from(Pose.of(d.mul(0.4), q, w * 0.5, 0.7, w * 0.5)).to(Pose.of(d.mul(l * 0.5), q, w * 1.2, l * 0.7, w * 1.2), 3)
+                    .recolor(Tint.of(p)).to(Pose.of(d.mul(l * 0.85), q, w * 1.7, l * 0.5, w * 1.7), 3).gone(2));
+            // the edge: a wider, darker one lagging round it
+            if (i % 2 == 0) {
+                V e = new V(-Math.cos(ang) * spread * 0.3, Math.abs(Math.sin(ang)) * spread * 0.2, len).norm();
+                Quaternionf eq = new Quaternionf(Turn.yTo(e)).mul(Turn.y(rnd.nextInt(4) * 22));
+                out.add(Sprite.fx("flame").tint(Tint.cool(p)).rank(2).at(at + 1)
+                        .from(Pose.of(e.mul(0.5), eq, w, 0.8, w)).to(Pose.of(e.mul(far * 0.55), eq, w * 2.3, far * 0.8, w * 2.3), 4)
+                        .to(Pose.of(e.mul(far * 0.95), eq, w * 3.0, far * 0.4, w * 3.0), 3).gone(2));
+            }
         }
-        out.add(flash(p, v(0, 0, 0.2), 1.4, Math.max(1, ticks / 2)));
+        Pose jet = Pose.of(0, 0, len * 0.3, Turn.forward(), 0.8, len * 0.6, 0.8);
+        Sprite j = Sprite.fx("spear").tint(Tint.hot(p)).rank(0).from(jet.scaled(0.6, 0.3, 0.6).at(0, 0, len * 0.1)).to(jet, 2);
+        for (int t = 2; t < ticks; t += 3) j.to(jet.scaled(t % 2 == 0 ? 1.25 : 0.85, t % 2 == 0 ? 0.92 : 1.1, t % 2 == 0 ? 1.25 : 0.85), Math.min(3, ticks - t));
+        out.add(j.recolor(Tint.of(p)).to(jet.scaled(0.1, 1.1, 0.1), 3));
+        out.add(flash(p, v(0, 0, 0.2), 1.8, Math.max(1, ticks - 3)));
         return out;
     }
 
     /**
-     * A wave running over the ground from the origin along +z for len blocks: a crescent front that widens as it goes,
-     * a second behind it, rubble thrown up along its way.
+     * A wave running over the ground from the origin along +z for len blocks in ticks: a crest of it thrown up (two
+     * walls meeting in a bow, about width wide and 0.6 width high), a lower one behind it, a crescent sliding over the
+     * floor ahead, rubble tossed up along its way, and where it ends it breaks: a ring over the floor, dust.
+     * About 10 + len * 1.3 sprites.
      */
     public static List<Sprite> groundWave(Palette p, double len, double width, int ticks, long seed) {
         List<Sprite> out = new ArrayList<>();
-        // the crescent lying down, its bow forward
+        Tint stone = new Tint(p.core(), Vfx.mix(p.body(), 0x70645A, 0.55), 0);
+        double hgt = width * 0.62, wing = width * 0.62, th = 26, sin = Math.sin(Math.toRadians(th)), cos = Math.cos(Math.toRadians(th));
+        for (int row = 0; row < 2; row++)
+            for (int side = -1; side <= 1; side += 2) {
+                double k = row == 0 ? 1 : 0.68, back = row * width * 0.32;
+                int sd = side;
+                // a wall of the bow: its inner end at the middle ahead, its outer end back and out to its side
+                java.util.function.BiFunction<Double, Double, Pose> wall = (z, g) -> Pose.of(sd * wing * 0.5 * cos * g * k, hgt * g * k * 0.5, z - wing * 0.5 * sin * g * k,
+                        Turn.y(sd * th), wing * g * k, hgt * g * k, 1);
+                Pose a = wall.apply(0.3 - back * 0.3, 0.4), b = wall.apply(len - back, 1.2), up = wall.apply(0.3 - back * 0.3 + len * 0.14, 1.0);
+                out.add(Sprite.fx("crest").tint(row == 0 ? Tint.hot(p) : Tint.of(p)).rank(row).at(row * 2).from(a.scaled(1, 0.3, 1)).to(up, 2)
+                        .recolor(row == 0 ? Tint.of(p) : Tint.cool(p)).to(b, Math.max(1, ticks - 2))
+                        .recolor(Tint.cool(p)).to(wall.apply(len - back + 0.7, 1.3).scaled(1, 0.12, 1).moved(0, -hgt * k * 0.55, 0), 3));
+            }
+        // the crescent lying down, its bow forward, sliding ahead of the crest
         Quaternionf q = Turn.of(Turn.floor(), Turn.z(-68));
-        for (int i = 0; i < 2; i++) {
-            double w = width * (1 - 0.3 * i);
-            Pose a = Pose.of(0, 0.1 + 0.05 * i, 0.2, q, w * 0.5), b = Pose.of(0, 0.1 + 0.05 * i, len - w * 0.4, q, w * 1.25);
-            out.add(Sprite.fx("crescent").tint(i == 0 ? Tint.hot(p) : Tint.of(p)).rank(i).at(i * 2).from(a).recolor(Tint.of(p)).to(b, ticks)
-                    .swap("crescent_thin").recolor(Tint.cool(p)).to(b.moved(0, 0, 0.5).scaled(1.1), 2));
-        }
+        Pose a = Pose.of(0, 0.1, 0.4, q, width * 0.5), b = Pose.of(0, 0.1, len - width * 0.25, q, width * 1.3);
+        out.add(Sprite.fx("crescent").tint(Tint.hot(p)).rank(1).from(a).recolor(Tint.of(p)).to(b, ticks)
+                .swap("crescent_thin").recolor(Tint.cool(p)).to(b.moved(0, 0, 0.6).scaled(1.12), 2));
         Random rnd = new Random(seed);
-        int n = Math.max(3, (int) (len / 1.4));
+        int n = Math.max(3, (int) (len / 1.6));
         for (int i = 0; i < n; i++) {
             double z = len * (i + 0.5) / n;
-            List<Sprite> r = rubble(new Tint(p.core(), Vfx.mix(p.body(), 0x70645A, 0.55), 0), v((rnd.nextDouble() - 0.5) * width * 0.5, 0, z), 2, 0.9, 0.26, seed + i);
+            List<Sprite> r = rubble(stone, v((rnd.nextDouble() - 0.5) * width * 0.6, 0, z), 2, 1.1, 0.34, seed + i);
             out.addAll(Sprite.delayed(r, (int) (ticks * (i + 0.5) / n)));
         }
+        // where it breaks
+        out.add(ring("shock", p, v(0, 0.07, len), Turn.floor(), width * 0.15, width * 0.62, 4).at(ticks).rank(1));
+        out.addAll(smoke(Tint.DUST, v(0, 0.4, len), 3, width * 0.5, width * 0.4, ticks, seed + 9));
         return out;
     }
 }

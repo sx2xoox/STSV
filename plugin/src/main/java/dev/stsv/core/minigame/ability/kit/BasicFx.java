@@ -188,6 +188,14 @@ public final class BasicFx {
             }
             case FIST -> {
                 cast.play(Place.of(level), Strikes.fist(pal, reach, w.step(), w.step() == 2 ? -1 : 1));
+                if (fin) {
+                    // the finisher shakes the floor under where it lands
+                    V feet = new V(pose.eye().x(), pose.feet(), pose.eye().z());
+                    Place stand = Place.facing(feet, pose.look());
+                    cast.play(stand, Strikes.quake(pal, reach * 0.85, seed()));
+                    V ground = stand.world(0, 0, reach * 0.85);
+                    s.later(Strikes.QUAKE_LANDS, () -> s.crumbs(ground, 6, 0.5, pal.edge()));
+                }
                 if (!w.full()) Vfx.sound(s, ear, "entity.player.attack.sweep", 0.12f, 1.9f);
                 else if (fin) {
                     Vfx.sound(s, ear, "entity.breeze.shoot", 0.35f, 0.8f);

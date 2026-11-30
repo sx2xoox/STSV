@@ -317,6 +317,16 @@ sell:
       economy:polished_pearl: { base: 179, q: 4 }   # 연마 진주
       economy:royal_eoran: { base: 2860, q: 1 }   # 진상 어란 (4강)
       economy:gulbi_dureum: { base: 1380, q: 1 }   # 굴비 두름 (4강)
+      # 어부 혼자 만드는 줄 (2026-11 말, 손질대): 예전 물건이던 것을 다시 만들 수 있게 함
+      economy:fish_paste: { base: 28.5, q: 16 }   # 어묵 반죽
+      economy:fishcake: { base: 38, q: 16 }   # 어묵 (예전 34G)
+      economy:seabream_sashimi: { base: 56, q: 8 }   # 모둠회 (예전 45G)
+      economy:smoked_salmon: { base: 53, q: 8 }   # 훈제 생선 (예전 이름 훈제 연어)
+      economy:sukhoe: { base: 62, q: 8 }   # 전복 숙회 (예전 이름 숙회)
+      economy:fish_sauce: { base: 75, q: 8 }   # 액젓 (숙성)
+      economy:jeotgal: { base: 133, q: 8 }   # 젓갈 (숙성)
+      economy:caviar: { base: 232, q: 4 }   # 캐비아 (예전 228G)
+      economy:seafood_feast: { base: 1900, q: 1 }   # 해물 한상 (4강 · 예전 1185G)
   dishes:
     name: "요리·술"
     icon: economy:bibimbap
@@ -409,24 +419,15 @@ sell:
       economy:cod_fillet: { base: 15, q: 16 }   # 생선 필렛
       economy:salmon_fillet: { base: 15, q: 16 }   # 연어 필렛
       economy:prepared_puffer: { base: 9, q: 32 }   # 손질한 복어
-      economy:smoked_salmon: { base: 53, q: 8 }   # 훈제 연어
-      economy:seabream_sashimi: { base: 45, q: 16 }   # 모둠회
-      economy:sukhoe: { base: 62, q: 8 }   # 숙회
       economy:tuna_sashimi: { base: 139, q: 8 }   # 참치 회
-      economy:fishcake: { base: 34, q: 16 }   # 어묵
-      economy:caviar: { base: 228, q: 4 }   # 캐비아
-      economy:seafood_feast: { base: 1185, q: 1 }   # 해물 한상
       economy:shrimp_meat: { base: 26, q: 16 }   # 새우살
       economy:gwamegi: { base: 16, q: 16 }   # 과메기
       economy:gulbi: { base: 144, q: 8 }   # 굴비
       economy:hongeo: { base: 69, q: 8 }   # 삭힌 홍어
-      economy:jeotgal: { base: 133, q: 8 }   # 젓갈
       economy:salted_mackerel: { base: 15, q: 16 }   # 간고등어 (원재료만)
-      economy:fish_sauce: { base: 75, q: 8 }   # 까나리 액젓 (원재료만)
       economy:flatfish_hoe: { base: 54, q: 8 }   # 광어회
       economy:dried_fish: { base: 31, q: 16 }   # 건어물
       economy:saeujeot: { base: 94, q: 8 }   # 새우젓
-      economy:fish_paste: { base: 28.5, q: 16 }   # 어묵 반죽
 
 buy:
   tools:

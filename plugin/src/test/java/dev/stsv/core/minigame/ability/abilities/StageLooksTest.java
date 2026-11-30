@@ -106,7 +106,7 @@ class StageLooksTest {
     void skyblade() throws Exception {
         Palette p = StageScene.spec("skyblade").palette();
         V[] fan = {new V(0, 2.05, -0.55), new V(0.75, 1.75, -0.6), new V(-0.75, 1.75, -0.6)};
-        StageScene a = scene("skyblade_active", 58);
+        StageScene a = scene("skyblade_active", 58).sheet(4, 9, 28, 30, 32, 34, 36, 39);
         Cast[] cast = new Cast[3];
         V[] at = {fan[0], fan[1], fan[2]};
         boolean[] over = new boolean[3];

@@ -347,7 +347,7 @@ public final class StagePlayer {
         boolean fixed = s.facing() == Sprite.Facing.FIXED;
         Quaternionf rot = fixed ? new Quaternionf(place.turn()).mul(pose.turn()) : new Quaternionf(pose.turn());
         Vector3f size = new Vector3f(pose.size());
-        Vector3f t = fixed ? place.turn().transform(new Vector3f(pose.at())) : new Vector3f();
+        Vector3f t = fixed ? place.turn().transform(new Vector3f(pose.at())) : new Vector3f(0, 0, s.lift());
         if (s.kind() == Sprite.Kind.BLOCK) t.sub(rot.transform(new Vector3f(size).mul(0.5f)));   // a block's origin is its corner
         else if (s.kind() == Sprite.Kind.ITEM) rot.mul(ITEM_FIX);
         return new Surface.Xf(t, rot, size);

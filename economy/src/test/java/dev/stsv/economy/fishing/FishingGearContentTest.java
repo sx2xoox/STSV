@@ -31,9 +31,15 @@ class FishingGearContentTest {
     static final Map<String, Integer> OPENS = Map.of("common", 0, "uncommon", 0, "rare", 1, "legend", 2);
     /** The goods the 손질대 made before the tier processing: kept as items the shop still buys (shop.yml legacy), made by nothing. */
     static final List<String> LEGACY = List.of("economy:cod_fillet", "economy:salmon_fillet", "economy:prepared_puffer",
-            "economy:smoked_salmon", "economy:seabream_sashimi", "economy:sukhoe", "economy:tuna_sashimi", "economy:fishcake", "economy:caviar",
-            "economy:seafood_feast", "economy:shrimp_meat", "economy:gwamegi", "economy:gulbi", "economy:hongeo", "economy:jeotgal",
-            "economy:salted_mackerel", "economy:fish_sauce", "economy:flatfish_hoe", "economy:dried_fish", "economy:saeujeot", "economy:fish_paste");
+            "economy:tuna_sashimi", "economy:shrimp_meat", "economy:gwamegi", "economy:gulbi", "economy:hongeo",
+            "economy:salted_mackerel", "economy:flatfish_hoe", "economy:dried_fish", "economy:saeujeot");
+    /**
+     * The fisher's own line (2026-11 말: nine of the old goods made again, on the 손질대): 어묵 반죽 -> 어묵, 액젓 -> 젓갈, 모둠회, 훈제 생선,
+     * 전복 숙회, 캐비아 -> 해물 한상. Made of the 손질대's own goods, fish and what anyone picks up (다시마, 막대기, 통나무): no farm goods.
+     */
+    static final List<String> SOLO_LINE = List.of("economy:fish_paste", "economy:fish_sauce", "economy:fishcake", "economy:seabream_sashimi",
+            "economy:smoked_salmon", "economy:sukhoe", "economy:jeotgal", "economy:caviar", "economy:seafood_feast");
+    static final Set<String> SOLO_EXTRAS = Set.of("minecraft:kelp", "minecraft:stick", "#logs");
     static final Set<Integer> ROUND = Set.of(1, 2, 4, 8, 16, 32, 64);
 
     static Map<String, MachineSpec> machines() {
@@ -69,6 +75,7 @@ class FishingGearContentTest {
         MachineSpec bench = ms.get("fish_bench");
         for (MachineSpec.Recipe r : bench.recipes()) {
             // 4세대: 부레풀 (3강, 어부 승급 재료) · 진상 어란 · 굴비 두름 (4강) take 생선살 and 4세대 재료, not a fish group
+            if (SOLO_LINE.contains(r.output())) continue;       // the fisher's own line: theFisherHasALineOfItsOwn
             if (r.tier() >= 4 || r.output().equals("economy:fish_glue")) continue;
             if (r.output().equals("economy:polished_pearl")) {
                 assertEquals(Map.of("economy:pearl", 1), r.inputs(), "연마 진주 stays as it was");
@@ -92,6 +99,29 @@ class FishingGearContentTest {
             for (MachineSpec m : ms.values()) if (!m.id().equals("fish_bench")) assertTrue(making(m, t).isEmpty(), t + " only on the 손질대");
         }
         for (String old : LEGACY) for (MachineSpec m : ms.values()) assertTrue(making(m, old).isEmpty(), old + " is not made any more");
+    }
+
+    /** Every good of the fisher's own line is made on the 손질대 only, from fish, the 손질대's goods and 다시마 / 막대기 / 통나무, and sells in a tab. */
+    @Test
+    void theFisherHasALineOfItsOwn() {
+        Map<String, MachineSpec> ms = machines();
+        MachineSpec bench = ms.get("fish_bench");
+        FishSpec f = FishSpec.parse(TrapSpecTest.yaml("fish.yml"), new ArrayList<>());
+        Set<String> own = new java.util.HashSet<>(groupRarity().keySet());
+        f.species().values().forEach(sp -> own.add(sp.item()));
+        bench.recipes().forEach(r -> own.add(r.output()));
+        own.addAll(SOLO_EXTRAS);
+        List<String> problems = new ArrayList<>();
+        ShopCatalog shop = ShopCatalog.parse(TrapSpecTest.yaml("shop.yml"), problems);
+        Set<String> tabbed = new java.util.HashSet<>();
+        shop.sellCategories().forEach(c -> tabbed.addAll(c.items()));
+        for (String g : SOLO_LINE) {
+            assertEquals(1, making(bench, g).size(), g + " on the 손질대");
+            for (MachineSpec m : ms.values()) if (m != bench) assertTrue(making(m, g).isEmpty(), g + " only on the 손질대");
+            for (String in : making(bench, g).getFirst().inputs().keySet()) assertTrue(own.contains(in), g + " takes " + in + " (not the fisher's)");
+            assertTrue(tabbed.contains(g), g + " sells in a tab");
+            assertFalse(LEGACY.contains(g), g);
+        }
     }
 
     @Test

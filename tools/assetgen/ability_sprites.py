@@ -334,7 +334,7 @@ def f_bow(n=48, m=64):
     x, y = grid(n, m)
     d = (0.92 - 1.9 * x * x) - y                    # 0 on the front, growing behind it
     along = np.clip(np.abs(x) / 0.95, 0, 1)
-    thick = 0.5 * (1 - along) ** 1.1 + 0.07
+    thick = 0.58 * (1 - along) ** 1.1 + 0.2
     tear = 0.75 + 0.25 * noise(n, m, 9, 23)
     return np.clip(1 - d / thick, 0, 1) ** 0.9 * (d >= 0) * (1 - 0.55 * along) * tear * (np.abs(x) < 0.96)
 
@@ -356,12 +356,12 @@ def f_lines(n=64):
     """Speed lines flying out of a point: a ring of thin wedges of uneven length (one sprite, a whole burst)."""
     x, y = grid(n)
     r, th = np.hypot(x, y), np.arctan2(y, x)
-    k = 14
+    k = 18
     rng = np.random.default_rng(111)
     a = (th / (2 * np.pi) + 0.5) * k
     i = np.floor(a).astype(int) % k
     f = np.abs(a - np.floor(a) - 0.5)
-    r0, r1, w = (0.26 + 0.2 * rng.random(k))[i], (0.7 + 0.28 * rng.random(k))[i], (0.2 + 0.2 * rng.random(k))[i]
+    r0, r1, w = (0.3 + 0.25 * rng.random(k))[i], (0.72 + 0.26 * rng.random(k))[i], (0.09 + 0.13 * rng.random(k))[i]
     t = np.clip((r - r0) / (r1 - r0), 0, 1)
     wid = w * np.sin(np.pi * np.clip(t * 0.8 + 0.2, 0, 1)) ** 0.7
     return np.clip(1 - f / (wid + 1e-4), 0, 1) * (1 - 0.5 * t) * (r > r0) * (r < r1)
@@ -436,14 +436,39 @@ def f_crest(n=64, m=32):
     """A wave of earth (or water, or fire) thrown up, seen from the front: a ridge of teeth, hot at its root."""
     x, y = grid(n, m)
     h = (y + 1) / 2
-    k = 13
+    k = 8
     col = np.clip(((x + 1) / 2 * k).astype(int), 0, k - 1)
     fx = (x + 1) / 2 * k - col
     rng = np.random.default_rng(141)
     peak = 0.5 + 0.5 * rng.random(k)
-    tooth = peak[col] * (1 - np.abs(2 * fx - 1) ** 1.4 * 0.75)
+    tooth = peak[col] * (1 - np.abs(2 * fx - 1) ** 1.6 * 0.5)
     top = (1 - np.abs(x) ** 2.4) * tooth * 0.98
-    return np.clip(1 - h / (top + 1e-4), 0, 1) ** 0.6 * (top > 0.03) * (0.8 + 0.2 * noise(n, m, 8, 143))
+    return np.clip(1 - h / (top + 1e-4), 0, 1) ** 0.4 * (top > 0.03) * (0.82 + 0.18 * noise(n, m, 8, 143))
+
+
+def f_funnel(n=48, m=64):
+    """A whirlwind's funnel: narrow at the foot, wide and ragged at the top, bands of wind slanting round it."""
+    x, y = grid(n, m)
+    h = (y + 1) / 2
+    half = 0.2 + 0.74 * h ** 1.25
+    u = x / half
+    inside = np.abs(u) < 1
+    band = 0.5 + 0.5 * np.sin((h * 5.5 + u * 0.9 + 0.35 * noise(n, m, 5, 151)) * 2 * np.pi)
+    rim = sstep(0.55, 0.98, np.abs(u))
+    top = np.clip((0.99 - 0.2 * noise(n, m, 9, 153)[:1, :].repeat(m, 0) - h) / 0.12, 0, 1)
+    foot = np.clip(h / 0.06, 0, 1)
+    return np.where(inside, np.clip(0.1 + 0.62 * band ** 1.6 + 0.5 * rim * band, 0, 1) * top * foot, 0)
+
+
+def f_tail(n=32, m=64):
+    """A comet's tail, head at the top: full and hot behind the head, fraying to wisps and a thread at its end."""
+    x, y = grid(n, m)
+    h = (y + 1) / 2
+    wob = 0.18 * (noise(n, m, 6, 161) - 0.5) * (1 - h)
+    half = (0.12 + 0.8 * h ** 1.5) * np.clip((1 - h) / 0.1, 0, 1) ** 0.6
+    fray = 1 - 0.75 * sstep(0.35, 0.8, noise(n, m, 12, 163)) * (1 - h) ** 0.7
+    v = np.clip(1 - np.abs(x - wob) / (half + 1e-4), 0, 1) ** 0.8 * (0.12 + 0.88 * h ** 1.1) * fray
+    return np.clip(v, 0, 1) * (half > 0.02)
 
 
 def f_mote(n=16):
@@ -487,11 +512,13 @@ SPRITES = {
     "burst": (f_burst, "flat", (0.05, 0.3, 0.62), "타격 별 (뾰족뾰족)"),
     "lines": (f_lines, "flat", (0.06, 0.24, 0.6), "집중선 고리"),
     "arrow": (f_arrow, "cross", (0.1, 0.3, 0.72), "빛 화살 (끝이 +y)"),
-    "card": (f_card, "flat", (0.1, 0.3, 0.8), "카드 (가로 2 : 세로 3 으로 보일 것)"),
+    "card": (f_card, "flat", (0.1, 0.3, 0.8), "카드 (가로 2, 세로 3 비율로 보일 것)"),
     "mask": (f_mask, "flat", (0.1, 0.3, 0.8), "가면 (카메라를 봄)"),
     "wisp": (f_wisp, "flat", (0.08, 0.26, 0.62), "혼령 (세로로 카메라를 봄)"),
     "puff": (f_puff, "flat", (0.08, 0.3, 0.64), "불덩이 (카메라를 봄)"),
-    "crest": (f_crest, "flat", (0.05, 0.28, 0.62), "땅 물결의 마루 (가로로 넓음)"),
+    "crest": (f_crest, "flat", (0.05, 0.3, 0.7), "땅 물결의 마루 (가로로 넓음)"),
+    "funnel": (f_funnel, "cross4", (0.3, 0.42, 0.74), "회오리 깔때기 (y축, 위가 넓음)"),
+    "tail": (f_tail, "cross", (0.05, 0.22, 0.56), "혜성 꼬리 (머리가 +y, 끝이 풀림)"),
     "orbit": (f_mote, "orbit", (0.1, 0.3, 0.62), "도는 불티 셋 (y축으로 돌릴 것)"),
     "cube": (f_cube, "cube", None, "돌 조각 (한 가지 색)"),
 }
@@ -563,7 +590,7 @@ def model(name, shape, images):
         # three sparks on a circle about the y axis, at three heights: turning the display makes them orbit
         for k in range(3):
             ang = 2 * math.pi * k / 3
-            cx, cz, cy, hs = 8 + 6.2 * math.cos(ang), 8 + 6.2 * math.sin(ang), 8 + (k - 1) * 2.2, 1.9
+            cx, cz, cy, hs = 8 + 6.2 * math.cos(ang), 8 + 6.2 * math.sin(ang), 8 + (k - 1) * 2.2, 2.5
             for li, (tex, tint) in enumerate(ORDER):
                 e = EPS * (li + 1)
                 els.append((f"m{k}_z_l{li}", [cx - hs, cy - hs, cz - e], [cx + hs, cy + hs, cz + e], [0, 0, 0],
