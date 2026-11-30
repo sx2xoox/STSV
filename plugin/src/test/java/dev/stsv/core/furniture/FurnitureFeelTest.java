@@ -27,7 +27,7 @@ class FurnitureFeelTest {
         assertEquals(FurnitureFeel.Kind.WOOD, FurnitureFeel.kindOf("gamble_table_round", "도박장 원탁"));
         assertEquals(FurnitureFeel.Kind.WOOD, FurnitureFeel.kindOf(null, null));
         assertEquals("minecraft:block.wool.break", FurnitureFeel.Kind.CLOTH.broken);
-        for (FurnitureFeel.Kind k : FurnitureFeel.Kind.values()) assertTrue(k.crumbs.isBlock() && k.hit.endsWith(".hit"), k.name());
+        for (FurnitureFeel.Kind k : FurnitureFeel.Kind.values()) assertTrue(k.crumbs != null && k.hit.endsWith(".hit") && k.place.endsWith(".place"), k.name());
     }
 
     /** One stray hit only cracks a piece: a second hit on it within about a second, or a sneak-hit, breaks it. */

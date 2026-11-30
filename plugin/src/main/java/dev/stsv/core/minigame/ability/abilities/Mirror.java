@@ -255,10 +255,10 @@ public final class Mirror extends Ability {
             Location l = me.getLocation();
             for (int k = 0; k < shards.size(); k++) {
                 double a = i * 0.25 + Math.PI * 2 / shards.size() * k;
-                Location s = l.clone().add(Math.cos(a) * 1.2, 1.0 + Math.sin(i * 0.2 + k) * 0.25, Math.sin(a) * 1.2);
-                s.setYaw((float) Math.toDegrees(a));
-                s.setPitch(0);
-                if (shards.get(k).isValid()) shards.get(k).teleport(s);
+                Location sp = l.clone().add(Math.cos(a) * 1.2, 1.0 + Math.sin(i * 0.2 + k) * 0.25, Math.sin(a) * 1.2);
+                sp.setYaw((float) Math.toDegrees(a));
+                sp.setPitch(0);
+                if (shards.get(k).isValid()) shards.get(k).teleport(sp);
             }
         }).then(() -> {
             retaliateUntil = Long.MIN_VALUE;
