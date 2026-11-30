@@ -149,29 +149,7 @@ public final class Meteor extends Ability {
 
     /** Three marks: the star over their head bursts (a supernova in miniature). */
     private void starburst(LivingEntity t) {
-        Location at = Ctx.middle(t);
-        Location head = t.getLocation().add(0, t.getHeight() + 0.6, 0);
-        Fx.sound(at, Sound.ENTITY_FIREWORK_ROCKET_TWINKLE, 1f, 1.1f);
-        Fx.sound(at, Sound.BLOCK_AMETHYST_BLOCK_BREAK, 1f, 0.8f);
-        Fx.sound(at, Sound.ENTITY_FIREWORK_ROCKET_BLAST, 0.8f, 1.4f);
-        Fx.sound(at, "meteor.impact", 0.8f, 1.35f);
-        Fx.particle(head, Particle.FLASH, 1, 0, 0, PINK);
-        fx().light(head, 13, 5);
-        // the star swells white-hot, then bursts: a ring of light round them, sparks raining off
-        ItemDisplay nova = fx().model(head, "ability_fx_star", Material.PINK_STAINED_GLASS, 8);
-        if (nova != null) {
-            nova.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
-            ctx.later(1, () -> Models.pose(nova, new Vector3f(), new Quaternionf(), 1.6f, 3));
-            ctx.later(5, () -> Models.pose(nova, new Vector3f(), new Quaternionf().rotateZ(0.8f), 0.01f, 3));
-        }
-        Fx.dust(at, PINK, 1.6f, 18, 0.45);
-        Fx.dust(at, WHITE, 1f, 10, 0.5);
-        Fx.particle(at, Particle.FIREWORK, 14, 0.1, 0.2);
-        Fx.ring(head, 0.9, 16, WHITE, 1f);
-        ctx.repeat(4, 2, (task, i) -> {
-            Fx.ring(at.clone().add(0, -0.3 + i * 0.2, 0), 0.6 + i * 0.45, 14 + i * 3, i % 2 == 0 ? PINK : BLUSH, 1.1f);
-            ToolsE.fade(at.clone().add(0, 0.6, 0), BLUSH, NIGHT, 1f, 4, 0.5);
-        });
+        FxLayersE.meteorStarburst(ctx, fx(), t);
         ctx.damage(t, p.num("mark_damage"), Hit.Kind.PASSIVE);
         Fx.hitStop(ctx, t, 2, null);
     }
@@ -279,41 +257,7 @@ public final class Meteor extends Ability {
      * crater left behind a couple of seconds. Damage and a shove for everyone in r.
      */
     private void land(Location at, double r, double damage, Hit.Kind kind, double push, boolean big) {
-        Location mid = at.clone().add(0, 0.6, 0);
-        // 1. the flash
-        Fx.sound(at, "meteor.impact", big ? 2f : 1.5f, big ? 0.8f : 1f);
-        Fx.sound(at, Sound.ENTITY_FIREWORK_ROCKET_BLAST, 1.4f, big ? 0.6f : 0.8f);
-        Fx.sound(at, Sound.BLOCK_AMETHYST_BLOCK_BREAK, 1.2f, 0.6f);
-        Fx.sound(at, Sound.ENTITY_GENERIC_EXPLODE, big ? 0.9f : 0.6f, 1.5f);
-        Fx.particle(mid, Particle.FLASH, 1, 0, 0, PINK);
-        Fx.particle(mid, Particle.EXPLOSION, 1, 0, 0);
-        fx().light(mid, 15, big ? 10 : 6);
-        Fx.dust(mid, PINK, 2f, big ? 26 : 16, r * 0.35);
-        Fx.dust(mid, WHITE, 1.1f, 12, r * 0.4);
-        // 2. the ring, the floor torn up
-        fx().wave(at, "ability_fx_ring_rose", r * 1.15, big ? 8 : 6, PINK);
-        Fx.shockwave(at, r, PINK);
-        fx().debris(at, big ? 7 : 4, big ? 1.3 : 1, 22);
-        Fx.shakeAround(at, r + (big ? 7 : 3), ctx.audience());
-        // 3. the fountain of star sparks
-        ctx.later(1, () -> {
-            Fx.particle(mid, Particle.FIREWORK, big ? 24 : 12, 0.2, 0.28);
-            Fx.particle(mid.clone().add(0, 0.5, 0), Particle.END_ROD, big ? 16 : 8, 0.25, 0.22);
-            Fx.ring(at.clone().add(0, 0.2, 0), r * 0.55, 18, WHITE, 1f);
-        });
-        // 4. smoke and embers, pink fading to night
-        ctx.later(3, () -> {
-            Fx.particle(mid, Particle.LARGE_SMOKE, big ? 8 : 4, r * 0.25, 0.03);
-            ToolsE.fade(mid, PINK, NIGHT, 1.8f, big ? 18 : 10, r * 0.35);
-            Fx.dust(at.clone().add(0, 0.2, 0), NIGHT, 1.8f, 8, r * 0.3);
-        });
-        // 5. the crater: cracked and glowing, star-dust rising off it a couple of seconds
-        fx().decal(at, "ability_fx_crater", Material.BLACK_CONCRETE, (float) (r * (big ? 1.5 : 1.2)), big ? 60 : 44);
-        ctx.repeat(big ? 14 : 10, 4, (task, i) -> {
-            Fx.dust(at.clone().add(0, 0.25, 0), i % 2 == 0 ? PINK : BLUSH, 1f, 3, r * 0.35);
-            Fx.particle(at.clone().add(0, 0.3, 0), Particle.END_ROD, 1, r * 0.3, 0.01);
-            if (i % 3 == 0) ToolsE.fade(at.clone().add(0, 0.5, 0), BLUSH, NIGHT, 0.9f, 2, r * 0.3);
-        });
+        FxLayersE.meteorLanding(ctx, fx(), at, r, big);
         for (LivingEntity t : ctx.enemiesIn(Shape.circle(r), at)) {
             ctx.damage(t, damage, kind);
             Vector away = t.getLocation().toVector().subtract(at.toVector()).setY(0);

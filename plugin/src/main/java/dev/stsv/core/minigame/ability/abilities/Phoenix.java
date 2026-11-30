@@ -210,26 +210,7 @@ public final class Phoenix extends Ability {
         double want = (max == null ? 30 : max.getValue()) * p.num("revive_health") / 100.0;
         if (want > me.getHealth()) ctx.heal(want - me.getHealth());
         Location at = me.getLocation();
-        Fx.sound(at, "phoenix.rebirth", 1.8f, 1f);
-        Fx.sound(at, "phoenix.cry", 1.5f, 1.1f);
-        Fx.sound(at, Sound.ITEM_TOTEM_USE, 0.9f, 1.2f);
-        Fx.sound(at, Sound.ENTITY_BLAZE_SHOOT, 1.2f, 0.6f);
-        Fx.sound(at, Sound.ITEM_FIRECHARGE_USE, 1.2f, 0.5f);
-        Fx.particle(at.clone().add(0, 1, 0), Particle.FLASH, 1, 0, 0, FLAME);
-        fx().light(at.clone().add(0, 1, 0), 15, 10);
-        for (int k = 0; k < 6; k++) Fx.particle(at.clone().add(0, 0.4 * k, 0), Particle.FLAME, 10, 0.3, 0.05);
-        Fx.dust(at.clone().add(0, 1.2, 0), HEART, 1.6f, 20, 0.6);
-        Fx.shockwave(at, p.num("revive_push_radius"), FLAME);
-        fx().wave(at, "ability_fx_ring_flame", p.num("revive_push_radius") + 0.5, 6, FLAME);
-        fx().cue(fx().near(at, 16));
-        // a pillar of fire spiralling up out of the ashes, feathers bursting free of it, sparks raining down after
-        Location base = at.clone();
-        ctx.repeat(8, 1, (task, i) -> ToolsE.helix(base, 1.0, 1 + i * 0.5, 12, i * 0.5, FLAME, HEART, 1.1f));
-        fx().scatter(at.clone().add(0, 1.2, 0), "ability_fx_feather", Material.FEATHER, 8, 2.4, 0.9f, 1.4, 9);
-        ctx.later(6, () -> {
-            Fx.particle(base.clone().add(0, 4, 0), Particle.LAVA, 6, 0.6, 0);
-            ToolsE.fade(base.clone().add(0, 2.5, 0), HEART, ASH, 1.4f, 14, 0.8);
-        });
+        FxLayersE.phoenixRise(ctx, fx(), at, p.num("revive_push_radius"));
         for (LivingEntity t : ctx.enemiesNear(at, p.num("revive_push_radius"))) ctx.knock(t, at, 0.9, 0.35);
         // the wings open wide once, then fold away
         Form f = new Form(at, 1.3f);
@@ -342,31 +323,7 @@ public final class Phoenix extends Ability {
         me.setFlying(true);
         me.setVelocity(new Vector(0, 0.9, 0));
         form = new Form(me.getLocation(), 1.6f);
-        Location at = me.getLocation();
-        Fx.sound(at, "phoenix.cry", 2f, 0.9f);
-        Fx.sound(at, "phoenix.rebirth", 1.6f, 1.15f);
-        Fx.sound(at, Sound.ENTITY_ENDER_DRAGON_FLAP, 1.6f, 0.8f);
-        Fx.sound(at, Sound.ENTITY_BLAZE_SHOOT, 1.4f, 0.5f);
-        Fx.sound(at, Sound.ITEM_TOTEM_USE, 0.6f, 1.6f);
-        Fx.particle(at.clone().add(0, 1, 0), Particle.FLASH, 1, 0, 0, FLAME);
-        fx().light(at.clone().add(0, 1, 0), 15, 8);
-        Fx.shockwave(at, 4, FLAME);
-        fx().wave(at, "ability_fx_ring_flame", 5, 8, FLAME);
-        Location g = Models.ground(ctx, at, 2);
-        if (g != null) {
-            fx().debris(g, 4, 1.1, 20);
-            fx().decal(g, "ability_fx_scorch", Material.BLACK_CONCRETE, 3f, 70);
-        }
-        for (int k = 0; k < 8; k++) Fx.particle(at.clone().add(0, 0.5 * k, 0), Particle.FLAME, 8, 0.4, 0.04);
-        // the signature: the sky goes to a burning sunset for the players near, the card on their screens, feathers
-        // of fire bursting off the caster as the great wings open
-        List<Player> near = fx().near(at, 24);
-        if (!near.contains(me)) near.add(me);
-        fx().sky(near, SUNSET, null, 50);
-        fx().cue(near);
-        fx().scatter(at.clone().add(0, 1.4, 0), "ability_fx_feather", Material.FEATHER, 6, 2.8, 1f, 1.8, 10);
-        Location base = at.clone();
-        ctx.repeat(10, 1, (task, i) -> ToolsE.helix(base, 1.4, 1.5 + i * 0.6, 14, i * 0.55, FLAME, HEART, 1.2f));
+        FxLayersE.phoenixTakeoff(ctx, fx(), me);
         return Result.ok();
     }
 
@@ -444,25 +401,7 @@ public final class Phoenix extends Ability {
     }
 
     private void blast(Location g, double r) {
-        Fx.sound(g, "phoenix.blast", 1.4f, 1f);
-        Fx.sound(g, Sound.ENTITY_GENERIC_EXPLODE, 0.8f, 1.5f);
-        Fx.sound(g, Sound.ITEM_FIRECHARGE_USE, 1f, 0.7f);
-        Fx.particle(g.clone().add(0, 0.5, 0), Particle.FLASH, 1, 0, 0, FLAME);
-        fx().light(g.clone().add(0, 0.8, 0), 14, 5);
-        Fx.particle(g.clone().add(0, 0.4, 0), Particle.FLAME, 24, r * 0.3, 0.08);
-        Fx.particle(g.clone().add(0, 0.4, 0), Particle.LAVA, 4, 0.3, 0);
-        Fx.shockwave(g, r, FLAME);
-        fx().wave(g, "ability_fx_ring_flame", r * 1.1, 5, FLAME);
-        fx().debris(g, 2, 0.9, 18);
-        fx().decal(g, "ability_fx_scorch", Material.BLACK_CONCRETE, (float) (r * 1.2), 40);
-        // a column of fire licking up, then smoke and embers cooling to ash
-        ctx.repeat(3, 1, (task, i) -> Fx.particle(g.clone().add(0, 0.6 + i * 0.6, 0), Particle.FLAME, 6, 0.25 - 0.06 * i, 0.03));
-        ctx.later(4, () -> {
-            Fx.particle(g.clone().add(0, 1, 0), Particle.LARGE_SMOKE, 4, r * 0.3, 0.03);
-            ToolsE.fade(g.clone().add(0, 0.8, 0), FLAME, ASH, 1.4f, 8, r * 0.35);
-        });
-        ctx.repeat(6, 5, (task, i) -> Fx.particle(g.clone().add(0, 0.2, 0), Particle.SMALL_FLAME, 2, r * 0.4, 0.01));
-        Fx.shakeAround(g, r + 2, ctx.audience());
+        FxLayersE.phoenixBlast(ctx, fx(), g, r);
         for (LivingEntity t : ctx.enemiesIn(Shape.circle(r), g)) {
             ctx.damage(t, p.num("fire_damage"), Hit.Kind.ULTIMATE);
             t.setFireTicks(Math.max(t.getFireTicks(), 30));
