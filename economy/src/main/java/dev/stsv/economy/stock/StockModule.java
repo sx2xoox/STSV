@@ -378,6 +378,7 @@ public final class StockModule extends EcoModule implements DailyListener, Weekl
         String line = writer.line(news, c.id, c.name, c.industry, moved, cause, rnd);
         store.addNews(now(), c.id, line, c.price, moved);
         Component msg = earnings ? Lang.mm("stock.earnings-line", "line", line) : Lang.msg("stock.news", "line", line);
+        Bukkit.getConsoleSender().sendMessage(msg);
         for (Player p : Bukkit.getOnlinePlayers()) {
             StockStore.Hold h = store.holdings(p.getUniqueId()).get(c.id);
             if (h == null || h.shares <= 0) {

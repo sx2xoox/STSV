@@ -1501,6 +1501,15 @@ public final class CosmeticModule implements StsvModule, Listener {
             String id = c.key().asString();
             CosmeticSlot slot = c.cosmetic().slot();
             Optional<CustomItem> before = Optional.ofNullable(worn(p).get(slot));
+            if (WardrobeClick.of(click) == WardrobeClick.VIEW) {
+                // right-click: look at it on the mannequin (try it on there, nothing worn changes), through the camera
+                s.look.put(slot, id);
+                s.previewing = id;
+                p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 1.4f);
+                showOnMannequin(p, s);
+                showPreview(p, s, c);
+                return;
+            }
             if (before.filter(w -> w.key().equals(c.key())).isPresent()) {
                 store.setWorn(p.getUniqueId(), slot.id, null);
                 s.look.remove(slot);
@@ -1528,8 +1537,9 @@ public final class CosmeticModule implements StsvModule, Listener {
                 p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 1.4f);
                 dev.stsv.core.hud.HudModule.flash(p, Lang.mm("wardrobe.locked-hint." + src.key()));
             }
+            // left-click stays in the menu: the mannequin and the list follow, the camera only from 보기 or a right-click
             showOnMannequin(p, s);
-            showPreview(p, s, c);
+            v.refresh();
         }
 
         @Override
@@ -1564,7 +1574,12 @@ public final class CosmeticModule implements StsvModule, Listener {
                     s.previewing = null;
                     p.playSound(p.getLocation(), Sound.ITEM_ARMOR_EQUIP_GENERIC, 0.8f, 0.8f);
                     showOnMannequin(p, s);
-                    showPreview(p, s, null);
+                    v.refresh();
+                }
+                case "wardrobe:camera" -> {
+                    // 보기: the mannequin through the camera, titled with what was last clicked (or the wardrobe)
+                    p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 1.2f);
+                    showPreview(p, s, s.previewing == null ? null : plugin.content().item(s.previewing).orElse(null));
                 }
                 case "wardrobe:view" -> {
                     s.view = s.view.next();
@@ -1606,7 +1621,16 @@ public final class CosmeticModule implements StsvModule, Listener {
                 && e.getWhoClicked() instanceof Player p) hideHands(p);
     }
 
-    /** After a click: close the menu and switch to the camera, with the cosmetic's state as a title. */
+    /** What a click on a cosmetic in the wardrobe list does: wear / take off in the menu, or look at it through the camera. */
+    enum WardrobeClick {
+        WEAR, VIEW;
+
+        static WardrobeClick of(org.bukkit.event.inventory.ClickType click) {
+            return click.isRightClick() && !click.isShiftClick() ? VIEW : WEAR;
+        }
+    }
+
+    /** 보기 (or a right-click): close the menu and switch to the camera, with the cosmetic's state as a title. */
     private void showPreview(Player p, Session s, CustomItem c) {
         String state;
         CustomItem wornThere = c == null ? null : worn(p).get(c.cosmetic().slot());

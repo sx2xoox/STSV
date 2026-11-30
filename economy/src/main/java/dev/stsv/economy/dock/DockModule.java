@@ -1249,6 +1249,8 @@ public final class DockModule extends EcoModule {
     final class SealedView implements InventoryHolder {
         final CargoTrip trip;
         final long vehicle;
+        /** 운송 취소 takes two clicks (the seal cannot be put back) */
+        final dev.stsv.economy.util.Arm<Long> arm = new dev.stsv.economy.util.Arm<>();
         Inventory inventory;
 
         SealedView(CargoTrip trip, long vehicle) {
@@ -1276,10 +1278,18 @@ public final class DockModule extends EcoModule {
                 t.ratio() > 0 ? Lang.item("terminal.sealed-promise", "pct", Dock.percent(t.ratio())) : Lang.item("terminal.sealed-promise-old"),
                 Lang.item("dock.info-driven", "driven", Math.round(t.driven(h.trip().odometer())), "needed", Math.round(t.needed())))));
         inv.setItem(S_INFO, info);
-        ItemStack cancel = pane(Material.SHEARS, Lang.raw("terminal.cancel"));
-        cancel.editMeta(m -> m.lore(List.of(Lang.item("terminal.cancel-lore"))));
-        inv.setItem(S_CANCEL, cancel);
+        inv.setItem(S_CANCEL, cancelButton(false));
         p.openInventory(inv);
+    }
+
+    /** The 운송 취소 button; armed: "한 번 더 클릭" (the first click only arms it). */
+    private static ItemStack cancelButton(boolean armed) {
+        ItemStack cancel = pane(Material.SHEARS, Lang.raw(armed ? "terminal.cancel-confirm" : "terminal.cancel"));
+        cancel.editMeta(m -> {
+            m.lore(armed ? Lang.items("terminal.cancel-confirm-lore") : List.of(Lang.item("terminal.cancel-lore")));
+            m.setEnchantmentGlintOverride(armed);
+        });
+        return cancel;
     }
 
     @EventHandler
@@ -1316,13 +1326,24 @@ public final class DockModule extends EcoModule {
                 default -> { }
             }
         } else if (holder instanceof SealedView v && e.getSlot() == S_CANCEL) {
-            p.closeInventory();
             CargoTrip t = sealed.get(v.vehicle);
-            if (t == null || t.id() != v.trip.id()) return;
+            if (t == null || t.id() != v.trip.id()) {
+                p.closeInventory();
+                return;
+            }
             if (!t.owner().equals(p.getUniqueId()) && !p.hasPermission("stsv.admin")) {
+                p.closeInventory();
                 p.sendMessage(Lang.msg("terminal.cancel-owner"));
                 return;
             }
+            // two clicks: the first only arms it (the seal cannot be put back)
+            if (!v.arm.click(v.vehicle, now())) {
+                v.inventory.setItem(S_CANCEL, cancelButton(true));
+                p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.4f);
+                return;
+            }
+            p.closeInventory();
+            p.playSound(p.getLocation(), Sound.BLOCK_CHAIN_BREAK, 0.8f, 0.9f);
             CargoTrip c = t.end(CargoTrip.Status.CANCELLED, now());
             sealed.remove(v.vehicle);
             trips.end(c);

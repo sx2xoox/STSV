@@ -42,8 +42,8 @@ class StockInfoTest {
         // the period's range: only day candles inside it, and the price now
         List<StockStore.Candle> daily = List.of(new StockStore.Candle(1, 100, 400, 50, 120), new StockStore.Candle(50, 1500, 2600, 1400, 1900),
                 new StockStore.Candle(59, 1900, 2100, 1700, 1800));
-        double[] r = StockInfo.periodRange(daily, 60, 60, 2000);
-        assertEquals(1400, r[0], 1e-9, "day 1 is out of the last 60 days");
+        double[] r = StockInfo.periodRange(daily, 60, 30, 2000);
+        assertEquals(1400, r[0], 1e-9, "day 1 is out of the last 30 days");
         assertEquals(2600, r[1], 1e-9);
         // 평균 단가 and 수익률
         StockStore.Hold h = new StockStore.Hold(UUID.randomUUID(), "a");

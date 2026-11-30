@@ -9,7 +9,7 @@
 #   filler      none / glass (배경 그림이 없을 때 빈칸을 유리판으로)
 #
 # 옷장 (/치장): 위 두 줄 = 분류 탭 (전체 + 부위 11개, 이름 옆 = 가진 수/전체 수), 가운데 = 그 분류의 치장 전부
-# (등급순 → 이름순, 가진 것은 그대로, 없는 것은 등급 색 '?' 카드), 아래 = 보기 · 착용 중 · 벗기 · 안내 · 뽑기 · 내 화면 · 나가기.
+# (등급순 → 이름순, 가진 것은 그대로, 없는 것은 등급 색 '?' 카드), 아래 = 보기(필터) · 착용 중 · 벗기 · 보기(카메라) · 뽑기 · 내 화면 · 나가기.
 # 자리표시자: {tab} {owned} {total} (지금 탭) · {n_<탭>} = "가진 수/전체 수" · {worn_<부위>} · {view} {view_all} {view_owned} {view_missing}
 wardrobe:
   title: "<#f0e2b0>치장 <#b9a6d6>· {tab} <#8f86a6>· {owned}/{total}"
@@ -130,15 +130,17 @@ wardrobe:
       name: "<yellow>{take_off}"
       lore: ["<gray>착용 중: <white>{worn}"]
     I:
-      action: wardrobe:info
+      action: wardrobe:camera
       icon: stsv:gui/info
       material: ARMOR_STAND
-      name: "<gold>치장"
+      name: "<gold>보기"
       lore:
         - "<gray>모은 치장: <white>{owned_all}/{total_all}"
         - "<gray>착용 중: <white>{worn}"
         - "<gray>미리보기: <white>{previewing}"
-        - "<dark_gray>'?' 카드 = 미보유 · 웅크리기: 다시 열기"
+        - "<dark_gray>'?' 카드 = 미보유 · 웅크리기: 메뉴로"
+        - ""
+        - "<yellow>클릭: 마네킹 보기"
     S:
       action: wardrobe:self
       icon: stsv:gui/self_view

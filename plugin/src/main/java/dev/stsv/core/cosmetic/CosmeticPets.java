@@ -2,6 +2,7 @@ package dev.stsv.core.cosmetic;
 
 import dev.stsv.core.content.CustomItem;
 import org.bukkit.Bukkit;
+import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
@@ -9,7 +10,10 @@ import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
+import org.bukkit.util.RayTraceResult;
+import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -25,6 +29,10 @@ import java.util.function.Predicate;
  * side, turns the way it walks (or the owner's way when standing), hops while walking, and floating
  * pets hover and bob. Far behind (a teleport) or another world: it appears at the spot. A pet with a
  * particle (cosmetic.particle) lets one go every half second.
+ * <p>
+ * Walking pets stand on the ground under them (a ray down at their spot, stepping up and dropping smoothly) and take
+ * the owner's left or straight behind when the right side is in a wall. While the owner rides, glides, swims or is
+ * high above any ground the pet shrinks away (parked) and pops back in beside them afterwards.
  */
 final class CosmeticPets {
 
@@ -32,6 +40,14 @@ final class CosmeticPets {
     static final double SIDE = 0.85, BEHIND = 0.75;
     /** Share of the way to the spot each tick; distance to give up following and appear there. */
     static final double FOLLOW = 0.16, SNAP = 10;
+    /** Highest step up and deepest drop (blocks) a walking pet takes to its owner's level; rise and fall per tick. */
+    static final double STEP_UP = 1.25, DROP = 3.5, RISE = 0.3, FALL = 0.45;
+    /** A height change this big is not walked: the pet just appears there. */
+    static final double SNAP_Y = 2.5;
+    /** Ticks in a row the owner must be away (riding, gliding, swimming, no ground) to park, and back to return. */
+    static final int PARK_AFTER = 2, RETURN_AFTER = 6;
+    /** Ticks the pet takes to shrink away or grow back. */
+    private static final int POP = 5;
 
     private static final class Pet {
         final ItemDisplay display;
@@ -41,6 +57,14 @@ final class CosmeticPets {
         Vector pos;
         float yaw;
         long t;
+        /** shrunk away while the owner rides, glides or swims */
+        boolean parked;
+        /** ticks in a row the owner has been away (or back, while parked) */
+        int streak;
+        /** ticks until a pet that came back grows to full size (-1: nothing pending) */
+        int grow = -1;
+        /** the owner's position last tick (their speed) */
+        Vector ownerLast;
 
         Pet(ItemDisplay display, CustomItem item, Vector pos, float yaw) {
             this.display = display;
@@ -86,11 +110,87 @@ final class CosmeticPets {
 
     /** The spot a pet heads for: behind the owner's right, at their feet. */
     static Vector spot(Location owner) {
+        return spots(owner).getFirst();
+    }
+
+    /**
+     * Where a pet may stand, best first: behind the owner's right, behind their left, straight behind, at their feet
+     * (all at the owner's height; walking pets are then put on the ground).
+     */
+    static List<Vector> spots(Location owner) {
         double yaw = Math.toRadians(owner.getYaw());
         // Minecraft yaw: 0 = south (+z); the right of someone facing (fx, fz) is (-fz, fx)
         double fx = -Math.sin(yaw), fz = Math.cos(yaw);
         double rx = -fz, rz = fx;
-        return new Vector(owner.getX() + rx * SIDE - fx * BEHIND, owner.getY(), owner.getZ() + rz * SIDE - fz * BEHIND);
+        double x = owner.getX(), y = owner.getY(), z = owner.getZ();
+        return List.of(
+                new Vector(x + rx * SIDE - fx * BEHIND, y, z + rz * SIDE - fz * BEHIND),
+                new Vector(x - rx * SIDE - fx * BEHIND, y, z - rz * SIDE - fz * BEHIND),
+                new Vector(x - fx * (BEHIND + 0.3), y, z - fz * (BEHIND + 0.3)),
+                new Vector(x, y, z));
+    }
+
+    /** Ground this far from the owner's feet is walkable for their pet (a step up, or a drop it can follow). */
+    static boolean standable(double ownerY, double groundY) {
+        double d = groundY - ownerY;
+        return d <= STEP_UP && d >= -DROP;
+    }
+
+    /** The pet's height next tick, standing at y over ground at groundY: steps up and drops a little each tick. */
+    static double settle(double y, double groundY) {
+        double d = groundY - y;
+        if (Math.abs(d) > SNAP_Y) return groundY;
+        return d > 0 ? y + Math.min(d, RISE) : y - Math.min(-d, FALL);
+    }
+
+    /**
+     * How far a pet moves toward its spot this tick: part of the way, plus the owner's own speed so it keeps up with
+     * a sprinting or riding owner instead of trailing far behind and snapping back (the jitter beside fast mounts).
+     */
+    static double followStep(double dist, double ownerSpeed) {
+        return Math.min(dist, dist * FOLLOW + ownerSpeed);
+    }
+
+    /** Whether the pet is parked after this tick; streak: ticks in a row the owner has been in the state `away`. */
+    static boolean parked(boolean parked, boolean away, int streak) {
+        return away ? parked || streak >= PARK_AFTER : parked && streak < RETURN_AFTER;
+    }
+
+    /** The ground (top of the first solid block) under x, z, looked for from `from` down to DROP + 1 below the owner, or NaN. */
+    private static double groundAt(World w, double x, double fromY, double z, double ownerY) {
+        Location start = new Location(w, x, fromY, z);
+        if (!start.getBlock().isPassable()) return Double.NaN;   // in a wall
+        double depth = fromY - (ownerY - DROP - 1);
+        RayTraceResult hit = w.rayTraceBlocks(start, new Vector(0, -1, 0), depth, FluidCollisionMode.NEVER, true);
+        return hit == null ? Double.NaN : hit.getHitPosition().getY();
+    }
+
+    /** Nothing solid between the owner's middle and a spot (a pet does not stand on the far side of a wall). */
+    private static boolean clear(World w, Location owner, Vector spot) {
+        Vector from = owner.toVector().add(new Vector(0, 0.6, 0));
+        Vector dir = spot.clone().setY(spot.getY() + 0.6).subtract(from);
+        double len = dir.length();
+        if (len < 1e-3) return true;
+        return w.rayTraceBlocks(from.toLocation(w), dir.multiply(1 / len), len, FluidCollisionMode.NEVER, true) == null;
+    }
+
+    /** The first free spot around the owner with walkable ground (its y on that ground), or null: none. */
+    private static Vector groundSpot(World w, Location owner) {
+        for (Vector s : spots(owner)) {
+            if (!clear(w, owner, s)) continue;
+            double g = groundAt(w, s.getX(), owner.getY() + STEP_UP + 0.2, s.getZ(), owner.getY());
+            if (!Double.isNaN(g) && standable(owner.getY(), g)) return s.setY(g);
+        }
+        return null;
+    }
+
+    /** Shrinks the pet away (scale 0) or grows it back, over a few ticks. */
+    private static void scale(ItemDisplay d, float s) {
+        Transformation t = d.getTransformation();
+        d.setInterpolationDelay(0);
+        d.setInterpolationDuration(POP);
+        d.setTransformation(new Transformation(t.getTranslation(), t.getLeftRotation(), new Vector3f(s, s, s), t.getRightRotation()));
+        d.setShadowStrength(s > 0 ? 0.6f : 0f);
     }
 
     /** The pet the player has out now (null: none). Spawns, swaps or removes. */
@@ -173,10 +273,49 @@ final class CosmeticPets {
             }
             pet.t++;
             Location owner = p.getLocation();
-            Vector target = spot(owner);
+            World w = p.getWorld();
+            boolean walks = !floating(pet.item);
+            Vector ownerNow = owner.toVector();
+            double ownerSpeed = pet.ownerLast == null ? 0 : Math.hypot(ownerNow.getX() - pet.ownerLast.getX(), ownerNow.getZ() - pet.ownerLast.getZ());
+            pet.ownerLast = ownerNow;
+            Vector target = walks ? groundSpot(w, owner) : spots(owner).stream().filter(x -> clear(w, owner, x)).findFirst().orElse(null);
+            boolean away = p.isInsideVehicle() || p.isGliding() || p.isSwimming() || p.isRiptiding() || target == null;
+            boolean was = pet.parked;
+            pet.streak = away == was ? pet.streak + 1 : 1;
+            pet.parked = parked(was, away, pet.streak);
+            if (pet.parked != was) pet.streak = 0;
+            if (pet.parked) {
+                if (!was) scale(pet.display, 0f);
+                pet.grow = -1;
+                continue;   // stays where it shrank, unseen, until the owner is back on their feet
+            }
+            if (was) {
+                // back: appears at its spot (still shrunk, no glide across the map) and grows in a moment later
+                pet.pos = target.clone();
+                pet.yaw = owner.getYaw();
+                pet.display.setTeleportDuration(0);
+                pet.display.teleport(location(w, pet.pos, pet.yaw, pet.item, pet.t));
+                pet.grow = 2;
+                continue;
+            }
+            if (pet.grow > 0 && --pet.grow == 0) {
+                pet.display.setTeleportDuration(2);
+                scale(pet.display, 1f);
+                pet.grow = -1;
+            }
             Vector before = pet.pos.clone();
-            if (pet.pos.distanceSquared(target) > SNAP * SNAP) pet.pos = target;
-            else pet.pos = pet.pos.add(target.clone().subtract(pet.pos).multiply(FOLLOW));
+            if (pet.pos.distanceSquared(target) > SNAP * SNAP) pet.pos = target.clone();
+            else {
+                Vector flat = target.clone().subtract(pet.pos).setY(0);
+                double dist = flat.length();
+                if (dist > 1e-4) pet.pos.add(flat.multiply(followStep(dist, ownerSpeed) / dist));
+                if (!walks) pet.pos.setY(pet.pos.getY() + (target.getY() - pet.pos.getY()) * FOLLOW * 2);
+                else {
+                    // the ground under where it now stands (stairs, slabs, a ledge between it and its spot)
+                    double g = groundAt(w, pet.pos.getX(), Math.max(pet.pos.getY(), owner.getY()) + STEP_UP + 0.2, pet.pos.getZ(), owner.getY());
+                    pet.pos.setY(settle(pet.pos.getY(), Double.isNaN(g) || !standable(owner.getY(), g) ? target.getY() : g));
+                }
+            }
             Vector step = pet.pos.clone().subtract(before);
             double moved = Math.hypot(step.getX(), step.getZ());
             if (moved > 0.02) pet.yaw = (float) Math.toDegrees(Math.atan2(-step.getX(), step.getZ()));

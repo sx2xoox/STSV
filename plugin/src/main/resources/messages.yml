@@ -57,8 +57,8 @@ wardrobe:
   self-turned-off: "<gray>내 화면에 표시: 꺼짐 <dark_gray>(남에게는 보임)"
   # 메뉴의 치장 설명
   lore-rarity: "{color}◆ {rarity} <dark_gray>· <gray>{slot}"
-  lore-worn: ["<green>✔ 착용 중", "<yellow>클릭: 벗기"]
-  lore-owned: ["<green>보유 중", "<yellow>클릭: 착용"]
+  lore-worn: ["<green>✔ 착용 중", "<yellow>클릭: 벗기 <dark_gray>· <yellow>우클릭: 보기"]
+  lore-owned: ["<green>보유 중", "<yellow>클릭: 착용 <dark_gray>· <yellow>우클릭: 보기"]
   lore-replaces: "<dark_gray>({cosmetic} 대신)"
   # 없는 치장: 어두운 '?' 카드 (테두리·물음표 = 등급 색), 이름은 회색
   locked-name: "<dark_gray>{cosmetic}"
@@ -75,7 +75,7 @@ wardrobe:
     donation: "<gradient:#ffd36b:#ff7ac6>후원 한정</gradient> <gray>(/후원)"
     other: "<white>특별 보상"
   lore-obtain: "<dark_gray>{obtain}"
-  lore-locked-click: "<yellow>클릭: 입혀 보기"
+  lore-locked-click: "<yellow>클릭: 입혀 보기 <dark_gray>· <yellow>우클릭: 보기"
   lore-locked-gacha: "<yellow>쉬프트 클릭: 치장 뽑기"
 
 cosmetic:
