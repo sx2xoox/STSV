@@ -430,17 +430,27 @@ public final class LandModule extends EcoModule implements DailyListener {
                 p.sendMessage(Lang.msg("land.not-member", "player", name));
                 return;
             }
-            if (store.index().ownedBy(t) != null) {
-                p.sendMessage(Lang.msg("land.owns-another", "player", Players.name(t)));
-                return;
-            }
-            UUID old = l.owner;
-            store.member(l, t, false, now());
-            store.setOwner(l, t);
-            if (l.vault > 0) eco.rank().handOver(old, t, l.vault);   // the 금고 is now the new owner's
-            if (store.index().memberOf(old) == null) store.member(l, old, true, now());
-            tell(l, Lang.msg("land.transferred", "from", Players.name(old), "to", Players.name(t)));
+            transfer(p, t);
         });
+    }
+
+    /** Hands the land to this member (the menu's member list). */
+    public void transfer(Player p, UUID t) {
+        Land l = store.index().ownedBy(p.getUniqueId());
+        if (l == null || !l.members.containsKey(t)) {
+            p.sendMessage(Lang.msg("land.not-member", "player", Players.name(t)));
+            return;
+        }
+        if (store.index().ownedBy(t) != null) {
+            p.sendMessage(Lang.msg("land.owns-another", "player", Players.name(t)));
+            return;
+        }
+        UUID old = l.owner;
+        store.member(l, t, false, now());
+        store.setOwner(l, t);
+        if (l.vault > 0) eco.rank().handOver(old, t, l.vault);   // the 금고 is now the new owner's
+        if (store.index().memberOf(old) == null) store.member(l, old, true, now());
+        tell(l, Lang.msg("land.transferred", "from", Players.name(old), "to", Players.name(t)));
     }
 
     // ------------------------------------------------------------------------------------------

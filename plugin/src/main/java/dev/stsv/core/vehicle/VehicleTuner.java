@@ -571,9 +571,10 @@ final class VehicleTuner {
             }
             // the nearest shop: its name, how far, which way (none in this world: the plain line)
             VehicleTuning.Nearest near = VehicleTuning.nearest(places(), v.world.getName(), v.st.x, v.st.z);
+            String dirKey = near == null ? null : "tuning.dir." + near.direction();
             p.sendMessage(near == null ? Lang.msg("tuning.no-shop")
                     : Lang.msg("tuning.no-shop-near", "name", near.place().name(), "distance", near.distance(),
-                    "direction", Lang.raw("tuning.dir." + near.direction())));
+                    "direction", Lang.raw(dirKey)));
             return null;
         }
         for (Map.Entry<UUID, Trying> e : trying.entrySet()) {

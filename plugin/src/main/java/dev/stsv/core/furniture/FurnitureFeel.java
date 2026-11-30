@@ -1,7 +1,6 @@
 package dev.stsv.core.furniture;
 
 import org.bukkit.Material;
-import org.bukkit.Sound;
 
 import java.util.HashMap;
 import java.util.List;
@@ -20,19 +19,20 @@ public final class FurnitureFeel {
 
     /** What a piece is made of: its place / hit / break sounds and the block its break crumbs look like. */
     enum Kind {
-        WOOD(Sound.BLOCK_WOOD_PLACE, Sound.BLOCK_WOOD_HIT, Sound.BLOCK_WOOD_BREAK, Material.OAK_PLANKS),
-        STONE(Sound.BLOCK_STONE_PLACE, Sound.BLOCK_STONE_HIT, Sound.BLOCK_STONE_BREAK, Material.STONE),
-        METAL(Sound.BLOCK_METAL_PLACE, Sound.BLOCK_METAL_HIT, Sound.BLOCK_METAL_BREAK, Material.IRON_BLOCK),
-        CLOTH(Sound.BLOCK_WOOL_PLACE, Sound.BLOCK_WOOL_HIT, Sound.BLOCK_WOOL_BREAK, Material.WHITE_WOOL),
-        GLASS(Sound.BLOCK_GLASS_PLACE, Sound.BLOCK_GLASS_HIT, Sound.BLOCK_GLASS_BREAK, Material.GLASS);
+        WOOD("wood", Material.OAK_PLANKS),
+        STONE("stone", Material.STONE),
+        METAL("metal", Material.IRON_BLOCK),
+        CLOTH("wool", Material.WHITE_WOOL),
+        GLASS("glass", Material.GLASS);
 
-        final Sound place, hit, broken;
+        /** sound keys (minecraft:block.&lt;group&gt;.place / hit / break): names, so no registry is needed to load this */
+        final String place, hit, broken;
         final Material crumbs;
 
-        Kind(Sound place, Sound hit, Sound broken, Material crumbs) {
-            this.place = place;
-            this.hit = hit;
-            this.broken = broken;
+        Kind(String group, Material crumbs) {
+            this.place = "minecraft:block." + group + ".place";
+            this.hit = "minecraft:block." + group + ".hit";
+            this.broken = "minecraft:block." + group + ".break";
             this.crumbs = crumbs;
         }
     }

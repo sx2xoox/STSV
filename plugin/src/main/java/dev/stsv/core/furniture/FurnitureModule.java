@@ -320,7 +320,7 @@ public final class FurnitureModule implements StsvModule, Listener {
         }
         settle(display, item, plan);
 
-        display.getWorld().playSound(display.getLocation(), kind(item).place, 1f, 0.9f);
+        display.getWorld().playSound(display.getLocation(), kind(item).place, org.bukkit.SoundCategory.BLOCKS, 1f, 0.9f);
         ItemStack from = player.getInventory().getItem(hand);
         behavior(item).ifPresent(b -> b.onPlace(player, furniture, from));
         return new Placing(furniture, null);
@@ -933,7 +933,7 @@ public final class FurnitureModule implements StsvModule, Listener {
         clearPiece(display);
         if (dropped != null && !dropped.isEmpty()) world.dropItemNaturally(loc, dropped);
         FurnitureFeel.Kind kind = kind(furniture.item());
-        world.playSound(loc, kind.broken, 1f, 0.9f);
+        world.playSound(loc, kind.broken, org.bukkit.SoundCategory.BLOCKS, 1f, 0.9f);
         world.spawnParticle(org.bukkit.Particle.BLOCK, loc, 30, 0.35, 0.35, 0.35, 0.1, kind.crumbs.createBlockData());
         return true;
     }
@@ -1386,7 +1386,7 @@ public final class FurnitureModule implements StsvModule, Listener {
         // one stray hit does not break a piece: sneak + hit, or hit it again within a second
         if (!breaks.hit(p.getUniqueId(), f.get().display().getUniqueId(), p.getWorld().getGameTime(), p.isSneaking())) {
             FurnitureFeel.Kind kind = kind(f.get().item());
-            p.getWorld().playSound(f.get().display().getLocation(), kind.hit, 0.9f, 0.8f);
+            p.getWorld().playSound(f.get().display().getLocation(), kind.hit, org.bukkit.SoundCategory.BLOCKS, 0.9f, 0.8f);
             crumbs(f.get(), 8);
             HudModule.flash(p, Lang.mm("furniture.hit-again"), 1000);
             return;

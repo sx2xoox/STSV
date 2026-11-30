@@ -171,7 +171,6 @@ final class LandMenu {
                 case FREE -> Material.WHITE_CONCRETE;
                 case CLOSED -> Material.GRAY_CONCRETE;
             };
-            String key = cell.name().toLowerCase(java.util.Locale.ROOT);
             List<String> lore = new ArrayList<>();
             if (index == LandMap.center()) lore.add(Lang.raw("land.menu.cell-here"));
             lore.add(Lang.raw("land.menu.cell-where", "x", c.x(), "z", c.z(), "bx", c.minX() + 8, "bz", c.minZ() + 8));
@@ -187,7 +186,14 @@ final class LandMenu {
                 default -> { }
             }
             String name = ask ? Lang.raw(cell == LandMap.Cell.FREE ? "land.menu.cell-asking-buy" : "land.menu.cell-asking-abandon")
-                    : Lang.raw("land.menu.cell-" + key, "owner", l == null ? "" : land.ownerName(l));
+                    : Lang.raw(switch (cell) {
+                        case MINE -> "land.menu.cell-mine";
+                        case HOME -> "land.menu.cell-home";
+                        case OTHERS -> "land.menu.cell-others";
+                        case SERVER -> "land.menu.cell-server";
+                        case FREE -> "land.menu.cell-free";
+                        case CLOSED -> "land.menu.cell-closed";
+                    }, "owner", l == null ? "" : land.ownerName(l));
             ItemStack it = item(ask ? Material.ORANGE_CONCRETE : m, name, lore);
             if (index == LandMap.center() || ask) it.editMeta(meta -> meta.setEnchantmentGlintOverride(true));
             return it;
@@ -350,7 +356,7 @@ final class LandMenu {
             }
             asked = null;
             if (transfer) {
-                land.transfer(p, Players.name(u));
+                land.transfer(p, u);
                 closeLater(v);
                 return;
             }
