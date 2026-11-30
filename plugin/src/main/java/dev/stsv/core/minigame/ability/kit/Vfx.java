@@ -787,17 +787,17 @@ public final class Vfx {
      */
     public static void pillar(Sink s, V base, Palette p, double r, double h, int ticks) {
         double ph = rnd().nextDouble(Math.PI * 2);
-        s.crumbs(base.up(0.1), 16, 0.4 * r + 0.2, p.edge);
-        for (int i = 0; i < 18; i++) {
-            V d = flatDir(Math.PI * 2 * i / 18);
+        s.crumbs(base.up(0.1), 10, 0.4 * r + 0.2, p.edge);
+        for (int i = 0; i < 14; i++) {
+            V d = flatDir(Math.PI * 2 * i / 14);
             s.trail(base.add(d, r * 0.8).up(0.1), base.add(d, r * 2.2).up(0.25), i % 2 == 0 ? p.body : p.at(0.7), 6);
         }
-        int rings = Math.max(ticks, (int) Math.round(h / 0.32));
+        int rings = Math.max(ticks, (int) Math.round(h / 0.4));
         for (int k = 0; k < ticks; k++) {
             int i0 = rings * k / ticks, i1 = rings * (k + 1) / ticks;
             boolean last = k == ticks - 1;
             s.later(k, () -> {
-                int n = (int) Math.clamp(2 * Math.PI * r / 0.32, 8, 14);
+                int n = (int) Math.clamp(2 * Math.PI * r / 0.32, 8, 12);
                 for (int i = i0; i < i1; i++) {
                     double y = (i + 0.5) / rings * h, front = (double) (i - i0) / Math.max(1, i1 - i0);
                     double rr = r * (1 + 0.12 * Math.sin(y * 2.1)) * (1 - 0.25 * y / h);
@@ -944,7 +944,7 @@ public final class Vfx {
             double t = (g + 1.0) / (ghosts + 1);
             V at = from.add(d, t);
             int from0 = p.at(0.9 - 0.6 * t);
-            s.later(g * 2 / ghosts, () -> ghost(s, at, fr, h, from0, p.edge));
+            s.later(g, () -> ghost(s, at, fr, h, from0, p.edge));
         }
         for (int j = 0; j < 2; j++) {
             int jj = j;

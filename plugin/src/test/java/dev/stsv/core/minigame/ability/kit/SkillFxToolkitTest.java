@@ -20,10 +20,12 @@ class SkillFxToolkitTest {
     static final Palette FIRE = Palette.of(0xFF6A1F), SKY = Palette.of(0x5c9ded), VIOLET = Palette.of(0x9b5de5),
             JADE = Palette.of(0x2ec4a0), GOLD = Palette.of(0xF5C542), ROSE = Palette.of(0xFF6F91);
 
-    private static void check(String name, FxRecorder r, int min) {
-        assertTrue(r.worst() <= Vfx.ACTIVE_BUDGET, name + ": " + r.worst() + " particles in one tick (budget " + Vfx.ACTIVE_BUDGET + ")");
-        assertTrue(r.events.size() >= min, name + ": draws too little (" + r.events.size() + ")");
-        assertTrue(r.idle(), name + ": still drawing after the scene");
+    private final java.util.List<String> wrong = new java.util.ArrayList<>();
+
+    private void check(String name, FxRecorder r, int min) {
+        if (r.worst() > Vfx.ACTIVE_BUDGET) wrong.add(name + ": " + r.worst() + " particles in one tick (budget " + Vfx.ACTIVE_BUDGET + ")");
+        if (r.events.size() < min) wrong.add(name + ": draws too little (" + r.events.size() + ")");
+        if (!r.idle()) wrong.add(name + ": still drawing after the scene");
     }
 
     @Test
@@ -49,6 +51,7 @@ class SkillFxToolkitTest {
         check("strike", SkillScene.of("toolkit_strike").title("strike p1 / p2").at(0, s -> Vfx.strike(s, body(0), EYE, VIOLET, 1)).at(8, s -> Vfx.strike(s, body(2), EYE, FIRE, 2)).record(40), 80);
         check("gather", SkillScene.of("toolkit_gather").title("gather -> pulse").at(0, s -> Vfx.gather(s, EYE.add(LOOK, 1.2), JADE, 1.6, 10))
                 .at(10, s -> Vfx.pulse(s, EYE.add(LOOK, 1.2), LOOK, JADE, 3, 6)).record(40), 100);
+        assertTrue(wrong.isEmpty(), String.join("\n", wrong));
     }
 
     @Test
