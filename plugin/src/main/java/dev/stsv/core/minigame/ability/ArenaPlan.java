@@ -126,7 +126,7 @@ public final class ArenaPlan {
 
     /** Where a dummy stands in a yard (relative to it), and where the player starts. */
     public static List<Spot> dummySpots() {
-        return List.of(new Spot(0.5, 1, -6.5, 0), new Spot(-5.5, 1, -9.5, 0), new Spot(6.5, 1, -9.5, 0), new Spot(0.5, 1, -12.5, 0));
+        return List.of(new Spot(0.5, 1, -7.5, 0), new Spot(-5.5, 1, -10.5, 0), new Spot(6.5, 1, -10.5, 0));
     }
 
     public static Spot yardStart() {

@@ -1372,9 +1372,26 @@ final class Match implements Host {
             if (max != null) max.setBaseValue(40);
             x.setHealth(40);
             x.setCustomNameVisible(true);
+            // a scarecrow: a pumpkin head, a brown coat, patched trousers
+            org.bukkit.inventory.EntityEquipment eq = x.getEquipment();
+            eq.setHelmet(new org.bukkit.inventory.ItemStack(Material.CARVED_PUMPKIN));
+            eq.setChestplate(dyed(Material.LEATHER_CHESTPLATE, org.bukkit.Color.fromRGB(0x8a5a2b)));
+            eq.setLeggings(dyed(Material.LEATHER_LEGGINGS, org.bukkit.Color.fromRGB(0x5b6b3a)));
+            eq.setBoots(dyed(Material.LEATHER_BOOTS, org.bukkit.Color.fromRGB(0x4a3320)));
+            eq.setItemInMainHand(new org.bukkit.inventory.ItemStack(Material.HAY_BLOCK));
         });
         dummies.add(m);
         nameDummy(m);
+    }
+
+    private static org.bukkit.inventory.ItemStack dyed(Material m, org.bukkit.Color c) {
+        org.bukkit.inventory.ItemStack it = new org.bukkit.inventory.ItemStack(m);
+        it.editMeta(org.bukkit.inventory.meta.LeatherArmorMeta.class, x -> {
+            x.setColor(c);
+            // looks only: no armour points, the practice numbers stay true
+            x.setAttributeModifiers(com.google.common.collect.ImmutableMultimap.of());
+        });
+        return it;
     }
 
     private void nameDummy(Mannequin m) {
@@ -1400,19 +1417,34 @@ final class Match implements Host {
             Mannequin m = dummies.get(i);
             if (!m.isValid()) continue;
             ArenaPlan.Spot s = ArenaPlan.dummySpots().get(i);
-            // one walks side to side, one hops; all heal after 3 s without a hit
-            if (i == 1 && status.canMove(m)) {
-                Location to = new Location(world, ox + s.x() + Math.sin(now * 0.05) * 3, m.getLocation().getY(), oz + s.z(), 0, 0);
-                m.teleport(to);
-            }
-            if (i == 2 && now % 30 == 0 && m.isOnGround() && status.canMove(m)) m.setVelocity(new Vector(0, 0.5, 0));
+            // they can be knocked about; 3 s without a hit they heal and walk back to their post
             Long last = dummyHit.get(m.getUniqueId());
-            if ((last == null || now - last > 60) && m.getHealth() < maxHealth(m) && now % 10 == 0) {
+            boolean quiet = last == null || now - last > 60;
+            if (quiet && m.getHealth() < maxHealth(m) && now % 10 == 0) {
                 m.setHealth(maxHealth(m));
                 nameDummy(m);
             }
-            if (m.getLocation().distanceSquared(new Location(world, ox + s.x(), oy + s.y(), oz + s.z())) > 20 * 20 || m.getLocation().getY() < oy - 5)
-                m.teleport(new Location(world, ox + s.x(), oy + s.y(), oz + s.z(), s.yaw(), 0));
+            Location home = new Location(world, ox + s.x(), oy + s.y(), oz + s.z(), s.yaw(), 0);
+            Location at = m.getLocation();
+            if (at.distanceSquared(home) > 20 * 20 || at.getY() < oy - 5) {
+                m.teleport(home);
+                continue;
+            }
+            if (quiet && status.canMove(m) && at.distanceSquared(home) > 0.04) {
+                Vector step = home.toVector().subtract(at.toVector());
+                double len = step.length();
+                if (len <= 0.35) {
+                    m.teleport(home);
+                    world.spawnParticle(Particle.CLOUD, home.clone().add(0, 0.2, 0), 4, 0.2, 0.05, 0.2, 0.01);
+                } else {
+                    Location to = at.clone().add(step.multiply(0.35 / len));
+                    to.setYaw((float) Math.toDegrees(Math.atan2(-step.getX(), step.getZ())));
+                    to.setPitch(0);
+                    m.teleport(to);
+                }
+            } else if (quiet && Math.abs(at.getYaw() - s.yaw()) > 1 && at.distanceSquared(home) <= 0.04) {
+                m.setRotation(s.yaw(), 0);
+            }
         }
     }
 

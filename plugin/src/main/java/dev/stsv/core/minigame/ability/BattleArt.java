@@ -10,7 +10,7 @@ import java.time.Duration;
 /**
  * The match's pictures from the resource pack (tools/assetgen/ability_art.py draws them into content/stsv/assets/stsv):
  * <ul>
- *   <li>stsv:ability_ui: the big title banners (전투 시작!, 승리!, 탈락, 궁극기!, 능력 공개) and the slot machine's frame</li>
+ *   <li>stsv:ability_ui: the slot machine's frame (the big title words are plain bold text, {@link #banner})</li>
  *   <li>stsv:ability/&lt;id&gt;: each ability's card (its icon in a frame in its colour), the reveal's reels</li>
  * </ul>
  * The characters here and the script's must agree (AbilityArtTest). Without the pack the titles fall back to words.
@@ -32,8 +32,22 @@ public final class BattleArt {
         return Component.text(String.valueOf(CARD)).font(cardFont(id)).color(NamedTextColor.WHITE);
     }
 
+    /**
+     * The big title words, in Minecraft's own font (bold, one colour each): the drawn banners in stsv:ability_ui
+     * looked pasted on next to everything else on screen.
+     */
     public static Component banner(char c) {
-        return Component.text(String.valueOf(c)).font(UI).color(NamedTextColor.WHITE);
+        String word;
+        net.kyori.adventure.text.format.TextColor colour;
+        switch (c) {
+            case FIGHT -> { word = "전투 시작!"; colour = NamedTextColor.GOLD; }
+            case VICTORY -> { word = "승리!"; colour = NamedTextColor.YELLOW; }
+            case OUT -> { word = "탈락"; colour = NamedTextColor.GRAY; }
+            case ULT -> { word = "궁극기!"; colour = NamedTextColor.LIGHT_PURPLE; }
+            case REVEAL -> { word = "능력 공개"; colour = NamedTextColor.AQUA; }
+            default -> { return Component.text(String.valueOf(c)).font(UI).color(NamedTextColor.WHITE); }
+        }
+        return Component.text(word, colour, net.kyori.adventure.text.format.TextDecoration.BOLD);
     }
 
     public static Title title(Component big, Component sub, int fadeIn, int stay, int fadeOut) {
