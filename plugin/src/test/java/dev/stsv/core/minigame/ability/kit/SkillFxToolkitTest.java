@@ -70,7 +70,7 @@ class SkillFxToolkitTest {
     @Test
     void anAuraStopsWhenItsBodyIsGone() throws Exception {
         int[] left = {5};
-        FxRecorder r = SkillScene.of("toolkit_aura_gone").at(0, s -> Vfx.aura(s, () -> left[0]-- > 0 ? new V(0, 0, 0) : null, FIRE, 1.8, 40)).record(41);
+        FxRecorder r = SkillScene.of("check_aura_gone").at(0, s -> Vfx.aura(s, () -> left[0]-- > 0 ? new V(0, 0, 0) : null, FIRE, 1.8, 40)).record(41);
         assertTrue(r.perTick.keySet().stream().allMatch(t -> t < 5), "drew after the body was gone: " + r.perTick.keySet());
     }
 }

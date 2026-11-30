@@ -153,7 +153,7 @@ def background(cam, data):
 
 def render(data, rnd):
     c = data.get("camera")
-    cam = Camera(tuple(c[:3]), tuple(c[3:])) if c else Camera((-5.8, 4.6, -5.2), (0.4, 1.5, 4.6))
+    cam = Camera(tuple(c[:3]), tuple(c[3:])) if c else Camera((-4.4, 3.3, -2.6), (0.4, 1.6, 5.0))
     bg = background(cam, data)
     born = spawn_events(data["events"], rnd)
     last = data.get("ticks", 40)

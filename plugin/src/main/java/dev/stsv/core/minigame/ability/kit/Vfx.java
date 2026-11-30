@@ -665,30 +665,36 @@ public final class Vfx {
      */
     public static void shockwave(Sink s, V c, Palette p, double r, int ticks) {
         V at = c.up(0.1);
-        int pts = 40;
         double a0 = rnd().nextDouble(Math.PI * 2);
         // the crest: each point a trail straight out to the full radius, so the client moves the ring itself
-        for (int i = 0; i < pts; i++) {
-            V d = flatDir(a0 + Math.PI * 2 * i / pts);
+        for (int i = 0; i < 40; i++) {
+            V d = flatDir(a0 + Math.PI * 2 * i / 40);
             s.trail(at.add(d, 0.4), at.add(d, r), i % 2 == 0 ? p.core : p.body, ticks);
         }
         s.crumbs(at, 10, 0.5, p.edge);
         fade(s, at.up(0.15), p.core, p.body, 2f);
-        for (int i = 0; i < 5; i++) {
-            V d = flatDir(a0 + Math.PI * 2 * i / 5 + jitter(0.3));
+        for (int i = 0; i < 4; i++) {
+            V d = flatDir(a0 + Math.PI * 2 * i / 4 + jitter(0.4));
             for (double x = 0.4; x < Math.min(r * 0.45, 2.4); x += 0.4) dot(s, at.add(d, x).add(V.random(), 0.05).up(-0.05), p.edge, 0.9f);
         }
+        // a second, darker crest a step behind (it never quite catches up)
+        s.later(1, () -> {
+            for (int i = 0; i < 28; i++) {
+                V d = flatDir(a0 + Math.PI * 2 * (i + 0.5) / 28);
+                s.trail(at.add(d, 0.4).up(0.25), at.add(d, r * 0.92).up(0.1), i % 2 == 0 ? p.body : p.at(0.75), Math.max(1, ticks - 1));
+            }
+        });
+        double step = (r - 0.4) / ticks;
         for (int k = 1; k < ticks; k++) {
-            double t0 = (double) k / ticks;
-            double rr = 0.4 + (r - 0.4) * t0;
+            double rr = 0.4 + step * k;
             int kk = k;
             s.later(k, () -> {
-                int n = (int) Math.clamp(rr * 2 * Math.PI / 0.45, 12, 36);
-                double ph = jitter(1);
-                double lift = 0.45 * (1 - 0.6 * kk / ticks);
+                // the lip thrown up behind the crest: motes that ride out with it for two ticks, rising, and are gone
+                int n = (int) Math.clamp(rr * 2 * Math.PI / 0.5, 10, kk == 1 ? 22 : 34);
+                double ph = jitter(1), lift = 0.5 * (1 - 0.6 * kk / ticks);
                 for (int i = 0; i < n; i++) {
                     V d = flatDir(ph + Math.PI * 2 * i / n);
-                    fade(s, at.add(d, rr - 0.3).up(lift * rand(0.5, 1)), p.body, p.edge, 1.0f);
+                    s.trail(at.add(d, rr - 0.35).up(lift * 0.3), at.add(d, rr - 0.3 + 2 * step).up(lift * rand(0.6, 1.1)), i % 3 == 0 ? p.body : p.at(0.7), 2);
                 }
                 for (int i = 0; i < 6; i++) s.crumbs(at.add(flatDir(rnd().nextDouble(Math.PI * 2)), rr), 2, 0.15, p.edge);
                 if (kk % 2 == 1) s.fling(Kind.DUST_PLUME, at.add(flatDir(rnd().nextDouble(Math.PI * 2)), rr), V.UP.mul(0.05), 0);
@@ -752,10 +758,11 @@ public final class Vfx {
      */
     public static void lightning(Sink s, V target, Palette p, double height, int forks) {
         V top = target.add(new V(jitter(0.25), 1, jitter(0.25)).norm(), height);
-        List<V> path = jagged(top, target, 0.32, 5);
+        List<V> path = jagged(top, target, 0.55, 5);
         List<V> core = thin(resample(path, 0.2), 40);
-        for (V v : core) fade(s, v, p.core, p.body, 1.1f);
-        for (int i = 0; i < core.size(); i += 2) fade(s, core.get(i).add(V.random(), 0.12), p.body, p.edge, 1.5f);
+        // the core: motes that stay exactly 3 ticks (a bolt flashes and is gone), a glow round it that darkens
+        for (V v : core) s.trail(v, v, p.core, 3);
+        for (int i = 0; i < core.size(); i += 2) fade(s, core.get(i).add(V.random(), 0.1), p.body, p.edge, 1.4f);
         s.spawn(Kind.FLASH, target, 1, 0, 0, p.body);
         s.spawn(Kind.SPARK, target, 5, 0.3, 0.3, 0xFFFFFF);
         s.crumbs(target, 8, 0.4, p.edge);
@@ -763,19 +770,22 @@ public final class Vfx {
             for (int f = 0; f < forks; f++) {
                 V from = path.get(rnd().nextInt(path.size() / 5, path.size() * 4 / 5));
                 V away = new V(jitter(1), -rand(0.2, 0.8), jitter(1)).norm();
-                List<V> fork = thin(resample(jagged(from, from.add(away, height * rand(0.15, 0.3)), 0.4, 3), 0.25), 12);
-                for (int i = 0; i < fork.size(); i++) fade(s, fork.get(i), i < fork.size() / 2 ? p.core : p.body, p.edge, 0.9f);
+                List<V> fork = thin(resample(jagged(from, from.add(away, height * rand(0.15, 0.3)), 0.5, 3), 0.25), 12);
+                for (int i = 0; i < fork.size(); i++) {
+                    if (i < fork.size() / 2) s.trail(fork.get(i), fork.get(i), p.core, 3);
+                    else fade(s, fork.get(i), p.body, p.edge, 0.8f);
+                }
             }
-            // the flicker: the bolt again, fainter, every other point
-            for (int i = 1; i < core.size(); i += 3) fade(s, core.get(i), p.core, p.edge, 0.9f);
+            for (int i = 0; i < core.size(); i += 2) fade(s, core.get(i), p.core, p.body, 0.9f);
             V ground = target.up(0.1);
             for (int i = 0; i < 16; i++) {
                 V d = flatDir(Math.PI * 2 * i / 16 + jitter(0.2));
                 s.trail(ground.add(d, 0.3), ground.add(d, rand(1.6, 2.6)), i % 2 == 0 ? p.core : p.body, 5);
             }
         });
-        s.later(2, () -> {
-            for (int i = 0; i < core.size(); i += 4) fade(s, core.get(i), p.body, p.edge, 0.7f);
+        // the flicker: half the bolt again, then it is gone
+        s.later(3, () -> {
+            for (int i = 1; i < core.size(); i += 2) s.trail(core.get(i), core.get(i), p.core, 2);
             s.spawn(Kind.SPARK, target.up(0.4), 4, 0.4, 0.2, 0xFFFFFF);
         });
     }
@@ -840,14 +850,20 @@ public final class Vfx {
             int kk = k;
             s.later(k, () -> {
                 double grow = Math.min(1, (kk + 1) / 4.0), fadeOut = kk > ticks - 4 ? (ticks - kk) / 4.0 : 1;
+                // the arms: motes that each ride the turn for two ticks and are gone, so the spiral stays crisp
                 for (int arm = 0; arm < 3; arm++)
-                    for (int i = 0; i < 14; i++) {
-                        double t = (i + 0.5) / 14, y = t * h * grow;
+                    for (int i = 0; i < 16; i++) {
+                        double t = (i + 0.5) / 16, y = t * h * grow;
                         double rr = r * (0.18 + 0.82 * Math.pow(t, 0.8)) * fadeOut;
                         double a = ph + kk * 0.6 + arm * Math.PI * 2 / 3 + t * 4.2;
-                        int from = arm == 0 ? p.core : t > 0.5 ? p.body : p.at(0.7);
-                        fade(s, base.add(flatDir(a), rr).up(y), from, p.edge, (float) (0.8 + 0.5 * t));
+                        int col = arm == 0 ? p.core : t > 0.5 ? p.body : p.at(0.7);
+                        s.trail(base.add(flatDir(a), rr).up(y), base.add(flatDir(a + 1.2), rr).up(y + 0.15), col, 2);
                     }
+                // haze in the funnel
+                for (int i = 0; i < 6; i++) {
+                    double t = rnd().nextDouble(), a = rnd().nextDouble(Math.PI * 2);
+                    fade(s, base.add(flatDir(a), r * (0.18 + 0.82 * Math.pow(t, 0.8)) * fadeOut * rand(0.7, 1)).up(t * h * grow), p.at(0.6), p.edge, (float) (0.7 + 0.6 * t));
+                }
                 for (int i = 0; i < 4; i++) {
                     double t = rnd().nextDouble(), a = rnd().nextDouble(Math.PI * 2);
                     V o = base.add(flatDir(a), r * (0.3 + 0.7 * t)).up(t * h * 0.7);
@@ -938,13 +954,15 @@ public final class Vfx {
         double len = d.len();
         Frame fr = Frame.look(from, d.flat().len() < 1e-3 ? new V(0, 0, 1) : d.flat());
         int ghosts = (int) Math.clamp(len / 1.6, 2, 5);
-        s.spawn(Kind.CLOUD, from.up(0.3), 4, 0.25, 0.04, 0);
+        s.spawn(Kind.CLOUD, from.up(0.3), 2, 0.2, 0.03, 0);
         s.crumbs(from.up(0.1), 8, 0.3, p.edge);
+        // afterimages: the oldest (nearest the start) darkest and first gone
         for (int g = 0; g < ghosts; g++) {
             double t = (g + 1.0) / (ghosts + 1);
             V at = from.add(d, t);
-            int from0 = p.at(0.9 - 0.6 * t);
-            s.later(g, () -> ghost(s, at, fr, h, from0, p.edge));
+            int col = p.at(0.8 - 0.6 * t);
+            int life = 4 + 2 * g;
+            s.later(g, () -> ghost(s, at, fr, h, col, life));
         }
         for (int j = 0; j < 2; j++) {
             int jj = j;
@@ -963,25 +981,26 @@ public final class Vfx {
         }
     }
 
-    /** A body's outline at feet facing fr.f: head, shoulders, flanks, legs. ~22 motes. */
-    private static void ghost(Sink s, V feet, Frame fr, double h, int from, int to) {
+    /** A body's outline at feet facing fr.f (head, shoulders, flanks, legs; ~24 motes), each lasting life ticks. */
+    private static void ghost(Sink s, V feet, Frame fr, double h, int rgb, int life) {
         double k = h / 1.8;
+        List<V> pts = new java.util.ArrayList<>();
         V head = feet.up(1.6 * k);
-        for (int i = 0; i < 7; i++) {
-            double a = Math.PI * 2 * i / 7;
-            fade(s, head.add(fr.r, Math.cos(a) * 0.24 * k).up(Math.sin(a) * 0.24 * k), from, to, 0.85f);
+        for (int i = 0; i < 8; i++) {
+            double a = Math.PI * 2 * i / 8;
+            pts.add(head.add(fr.r, Math.cos(a) * 0.24 * k).up(Math.sin(a) * 0.24 * k));
         }
         for (int i = 0; i < 5; i++) {
             double y = (1.32 - 0.6 * i / 4) * k;
-            fade(s, feet.up(y).add(fr.r, 0.32 * k), from, to, 0.85f);
-            fade(s, feet.up(y).add(fr.r, -0.32 * k), from, to, 0.85f);
+            pts.add(feet.up(y).add(fr.r, 0.32 * k));
+            pts.add(feet.up(y).add(fr.r, -0.32 * k));
         }
         for (int i = 0; i < 3; i++) {
             double y = 0.65 * k * (1 - i / 2.5);
-            fade(s, feet.up(y).add(fr.r, 0.13 * k), from, to, 0.8f);
-            fade(s, feet.up(y).add(fr.r, -0.13 * k), from, to, 0.8f);
+            pts.add(feet.up(y).add(fr.r, 0.13 * k));
+            pts.add(feet.up(y).add(fr.r, -0.13 * k));
         }
-        fade(s, feet.up(1.36 * k), from, to, 0.8f);
+        for (V v : pts) s.trail(v, v.add(fr.f, 0.12), rgb, life);
     }
 
     /**
@@ -996,14 +1015,18 @@ public final class Vfx {
             double t0 = (double) k / ticks, t1 = (k + 1.0) / ticks;
             s.later(k, () -> {
                 V a = from.add(d, t0), b = from.add(d, t1);
-                for (int i = 0; i < 9; i++) fade(s, b.add(V.random(), r * rand(0.1, 0.55)), p.core, p.body, (float) (1.4 + r));
+                for (int i = 0; i < 6; i++) fade(s, b.add(V.random(), r * rand(0.1, 0.5)), p.core, p.body, (float) (1.0 + r));
+                for (int i = 0; i < 6; i++) {
+                    V o = b.add(V.random(), r * rand(0, 0.45));
+                    s.trail(o, o.add(d, 1.0 / ticks), p.core, 1);
+                }
                 int m = 14;
                 for (int i = 0; i < m; i++) {
                     double t = (double) i / m;
                     V on = a.lerp(b, t);
                     double a1 = rnd().nextDouble(Math.PI * 2), w = r * (0.25 + 0.5 * (1 - t));
                     V off = fr.r.mul(Math.cos(a1)).add(fr.u, Math.sin(a1));
-                    fade(s, on.add(off, w * rnd().nextDouble()), t > 0.5 ? p.body : p.at(0.7), p.edge, (float) (1.0 + 0.8 * r));
+                    fade(s, on.add(off, w * rnd().nextDouble()), t > 0.5 ? p.at(0.4) : p.at(0.7), p.edge, (float) (0.7 + 0.6 * r));
                 }
                 for (int i = 0; i < 3; i++) {
                     V o = b.add(V.random(), r * 0.4);
