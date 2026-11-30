@@ -73,9 +73,9 @@ stock:
              "<gray>시가총액 <white>{cap} G", "<gray>PER <white>{per}</white> {per_label} <dark_gray>(적정 {fair})",
              "<gray>거래량 오늘 <white>{volume}주 <dark_gray>(어제 {volume_prev}주)", "{dividend} <dark_gray>· 수익률 {yield}",
              "<gray>발행 {shares}주 · 보유 {held}주", "{halted}"]
-    A: { action: "stock:period:m10", icon: economy:gui/period_10, material: CLOCK, name: "<white>10분 <dark_gray>(10분 봉)", lore: ["<gray>지금 그래프: {period}"] }
-    B: { action: "stock:period:h24", icon: economy:gui/period_24, material: CLOCK, name: "<white>24시간 <dark_gray>(2시간 봉)", lore: ["<gray>지금 그래프: {period}"] }
-    C: { action: "stock:period:d7", icon: economy:gui/period_7, material: CLOCK, name: "<white>7일 <dark_gray>(하루 봉)", lore: ["<gray>지금 그래프: {period}"] }
+    A: { action: "stock:period:m10", icon: economy:gui/period_10, material: CLOCK, name: "<white>10분 <dark_gray>(10분 봉)", lore: ["<gray>지금 그래프: {period}", "<#f6c448>━ 5봉 평균 <#be8cff>━ 20봉 평균", "<#f6c448>▼ 뉴스 <gray>· <#f6c448>- - 내 평균 단가"] }
+    B: { action: "stock:period:h24", icon: economy:gui/period_24, material: CLOCK, name: "<white>24시간 <dark_gray>(2시간 봉)", lore: ["<gray>지금 그래프: {period}", "<#f6c448>━ 5봉 평균 <#be8cff>━ 20봉 평균", "<#f6c448>▼ 뉴스 <gray>· <#f6c448>- - 내 평균 단가"] }
+    C: { action: "stock:period:d7", icon: economy:gui/period_7, material: CLOCK, name: "<white>7일 <dark_gray>(하루 봉)", lore: ["<gray>지금 그래프: {period}", "<#f6c448>━ 5봉 평균 <#be8cff>━ 20봉 평균", "<#f6c448>▼ 뉴스 <gray>· <#f6c448>- - 내 평균 단가"] }
     N:
       action: ""
       icon: economy:gui/ledger

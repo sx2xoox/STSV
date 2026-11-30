@@ -293,8 +293,8 @@ public final class StockModule extends EcoModule implements DailyListener, Weekl
     private void record(StockStore.Co c) {
         c.dayHigh = Math.max(c.dayHigh, c.price);
         c.dayLow = Math.min(c.dayLow, c.price);
-        store.candle(c.id, 'm', now() / TEN_MINUTES * TEN_MINUTES, c.price, 32, TEN_MINUTES);
-        store.candle(c.id, 'h', hourStart(), c.price, 48, 0);
+        store.candle(c.id, 'm', now() / TEN_MINUTES * TEN_MINUTES, c.price, 48, TEN_MINUTES);   // 16 shown + 19 for the 20-candle average
+        store.candle(c.id, 'h', hourStart(), c.price, 72, 0);
         store.candle(c.id, 'd', eco.calendar().day(), c.price, 60, 0);
         int at = StockSpec.atLimit(c.price, c.prevClose, spec.settings().limit());
         if (at != 0 && c.limitShown != at) {
@@ -1260,6 +1260,16 @@ public final class StockModule extends EcoModule implements DailyListener, Weekl
         return out;
     }
 
+    /** The start (ms) of each two-hour candle {@link #twoHour} makes of these hourly ones. */
+    static List<Long> twoHourStarts(List<StockStore.Candle> hourly) {
+        List<Long> out = new ArrayList<>();
+        for (StockStore.Candle k : hourly) {
+            long b = Math.floorDiv(k.t(), 7_200_000L) * 7_200_000L;
+            if (out.isEmpty() || out.getLast() != b) out.add(b);
+        }
+        return out;
+    }
+
     /** Hourly candles merged two by two (even hours), for the 24-hour chart's bigger bars. */
     static List<StockGraph.Candle> twoHour(List<StockStore.Candle> hourly) {
         List<StockGraph.Candle> out = new ArrayList<>();
@@ -1312,23 +1322,85 @@ public final class StockModule extends EcoModule implements DailyListener, Weekl
 
         /**
          * 10분: the 10-minute candles of the last 160 minutes (16); 24시간: the last 24 hours in 2-hour
-         * candles (12); 7일: the day candles of the last 7 days. Only candles inside the period count:
-         * hours or days the server was off leave none, so an old candle never shows as a recent one.
+         * candles (12); 7일: the day candles of the last 7 days. Only candles inside the period are drawn:
+         * hours or days the server was off leave none, so an old candle never shows as a recent one. Up to 19
+         * candles before the period feed the moving averages; news, limit days and my average price are marked.
          */
-        private String graph() {
+        private String graph(UUID viewer) {
+            StockStore.Co c = c();
             long now = now();
             int today = eco.calendar().day();
-            List<StockGraph.Candle> all = switch (period) {
-                case "m10" -> candles(since(store.tenMinute(id), now - 16 * TEN_MINUTES));
-                case "d7" -> candles(since(store.daily(id), today - 6));
-                default -> twoHour(since(store.hourly(id), now - 24 * 3_600_000L + 1));
-            };
             int slots = switch (period) {
                 case "m10" -> 16;
                 case "d7" -> 7;
                 default -> 12;
             };
-            return StockGraph.title(all.subList(Math.max(0, all.size() - slots), all.size()), slots);
+            int back = StockGraph.MA_LONG_N - 1;
+            List<StockGraph.Candle> shown, before;
+            List<Long> starts = new ArrayList<>();   // each shown candle's start (ms), or day number for 7일
+            long span;
+            switch (period) {
+                case "m10" -> {
+                    long from = now - 16 * TEN_MINUTES;
+                    List<StockStore.Candle> in = since(store.tenMinute(id), from);
+                    shown = candles(in);
+                    before = candles(store.tenMinute(id).stream().filter(k -> k.t() < from).toList());
+                    for (StockStore.Candle k : in) starts.add(k.t());
+                    span = TEN_MINUTES;
+                }
+                case "d7" -> {
+                    List<StockStore.Candle> in = since(store.daily(id), today - 6);
+                    shown = candles(in);
+                    before = candles(store.daily(id).stream().filter(k -> k.t() < today - 6).toList());
+                    for (StockStore.Candle k : in) starts.add(k.t());
+                    span = 1;
+                }
+                default -> {
+                    long from = now - 24 * 3_600_000L + 1;
+                    List<StockStore.Candle> in = since(store.hourly(id), from);
+                    shown = twoHour(in);
+                    before = twoHour(store.hourly(id).stream().filter(k -> k.t() < from).toList());
+                    starts.addAll(twoHourStarts(in));
+                    span = 7_200_000L;
+                }
+            }
+            int cut = Math.max(0, shown.size() - slots);
+            shown = shown.subList(cut, shown.size());
+            starts = starts.subList(cut, starts.size());
+            before = before.subList(Math.max(0, before.size() - back), before.size());
+            if (shown.isEmpty()) return "";
+            // news: the candle each news of this company fell in
+            java.util.Set<Integer> newsAt = new java.util.HashSet<>();
+            dev.stsv.economy.util.Days days = eco.calendar().days();
+            for (StockStore.News n : store.news()) {
+                if (!n.company().equals(id)) continue;
+                long key = period.equals("d7") ? days.day(n.at()) : n.at();
+                for (int i = 0; i < starts.size(); i++) if (key >= starts.get(i) && key < starts.get(i) + span) newsAt.add(i);
+            }
+            // limits: a day that closed at its limit (7일), or today's candles at today's limit
+            Map<Integer, Integer> limits = new HashMap<>();
+            double limit = spec.settings().limit();
+            if (period.equals("d7")) {
+                List<StockGraph.Candle> all = new ArrayList<>(before);
+                all.addAll(shown);
+                for (int i = 0; i < shown.size(); i++) {
+                    int k = before.size() + i;
+                    if (k == 0) continue;
+                    int at = StockSpec.atLimit(all.get(k).close(), all.get(k - 1).close(), limit - 0.001);
+                    if (at != 0) limits.put(i, at);
+                }
+            } else if (c.prevClose > 0) {
+                long dayStart = days.dayStart(now);
+                for (int i = 0; i < shown.size(); i++) {
+                    if (starts.get(i) + span <= dayStart) continue;
+                    int at = StockSpec.atLimit(shown.get(i).close(), c.prevClose, limit - 0.001);
+                    if (at != 0) limits.put(i, at);
+                }
+            }
+            StockStore.Hold h = store.holdings(viewer).get(id);
+            Double avg = h == null || h.shares <= 0 ? null : StockInfo.average(h);
+            String avgText = avg == null ? null : String.format(Locale.ROOT, "%+.1f%%", StockInfo.returnPct(c.price * h.shares, h.cost));
+            return StockGraph.title(shown, slots, new StockGraph.Marks(before, avg, avgText, newsAt, limits));
         }
 
         @Override
@@ -1341,7 +1413,7 @@ public final class StockModule extends EcoModule implements DailyListener, Weekl
             double val = have * c.price, cost = h == null ? 0 : h.cost;
             StockSpec.Industry i = industry(c);
             Map<String, String> m = new HashMap<>();
-            m.put("graph", graph());
+            m.put("graph", graph(u));
             m.put("name", c.name);
             m.put("price", money(c.price));
             m.put("change", changeText(c.dayChange()));

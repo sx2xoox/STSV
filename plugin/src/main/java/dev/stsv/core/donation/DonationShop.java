@@ -64,6 +64,45 @@ public record DonationShop(String currency, String symbol, List<String> notice, 
         return out;
     }
 
+    /** What a buyer does next with a product (the 구매 완료 screen's buttons). */
+    public enum After {
+        /** cosmetics: wear them, try them on */
+        COSMETIC,
+        /** a title banner: put it on */
+        BANNER,
+        /** an emote: on the wheel, play it */
+        EMOTE,
+        /** a vehicle item: stand it on the ground */
+        VEHICLE,
+        /** other items in the inventory, or anything else */
+        OTHER
+    }
+
+    /** What a product is, for what to do next: cosmetics first, then what it unlocks, then its items. */
+    public static After after(Product product, Predicate<String> vehicle) {
+        if (!cosmeticsGiven(product).isEmpty()) return After.COSMETIC;
+        for (String u : product.unlocks()) {
+            if (u.startsWith("banner:")) return After.BANNER;
+            if (u.startsWith("emote:")) return After.EMOTE;
+        }
+        List<String> items = new ArrayList<>(product.items());
+        if (product.item() != null) items.add(product.item());
+        for (String i : items) if (vehicle.test(i)) return After.VEHICLE;
+        return After.OTHER;
+    }
+
+    /**
+     * The colour a purchase is celebrated in: its best cosmetic's rarity; a product without cosmetics by its price
+     * (100 and up legendary, 50 epic, else rare: a purchase is never grey).
+     */
+    public static dev.stsv.core.content.CustomItem.Rarity rarity(List<dev.stsv.core.content.CustomItem.Rarity> pieces, long price) {
+        dev.stsv.core.content.CustomItem.Rarity best = null;
+        for (dev.stsv.core.content.CustomItem.Rarity r : pieces) if (r != null && (best == null || r.compareTo(best) > 0)) best = r;
+        if (best != null) return best;
+        return price >= 100 ? dev.stsv.core.content.CustomItem.Rarity.LEGENDARY
+                : price >= 50 ? dev.stsv.core.content.CustomItem.Rarity.EPIC : dev.stsv.core.content.CustomItem.Rarity.RARE;
+    }
+
     public String amount(long n) {
         return String.format("%,d", n) + symbol;
     }

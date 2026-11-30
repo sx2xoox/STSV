@@ -127,7 +127,15 @@ public final class EmoteModule implements StsvModule, Listener, TabExecutor {
         Location last;
         /** body: the head's turn for the player's look (EmoteRules.look), and the one last sent */
         double[] look, lookSent;
+        /** a shop's 미리보기: it ends after this many ticks (0: the usual limit), then after runs (null: nothing) */
+        long previewTicks;
+        Runnable after;
     }
+
+    /** A shop's 미리보기 waiting for the player's skin: taken by the session it starts. */
+    private record Preview(long ticks, Runnable after) {}
+
+    private final Map<UUID, Preview> previews = new HashMap<>();
 
     /** The head follows the look once it is this many degrees off the one sent (body: a look is a few packets). */
     private static final double LOOK_STEP = 2;
@@ -389,6 +397,7 @@ public final class EmoteModule implements StsvModule, Listener, TabExecutor {
             p.sendMessage(Lang.msg("emote.locked", "name", spec.name()));
             return;
         }
+        if (!loading.contains(p.getUniqueId())) previews.remove(p.getUniqueId());
         Session playing = sessions.get(p.getUniqueId());
         if (playing != null) {
             playing.spec = spec;
@@ -410,6 +419,40 @@ public final class EmoteModule implements StsvModule, Listener, TabExecutor {
             p.sendMessage(Lang.msg(refusal));
             return;
         }
+        load(p, spec);
+    }
+
+    /**
+     * A shop's 미리보기 (the donation shop's emotes): the player's puppet plays an emote they may not own yet, for
+     * seconds at most (or until it ends or they sneak), with no cooldown; then after runs (the shop's product again).
+     * False, after telling them why, when it cannot start here and now.
+     */
+    public boolean preview(Player p, EmoteSpec spec, int seconds, Runnable after) {
+        if (!enabled() || spec == null) return false;
+        if (emoting(p) || loading.contains(p.getUniqueId())) {
+            p.sendMessage(Lang.msg("emote.not-now"));
+            return false;
+        }
+        String refusal = EmoteRules.refusal(situation(p));
+        if (refusal != null) {
+            p.sendMessage(Lang.msg(refusal));
+            return false;
+        }
+        previews.put(p.getUniqueId(), new Preview(Math.max(1, seconds) * 20L, after));
+        load(p, spec);
+        return true;
+    }
+
+    /** A session of the shop's preview takes its limit and what runs after it. */
+    private void takePreview(Player p, Session s) {
+        Preview pv = previews.remove(p.getUniqueId());
+        if (pv == null) return;
+        s.previewTicks = pv.ticks();
+        s.after = pv.after();
+    }
+
+    /** The skin (from memory, else fetched), then the emote starts. */
+    private void load(Player p, EmoteSpec spec) {
         PlayerTextures textures = p.getPlayerProfile().getTextures();
         String url = textures.getSkin() == null ? null : textures.getSkin().toString();
         boolean slim = textures.getSkinModel() == PlayerTextures.SkinModel.SLIM;
@@ -428,9 +471,13 @@ public final class EmoteModule implements StsvModule, Listener, TabExecutor {
     /** The skin has come (or not): the emote starts if the player still may. */
     private void started(Player p, EmoteSpec spec, Optional<PuppetSkin> skin) {
         loading.remove(p.getUniqueId());
-        if (!p.isOnline() || emoting(p) || !enabled()) return;
+        if (!p.isOnline() || emoting(p) || !enabled()) {
+            previews.remove(p.getUniqueId());
+            return;
+        }
         String refusal = EmoteRules.refusal(situation(p));
         if (refusal != null) {
+            previews.remove(p.getUniqueId());
             p.sendMessage(Lang.msg(refusal));
             return;
         }
@@ -488,6 +535,7 @@ public final class EmoteModule implements StsvModule, Listener, TabExecutor {
         });
         p.showEntity(plugin, s.camera);
         sessions.put(p.getUniqueId(), s);
+        takePreview(p, s);
         s.puppet.showTo(Bukkit.getOnlinePlayers(), plugin.getConfig().getInt("emotes.view-distance"));
 
         s.ours++;
@@ -544,6 +592,7 @@ public final class EmoteModule implements StsvModule, Listener, TabExecutor {
         dress(p, s);
         s.puppet.light(p.getEyeLocation());
         sessions.put(p.getUniqueId(), s);
+        takePreview(p, s);
         long limit = EmoteRules.maxTicks(plugin.getConfig().getInt("emotes.max-seconds"));
         // ambient, no particles, no icon: that is how the end knows the effect as its own
         p.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, (int) Math.min(limit + 100, Integer.MAX_VALUE), 0, true, false, false));
@@ -685,6 +734,10 @@ public final class EmoteModule implements StsvModule, Listener, TabExecutor {
                 finish(p, End.LOST, null);
                 continue;
             }
+            if (s.previewTicks > 0 && s.age >= s.previewTicks) {
+                finish(p, End.FINISHED, null);   // a shop's preview: its time is up (quietly: the shop comes back)
+                continue;
+            }
             if (s.age >= limit) {
                 finish(p, End.TIME_UP, null);
                 continue;
@@ -721,6 +774,12 @@ public final class EmoteModule implements StsvModule, Listener, TabExecutor {
     private void finish(Player p, End end, GameMode other) {
         Session s = sessions.remove(p.getUniqueId());
         if (s == null) return;
+        if (s.after != null && end != End.QUIT && end != End.DISABLE && end != End.DEATH && plugin.isEnabled()) {
+            Runnable after = s.after;   // a shop's preview: back to the shop once the player is themselves again
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (p.isOnline() && !emoting(p)) after.run();
+            }, 12L);
+        }
         if (s.body) {
             finishBody(p, s, end);
             return;
@@ -925,6 +984,7 @@ public final class EmoteModule implements StsvModule, Listener, TabExecutor {
         UUID id = e.getPlayer().getUniqueId();
         finish(e.getPlayer(), End.QUIT, null);
         loading.remove(id);
+        previews.remove(id);
         lastHurt.remove(id);
         wheels.remove(id);
         if (hud != null) hud.close(e.getPlayer());

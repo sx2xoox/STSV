@@ -365,6 +365,7 @@ public final class AccessoryModule extends EcoModule {
         values.remove(e.getPlayer().getUniqueId());
         clearAttributes(e.getPlayer());
         bags.forget(e.getPlayer());
+        opening.remove(e.getPlayer().getUniqueId());
     }
 
     /** Recomputes the effects a player wears and their attributes (mining and walking speed). */
@@ -442,13 +443,45 @@ public final class AccessoryModule extends EcoModule {
         // sub-options open at their levels: roll the new ones (a treasure's from the upper half of its range)
         int open = spec.subsOpen(g, after);
         ThreadLocalRandom r = ThreadLocalRandom.current();
-        while (a.subs.size() < open) a.subs.add(newSub(a, g, r));
-        Player p = Bukkit.getPlayer(player);
-        if (p != null) {
-            AccessorySpec.Effect e = spec.effects().get(a.effect);
-            p.sendMessage(Lang.msg("accessory.leveled", "effect", e.name(), "level", after));
-            p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.5f, 1.6f);
+        List<Accessory.Sub> rolled = new ArrayList<>();
+        while (a.subs.size() < open) {
+            Accessory.Sub s = newSub(a, g, r);
+            a.subs.add(s);
+            rolled.add(s);
         }
+        Player p = Bukkit.getPlayer(player);
+        if (p == null) return;
+        AccessorySpec.Effect e = spec.effects().get(a.effect);
+        int capBefore = spec.enhanceCap(before), capAfter = spec.enhanceCap(after);
+        if (!milestone(before, after, capBefore, capAfter, rolled.size())) {
+            // an everyday level: the action bar, not the chat
+            HudModule.flash(p, Lang.mm("accessory.leveled", "effect", e.name(), "level", after));
+            p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.4f, 1.6f);
+            return;
+        }
+        // Lv10 / 20 / 30: what it opened, in the chat (to read again), with a title and a bigger sound
+        p.showTitle(net.kyori.adventure.title.Title.title(Lang.item("accessory.milestone-title", "level", after),
+                Lang.item("accessory.milestone-subtitle", "effect", e.name())));
+        p.sendMessage(Lang.msg("accessory.milestone", "effect", e.name(), "level", after));
+        for (Accessory.Sub s : rolled) {
+            AccessorySpec.Effect se = spec.effects().get(s.effect());
+            if (se != null) p.sendMessage(Lang.mm("accessory.milestone-sub", "effect", se.name(), "value", AccessorySpec.text(se, spec.subAmount(se, s.roll()))));
+        }
+        if (capAfter > capBefore && e.enhances()) p.sendMessage(Lang.mm("accessory.milestone-cap", "from", capBefore, "to", capAfter));
+        p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.6f, 1.3f);
+        p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.8f, 1.0f);
+    }
+
+    /** A level worth a title: it opened a sub-option or raised the enhance cap, or it is a round ten (Lv10, 20, 30). */
+    static boolean milestone(int before, int after, int capBefore, int capAfter, int newSubs) {
+        return newSubs > 0 || capAfter > capBefore || after / 10 > before / 10;
+    }
+
+    /** "+12% ▲" in green when it went up, red with ▼ when down, plain when the same. */
+    static String change(String text, double before, double after) {
+        double d = after - before;
+        String key = Math.abs(d) < 1e-9 ? "accessory.change-same" : d > 0 ? "accessory.change-up" : "accessory.change-down";
+        return Lang.raw(key, "value", text);
     }
 
     Accessory.Sub newSub(Accessory a, AccessorySpec.Grade g, ThreadLocalRandom r) {
@@ -496,15 +529,71 @@ public final class AccessoryModule extends EcoModule {
         }
     }
 
+    /** player -> until when their box is still being opened (a second box meanwhile skips the build-up) */
+    private final Map<UUID, Long> opening = new ConcurrentHashMap<>();
+    /** Ticks of the build-up's flickers: they slow down, then the grade drawn stays (like the skin box). */
+    static final int[] BOX_FLICKER = {0, 2, 4, 6, 9, 12, 16, 21, 27, 34};
+
+    /**
+     * The item is given at once (a player who leaves mid-way keeps it); the build-up only shows it: grade letters flick by in
+     * their colours with sparks of that colour, slowing down, then the drawn grade stays with a burst; the top grade has its own sting.
+     */
     private void openBox(Player p) {
         Accessory a = rollNew(null, spec.draw(true, 1 + value(p.getUniqueId(), "appraiser"), ThreadLocalRandom.current().nextDouble()));
         ItemStack it = create(a);
         give(p, it);
         activity(p.getUniqueId(), "box", 1);
         AccessorySpec.Grade g = spec.grades().get(a.grade);
-        p.showTitle(net.kyori.adventure.title.Title.title(Text.item("<" + g.color() + ">[" + g.name() + "]"), it.getItemMeta().itemName()));
-        p.playSound(p.getLocation(), g.index() >= 2 ? Sound.UI_TOAST_CHALLENGE_COMPLETE : Sound.BLOCK_CHEST_OPEN, 0.8f, 1.2f);
-        announce(p, a, it);
+        List<AccessorySpec.Grade> grades = List.copyOf(spec.grades().values());
+        int top = grades.stream().mapToInt(AccessorySpec.Grade::index).max().orElse(g.index());
+        long now = System.currentTimeMillis();
+        Long busy = opening.get(p.getUniqueId());
+        boolean quick = busy != null && busy > now;
+        int last = BOX_FLICKER[BOX_FLICKER.length - 1];
+        if (!quick) opening.put(p.getUniqueId(), now + last * 50L + 500);
+        java.time.Duration zero = java.time.Duration.ZERO;
+        var flick = net.kyori.adventure.title.Title.Times.times(zero, java.time.Duration.ofMillis(400), zero);
+        for (int i = 0; i < BOX_FLICKER.length - 1 && !quick; i++) {
+            float pitch = 0.9f + 0.08f * i;
+            Bukkit.getScheduler().runTaskLater(eco, () -> {
+                if (!p.isOnline()) return;
+                AccessorySpec.Grade f = grades.get(ThreadLocalRandom.current().nextInt(grades.size()));
+                p.showTitle(net.kyori.adventure.title.Title.title(Text.item("<" + f.color() + ">[" + f.name() + "]"), Lang.item("accessory.box-rolling"), flick));
+                p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.6f, pitch);
+                sparks(p, f.color(), 6, 0.6);
+            }, BOX_FLICKER[i]);
+        }
+        Bukkit.getScheduler().runTaskLater(eco, () -> {
+            opening.remove(p.getUniqueId());
+            if (p.isOnline()) {
+                p.showTitle(net.kyori.adventure.title.Title.title(Text.item("<" + g.color() + ">[" + g.name() + "]"), it.getItemMeta().itemName(),
+                        net.kyori.adventure.title.Title.Times.times(zero, java.time.Duration.ofMillis(2200), java.time.Duration.ofMillis(600))));
+                sparks(p, g.color(), g.index() >= top ? 60 : 24, 1.0);
+                if (g.index() >= top) {
+                    // the top grade: its own sting, louder and lower than the rest
+                    p.playSound(p.getLocation(), Sound.ITEM_TOTEM_USE, 0.6f, 1.1f);
+                    p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.9f, 0.9f);
+                    p.getWorld().spawnParticle(org.bukkit.Particle.TOTEM_OF_UNDYING, p.getLocation().add(0, 1.2, 0), 50, 0.5, 0.7, 0.5, 0.35);
+                } else if (g.index() >= 2) {
+                    p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.7f, 1.3f);
+                } else {
+                    p.playSound(p.getLocation(), g.index() >= 1 ? Sound.ENTITY_PLAYER_LEVELUP : Sound.BLOCK_CHEST_OPEN, 0.7f, 1.3f);
+                }
+            }
+            announce(p, a, it);   // after the reveal: the chat does not give it away first
+        }, quick ? 0 : last);
+    }
+
+    /** A ring of dust in a grade's colour ("#rrggbb") around the player's chest. */
+    private static void sparks(Player p, String hex, int count, double spread) {
+        org.bukkit.Color c;
+        try {
+            c = org.bukkit.Color.fromRGB(Integer.parseInt(hex.startsWith("#") ? hex.substring(1) : hex, 16) & 0xFFFFFF);
+        } catch (NumberFormatException e) {
+            c = org.bukkit.Color.WHITE;
+        }
+        p.getWorld().spawnParticle(org.bukkit.Particle.DUST, p.getLocation().add(0, 1.1, 0), count, spread * 0.5, 0.4, spread * 0.5, 0,
+                new org.bukkit.Particle.DustOptions(c, 1.2f));
     }
 
     private void openChest(Player p) {
@@ -1041,6 +1130,7 @@ public final class AccessoryModule extends EcoModule {
             if (!core.economy().withdraw(p.getUniqueId(), g.refine(), "acc_refine")) return "accessory.no-money";
             for (Map.Entry<String, Integer> in : g.refineItems().entrySet()) Items.remove(p.getInventory(), it -> in.getKey().equals(Items.key(it)), in.getValue());
             ThreadLocalRandom r = ThreadLocalRandom.current();
+            double oldRoll = a.roll;
             double roll = r.nextDouble();
             boolean twice = roll(p.getUniqueId(), "refine_hand");
             if (twice) roll = Math.max(roll, r.nextDouble());
@@ -1051,8 +1141,11 @@ public final class AccessoryModule extends EcoModule {
             p.getInventory().setItem(slot, it);
             p.playSound(p.getLocation(), Sound.BLOCK_GRINDSTONE_USE, 0.7f, 1.2f);
             AccessorySpec.Effect e = spec.effects().get(a.effect);
-            result(v, "accessory:refine", Lang.mm(twice ? "accessory.refined-twice" : "accessory.refined"),
-                    List.of(Lang.mm("accessory.refined-value", "value", AccessorySpec.text(e, spec.amount(e, g, a.roll, a.enhance)))), true);
+            double was = spec.amount(e, g, oldRoll, a.enhance), now = spec.amount(e, g, a.roll, a.enhance);
+            Component line = Lang.mm("accessory.refined-change", "before", AccessorySpec.text(e, was), "after", change(AccessorySpec.text(e, now), was, now));
+            result(v, "accessory:refine", Lang.mm(twice ? "accessory.refined-twice" : "accessory.refined"), List.of(line), now >= was);
+            p.sendMessage(Lang.msg("accessory.refined-chat", "effect", e.name(), "before", AccessorySpec.text(e, was),
+                    "after", change(AccessorySpec.text(e, now), was, now)));
             announce(p, a, it);
             return null;
         }
@@ -1070,9 +1163,16 @@ public final class AccessoryModule extends EcoModule {
             activity(p.getUniqueId(), "refine", 1);
             p.getInventory().setItem(slot, write(p.getInventory().getItem(slot), a));
             p.playSound(p.getLocation(), Sound.ITEM_BOOK_PAGE_TURN, 0.8f, 1.2f);
-            AccessorySpec.Effect se = spec.effects().get(a.subs.get(i).effect());
-            result(v, "accessory:reroll", Lang.mm("accessory.rerolled"), se == null ? List.of()
-                    : List.of(Lang.mm("accessory.rerolled-line", "effect", se.name(), "value", AccessorySpec.text(se, spec.subAmount(se, a.subs.get(i).roll())))), true);
+            Accessory.Sub got = a.subs.get(i);
+            AccessorySpec.Effect se = spec.effects().get(got.effect()), oe = spec.effects().get(keep.effect());
+            if (se != null) {
+                // the old and the new may be different effects: up / down by how high each rolled in its own range
+                String before = oe == null ? "-" : oe.name() + " " + AccessorySpec.text(oe, spec.subAmount(oe, keep.roll()));
+                String after = change(se.name() + " " + AccessorySpec.text(se, spec.subAmount(se, got.roll())), keep.roll(), got.roll());
+                result(v, "accessory:reroll", Lang.mm("accessory.rerolled"), List.of(Lang.mm("accessory.rerolled-change", "before", before, "after", after)),
+                        got.roll() >= keep.roll());
+                p.sendMessage(Lang.msg("accessory.rerolled-chat", "n", i + 1, "before", before, "after", after));
+            } else result(v, "accessory:reroll", Lang.mm("accessory.rerolled"), List.of(), true);
             return null;
         }
     }

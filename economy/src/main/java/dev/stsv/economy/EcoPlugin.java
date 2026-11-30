@@ -55,6 +55,7 @@ public final class EcoPlugin extends JavaPlugin {
     private CalendarModule calendar;
     private EventModule events;
     private MailModule mail;
+    private dev.stsv.economy.digest.DigestModule digest;
     private ActivityModule activity;
     private ShopModule shop;
     private MarketModule market;
@@ -114,6 +115,7 @@ public final class EcoPlugin extends JavaPlugin {
         add(calendar = new CalendarModule(this));
         add(events = new EventModule(this));
         add(mail = new MailModule(this));
+        add(digest = new dev.stsv.economy.digest.DigestModule(this));   // before what posts to it (land, auction, requests, rank, stocks)
         add(activity = new ActivityModule(this));
         add(jobs = new JobModule(this));
         add(machines = new MachineModule(this));
@@ -245,6 +247,8 @@ public final class EcoPlugin extends JavaPlugin {
     public CalendarModule calendar() { return calendar; }
     public EventModule events() { return events; }
     public MailModule mail() { return mail; }
+    /** 자리 비운 사이: notices kept for a player's next join (DigestModule#post / #tell) */
+    public dev.stsv.economy.digest.DigestModule digest() { return digest; }
     public ActivityModule activity() { return activity; }
     public ShopModule shop() { return shop; }
     public StockModule stocks() { return stocks; }

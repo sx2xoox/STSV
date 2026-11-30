@@ -76,6 +76,8 @@ public final class LandModule extends EcoModule implements DailyListener {
     private record Invite(long land, UUID by, long expires) {}
 
     private LandStore store;
+    private LandNotices notices;
+    private LandMenu menu;
     private LandRules rules;
     private final Map<UUID, Invite> invites = new ConcurrentHashMap<>();
     private final Map<UUID, Long> where = new ConcurrentHashMap<>();
@@ -94,6 +96,9 @@ public final class LandModule extends EcoModule implements DailyListener {
     protected void start() {
         store = new LandStore(core.db());
         store.init(now());
+        notices = new LandNotices(core.db());
+        notices.init();
+        menu = new LandMenu(eco, this);
         rules = LandRules.parse(eco.data("land.yml"));
         // 탈것: the people of the owner's land (where the owner lives) may drive it and open its bed
         if (core.vehicles() != null) core.vehicles().trust((owner, player) -> {
@@ -107,6 +112,7 @@ public final class LandModule extends EcoModule implements DailyListener {
         });
         eco.calendar().onDaily(this);
         eco.onReset(store::reset);
+        eco.onReset(notices::reset);
         // once: the chunks every owner has now count as claimed by them (the land achievements count only those)
         if (!eco.kv().has("land.claims-counted")) {
             for (Land l : store.index().all()) if (l.owner != null) eco.kv().set(CLAIMED + l.owner, l.size());
@@ -149,7 +155,7 @@ public final class LandModule extends EcoModule implements DailyListener {
         return store.index().at(l.getWorld().getName(), l.getBlockX(), l.getBlockZ());
     }
 
-    private WorldRules.Kind kind(Location l) {
+    WorldRules.Kind kind(Location l) {
         return core.worlds() == null ? WorldRules.Kind.OTHER : core.worlds().kind(l.getWorld());
     }
 
@@ -170,7 +176,7 @@ public final class LandModule extends EcoModule implements DailyListener {
                 "world", core.worlds() == null ? w.getName() : core.worlds().displayName(w));
     }
 
-    private static ChunkPos chunk(Location l) {
+    static ChunkPos chunk(Location l) {
         return ChunkPos.ofBlock(l.getWorld().getName(), l.getBlockX(), l.getBlockZ());
     }
 
@@ -191,12 +197,12 @@ public final class LandModule extends EcoModule implements DailyListener {
         return l.server() ? 0 : rules.tax(l.size(), free(l), l.members.size(), taxMultiplier());
     }
 
-    private String ownerName(Land l) {
+    String ownerName(Land l) {
         return l == null || l.server() ? Lang.raw("land.server") : Players.name(l.owner);
     }
 
     /** The land a command is about: the one you stand in if you live there, else where you live. */
-    private Land mine(Player p) {
+    Land mine(Player p) {
         Land here = at(p.getLocation());
         if (here != null && !here.server() && here.allows(p.getUniqueId())) return here;
         return store.index().home(p.getUniqueId());
@@ -215,29 +221,43 @@ public final class LandModule extends EcoModule implements DailyListener {
 
     /** Claims the chunk you stand in: free while you have free chunks, else for a price (twice: 확인). */
     public void buy(Player p, boolean confirmed) {
-        UUID u = p.getUniqueId();
-        if (!LandAccess.claimable(kind(p.getLocation()))) {
-            p.sendMessage(Lang.msg("land.build-world-only", "free", rules.free(1)));
-            return;
-        }
-        ChunkPos c = chunk(p.getLocation());
-        Land taken = store.index().at(c);
-        if (taken != null) {
-            p.sendMessage(Lang.msg(taken.isOwner(u) ? "land.already-mine" : "land.taken", "owner", ownerName(taken)));
-            return;
-        }
+        buy(p, chunk(p.getLocation()), confirmed);
+    }
+
+    /** What the next chunk costs this player: {price, daily tax once it is theirs}. */
+    long[] quote(UUID u) {
         Land land = store.index().ownedBy(u);
         int free = land != null ? free(land) : store.index().memberOf(u) == null ? rules.free(1) : 0;
         int size = land == null ? 0 : land.size();
-        long price = rules.price(size, free);
+        return new long[]{rules.price(size, free), rules.tax(size + 1, free, land == null ? 0 : land.members.size(), taxMultiplier())};
+    }
+
+    /**
+     * Claims a chunk of the player's world (the one they stand in, or one near them: /땅 구매 x z, the menu's map). A price
+     * asks first (확인). True when it was claimed.
+     */
+    public boolean buy(Player p, ChunkPos c, boolean confirmed) {
+        UUID u = p.getUniqueId();
+        if (!LandAccess.claimable(kind(p.getLocation())) || !c.world().equals(p.getWorld().getName())) {
+            p.sendMessage(Lang.msg("land.build-world-only", "free", rules.free(1)));
+            return false;
+        }
+        Land taken = store.index().at(c);
+        if (taken != null) {
+            p.sendMessage(Lang.msg(taken.isOwner(u) ? "land.already-mine" : "land.taken", "owner", ownerName(taken)));
+            return false;
+        }
+        Land land = store.index().ownedBy(u);
+        long[] q = quote(u);
+        long price = q[0];
         if (price > 0 && !confirmed) {
             p.sendMessage(Lang.msg("land.buy-confirm", "x", c.x(), "z", c.z(), "price", EconomyModule.format(price),
-                    "tax", EconomyModule.format(rules.tax(size + 1, free, land == null ? 0 : land.members.size(), taxMultiplier()))));
-            return;
+                    "tax", EconomyModule.format(q[1])));
+            return false;
         }
         if (price > 0 && !core.economy().withdraw(u, price, "land_buy")) {
             p.sendMessage(Lang.msg("land.not-enough", "price", EconomyModule.format(price)));
-            return;
+            return false;
         }
         boolean first = land == null;
         if (first) land = store.create(u, now());
@@ -248,34 +268,46 @@ public final class LandModule extends EcoModule implements DailyListener {
                 "size", land.size(), "free", free(land), "next", EconomyModule.format(rules.price(land.size(), free(land)))));
         if (first) p.sendMessage(Lang.msg("land.first"));
         p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_PLACE, 1f, 1f);
-        outline(p, List.of(c), true);
+        outline(p, List.of(c), CLAIMED_COLOR);
+        return true;
     }
 
-    /** Gives up the chunk you stand in (no refund). The last chunk ends the land. */
-    public void abandon(Player p) {
-        Land l = at(p.getLocation());
+    /** Gives up the chunk you stand in (no refund, twice: 확인). */
+    public void abandon(Player p, boolean confirmed) {
+        abandon(p, chunk(p.getLocation()), confirmed);
+    }
+
+    /** Gives up a chunk of your land (no refund): asks first (확인). The last chunk ends the land. True when it was given up. */
+    public boolean abandon(Player p, ChunkPos c, boolean confirmed) {
+        Land l = LandAccess.claimsCount(kind(p.getLocation())) && c.world().equals(p.getWorld().getName()) ? store.index().at(c) : null;
         if (l == null || !l.isOwner(p.getUniqueId())) {
             p.sendMessage(Lang.msg("land.not-owner"));
-            return;
+            return false;
         }
-        ChunkPos c = chunk(p.getLocation());
+        if (!confirmed) {
+            p.sendMessage(Lang.msg(l.size() == 1 ? "land.abandon-confirm-last" : "land.abandon-confirm", "x", c.x(), "z", c.z(),
+                    "size", l.size() - 1, "vault", EconomyModule.format(l.vault)));
+            return false;
+        }
         store.release(l, c);
         p.sendMessage(Lang.msg("land.abandoned", "x", c.x(), "z", c.z(), "size", l.size()));
         if (l.size() == 0) disband(l, "land.disbanded-empty");
+        return true;
     }
 
     /** /땅 해체 확인: the whole land goes; the 금고 goes back to the owner. */
-    public void disband(Player p, boolean confirmed) {
+    public boolean disband(Player p, boolean confirmed) {
         Land l = store.index().ownedBy(p.getUniqueId());
         if (l == null) {
             p.sendMessage(Lang.msg("land.not-owner"));
-            return;
+            return false;
         }
         if (!confirmed) {
             p.sendMessage(Lang.msg("land.disband-confirm", "size", l.size(), "vault", EconomyModule.format(l.vault), "members", l.members.size()));
-            return;
+            return false;
         }
         disband(l, "land.disbanded");
+        return true;
     }
 
     private void disband(Land l, String key) {
@@ -355,22 +387,34 @@ public final class LandModule extends EcoModule implements DailyListener {
                 p.sendMessage(Lang.msg("land.not-member", "player", name));
                 return;
             }
-            store.member(l, found.get(), false, now());
-            tell(l, Lang.msg("land.kicked", "player", Players.name(found.get()), "free", free(l)));
-            Player tp = Bukkit.getPlayer(found.get());
-            if (tp != null) tp.sendMessage(Lang.msg("land.kicked-you", "owner", ownerName(l)));
+            kick(p, found.get());
         });
     }
 
-    public void leave(Player p) {
+    /** The owner sends a member away (the menu's member list). */
+    public boolean kick(Player p, UUID member) {
+        Land l = store.index().ownedBy(p.getUniqueId());
+        if (l == null || !l.members.containsKey(member)) {
+            p.sendMessage(Lang.msg("land.not-member", "player", Players.name(member)));
+            return false;
+        }
+        store.member(l, member, false, now());
+        tell(l, Lang.msg("land.kicked", "player", Players.name(member), "free", free(l)));
+        Player tp = Bukkit.getPlayer(member);
+        if (tp != null) tp.sendMessage(Lang.msg("land.kicked-you", "owner", ownerName(l)));
+        return true;
+    }
+
+    public boolean leave(Player p) {
         Land l = store.index().memberOf(p.getUniqueId());
         if (l == null) {
             p.sendMessage(Lang.msg("land.not-a-member"));
-            return;
+            return false;
         }
         store.member(l, p.getUniqueId(), false, now());
         p.sendMessage(Lang.msg("land.left", "owner", ownerName(l)));
         tell(l, Lang.msg("land.left-notice", "player", Names.mini(p), "free", free(l)));
+        return true;
     }
 
     /** Hands the land to a member; the old owner stays on as a member (unless they live elsewhere). */
@@ -426,39 +470,46 @@ public final class LandModule extends EcoModule implements DailyListener {
         }
     }
 
-    public void deposit(Player p, long amount) {
+    public boolean deposit(Player p, long amount) {
         Land l = mine(p);
         if (l == null) {
             p.sendMessage(Lang.msg("land.no-land"));
-            return;
+            return false;
         }
         if (amount <= 0) {
             p.sendMessage(Lang.msg("land.usage"));
-            return;
+            return false;
         }
         // held, not destroyed (ESCROW): it comes back out, or is destroyed when tax is paid from it (pay)
         if (!core.economy().move(p.getUniqueId(), null, amount, EconomyStore.Kind.ESCROW, "land_vault", null)) {
             p.sendMessage(Lang.msg("land.not-enough", "price", EconomyModule.format(amount)));
-            return;
+            return false;
         }
         store.vault(l, p.getUniqueId(), amount, "deposit", now());
         if (!l.isOwner(p.getUniqueId()) && l.owner != null) eco.rank().handOver(p.getUniqueId(), l.owner, amount);   // a member gave it
         tell(l, Lang.msg("land.deposited", "player", Names.mini(p), "amount", EconomyModule.format(amount), "vault", EconomyModule.format(l.vault)));
+        return true;
     }
 
-    public void withdraw(Player p, long amount) {
+    public boolean withdraw(Player p, long amount) {
         Land l = mine(p);
         if (l == null || !l.isOwner(p.getUniqueId())) {
             p.sendMessage(Lang.msg("land.withdraw-owner"));
-            return;
+            return false;
         }
         if (amount <= 0 || amount > l.vault) {
             p.sendMessage(Lang.msg("land.vault-short", "vault", EconomyModule.format(l.vault)));
-            return;
+            return false;
         }
         store.vault(l, p.getUniqueId(), -amount, "withdraw", now());
         core.economy().move(null, p.getUniqueId(), amount, EconomyStore.Kind.ESCROW, "land_vault", null);
         tell(l, Lang.msg("land.withdrew", "player", Names.mini(p), "amount", EconomyModule.format(amount), "vault", EconomyModule.format(l.vault)));
+        return true;
+    }
+
+    /** /땅 (메뉴): the chunk map, members, 금고 and tax. */
+    public void openMenu(Player p) {
+        menu.open(p);
     }
 
     // ------------------------------------------------------------------------------------------
@@ -508,21 +559,32 @@ public final class LandModule extends EcoModule implements DailyListener {
                 if (store.index().at(c) != null) around.add(c);
             }
         }
-        outline(p, around, false);
+        outline(p, around, null);
         p.sendMessage(Lang.msg("land.showing", "count", around.size()));
     }
 
-    /** Particles along the outer edges of these chunks (where the next chunk belongs to someone else). */
-    private void outline(Player p, List<ChunkPos> chunks, boolean justClaimed) {
+    private static final org.bukkit.Color CLAIMED_COLOR = org.bukkit.Color.fromRGB(80, 200, 255);
+    private static final org.bukkit.Color RELEASED_COLOR = org.bukkit.Color.fromRGB(255, 140, 40);
+
+    /**
+     * Particles along the outer edges of these chunks (where the next chunk belongs to someone else), for 10 seconds.
+     * fixed: every edge of every chunk in that colour (just claimed, just released); null: coloured by owner.
+     */
+    private void outline(Player p, List<ChunkPos> chunks, org.bukkit.Color fixed) {
+        outline(p, chunks, fixed, 10);
+    }
+
+    private void outline(Player p, List<ChunkPos> chunks, org.bukkit.Color fixed, int seconds) {
         UUID u = p.getUniqueId();
-        for (int t = 0; t < 10; t++) {
+        boolean justClaimed = fixed != null;
+        for (int t = 0; t < seconds; t++) {
             Bukkit.getScheduler().runTaskLater(eco, () -> {
                 if (!p.isOnline()) return;
                 double y = p.getY() + 0.5;
                 for (ChunkPos c : chunks) {
                     if (!c.world().equals(p.getWorld().getName())) continue;
                     Land l = store.index().at(c);
-                    org.bukkit.Color color = justClaimed ? org.bukkit.Color.fromRGB(80, 200, 255)
+                    org.bukkit.Color color = justClaimed ? fixed
                             : l == null || l.server() ? org.bukkit.Color.fromRGB(255, 210, 60)
                             : l.allows(u) ? org.bukkit.Color.fromRGB(90, 220, 110) : org.bukkit.Color.fromRGB(235, 70, 60);
                     Particle.DustOptions dust = new Particle.DustOptions(color, 1.2f);
@@ -562,7 +624,7 @@ public final class LandModule extends EcoModule implements DailyListener {
                 n++;
             }
         }
-        outline(p, done, true);
+        outline(p, done, CLAIMED_COLOR);
         return n;
     }
 
@@ -675,7 +737,7 @@ public final class LandModule extends EcoModule implements DailyListener {
         return x == Math.rint(x) ? String.valueOf((long) x) : String.valueOf(x);
     }
 
-    private double taxMultiplier() {
+    double taxMultiplier() {
         double m = 1;
         for (ActiveEvent e : eco.events().active("tax_audit")) m *= e.number("tax-multiplier", 2);
         return m;
@@ -701,13 +763,15 @@ public final class LandModule extends EcoModule implements DailyListener {
                     continue;
                 }
                 // the newest chunks go until what is left can be paid
-                int released = 0;
+                List<ChunkPos> gone = new ArrayList<>();
                 while (l.size() > 0 && !canPay(l, tax(l))) {
-                    store.release(l, l.newest());
-                    released++;
+                    ChunkPos c = l.newest();
+                    store.release(l, c);
+                    gone.add(c);
                 }
+                int released = gone.size();
                 eco.getLogger().info("재산세 " + rules.warnDays() + "일 미납: " + ownerName(l) + " 의 땅에서 청크 " + released + "개 해제");
-                tell(l, Lang.msg("land.released", "count", released, "size", l.size()));
+                released(l, gone);
                 if (l.size() == 0) {
                     disband(l, "land.disbanded-empty");
                     continue;
@@ -738,8 +802,47 @@ public final class LandModule extends EcoModule implements DailyListener {
         if (rest > 0) core.economy().withdraw(l.owner, rest, "land_tax");
     }
 
+    /**
+     * Chunks released for unpaid tax: everyone of the land sees where (title, the coordinates, the chunks outlined); who is
+     * offline sees it on their next join (LandNotices) and in the 자리 비운 사이 summary.
+     */
+    private void released(Land l, List<ChunkPos> gone) {
+        if (gone.isEmpty()) return;
+        int size = l.size();
+        for (UUID u : l.people()) {
+            Player p = Bukkit.getPlayer(u);
+            if (p != null) {
+                showReleased(p, gone, size);
+                continue;
+            }
+            notices.add(u, gone, size, now());
+            if (eco.digest() != null) eco.digest().post(u, dev.stsv.economy.digest.DigestModule.LAND,
+                    Lang.raw(size == 0 ? "land.digest-released-all" : "land.digest-released", "count", gone.size(), "size", size));
+        }
+    }
+
+    private void showReleased(Player p, List<ChunkPos> gone, int size) {
+        p.showTitle(net.kyori.adventure.title.Title.title(Lang.mm("land.released-title"), Lang.mm("land.released-subtitle", "count", gone.size()),
+                net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(300), java.time.Duration.ofMillis(4000), java.time.Duration.ofMillis(800))));
+        p.sendMessage(Lang.msg(size == 0 ? "land.released-all" : "land.released", "count", gone.size(), "size", size));
+        p.sendMessage(Lang.mm("land.released-where", "places", LandNotices.places(gone, 12)));
+        p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.8f, 0.7f);
+        outline(p, gone, RELEASED_COLOR, 6);   // the chunks in the world they are in
+    }
+
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
+        Player joined = e.getPlayer();
+        notices.list(joined.getUniqueId()).thenAccept(list -> {
+            if (list.isEmpty()) return;
+            Bukkit.getScheduler().runTaskLater(eco, () -> {
+                if (!joined.isOnline()) return;
+                List<ChunkPos> gone = new ArrayList<>();
+                for (LandNotices.Notice n : list) gone.addAll(n.chunks());
+                if (!gone.isEmpty()) showReleased(joined, gone, list.getLast().size());
+                notices.clear(joined.getUniqueId(), list.getLast().id());
+            }, 40L);
+        });
         Land l = store.index().home(e.getPlayer().getUniqueId());
         if (l == null || l.size() == 0) return;
         long tax = tax(l);

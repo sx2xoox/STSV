@@ -116,6 +116,8 @@ public final class StoreModule extends EcoModule {
     private final StoreBubbles bubbles = new StoreBubbles(this);
     /** a 내 가게 click waiting for its second click: what and where, and when */
     private final Map<UUID, Confirm> confirms = new HashMap<>();
+    /** each worker's best shift pay today (the receipt compares) */
+    private final TodayBest todayBest = new TodayBest();
     /** when a worker last saw a store scene (ms) */
     private final Map<UUID, Long> sceneAt = new HashMap<>();
     private int promptIds;
@@ -2659,13 +2661,13 @@ public final class StoreModule extends EcoModule {
         shop.chores.resetOven();
         shop.chores.mop(false);
         shop.chores.dumpCups();
-        settleOut(shop, sh, sh.worker, sh.log, sh.test, why);
+        settleOut(shop, sh, sh.worker, sh.log, sh.test, why, false);
         show.restyle(shop);   // the vest back on its hanger, the microwave shut, the tablet as the order stands
         if (core.hud() != null) core.hud().refreshBoard();
     }
 
     /** One worker's end of a shift: the tools back, the rest of the pay (the rating bonus), the receipt, the 발주 reminder. */
-    private void settleOut(Shop shop, Shift sh, UUID worker, ShiftLog log, boolean test, String why) {
+    private void settleOut(Shop shop, Shift sh, UUID worker, ShiftLog log, boolean test, String why, boolean helper) {
         Player p = Bukkit.getPlayer(worker);
         hands.forget(worker);
         if (p != null) stripTools(p);
@@ -2677,7 +2679,7 @@ public final class StoreModule extends EcoModule {
             ownerCut(shop, worker, rest);
         }
         if (p != null) {
-            receipt(p, shop, sh, worker, log, pay, why, rest, test);
+            receipt(p, shop, sh, worker, log, pay, why, rest, test, helper);
             if (!test && day.ordered(shop, StoreDay.gameDay(shop.world()) + 1) == null && life.reached(book.served(worker), life.order().rank())
                     && (shop.owner == null || shop.owner.equals(worker) || book.hired(shop.name).contains(worker))) {
                 p.sendMessage(Lang.msg("store.order-remind"));
@@ -2693,7 +2695,7 @@ public final class StoreModule extends EcoModule {
         ShiftLog log = sh.log;
         dropHands(sh, gone);
         working.remove(gone);
-        settleOut(shop, sh, gone, log, sh.test, why);
+        settleOut(shop, sh, gone, log, sh.test, why, false);
         sh.worker = sh.helper;
         sh.log = sh.helperLog;
         sh.started = sh.helperStarted;
@@ -2718,7 +2720,7 @@ public final class StoreModule extends EcoModule {
         sh.helper = null;
         sh.helperLog = null;
         working.remove(u);
-        settleOut(shop, sh, u, log, false, why);
+        settleOut(shop, sh, u, log, false, why, true);
         Player w = Bukkit.getPlayer(sh.worker);
         if (w != null) w.sendMessage(Lang.msg("store.two-left", "player", String.valueOf(Bukkit.getOfflinePlayer(u).getName())));
         if (core.hud() != null) core.hud().refreshBoard();
@@ -2863,18 +2865,43 @@ public final class StoreModule extends EcoModule {
         if (r == life.top() && !life.title().isEmpty() && core.profiles() != null) core.profiles().grantTitle(u, life.title());
     }
 
-    private void receipt(Player p, Shop shop, Shift sh, UUID worker, ShiftLog log, ShiftLog.Payout pay, String why, long rest, boolean test) {
+    private void receipt(Player p, Shop shop, Shift sh, UUID worker, ShiftLog log, ShiftLog.Payout pay, String why, long rest, boolean test,
+                         boolean helper) {
         if (why != null) p.sendMessage(Lang.msg(why));
-        long minutes = Math.max(1, (System.currentTimeMillis() - (worker.equals(sh.helper) ? sh.helperStarted : sh.started)) / 60000);
+        long minutes = Math.max(1, (System.currentTimeMillis() - (helper || worker.equals(sh.helper) ? sh.helperStarted : sh.started)) / 60000);
+        long total = test ? pay.pay() : log.paid();
         // three lines: where and how long · the customers · the pay (what was taken off it only when something was)
         p.sendMessage(Lang.mm("store.receipt-head", "store", shop.name, "minutes", minutes));
         p.sendMessage(Lang.mm("store.receipt-people", "served", pay.served(), "lost", pay.lost(), "stars", starNumber(pay.stars()), "sales", won(pay.sales()),
                 "mistakes", pay.mistakes() > 0 ? Lang.raw("store.receipt-mistakes", "n", pay.mistakes()) : ""));
-        p.sendMessage(Lang.mm(test ? "store.receipt-test" : "store.receipt-pay", "pay", gold(test ? pay.pay() : log.paid()),
+        // the ★ bonus paid now (it waits for clock-out) and how far the next step is
+        if (pay.served() > 0) {
+            StoreSpec.Step next = spec.nextRating(pay.stars());
+            String gap = next == null ? "" : Lang.raw("store.receipt-next", "at", starNumber(next.at()),
+                    "gap", starNumber(StoreSpec.ratingGap(pay.stars(), next)));
+            long bonusG = test ? Math.round(pay.bonus() * pay.shareRate()) : rest;
+            p.sendMessage(pay.bonusRate() > 0
+                    ? Lang.mm("store.receipt-bonus", "stars", starNumber(pay.stars()), "pct", Math.round(pay.bonusRate() * 100), "g", gold(bonusG), "next", gap)
+                    : Lang.mm("store.receipt-bonus-none", "stars", starNumber(pay.stars()), "next", gap));
+        }
+        p.sendMessage(Lang.mm(test ? "store.receipt-test" : "store.receipt-pay", "pay", gold(total),
                 "deduct", pay.deduction() > 0 ? Lang.raw("store.receipt-deduct", "g", gold(pay.deduction())) : ""));
+        // 2인 근무: the 진열 worker's part of what the two made (the till worker's pay so far, theirs)
+        if (helper && sh.log != null) {
+            long both = total + sh.log.paid();
+            p.sendMessage(Lang.mm("store.receipt-helper", "g", gold(total), "both", gold(both), "pct", both <= 0 ? 0 : Math.round(total * 100.0 / both)));
+        }
+        if (!test && total > 0) {
+            long before = todayBest.record(worker, eco.calendar().day(), total);
+            if (before >= 0) p.sendMessage(total > before ? Lang.mm("store.receipt-best-new", "best", gold(before))
+                    : Lang.mm("store.receipt-best", "best", gold(before)));
+        }
         StoreLife.Rank r = rank(worker), next = life.next(r);
         if (!test && next != null) p.sendMessage(Lang.mm("store.receipt-rank", "rank", r.name(), "next", next.name(),
                 "left", Math.max(0, next.at() - book.served(worker))));
+        p.showTitle(net.kyori.adventure.title.Title.title(Lang.mm("store.out-title"),
+                Lang.mm("store.out-sub", "stars", pay.served() + pay.lost() == 0 ? "-" : starNumber(pay.stars()), "pay", gold(total)),
+                net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(200), java.time.Duration.ofMillis(2500), java.time.Duration.ofMillis(700))));
         p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_WORK_CARTOGRAPHER, 0.8f, 1.2f);
     }
 

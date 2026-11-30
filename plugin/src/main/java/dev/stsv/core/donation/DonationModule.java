@@ -175,15 +175,28 @@ public final class DonationModule implements StsvModule, Listener, TabExecutor {
 
     /** Opens the shop (the pack's own menu, menus/donation.yml) on a tab: a category's id, {@link #HISTORY_TAB}, or null for the first category. */
     private void openShop(Player p, String tab) {
-        UUID id = p.getUniqueId();
-        store.account(id).thenCompose(account -> store.owned(id).thenCompose(owned -> store.undelivered(id).thenCompose(pending ->
-                store.history(id, MENU_HISTORY).thenApply(history -> new Books(account, owned, pending.size(), history)))))
-                .thenAccept(books -> Bukkit.getScheduler().runTask(plugin, () -> {
+        books(p.getUniqueId()).thenAccept(books -> Bukkit.getScheduler().runTask(plugin, () -> {
                     if (!p.isOnline()) return;
                     String open = HISTORY_TAB.equals(tab) || shop.categories().containsKey(tab) ? tab
                             : shop.categories().isEmpty() ? HISTORY_TAB : shop.categories().keySet().iterator().next();
                     plugin.menus().open(p, "stsv:donation", new ShopScreen(open, books));
                 })).exceptionally(err -> failed(p, err));
+    }
+
+    /** A player's books, read afresh. */
+    private CompletableFuture<Books> books(UUID id) {
+        return store.account(id).thenCompose(account -> store.owned(id).thenCompose(owned -> store.undelivered(id).thenCompose(pending ->
+                store.history(id, MENU_HISTORY).thenApply(history -> new Books(account, owned, pending.size(), history)))));
+    }
+
+    /** The buy screen of a product again (after a preview), with the books read afresh; then, if given, a toast on it. */
+    private void openBuy(Player p, Product product, String tab, Component toast) {
+        books(p.getUniqueId()).thenAccept(books -> Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!p.isOnline()) return;
+            plugin.menus().open(p, "stsv:donation_buy", new BuyScreen(product, tab, books)).ifPresent(v -> {
+                if (toast != null) v.fail(toast);
+            });
+        })).exceptionally(err -> failed(p, err));
     }
 
     /** Whether a player has what a product gives for good (bought once, or every thing it unlocks is theirs already). */
@@ -362,8 +375,12 @@ public final class DonationModule implements StsvModule, Listener, TabExecutor {
             if (index < 0 || index >= shown.size()) return;
             Product product = shown.get(index);
             if (product == null) return;   // an empty slot at a row's end
-            if (has(p, product, books.owned()) || !DonationShop.affords(books.account().balance(), product)) {
-                p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.5f, 0.8f);
+            if (has(p, product, books.owned())) {
+                view.fail(Lang.mm("donation.toast-owned"));
+                return;
+            }
+            if (!DonationShop.affords(books.account().balance(), product)) {
+                view.fail(Lang.mm("donation.toast-short", "short", shop.amount(product.price() - books.account().balance())));
                 return;
             }
             p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.2f);
@@ -425,12 +442,26 @@ public final class DonationModule implements StsvModule, Listener, TabExecutor {
 
         @Override
         public Map<String, String> placeholders(MenuView view) {
-            return Map.of("name", product.name(), "price", shop.amount(product.price()), "balance", shop.amount(books.account().balance()),
-                    "after", shop.amount(books.account().balance() - product.price()));
+            return Map.of("head", Lang.raw("donation.buy-head"), "name", product.name(), "price", shop.amount(product.price()),
+                    "balance", shop.amount(books.account().balance()), "after", shop.amount(books.account().balance() - product.price()));
         }
 
         @Override
         public ItemStack button(MenuView view, MenuSpec.Button button, ItemStack base) {
+            if (button.key() == 'V' && base != null) {
+                // what 미리보기 does for this product: a test drive, the emote on my puppet, the wardrobe's mannequin
+                String key = switch (preview(product)) {
+                    case VEHICLE -> "donation.preview-drive";
+                    case EMOTE -> "donation.preview-emote";
+                    case COSMETIC -> null;
+                    default -> "donation.preview-none";
+                };
+                if (key != null) base.editMeta(m -> {
+                    m.itemName(Lang.item(key));
+                    m.lore(Lang.items(key + "-lore"));
+                });
+                return base;
+            }
             if (button.key() != 'O') return base;
             return tile(view.player(), product, Lang.items("donation.tile-lore-confirm", "price", shop.amount(product.price())));
         }
@@ -443,23 +474,105 @@ public final class DonationModule implements StsvModule, Listener, TabExecutor {
                     if (p.isOnline()) openShop(p, tab);
                 });
             } else if (action.equals("donation:preview")) {
-                List<String> looks = DonationShop.cosmeticsGiven(product);
-                List<ItemStack> tools = previewTools(product);
-                if (looks.isEmpty() && tools.isEmpty() || plugin.cosmetics() == null) {
-                    p.sendMessage(Lang.msg("donation.no-preview"));
+                preview(view, p, product, tab);
+            } else if (action.equals("donation:confirm") && !done) {
+                Component why = refusal(p, product);
+                if (why != null) {
+                    view.fail(why);
                     return;
                 }
+                done = true;                    // one purchase a screen, however fast the clicks come
+                buy(p, product, tab, view);
+            }
+        }
+    }
+
+    /** What a product's 미리보기 shows: a car to drive, an emote, looks on the mannequin (COSMETIC), or nothing (OTHER). */
+    private DonationShop.After preview(Product product) {
+        if (!DonationShop.cosmeticsGiven(product).isEmpty() || !previewTools(product).isEmpty()) return DonationShop.After.COSMETIC;
+        if (previewCar(product) != null) return DonationShop.After.VEHICLE;
+        if (previewEmote(product) != null) return DonationShop.After.EMOTE;
+        return DonationShop.After.OTHER;
+    }
+
+    /** The vehicle a product gives, to drive for a while (null: none, or no vehicles on this server). */
+    private CustomItem previewCar(Product product) {
+        if (plugin.vehicles() == null) return null;
+        List<String> ids = new ArrayList<>(product.items());
+        if (product.item() != null) ids.add(product.item());
+        for (String id : ids) {
+            Optional<CustomItem> c = plugin.content().item(id).filter(CustomItem::isVehicle);
+            if (c.isPresent()) return c.get();
+        }
+        return null;
+    }
+
+    /** The emote a product unlocks (null: none, or emotes are off). */
+    private dev.stsv.core.emote.EmoteSpec previewEmote(Product product) {
+        if (plugin.emotes() == null || !plugin.emotes().enabled()) return null;
+        for (String u : product.unlocks()) {
+            if (u.startsWith("emote:")) {
+                dev.stsv.core.emote.EmoteSpec e = plugin.emotes().all().get(u.substring("emote:".length()));
+                if (e != null) return e;
+            }
+        }
+        return null;
+    }
+
+    /** A test drive lasts this long; an emote's preview at most this long (seconds). */
+    private static final int DRIVE_SECONDS = 30, EMOTE_SECONDS = 10;
+
+    /** 미리보기: shows the product, and comes back to its buy screen afterwards. */
+    private void preview(MenuView view, Player p, Product product, String tab) {
+        Runnable back = () -> openBuy(p, product, tab, null);
+        switch (preview(product)) {
+            case COSMETIC -> {
+                if (plugin.cosmetics() == null) {
+                    view.fail(Lang.mm("donation.no-preview"));
+                    return;
+                }
+                List<String> looks = DonationShop.cosmeticsGiven(product);
+                List<ItemStack> tools = previewTools(product);
                 view.close();
                 // the wardrobe's camera: it says itself why it cannot open (in the air, hurt, riding...)
                 Bukkit.getScheduler().runTask(plugin, () -> {
-                    if (p.isOnline()) plugin.cosmetics().tryOn(p, looks, tools);
+                    if (p.isOnline()) plugin.cosmetics().tryOn(p, looks, tools, back);
                 });
-            } else if (action.equals("donation:confirm") && !done) {
-                done = true;                    // one purchase a screen, however fast the clicks come
-                view.close();
-                buy(p, product, tab);
             }
+            case VEHICLE -> {
+                CustomItem car = previewCar(product);
+                view.close();
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (!p.isOnline()) return;
+                    String why = plugin.vehicles().testDrive(p, car, DRIVE_SECONDS, back);
+                    if (why != null) openBuy(p, product, tab, Lang.mm(why));   // said on the product's screen again
+                });
+            }
+            case EMOTE -> {
+                dev.stsv.core.emote.EmoteSpec emote = previewEmote(product);
+                view.close();
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (p.isOnline()) plugin.emotes().preview(p, emote, EMOTE_SECONDS, back);
+                });
+            }
+            default -> view.fail(Lang.mm("donation.no-preview"));
         }
+    }
+
+    /** Why a product cannot be bought by this player now (said on the buy screen), or null. Nothing is spent. */
+    private Component refusal(Player p, Product product) {
+        if (!sellable(product)) return Lang.mm("donation.not-sellable", "name", product.name());
+        if (has(p, product, Set.of())) return Lang.mm("donation.already", "name", product.name());
+        if (!room(p, product)) return Lang.mm("donation.no-room");
+        if (busy.contains(p.getUniqueId())) return Lang.mm("donation.busy");
+        return null;
+    }
+
+    /** Says something on the menu if it is still open (a toast), else in the chat. */
+    private void tell(Player p, MenuView view, Component message) {
+        if (!p.isOnline()) return;
+        if (view != null && p.getOpenInventory().getTopInventory().getHolder(false) == view) view.fail(message);
+        else p.sendMessage(dev.stsv.core.util.Text.mm(Lang.prefix()).append(message));
     }
 
     private Void failed(Player p, Throwable err) {

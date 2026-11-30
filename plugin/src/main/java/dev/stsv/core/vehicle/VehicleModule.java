@@ -209,6 +209,8 @@ public final class VehicleModule implements StsvModule, Listener {
     final VehicleFeelView feel = new VehicleFeelView(this);
     final VehicleDress dress = new VehicleDress(this);
     final VehicleTuner tuner = new VehicleTuner(this);
+    /** 시승 (the donation shop's car previews) */
+    private final TestDrives testDrives = new TestDrives(this);
     /** 특별 탈것: bouncing, hovering, bucking, ... (vehicles_fun.yml fun:) */
     final FunView funView = new FunView(this);
 
@@ -246,6 +248,7 @@ public final class VehicleModule implements StsvModule, Listener {
         tools = new VehicleTools(this, plugin);
         net = new VehicleNet(plugin.getLogger());
         tuner.enable(plugin);
+        testDrives.enable(plugin);
         tuner.load();
         // a plugin reload while someone pulled: nobody pulls now
         for (Player p : Bukkit.getOnlinePlayers()) PullSpeed.remove(p.getAttribute(Attribute.MOVEMENT_SPEED));
@@ -310,6 +313,7 @@ public final class VehicleModule implements StsvModule, Listener {
 
     @Override
     public void disable() {
+        testDrives.disable();
         for (LiveVehicle v : List.copyOf(live.values())) {
             release(v, null);
             despawn(v, true);
@@ -2597,6 +2601,7 @@ public final class VehicleModule implements StsvModule, Listener {
         glideOf.remove(p.getUniqueId());
         releasePlayer(p, null);
         tuner.quit(p);
+        testDrives.quit(p);
         lastClick.remove(p.getUniqueId());
         inputs.remove(p.getUniqueId());
         Long id = partOf(p.getVehicle());
@@ -3736,6 +3741,38 @@ public final class VehicleModule implements StsvModule, Listener {
             return 0;
         }
         return id;
+    }
+
+    /**
+     * 시승 (a shop's preview): a temporary vehicle of this item in front of the player, them at the wheel, free to drive
+     * for seconds; then it goes, they stand where they started, and after runs. Null when it started, else why it
+     * cannot start here and now (a message key: the caller says it).
+     */
+    public String testDrive(Player p, CustomItem item, int seconds, Runnable after) {
+        return testDrives.start(p, item, seconds, after);
+    }
+
+    /**
+     * Where a vehicle could stand in front of a player, as placing it there would put it (on the ground, nothing in the
+     * way, no lava or the like): {x, y, z, yaw}, or null when there is no room within a few blocks.
+     */
+    double[] spotAhead(Player p, VehicleSpec s) {
+        World w = p.getWorld();
+        VehiclePhysics.Terrain terrain = FunView.terrain(s, new WorldTerrain(w));
+        float yaw = VehiclePhysics.wrap(p.getYaw());
+        double rad = Math.toRadians(yaw), fx = -Math.sin(rad), fz = Math.cos(rad);
+        for (double gap : new double[]{1.5, 2.5, 3.5, 5}) {
+            double d = s.length() / 2 + gap;
+            double x = p.getX() + fx * d, z = p.getZ() + fz * d;
+            if (!w.isChunkLoaded((int) Math.floor(x) >> 4, (int) Math.floor(z) >> 4)) continue;
+            for (double up : new double[]{0, 1}) {
+                double y = Math.floor(p.getY()) + up;
+                y += VehiclePhysics.collide(VehiclePhysics.footprint(x, y, z, yaw, s), 0, -1.5, 0, terrain)[1];
+                if (y < w.getMinHeight() || VehiclePhysics.collides(x, y, z, yaw, s, terrain) || VehiclePhysics.hazard(x, y, z, yaw, s, terrain)) continue;
+                return new double[]{x, y, z, yaw};
+            }
+        }
+        return null;
     }
 
     /** Puts this player (back) in the driver's seat of a temporary vehicle; false when it is gone or they could not sit. */

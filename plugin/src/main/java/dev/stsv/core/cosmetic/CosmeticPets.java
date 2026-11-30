@@ -59,7 +59,8 @@ final class CosmeticPets {
         long t;
         /** shrunk away while the owner rides, glides or swims */
         boolean parked;
-        /** ticks in a row the owner has been away (or back, while parked) */
+        /** the owner was away last tick (riding, gliding, swimming, no ground), and for how many ticks in a row (or back) */
+        boolean away;
         int streak;
         /** ticks until a pet that came back grows to full size (-1: nothing pending) */
         int grow = -1;
@@ -281,14 +282,15 @@ final class CosmeticPets {
             Vector target = walks ? groundSpot(w, owner) : spots(owner).stream().filter(x -> clear(w, owner, x)).findFirst().orElse(null);
             boolean away = p.isInsideVehicle() || p.isGliding() || p.isSwimming() || p.isRiptiding() || target == null;
             boolean was = pet.parked;
-            pet.streak = away == was ? pet.streak + 1 : 1;
+            pet.streak = away == pet.away ? pet.streak + 1 : 1;
+            pet.away = away;
             pet.parked = parked(was, away, pet.streak);
-            if (pet.parked != was) pet.streak = 0;
             if (pet.parked) {
                 if (!was) scale(pet.display, 0f);
                 pet.grow = -1;
                 continue;   // stays where it shrank, unseen, until the owner is back on their feet
             }
+            if (target == null) target = pet.pos.clone();   // no ground yet, not parked yet: wait where it is
             if (was) {
                 // back: appears at its spot (still shrunk, no glide across the map) and grows in a moment later
                 pet.pos = target.clone();

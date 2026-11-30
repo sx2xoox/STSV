@@ -350,6 +350,18 @@ public record StoreSpec(Map<String, Product> products, Map<String, Shelf> shelve
         return 0;
     }
 
+    /** The next rating bonus step above this average ★ (the lowest one not reached), or null at the top. */
+    public Step nextRating(double avgStars) {
+        Step next = null;
+        for (Step s : pay.rating()) if (avgStars + 1e-9 < s.at()) next = s;   // (sorted high to low: the last one above)
+        return next;
+    }
+
+    /** How far an average ★ is from a step, up to the next 0.1 (never 0: 4.46 → ★4.5 is "0.1" away). */
+    public static double ratingGap(double avgStars, Step next) {
+        return Math.max(0.1, Math.ceil((next.at() - avgStars) * 10 - 1e-9) / 10);
+    }
+
     /** What one served customer earns before the share (G). */
     public long earn(double mood, double kindTip, boolean accurate) {
         return pay.base() + tip(mood, kindTip) + (accurate ? pay.accuracy() : 0);

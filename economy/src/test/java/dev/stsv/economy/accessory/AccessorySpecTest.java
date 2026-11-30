@@ -124,4 +124,14 @@ class AccessorySpecTest {
         assertTrue(s.score("common", 1, 10) < s.score("masterwork", 0, 0), "a C at its best stays under a plain A");
         assertTrue(s.score("fine", 0.5, 3) > s.score("fine", 0.5, 2), "enhancing raises it");
     }
+
+    @Test
+    void milestonesAreTheLevelsThatOpenSomething() {
+        assertTrue(AccessoryModule.milestone(9, 10, 3, 6, 1));
+        assertTrue(AccessoryModule.milestone(19, 20, 6, 10, 0), "the cap alone");
+        assertTrue(AccessoryModule.milestone(29, 30, 10, 10, 1));
+        assertTrue(AccessoryModule.milestone(28, 31, 10, 10, 0), "jumping over a round ten");
+        assertFalse(AccessoryModule.milestone(11, 12, 6, 6, 0));
+        assertFalse(AccessoryModule.milestone(30, 31, 10, 10, 0));
+    }
 }
