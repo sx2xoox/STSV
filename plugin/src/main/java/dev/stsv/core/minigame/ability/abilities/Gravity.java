@@ -97,7 +97,7 @@ public final class Gravity extends Ability {
         Location at = Ctx.middle(t);
         if (airborne(t)) {
             // dragged down: a violet streak from the body to the floor, a heavy thump
-            Fx.line(at, at.clone().add(0, -2.2, 0), 0.25, VIOLET, 1.2f);
+            weightFx(new VfxWorld(ctx), ctx.spec().palette(), VfxWorld.v(at));
             Fx.sound(at, Sound.ITEM_MACE_SMASH_AIR, 0.7f, 1.4f);
             Fx.particle(at, Particle.REVERSE_PORTAL, 10, 0.2, 0.05);
         }
