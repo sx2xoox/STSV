@@ -90,21 +90,19 @@ def seg_dist(x, y, ax, ay, bx, by):
 
 
 def f_crescent(n=64):
-    """A slash: a sharp outer rim, hottest just behind the leading tip, thinning to a long tail."""
+    """A slash: a crescent with a sharp outer rim, hottest behind its leading tip (right), torn to a thin tail (left)."""
     x, y = grid(n)
-    r, th = np.hypot(x, y), np.degrees(np.arctan2(y, x))          # th 0 = +x (right), 90 = up
-    # the arc runs from its head at 15 degrees round over the top to its tail at 175
-    u = np.clip((th - 12) / (176 - 12), 0, 1)                      # 0 head .. 1 tail
-    inside = (th > 12) & (th < 176)
-    thick = 0.36 * np.sin(np.pi * np.clip(u * 0.92 + 0.08, 0, 1)) ** 0.8 * (1 - 0.45 * u)
-    outer = 0.96
-    d = (outer - r) / np.maximum(thick, 1e-3)                      # 0 at the rim .. 1 at the inner side
-    band = (d >= 0) & (d <= 1) & inside
-    heat = (1 - d) ** 1.6 * (1 - 0.75 * u ** 1.3)
-    heat = heat * (0.85 + 0.15 * noise(n, n, 9, 3))
-    # streaks torn off the inner side towards the tail
-    tear = noise(n, n, 14, 5) * sstep(0.35, 1.0, d) * sstep(0.2, 0.9, u)
-    return np.where(band, np.clip(heat - tear * 0.55, 0, 1), 0)
+    r, th = np.hypot(x, y), np.arctan2(y, x)
+    cx, cy, ri, ro = -0.2, -0.34, 0.84, 0.96
+    cp = np.cos(th) * cx + np.sin(th) * cy
+    rin = cp + np.sqrt(np.maximum(cp * cp - (cx * cx + cy * cy) + ri * ri, 0))     # the inner circle along this ray
+    thick = np.maximum(ro - rin, 1e-3)
+    d = (ro - r) / thick                                                           # 0 at the rim .. 1 at the inner side
+    band = (d >= 0) & (d <= 1) & (ro - rin > 0.015)
+    u = np.clip((np.degrees(th) % 360 - 5) / 215, 0, 1)                            # 0 head .. 1 tail
+    heat = np.clip(1 - d, 0, 1) ** 1.25 * (1 - 0.55 * u ** 1.5)
+    tear = noise(n, n, 16, 5) * sstep(0.3, 1.0, np.clip(d, 0, 1)) * sstep(0.25, 0.9, u)
+    return np.where(band, np.clip(heat * (0.9 + 0.1 * noise(n, n, 9, 3)) - tear * 0.6, 0, 1), 0)
 
 
 def f_ring(n=64, r0=0.86, w=0.075):
@@ -121,7 +119,7 @@ def f_shock(n=64):
     spoke = np.random.default_rng(11).random(40)[k]
     depth = 0.16 + 0.26 * spoke
     d = (0.95 - r) / depth
-    return np.where((d >= 0) & (d <= 1), (1 - d) ** 1.4, 0)
+    return np.where((d >= 0) & (d <= 1), np.clip(1 - d, 0, 1) ** 1.4, 0)
 
 
 def f_flare(n=64):
@@ -150,9 +148,8 @@ def f_shell(n=64):
     x, y = grid(n)
     r = np.hypot(x, y)
     rim = np.clip(1 - np.abs(r - 0.88) / 0.085, 0, 1)
-    body = (r < 0.88) * (0.2 + 0.2 * r ** 3)
-    glint = np.clip(1 - np.hypot(x + 0.38, y - 0.42) / 0.2, 0, 1) * 0.6
-    return np.clip(np.maximum(rim, body + glint), 0, 1)
+    glint = np.clip(1 - np.hypot(x + 0.4, y - 0.44) / 0.17, 0, 1)
+    return np.clip(np.maximum(rim, glint), 0, 1), (r < 0.88) * (0.16 + 0.3 * r ** 4)
 
 
 def f_dome(n=64):
@@ -162,8 +159,7 @@ def f_dome(n=64):
     r = np.hypot(x, yy)
     rim = np.clip(1 - np.abs(r - 0.9) / 0.08, 0, 1)
     base = np.clip(1 - yy / 0.09, 0, 1) * (np.abs(x) < 0.9)
-    body = (r < 0.9) * (0.18 + 0.2 * r ** 3)
-    return np.clip(np.maximum(np.maximum(rim, base), body), 0, 1)
+    return np.clip(np.maximum(rim, base), 0, 1), (r < 0.9) * (0.16 + 0.3 * r ** 4)
 
 
 def f_beam(n=32, m=64):
@@ -248,12 +244,12 @@ def f_flame(n=32, m=64):
 
 
 def f_smoke(n=48):
-    """A puff: lumps of cloud (camera-facing), denser low and in the middle."""
+    """A puff: a lumpy cloud (camera-facing), lit from above."""
     x, y = grid(n)
     v = np.zeros(x.shape)
-    for cx, cy, rr in ((0, -0.1, 0.62), (-0.42, 0.12, 0.42), (0.4, 0.2, 0.44), (0.05, 0.45, 0.4), (-0.3, -0.42, 0.36), (0.36, -0.38, 0.34)):
-        v = np.maximum(v, np.clip(1 - np.hypot(x - cx, y - cy) / rr, 0, 1) ** 0.5)
-    return np.clip(v * (0.7 + 0.5 * fbm(n, n, 5, 61)), 0, 1)
+    for cx, cy, rr in ((0, -0.08, 0.7), (-0.45, 0.05, 0.46), (0.42, 0.12, 0.5), (0.02, 0.42, 0.48), (-0.28, -0.4, 0.42), (0.34, -0.36, 0.4)):
+        v = np.maximum(v, np.clip(1 - np.hypot(x - cx, y - cy) / rr, 0, 1) ** 0.4)
+    return np.clip(v * (0.45 + 0.35 * fbm(n, n, 4, 61) + 0.3 * (y + 1) / 2), 0, 1) * (v > 0.3)
 
 
 def f_crack(n=64):
@@ -302,9 +298,13 @@ def f_star(n=64):
     """A five-pointed star, hot in the middle."""
     x, y = grid(n)
     r, th = np.hypot(x, y), np.arctan2(x, y)
-    k = np.abs(((th / (2 * np.pi / 5)) % 1) - 0.5) * 2          # 0 at a point .. 1 between two
-    rad = 0.95 * (1 - k) + 0.4 * k
-    return np.where(r < rad, np.clip(1.05 - r / rad * 0.7, 0, 1), 0)
+    w = 2 * np.pi / 5
+    a = np.abs((th + w / 2) % w - w / 2)                         # angle from the nearest point's axis
+    ro, rn = 0.96, 0.4
+    # the edge from a point (ro, 0) to the next notch (rn, w / 2), as a radius along this angle
+    px, py, qx, qy = ro, 0.0, rn * np.cos(w / 2), rn * np.sin(w / 2)
+    rad = (px * qy - py * qx) / (np.cos(a) * (qy - py) - np.sin(a) * (qx - px))
+    return np.where(r < rad, np.clip(1.08 - r / rad * 0.75, 0, 1), 0)
 
 
 def f_spike(n=32, m=64):
@@ -328,8 +328,8 @@ SPRITES = {
     "shock": (f_shock, "flat", (0.05, 0.25, 0.7), "충격파 고리 (안쪽이 갈라짐)"),
     "flare": (f_flare, "flat", (0.06, 0.22, 0.6), "별빛 섬광"),
     "glow": (f_glow, "flat", (0.1, 0.3, 0.62), "둥근 빛 (카메라를 봄)"),
-    "shell": (f_shell, "flat", (0.12, 0.3, 0.8), "구 껍질 (카메라를 봄)"),
-    "dome": (f_dome, "flat", (0.12, 0.3, 0.8), "반구 (세로로 카메라를 봄)"),
+    "shell": (f_shell, "flat", (0.2, 0.36, 0.8), "구 껍질 (카메라를 봄)"),
+    "dome": (f_dome, "flat", (0.2, 0.36, 0.8), "반구 (세로로 카메라를 봄)"),
     "beam": (f_beam, "cross", (0.08, 0.3, 0.68), "광선 (y축)"),
     "pillar": (f_pillar, "cross4", (0.06, 0.22, 0.6), "솟는 기둥 (y축)"),
     "bolt_a": (lambda: f_bolt(seed=41), "cross", (0.1, 0.34, 0.72), "번개 마디 a (y축)"),
@@ -339,7 +339,7 @@ SPRITES = {
     "streak": (f_streak, "cross", (0.08, 0.3, 0.66), "불티 줄기 (머리가 +y)"),
     "spike": (f_spike, "cross", (0.08, 0.3, 0.7), "터지는 가시 (뿌리가 -y)"),
     "flame": (f_flame, "cross", (0.06, 0.26, 0.6), "불꽃 혀 (끝이 +y)"),
-    "smoke": (f_smoke, "flat", (0.1, 0.45, 0.86), "연기 뭉치 (카메라를 봄)"),
+    "smoke": (f_smoke, "flat", (0.1, 0.5, 0.74), "연기 뭉치 (카메라를 봄)"),
     "crack": (f_crack, "flat", (0.08, 0.3, 0.75), "바닥 균열"),
     "scorch": (f_scorch, "flat", (0.08, 0.4, 0.8), "그을음 자국"),
     "swirl": (f_swirl, "flat", (0.06, 0.26, 0.68), "소용돌이 바람"),
@@ -353,7 +353,11 @@ SPRITES = {
 
 
 def layers(field, cuts):
-    """The three pictures (edge, body, core) of a field: white with a little shading, crisp alpha bands."""
+    """The three pictures (edge, body, core) of a field: white with a little shading, crisp alpha bands. A field may
+    come with a veil (alpha 0..1 of a thin see-through wash in the body colour: a shell's inside)."""
+    veil = None
+    if isinstance(field, tuple):
+        field, veil = field
     e0, b0, c0 = cuts
     out = []
     for lo, soft, alpha, lum0 in ((e0, 0.05, 0.92, 0.82), (b0, 0.06, 1.0, 0.8), (c0, 0.08, 1.0, 0.94)):
@@ -362,7 +366,12 @@ def layers(field, cuts):
         img = np.zeros(field.shape + (4,), dtype=np.uint8)
         img[..., :3] = (lum * 255).round().astype(np.uint8)[..., None]
         img[..., 3] = (a * 255).round().astype(np.uint8)
-        img[img[..., 3] < 26] = 0                  # under the game's alpha cut-off: nothing at all
+        if veil is not None and len(out) == 1:
+            va = (veil * 255).round().astype(np.uint8)
+            wash = va > img[..., 3]
+            img[..., 3] = np.where(wash, va, img[..., 3])
+            img[..., :3] = np.where(wash[..., None], 235, img[..., :3])
+        img[img[..., 3] < 30] = 0                  # under the game's alpha cut-off: nothing at all
         out.append(img)
     return out
 
