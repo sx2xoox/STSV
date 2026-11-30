@@ -27,6 +27,7 @@ from models.ability_weapons import (  # noqa: E402  # noqa: F401
     P_IRON_DARK, P_LEATHER, P_WOOD, P_SILVER, P_SILVER_DARK, P_STEEL, P_STEEL_DARK, _bevel, _crystal, _glow, _grain, _hex, _sized,
     _wrap, paint, round_y, round_z,
 )
+from models.toys import GRIP, GRIP_Y  # noqa: E402
 
 ICE = _hex("#123a63", "#1f5d93", "#3d8fd0", "#7fd4ff", "#bfeaff", "#eefaff", "#ffffff")
 FROSTC = _hex("#4fb6f0", "#9fe3ff", "#d8f6ff", "#ffffff", "#ffffff")
@@ -186,43 +187,66 @@ def ability_weapon_smith():
 BOW_K = 0.48
 
 
-def ability_weapon_archer():
-    """Held with the bow upright in the world: in this frame its limbs run along x (the held pose turns x upright),
-    sweeping back (-y, towards the archer) to recurved tips, the string behind, the nocked arrow along +y (forward)."""
-    m = Shrunk("ability_weapon_archer", BOW_K)
-    m.group("riser")
-    m.box("riser", (3.5, 0.5, 7), (12.5, 4, 9), P_EBONY_DARK)
-    m.box("grip", (5.5, 0.2, 6.7), (10.5, 4.3, 9.3), P_LEATHER)
-    m.box("shelf", (8.6, 4, 7.25), (10, 5.5, 8.75), P_EBONY_DARK)
-    m.group("limbs")
-    # out from the riser each limb sweeps back (-y) further the farther it goes; the tips curl forward again
-    limb = ((12.5, 16.5, 0.6, 3.0), (16.5, 20, 1.4, 2.7), (20, 23, 2.6, 2.4), (23, 25.5, 4.0, 2.1), (25.5, 27.5, 5.6, 1.8), (27.5, 29.5, 7.4, 1.6))
-    for sx in (1, -1):
-        for i, (a, b, back, w) in enumerate(limb):
-            x0, x1 = (a, b) if sx > 0 else (16 - b, 16 - a)
-            y1 = 4 - back
-            m.box("limb", (x0, y1 - w, 7.25), (x1, y1, 8.75), P_EBONY if i % 2 else P_EBONY_DARK)
-        xt0, xt1 = (29.5, 31.5) if sx > 0 else (-15.5, -13.5)
-        m.box("tip", (xt0, -5.4, 7.4), (xt1, -2.6, 8.6), P_EBONY)
-        xc0, xc1 = (31.5, 32.5) if sx > 0 else (-16.5, -15.5)
-        m.box("tip_cap", (xc0, -4.9, 7.5), (xc1, -3.1, 8.5), P_GOLD)
-    m.group("string")
-    m.box("string", (-15, -7.2, 7.8), (31, -6.8, 8.2), P_STRING)
-    m.group("arrow")
-    # the arrow nocked at the string's middle, along the riser's shelf, its head well past the bow
-    m.box("shaft", (9.0, -6.8, 7.65), (9.7, 13, 8.35), P_STRING)
-    m.box("head", (8.6, 13, 7.55), (10.1, 16, 8.45), P_STEEL)
-    m.box("head_tip", (9.05, 16, 7.7), (9.65, 17.5, 8.3), P_SILVER)
-    for dx in (1, -1):
-        x0, x1 = (9.7, 11) if dx > 0 else (7.7, 9.0)
-        m.box("fletch", (x0, -6.2, 7.75), (x1, -3.2, 8.25), P_LEAF if dx > 0 else P_LEAF_LIGHT)
-    m = _sized(m, 1.15, 1.0)
-    # own eyes: stood upright at the right of the screen, the arrow pointing in (as the vanilla bow is seen)
-    for ctx, sg in (("firstperson_righthand", 1), ("firstperson_lefthand", -1)):
-        d = m.display[ctx]
-        d["rotation"][2] += sg * 90
-        d["translation"] = [round(d["translation"][0] - 2.5, 3), round(d["translation"][1] + 5.5, 3), d["translation"][2]]
+# The held views, worked out from the pose wanted rather than the sword's: the hand closes on the grip at the bow's
+# middle (GRIP), the views turn the bow about it and move it so that the grip lands where the hand is (`at`, in the
+# display's own frame: the vanilla bow's grip, in third person moved to the outer half of the fist).
+#   third person   upright (vanilla's bow, held this way only while drawing, lies flat under the hanging arm): its top
+#                  leaning 15 degrees forward and 12 out, its face turned 30 degrees to the front, so that from behind
+#                  and from the front-right the curve, the string (behind) and the arrow (pointing forward) all show
+#   first person   upright at the lower right, the top leaning 20 degrees in, turned 35 degrees so the string and the
+#                  arrow (pointing in, towards the crosshair) show, clear of the middle of the screen
+# A left hand gets the right hand's view mirrored, as the game mirrors it back (rotation y and z negated).
+BOW_VIEWS = {
+    "thirdperson_righthand": dict(rotation=[39.6, -55.1, -20.6], scale=1.0, at=(1.5, -0.5, -0.35)),
+    "firstperson_righthand": dict(rotation=[26.0, -50.3, 32.4], scale=0.7, at=(0.63, 4.94, -0.9)),
+}
+
+
+def _bow_held(m):
+    from stsv_assets.presets import _rot_xyz
+    for ctx, v in BOW_VIEWS.items():
+        r, s = _rot_xyz(v["rotation"]), v["scale"]
+        t = [round(v["at"][i] - s * sum(r[i][j] * GRIP[j] for j in range(3)) + 0.0, 3) for i in range(3)]
+        rx, ry, rz = v["rotation"]
+        m.display[ctx] = {"rotation": [rx, ry, rz], "translation": t, "scale": [s, s, s]}
+        m.display[ctx.replace("right", "left")] = {"rotation": [rx, -ry + 0.0, -rz + 0.0], "translation": list(t), "scale": [s, s, s]}
     return m
+
+
+def ability_weapon_archer():
+    """Built upright like the other weapons, the way the inventory sprite of a vanilla bow is drawn once turned onto its
+    diagonal: the limbs along y about the grip (GRIP_Y), the riser's back and the arrow's head towards -x (a sword's
+    edge), the limbs sweeping back to +x into recurved tips, the string across them at +x, the nocked arrow on the
+    shelf above the hand, along -x, beside the riser (-z). Held as a bow, not a sword: _bow_held."""
+    m = Shrunk("ability_weapon_archer", BOW_K)
+    c = GRIP_Y
+    m.group("riser")
+    m.box("riser", (6.25, c - 4.5, 7), (9.75, c + 4.5, 9), P_EBONY_DARK)
+    m.box("grip", (5.95, c - 4, 6.7), (10.05, c + 2.75, 9.3), P_LEATHER)
+    m.box("shelf", (6.5, c + 3, 6.1), (9.5, c + 4, 7.25), P_EBONY_DARK)
+    m.group("limbs")
+    # out from the riser each limb sweeps back (+x, to the string) further the farther it goes; the tips curl forward again
+    limb = ((4.5, 8.5, 0.6, 3.0), (8.5, 12, 1.4, 2.7), (12, 15, 2.6, 2.4), (15, 17.5, 4.0, 2.1), (17.5, 19.5, 5.6, 1.8), (19.5, 21.5, 7.4, 1.6))
+    for sy in (1, -1):
+        for i, (a, b, back, w) in enumerate(limb):
+            y0, y1 = (c + a, c + b) if sy > 0 else (c - b, c - a)
+            m.box("limb", (6.25 + back, y0, 7.25), (6.25 + back + w, y1, 8.75), P_EBONY if i % 2 else P_EBONY_DARK)
+        y0, y1 = (c + 21.5, c + 23.5) if sy > 0 else (c - 23.5, c - 21.5)
+        m.box("tip", (12.85, y0, 7.4), (15.65, y1, 8.6), P_EBONY)
+        y0, y1 = (c + 23.5, c + 24.5) if sy > 0 else (c - 24.5, c - 23.5)
+        m.box("tip_cap", (13.35, y0, 7.5), (15.15, y1, 8.5), P_GOLD)
+    m.group("string")
+    m.box("string", (15.45, c - 23, 7.8), (15.85, c + 23, 8.2), P_STRING)
+    m.group("arrow")
+    # nocked at the string's middle, resting on the shelf beside the riser, its head well past the bow
+    ay = c + 4.35
+    m.box("nock", (15.85, ay - 0.5, 6.2), (16.85, ay + 0.5, 7.0), P_LEAF)
+    m.box("shaft", (-2.5, ay - 0.35, 6.25), (15.85, ay + 0.35, 6.95), P_STRING)
+    m.box("head", (-5.5, ay - 0.75, 6.15), (-2.5, ay + 0.75, 7.05), P_STEEL)
+    m.box("head_tip", (-7, ay - 0.3, 6.3), (-5.5, ay + 0.3, 6.9), P_SILVER)
+    m.box("fletch", (11.5, ay + 0.35, 6.35), (14.5, ay + 1.75, 6.85), P_LEAF)
+    m.box("fletch", (11.5, ay - 1.75, 6.35), (14.5, ay - 0.35, 6.85), P_LEAF_LIGHT)
+    return _bow_held(_sized(m, 1.15, 1.0))
 
 
 # ================================================================================================
