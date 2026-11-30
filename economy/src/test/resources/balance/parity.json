@@ -1,6 +1,6 @@
 {
  "about": "Parity model (tools/parity: pm2.py + trade2.py, mk_parity.py writes this file) on this content: net G a day per job, level and hours (casual 1h 1 machine, regular 3h 2 machines, hardcore 6h 4 machines); hours = [3h/1h, 6h/3h before the sales tax, the same after it]; trade = one player a job, gatherer goods at p x base; exceptions = curated cells allowed outside 15% (up to 35%), each with its reason. BalanceTest R17 / R18 recompute it from the content and check it.",
- "content_sha1": "0c7b193ee5522132881faa6d680fedc77d2da322",
+ "content_sha1": "a612500f4636af39b71fa45c3b784165dacc0c9a",
  "net": {
   "casual|1": {
    "miner": 6923,

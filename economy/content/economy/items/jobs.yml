@@ -297,7 +297,7 @@ polished_pearl:
 
 sukhoe:
   material: paper
-  name: "<#4fc3f7>전복 숙회"
+  name: "<#4fc3f7>숙회"
   lore: ["<gray>전복과 생선살을 살짝 데친 것"]
   texture: sukhoe
 

@@ -323,7 +323,7 @@ sell:
       economy:fish_sauce: { base: 75, q: 8 }   # 액젓 (숙성 · 예전 이름 까나리 액젓)
       economy:fishcake: { base: 34, q: 16 }   # 어묵
       economy:smoked_salmon: { base: 53, q: 8 }   # 훈제 생선 (예전 이름 훈제 연어)
-      economy:sukhoe: { base: 62, q: 8 }   # 전복 숙회 (예전 이름 숙회)
+      economy:sukhoe: { base: 62, q: 8 }   # 숙회 (전복 + 고급 생선살)
       economy:jeotgal: { base: 133, q: 8 }   # 젓갈 (숙성)
       economy:caviar: { base: 228, q: 4 }   # 캐비아
       economy:seafood_feast: { base: 1900, q: 1 }   # 해물 한상 (4강 · 예전 1185G)

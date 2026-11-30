@@ -212,7 +212,7 @@ fish_bench:
     - { in: { "#economy:fish_common_small": 32, kelp: 4 }, out: economy:fish_sauce, amount: 3, seconds: 2500, tier: 2, aging: true }   # 액젓 75G x 3 = 225G (숙성)
     - { in: { economy:fish_paste: 2, economy:fine_fish_meat: 1, stick: 1 }, out: economy:fishcake, amount: 4, seconds: 1080, tier: 2 }   # 어묵 34G x 4 = 136G
     - { in: { economy:fine_fish_meat: 2, "#logs": 2 }, out: economy:smoked_salmon, amount: 2, seconds: 480, tier: 2 }   # 훈제 생선 53G x 2 = 106G
-    - { in: { economy:abalone: 1, economy:fine_fish_meat: 1 }, out: economy:sukhoe, amount: 2, seconds: 480, tier: 2 }   # 전복 숙회 62G x 2 = 124G
+    - { in: { economy:abalone: 1, economy:fine_fish_meat: 1 }, out: economy:sukhoe, amount: 2, seconds: 480, tier: 2 }   # 숙회 62G x 2 = 124G (전복)
     - { in: { economy:fish_meat: 8, economy:fish_sauce: 1 }, out: economy:jeotgal, amount: 5, seconds: 2340, tier: 2, aging: true }   # 젓갈 133G x 5 = 665G (숙성)
     - { in: { economy:treasure_fish_meat: 4, kelp: 2 }, out: economy:caviar, amount: 7, seconds: 1120, tier: 3 }   # 캐비아 228G x 7 = 1596G
     - { in: { economy:jeotgal: 2, economy:caviar: 2, economy:fish_glue: 2 }, out: economy:seafood_feast, seconds: 900, tier: 4 }   # 해물 한상 1900G (4강)
