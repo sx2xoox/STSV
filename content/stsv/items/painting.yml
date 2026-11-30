@@ -1,6 +1,7 @@
 # 그림 그리기 (이젤): 코어 README "그림 그리기 (이젤)". 그림 = 지도 한 장 (128×128). 아이콘: tools/assetgen/easel_assets.py
 # 얻는 곳: 빈 캔버스·붓은 관리자 상점 /상점 → 구매 → 생활 용품. 그리던 캔버스·완성한 그림은 이젤에서만 생김
 # (아이템에 그림 번호가 붙음: 관리자 아이템 목록에서 꺼낸 것은 빈 껍데기)
+# 그리던 캔버스 · 그림은 관리자 아이템 목록에 안 보임 (browse: false, 정확한 id 로 검색하면 나옴).
 
 blank_canvas:
   material: paper
@@ -18,6 +19,7 @@ paint_brush:
   max-stack: 1
 
 unfinished_canvas:
+  browse: false
   material: paper
   name: "<#f4efe2>그리던 캔버스"
   lore: ["<gray>이젤에서 내린 캔버스", "<yellow>이젤에 우클릭: 다시 올려 이어 그리기"]
@@ -25,6 +27,7 @@ unfinished_canvas:
   max-stack: 1
 
 painting:
+  browse: false
   material: filled_map
   name: "<#f2c46d>그림"
   lore: ["<gray>이젤에서 완성한 그림", "<gray>액자에 걸 수 있음 · 복사할 수 없음"]

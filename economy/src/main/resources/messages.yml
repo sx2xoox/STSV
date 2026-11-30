@@ -2589,7 +2589,7 @@ store:
   todo-carry: "<green>▶ {box} 상자 → 진열대"
   todo-till: "<white>▶ 손님 계산"
   todo-outage: "<yellow>▶ 차단기 올리기"
-  todo-order: "<yellow>▶ 내일 발주"
+  todo-order: "<yellow>▶ 태블릿에서 내일 발주"
   owner-building: "<gray>가게 공사 중 {pct}%"
   owner-apply: "<yellow>▶ 알바 지원 {n}건"
   owner-order-empty: "<yellow>▶ 발주 필요 · 빈 진열대 {n}"
@@ -2678,7 +2678,7 @@ store:
     daily: 생활용품
     meal: 도시락
     drink: 음료
-  # 3차 + 보완안: 경력 · 야간 · 발주 · 단골 메뉴 · 2인 근무 · 남의 가게 알바 · 버스 · 러시 · 하루 이벤트
+  # 3차 + 보완안: 경력 (직급은 store.yml career.enabled 가 켜졌을 때만) · 야간 · 발주 · 단골 메뉴 · 2인 근무 · 남의 가게 알바 · 버스 · 러시 · 하루 이벤트
   rank-flash: "<gold><b>{rank}"
   rank-other: "<gray>{player} 님 <#1f9d55>{rank}"
   scan-plus: "<#7dffb0>+{won}"
@@ -2703,8 +2703,9 @@ store:
   two-alone: "<gray>계산을 이어받았어요."
   two-till: "<#1f9d55>계산"
   two-shelf: "<#1f9d55>진열"
-  board-title-till: "<#1f9d55><b>GS26 {store}</b> <gray>계산 · {rank}"
-  board-title-shelf: "<#1f9d55><b>GS26 {store}</b> <gray>진열 · {rank}"
+  board-title-till: "<#1f9d55><b>GS26 {store}</b> <gray>계산{rank}"
+  board-title-shelf: "<#1f9d55><b>GS26 {store}</b> <gray>진열{rank}"
+  board-rank: " · {rank}"   # 직급 (store.yml career.enabled) 이 켜졌을 때만
   board-helper: "<gray>진열	<white>{pay} G"
   # 남의 가게 알바
   apply-sent: "<gray>{player} 님 가게에 지원 (보수 {share}%)"
@@ -2769,6 +2770,7 @@ store:
   career-usage: "<gray>/관리자 편의점 경력 <플레이어> [단계: {ranks}]"
   career-show: "<gray>{player}: <white>{rank}</white> · 받은 손님 {served} · 밤 {night}"
   career-set: "<gray>{player} → <white>{rank}</white> (받은 손님 {served})"
+  career-off: "<gray>{player}: 받은 손님 {served} · 밤 {night} <dark_gray>(직급 꺼짐)"
   admin-rush-off: "<gray>러시를 멈췄어요."
   admin-event-busy: "<red>다른 이벤트가 진행 중이에요."
   admin-order-usage: "<gray>/관리자 편의점 발주 [{groups}]"

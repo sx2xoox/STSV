@@ -43,6 +43,9 @@ public final class ContentModule implements StsvModule, org.bukkit.event.Listene
     private final Map<NamespacedKey, CustomItem> items = new LinkedHashMap<>();
     /** item -> the items/*.yml it came from, without ".yml" (e.g. "crops", "jobs"): the admin item browser's grouping */
     private final Map<NamespacedKey, String> sources = new java.util.HashMap<>();
+    /** items with "browse: false" (left out of the admin item browser's tabs) and "browse-tab: <tab>" (a tab of their own choosing) */
+    private final java.util.Set<NamespacedKey> unlisted = new java.util.HashSet<>();
+    private final Map<NamespacedKey, String> browseTabs = new java.util.HashMap<>();
 
     @Override
     public String id() {
@@ -89,6 +92,16 @@ public final class ContentModule implements StsvModule, org.bukkit.event.Listene
         return sources.getOrDefault(item.key(), "");
     }
 
+    /** False for an item marked "browse: false" (the admin item browser leaves it out of its tabs; /관리자 지급 still gives it). */
+    public boolean listed(CustomItem item) {
+        return !unlisted.contains(item.key());
+    }
+
+    /** The admin item browser tab an item asks for ("browse-tab: fish"), or null for the browser's own grouping. */
+    public String browseTab(CustomItem item) {
+        return browseTabs.get(item.key());
+    }
+
     public List<ContentPack> packs() {
         return Collections.unmodifiableList(packs);
     }
@@ -121,6 +134,8 @@ public final class ContentModule implements StsvModule, org.bukkit.event.Listene
         packs.clear();
         items.clear();
         sources.clear();
+        unlisted.clear();
+        browseTabs.clear();
         Files.createDirectories(contentsDir);
         try (Stream<Path> dirs = Files.list(contentsDir)) {
             for (Path dir : dirs.filter(Files::isDirectory).sorted().toList()) {
@@ -141,6 +156,9 @@ public final class ContentModule implements StsvModule, org.bukkit.event.Listene
                         } else {
                             String rel = pack.items().relativize(file).toString().replace('\\', '/');
                             sources.put(item.key(), rel.substring(0, rel.lastIndexOf('.')));
+                            if (!sec.getBoolean("browse", true)) unlisted.add(item.key());
+                            String tab = sec.getString("browse-tab");
+                            if (tab != null && !tab.isBlank()) browseTabs.put(item.key(), tab.trim());
                         }
                     } catch (IllegalArgumentException e) {
                         log.warning("아이템 '" + id + "' 읽기 실패 (" + file.getFileName() + "): " + e.getMessage());

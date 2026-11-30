@@ -89,6 +89,7 @@ pear:
 # 마을버스 손님이 손에 든 물건 (bus.yml types.*.hold = 주로 쓰는 손, hold-off = 다른 손): 손님 마네킹만 듦, 아무도 갖지 않음
 # (상점이 사지도 팔지도 않음, 떨어뜨리지 않음). 모델: tools/assetgen/models/bus_hold.py (python3 tools/assetgen/bus_hold_assets.py),
 # 미리보기: docs/previews/bus_held_props.png, bus_chicken_hold.png. bus_hold_chicken_flap = 덜컹할 때 버스 안을 날아다니는 닭 (bus.yml hold-fly)
+# bus_hold_* 는 관리자 아이템 목록에 안 보임 (코어 ItemCatalog.INTERNAL_PREFIXES, 정확한 id 로 검색하면 나옴).
 bus_hold_chicken:
   material: paper
   name: "<white>닭 (할머니 품)"

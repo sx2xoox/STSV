@@ -1,7 +1,9 @@
 # 장신구 (/장신구): 모든 장신구의 바탕 아이템 하나. 효과·등급·수치·강화·레벨은 아이템 안의 데이터 (economy:acc), 이름 · 설명 · 모습(economy:acc/<효과>)은
 # 플러그인이 다시 그림. 예전 acc_<칸>_<등급> 20개는 없앰 (가지고 있던 장신구는 접속할 때 · 가방을 열 때 이 아이템으로 바뀜)
+# 바탕 아이템 accessory 는 관리자 아이템 목록에 안 보임 (browse: false: 데이터 없는 빈 껍데기). 장신구는 /관리자 장신구 로 줄 것.
 
 accessory:
+  browse: false
   material: paper
   name: "<white>장신구"
   max-stack: 1

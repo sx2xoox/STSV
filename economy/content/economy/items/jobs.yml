@@ -1,6 +1,7 @@
 # 직업 발견품, 직업 기계 생산품, 직업 기계, 공용 기계(압착기)와 그 생산품. 설명은 꼭 필요한 것만 (만드는 법은 기계의 레시피 목록에, 만든 사람은 제작 표시에).
 # 생산품은 누구나 직업 기계로 만들 수 있음 (그 직업이면 경험치·직업 효과). 레시피는 machines.yml.
 # 아이콘: tools/assetgen/economy_goods.py (4세대: goods_tier4.py), 기계 모델: tools/assetgen/economy_machines.py
+# 관리자 아이템 목록: 예전 손질감 (더 만들 수 없음) 은 browse: false (정확한 id 로 검색할 때만), 낚시 발견품 물고기는 browse-tab: fish.
 
 # ── 발견품 (광부: 광석에서, 어부: 낚시로) ──────────────────────────
 rough_ruby:
@@ -14,6 +15,7 @@ rough_sapphire:
   texture: rough_sapphire
 
 red_seabream:
+  browse-tab: fish
   material: paper
   name: "<#5aa8ff>참돔"
   lore: ["<gray>바다 · 희귀"]
@@ -25,12 +27,14 @@ pearl:
   texture: pearl
 
 bluefin_tuna:
+  browse-tab: fish
   material: paper
   name: "<#ffaa00>참다랑어"
   lore: ["<gray>바다 · 전설"]
   texture: bluefin_tuna
 
 sturgeon:
+  browse-tab: fish
   material: paper
   name: "<#ffaa00>철갑상어"
   lore: ["<gray>강 · 전설"]
@@ -247,36 +251,42 @@ dried_pollack:
 
 # ── 손질대 · 어부 (연마 진주) · 예전 손질감 (2026-11 전: 이제 만들 수 없고 상점에 팔 수만 있음) ─────────
 cod_fillet:
+  browse: false
   material: paper
   name: "<#4fc3f7>생선 필렛"
   lore: ["<dark_gray>예전 물건 · 더 만들 수 없음", "<gray>상점에 팔 수 있음"]
   texture: cod_fillet
 
 salmon_fillet:
+  browse: false
   material: paper
   name: "<#4fc3f7>연어 필렛"
   lore: ["<dark_gray>예전 물건 · 더 만들 수 없음", "<gray>상점에 팔 수 있음"]
   texture: salmon_fillet
 
 prepared_puffer:
+  browse: false
   material: paper
   name: "<#4fc3f7>손질한 복어"
   lore: ["<dark_gray>예전 물건 · 더 만들 수 없음", "<gray>상점에 팔 수 있음"]
   texture: prepared_puffer
 
 smoked_salmon:
+  browse: false
   material: paper
   name: "<#4fc3f7>훈제 연어"
   lore: ["<dark_gray>예전 물건 · 더 만들 수 없음", "<gray>상점에 팔 수 있음"]
   texture: smoked_salmon
 
 seabream_sashimi:
+  browse: false
   material: paper
   name: "<#4fc3f7>모둠회"
   lore: ["<dark_gray>예전 물건 · 더 만들 수 없음", "<gray>상점에 팔 수 있음"]
   texture: seabream_sashimi
 
 tuna_sashimi:
+  browse: false
   material: paper
   name: "<#4fc3f7>참치 회"
   lore: ["<dark_gray>예전 물건 · 더 만들 수 없음", "<gray>상점에 팔 수 있음"]
@@ -288,66 +298,77 @@ polished_pearl:
   texture: polished_pearl
 
 sukhoe:
+  browse: false
   material: paper
   name: "<#4fc3f7>숙회"
   lore: ["<dark_gray>예전 물건 · 더 만들 수 없음", "<gray>상점에 팔 수 있음"]
   texture: sukhoe
 
 fishcake:
+  browse: false
   material: paper
   name: "<#4fc3f7>어묵"
   lore: ["<dark_gray>예전 물건 · 더 만들 수 없음", "<gray>상점에 팔 수 있음"]
   texture: fishcake
 
 caviar:
+  browse: false
   material: paper
   name: "<#4fc3f7>캐비아"
   lore: ["<dark_gray>예전 물건 · 더 만들 수 없음", "<gray>상점에 팔 수 있음"]
   texture: caviar
 
 seafood_feast:
+  browse: false
   material: paper
   name: "<#4fc3f7>해물 한상"
   lore: ["<dark_gray>예전 물건 · 더 만들 수 없음", "<gray>상점에 팔 수 있음"]
   texture: seafood_feast
 
 shrimp_meat:
+  browse: false
   material: paper
   name: "<#4fc3f7>새우살"
   lore: ["<dark_gray>예전 물건 · 더 만들 수 없음", "<gray>상점에 팔 수 있음"]
   texture: shrimp_meat
 
 gwamegi:
+  browse: false
   material: paper
   name: "<#4fc3f7>과메기"
   lore: ["<dark_gray>예전 물건 · 더 만들 수 없음", "<gray>상점에 팔 수 있음"]
   texture: gwamegi
 
 gulbi:
+  browse: false
   material: paper
   name: "<#4fc3f7>굴비"
   lore: ["<dark_gray>예전 물건 · 더 만들 수 없음", "<gray>상점에 팔 수 있음"]
   texture: gulbi
 
 hongeo:
+  browse: false
   material: paper
   name: "<#4fc3f7>삭힌 홍어"
   lore: ["<dark_gray>예전 물건 · 더 만들 수 없음", "<gray>상점에 팔 수 있음"]
   texture: hongeo
 
 jeotgal:
+  browse: false
   material: paper
   name: "<#4fc3f7>젓갈"
   lore: ["<dark_gray>예전 물건 · 더 만들 수 없음", "<gray>상점에 팔 수 있음"]
   texture: jeotgal
 
 salted_mackerel:
+  browse: false
   material: paper
   name: "<#4fc3f7>간고등어"
   lore: ["<dark_gray>예전 물건 · 더 만들 수 없음", "<gray>상점에 팔 수 있음"]
   texture: salted_mackerel
 
 fish_sauce:
+  browse: false
   material: paper
   name: "<#4fc3f7>까나리 액젓"
   lore: ["<dark_gray>예전 물건 · 더 만들 수 없음", "<gray>상점에 팔 수 있음"]
@@ -1038,24 +1059,28 @@ catch_far:
   texture: catch_far
 
 flatfish_hoe:
+  browse: false
   material: paper
   name: "<#4fc3f7>광어회"
   lore: ["<dark_gray>예전 물건 · 더 만들 수 없음", "<gray>상점에 팔 수 있음"]
   texture: flatfish_hoe
 
 dried_fish:
+  browse: false
   material: paper
   name: "<#4fc3f7>건어물"
   lore: ["<dark_gray>예전 물건 · 더 만들 수 없음", "<gray>상점에 팔 수 있음"]
   texture: dried_fish
 
 saeujeot:
+  browse: false
   material: paper
   name: "<#4fc3f7>새우젓"
   lore: ["<dark_gray>예전 물건 · 더 만들 수 없음", "<gray>상점에 팔 수 있음"]
   texture: saeujeot
 
 fish_paste:
+  browse: false
   material: paper
   name: "<#4fc3f7>어묵 반죽"
   lore: ["<dark_gray>예전 물건 · 더 만들 수 없음", "<gray>상점에 팔 수 있음"]

@@ -1,5 +1,6 @@
 # 화투방 섯다 패 20장과 뒷면 (README "화투방"). 판 화면에만 보이고 아무도 가질 수 없음 (아이템으로 주지 않음, 상점이 사지 않음).
 # 이름은 판 화면이 hwatu.card-* 문구로 바꿔 씀. 아이콘: tools/assetgen/hwatu_icons.py
+# 관리자 아이템 목록에는 안 보임 (코어 ItemCatalog.INTERNAL_FILES): 정확한 id 로 검색하면 나오고, /관리자 지급 으로는 줄 수 있음.
 
 hwatu_1a:
   material: paper

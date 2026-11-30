@@ -31,6 +31,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * category that has items; more than nine go on in the free slots between the bottom row's buttons), 36 items a page,
  * page arrows and a search on the bottom row. Click an item = 1,
  * shift-click = a full stack. Search: the compass (then type in chat, "취소" to stop), or /관리자 아이템목록 &lt;검색어&gt;.
+ * Items nobody is handed (display models, state variants, shells: {@link ItemCatalog#hidden}) are listed only for a search
+ * by their exact id.
  */
 public final class ItemBrowser implements Listener {
 
@@ -67,7 +69,7 @@ public final class ItemBrowser implements Listener {
     }
 
     private ItemCatalog.Facts facts(CustomItem i) {
-        return ItemCatalog.facts(i, plugin.content().source(i));
+        return ItemCatalog.facts(i, plugin.content().source(i), plugin.content().listed(i), plugin.content().browseTab(i));
     }
 
     public void open(Player player, int page) {
@@ -112,7 +114,7 @@ public final class ItemBrowser implements Listener {
         if (page < pages - 1) inv.setItem(NEXT, button(Material.ARROW, "<yellow>다음 페이지", null));
         inv.setItem(SEARCH, button(Material.COMPASS, "<aqua>검색", "<gray>클릭한 뒤 채팅에 이름이나 id 입력 (예: 김치, ruby)"));
         inv.setItem(INFO, button(Material.BOOK, "<gold>아이템 " + items.size() + "개" + (holder.query == null ? "" : " <gray>(검색)"),
-                "<gray>클릭: 1개 · 쉬프트 클릭: 한 묶음"));
+                "<gray>클릭: 1개 · 쉬프트 클릭: 한 묶음 · 표시 전용 아이템은 정확한 id 로 검색"));
         if (holder.query != null) inv.setItem(CLEAR, button(Material.BARRIER, "<red>검색 지우기", "<gray>\"" + net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().escapeTags(holder.query) + "\""));
         player.openInventory(inv);
     }

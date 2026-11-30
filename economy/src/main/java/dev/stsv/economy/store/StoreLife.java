@@ -16,9 +16,15 @@ import java.util.random.RandomGenerator;
  * the bus link, the rush and the day's events. Pure (unit-tested); {@link StoreSpec} keeps the 1차, {@link StoreRules} the 2차.
  */
 public record StoreLife(List<Rank> ranks, String title, String vestManager, String vestNight, Night night, Sticker sticker, Order order,
-                        Regulars regulars, Staff staff, BusLink bus, Rush rush, Events events) {
+                        Regulars regulars, Staff staff, BusLink bus, Rush rush, Events events, boolean ranked, int flatScan) {
 
     // ------------------------------------------------------------------------------------------ 경력
+
+    /*
+     * career.enabled (store.yml, default false): the 직급 are off for now (주인 "직급체계 우선 빼고"): every worker may do all
+     * of it from their first shift (야간 · 발주 · 폐기 할인 스티커), scans `career.flat-scan` a click, sees no rank anywhere and
+     * is never told one. The served counts are still kept (이달의 점장, 단골 메뉴), so turning it on again picks up where they are.
+     */
 
     /** A rank: its id, name, the customers served it takes, how many things one scan takes (스캔 단축), its place (0 .. 4). */
     public record Rank(String id, String name, int at, int scan, int index) {}
@@ -42,6 +48,7 @@ public record StoreLife(List<Rank> ranks, String title, String vestManager, Stri
 
     /** Whether a worker who served this many reached the rank of this id (an unknown id: nobody). */
     public boolean reached(long served, String id) {
+        if (!ranked) return true;
         Rank need = rankOf(id);
         return need != null && rank(served).index() >= need.index();
     }
@@ -57,14 +64,23 @@ public record StoreLife(List<Rank> ranks, String title, String vestManager, Stri
         return ranks.getLast();
     }
 
+    /** How many things one click scans for a worker who served this many: their rank's, or the one number with the ranks off. */
+    public int scan(long served) {
+        return ranked ? rank(served).scan() : flatScan;
+    }
+
     /**
      * 스캔 단축: how many of a till's things one click scans: the rank's number, all that are left for a regular's basket (묶음
      * 스캔), at least 1.
      */
     public static int scanBatch(Rank r, boolean regular, int left) {
+        return scanBatch(r.scan(), regular, left);
+    }
+
+    public static int scanBatch(int scan, boolean regular, int left) {
         if (left <= 0) return 0;
         if (regular) return left;
-        return Math.clamp(r.scan(), 1, left);
+        return Math.clamp(scan, 1, left);
     }
 
     // ------------------------------------------------------------------------------------------ 야간
@@ -328,7 +344,7 @@ public record StoreLife(List<Rank> ranks, String title, String vestManager, Stri
                 ranks.add(new Rank(id, r.getString("name", id), at, Math.clamp(scan == null ? 1 : scan.getInt(id, 1), 1, 5), ranks.size()));
             }
         }
-        StoreLife probe = new StoreLife(ranks, "", "", "", null, null, null, null, null, null, null, null);
+        StoreLife probe = new StoreLife(ranks, "", "", "", null, null, null, null, null, null, null, null, true, 1);
         ConfigurationSection n = section(c, "night");
         Map<String, Double> boost = new LinkedHashMap<>();
         ConfigurationSection nb = n.getConfigurationSection("boost");
@@ -430,7 +446,8 @@ public record StoreLife(List<Rank> ranks, String title, String vestManager, Stri
         String title = c.getString("career.title", "");
         if (!title.isEmpty() && !title.matches("[a-z0-9_.-]+:[a-z0-9_./-]+")) problems.add("career.title: 키가 아님");
         return new StoreLife(List.copyOf(ranks), title, c.getString("career.vest-manager", "economy:store_vest_manager"),
-                c.getString("career.vest-night", "economy:store_vest_night"), night, sticker, order, regulars, staff, bus, rush, events);
+                c.getString("career.vest-night", "economy:store_vest_night"), night, sticker, order, regulars, staff, bus, rush, events,
+                c.getBoolean("career.enabled", false), Math.clamp(c.getInt("career.flat-scan", 2), 1, 5));
     }
 
     private static String rankId(String id, StoreLife probe, String at, List<String> problems) {

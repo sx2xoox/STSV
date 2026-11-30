@@ -13,7 +13,7 @@ public final class StoreTodo {
     private StoreTodo() {}
 
     /** A worker's task, in the order they come first: a customer waiting on the worker before anything on the floor. */
-    public enum Task { ANSWER, USUAL, DING, TILL, OUTAGE, WARM, CARRY, EMPTY, WASTE_CARRY, WASTE, WATER, MESS, BOXES, ORDER }
+    public enum Task { ANSWER, USUAL, DING, TILL, OUTAGE, WARM, CARRY, EMPTY, WASTE_CARRY, WASTE, WATER, MESS, ORDER, BOXES }
 
     /** A task, what it is about (a shelf, a box kind) and how many. */
     public record Hint(Task task, String arg, int n) {}
@@ -55,9 +55,10 @@ public final class StoreTodo {
         else if (s.expired() > 0) out.add(new Hint(Task.WASTE, null, s.expired()));
         if (s.waterEmpty()) out.add(new Hint(Task.WATER, null, 1));
         if (s.messes() > 0) out.add(new Hint(Task.MESS, null, s.messes()));
+        // tomorrow's 발주 (every worker may: no rank first) before tidying the boxes away
+        if (s.orderDue()) out.add(new Hint(Task.ORDER, null, 1));
         // boxes left about matter once the shelves are filled (an empty shelf already says "take a box")
         if (s.boxes() > 0 && s.empty().isEmpty() && s.carrying() == null) out.add(new Hint(Task.BOXES, null, s.boxes()));
-        if (s.orderDue()) out.add(new Hint(Task.ORDER, null, 1));
         return out;
     }
 

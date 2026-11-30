@@ -616,7 +616,7 @@ final class StoreDay {
         return b;
     }
 
-    /** The 발주 tablet: a click shows the next group, a sneaking click orders it for tomorrow (선임 or the owner). */
+    /** The 발주 tablet: a click shows the next group, a sneaking click orders it for tomorrow (any worker; with career.enabled 선임 or the owner). */
     void tablet(Player p, StoreModule.Shop shop, boolean sneaking) {
         UUID u = p.getUniqueId();
         boolean owner = u.equals(shop.owner);

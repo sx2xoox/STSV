@@ -2,6 +2,7 @@
 # (/관리자 지급 으로 줄 수는 있지만 서킷 밖에서 쓸 일 없음). 레이스용 수치 (무게 · 부스터 · 고를 수 있는 색) 는
 # circuit/karts.yml. 설정 설명은 vehicles.yml 맨 위. 모델: tools/assetgen/models/karts.py
 # 다섯 카트 모두 몸집은 같고 (길이 2.2 · 폭 1.5블록) 성격만 다름: 속도 / 가속 / 드리프트 / 무게 / 장난감(욕조)
+# 관리자 아이템 목록에는 안 보임 (코어 ItemCatalog.INTERNAL_FILES): 정확한 id 로 검색하면 나오고, /관리자 지급 으로는 줄 수 있음.
 
 kart_storm:
   material: paper

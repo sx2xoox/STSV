@@ -2045,9 +2045,9 @@ public final class StoreModule extends EcoModule {
                 return;
             }
             int i = Integer.parseInt(key.substring(5));
-            // 스캔 단축 (경력): a higher rank scans more with one click, a regular's basket all at once (묶음 스캔)
+            // 스캔 단축: a higher rank scans more with one click (ranks off: everyone the same), a regular's basket all at once (묶음 스캔)
             boolean regular = t.g.regular;
-            int n = StoreLife.scanBatch(rank(p.getUniqueId()), regular, t.c.size() - count(t.c));
+            int n = StoreLife.scanBatch(life.scan(book.served(p.getUniqueId())), regular, t.c.size() - count(t.c));
             List<Integer> did = t.c.scanMany(i, Math.max(1, n));
             if (did.isEmpty()) return;
             p.getWorld().playSound(me, Sound.BLOCK_NOTE_BLOCK_BIT, 0.8f, 2.0f);   // 삑
@@ -2463,7 +2463,7 @@ public final class StoreModule extends EcoModule {
             return;
         }
         World w = shop.world();
-        if (!life.mayWork(w == null ? 12 : Chores.hour(w.getTime()), book.served(u))) {   // 야간 근무: 알바부터
+        if (!life.mayWork(w == null ? 12 : Chores.hour(w.getTime()), book.served(u))) {   // 야간 근무: 알바부터 (ranks off: all)
             StoreLife.Rank need = life.rankOf(life.night().rank());
             p.sendMessage(Lang.msg("store.night-locked", "rank", need == null ? "?" : need.name()));
             return;
@@ -2759,8 +2759,8 @@ public final class StoreModule extends EcoModule {
         working.put(p.getUniqueId(), shop);
         p.playSound(p.getLocation(), Sound.ITEM_ARMOR_EQUIP_LEATHER, 1f, 1.1f);
         Player w = Bukkit.getPlayer(sh.worker);
-        int deputy = life.index("deputy");
-        boolean senior = rank(p.getUniqueId()).index() >= deputy && (w == null || rank(sh.worker).index() < deputy);
+        int deputy = life.index("deputy");   // ranks off: whoever came first keeps the till (they can swap at the hanger)
+        boolean senior = life.ranked() && rank(p.getUniqueId()).index() >= deputy && (w == null || rank(sh.worker).index() < deputy);
         if (senior) swap(sh);
         p.sendMessage(Lang.msg(senior ? "store.two-in-till" : "store.two-in", "player", w == null ? "?" : w.getName(), "share",
                 Math.round(shop.share(p.getUniqueId()) * 100)));
@@ -2790,7 +2790,7 @@ public final class StoreModule extends EcoModule {
     /** The vest a worker wears: at night the night vest, a 점장 the manager's, else the green one. */
     private String vest(UUID u, boolean night) {
         if (night) return life.vestNight();
-        if (rank(u) == life.top()) return life.vestManager();
+        if (life.ranked() && rank(u) == life.top()) return life.vestManager();
         return VEST;
     }
 
@@ -2847,6 +2847,7 @@ public final class StoreModule extends EcoModule {
 
     /** Tells a worker their new rank (once), what it opens; at the top the title. */
     void announce(Player p) {
+        if (!life.ranked()) return;   // ranks off: nothing to tell
         UUID u = p.getUniqueId();
         StoreLife.Rank r = life.rank(book.served(u));
         int before = book.shown(u, r.index());
@@ -2897,7 +2898,7 @@ public final class StoreModule extends EcoModule {
                     : Lang.mm("store.receipt-best", "best", gold(before)));
         }
         StoreLife.Rank r = rank(worker), next = life.next(r);
-        if (!test && next != null) p.sendMessage(Lang.mm("store.receipt-rank", "rank", r.name(), "next", next.name(),
+        if (!test && life.ranked() && next != null) p.sendMessage(Lang.mm("store.receipt-rank", "rank", r.name(), "next", next.name(),
                 "left", Math.max(0, next.at() - book.served(worker))));
         p.showTitle(net.kyori.adventure.title.Title.title(Lang.mm("store.out-title"),
                 Lang.mm("store.out-sub", "stars", pay.served() + pay.lost() == 0 ? "-" : starNumber(pay.stars()), "pay", gold(total)),
@@ -3235,9 +3236,9 @@ public final class StoreModule extends EcoModule {
         List<String> todos = todos(sh, viewer);
         if (event != null && todos.size() > 3) todos = todos.subList(0, 3);
         for (String todo : todos) rows.add(new HudLayout.Board.Row(null, Text.mm(todo)));
-        StoreLife.Rank r = rank(viewer.getUniqueId());
+        String rank = life.ranked() ? Lang.raw("store.board-rank", "rank", rank(viewer.getUniqueId()).name()) : "";
         return new HudLayout.Board(Lang.mm(sh.helper == null ? "store.board-title" : helper ? "store.board-title-shelf" : "store.board-title-till",
-                "store", shop.name, "rank", r.name()), rows);
+                "store", shop.name, "rank", rank), rows);
     }
 
     /** The board's row for what is going on (러시, 정전, 점검, 단체 손님), or null. */
@@ -3460,7 +3461,7 @@ public final class StoreModule extends EcoModule {
         if (a.length == 1) out.addAll(List.of("건설", "철거", "목록", "시험", "손님", "배송", "진상", "신분증", "장면", "폐기", "청소", "권리증", "내가게", "회수",
                 "경력", "러시", "정전", "단체", "점검", "발주", "단골", "버스", "알바"));
         else if (a.length == 2 && a[0].equals("경력")) for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
-        else if (a.length == 3 && a[0].equals("경력")) for (StoreLife.Rank r : life.ranks()) out.add(r.name().replace(" ", ""));
+        else if (a.length == 3 && a[0].equals("경력") && life.ranked()) for (StoreLife.Rank r : life.ranks()) out.add(r.name().replace(" ", ""));
         else if (a.length == 2 && a[0].equals("발주")) for (StoreLife.Group g : life.order().groups().values()) out.add(g.id());
         else if (a.length == 2 && a[0].equals("단골")) out.addAll(life.regulars().menu().keySet());
         else if (a.length == 2 && a[0].equals("알바")) out.addAll(shops.keySet());
@@ -4402,7 +4403,7 @@ public final class StoreModule extends EcoModule {
         ThreadLocalRandom rnd = ThreadLocalRandom.current();
         Chores ch = sh.shop.chores;
         if (st.place().equals(rules.waste().place()) && ch.picksExpired(st.place(), rnd.nextDouble())) {
-            if (!sh.test && life.reached(book.served(sh.worker), life.sticker().rank())) {   // 폐기 할인 스티커 (점장 대리): half price, gladly
+            if (!sh.test && life.reached(book.served(sh.worker), life.sticker().rank())) {   // 폐기 할인 스티커 (점장 대리; ranks off: all): half price, gladly
                 g.s.mood(life.sticker().mood());
                 bubbles.say(g.m, Lang.raw("store.sticker-line"), 60L, Bubbles.Kind.LINE);
                 if (ch.giveExpired(st.place())) {   // that one sold with its sticker: its tag gone
@@ -5283,6 +5284,10 @@ public final class StoreModule extends EcoModule {
             return;
         }
         UUID u = op.getUniqueId();
+        if (!life.ranked()) {   // ranks off (career.enabled): the counts only
+            s.sendMessage(Lang.msg("store.career-off", "player", String.valueOf(op.getName()), "served", book.served(u), "night", book.night(u)));
+            return;
+        }
         if (rankWord == null) {
             StoreLife.Rank r = rank(u);
             s.sendMessage(Lang.msg("store.career-show", "player", String.valueOf(op.getName()), "rank", r.name(), "served", book.served(u), "night", book.night(u)));

@@ -31,9 +31,46 @@ class StoreLifeTest {
         return l;
     }
 
+    /** The same with the 직급 turned on (career.enabled: true), as they were and may be again. */
+    static StoreLife ranked() {
+        YamlConfiguration y = YamlConfiguration.loadConfiguration(new File("content/economy/store.yml"));
+        y.set("career.enabled", true);
+        List<String> problems = new ArrayList<>();
+        StoreLife l = StoreLife.parse(y, StoreSpecTest.spec(), problems);
+        assertEquals(List.of(), problems);
+        assertTrue(l.ranked());
+        return l;
+    }
+
     @Test
-    void fiveRanksByCustomersServed() {
+    void ranksAreOffSoAFreshWorkerDoesItAllFromTheFirstShift() {
         StoreLife l = life();
+        assertFalse(l.ranked(), "store.yml: career.enabled false (직급은 우선 뺌)");
+        long fresh = 0;
+        // 발주, 폐기 할인 스티커, 야간 근무 and its pay: from the first customer
+        assertTrue(l.reached(fresh, l.order().rank()), "a fresh worker orders");
+        assertTrue(l.reached(fresh, l.sticker().rank()), "a fresh worker puts on the sticker");
+        assertTrue(l.reached(fresh, l.night().rank()));
+        assertTrue(l.mayWork(22, fresh), "a fresh worker works nights");
+        assertEquals(1300, l.nightPay(1000, 22, fresh), "night pay × 1.3 for all");
+        assertEquals(1000, l.nightPay(1000, 12, fresh));
+        // one scan number for all: the old 선임 · 점장 대리's (the middle), not the 수습's nor the 점장's
+        assertEquals(2, l.flatScan());
+        assertEquals(2, l.scan(fresh), "a fresh worker scans two a click");
+        assertEquals(2, l.scan(1_000_000), "no faster for a long career");
+        assertEquals(ranked().rankOf("senior").scan(), l.scan(fresh));
+        assertEquals(2, StoreLife.scanBatch(l.scan(fresh), false, 5));
+        assertEquals(5, StoreLife.scanBatch(l.scan(fresh), true, 5), "묶음 스캔 as before");
+        // the old ranks stay in the file (to turn on again), the saved counts are only not used
+        assertEquals(5, l.ranks().size());
+        // a fresh worker's list asks for tomorrow's 발주 (before the leftover boxes)
+        var s = new StoreTodo.State(false, false, false, false, false, false, null, List.of(), 2, 0, 0, false, 0, l.reached(fresh, l.order().rank()));
+        assertEquals(List.of(StoreTodo.Task.ORDER, StoreTodo.Task.BOXES), StoreTodo.list(s).stream().map(StoreTodo.Hint::task).toList());
+    }
+
+    @Test
+    void fiveRanksByCustomersServedWhenTurnedOn() {
+        StoreLife l = ranked();
         assertEquals(List.of("수습", "알바", "선임", "점장 대리", "점장"), l.ranks().stream().map(StoreLife.Rank::name).toList());
         assertEquals("수습", l.rank(0).name());
         assertEquals("수습", l.rank(49).name());
@@ -62,7 +99,7 @@ class StoreLifeTest {
 
     @Test
     void scanningFasterWithTheRankAndAllAtOnceForARegular() {
-        StoreLife l = life();
+        StoreLife l = ranked();
         assertEquals(1, StoreLife.scanBatch(l.rankOf("trainee"), false, 5));
         assertEquals(1, StoreLife.scanBatch(l.rankOf("parttime"), false, 5));
         assertEquals(2, StoreLife.scanBatch(l.rankOf("senior"), false, 5), "선임: two a click");
@@ -97,8 +134,8 @@ class StoreLifeTest {
     }
 
     @Test
-    void nightShiftsFromTheSecondRankPayMore() {
-        StoreLife l = life();
+    void nightShiftsPayMoreAndWithRanksOnFromTheSecondRank() {
+        StoreLife l = ranked();
         assertTrue(l.night().at(22));
         assertTrue(l.night().at(3));
         assertFalse(l.night().at(12));

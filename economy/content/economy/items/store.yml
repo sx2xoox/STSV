@@ -2,6 +2,8 @@
 # 모델: tools/assetgen/models/store.py (python3 tools/assetgen/store_assets.py), 미리보기: docs/previews/store_assets.png
 # 아무도 갖지 않음 (상점이 사지도 팔지도 않음): 편의점 건설이 가구를 놓고, 근무 로직이 나머지를 ItemDisplay 로 띄움.
 # 관리자는 /give 로 놓을 수 있음.
+# 관리자 아이템 목록 (/관리자 아이템목록): 기본 가구만 보임. 표시 전용 (store_item_ · btn_ · held_ · box_ · cash_ · coin_ 는 코어 ItemCatalog 규칙,
+#   나머지 소품 · 가구 상태 · 근무 도구는 browse: false) 은 정확한 id 로 검색할 때만 나옴.
 #
 # 칸 · 좌석 약속 (가구, core furniture):
 #   - 앞 = -z (모델 북쪽). 모델 +x = 앞에서 보아 왼쪽. 칸 [x, y, z] 는 기준 칸 (0, 0, 0) 에서의 칸 (가구를 돌리면 함께 돎).
@@ -75,6 +77,7 @@ store_shelf_snack_full:
     cells: [[0, 0, -1], [0, 0, 0], [0, 0, 1], [0, 1, -1], [0, 1, 0], [0, 1, 1]]
 
 store_shelf_snack_half:
+  browse: false
   material: paper
   name: "<#2f9e5b>과자 진열대 (반쯤)"
   model: store_shelf_snack_half
@@ -83,6 +86,7 @@ store_shelf_snack_half:
     cells: [[0, 0, -1], [0, 0, 0], [0, 0, 1], [0, 1, -1], [0, 1, 0], [0, 1, 1]]
 
 store_shelf_snack_empty:
+  browse: false
   material: paper
   name: "<#2f9e5b>과자 진열대 (빈)"
   model: store_shelf_snack_empty
@@ -99,6 +103,7 @@ store_shelf_noodle_full:
     cells: [[0, 0, -1], [0, 0, 0], [0, 0, 1], [0, 1, -1], [0, 1, 0], [0, 1, 1]]
 
 store_shelf_noodle_half:
+  browse: false
   material: paper
   name: "<#2f9e5b>라면 진열대 (반쯤)"
   model: store_shelf_noodle_half
@@ -107,6 +112,7 @@ store_shelf_noodle_half:
     cells: [[0, 0, -1], [0, 0, 0], [0, 0, 1], [0, 1, -1], [0, 1, 0], [0, 1, 1]]
 
 store_shelf_noodle_empty:
+  browse: false
   material: paper
   name: "<#2f9e5b>라면 진열대 (빈)"
   model: store_shelf_noodle_empty
@@ -123,6 +129,7 @@ store_shelf_daily_full:
     cells: [[0, 0, -1], [0, 0, 0], [0, 0, 1], [0, 1, -1], [0, 1, 0], [0, 1, 1]]
 
 store_shelf_daily_half:
+  browse: false
   material: paper
   name: "<#2f9e5b>생활용품 진열대 (반쯤)"
   model: store_shelf_daily_half
@@ -131,6 +138,7 @@ store_shelf_daily_half:
     cells: [[0, 0, -1], [0, 0, 0], [0, 0, 1], [0, 1, -1], [0, 1, 0], [0, 1, 1]]
 
 store_shelf_daily_empty:
+  browse: false
   material: paper
   name: "<#2f9e5b>생활용품 진열대 (빈)"
   model: store_shelf_daily_empty
@@ -147,6 +155,7 @@ store_shelf_meal_full:
     cells: [[0, 0, -1], [0, 0, 0], [0, 0, 1], [0, 1, -1], [0, 1, 0], [0, 1, 1]]
 
 store_shelf_meal_half:
+  browse: false
   material: paper
   name: "<#2f9e5b>도시락 · 김밥 진열대 (반쯤)"
   model: store_shelf_meal_half
@@ -155,6 +164,7 @@ store_shelf_meal_half:
     cells: [[0, 0, -1], [0, 0, 0], [0, 0, 1], [0, 1, -1], [0, 1, 0], [0, 1, 1]]
 
 store_shelf_meal_empty:
+  browse: false
   material: paper
   name: "<#2f9e5b>도시락 · 김밥 진열대 (빈)"
   model: store_shelf_meal_empty
@@ -171,6 +181,7 @@ store_fridge_full:
     cells: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0]]
 
 store_fridge_half:
+  browse: false
   material: paper
   name: "<#2f9e5b>냉장 쇼케이스 (반쯤)"
   model: store_fridge_half
@@ -179,6 +190,7 @@ store_fridge_half:
     cells: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0]]
 
 store_fridge_empty:
+  browse: false
   material: paper
   name: "<#2f9e5b>냉장 쇼케이스 (빈)"
   model: store_fridge_empty
@@ -501,24 +513,28 @@ store_box_drink:
   max-stack: 1
 
 store_bag:
+  browse: false
   material: paper
   name: "<white>편의점 봉투"
   model: store_bag
   max-stack: 1
 
 store_spill:
+  browse: false
   material: paper
   name: "<white>엎지른 음료"
   model: store_spill
   max-stack: 1
 
 store_trash_cup:
+  browse: false
   material: paper
   name: "<white>다 먹은 컵라면"
   model: store_trash_cup
   max-stack: 1
 
 store_card:
+  browse: false
   material: paper
   name: "<white>손님 카드"
   model: store_card
@@ -689,12 +705,14 @@ store_btn_change_100:
 
 # ── 손에 드는 것 · 입는 것 ─────────────────────────────────────────────────────────────────
 store_scanner:
+  browse: false
   material: paper
   name: "<#2f9e5b>바코드 스캐너"
   model: store_scanner
   max-stack: 1
 
 store_vest:
+  browse: false
   material: paper
   name: "<#2f9e5b>편의점 근무 조끼"
   model: store_vest
@@ -711,12 +729,14 @@ store_order_tablet:
     cells: [[0, 0, 0]]
 
 store_id_card:
+  browse: false
   material: paper
   name: "<white>신분증"
   model: store_id_card
   max-stack: 1
 
 store_vest_manager:
+  browse: false
   material: paper
   name: "<#c9a227>편의점 점장 조끼"
   model: store_vest_manager
@@ -724,6 +744,7 @@ store_vest_manager:
   equipment: { slot: chest, asset: economy:store_vest_manager }
 
 store_vest_night:
+  browse: false
   material: paper
   name: "<#5a7bd8>편의점 야간 조끼"
   model: store_vest_night
@@ -732,6 +753,7 @@ store_vest_night:
 
 # ── §17 행동을 눈으로: 가구 상태 (기본과 같은 칸 · 기준점, 모델만 바꿔 끼움) ─────────────────────────────
 store_microwave_open:
+  browse: false
   material: paper
   name: "<#2f9e5b>전자레인지 (문 열림)"
   model: store_microwave_open
@@ -740,6 +762,7 @@ store_microwave_open:
     cells: [[0, 0, 0]]
 
 store_microwave_run:
+  browse: false
   material: paper
   name: "<#2f9e5b>전자레인지 (돌아가는 중)"
   model: store_microwave_run
@@ -748,6 +771,7 @@ store_microwave_run:
     cells: [[0, 0, 0]]
 
 store_microwave_done:
+  browse: false
   material: paper
   name: "<#2f9e5b>전자레인지 (다 됨)"
   model: store_microwave_done
@@ -756,6 +780,7 @@ store_microwave_done:
     cells: [[0, 0, 0]]
 
 store_kettle_low:
+  browse: false
   material: paper
   name: "<#2f9e5b>온수기 (물 적음)"
   model: store_kettle_low
@@ -764,6 +789,7 @@ store_kettle_low:
     cells: [[0, 0, 0]]
 
 store_kettle_empty:
+  browse: false
   material: paper
   name: "<#2f9e5b>온수기 (빔)"
   model: store_kettle_empty
@@ -772,6 +798,7 @@ store_kettle_empty:
     cells: [[0, 0, 0]]
 
 store_order_tablet_snack:
+  browse: false
   material: paper
   name: "<#2f9e5b>발주 단말기 (과자)"
   model: store_order_tablet_snack
@@ -780,6 +807,7 @@ store_order_tablet_snack:
     cells: [[0, 0, 0]]
 
 store_order_tablet_noodle:
+  browse: false
   material: paper
   name: "<#2f9e5b>발주 단말기 (라면)"
   model: store_order_tablet_noodle
@@ -788,6 +816,7 @@ store_order_tablet_noodle:
     cells: [[0, 0, 0]]
 
 store_order_tablet_daily:
+  browse: false
   material: paper
   name: "<#2f9e5b>발주 단말기 (생활용품)"
   model: store_order_tablet_daily
@@ -796,6 +825,7 @@ store_order_tablet_daily:
     cells: [[0, 0, 0]]
 
 store_order_tablet_meal:
+  browse: false
   material: paper
   name: "<#2f9e5b>발주 단말기 (도시락)"
   model: store_order_tablet_meal
@@ -804,6 +834,7 @@ store_order_tablet_meal:
     cells: [[0, 0, 0]]
 
 store_order_tablet_drink:
+  browse: false
   material: paper
   name: "<#2f9e5b>발주 단말기 (음료)"
   model: store_order_tablet_drink
@@ -812,6 +843,7 @@ store_order_tablet_drink:
     cells: [[0, 0, 0]]
 
 store_order_tablet_sent:
+  browse: false
   material: paper
   name: "<#2f9e5b>발주 단말기 (보냄)"
   model: store_order_tablet_sent
@@ -820,6 +852,7 @@ store_order_tablet_sent:
     cells: [[0, 0, 0]]
 
 store_hanger_empty:
+  browse: false
   material: paper
   name: "<#2f9e5b>빈 조끼 걸이"
   model: store_hanger_empty
@@ -896,18 +929,21 @@ store_held_id:
 
 # ── §17 사물 (바닥 = 위치) ─────────────────────────────────────────────────────────────────
 store_spill_2:
+  browse: false
   material: paper
   name: "<white>엎지른 음료 (닦는 중)"
   model: store_spill_2
   max-stack: 1
 
 store_spill_3:
+  browse: false
   material: paper
   name: "<white>엎지른 음료 (거의 닦음)"
   model: store_spill_3
   max-stack: 1
 
 store_wet_sign:
+  browse: false
   material: paper
   name: "<#e0b020>미끄럼 주의"
   model: store_wet_sign
@@ -917,12 +953,14 @@ store_wet_sign:
 #   프린터 홈 (17.5px 위): (1.71875, 1.09375, 0.671875) · 놓는 자리 (홈 + 0.05px): (1.71875, 1.0949, 0.6748)
 #   나오는 방향 (0, 0.924, -0.383) = 위로, 손님 쪽(-z)으로 22.5° 기움 → 표시 회전: x 축 -22.5° 뒤 가구 yaw. 인쇄 면은 +z (근무자 쪽)
 store_receipt:
+  browse: false
   material: paper
   name: "<white>영수증"
   model: store_receipt
   max-stack: 1
 
 store_receipt_glitch:
+  browse: false
   material: paper
   name: "<white>영수증"
   model: store_receipt_glitch
@@ -934,30 +972,35 @@ store_receipt_glitch:
 #   store_basket: 손님이 드는 장바구니 (손잡이 위 = 쥐는 곳, 3인칭 서 있는 마네킹). store_basket_empty: 계산대 앞 바닥에 내려놓은 빈 바구니
 #     (바구니 바닥 = 모델 y 2: 표시 위치는 바닥 + 0.375). store_clipboard: 본사 점검원의 클립보드 (들고 다님) · 계산대에 두고 가는 점수표 (누움, 북쪽에서 읽음).
 store_door:
+  browse: false
   material: paper
   name: "<white>유리문"
   model: store_door
   max-stack: 1
 
 store_sticker_24:
+  browse: false
   material: paper
   name: "<#1f9d55>24시간"
   model: store_sticker_24
   max-stack: 1
 
 store_basket:
+  browse: false
   material: paper
   name: "<#d03a30>장바구니"
   model: store_basket
   max-stack: 1
 
 store_basket_empty:
+  browse: false
   material: paper
   name: "<#d03a30>장바구니"
   model: store_basket_empty
   max-stack: 1
 
 store_clipboard:
+  browse: false
   material: paper
   name: "<white>점검표"
   model: store_clipboard

@@ -3,6 +3,7 @@
 # 만들기: python3 tools/assetgen/minigame_extra_assets.py --preview (docs/previews/minigame_extra.png)
 # 모든 모델은 디스플레이 크기 1 로 띄움 (크기는 모델에 들어 있음). 힘 고리에 색을 입히려면 item_model stsv:janggi_power_ring_tint
 # (assets/stsv/items/janggi_power_ring_tint.json, custom_model_data colors[0])
+# 관리자 아이템 목록에는 안 보임 (코어 ItemCatalog.INTERNAL_FILES): 정확한 id 로 검색하면 나오고, /관리자 지급 으로는 줄 수 있음.
 
 # ── 장기알 (초 = 초록, 한 = 빨강) ─────────────────────────────────────────────────────────────────
 janggi_cho_king:

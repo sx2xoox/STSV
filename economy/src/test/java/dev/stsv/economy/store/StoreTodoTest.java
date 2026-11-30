@@ -53,6 +53,16 @@ class StoreTodoTest {
     }
 
     @Test
+    void tomorrowsOrderBeforeTheLeftoverBoxes() {
+        // every worker may order from their first shift (no rank first): it comes before tidying the boxes away
+        var s = new StoreTodo.State(false, false, false, false, false, false, null, List.of(), 3, 0, 0, false, 1, true);
+        assertEquals(List.of(StoreTodo.Task.MESS, StoreTodo.Task.ORDER, StoreTodo.Task.BOXES),
+                StoreTodo.list(s).stream().map(StoreTodo.Hint::task).toList());
+        var only = new StoreTodo.State(false, false, false, false, false, false, null, List.of(), 0, 0, 0, false, 0, true);
+        assertEquals(StoreTodo.Task.ORDER, StoreTodo.top(only).task(), "a quiet store: the action line says 발주");
+    }
+
+    @Test
     void theOwnersList() {
         assertEquals(List.of(new StoreTodo.OwnerHint(StoreTodo.Owner.BUILDING, 40)), StoreTodo.owner(40, 3, true, 2), "being built: only that");
         assertEquals(List.of(new StoreTodo.OwnerHint(StoreTodo.Owner.ORDER, 2), new StoreTodo.OwnerHint(StoreTodo.Owner.APPLICANTS, 1)),

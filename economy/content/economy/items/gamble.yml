@@ -1,6 +1,8 @@
 # 도박장 (docs/plans/도박장_기획.md §2, README "도박장"): the gambling hall's tables, props and the display models of the play.
 # 모델: tools/assetgen/models/gamble.py (python3 tools/assetgen/gamble_assets.py), 미리보기: docs/previews/gamble_hall_assets.png
 # 아무도 갖지 않음 (상점이 사지도 팔지도 않음): 건물(/관리자 도박장 건설)이 놓고, 판이 ItemDisplay 로 띄움. 관리자는 /give 로 놓을 수 있음.
+# 관리자 아이템 목록: 탁자 · 소품 가구만 보임. 판의 표시 모델 (gamble_card_ · chips_ · btn_ · baccarat_chip_ · pcard_ 는 코어 ItemCatalog 규칙,
+#   주사위 · 사발 · 컵 · 화이트보드는 browse: false) 은 정확한 id 로 검색할 때만 나옴.
 # 좌석 순서 = 게임의 자리 번호: 0 = 테이블 정면(가구의 앞, -z 칸), 위에서 보아 시계 방향.
 
 gamble_table_round:
@@ -285,6 +287,7 @@ gamble_chips_5:
   max-stack: 1
 
 gamble_die:
+  browse: false
   material: paper
   name: "<white>주사위"
   lore: ["<gray>도박장 표시용"]
@@ -292,6 +295,7 @@ gamble_die:
   max-stack: 1
 
 gamble_bowl:
+  browse: false
   material: paper
   name: "<white>홀짝 사발"
   lore: ["<gray>도박장 표시용 · 엎어 놓은 사발"]
@@ -299,6 +303,7 @@ gamble_bowl:
   max-stack: 1
 
 gamble_cup:
+  browse: false
   material: paper
   name: "<white>주사위 컵"
   lore: ["<gray>도박장 표시용 · 엎어 놓은 가죽 주사위 통"]
@@ -383,6 +388,7 @@ gamble_btn_leave:
   max-stack: 1
 
 gamble_whiteboard:
+  browse: false
   material: paper
   name: "<white>화이트보드"
   lore: ["<gray>도박장 표시용 · 오늘의 큰 판"]
