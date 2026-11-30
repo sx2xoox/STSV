@@ -6,6 +6,12 @@ import dev.stsv.core.minigame.ability.kit.Fx;
 import dev.stsv.core.minigame.ability.kit.Hit;
 import dev.stsv.core.minigame.ability.kit.Params;
 import dev.stsv.core.minigame.ability.kit.Result;
+import dev.stsv.core.minigame.ability.kit.Vfx;
+import dev.stsv.core.minigame.ability.kit.Vfx.Kind;
+import dev.stsv.core.minigame.ability.kit.Vfx.Palette;
+import dev.stsv.core.minigame.ability.kit.Vfx.Sink;
+import dev.stsv.core.minigame.ability.kit.Vfx.V;
+import dev.stsv.core.minigame.ability.kit.VfxWorld;
 import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -154,7 +160,7 @@ public final class Curse extends Ability {
             }
             m.teleport(t.getLocation().add(0, t.getHeight() + 0.9, 0));
             // whoever bears a curse sheds a slow violet wisp (everyone sees it: the brand itself only I do)
-            if (now % 6 == 0) MindCues.fade(t.getLocation().add(0, 0.2 + ThreadLocalRandom.current().nextDouble(1.4), 0), VIOLET, WHISPER, 0.8f, 1, 0.25);
+            if (now % 6 == 0) wisp(VfxWorld.active(ctx), VfxWorld.v(t.getLocation()), ctx.spec().palette());
         }
         // my needle glows while any brand is out
         if (!marks.isEmpty() && now % 5 == 0) {
@@ -185,9 +191,10 @@ public final class Curse extends Ability {
         // the prick lands at once: a violet line, a burst on them, an eye over their head
         Location a = me.getEyeLocation().add(0, -0.3, 0), h = Ctx.middle(t);
         MindCues.sound(me.getLocation(), "curse.hex", 1f, 1f, Sound.ENTITY_EVOKER_PREPARE_ATTACK, 0.9f, 1.3f);
-        MindCues.fadeLine(a, h, 0.25, VIOLET, WHISPER, 0.9f);
+        Sink s = VfxWorld.active(ctx);
+        Palette pal = ctx.spec().palette();
+        hex(s, VfxWorld.v(a.clone().add(a.getDirection().multiply(0.6))), VfxWorld.v(h), pal);
         MindCues.sound(h, "curse.pierce", 1.1f, 0.85f, Sound.ENTITY_ELDER_GUARDIAN_CURSE, 0.35f, 1.6f);
-        MindCues.impact(ctx, h, VIOLET, WHISPER, 1);
         ItemDisplay eye = ctx.sprite(t.getLocation().add(0, t.getHeight() + 0.6, 0), "ability_icon_curse", Material.ENDER_EYE, 0.5f, Display.Billboard.CENTER, true);
         ctx.track(eye, ticks);
         me.hideEntity(ctx.host().plugin(), eye);     // I have my own mark (낙인), seen through walls
@@ -202,9 +209,7 @@ public final class Curse extends Ability {
             }
             if (i == 0) return;
             ctx.damage(t, each, Hit.Kind.ACTIVE);
-            Location m = Ctx.middle(t);
-            MindCues.fade(m, VIOLET, WHISPER, 1f, 5, 0.25);
-            Fx.particle(m, Particle.SOUL, 1, 0.1, 0.03);
+            bite(s, VfxWorld.v(Ctx.middle(t)), pal);
         }).then(() -> {
             if (!t.isValid()) return;
             Fx.particle(Ctx.middle(t), Particle.SMOKE, 8, 0.2, 0.02);
@@ -228,7 +233,10 @@ public final class Curse extends Ability {
         Ban ban = Ban.pick(ThreadLocalRandom.current().nextDouble());
         MindCues.sound(c, "curse.ban", 1.4f, 1f, Sound.ENTITY_EVOKER_CAST_SPELL, 1.1f, 0.6f);
         Fx.sound(c, Sound.ENTITY_ELDER_GUARDIAN_CURSE, 0.6f, 0.8f);
-        MindCues.wave(ctx, c.clone().add(0, 0.15, 0), 0.5, p.num("ban_radius"), 6, VIOLET, WHISPER, 1.5f);
+        Sink s = VfxWorld.ult(ctx);
+        Palette pal = ctx.spec().palette();
+        seal(s, VfxWorld.v(c), pal, p.num("ban_radius"));
+        int k = 0;
         for (LivingEntity t : foes) {
             Banned b = new Banned(t, ban, ctx.now() + grace, ctx.now() + grace + ticks);
             if (t instanceof Player tp) {
@@ -237,7 +245,8 @@ public final class Curse extends Ability {
             }
             banned.put(t.getUniqueId(), b);
             brand(t, grace + ticks);
-            MindCues.fade(Ctx.middle(t), VIOLET, BONE, 1.2f, 10, 0.3);
+            Location tm = Ctx.middle(t);
+            s.later(4 + 2 * k++, () -> bind(s, VfxWorld.v(tm), pal));
             TextDisplay sign = MindCues.sign(ctx, t.getLocation().add(0, t.getHeight() + 0.8, 0), "<white><b><st>" + ban.word + "</st></b> <#ff5252><b>금지", 1.3f,
                     grace + ticks, null, false);
             MindCues.pop(ctx, sign, 1.3f);
@@ -291,8 +300,7 @@ public final class Curse extends Ability {
             ctx.damage(t, dmg, Hit.Kind.ULTIMATE);
             Location at = Ctx.middle(t);
             // a breach: the circle snaps shut under them, a bone-white flash, chains breaking
-            MindCues.impact(ctx, at, VIOLET, BONE, 2);
-            Fx.dust(at, BONE, 1f, 6, 0.4);
+            breach(VfxWorld.ult(ctx), VfxWorld.v(at), VfxWorld.v(t.getLocation()), ctx.spec().palette());
             MindCues.sound(at, "curse.breach", 1.1f, 1f, Sound.ENTITY_EVOKER_FANGS_ATTACK, 0.9f, 1.2f);
             Fx.sound(at, Sound.BLOCK_CHAIN_BREAK, 1f, 0.7f);
             Fx.hitStop(ctx, t, 2, null);
@@ -306,5 +314,52 @@ public final class Curse extends Ability {
         marks.clear();
         banned.clear();
         cursedUntil.clear();
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // The looks (pure: drawn through a sink, so a test draws them as the match does)
+    // ------------------------------------------------------------------------------------------
+
+    /** A cursed body sheds a slow violet wisp. */
+    static void wisp(Sink s, V feet, Palette p) {
+        V at = feet.add(V.random().flat(), 0.3).up(0.2 + Math.random() * 1.4);
+        s.trail(at, at.up(0.9), p.body(), 12);
+    }
+
+    /** 저주: a violet needle-thread shot into them, the hex flaring on the body with a soul torn loose. */
+    static void hex(Sink s, V hand, V mid, Palette p) {
+        Vfx.beam(s, hand, mid, p, 0.3, 4);
+        s.later(2, () -> {
+            Vfx.strike(s, mid, hand, p, 1.2);
+            s.fling(Kind.SOUL, mid, new V(0, 0.06, 0), 0);
+        });
+    }
+
+    /** A tick of the curse: the hex gnawing (a dark flare, motes pulled off upward). */
+    static void bite(Sink s, V mid, Palette p) {
+        for (int i = 0; i < 4; i++) s.dust(mid.add(V.random(), 0.25), p.body(), p.edge(), 1.1f);
+        for (int i = 0; i < 5; i++) {
+            V o = mid.add(V.random(), 0.3);
+            s.trail(o, o.up(0.8).add(V.random(), 0.2), i == 0 ? p.core() : p.body(), 8);
+        }
+        s.fling(Kind.SOUL, mid, new V(0, 0.04, 0), 0);
+    }
+
+    /** 금제: a seal of violet racing out over the floor, a ring at chest height closing the circle. */
+    static void seal(Sink s, V feet, Palette p, double r) {
+        s.spawn(Kind.FLASH, feet.up(1), 1, 0, 0, p.body());
+        Vfx.shockwave(s, feet, p, r, 8);
+        s.later(1, () -> Vfx.pulse(s, feet.up(1.1), V.UP, p, r * 0.6, 6));
+    }
+
+    /** A banned foe: caught for a moment in a cage of violet lattice. */
+    static void bind(Sink s, V mid, Palette p) {
+        Vfx.dome(s, mid, p, 1.0, 12, true);
+    }
+
+    /** A ban broken: the hex snaps shut on them (a heavy strike from above, a ring off their feet). */
+    static void breach(Sink s, V mid, V feet, Palette p) {
+        Vfx.strike(s, mid, mid.up(2), p, 2);
+        Vfx.pulse(s, feet.up(0.15), V.UP, p, 1.6, 4);
     }
 }

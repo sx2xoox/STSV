@@ -9,6 +9,12 @@ import dev.stsv.core.minigame.ability.kit.Mirrors;
 import dev.stsv.core.minigame.ability.kit.Params;
 import dev.stsv.core.minigame.ability.kit.Projectile;
 import dev.stsv.core.minigame.ability.kit.Result;
+import dev.stsv.core.minigame.ability.kit.Vfx;
+import dev.stsv.core.minigame.ability.kit.Vfx.Kind;
+import dev.stsv.core.minigame.ability.kit.Vfx.Palette;
+import dev.stsv.core.minigame.ability.kit.Vfx.Sink;
+import dev.stsv.core.minigame.ability.kit.Vfx.V;
+import dev.stsv.core.minigame.ability.kit.VfxWorld;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -103,10 +109,9 @@ public final class Mirror extends Ability {
         if (hit.kind() == Hit.Kind.PASSIVE || hit.kind() == Hit.Kind.ULTIMATE) return;
         double back = ult ? payback(in, p.num("payback_reflect") / 100.0, p.num("payback_max")) : in * p.num("reflect_ratio") / 100.0;
         Location a = Ctx.middle(me), b = Ctx.middle(by);
-        MindCues.fadeLine(a, b, 0.35, GLINT, SHIMMER, ult ? 1.1f : 0.7f);
+        retort(ult ? VfxWorld.ult(ctx) : VfxWorld.active(ctx), VfxWorld.v(a), VfxWorld.v(b), ctx.spec().palette(), ult);
         MindCues.sound(a, "mirror.chime", 1.1f, ult ? 0.9f : 1.2f, Sound.BLOCK_AMETHYST_BLOCK_HIT, 1f, 2f);
         ctx.damage(by, back, ult ? Hit.Kind.ULTIMATE : Hit.Kind.PASSIVE);
-        MindCues.impact(ctx, b, SILVER, SHIMMER, ult ? 2 : 1);
         MindCues.glass(b, Material.WHITE_STAINED_GLASS, ult ? 12 : 6, 0.2);
         if (by instanceof Player bp) ctx.host().flash(bp, ult ? "<#cfd8dc><b>되갚음</b> <gray>-" + Params.format(back) : "<#cfd8dc>반사됨", 900);
     }
@@ -128,12 +133,10 @@ public final class Mirror extends Ability {
         for (BlockDisplay d : parts) MindCues.pop(ctx, d, 1f);
         MindCues.sound(me.getLocation(), "mirror.wall", 1.1f, 1f, Sound.BLOCK_GLASS_PLACE, 1.2f, 0.8f);
         Fx.sound(me.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 0.6f, 2f);
-        // it rises out of the floor: a line of glass grit and a cold flash along its foot
-        Location foot = wallCenter(dist);
-        Vector across = right();
-        for (int k = -2; k <= 2; k++) MindCues.debris(foot.clone().add(across.clone().multiply(half * k / 2.0)), 4, 0.2);
-        MindCues.fadeLine(foot.clone().add(across.clone().multiply(-half)).add(0, 0.1, 0), foot.clone().add(across.clone().multiply(half)).add(0, 0.1, 0),
-                0.2, GLINT, SHIMMER, 1.1f);
+        // it rises out of the floor: grit along its foot, a sheet of light running up it
+        Sink s = VfxWorld.active(ctx);
+        Palette pal = ctx.spec().palette();
+        rise(s, VfxWorld.v(wallCenter(dist)), VfxWorld.v(right()), half, high, pal);
         ctx.repeat(ticks, 1, (task, i) -> {
             if (!me.isValid()) {
                 task.cancel();
@@ -141,22 +144,14 @@ public final class Mirror extends Ability {
             }
             Location c = wallCenter(dist);
             for (BlockDisplay d : parts) if (d.isValid()) d.teleport(c);
-            if (i % 3 == 0) {
-                Vector right = right();
-                Location s = c.clone().add(right.multiply((ThreadLocalRandom.current().nextDouble() * 2 - 1) * half)).add(0, ThreadLocalRandom.current().nextDouble() * high, 0);
-                Fx.particle(s, Particle.END_ROD, 1, 0.02, 0.01);
-            }
-            // a sheen sweeping across the glass, side to side
-            double sweep = Math.sin(i * 0.35) * half;
-            Location s0 = c.clone().add(right().multiply(sweep)).add(forward().multiply(-0.1));
-            MindCues.fadeLine(s0.clone().add(0, 0.2, 0), s0.clone().add(0, high - 0.2, 0), 0.35, GLINT, SHIMMER, 0.5f);
+            sheen(s, VfxWorld.v(c).add(VfxWorld.v(forward()), -0.1), VfxWorld.v(right()), half, high, i, pal);
         }).then(() -> {
             for (BlockDisplay d : parts) if (d.isValid()) d.remove();
             Location c = wallCenter(dist).add(0, high / 2, 0);
             // it shatters: glass bursting, shards falling to the floor and fading
             MindCues.sound(c, "mirror.shatter", 0.9f, 1.1f, Sound.BLOCK_GLASS_BREAK, 0.9f, 1.4f);
-            MindCues.glass(c, Material.WHITE_STAINED_GLASS, 24, 0.6);
-            MindCues.fade(c, SILVER, SHIMMER, 1.2f, 14, 0.6);
+            MindCues.glass(c, Material.WHITE_STAINED_GLASS, 16, 0.6);
+            shatter(s, VfxWorld.v(c), VfxWorld.v(ctx.player().getEyeLocation()), pal);
             MindCues.chunks(ctx, c, "ability_fx_mirror_shard", Material.WHITE_STAINED_GLASS, 0.8f, 5, 0.12, 14);
         });
         Mirrors.wall(ctx, ticks, at -> inWall(at, dist, half, high), this::bounceBack);
@@ -199,21 +194,19 @@ public final class Mirror extends Ability {
         LivingEntity thrower = shot.owner().player();
         Vector dir = thrower.isValid() && thrower.getWorld().equals(at.getWorld()) && thrower.getLocation().distanceSquared(at) < 40 * 40
                 ? Ctx.middle(thrower).toVector().subtract(at.toVector()) : shot.velocity().multiply(-1);
-        Fx.particle(at, Particle.FLASH, 1, 0, 0, SILVER);
+        Sink s = VfxWorld.active(ctx);
+        Palette pal = ctx.spec().palette();
+        s.spawn(Kind.FLASH, VfxWorld.v(at), 1, 0, 0, pal.body());
+        Vfx.pulse(s, VfxWorld.v(at), VfxWorld.v(dir), pal, 0.9, 3);
         MindCues.sound(at, "mirror.chime", 1.2f, 1.3f, Sound.BLOCK_AMETHYST_BLOCK_HIT, 1.2f, 1.9f);
         Fx.sound(at, Sound.BLOCK_GLASS_HIT, 1f, 1.2f);
-        MindCues.fade(at, GLINT, SHIMMER, 1f, 8, 0.2);
-        MindCues.wave(ctx, at, 0.1, 0.8, 3, GLINT, SHIMMER, 0.8f);
         ctx.projectile(at, dir).speed(p.num("reflect_speed")).radius(0.45).range(40).homing(0.12)
                 .look(x -> MindCues.model(ctx, x, "ability_fx_mirror_shard", Material.WHITE_STAINED_GLASS, 1.1f, 0)).spin(36)
-                .trail(x -> {
-                    MindCues.fade(x, GLINT, SHIMMER, 0.8f, 1, 0.03);
-                    Fx.particle(x, Particle.END_ROD, 1, 0.01, 0);
-                })
+                .trail(x -> glint(s, VfxWorld.v(x), pal))
                 .onHit((t, x) -> {
                     ctx.damageShot(t, p.num("wall_reflect_damage"), Hit.Kind.ACTIVE);
                     MindCues.sound(x, "mirror.shatter", 0.8f, 1.3f, Sound.BLOCK_GLASS_BREAK, 0.9f, 1.6f);
-                    MindCues.impact(ctx, x, SILVER, SHIMMER, 1);
+                    Vfx.strike(s, VfxWorld.v(x), VfxWorld.v(at), pal, 1);
                     MindCues.glass(x, Material.WHITE_STAINED_GLASS, 10, 0.2);
                     Fx.hitStop(ctx, t, 2, null);
                     if (t instanceof Player tp) ctx.host().flash(tp, "<#cfd8dc>반사됨", 900);
@@ -236,11 +229,15 @@ public final class Mirror extends Ability {
         double r = p.num("payback_radius");
         MindCues.sound(c, "mirror.payback", 1.5f, 1f, Sound.BLOCK_GLASS_BREAK, 1.5f, 0.6f);
         Fx.sound(c, Sound.ENTITY_ILLUSIONER_MIRROR_MOVE, 1.2f, 0.7f);
-        MindCues.wave(ctx, c.clone().add(0, 0.2, 0), 0.4, r, 4, GLINT, SHIMMER, 1.4f);
-        MindCues.glass(mid, Material.WHITE_STAINED_GLASS, 24, 0.6);
+        Sink s = VfxWorld.ult(ctx);
+        Palette pal = ctx.spec().palette();
+        burst(s, VfxWorld.v(c), VfxWorld.v(me.getEyeLocation().add(c.getDirection().multiply(4))), pal, r);
+        MindCues.glass(mid, Material.WHITE_STAINED_GLASS, 16, 0.6);
+        Vfx.orbit(s, () -> me.isValid() && ctx.now() <= retaliateUntil ? VfxWorld.v(Ctx.middle(me)) : null, pal, 1.3, 3, ticks);
         for (LivingEntity t : ctx.enemiesNear(mid, r)) {
             ctx.damage(t, p.num("payback_burst"), Hit.Kind.ULTIMATE);
-            MindCues.impact(ctx, Ctx.middle(t), SILVER, SHIMMER, 2);
+            Location tm = Ctx.middle(t);
+            s.later(2, () -> Vfx.strike(s, VfxWorld.v(tm), VfxWorld.v(mid), pal, 2));
             ctx.knock(t, c, 0.6, 0.3);
             if (t instanceof Player tp) ctx.host().flash(tp, "<#cfd8dc><b>되갚음</b> <gray>· 그를 때리면 돌아온다", 1400);
         }
@@ -279,5 +276,56 @@ public final class Mirror extends Ability {
     @Override
     public void end() {
         clearShards();
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // The looks (pure: drawn through a sink, so a test draws them as the match does)
+    // ------------------------------------------------------------------------------------------
+
+    /** A hit thrown back: a thin beam of glass-light from the mirror to them, and the blow landing. */
+    static void retort(Sink s, V from, V to, Palette p, boolean ult) {
+        Vfx.beam(s, from, to, p, ult ? 0.45 : 0.3, 3);
+        s.later(1, () -> Vfx.strike(s, to, from, p, ult ? 2 : 1));
+    }
+
+    /** The wall rises: grit along its foot, light running up its face from the floor to its top. */
+    static void rise(Sink s, V foot, V right, double half, double high, Palette p) {
+        s.spawn(Kind.FLASH, foot.up(high / 2), 1, 0, 0, p.body());
+        for (int k = 0; k <= 10; k++) {
+            V at = foot.add(right, half * (k / 5.0 - 1));
+            s.crumbs(at.up(0.1), 2, 0.1, p.edge());
+            s.trail(at.up(0.1), at.up(high), k % 2 == 0 ? p.core() : p.body(), 4);
+        }
+    }
+
+    /** A sheen sweeping side to side across the glass (tick i), and a glint now and then. */
+    static void sheen(Sink s, V c, V right, double half, double high, int i, Palette p) {
+        V foot = c.add(right, Math.sin(i * 0.35) * half);
+        for (int k = 0; k < 5; k++) s.dust(foot.up(0.25 + (high - 0.5) * k / 4), k == 2 ? p.core() : p.body(), p.edge(), 0.6f);
+        if (i % 3 == 0) s.spawn(Kind.END_ROD, c.add(right, (Math.random() * 2 - 1) * half).up(Math.random() * high), 1, 0, 0.01, 0);
+    }
+
+    /** The wall breaks: glints all over where it stood, shards of light thrown out and falling. */
+    static void shatter(Sink s, V c, V eye, Palette p) {
+        Vfx.sparkle(s, c, eye, p, 1.3, 12);
+        for (int i = 0; i < 18; i++) {
+            V d = V.random();
+            s.trail(c.add(d, 0.4), c.add(d, 1.8).up(-1.2), i % 3 == 0 ? p.core() : p.body(), 10);
+        }
+    }
+
+    /** A shard flying back: a cold point and a streak of glints behind it. */
+    static void glint(Sink s, V at, Palette p) {
+        s.dust(at, p.core(), p.body(), 0.9f);
+        s.trail(at, at.add(V.random(), 0.25), p.body(), 4);
+        if (Math.random() < 0.4) s.spawn(Kind.END_ROD, at, 1, 0, 0.005, 0);
+    }
+
+    /** 되갚음 breaks out: a wave of glass-light over the floor, a ring at chest height, glints bursting round the holder. */
+    static void burst(Sink s, V feet, V eye, Palette p, double r) {
+        s.spawn(Kind.FLASH, feet.up(1), 1, 0, 0, p.body());
+        Vfx.shockwave(s, feet, p, r, 6);
+        Vfx.pulse(s, feet.up(1.1), V.UP, p, r * 0.8, 4);
+        s.later(1, () -> Vfx.sparkle(s, feet.up(1.2), eye, p, 1.5, 14));
     }
 }

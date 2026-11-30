@@ -45,7 +45,7 @@ public final class FurnitureFeel {
                     "press", "drumfire", "worklight", "tablet", "sign", "lamp", "철", "냉장", "냉동", "난로",
                     "곤로", "주전자", "양은", "기계", "선풍기", "전화", "라디오", "온수기", "전자레인지", "대장간", "가로등")),
             Map.entry(Kind.STONE, List.of("stone", "rock", "marble", "brick", "cement", "briquette", "pond", "jangdok",
-                    "pot", "neko", "tea_set", "sake", "돌", "석", "연탄", "시멘트", "장독", "화분", "도자기")),
+                    "pot", "neko", "tea_set", "sake", "돌", "석등", "대리석", "연탄", "시멘트", "장독", "화분", "도자기")),
             Map.entry(Kind.CLOTH, List.of("tatami", "zabuton", "futon", "noren", "kimono", "sofa", "cushion", "bed",
                     "blanket", "curtain", "rug", "carpet", "cloth", "hanger", "parasol", "wagasa", "chochin", "andon",
                     "shoji", "fusuma", "scroll", "kotatsu", "scarecrow", "방석", "이불", "소파", "쿠션", "침대", "커튼",

@@ -7,6 +7,12 @@ import dev.stsv.core.minigame.ability.kit.Hit;
 import dev.stsv.core.minigame.ability.kit.Models;
 import dev.stsv.core.minigame.ability.kit.Result;
 import dev.stsv.core.minigame.ability.kit.Shape;
+import dev.stsv.core.minigame.ability.kit.Vfx;
+import dev.stsv.core.minigame.ability.kit.Vfx.Kind;
+import dev.stsv.core.minigame.ability.kit.Vfx.Palette;
+import dev.stsv.core.minigame.ability.kit.Vfx.Sink;
+import dev.stsv.core.minigame.ability.kit.Vfx.V;
+import dev.stsv.core.minigame.ability.kit.VfxWorld;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -83,19 +89,9 @@ public final class Vampire extends Ability {
         }
     }
 
-    /** Red motes from a wound drifting into the vampire's chest over a few ticks. */
+    /** Red motes from a wound drifting into the vampire's chest. */
     private void motes(Location from, int n) {
-        Player me = ctx.player();
-        ctx.repeat(5, 1, (task, i) -> {
-            if (!me.isValid()) return;
-            Location to = Ctx.middle(me);
-            Vector d = to.toVector().subtract(from.toVector());
-            for (int k = 0; k < n; k++) {
-                double t = Math.min(1, (i + 1) / 5.0 + k * 0.05);
-                Location at = from.clone().add(d.clone().multiply(t)).add(0, Math.sin(t * Math.PI) * 0.4, 0);
-                MindCues.fade(at, k % 2 == 0 ? BRIGHT : BLOOD, DARK, 0.8f, 1, 0.04);
-            }
-        });
+        drink(VfxWorld.active(ctx), VfxWorld.v(from), VfxWorld.v(Ctx.middle(ctx.player())), ctx.spec().palette(), n);
     }
 
     /** 흡혈 shows: a slow crimson pulse at the vampire's chest, a heartbeat you can see. */
@@ -126,25 +122,16 @@ public final class Vampire extends Ability {
         int swarm = 7;     // the bats are wisps of dark, never bodies: nothing to swing at by mistake
         MindCues.sound(start, "vampire.swarm", 1.2f, 1f, Sound.ENTITY_BAT_TAKEOFF, 1.3f, 0.8f);
         Fx.sound(start, Sound.ENTITY_PHANTOM_FLAP, 1f, 1.4f);
-        Fx.particle(start.clone().add(0, 1, 0), Particle.LARGE_SMOKE, 16, 0.4, 0.03);
-        // the kick-off: the floor cracks up where they leave, a dark ring bursts out
-        MindCues.debris(start, 12, 0.4);
-        MindCues.wave(ctx, start.clone().add(0, 0.12, 0), 0.3, 1.8, 4, BLOOD, DARK, 1.2f);
+        // the kick-off: a burst of bats and smoke, a dark ring off the floor
+        Sink s = VfxWorld.active(ctx);
+        Palette pal = ctx.spec().palette();
+        takeoff(s, VfxWorld.v(start), pal);
         Set<UUID> cut = new HashSet<>();
         ctx.repeat(dashTicks, 1, (task, i) -> {
             if (!me.isValid()) return;
             ctx.dash(f.clone().multiply(speed).setY(0.08));
             Location c = me.getLocation();
-            for (int k = 0; k < swarm; k++) {
-                double a = i * 0.9 + k * Math.PI * 2 / swarm;
-                Location b = c.clone().add(Math.cos(a) * 0.9 + f.getX() * 0.5, 0.7 + (k % 3) * 0.45, Math.sin(a) * 0.9 + f.getZ() * 0.5);
-                Fx.dust(b, DARK, 1.3f, 2, 0.08);
-                Fx.particle(b, Particle.SQUID_INK, 1, 0.05, 0.01);
-            }
-            Fx.dust(c.clone().add(0, 1, 0), DARK, 1.6f, 6, 0.4);
-            MindCues.fade(c.clone().add(0, 1, 0), BRIGHT, DARK, 1f, 4, 0.35);
-            // an after-image streak along the line of travel
-            MindCues.fadeLine(c.clone().add(0, 1.1, 0), c.clone().add(0, 1.1, 0).subtract(f.clone().multiply(speed)), 0.25, BLOOD, DARK, 1.1f);
+            swarm(s, VfxWorld.v(c), VfxWorld.v(f), swarm, i, pal);
             if (i % 2 == 0) Fx.soundVaried(c, Sound.ENTITY_BAT_AMBIENT, 0.8f, 1.2f);
             for (LivingEntity t : ctx.enemiesNear(c.clone().add(0, 1, 0), p.num("dash_width"))) {
                 if (!cut.add(t.getUniqueId())) continue;
@@ -154,7 +141,7 @@ public final class Vampire extends Ability {
                 Fx.sound(at, Sound.ENTITY_BAT_HURT, 1f, 0.7f);
                 Fx.sound(at, Sound.ENTITY_PLAYER_ATTACK_CRIT, 0.8f, 1.3f);
                 Fx.sound(at, Sound.ENTITY_PLAYER_ATTACK_STRONG, 0.8f, 0.8f);
-                MindCues.impact(ctx, at, BLOOD, DARK, 1);
+                Vfx.strike(s, VfxWorld.v(at), VfxWorld.v(c).up(1), pal, 1);
                 Fx.hitStop(ctx, t, 2, f.clone().multiply(0.35).setY(0.2));
                 if (t instanceof Player tp) ctx.host().flash(tp, "<#b71c1c>박쥐 떼", 900);
             }
@@ -162,12 +149,9 @@ public final class Vampire extends Ability {
             if (me.isValid()) {
                 me.setVelocity(me.getVelocity().multiply(0.35));
                 Location end = me.getLocation();
-                MindCues.debris(end, 8, 0.3);
-                Fx.particle(end.clone().add(0, 1, 0), Particle.SMOKE, 10, 0.35, 0.03);
-                MindCues.aura(ctx, me, BLOOD, DARK, 24);
+                Vfx.dash(s, VfxWorld.v(start), VfxWorld.v(end), pal, 1.8);
+                scatter(s, VfxWorld.v(end), pal);
             }
-            // the swarm scatters up and away
-            if (me.isValid()) Fx.particle(me.getLocation().add(0, 1.6, 0), Particle.SQUID_INK, 14, 0.6, 0.12);
         });
         return Result.ok();
     }
@@ -192,7 +176,9 @@ public final class Vampire extends Ability {
         if (!me.isValid()) return;
         Fx.sound(me.getLocation(), Sound.ENTITY_WITHER_AMBIENT, 0.9f, 1.4f);
         Fx.sound(me.getLocation(), Sound.ENTITY_PHANTOM_SWOOP, 1.2f, 0.6f);
-        MindCues.wave(ctx, me.getLocation().add(0, 0.15, 0), 0.5, r, 6, BRIGHT, DARK, 1.5f);
+        Sink s = VfxWorld.ult(ctx);
+        Palette pal = ctx.spec().palette();
+        nightfall(s, VfxWorld.v(me.getLocation()), pal, r);
         double each = p.num("night_damage");
         int darkTicks = p.ticks("night_dark_seconds");
         int nightTicks = p.ticks("night_seconds");
@@ -204,12 +190,7 @@ public final class Vampire extends Ability {
         ctx.area(Shape.circle(r), () -> me.isValid() ? me.getLocation() : null)
                 .duration(p.ticks("night_seconds")).every(10)
                 .draw((center, age) -> {
-                    if (age % 4 == 0) Fx.ring(center.clone().add(0, 0.15, 0), r, 36, DARK, 1.2f);
-                    if (age % 3 == 0) for (int i = 0; i < 6; i++) {
-                        double a = ThreadLocalRandom.current().nextDouble(Math.PI * 2), d = Math.sqrt(ThreadLocalRandom.current().nextDouble()) * r;
-                        Fx.dust(center.clone().add(Math.cos(a) * d, 0.3 + ThreadLocalRandom.current().nextDouble(1.8), Math.sin(a) * d), i % 3 == 0 ? BLOOD : DARK, 1.6f, 1, 0.1);
-                    }
-                    if (age % 10 == 0) MindCues.fade(center.clone().add(0, 4.2, 0), BRIGHT, DARK, 1.6f, 6, 0.6);
+                    night(s, VfxWorld.v(center), pal, r, age);
                     if (age % 20 == 0) Fx.sound(center, Sound.ENTITY_WARDEN_HEARTBEAT, 1.2f, 1f);
                 })
                 .onTick((inside, i) -> {
@@ -221,20 +202,93 @@ public final class Vampire extends Ability {
                         ctx.heal(took > 0 ? took : each);
                         dark(t, darkTicks);
                         Location at = Ctx.middle(t);
-                        MindCues.fadeLine(at, Ctx.middle(me), 0.35, BRIGHT, BLOOD, 1f);
-                        motes(at, 2);
-                        MindCues.fade(at, BRIGHT, DARK, 1.2f, 5, 0.2);
+                        drink(s, VfxWorld.v(at), VfxWorld.v(Ctx.middle(me)), pal, 8);
+                        Vfx.strike(s, VfxWorld.v(at), VfxWorld.v(Ctx.middle(me)), pal, 0.8);
                         Fx.sound(at, Sound.ENTITY_GENERIC_DRINK, 0.6f, 0.6f);
                         if (t instanceof Player tp && i % 2 == 0) ctx.host().flash(tp, "<#b71c1c><b>피의 밤</b> <gray>· 그에게서 멀어져라", 1100);
                     }
                 })
                 .onEnd(center -> {
                     if (center == null) return;
-                    Fx.particle(center.clone().add(0, 1, 0), Particle.LARGE_SMOKE, 24, r * 0.3, 0.02);
                     Fx.sound(center, Sound.ENTITY_BAT_TAKEOFF, 1f, 0.6f);
-                    MindCues.wave(ctx, center.clone().add(0, 0.15, 0), r, 0.5, 6, BLOOD, DARK, 1.2f);
-                    if (me.isValid()) MindCues.aura(ctx, me, BRIGHT, DARK, 40);
+                    dawn(s, VfxWorld.v(center), pal, r);
+                    if (me.isValid()) Vfx.aura(s, () -> me.isValid() ? VfxWorld.v(me.getLocation()) : null, pal, 1.9, 30);
                 })
                 .start();
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // The looks (pure: drawn through a sink, so a test draws them as the match does)
+    // ------------------------------------------------------------------------------------------
+
+    /** Blood drawn out of a wound into the vampire's chest: n motes arcing over in a few ticks, the brightest first. */
+    static void drink(Sink s, V from, V to, Palette p, int n) {
+        for (int i = 0; i < n; i++) {
+            V a = from.add(V.random(), 0.25), mid = a.lerp(to, 0.5).up(0.5).add(V.random(), 0.3);
+            int col = i % 3 == 0 ? p.core() : p.body();
+            s.trail(a, mid, col, 3);
+            s.later(3, () -> s.trail(mid, to.add(V.random(), 0.1), col, 3));
+        }
+    }
+
+    /** 박쥐 떼 sets off: bats and smoke bursting off them, a dark ring off the floor. */
+    static void takeoff(Sink s, V feet, Palette p) {
+        Vfx.pulse(s, feet.up(0.15), V.UP, p, 1.8, 4);
+        s.crumbs(feet, 10, 0.4, p.edge());
+        for (int i = 0; i < 6; i++) s.fling(Kind.LARGE_SMOKE, feet.up(1), V.random().mul(0.08), 0);
+        s.spawn(Kind.SMOKE, feet.up(1.2), 8, 0.4, 0.1, 0);
+    }
+
+    /** The swarm round the dashing body (tick i): n bats wheeling, each a dark body and a flick of wing. */
+    static void swarm(Sink s, V feet, V f, int n, int i, Palette p) {
+        for (int k = 0; k < n; k++) {
+            double a = i * 0.9 + k * Math.PI * 2 / n;
+            V b = feet.add(new V(Math.cos(a) * 0.9, 0.7 + (k % 3) * 0.45, Math.sin(a) * 0.9)).add(f, 0.5);
+            s.dust(b, p.edge(), p.edge(), 1.4f);
+            V wing = new V(-Math.sin(a), 0.3, Math.cos(a));
+            s.trail(b.add(wing, -0.25), b.add(wing, 0.25).add(f, -0.6), k % 2 == 0 ? p.body() : p.edge(), 3);
+        }
+        s.fling(Kind.SMOKE, feet.up(1), f.mul(-0.15), 0);
+    }
+
+    /** The swarm breaks up where the dash ends: bats scattering up and away. */
+    static void scatter(Sink s, V feet, Palette p) {
+        for (int i = 0; i < 10; i++) {
+            V d = V.random();
+            V o = feet.up(1.2).add(d, 0.3);
+            s.trail(o, o.add(new V(d.x(), Math.abs(d.y()) + 0.6, d.z()), 1.8), i % 3 == 0 ? p.body() : p.edge(), 8);
+        }
+        s.spawn(Kind.SMOKE, feet.up(1), 8, 0.35, 0.03, 0);
+    }
+
+    /** 피의 밤 falls: a wave of crimson over the floor, a ring at the waist. */
+    static void nightfall(Sink s, V feet, Palette p, double r) {
+        s.spawn(Kind.FLASH, feet.up(1), 1, 0, 0, p.body());
+        Vfx.shockwave(s, feet, p, r, 8);
+        s.later(1, () -> Vfx.pulse(s, feet.up(1), V.UP, p, r * 0.5, 5));
+    }
+
+    /** The night round c (radius r) at age: blood motes rising out of the ground inside it, its edge drawn by motes rising off it. */
+    static void night(Sink s, V c, Palette p, double r, long age) {
+        if (age % 2 == 0) for (int i = 0; i < 5; i++) {
+            double a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * r;
+            V o = c.add(new V(Math.cos(a) * d, 0.1, Math.sin(a) * d));
+            s.trail(o, o.up(1.2 + Math.random()), i % 3 == 0 ? p.body() : p.edge(), 12);
+        }
+        if (age % 4 == 0) for (int i = 0; i < 18; i++) {
+            double a = Math.PI * 2 * i / 18 + age * 0.05;
+            V o = c.add(new V(Math.cos(a) * r, 0.1, Math.sin(a) * r));
+            s.trail(o, o.up(0.9), i % 2 == 0 ? p.body() : p.edge(), 8);
+        }
+        if (age % 10 == 0) for (int i = 0; i < 3; i++) s.dust(c.up(4.2).add(V.random(), 0.6), p.body(), p.edge(), 1.6f);
+    }
+
+    /** The night lifts: a cloud of bats bursting up out of it. */
+    static void dawn(Sink s, V c, Palette p, double r) {
+        for (int i = 0; i < 24; i++) {
+            V o = c.add(V.random().flat(), r * Math.sqrt(Math.random())).up(0.5);
+            s.trail(o, o.up(2.5).add(V.random(), 1), i % 3 == 0 ? p.body() : p.edge(), 10);
+        }
+        for (int i = 0; i < 6; i++) s.fling(Kind.LARGE_SMOKE, c.add(V.random().flat(), r * 0.5).up(0.6), new V(0, 0.05, 0), 0);
     }
 }

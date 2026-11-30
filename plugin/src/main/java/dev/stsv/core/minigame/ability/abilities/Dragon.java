@@ -8,11 +8,16 @@ import dev.stsv.core.minigame.ability.kit.Models;
 import dev.stsv.core.minigame.ability.kit.Projectile;
 import dev.stsv.core.minigame.ability.kit.Result;
 import dev.stsv.core.minigame.ability.kit.Shape;
+import dev.stsv.core.minigame.ability.kit.Vfx;
+import dev.stsv.core.minigame.ability.kit.Vfx.Kind;
+import dev.stsv.core.minigame.ability.kit.Vfx.Palette;
+import dev.stsv.core.minigame.ability.kit.Vfx.Sink;
+import dev.stsv.core.minigame.ability.kit.Vfx.V;
+import dev.stsv.core.minigame.ability.kit.VfxWorld;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
-import org.bukkit.World;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -138,10 +143,8 @@ public final class Dragon extends Ability {
         if (ctx.now() - lastScale > 6) {
             lastScale = ctx.now();
             Location at = Ctx.middle(ctx.player());
-            Fx.dust(at, GREEN, 1.3f, 8, 0.4);
             // the scales flare where it struck: a shell of green light round the body for a blink
-            for (int k = 0; k < 3; k++) Fx.ring(at.clone().add(0, -0.6 + k * 0.6, 0), 0.55 - Math.abs(k - 1) * 0.12, 12, k == 1 ? PALE : GREEN, 0.8f);
-            Fx.particle(at, Particle.ENCHANTED_HIT, 6, 0.35, 0.1);
+            Vfx.dome(VfxWorld.active(ctx), VfxWorld.v(at), ctx.spec().palette(), 0.8, 6, true);
             Fx.sound(at, Sound.ITEM_ARMOR_EQUIP_TURTLE, 0.8f, 1.3f);
             Fx.sound(at, Sound.BLOCK_DEEPSLATE_TILES_HIT, 0.8f, 1.4f);
         }
@@ -197,23 +200,16 @@ public final class Dragon extends Ability {
         Fx.sound(me.getLocation(), Sound.ENTITY_BLAZE_SHOOT, 0.9f, 1.1f);
         // the whelp rears: a flash in its jaws, sparks off it
         Location jaws = perch(me).add(me.getEyeLocation().getDirection().multiply(0.35));
-        Fx.particle(jaws, Particle.FLASH, 1, 0, 0, FIRE);
-        Fx.particle(jaws, Particle.LAVA, 2, 0.05, 0);
+        Sink s = VfxWorld.active(ctx);
+        Palette pal = ctx.spec().palette();
+        Vfx.pulse(s, VfxWorld.v(jaws), VfxWorld.v(me.getEyeLocation().getDirection()), pal, 0.8, 3);
+        s.spawn(Kind.FLASH, VfxWorld.v(jaws), 1, 0, 0, pal.body());
         boolean[] scorched = {false};
         ctx.repeat(ticks, 1, (task, i) -> {
             if (!me.isValid()) return;
             Vector dir = me.getEyeLocation().getDirection();
             Location mouth = perch(me).add(dir.clone().multiply(0.35));
-            World w = mouth.getWorld();
-            ThreadLocalRandom rnd = ThreadLocalRandom.current();
-            for (int k = 0; k < 7; k++) {
-                double a = Math.toRadians(rnd.nextDouble(-half, half)), up = rnd.nextDouble(-0.12, 0.12);
-                Vector v = rotateY(dir.clone(), a).add(new Vector(0, up, 0)).normalize().multiply(rnd.nextDouble(0.35, 0.6));
-                w.spawnParticle(k % 3 == 0 ? Particle.SMALL_FLAME : Particle.FLAME, mouth, 0, v.getX(), v.getY(), v.getZ(), 1);
-            }
-            if (i % 2 == 0) Fx.dust(mouth.clone().add(dir.clone().multiply(len * 0.5)), i % 4 == 0 ? FIRE : PALE, 1.4f, 2, 0.6);
-            // the far edge of the fire: smoke rolling off it, white-gold cooling to grey
-            if (i % 2 == 1) ToolsE.fade(mouth.clone().add(dir.clone().multiply(len * 0.8)), PALE, SMOKE, 1.6f, 3, 0.8);
+            fire(s, VfxWorld.v(mouth), VfxWorld.v(dir), pal, len, Math.toRadians(half), 4);
             if (i % 5 == 0) Fx.sound(mouth, Sound.BLOCK_FIRE_AMBIENT, 1f, 1.4f);
             // where the fire meets the floor it chars it (once a breath)
             if (!scorched[0] && i >= ticks / 2) {
@@ -230,16 +226,10 @@ public final class Dragon extends Ability {
             for (LivingEntity t : ctx.enemiesIn(Shape.cone(flat, half, len), me.getLocation())) {
                 ctx.damage(t, dmg, Hit.Kind.ACTIVE);
                 t.setFireTicks(Math.max(t.getFireTicks(), 20));
-                Fx.particle(Ctx.middle(t), Particle.FLAME, 6, 0.2, 0.04);
-                Fx.dust(Ctx.middle(t), PALE, 1f, 2, 0.25);
+                scorch(s, VfxWorld.v(Ctx.middle(t)), VfxWorld.v(mouth), pal);
             }
         });
         return Result.ok();
-    }
-
-    private static Vector rotateY(Vector v, double a) {
-        double c = Math.cos(a), s = Math.sin(a);
-        return new Vector(v.getX() * c - v.getZ() * s, v.getY(), v.getX() * s + v.getZ() * c);
     }
 
     // ------------------------------------------------------------------------------------------
@@ -261,6 +251,9 @@ public final class Dragon extends Ability {
         int burn = p.ticks("ult_burn_seconds");
         Wyrm w = new Wyrm(over(me), GREAT);
         ctx.later(1, () -> w.pose(0.7, 1, 3));
+        Sink s = VfxWorld.ult(ctx);
+        Palette pal = ctx.spec().palette();
+        Vfx.shockwave(s, VfxWorld.v(me.getLocation()), pal, 4, 5);     // the downbeat of its wings as it comes
         Fx.sound(me.getLocation(), "dragon.roar", 2f, 1f);
         Fx.sound(me.getLocation(), "dragon.breath", 1.6f, 0.9f);
         Fx.sound(me.getLocation(), Sound.ENTITY_ENDER_DRAGON_GROWL, 1.4f, 0.9f);
@@ -271,14 +264,7 @@ public final class Dragon extends Ability {
             if (i % 8 == 0) Fx.sound(me.getLocation(), "dragon.flap", 1.2f, 0.9f);
             Vector dir = me.getEyeLocation().getDirection();
             Location mouth = over(me).add(dir.clone().setY(0).normalize().multiply(MOUTH * GREAT)).add(0, -0.3, 0);
-            World world = mouth.getWorld();
-            ThreadLocalRandom rnd = ThreadLocalRandom.current();
-            for (int k = 0; k < 12; k++) {
-                double a = Math.toRadians(rnd.nextDouble(-half, half));
-                Vector v = rotateY(dir.clone(), a).add(new Vector(0, rnd.nextDouble(-0.25, 0.05), 0)).normalize().multiply(rnd.nextDouble(0.5, 0.9));
-                world.spawnParticle(k % 3 == 0 ? Particle.SMALL_FLAME : Particle.FLAME, mouth, 0, v.getX(), v.getY(), v.getZ(), 1);
-            }
-            if (i % 2 == 0) Fx.dust(mouth.clone().add(dir.clone().multiply(len * 0.5)), FIRE, 2f, 3, 1.2);
+            fire(s, VfxWorld.v(mouth), VfxWorld.v(dir).up(-0.12), pal, len, Math.toRadians(half), 8);
             if (i % 5 == 0) Fx.sound(mouth, Sound.ENTITY_BLAZE_SHOOT, 1.2f, 0.6f);
             if (i % every != 0) return;
             Vector flat = dir.clone().setY(0);
@@ -286,7 +272,7 @@ public final class Dragon extends Ability {
             for (LivingEntity t : ctx.enemiesIn(Shape.cone(flat, half, len), me.getLocation())) {
                 ctx.damage(t, dmg, Hit.Kind.ULTIMATE);
                 t.setFireTicks(Math.max(t.getFireTicks(), burn));
-                Fx.particle(Ctx.middle(t), Particle.FLAME, 8, 0.25, 0.05);
+                scorch(s, VfxWorld.v(Ctx.middle(t)), VfxWorld.v(mouth), pal);
             }
         }).then(() -> {
             w.pose(0.6, 0.05f, 8);
@@ -304,5 +290,25 @@ public final class Dragon extends Ability {
         Location at = l.clone().subtract(back.normalize().multiply(1.2)).add(0, 2.6, 0);
         at.setPitch(0);
         return at;
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // The looks (pure: drawn through a sink, so a test draws them as the match does)
+    // ------------------------------------------------------------------------------------------
+
+    /** One tick of fire out of a mouth along dir: the breath cone (squashed a little, as the cone that hurts is flat), and flames. */
+    static void fire(Sink s, V mouth, V dir, Palette p, double len, double half, int flames) {
+        Vfx.breath(s, mouth, dir, p, len, half * 0.75, 1);
+        for (int k = 0; k < flames; k++) {
+            double a = (Math.random() * 2 - 1) * half, c = Math.cos(a), sn = Math.sin(a);
+            V v = new V(dir.x() * c - dir.z() * sn, dir.y() + (Math.random() - 0.6) * 0.2, dir.x() * sn + dir.z() * c).norm();
+            s.fling(k % 3 == 0 ? Kind.SMALL_FLAME : Kind.FLAME, mouth, v.mul(0.4 + Math.random() * 0.4), 0);
+        }
+    }
+
+    /** Someone caught in the fire: it catches on them. */
+    static void scorch(Sink s, V mid, V mouth, Palette p) {
+        Vfx.tap(s, mid, mouth, p);
+        s.spawn(Kind.FLAME, mid, 4, 0.25, 0.04, 0);
     }
 }
