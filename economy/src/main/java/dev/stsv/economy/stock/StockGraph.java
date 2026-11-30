@@ -194,11 +194,7 @@ public final class StockGraph {
 
         StringBuilder sb = new StringBuilder("<white><font:" + FONT + ">");
         Pen pen = new Pen(sb);
-        // grid: a dot every 4 px at the quarters
-        for (int q = 1; q <= 3; q++) {
-            int r = q * (H - 1) / 4;
-            for (int x = LEFT; x < RIGHT; x += 4) pen.put(x, mark(GRID, r, 1), 2);
-        }
+        // (the window's picture draws the grid)
         // the last price's dashed line
         for (int x = LEFT; x + 3 <= tagLeft - 2; x += 5) pen.put(x, dash(lastUp, lastRow), 4);
         // my average price: gold dashes (none when it is off the view)
@@ -240,19 +236,19 @@ public final class StockGraph {
                 pen.put(x, mark(limit > 0 ? LIMIT_UP : LIMIT_DOWN, limit > 0 ? bTop - LIMIT_H - 1 : bBottom + 2, LIMIT_H), BODY + 1);
             }
             if (marks.news().contains(i)) {
-                int top = wTop - NEWS_H - 1;
-                if (top < 0) top = wBottom + 2;
+                int top = Math.min(wTop, limit != null && limit > 0 ? bTop - LIMIT_H - 1 : wTop) - NEWS_H - 1;
+                if (top < 0) top = wBottom + 2 + (limit != null && limit < 0 ? LIMIT_H + 1 : 0);
                 pen.put(x + 1, mark(NEWS, top, NEWS_H), 4);
             }
         }
-        // the view's highest and lowest price, grey, beside their candles (on the side with room)
+        // the view's highest and lowest price, grey, left of their candles (right when there is no room)
         for (int k = 0; k < 2; k++) {
             boolean high = k == 0;
             int at = high ? hiAt : loAt;
             String t = label(high ? realHi : realLo);
             int w = textWidth(t);
             int cx = start + at * step;
-            int x = cx + BODY + 2 + w <= tagLeft - 2 ? cx + BODY + 2 : Math.max(ORIGIN, cx - 2 - w);
+            int x = cx - 2 - w >= LEFT ? cx - 2 - w : cx + BODY + 2;
             int top = Math.clamp(row(high ? realHi : realLo, lo, hi) - 2, 0, H - 5);
             if (Math.abs(top - tagTop) < 6 && x + w >= tagLeft - 2) continue;   // never over the price tag
             pen.text(x, t, top, true);

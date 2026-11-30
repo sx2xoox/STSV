@@ -275,11 +275,31 @@ final class Commands {
             return List.of();
         }));
         eco.command("땅", new Simple(player((p, a) -> {
-            String sub = a.length == 0 ? "정보" : a[0];
+            String sub = a.length == 0 ? "메뉴" : a[0];
             boolean confirm = a.length > 1 && a[a.length - 1].equals("확인");
             switch (sub) {
-                case "구매" -> eco.land().buy(p, confirm);
-                case "포기" -> eco.land().abandon(p);
+                case "메뉴" -> eco.land().openMenu(p);
+                case "정보" -> eco.land().info(p);
+                case "구매", "포기" -> {
+                    // /땅 구매 [x z] [확인]: x z = a chunk near you (the chat's [확인] button names the chunk it asked about)
+                    dev.stsv.economy.land.ChunkPos here = dev.stsv.economy.land.ChunkPos.ofBlock(p.getWorld().getName(),
+                            p.getLocation().getBlockX(), p.getLocation().getBlockZ());
+                    dev.stsv.economy.land.ChunkPos c = here;
+                    if (a.length >= 3 && amount(a[1]) != -1 || a.length >= 3 && a[1].startsWith("-")) {
+                        try {
+                            c = new dev.stsv.economy.land.ChunkPos(here.world(), Integer.parseInt(a[1]), Integer.parseInt(a[2]));
+                        } catch (NumberFormatException e) {
+                            p.sendMessage(Lang.msg("land.usage"));
+                            return;
+                        }
+                        if (!dev.stsv.economy.land.LandMap.near(here, c)) {
+                            p.sendMessage(Lang.msg("land.too-far", "reach", dev.stsv.economy.land.LandMap.REACH));
+                            return;
+                        }
+                    }
+                    if (sub.equals("구매")) eco.land().buy(p, c, confirm);
+                    else eco.land().abandon(p, c, confirm);
+                }
                 case "보기" -> eco.land().show(p);
                 case "초대" -> {
                     if (a.length > 1) eco.land().invite(p, a[1]);
@@ -308,7 +328,7 @@ final class Commands {
                 default -> eco.land().info(p);
             }
         }), (s, a) -> {
-            if (a.length == 1) return List.of("정보", "구매", "포기", "보기", "초대", "수락", "거절", "추방", "나가기", "양도", "금고", "해체", "기록", "타임머신", "도움말");
+            if (a.length == 1) return List.of("메뉴", "정보", "구매", "포기", "보기", "초대", "수락", "거절", "추방", "나가기", "양도", "금고", "해체", "기록", "타임머신", "도움말");
             if (a.length == 2 && a[0].equals("타임머신")) return List.of("보기", "확인", "취소", "원래대로");
             if (a.length == 2 && a[0].equals("기록")) {
                 List<String> out = new java.util.ArrayList<>(List.of("확정", "취소"));
@@ -321,7 +341,7 @@ final class Commands {
                 return dev.stsv.core.nickname.Names.complete(s, a[1]);
             }
             if (a.length == 2 && a[0].equals("금고")) return List.of("입금", "출금");
-            if (a.length == 2 && (a[0].equals("구매") || a[0].equals("해체"))) return List.of("확인");
+            if (a.length == 2 && (a[0].equals("구매") || a[0].equals("포기") || a[0].equals("해체"))) return List.of("확인");
             return List.of();
         }));
         eco.command("의뢰", new Simple(player((p, a) -> eco.requests().open(p)), null));
