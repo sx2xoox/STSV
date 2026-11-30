@@ -118,8 +118,9 @@ final class ChronoLooks {
         Pose rim = Pose.of(0, 0.14, 0, Turn.floor(), 0.9 * 2 / 0.86);
         out.add(Sprite.fx("ring").tint(Tint.of(p)).rank(1).at(4).from(rim.scaled(0.3)).to(rim, 2).hold(Math.max(1, ticks - 7)).gone(2));
         Sprite h = StageKitA.prop("clock_hand").rank(1).at(4).from(hand(0.2, 0.2, 0, 0.6)).to(hand(0.2, 0.8, 0, 0.6), 2);
-        for (int t = 6, k = 1; t < ticks - 2; t += 10, k++) h.hold(Math.min(8, Math.max(1, ticks - 2 - t - 2))).to(hand(0.2, 0.8, 30 * k, 0.6), 2);
-        out.add(h.gone(2));
+        int beats = Math.max(0, (ticks - 9) / 10);
+        for (int k = 1; k <= beats; k++) h.hold(8).to(hand(0.2, 0.8, 30 * k, 0.6), 2);
+        out.add(h.hold(Math.max(1, ticks - 9 - beats * 10)).gone(2));
         out.add(Looks.flash(p, new V(0, 1.0, 0), 1.8, 1).at(4));
         return out;
     }
