@@ -14,7 +14,7 @@ row t) at 0xF200 + t * 16 + d (d 0..9, 10 = comma).
 The detailed chart's marks from 0xF400 (StockGraph.MARKS): 1 px dots for the 5-candle (gold) and 20-candle (violet)
 moving averages and the grid (dim grey) at 0xF400 / 0xF420 / 0xF440 + t, my average price's gold dash (3 px) at
 0xF460 + t and gold tag column (7 px) at 0xF480 + t, the news marker (a 3 x 3 gold triangle) at 0xF4A0 + t, the
-limit bars (5 x 2, bright red / bright blue) at 0xF4C0 / 0xF4E0 + t, grey label digits at 0xF500 + t * 16 + d.
+limit bars (5 x 2, light red / light blue) at 0xF4C0 / 0xF4E0 + t, grey label digits at 0xF500 + t * 16 + d.
 Digits are 0-9 , % + - . (d 0..14).
 
 Spaces 0xF001.. move the pen by +-1..128 px. The layout must match
@@ -62,8 +62,8 @@ GOLD = (246, 196, 72)
 VIOLET = (190, 140, 255)
 GRID = (96, 96, 110)
 GREY = (200, 200, 206)
-LIMIT_UP = (255, 60, 60)
-LIMIT_DOWN = (60, 130, 255)
+LIMIT_UP = (255, 196, 196)     # a light cap on a 상한가 candle, a light foot under a 하한가 one
+LIMIT_DOWN = (196, 220, 255)
 MARKS = 0xF400
 
 

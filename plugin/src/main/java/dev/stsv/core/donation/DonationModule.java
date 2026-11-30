@@ -604,54 +604,47 @@ public final class DonationModule implements StsvModule, Listener, TabExecutor {
         return true;
     }
 
-    /** tab: the shop's tab to come back to when it is done (null: stay out of the shop). */
-    private void buy(Player p, Product product, String tab) {
+    /**
+     * tab: the shop's tab to come back to from the 구매 완료 screen. view: the buy screen, where a refusal is said
+     * while it is open (else in the chat).
+     */
+    private void buy(Player p, Product product, String tab, MenuView view) {
         UUID id = p.getUniqueId();
-        if (!sellable(product)) {
-            p.sendMessage(Lang.msg("donation.not-sellable", "name", product.name()));
+        Component why = refusal(p, product);
+        if (why != null) {
+            tell(p, view, why);
             return;
         }
-        if (has(p, product, Set.of())) {
-            p.sendMessage(Lang.msg("donation.already", "name", product.name()));
-            return;
-        }
-        if (!room(p, product)) {
-            p.sendMessage(Lang.msg("donation.no-room"));
-            return;
-        }
-        if (!busy.add(id)) {
-            p.sendMessage(Lang.msg("donation.busy"));
-            return;
-        }
+        busy.add(id);
         store.change(id, p.getName(), -product.price(), Kind.BUY, product.id(), product.name(), p.getName(), product.once(), System.currentTimeMillis())
                 .thenAccept(r -> Bukkit.getScheduler().runTask(plugin, () -> {
                     busy.remove(id);
                     if (r.outcome() == Outcome.SHORT) {
-                        if (p.isOnline()) p.sendMessage(Lang.msg("donation.short", "price", shop.amount(product.price()), "balance", shop.amount(r.balance())));
+                        tell(p, view, Lang.mm("donation.short", "price", shop.amount(product.price()), "balance", shop.amount(r.balance())));
                         return;
                     }
                     if (r.outcome() == Outcome.ALREADY) {
-                        if (p.isOnline()) p.sendMessage(Lang.msg("donation.already", "name", product.name()));
+                        tell(p, view, Lang.mm("donation.already", "name", product.name()));
                         return;
                     }
                     plugin.getLogger().info("[후원] " + p.getName() + " 구매 #" + r.entry() + ": " + product.id() + " (" + shop.amount(product.price())
                             + ", 남은 " + shop.amount(r.balance()) + ")");
                     if (!p.isOnline()) return;      // paid, not delivered: handed over when they join
                     p.sendMessage(Lang.msg("donation.bought", "name", product.name(), "price", shop.amount(product.price()), "balance", shop.amount(r.balance())));
-                    p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.2f);
-                    handOver(p, r.entry(), product);
-                    if (tab != null) Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                        if (p.isOnline()) openShop(p, tab);
-                    }, 30L);
+                    // handed over, then one celebration and the 구매 완료 screen with what to do next
+                    handOver(p, r.entry(), product, () -> openDone(p, product, tab, r.balance()));
                 })).exceptionally(err -> failed(p, err));
     }
 
     /**
      * Hands a paid purchase over: first the line is marked delivered (only one caller ever gets a yes), then the
-     * item and the commands follow. No room for the item: it stays undelivered, and the player is told how to get it.
+     * item and the commands follow, and one celebration. No room for the item: it stays undelivered, and the player is
+     * told how to get it. done: what follows a fresh purchase (the 구매 완료 screen); null for one handed over late
+     * (on joining, /후원 받기), which says so in the chat instead.
      */
-    private void handOver(Player p, long entry, Product product) {
+    private void handOver(Player p, long entry, Product product, Runnable done) {
         if (!room(p, product)) {
+            if (done != null) p.closeInventory();   // the buy screen would hide the line
             p.sendMessage(Lang.msg("donation.pending-room", "name", product.name()));
             return;
         }
@@ -663,12 +656,188 @@ public final class DonationModule implements StsvModule, Listener, TabExecutor {
                         + " 이(가) 나갔습니다. 직접 지급해 주세요: " + (product.items().isEmpty() ? product.commands() : "/관리자 지급 " + p.getName() + " " + String.join(", ", product.items())));
                 return;
             }
-            give(p, product);
-            p.sendMessage(Lang.msg("donation.delivered", "name", product.name()));
+            int pieces = give(p, product);
+            celebrate(p, product, pieces);
+            if (done != null) done.run();
+            else p.sendMessage(Lang.msg("donation.delivered", "name", product.name()));
         })).exceptionally(err -> failed(p, err));
     }
 
-    private void give(Player p, Product product) {
+    /** The 구매 완료 screen (the buy screen's menu, its buttons now what to do next). */
+    private void openDone(Player p, Product product, String tab, long balance) {
+        if (!p.isOnline()) return;
+        plugin.menus().open(p, "stsv:donation_buy", new DoneScreen(product, tab, balance));
+    }
+
+    /**
+     * After a purchase: the product, and what to do with it now. The buy screen's three buttons become: the main next
+     * step (장착 · 휠에 놓기 · 세우기, or 확인), a second one where there is one (입어 보기 · 해 보기), and back to the shop.
+     */
+    private final class DoneScreen implements MenuHandler {
+        private final Product product;
+        private final String tab;
+        private final long balance;
+        private final DonationShop.After after;
+
+        DoneScreen(Product product, String tab, long balance) {
+            this.product = product;
+            this.tab = tab;
+            this.balance = balance;
+            this.after = DonationShop.after(product, id -> plugin.content().item(id).map(CustomItem::isVehicle).orElse(false));
+        }
+
+        @Override
+        public Map<String, String> placeholders(MenuView view) {
+            return Map.of("head", Lang.raw("donation.done-head"), "name", product.name(), "price", shop.amount(product.price()),
+                    "balance", shop.amount(balance), "after", shop.amount(balance));
+        }
+
+        /** The key of a button's words (its name; its lore is key + "-lore"), null for no button. */
+        private String words(char key) {
+            return switch (key) {
+                case 'Y' -> switch (after) {
+                    case COSMETIC -> plugin.cosmetics() == null ? "donation.done-ok" : "donation.done-wear";
+                    case BANNER -> "donation.done-wear";
+                    case EMOTE -> "donation.done-wheel";
+                    case VEHICLE -> "donation.done-place";
+                    default -> "donation.done-ok";
+                };
+                case 'V' -> switch (after) {
+                    case COSMETIC -> plugin.cosmetics() == null ? null : "donation.done-try";
+                    case EMOTE -> "donation.done-play";
+                    default -> null;
+                };
+                case 'C' -> "donation.done-shop";
+                default -> "";
+            };
+        }
+
+        @Override
+        public ItemStack button(MenuView view, MenuSpec.Button button, ItemStack base) {
+            if (button.key() == 'O') return tile(view.player(), product, Lang.items("donation.done-lore"));
+            String key = words(button.key());
+            if (key == null) return null;
+            if (key.isEmpty() || base == null) return base;
+            base.editMeta(m -> {
+                m.itemName(Lang.item(key));
+                m.lore(Lang.items(key + "-lore"));
+            });
+            return base;
+        }
+
+        @Override
+        public void onAction(MenuView view, String action, ClickType click) {
+            Player p = view.player();
+            switch (action) {
+                case "donation:confirm" -> next(view, p);
+                case "donation:preview" -> second(view, p);
+                case "donation:back" -> Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (p.isOnline()) openShop(p, tab);
+                });
+                default -> { }
+            }
+        }
+
+        /** The main next step. */
+        private void next(MenuView view, Player p) {
+            switch (after) {
+                case COSMETIC -> {
+                    if (plugin.cosmetics() == null) {
+                        view.close();
+                        return;
+                    }
+                    int worn = 0;
+                    for (String id : DonationShop.cosmeticsGiven(product)) {
+                        Optional<CustomItem> c = plugin.content().item(id).filter(i -> i.cosmetic() != null && plugin.cosmetics().owns(p, i));
+                        if (c.isPresent()) {
+                            plugin.cosmetics().equip(p, c.get());
+                            worn++;
+                        }
+                    }
+                    if (worn > 0) view.toast(true, Lang.mm("donation.done-worn"));
+                    else view.fail(Lang.mm("donation.done-not-yet"));
+                }
+                case BANNER -> {
+                    String theme = product.unlocks().stream().filter(u -> u.startsWith("banner:")).map(u -> u.substring(7)).findFirst().orElse(null);
+                    if (plugin.banners() != null && theme != null && plugin.banners().wear(p, theme)) view.toast(true, Lang.mm("donation.done-banner-worn"));
+                    else view.fail(Lang.mm("donation.done-not-yet"));
+                }
+                case EMOTE -> {
+                    view.close();
+                    Bukkit.getScheduler().runTask(plugin, () -> {
+                        if (p.isOnline()) p.performCommand("감정표현");   // the wheel: a right-click on a place picks what goes there
+                    });
+                }
+                case VEHICLE -> {
+                    view.close();
+                    Bukkit.getScheduler().runTask(plugin, () -> {
+                        if (p.isOnline()) toHand(p);
+                    });
+                }
+                default -> view.close();
+            }
+        }
+
+        /** The second step: try the looks on, play the emote. */
+        private void second(MenuView view, Player p) {
+            if (after == DonationShop.After.COSMETIC && plugin.cosmetics() != null) {
+                List<String> looks = DonationShop.cosmeticsGiven(product);
+                view.close();
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (p.isOnline()) plugin.cosmetics().tryOn(p, looks, List.of(), () -> openDone(p, product, tab, balance));
+                });
+            } else if (after == DonationShop.After.EMOTE) {
+                dev.stsv.core.emote.EmoteSpec e = previewEmote(product);
+                if (e == null) return;
+                view.close();
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (p.isOnline()) plugin.emotes().play(p, e);
+                });
+            }
+        }
+
+        /** 세우기: the vehicle bought into the hand (from the bag onto the hotbar's held place), and how to stand it up. */
+        private void toHand(Player p) {
+            var inv = p.getInventory();
+            for (int i = 0; i < inv.getSize(); i++) {
+                ItemStack it = inv.getItem(i);
+                Optional<CustomItem> c = plugin.content().itemOf(it).filter(CustomItem::isVehicle);
+                if (c.isEmpty() || !product.items().contains(c.get().key().asString()) && !c.get().key().asString().equals(product.item())) continue;
+                if (i < 9) {
+                    inv.setHeldItemSlot(i);
+                } else {
+                    int held = inv.getHeldItemSlot();
+                    ItemStack was = inv.getItem(held);
+                    inv.setItem(held, it);
+                    inv.setItem(i, was);
+                }
+                break;
+            }
+            dev.stsv.core.hud.HudModule.flash(p, Lang.mm("donation.done-place-hint", "name", product.name()), 5000);
+            p.playSound(p.getLocation(), Sound.ITEM_ARMOR_EQUIP_GENERIC, 0.7f, 1.2f);
+        }
+    }
+
+    /** One celebration for a purchase, however many pieces it gave: its name as a title in its rarity's colour, sparkles, a fanfare. */
+    private void celebrate(Player p, Product product, int pieces) {
+        List<CustomItem.Rarity> rarities = new ArrayList<>();
+        for (String id : DonationShop.cosmeticsGiven(product)) {
+            plugin.content().item(id).filter(c -> c.cosmetic() != null).ifPresent(c -> rarities.add(c.cosmetic().rarity()));
+        }
+        CustomItem.Rarity r = DonationShop.rarity(rarities, product.price());
+        Component sub = pieces > 1 ? Lang.mm("donation.celebrate-subtitle-set", "count", pieces) : Lang.mm("donation.celebrate-subtitle");
+        p.showTitle(net.kyori.adventure.title.Title.title(Lang.mm("donation.celebrate-title", "name", product.name(), "color", r.color), sub,
+                net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(200), java.time.Duration.ofMillis(3000), java.time.Duration.ofMillis(700))));
+        p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1.1f);
+        p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.3f);
+        org.bukkit.Location at = p.getLocation().add(0, 1, 0);
+        p.getWorld().spawnParticle(org.bukkit.Particle.TOTEM_OF_UNDYING, at, 70, 0.4, 0.6, 0.4, 0.4);
+        p.getWorld().spawnParticle(org.bukkit.Particle.END_ROD, at, 25, 0.6, 0.8, 0.6, 0.05);
+    }
+
+    /** Hands over what a product gives; how many pieces (items, unlocks, cosmetics) that was, for the one celebration. */
+    private int give(Player p, Product product) {
+        int pieces = 0;
         for (String id : product.items()) {
             Optional<CustomItem> item = plugin.content().item(id);
             if (item.isPresent()) {
@@ -676,6 +845,7 @@ public final class DonationModule implements StsvModule, Listener, TabExecutor {
                 // a vehicle is its buyer's from the start (bound: only they place it)
                 if (plugin.vehicles() != null) plugin.vehicles().bind(stack, p.getUniqueId(), p.getName());
                 p.getInventory().addItem(stack).values().forEach(rest -> p.getWorld().dropItem(p.getLocation(), rest));
+                pieces++;
             } else {
                 plugin.getLogger().warning("[후원] 상품 " + product.id() + " 의 아이템 " + id + " 이 없어 " + p.getName() + " 에게 주지 못했습니다.");
             }
@@ -683,17 +853,31 @@ public final class DonationModule implements StsvModule, Listener, TabExecutor {
         if (plugin.unlocks() != null) {
             for (String u : product.unlocks()) {
                 String[] thing = dev.stsv.core.unlock.UnlockModule.split(u);
-                if (thing != null) plugin.unlocks().grant(p.getUniqueId(), thing[0], thing[1], "donation:" + product.id());
+                if (thing != null) {
+                    plugin.unlocks().grant(p.getUniqueId(), thing[0], thing[1], "donation:" + product.id());
+                    pieces++;
+                }
             }
         }
-        for (String command : product.commands()) {
-            String line = command.replace("{player}", p.getName());
-            try {
-                if (!Bukkit.dispatchCommand(Bukkit.getConsoleSender(), line)) plugin.getLogger().warning("[후원] 상품 " + product.id() + " 의 명령어를 모름: " + line);
-            } catch (RuntimeException e) {
-                plugin.getLogger().log(Level.WARNING, "[후원] 상품 " + product.id() + " 의 명령어 실패: " + line, e);
+        // a set's pieces come one command each: each would celebrate on its own (nine titles at once), so they are only
+        // counted here and the purchase celebrates once (celebrate)
+        dev.stsv.core.util.Celebrations.SHARED.hold(p.getUniqueId());
+        int other = 0;
+        try {
+            for (String command : product.commands()) {
+                String line = command.replace("{player}", p.getName());
+                try {
+                    if (!Bukkit.dispatchCommand(Bukkit.getConsoleSender(), line)) plugin.getLogger().warning("[후원] 상품 " + product.id() + " 의 명령어를 모름: " + line);
+                    else other++;
+                } catch (RuntimeException e) {
+                    plugin.getLogger().log(Level.WARNING, "[후원] 상품 " + product.id() + " 의 명령어 실패: " + line, e);
+                }
             }
+        } finally {
+            int cosmetics = dev.stsv.core.util.Celebrations.SHARED.release(p.getUniqueId()).size();
+            pieces += Math.max(cosmetics, other);
         }
+        return pieces;
     }
 
     /** Hands over what a player paid for and has not got yet. loud: tell them when there is nothing. */
@@ -711,7 +895,7 @@ public final class DonationModule implements StsvModule, Listener, TabExecutor {
                     p.sendMessage(Lang.msg("donation.pending-gone", "number", e.id()));
                     continue;
                 }
-                handOver(p, e.id(), product);
+                handOver(p, e.id(), product, null);
             }
         })).exceptionally(err -> failed(p, err));
     }

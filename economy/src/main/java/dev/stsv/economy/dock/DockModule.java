@@ -1482,6 +1482,17 @@ public final class DockModule extends EcoModule {
     /** What the core's tuning shop asks of whoever builds the shops. */
     private final class TuningShopBuilder implements dev.stsv.core.vehicle.TuningShops {
         @Override
+        public java.util.Map<String, Location> places() {
+            // where each shop was built from (its door side): the way a player is pointed to the nearest one
+            java.util.Map<String, Location> out = new java.util.LinkedHashMap<>();
+            for (Dock t : tuningShops.values()) {
+                World w = Bukkit.getWorld(t.world());
+                if (w != null) out.put(t.name(), new Location(w, t.x() + 0.5, t.y(), t.z() + 0.5));
+            }
+            return out;
+        }
+
+        @Override
         public boolean inside(Location at) {
             if (tuningShops.isEmpty() || !covers(at.getWorld().getName(), at.getBlockX() >> 4, at.getBlockZ() >> 4)) return false;
             for (Dock t : tuningShops.values()) if (t.inZone(at.getWorld().getName(), at.getX(), at.getY(), at.getZ())) return true;

@@ -29,4 +29,9 @@ public interface TuningShops {
 
     /** Tells the sender the built shops, a line each. */
     void list(CommandSender sender);
+
+    /** Where each built shop is (its name: a spot inside it), to tell a player the way to the nearest one. */
+    default java.util.Map<String, Location> places() {
+        return java.util.Map.of();
+    }
 }

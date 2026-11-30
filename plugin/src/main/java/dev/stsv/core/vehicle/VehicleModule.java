@@ -2553,6 +2553,12 @@ public final class VehicleModule implements StsvModule, Listener {
      * Without the pack's sounds (vehicles.horn.custom-sound: false): the vanilla sound once or a few times (빵빵) per
      * press; holding does not make it longer.
      */
+    /** The vehicle's own horn once (a celebration: tuning paid), if it has one. */
+    void honkFor(LiveVehicle v) {
+        VehicleSpec.Horn h = v.spec.horn();
+        if (h != null) honk(v, h);
+    }
+
     private void honk(LiveVehicle v, VehicleSpec.Horn h) {
         v.world.playSound(at(v), h.vanilla(), SoundCategory.NEUTRAL, h.volume(), h.pitch());
         for (int i = 1; i < h.times(); i++) {

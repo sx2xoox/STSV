@@ -69,9 +69,10 @@ donation:
       name: "<red>닫기"
 
 # 구매 확인: 가운데 = 살 상품, 아래 = 구매 확정 · 돌아가기. 확정은 이 화면에서 한 번 더 눌러야만 됨.
-# 자리표시자: {name} 상품 이름 · {price} 값 · {balance} 내 별 · {after} 사고 남는 별
+# 산 뒤에는 같은 화면이 "구매 완료" 가 되어 버튼이 다음 할 일로 바뀜 (장착 · 입어 보기 · 휠에 놓기 · 세우기 · 상점으로: 문구는 messages.yml donation.done-*)
+# 자리표시자: {head} 구매 확인 / 구매 완료 · {name} 상품 이름 · {price} 값 · {balance} 내 별 · {after} 사고 남는 별
 donation_buy:
-  title: "<#f0e2b0>구매 확인 <#8f86a6>· {name}"
+  title: "<#f0e2b0>{head} <#8f86a6>· {name}"
   rows: 3
   background: stsv:gui/donation_buy
   inset: "O"
@@ -86,7 +87,7 @@ donation_buy:
       icon: stsv:gui/self_view
       material: ARMOR_STAND
       name: "<aqua>미리보기"
-      lore: ["<gray>치장 · 도구 스킨을 마네킹에 입혀 봄", "<dark_gray>땅 위에서 · 저장 안 됨"]
+      lore: ["<gray>치장 · 도구 스킨을 마네킹에 입혀 봄", "<dark_gray>땅 위에서 · 저장 안 됨 · 끝나면 이 화면으로"]
     Y:
       action: "donation:confirm"
       icon: stsv:gui/confirm

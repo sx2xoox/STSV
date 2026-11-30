@@ -133,6 +133,76 @@ public final class VehicleTuning {
     }
 
     /**
+     * Every option a vehicle has been paid for, kind by kind (not only the one it wears): choosing one of them again is
+     * free. Unmodifiable.
+     */
+    public record Owned(Map<Kind, java.util.Set<String>> by) {
+
+        public static final Owned NONE = new Owned(Map.of());
+
+        public Owned {
+            EnumMap<Kind, java.util.Set<String>> m = new EnumMap<>(Kind.class);
+            by.forEach((k, ids) -> {
+                if (!ids.isEmpty()) m.put(k, Collections.unmodifiableSet(new java.util.TreeSet<>(ids)));
+            });
+            by = m.isEmpty() ? Map.of() : Collections.unmodifiableMap(m);
+        }
+
+        public boolean has(Kind kind, String id) {
+            return id != null && by.getOrDefault(kind, java.util.Set.of()).contains(id);
+        }
+
+        public boolean empty() {
+            return by.isEmpty();
+        }
+
+        /** This and every option of a look (what is paid for stays paid for). */
+        public Owned with(Custom look) {
+            EnumMap<Kind, java.util.Set<String>> m = new EnumMap<>(Kind.class);
+            by.forEach((k, ids) -> m.put(k, new java.util.TreeSet<>(ids)));
+            look.chosen().forEach((k, id) -> m.computeIfAbsent(k, x -> new java.util.TreeSet<>()).add(id));
+            return new Owned(m);
+        }
+
+        /** "paint=red,wine;wheel=turbine" (the kinds in their order, the ids sorted); "" for none. */
+        public String encode() {
+            StringBuilder b = new StringBuilder();
+            for (Kind k : Kind.values()) {
+                java.util.Set<String> ids = by.get(k);
+                if (ids == null) continue;
+                if (!b.isEmpty()) b.append(';');
+                b.append(k.word()).append('=').append(String.join(",", ids));
+            }
+            return b.toString();
+        }
+
+        /** Reads {@link #encode}; what cannot be read is left out. */
+        public static Owned decode(String raw) {
+            if (raw == null || raw.isBlank()) return NONE;
+            EnumMap<Kind, java.util.Set<String>> m = new EnumMap<>(Kind.class);
+            for (String pair : raw.split(";")) {
+                int eq = pair.indexOf('=');
+                if (eq <= 0 || eq == pair.length() - 1) continue;
+                Kind k = Kind.of(pair.substring(0, eq).trim());
+                if (k == null) continue;
+                for (String id : pair.substring(eq + 1).split(",")) {
+                    String t = id.trim();
+                    if (t.matches("[a-z0-9_]{1,32}")) m.computeIfAbsent(k, x -> new java.util.TreeSet<>()).add(t);
+                }
+            }
+            return new Owned(m);
+        }
+
+        /**
+         * What a stored vehicle owns: the set kept with it, and the look it wears (kept before there were sets: then
+         * its one paid option a kind was all that was known to be paid for).
+         */
+        public static Owned of(Custom paid, String stored) {
+            return decode(stored).with(paid == null ? Custom.NONE : paid);
+        }
+    }
+
+    /**
      * What is known about a vehicle when the file is read (from its item and its feel).
      *
      * @param body     its body's model name
@@ -201,9 +271,14 @@ public final class VehicleTuning {
          * stock look of a kind is free, and so is what stays.
          */
         public long price(Custom from, Custom to) {
+            return price(from, to, Owned.NONE);
+        }
+
+        /** {@link #price(Custom, Custom)}, and what the vehicle was paid for before is free again too. */
+        public long price(Custom from, Custom to, Owned owned) {
             long sum = 0;
             for (Map.Entry<Kind, String> e : to.chosen().entrySet()) {
-                if (e.getValue().equals(from.get(e.getKey()))) continue;
+                if (e.getValue().equals(from.get(e.getKey())) || owned.has(e.getKey(), e.getValue())) continue;
                 Option o = option(e.getKey(), e.getValue());
                 if (o != null) sum = Math.addExact(sum, o.price());
             }
@@ -223,6 +298,42 @@ public final class VehicleTuning {
         if (catalogue.offers(vehicle, Kind.WHEEL, wheel)) c = c.with(Kind.WHEEL, wheel);
         if (catalogue.offers(vehicle, Kind.UNDERGLOW, underglow)) c = c.with(Kind.UNDERGLOW, underglow);
         return c;
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // The nearest shop ("not in a shop": where to go)
+    // ------------------------------------------------------------------------------------------
+
+    /** A tuning shop's place, by the name a player is told. */
+    public record Place(String name, String world, double x, double z) {}
+
+    /** The nearest shop: how far (blocks, rounded) and which way (a compass point's message word: north, northeast...). */
+    public record Nearest(Place place, long distance, String direction) {}
+
+    /** Compass points from north round by east, as the words of messages.yml tuning.dir.*. */
+    static final String[] DIRECTIONS = {"north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"};
+
+    /** The shop of this world nearest to (x, z), or null when the world has none. North is -z, east +x (the game's). */
+    public static Nearest nearest(List<Place> places, String world, double x, double z) {
+        Place best = null;
+        double bestD = Double.MAX_VALUE;
+        for (Place p : places) {
+            if (!p.world().equals(world)) continue;
+            double d = Math.hypot(p.x() - x, p.z() - z);
+            if (d < bestD) {
+                bestD = d;
+                best = p;
+            }
+        }
+        if (best == null) return null;
+        return new Nearest(best, Math.round(bestD), direction(best.x() - x, best.z() - z));
+    }
+
+    /** The compass point of a way (dx east, dz south) among eight. */
+    static String direction(double dx, double dz) {
+        double deg = Math.toDegrees(Math.atan2(dx, -dz));   // 0 north, 90 east
+        int i = (int) Math.floorMod(Math.round(deg / 45.0), 8L);
+        return DIRECTIONS[i];
     }
 
     // ------------------------------------------------------------------------------------------

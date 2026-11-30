@@ -70,8 +70,8 @@ final class VehicleTuner {
 
     /** How far a player may stand from the vehicle they tune (blocks). */
     static final double REACH = 8;
-    /** A try-on ends by itself after this long (ticks). */
-    static final int TRY_TICKS = 20 * 60 * 5;
+    /** A try-on ends by itself after this long (ticks); its player is warned this long before (ticks). */
+    static final int TRY_TICKS = 20 * 60 * 5, WARN_TICKS = 20 * 30;
     /** The glow lies this far over the ground, and reaches this far past the car's sides (blocks). */
     static final float GLOW_LIFT = 0.03f, GLOW_MARGIN = 0.9f;
     private static final String ADMIN_OWNER = "STSV 튜닝샵";
@@ -89,6 +89,8 @@ final class VehicleTuner {
     private static final class Trying {
         final long vehicle;
         long until;
+        /** told that the time is nearly up */
+        boolean warned;
 
         Trying(long vehicle, long until) {
             this.vehicle = vehicle;
@@ -103,6 +105,8 @@ final class VehicleTuner {
     /** every model there is (by name), to fall back to the stock part where a painted one was not drawn */
     private Set<String> models = Set.of();
     private final Map<Long, Custom> saved = new HashMap<>();
+    /** every option each vehicle was paid for (VehicleTuning.Owned): choosing one again is free */
+    private final Map<Long, VehicleTuning.Owned> owned = new HashMap<>();
     private final Map<UUID, Trying> trying = new HashMap<>();
     private final List<Shop> shops = new ArrayList<>();
     /** shops that are buildings: a content plugin's (the economy server's), null without one */
@@ -120,7 +124,10 @@ final class VehicleTuner {
         this.plugin = plugin;
         store = new VehicleTuningStore(plugin.db());
         store.init();
-        saved.putAll(store.load());
+        store.load().forEach((id, row) -> {
+            if (!row.look().chosen().isEmpty()) saved.put(id, row.look());
+            owned.put(id, row.owned());
+        });
         loadShops();
         plugin.admin().add(ADMIN_OWNER, "튜닝샵", "설치 <이름> | 목록 | 제거 <이름|번호> | 다시꾸미기 <이름> | 추가 [반경]",
                 "튜닝샵 건물을 지금 자리에 짓기 (보는 쪽이 안쪽, 경제 플러그인이 지음) / 목록 / 없애기 / 건물만 다시 놓기 / 건물 없이 지금 자리 둘레를 튜닝샵으로", this::admin,
@@ -428,6 +435,19 @@ final class VehicleTuner {
         return built != null && built.inside(l);
     }
 
+    /** Every shop's place: the plain ones by their number, the buildings by their name. */
+    private List<VehicleTuning.Place> places() {
+        List<VehicleTuning.Place> out = new ArrayList<>();
+        for (int i = 0; i < shops.size(); i++) {
+            Shop s = shops.get(i);
+            out.add(new VehicleTuning.Place(Lang.raw("tuning.shop-name", "number", i + 1), s.world(), s.x(), s.z()));
+        }
+        if (built != null) built.places().forEach((name, at) -> {
+            if (at.getWorld() != null) out.add(new VehicleTuning.Place(name, at.getWorld().getName(), at.getX(), at.getZ()));
+        });
+        return out;
+    }
+
     /** A content plugin that builds tuning shops (null: none any more). */
     void built(TuningShops shops) {
         this.built = shops;
@@ -545,7 +565,15 @@ final class VehicleTuner {
             return null;
         }
         if (!p.hasPermission("stsv.admin") && !inShop(new Location(v.world, v.st.x, v.st.y, v.st.z))) {
-            p.sendMessage(Lang.msg(anyShop() ? "tuning.no-shop" : "tuning.no-shops"));
+            if (!anyShop()) {
+                p.sendMessage(Lang.msg("tuning.no-shops"));
+                return null;
+            }
+            // the nearest shop: its name, how far, which way (none in this world: the plain line)
+            VehicleTuning.Nearest near = VehicleTuning.nearest(places(), v.world.getName(), v.st.x, v.st.z);
+            p.sendMessage(near == null ? Lang.msg("tuning.no-shop")
+                    : Lang.msg("tuning.no-shop-near", "name", near.place().name(), "distance", near.distance(),
+                    "direction", Lang.raw("tuning.dir." + near.direction())));
             return null;
         }
         for (Map.Entry<UUID, Trying> e : trying.entrySet()) {
@@ -592,6 +620,16 @@ final class VehicleTuner {
         return catalogue.valid(id(v), saved.getOrDefault(v.id, Custom.NONE));
     }
 
+    /** Every option this vehicle was paid for (the one it wears included). */
+    private VehicleTuning.Owned owned(LiveVehicle v) {
+        return owned.getOrDefault(v.id, VehicleTuning.Owned.NONE).with(paid(v));
+    }
+
+    /** What its look now costs over what is paid for (what it was ever paid for is free). */
+    private long due(LiveVehicle v) {
+        return catalogue.price(paid(v), v.custom, owned(v));
+    }
+
     /** chat: say in the chat how to go on (typed commands; the screen shows it itself and says it when it closes) */
     private void tryOn(Player p, LiveVehicle v, Kind kind, String id, boolean chat) {
         Trying t = trying.get(p.getUniqueId());
@@ -600,8 +638,9 @@ final class VehicleTuner {
         v.custom = v.custom.with(kind, id);
         m.redraw(v);
         p.playSound(p.getLocation(), Sound.BLOCK_ANVIL_USE, 0.25f, 1.6f);
-        long due = catalogue.price(paid(v), v.custom);
-        HudModule.flash(p, Lang.mm("tuning.tried", "kind", kindName(kind), "option", optionName(kind, id)));
+        long due = due(v);
+        boolean free = id != null && owned(v).has(kind, id);
+        HudModule.flash(p, Lang.mm(free ? "tuning.tried-owned" : "tuning.tried", "kind", kindName(kind), "option", optionName(kind, id)));
         if (chat) p.sendMessage(Lang.msg("tuning.actions", "price", price(due)));
     }
 
@@ -613,7 +652,8 @@ final class VehicleTuner {
             return;
         }
         Custom from = paid(v), to = catalogue.valid(id(v), v.custom);
-        long due = catalogue.price(from, to);
+        VehicleTuning.Owned had = owned(v);
+        long due = catalogue.price(from, to, had);
         EconomyModule economy = plugin.economy();
         if (due > 0 && economy != null && !economy.withdraw(p.getUniqueId(), due, "튜닝 #" + v.id)) {
             p.sendMessage(Lang.msg("tuning.poor", "price", price(due), "balance", EconomyModule.format(economy.balance(p.getUniqueId()))));
@@ -621,14 +661,36 @@ final class VehicleTuner {
         }
         if (to.chosen().isEmpty()) saved.remove(v.id);
         else saved.put(v.id, to);
-        store.save(v.id, to, System.currentTimeMillis()).exceptionally(err -> {
+        VehicleTuning.Owned now = had.with(to);
+        owned.put(v.id, now);
+        store.save(v.id, to, now, System.currentTimeMillis()).exceptionally(err -> {
             plugin.getLogger().warning("[튜닝] 탈것 #" + v.id + " 의 튜닝을 저장하지 못함 (" + to.encode() + "): " + err.getMessage());
             return null;
         });
         trying.remove(p.getUniqueId());
         v.custom = to;
-        p.playSound(p.getLocation(), Sound.BLOCK_SMITHING_TABLE_USE, 0.7f, 1.1f);
         p.sendMessage(Lang.msg("tuning.paid", "price", price(due), "vehicle", VehicleModule.label(v.item)));
+        celebrate(p, v);
+    }
+
+    /** Paid: sparkles all round the car, a title, the smithing sound and the car's own horn. */
+    private void celebrate(Player p, LiveVehicle v) {
+        p.showTitle(net.kyori.adventure.title.Title.title(Lang.mm("tuning.done-title"), Lang.mm("tuning.done-subtitle", "vehicle", VehicleModule.label(v.item)),
+                net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(150), java.time.Duration.ofMillis(2200), java.time.Duration.ofMillis(500))));
+        p.playSound(p.getLocation(), Sound.BLOCK_SMITHING_TABLE_USE, 0.7f, 1.1f);
+        p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.5f, 1.5f);
+        // a ring of sparkles round the body, at two heights
+        double hw = v.spec.width() / 2 + 0.4, hl = v.spec.length() / 2 + 0.4;
+        int n = 28;
+        for (int i = 0; i < n; i++) {
+            double a = 2 * Math.PI * i / n, lx = Math.cos(a) * hw, lz = Math.sin(a) * hl;
+            for (double up : new double[]{0.3, 1.2}) {
+                double[] c = VehiclePhysics.world(v.st.x, v.st.y, v.st.z, v.st.yaw, new VehicleSpec.Vec(lx, up, lz));
+                v.world.spawnParticle(Particle.ELECTRIC_SPARK, c[0], c[1], c[2], 1, 0.05, 0.05, 0.05, 0);
+                if (i % 4 == 0) v.world.spawnParticle(Particle.FIREWORK, c[0], c[1], c[2], 1, 0.02, 0.1, 0.02, 0.02);
+            }
+        }
+        m.honkFor(v);
     }
 
     /** Ends a player's try-on: the vehicle shows what was paid for again. key: what they are told (null: nothing). */
@@ -658,6 +720,12 @@ final class VehicleTuner {
                     || (!p.hasPermission("stsv.admin") && !inShop(new Location(v.world, v.st.x, v.st.y, v.st.z)));
             if (gone) end(e.getKey(), "tuning.left");
             else if (ticks >= e.getValue().until) end(e.getKey(), "tuning.expired");
+            else if (!e.getValue().warned && ticks >= e.getValue().until - WARN_TICKS) {
+                // about to go back: say so once, with the way to keep it
+                e.getValue().warned = true;
+                p.sendMessage(Lang.msg("tuning.expiring", "seconds", WARN_TICKS / 20, "price", price(due(v))));
+                p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.6f, 1.4f);
+            }
         }
     }
 
@@ -729,7 +797,7 @@ final class VehicleTuner {
             Custom look = v == null ? Custom.NONE : v.custom, paid = v == null ? Custom.NONE : paid(v);
             out.put("vehicle", v == null ? "" : VehicleModule.label(v.item));
             out.put("kind", kindName(tab));
-            out.put("due", price(catalogue.price(paid, look)));
+            out.put("due", price(v == null ? 0 : due(v)));
             int tried = 0;
             for (Kind k : Kind.values()) {
                 out.put("on_" + k.word(), optionName(k, look.get(k)));
@@ -745,13 +813,14 @@ final class VehicleTuner {
         public List<ItemStack> list(MenuView view) {
             LiveVehicle v = car();
             if (v == null) return List.of();
-            String on = v.custom.get(tab), owned = paid(v).get(tab);
+            String on = v.custom.get(tab);
+            VehicleTuning.Owned had = owned(v);
             List<ItemStack> items = new ArrayList<>();
             List<String> ids = new ArrayList<>();
             ids.add(null);
             items.add(tile(0xe8e4da, Lang.item("tuning.tile-stock"), Lang.items(on == null ? "tuning.tile-lore-on" : "tuning.tile-lore-stock"), on == null));
             for (Option o : catalogue.offered(id(v), tab)) {
-                String key = o.id().equals(on) ? "tuning.tile-lore-on" : o.id().equals(owned) ? "tuning.tile-lore-owned" : "tuning.tile-lore";
+                String key = o.id().equals(on) ? "tuning.tile-lore-on" : had.has(tab, o.id()) ? "tuning.tile-lore-owned" : "tuning.tile-lore";
                 ids.add(o.id());
                 items.add(tile(o.color(), Lang.item("tuning.tile-name", "name", o.name()), Lang.items(key, "price", price(o.price())), o.id().equals(on)));
             }
@@ -850,7 +919,7 @@ final class VehicleTuner {
                 if (!p.isOnline() || !trying.containsKey(p.getUniqueId())) return;
                 if (p.getOpenInventory().getTopInventory().getHolder() instanceof MenuView) return;
                 LiveVehicle v = car();
-                if (v != null) p.sendMessage(Lang.msg("tuning.actions", "price", price(catalogue.price(paid(v), v.custom))));
+                if (v != null) p.sendMessage(Lang.msg("tuning.actions", "price", price(due(v))));
             });
         }
     }
@@ -873,7 +942,9 @@ final class VehicleTuner {
         Custom to = item == null || look == null ? Custom.NONE : catalogue.valid(item.key().getKey(), look);
         if (vehicle <= 0 || to.chosen().isEmpty()) return;
         saved.put(vehicle, to);
-        store.save(vehicle, to, System.currentTimeMillis()).exceptionally(err -> {
+        VehicleTuning.Owned now = owned.getOrDefault(vehicle, VehicleTuning.Owned.NONE).with(to);
+        owned.put(vehicle, now);
+        store.save(vehicle, to, now, System.currentTimeMillis()).exceptionally(err -> {
             plugin.getLogger().warning("[튜닝] 탈것 #" + vehicle + " 의 튜닝을 저장하지 못함 (" + to.encode() + "): " + err.getMessage());
             return null;
         });

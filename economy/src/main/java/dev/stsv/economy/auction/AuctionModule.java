@@ -253,6 +253,9 @@ public final class AuctionModule extends EcoModule {
         if (previous != null) {
             core.economy().move(null, previous, previousBid, EconomyStore.Kind.ESCROW, "auction_refund", "#" + a.id);
             Player prev = Bukkit.getPlayer(previous);
+            if (prev == null && eco.digest() != null) eco.digest().post(previous, dev.stsv.economy.digest.DigestModule.AUCTION,
+                    Lang.raw("auction.digest-outbid", "id", a.id, "item", name(a), "player", Names.mini(p), "price", EconomyModule.format(amount),
+                            "refund", EconomyModule.format(previousBid)));
             if (prev != null) {
                 prev.sendMessage(Lang.msg("auction.outbid", "id", a.id, "item", name(a), "player", Names.mini(p), "price", EconomyModule.format(amount),
                         "min", EconomyModule.format(a.minNext(rules.minRaise()))));
@@ -316,6 +319,8 @@ public final class AuctionModule extends EcoModule {
             store.finish(a, AuctionStore.UNSOLD);
             UUID back = a.seller != null ? a.seller : a.creator;
             if (back != null) eco.mail().deliver(back, Items.fromBytes(a.item), "auction_unsold");
+            if (a.seller != null && eco.digest() != null) eco.digest().postIfOffline(a.seller, dev.stsv.economy.digest.DigestModule.AUCTION,
+                    Lang.raw("auction.digest-unsold", "id", a.id, "item", name(a)));
             if (a.seller != null && a.deposit > 0) {
                 // the deposit is kept: it leaves the economy
                 core.economy().move(null, a.seller, a.deposit, EconomyStore.Kind.ESCROW, "auction_deposit_back", "#" + a.id);
@@ -347,6 +352,12 @@ public final class AuctionModule extends EcoModule {
         Bukkit.broadcast(Lang.msg("auction.sold", "id", a.id, "item", name(a), "player", Players.name(a.bidder),
                 "price", EconomyModule.format(a.bid), "bids", a.bids));
         for (Player p : Bukkit.getOnlinePlayers()) p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.5f, 1.2f);
+        if (eco.digest() != null) {
+            eco.digest().postIfOffline(a.bidder, dev.stsv.economy.digest.DigestModule.AUCTION,
+                    Lang.raw("auction.digest-won", "id", a.id, "item", name(a), "price", EconomyModule.format(a.bid)));
+            if (a.seller != null) eco.digest().postIfOffline(a.seller, dev.stsv.economy.digest.DigestModule.AUCTION,
+                    Lang.raw("auction.digest-sold", "id", a.id, "item", name(a), "price", EconomyModule.format(a.bid - fee), "fee", EconomyModule.format(fee)));
+        }
         Player seller = a.seller == null ? null : Bukkit.getPlayer(a.seller);
         if (seller != null) seller.sendMessage(Lang.msg("auction.seller-paid", "price", EconomyModule.format(a.bid - fee), "fee", EconomyModule.format(fee),
                 "deposit", EconomyModule.format(a.deposit)));

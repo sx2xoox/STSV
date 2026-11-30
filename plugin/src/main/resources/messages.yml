@@ -143,6 +143,7 @@ achievement:
   no-room: "<red>인벤토리에 빈칸이 {count}칸 필요합니다."
   claimed: "<green>보상 받음: </green>{color}{name} <dark_gray>→</dark_gray> {rewards}"
   nothing-to-claim: "<gray>받을 보상이 없습니다."
+  claimed-toast: "<green>보상을 받았어요 <gray>({count}개)"
   reward-title: "<white>칭호 {title}"
   reward-cosmetic: "<white>치장 {cosmetic}"
   reward-special: "<light_purple>특별 보상"
@@ -416,6 +417,43 @@ menu:
 # 야간 투시 (/야간투시)
 donation:
   no-preview: "<gray>이 상품은 미리볼 모습이 없습니다."
+  # 구매 확인 · 구매 완료 화면 (menus/donation.yml donation_buy) 의 제목 앞부분
+  buy-head: "구매 확인"
+  done-head: "구매 완료"
+  # 메뉴 안의 짧은 안내 (누른 칸에 2초 동안 뜸)
+  toast-owned: "<aqua>이미 가지고 있어요"
+  toast-short: "<red>{short} 모자라요"
+  # 미리보기 버튼: 상품마다 하는 일
+  preview-drive: "<aqua>시승하기"
+  preview-drive-lore: ["<gray>30초 동안 앞에 세워 줘요", "<dark_gray>직접 몰아 보기 · 끝나면 이 화면으로"]
+  preview-emote: "<aqua>미리보기"
+  preview-emote-lore: ["<gray>내 인형이 직접 춰 봐요", "<dark_gray>웅크리면 끝 · 끝나면 이 화면으로"]
+  preview-none: "<dark_gray>미리보기 없음"
+  preview-none-lore: ["<dark_gray>이 상품은 미리볼 모습이 없어요."]
+  # 산 직후: 한 번의 축하 (제목 = 상품 이름, 희귀도 색)
+  celebrate-title: "{color}<b>{name}</b>"
+  celebrate-subtitle: "<#f0e2b0>구매 완료 <dark_gray>· <gray>고마워요!"
+  celebrate-subtitle-set: "<#f0e2b0>구매 완료 <dark_gray>· <white>{count}개</white><gray> 모두 내 것"
+  # 구매 완료 화면의 버튼 (다음 할 일)
+  done-lore: ["", "<green>✔ 이제 내 것이에요"]
+  done-wear: "<green>장착하기"
+  done-wear-lore: ["<gray>지금 바로 걸쳐요"]
+  done-try: "<aqua>입어 보기"
+  done-try-lore: ["<gray>옷장에서 내 모습 보기", "<dark_gray>끝나면 이 화면으로"]
+  done-wheel: "<green>휠에 놓기"
+  done-wheel-lore: ["<gray>감정표현 휠 열기", "<dark_gray>칸을 우클릭해 바꿔요"]
+  done-play: "<aqua>해 보기"
+  done-play-lore: ["<gray>지금 바로 해 봐요"]
+  done-place: "<green>세우기"
+  done-place-lore: ["<gray>손에 들려 드려요", "<dark_gray>땅을 우클릭하면 세워져요"]
+  done-ok: "<green>확인"
+  done-ok-lore: ["<gray>화면 닫기"]
+  done-shop: "<yellow>상점으로"
+  done-shop-lore: ["<gray>계속 둘러보기"]
+  done-worn: "<green>장착했어요"
+  done-banner-worn: "<green>배너를 걸었어요"
+  done-not-yet: "<red>아직 받지 못했어요. 잠시 뒤 다시 해 보세요."
+  done-place-hint: "<white>{name}</white><gray> 을(를) 들고 <white>땅을 우클릭</white>하면 세워져요"
   disabled: "<red>지금은 후원 상점을 쓸 수 없습니다."
   balance: "<gray>보유 {currency}: <gold>{amount}"
   # 후원 상점 화면 (menus/donation.yml): 내역 탭의 이름, 상품 칸
@@ -528,6 +566,21 @@ tuning:
   paid: "<green>튜닝을 마쳤습니다.</green> <gray>{vehicle} · {price}"
   poor: "<red>돈이 부족합니다. <gray>(필요 {price}, 보유 {balance})"
   reverted: "<gray>입혀 본 것을 되돌렸습니다."
+  tried-owned: "<white>{kind}</white> <gray>→ <white>{option}</white> <aqua>(산 적 있음 · 무료)"
+  expiring: "<yellow>{seconds}초 뒤 입혀 본 것이 되돌아가요.</yellow> <click:run_command:'/튜닝 결제'><hover:show_text:'<gray>지금 모습으로 결제'><green><u>결제 {price}</u></green></hover></click>"
+  done-title: "<gradient:#7df9ff:#c58cff><b>튜닝 완료</b>"
+  done-subtitle: "<gray>{vehicle} <dark_gray>· <white>새 모습"
+  no-shop-near: "<red>튜닝샵 안에서만 할 수 있어요. <gray>가장 가까운 곳: <white>{name}</white> ({direction}쪽 {distance}칸)"
+  shop-name: "튜닝샵 {number}번"
+  dir:
+    north: "북"
+    northeast: "북동"
+    east: "동"
+    southeast: "남동"
+    south: "남"
+    southwest: "남서"
+    west: "서"
+    northwest: "북서"
   left: "<yellow>튜닝샵을 벗어나 입혀 본 것이 되돌아갔습니다."
   expired: "<yellow>시간이 지나 입혀 본 것이 되돌아갔습니다."
   nothing-tried: "<gray>입혀 보는 중인 것이 없습니다. <dark_gray>(/튜닝)"
@@ -708,6 +761,15 @@ models:
 
 # 탈것 (경찰차, 1톤 트럭, 골프 카트)
 vehicle:
+  # 시승 (후원 상점의 차 미리보기)
+  test-drive-start: "<aqua>시승 시작!</aqua> <gray>{seconds}초 동안 몰아 보세요"
+  test-drive-left: "<gray>시승 <white>{seconds}초</white> 남음"
+  test-drive-ending: "<yellow>시승 {seconds}초 남음"
+  test-drive-over: "<gray>시승이 끝났어요"
+  test-drive-busy: "<red>이미 시승 중이에요."
+  test-drive-not-now: "<red>땅 위에 서서 해 주세요. <gray>(탈것·비행·물속 안 됨)"
+  test-drive-unavailable: "<red>이 탈것은 시승할 수 없어요."
+  test-drive-no-room: "<red>앞에 차를 세울 자리가 없어요. <gray>트인 평지에서 해 주세요."
   placed: "<green>{vehicle}</green><green>을(를) 세웠어요 <gray>· 우클릭: 타기 · 쉬프트 우클릭: 회수 <dark_gray>#{id}"
   no-room: "<red>여기에는 세울 자리가 없어요. <gray>(트인 평지, {length}×{width}칸)"
   # 통통배 (물 위에서만)

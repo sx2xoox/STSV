@@ -285,13 +285,8 @@ final class Commands {
                     dev.stsv.economy.land.ChunkPos here = dev.stsv.economy.land.ChunkPos.ofBlock(p.getWorld().getName(),
                             p.getLocation().getBlockX(), p.getLocation().getBlockZ());
                     dev.stsv.economy.land.ChunkPos c = here;
-                    if (a.length >= 3 && amount(a[1]) != -1 || a.length >= 3 && a[1].startsWith("-")) {
-                        try {
-                            c = new dev.stsv.economy.land.ChunkPos(here.world(), Integer.parseInt(a[1]), Integer.parseInt(a[2]));
-                        } catch (NumberFormatException e) {
-                            p.sendMessage(Lang.msg("land.usage"));
-                            return;
-                        }
+                    if (a.length >= 3 && a[1].matches("-?\\d{1,8}") && a[2].matches("-?\\d{1,8}")) {
+                        c = new dev.stsv.economy.land.ChunkPos(here.world(), Integer.parseInt(a[1]), Integer.parseInt(a[2]));
                         if (!dev.stsv.economy.land.LandMap.near(here, c)) {
                             p.sendMessage(Lang.msg("land.too-far", "reach", dev.stsv.economy.land.LandMap.REACH));
                             return;

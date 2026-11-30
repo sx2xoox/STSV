@@ -280,6 +280,9 @@ public final class RankModule extends EcoModule implements WeeklyListener {
                 if (all.get(i).amount() <= 0) break;
                 Bukkit.broadcast(Lang.mm("rank.line", "rank", i + 1, "player", Players.name(all.get(i).player()),
                         "amount", EconomyModule.format(all.get(i).amount())));
+                // the top 5 who were away see their place on their next join (the winner's line is the monument right below)
+                if (i > 0 && eco.digest() != null) eco.digest().postIfOffline(all.get(i).player(), dev.stsv.economy.digest.DigestModule.RANK,
+                        Lang.raw("rank.digest-place", "week", endedWeek, "rank", i + 1, "amount", EconomyModule.format(all.get(i).amount())));
             }
             Entry top = all.getFirst();
             db.execute(db.upsert("eco_week_winner", List.of("week"), List.of("player", "earned", "at")), endedWeek, top.player().toString(), top.amount(), now());
@@ -287,6 +290,8 @@ public final class RankModule extends EcoModule implements WeeklyListener {
             int rights = eco.vanity().grantMonument(top.player());
             Player winner = Bukkit.getPlayer(top.player());
             if (winner != null) winner.sendMessage(Lang.msg("rank.monument-right", "count", rights));
+            else if (eco.digest() != null) eco.digest().post(top.player(), dev.stsv.economy.digest.DigestModule.RANK,
+                    Lang.raw("rank.digest-winner", "week", endedWeek, "count", rights));
             weeklyLegendary(top.player(), endedWeek);
             for (Player p : Bukkit.getOnlinePlayers()) {
                 p.showTitle(Title.title(Lang.mm("rank.weekly-title", "week", endedWeek),
@@ -320,12 +325,15 @@ public final class RankModule extends EcoModule implements WeeklyListener {
             Bukkit.broadcast(Lang.msg("rank.weekly-legendary", "player", Players.name(winner), "cosmetic", name));
             Player p = Bukkit.getPlayer(winner);
             if (p != null) core.cosmetics().celebrate(p, c.get());
+            else if (eco.digest() != null) eco.digest().post(winner, dev.stsv.economy.digest.DigestModule.RANK, Lang.raw("rank.digest-legendary", "cosmetic", name));
             return;
         }
         long gold = eco.getConfig().getLong("rank.weekly-legendary-fallback-gold");
         if (gold > 0) {
             core.economy().deposit(winner, gold, "rank_reward");
             Bukkit.broadcast(Lang.msg("rank.weekly-legendary-gold", "player", Players.name(winner), "amount", EconomyModule.format(gold)));
+            if (eco.digest() != null) eco.digest().postIfOffline(winner, dev.stsv.economy.digest.DigestModule.RANK,
+                    Lang.raw("rank.digest-legendary-gold", "amount", EconomyModule.format(gold)));
         }
     }
 

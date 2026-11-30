@@ -179,7 +179,7 @@ public final class StockGraph {
             hi = mid * (1 + MIN_BAND / 2);
         }
         // a little room above and below for the labels and markers
-        double pad = (hi - lo) * 0.08;
+        double pad = (hi - lo) * 0.16;
         lo -= pad;
         hi += pad;
         Candle last = candles.getLast();
@@ -241,15 +241,18 @@ public final class StockGraph {
                 pen.put(x + 1, mark(NEWS, top, NEWS_H), 4);
             }
         }
-        // the view's highest and lowest price, grey, left of their candles (right when there is no room)
+        // the view's highest and lowest price, grey, just above / below their candles (in the chart's margin)
         for (int k = 0; k < 2; k++) {
             boolean high = k == 0;
             int at = high ? hiAt : loAt;
             String t = label(high ? realHi : realLo);
             int w = textWidth(t);
-            int cx = start + at * step;
-            int x = cx - 2 - w >= LEFT ? cx - 2 - w : cx + BODY + 2;
-            int top = Math.clamp(row(high ? realHi : realLo, lo, hi) - 2, 0, H - 5);
+            int cx = start + at * step + BODY / 2;
+            int x = Math.clamp(cx - w / 2, LEFT, tagLeft - 3 - w);
+            int r = row(high ? realHi : realLo, lo, hi);
+            boolean marked = marks.news().contains(at) || marks.limits().containsKey(at);
+            int top = high ? r - 6 - (marked ? NEWS_H + 1 : 0) : r + 2 + (marked ? NEWS_H + 1 : 0);
+            if (top < 0 || top > H - 5) top = Math.clamp(top, 0, H - 5);
             if (Math.abs(top - tagTop) < 6 && x + w >= tagLeft - 2) continue;   // never over the price tag
             pen.text(x, t, top, true);
         }

@@ -301,9 +301,17 @@ public final class RequestModule extends EcoModule implements DailyListener {
         long min = floor(c);
         int paid = 0;
         for (Map.Entry<UUID, Long> e : store.contributors(week).entrySet()) {
-            if (!earns(e, min)) continue;
+            if (!earns(e, min)) {
+                // below the floor: told why there is nothing (now, or on their next join)
+                if (e.getValue() > 0 && e.getValue() < min && eco.digest() != null) eco.digest().tell(e.getKey(), dev.stsv.economy.digest.DigestModule.REQUEST,
+                        Lang.raw("request.community-below", "name", c.name(), "item", eco.shop().itemName(c.item()), "have", e.getValue(),
+                                "min", String.format("%,d", min)));
+                continue;
+            }
             core.economy().deposit(e.getKey(), c.reward(), "community");
             if (eco.stamps() != null) eco.stamps().community(e.getKey());
+            if (eco.digest() != null) eco.digest().postIfOffline(e.getKey(), dev.stsv.economy.digest.DigestModule.REQUEST,
+                    Lang.raw("request.digest-community-paid", "name", c.name(), "reward", EconomyModule.format(c.reward())));
             paid++;
         }
         Bukkit.broadcast(Lang.msg("request.community-complete", "name", c.name(), "count", paid, "min", String.format("%,d", min),

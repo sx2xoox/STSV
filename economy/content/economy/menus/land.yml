@@ -1,0 +1,191 @@
+# /땅: 가운데 7×5 = 내 자리 둘레 청크 지도 (위 = 북쪽, 가운데 = 지금 선 청크). 흰 칸 클릭 = 사기, 내 땅 클릭 = 포기
+# (같은 칸을 한 번 더 눌러야 진행). 왼쪽 · 오른쪽 = 땅 정보 · 구성원 · 금고 · 재산세 · 경계 보기 · 해체(나가기)
+land:
+  title: "<#f0e2b0>땅 지도 <#b9a6d6>· 내 땅 {count}청크"
+  rows: 6
+  background: economy:gui/land
+  layout:
+    - "ILLLLLLLM"
+    - "VLLLLLLLT"
+    - "SLLLLLLLD"
+    - ".LLLLLLL."
+    - ".LLLLLLL."
+    - "Q...X...R"
+  list: L
+  buttons:
+    I:
+      action: ""
+      icon: stsv:gui/house
+      material: OAK_DOOR
+      name: "<gold>{owner}의 땅 <gray>({role})"
+      lore:
+        - "<gray>청크 <white>{size}</white> <dark_gray>(무료 {free} · {residents}명)"
+        - "<gray>다음 청크 </gray>{next}"
+        - "<gray>세금 2배: <white>{limit}</white>청크 넘으면"
+        - "<gray>세금 3배: <white>{limit2}</white>청크 넘으면"
+        - "<dark_gray>청크 수 상한은 없어요"
+    M:
+      action: "land:members"
+      icon: economy:gui/checklist
+      material: PLAYER_HEAD
+      name: "<white>구성원 <gray>{members}명"
+      lore: ["<gray>함께 사는 사람 · 초대 · 내보내기", "<yellow>클릭: 열기"]
+    V:
+      action: "land:vault"
+      icon: economy:gui/chest
+      material: CHEST
+      name: "<white>금고 </white>{vault}"
+      lore: ["<gray>재산세는 금고에서 먼저 나가요", "<gray>넣기 · 꺼내기 · 기록", "<yellow>클릭: 열기"]
+    T:
+      action: ""
+      icon: economy:gui/ledger
+      material: WRITABLE_BOOK
+      name: "<white>재산세 </white>하루 {tax}"
+      lore:
+        - "<gray>다음 납부: <white>{due}</white> 뒤 <dark_gray>(매일 05시)"
+        - "<gray>금고로 <white>{vault_days}일</white> 버팀"
+        - "<gray>소유자 지갑까지 <white>{all_days}일"
+        - "<gray>미납 <white>{warnings}/{warn_days}일</white> <dark_gray>(다 차면 최근 청크부터 풀림)"
+    S:
+      action: "land:show"
+      icon: stsv:gui/compass
+      material: COMPASS
+      name: "<white>경계 보기"
+      lore: ["<gray>둘레 땅 경계를 10초 동안 빛으로", "<yellow>클릭: 보기"]
+    D:
+      action: "land:leave"
+      icon: economy:gui/cancel
+      material: BARRIER
+      name: "<red>땅 해체"
+    Q:
+      action: ""
+      icon: stsv:gui/info
+      material: BOOK
+      name: "<white>지도 보는 법"
+      lore:
+        - "<gray>위쪽이 북쪽, 빛나는 칸이 지금 자리"
+        - "<green>■ 내 땅 <aqua>■ 함께 사는 땅 <red>■ 남의 땅"
+        - "<yellow>■ 마을 땅 <white>■ 주인 없음 <gray>■ 살 수 없음"
+        - "<yellow>흰 칸 클릭: 사기 · 내 땅 클릭: 포기"
+        - "<dark_gray>같은 칸을 한 번 더 눌러야 진행돼요"
+    X:
+      action: close
+      icon: stsv:gui/exit
+      material: OAK_DOOR
+      name: "<red>닫기"
+    R:
+      action: "land:refresh"
+      icon: economy:gui/refresh
+      material: SUNFLOWER
+      name: "<white>지도 새로고침"
+      lore: ["<gray>지금 선 자리를 가운데로"]
+
+# /땅 → 구성원: 소유자와 구성원 (소유자: 클릭 = 내보내기, Shift+클릭 = 땅 넘겨주기, 한 번 더 눌러야 진행)
+land_members:
+  title: "<#f0e2b0>함께 사는 사람 <#b9a6d6>· {count}명"
+  rows: 5
+  background: economy:gui/land_members
+  layout:
+    - "I.......A"
+    - "LLLLLLLLL"
+    - "LLLLLLLLL"
+    - "LLLLLLLLL"
+    - "B...X...P"
+  list: L
+  buttons:
+    I:
+      action: ""
+      icon: stsv:gui/info
+      material: BOOK
+      name: "<gold>{owner}의 땅"
+      lore: ["<gray>구성원은 소유자처럼 짓고 부수고 상자를 써요", "<gray>한 사람마다 무료 청크 {free}개가 더해져요"]
+    A:
+      action: "land:invite"
+      icon: stsv:gui/send
+      material: WRITABLE_BOOK
+      name: "<green>초대하기"
+      lore: ["<gray>이름을 채팅으로 쳐서 초대", "<dark_gray>{minutes}분 안에 수락해야 해요"]
+    B:
+      action: "land:back"
+      icon: stsv:gui/back
+      material: ARROW
+      name: "<yellow>지도로"
+    X:
+      action: close
+      icon: stsv:gui/exit
+      material: OAK_DOOR
+      name: "<red>닫기"
+    P:
+      action: ""
+      material: PAPER
+      name: "<gray>나가기 · 해체는 지도 화면에서"
+      lore: ["<dark_gray>양도는 Shift+클릭 또는 /땅 양도"]
+
+# /땅 → 금고: 위 = 넣기 (좌클릭) · 꺼내기 (우클릭, 소유자만), 가운데 = 금고 기록 (최근 순)
+land_vault:
+  title: "<#f0e2b0>땅 금고"
+  rows: 6
+  background: economy:gui/land_vault
+  layout:
+    - "I.D.E.F.W"
+    - "LLLLLLLLL"
+    - "LLLLLLLLL"
+    - "LLLLLLLLL"
+    - "LLLLLLLLL"
+    - "P..B.X..N"
+  list: L
+  buttons:
+    I:
+      action: ""
+      icon: economy:gui/chest
+      material: CHEST
+      name: "<gold>{owner}의 땅 금고 </gold>{vault}"
+      lore: ["<gray>하루 세금 {tax} · <white>{days}일치", "<gray>낸 사람: <white>{shares}"]
+    D:
+      action: "land:vault:1000"
+      icon: economy:gui/step_1k
+      material: GOLD_NUGGET
+      name: "<white>1,000 G"
+      lore: ["<yellow>좌클릭: 넣기", "<yellow>우클릭: 꺼내기 <dark_gray>(소유자)"]
+    E:
+      action: "land:vault:10000"
+      icon: economy:gui/step_10k
+      material: GOLD_INGOT
+      name: "<white>10,000 G"
+      lore: ["<yellow>좌클릭: 넣기", "<yellow>우클릭: 꺼내기 <dark_gray>(소유자)"]
+    F:
+      action: "land:vault:100000"
+      icon: economy:gui/coins
+      material: GOLD_BLOCK
+      name: "<white>100,000 G"
+      lore: ["<yellow>좌클릭: 넣기", "<yellow>우클릭: 꺼내기 <dark_gray>(소유자)"]
+    W:
+      action: "land:vault:type"
+      icon: economy:gui/type
+      material: NAME_TAG
+      name: "<white>금액 직접 쓰기"
+      lore: ["<yellow>좌클릭: 넣기", "<yellow>우클릭: 꺼내기 <dark_gray>(소유자)"]
+    P:
+      action: page:prev
+      icon: stsv:gui/prev
+      material: ARROW
+      name: "<yellow>◀ 이전 페이지"
+      lore: ["<gray>{page} / {pages}"]
+      off: { icon: stsv:gui/prev_off, material: GRAY_DYE, name: "<dark_gray>◀ 첫 페이지" }
+    N:
+      action: page:next
+      icon: stsv:gui/next
+      material: ARROW
+      name: "<yellow>다음 페이지 ▶"
+      lore: ["<gray>{page} / {pages}"]
+      off: { icon: stsv:gui/next_off, material: GRAY_DYE, name: "<dark_gray>마지막 페이지 ▶" }
+    B:
+      action: "land:back"
+      icon: stsv:gui/back
+      material: ARROW
+      name: "<yellow>지도로"
+    X:
+      action: close
+      icon: stsv:gui/exit
+      material: OAK_DOOR
+      name: "<red>닫기"

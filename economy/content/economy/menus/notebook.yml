@@ -6,12 +6,12 @@ notebook:
   rows: 6
   background: economy:gui/mail
   layout:
-    - "....I...."
+    - "........."
     - "LLLLLLLLL"
     - "LLLLLLLLL"
     - "LLLLLLLLL"
     - "LLLLLLLLL"
-    - "P....X..N"
+    - "P..I.X..N"
   list: L
   buttons:
     I:
