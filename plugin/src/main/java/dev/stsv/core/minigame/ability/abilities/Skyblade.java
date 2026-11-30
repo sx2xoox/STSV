@@ -7,12 +7,17 @@ import dev.stsv.core.minigame.ability.kit.Hit;
 import dev.stsv.core.minigame.ability.kit.Models;
 import dev.stsv.core.minigame.ability.kit.Result;
 import dev.stsv.core.minigame.ability.kit.Shape;
-import dev.stsv.core.minigame.ability.kit.Vfx;
-import dev.stsv.core.minigame.ability.kit.Vfx.Kind;
 import dev.stsv.core.minigame.ability.kit.Vfx.Palette;
-import dev.stsv.core.minigame.ability.kit.Vfx.Sink;
 import dev.stsv.core.minigame.ability.kit.Vfx.V;
 import dev.stsv.core.minigame.ability.kit.VfxWorld;
+import dev.stsv.core.minigame.ability.kit.stage.Limits;
+import dev.stsv.core.minigame.ability.kit.stage.Looks;
+import dev.stsv.core.minigame.ability.kit.stage.Place;
+import dev.stsv.core.minigame.ability.kit.stage.Pose;
+import dev.stsv.core.minigame.ability.kit.stage.Sprite;
+import dev.stsv.core.minigame.ability.kit.stage.StagePlayer.Cast;
+import dev.stsv.core.minigame.ability.kit.stage.Tint;
+import dev.stsv.core.minigame.ability.kit.stage.Turn;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -84,7 +89,7 @@ public final class Skyblade extends Ability {
         float lean = (float) FAN[floating.size() - 1][3];
         ctx.later(1, () -> Models.pose(d, new Vector3f(), new Quaternionf().rotateZ(lean), 1f, 6));
         // it is drawn out of the air, motes streaming in to it, a ring of light as it takes its place
-        forge(VfxWorld.active(ctx), VfxWorld.v(at), ctx.spec().palette());
+        ctx.cast(Limits.Tier.ACTIVE).play(Place.facing(VfxWorld.v(at), VfxWorld.v(me.getLocation().getDirection())), forge(ctx.spec().palette()));
         Fx.sound(at, "skyblade.summon", 0.9f, 1f + 0.08f * floating.size());
         Fx.sound(at, Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 0.8f, 1.6f);
         Fx.sound(at, Sound.ITEM_TRIDENT_RETURN, 0.6f, 1.6f);
@@ -144,9 +149,9 @@ public final class Skyblade extends Ability {
         // the sword hand thrown forward: a line of light out of it towards the mark
         Location eye = me.getEyeLocation();
         Location mark = aim != null && aim.isValid() ? Ctx.middle(aim) : eye.clone().add(eye.getDirection().multiply(8));
-        Sink s = VfxWorld.active(ctx);
         Palette pal = ctx.spec().palette();
-        point(s, VfxWorld.v(eye.clone().add(eye.getDirection().multiply(1)).add(0, -0.3, 0)), VfxWorld.v(mark), pal);
+        V hand = VfxWorld.v(eye.clone().add(eye.getDirection().multiply(1)).add(0, -0.3, 0)), to = VfxWorld.v(mark).sub(hand);
+        ctx.cast(Limits.Tier.ACTIVE).play(Place.look(hand, to), point(pal, to.len()));
         for (int i = 0; i < go.size(); i++) {
             ItemDisplay d = go.get(i);
             // each one turns to point the way it flies, flashes, then leaves a beat after the one before
@@ -163,20 +168,19 @@ public final class Skyblade extends Ability {
         Vector dir = aim != null && aim.isValid() ? Ctx.middle(aim).toVector().subtract(from.toVector()) : me.getEyeLocation().getDirection();
         Fx.sound(from, Sound.ITEM_TRIDENT_THROW, 1f, 1.3f);
         Fx.sound(from, "skyblade.launch", 1f, 1f);
-        Sink s = VfxWorld.active(ctx);
         Palette pal = ctx.spec().palette();
-        Vfx.pulse(s, VfxWorld.v(from), VfxWorld.v(dir), pal, 0.7, 3);
+        Cast cast = ctx.cast(Limits.Tier.ACTIVE);
+        double speed = p.num("blade_speed"), range = p.num("blade_range");
+        cast.play(Place.look(VfxWorld.v(from), VfxWorld.v(dir)), List.of(Looks.ring("ring", pal, new V(0, 0, 0.2), Turn.none(), 0.2, 1.0, 3)));
         Location[] last = {from.clone()};
-        ctx.projectile(from, dir).speed(p.num("blade_speed")).homing(p.num("blade_homing")).radius(0.5).range(p.num("blade_range"))
+        ctx.projectile(from, dir).speed(speed).homing(p.num("blade_homing")).radius(0.5).range(range)
                 .look(at -> d)
-                .trail(at -> {
-                    // a streak of light behind it, the afterimages fading white to sky
-                    streak(s, VfxWorld.v(last[0]), VfxWorld.v(at), pal);
-                    last[0] = at.clone();
-                })
+                .ride(cast, flight(pal, (int) Math.ceil(range / speed) + 2))
+                .trail(at -> last[0] = at.clone())
                 .onHit((t, at) -> {
                     ctx.damageShot(t, p.num("blade_damage"), Hit.Kind.ACTIVE);
-                    pierce(s, VfxWorld.v(at), VfxWorld.v(last[0]), VfxWorld.v(t.getLocation()), pal);
+                    V back = VfxWorld.v(last[0]).sub(VfxWorld.v(at));
+                    cast.play(Place.look(VfxWorld.v(at), back), pierce(pal, at.getY() - t.getLocation().getY(), ctx.now()));
                     Fx.sound(at, "skyblade.hit", 1.1f, 1f);
                     Fx.sound(at, Sound.ITEM_TRIDENT_HIT, 1f, 1.3f);
                     Fx.sound(at, Sound.BLOCK_GLASS_BREAK, 0.6f, 1.6f);
@@ -184,7 +188,8 @@ public final class Skyblade extends Ability {
                     Fx.hitStop(ctx, t, 2, null);
                 })
                 .onEnd(at -> {
-                    Vfx.sparkle(s, VfxWorld.v(at), VfxWorld.v(ctx.player().getEyeLocation()), pal, 0.4, 4);
+                    cast.play(Place.at(VfxWorld.v(at)), List.of(Looks.flash(pal, new V(0, 0, 0), 1.2, 1)));
+                    Fx.particle(at, Particle.END_ROD, 3, 0.1, 0.05);
                     Fx.sound(at, Sound.BLOCK_AMETHYST_CLUSTER_BREAK, 0.6f, 1.6f);
                 })
                 .launch();
@@ -202,19 +207,19 @@ public final class Skyblade extends Ability {
         double len = Math.max(1, to.toVector().subtract(from.toVector()).setY(0).length()), half = p.num("slash_width") / 2;
         // the cut is resolved before the step: everyone on the path, struck once
         Shape path = Shape.line(dir, len + 1, half);
-        Sink s = VfxWorld.ult(ctx);
+        Cast cast = ctx.cast(Limits.Tier.ULTIMATE);
         Palette pal = ctx.spec().palette();
-        Location a = from.clone().add(0, 1.1, 0), b = to.clone().add(0, 1.1, 0);
+        Location b = to.clone().add(0, 1.1, 0);
+        V way = VfxWorld.v(dir);
+        // one cut of light along the path, then the cut opening on everyone it passed through
+        cast.play(Place.facing(VfxWorld.v(from), way), cut(pal, len));
         for (LivingEntity t : ctx.enemiesIn(path, from)) {
             ctx.damage(t, p.num("slash_damage"), Hit.Kind.ULTIMATE);
             ctx.knockUp(t, 0.8, p.ticks("slash_lift"));
-            Location m = Ctx.middle(t);
-            s.later(2, () -> Vfx.strike(s, VfxWorld.v(m), VfxWorld.v(m).add(VfxWorld.v(dir), -1).up(0.6), pal, 2));
+            cast.play(Place.facing(VfxWorld.v(Ctx.middle(t)), way), Sprite.delayed(wound(pal, ctx.now() + t.getEntityId()), 2));
         }
         ctx.teleport(me, to);
         me.setFallDistance(0);
-        // one cut of light along the path: the body's afterimages, then the line itself blazing and breaking up
-        cut(s, VfxWorld.v(from), VfxWorld.v(to), pal);
         Fx.sound(from, "skyblade.slam", 1.6f, 1.2f);
         Fx.sound(to, Sound.ITEM_TRIDENT_RIPTIDE_1, 1.2f, 1.4f);
         Fx.sound(to, Sound.ENTITY_PLAYER_ATTACK_SWEEP, 1.4f, 0.7f);
@@ -230,42 +235,69 @@ public final class Skyblade extends Ability {
     }
 
     // ------------------------------------------------------------------------------------------
-    // The looks (pure: drawn through a sink, so a test draws them as the match does)
+    // The looks (pure sprite timelines: previewed by StageLooksTest)
     // ------------------------------------------------------------------------------------------
 
-    /** A sword drawn out of the air: motes streaming in, then a ring of light as it takes its place. */
-    static void forge(Sink s, V at, Palette p) {
-        Vfx.gather(s, at, p, 0.8, 4);
-        s.later(4, () -> Vfx.pulse(s, at, V.UP, p, 0.9, 3));
+    /** A sword drawn out of the air (origin: its place, upright): a star, a ring of light opening round it, a blade of light closing to it. */
+    static List<Sprite> forge(Palette p) {
+        Pose blade = Pose.of(0, 0, 0, Turn.none(), 0.5, 2.6, 0.5);
+        return List.of(Looks.flash(p, new V(0, 0, 0), 1.3, 1), Looks.ring("ring", p, new V(0, 0, 0), Turn.none(), 0.15, 0.9, 4).rank(1),
+                Sprite.fx("lance").tint(Tint.hot(p)).rank(1).from(blade.scaled(2.2, 0.2, 2.2)).to(blade, 2).recolor(Tint.of(p)).to(blade.scaled(0.1, 1.2, 0.1), 3));
     }
 
-    /** The sword hand thrown forward: three motes of light running out to the mark. */
-    static void point(Sink s, V hand, V mark, Palette p) {
-        for (int i = 0; i < 3; i++) s.later(i, () -> s.trail(hand, mark.add(V.random(), 0.15), p.core(), 4));
+    /** The sword hand thrown forward (origin: the hand, +z to the mark len away): a thin line of light snapping out and thinning away. */
+    static List<Sprite> point(Palette p, double len) {
+        Pose line = Pose.of(0, 0, len / 2, Turn.x(90), 0.22, len, 0.22);
+        return List.of(Sprite.fx("beam").tint(Tint.hot(p)).rank(0).from(line.scaled(1, 0.15, 1).at(0, 0, len * 0.08)).to(line, 2).recolor(Tint.of(p))
+                .to(line.scaled(0.1, 1, 0.1), 3), Looks.flash(p, new V(0, 0, len), 0.9, 1).at(2));
     }
 
-    /** A sword in flight (last tick at prev, now at at): a hard white edge and a sky-blue streak behind it. */
-    static void streak(Sink s, V prev, V at, Palette p) {
-        s.dust(at, p.core(), p.body(), 1.0f);
-        s.trail(prev, at, p.core(), 2);
-        for (int i = 0; i < 3; i++) {
-            V o = prev.lerp(at, Math.random());
-            s.trail(o, o.add(V.random(), 0.2), i == 0 ? p.body() : p.edge(), 5);
+    /** A sword in flight (rides on it, +z along its flight) for life ticks: a blade of light round it, a long white streak and a blue one behind. */
+    static List<Sprite> flight(Palette p, int life) {
+        Quaternionf q = Turn.x(90);
+        Pose aura = Pose.of(0, 0, 0.1, q, 0.75, 2.4, 0.75), tail = Pose.of(0, 0, -2.4, q, 0.3, 4.4, 0.3), wide = Pose.of(0, 0, -1.7, q, 0.6, 3.0, 0.6);
+        return List.of(Sprite.fx("lance").tint(Tint.of(p)).rank(0).from(aura.scaled(0.4)).to(aura, 2).hold(life),
+                Sprite.fx("streak").tint(Tint.hot(p)).rank(0).from(tail.scaled(1, 0.1, 1).at(0, 0, -0.3)).to(tail, 3).hold(life),
+                Sprite.fx("streak").tint(Tint.of(p)).rank(1).from(wide.scaled(1, 0.1, 1).at(0, 0, -0.3)).to(wide, 3).hold(life));
+    }
+
+    /** A sword strikes home (origin: where, +z back the way it came; drop: how far the floor is under it): a burst, a ring, splinters of light, a ring over the floor. */
+    static List<Sprite> pierce(Palette p, double drop, long seed) {
+        List<Sprite> out = new ArrayList<>();
+        out.add(Looks.flash(p, new V(0, 0, 0.2), 2.0, 1));
+        out.add(Looks.ring("shock", p, new V(0, 0, 0.2), Turn.none(), 0.2, 1.0, 3).rank(1));
+        java.util.Random rnd = new java.util.Random(seed);
+        for (int i = 0; i < 4; i++) {
+            V d = new V(Math.cos(i * 1.57 + 0.5), Math.sin(i * 1.57 + 0.5), 0.5).norm();
+            out.add(Looks.toss(Sprite.fx("shard").tint(i % 2 == 0 ? Tint.hot(p) : Tint.of(p)).rank(2), new V(0, 0, 0.2), d.mul(0.2).up(0.08), 0.05, 7, 0.5, rnd));
         }
+        out.add(Looks.ring("ring", p, new V(0, -drop + 0.1, 0), Turn.zTo(V.UP), 0.3, 1.6, 4).at(1).rank(2));
+        return out;
     }
 
-    /** A sword strikes home: the blow, glints off it, a thin ring off the floor round them. */
-    static void pierce(Sink s, V at, V from, V feet, Palette p) {
-        Vfx.strike(s, at, from, p, 1.2);
-        s.later(1, () -> Vfx.pulse(s, feet.up(0.15), V.UP, p, 1.6, 4));
-        s.later(2, () -> Vfx.sparkle(s, at, from, p, 0.6, 5));
+    /**
+     * 일섬 (origin: where the dash starts, on the floor, +z along it): the dash's blade of light along the path, and
+     * over it one great crescent sweeping the whole length a blink later.
+     */
+    static List<Sprite> cut(Palette p, double len) {
+        List<Sprite> out = new ArrayList<>(Looks.dash(p, len, 1.1));
+        // the great cut: a crescent lying along the path, leaning, its bow to the left, sweeping through
+        Quaternionf lie = Turn.of(Turn.z(18), Turn.floor());
+        double d = len * 1.25;
+        Pose a = Pose.of(0, 1.15, len * 0.3, Turn.of(lie, Turn.z(-125)), d * 0.5), b = Pose.of(0, 1.15, len * 0.5, Turn.of(lie, Turn.z(-55)), d),
+                c = Pose.of(0, 1.2, len * 0.56, Turn.of(lie, Turn.z(-30)), d * 1.06);
+        out.add(Sprite.fx("crescent").tint(Tint.hot(p)).rank(0).at(1).from(a).to(b, 2).recolor(Tint.of(p)).to(c, 2)
+                .swap("crescent_thin").recolor(Tint.cool(p)).to(c.turned(Turn.z(14)).scaled(1.04), 3));
+        return out;
     }
 
-    /** 일섬: afterimages along the path, then a line of light blazing along it and breaking into motes. */
-    static void cut(Sink s, V from, V to, Palette p) {
-        V a = from.up(1.1), b = to.up(1.1);
-        s.spawn(Kind.FLASH, a, 1, 0, 0, p.body());
-        Vfx.dash(s, from, to, p, 1.8);
-        s.later(1, () -> Vfx.beam(s, a, b, p, 0.45, 5));
+    /** The cut opening on a body it passed through (origin: its middle, +z along the dash): a slanting line of light, a flash, splinters. */
+    static List<Sprite> wound(Palette p, long seed) {
+        Pose line = Pose.of(0, 0, 0, Turn.of(Turn.y(90), Turn.z(55)), 0.6, 3.4, 0.6);
+        List<Sprite> out = new ArrayList<>();
+        out.add(Sprite.fx("lance").tint(Tint.hot(p)).rank(0).from(line.scaled(1.6, 0.2, 1.6)).to(line, 1).hold(2).recolor(Tint.of(p)).to(line.scaled(0.1, 1.2, 0.1), 3));
+        out.add(Looks.flash(p, new V(0, 0, 0), 2.2, 1));
+        out.addAll(Looks.spikes(p, new V(0, 0, 0), 5, 1.3, 0.22, seed));
+        return out;
     }
 }

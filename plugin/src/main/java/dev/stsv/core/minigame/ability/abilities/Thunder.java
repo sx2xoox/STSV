@@ -5,12 +5,17 @@ import dev.stsv.core.minigame.ability.kit.Ctx;
 import dev.stsv.core.minigame.ability.kit.Fx;
 import dev.stsv.core.minigame.ability.kit.Hit;
 import dev.stsv.core.minigame.ability.kit.Result;
-import dev.stsv.core.minigame.ability.kit.Vfx;
-import dev.stsv.core.minigame.ability.kit.Vfx.Kind;
 import dev.stsv.core.minigame.ability.kit.Vfx.Palette;
-import dev.stsv.core.minigame.ability.kit.Vfx.Sink;
 import dev.stsv.core.minigame.ability.kit.Vfx.V;
 import dev.stsv.core.minigame.ability.kit.VfxWorld;
+import dev.stsv.core.minigame.ability.kit.stage.Limits;
+import dev.stsv.core.minigame.ability.kit.stage.Looks;
+import dev.stsv.core.minigame.ability.kit.stage.Place;
+import dev.stsv.core.minigame.ability.kit.stage.Pose;
+import dev.stsv.core.minigame.ability.kit.stage.Sprite;
+import dev.stsv.core.minigame.ability.kit.stage.StagePlayer.Cast;
+import dev.stsv.core.minigame.ability.kit.stage.Tint;
+import dev.stsv.core.minigame.ability.kit.stage.Turn;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
@@ -37,10 +42,9 @@ import java.util.concurrent.ThreadLocalRandom;
  *   <li>ultimate 낙뢰: at once, every enemy within reach is struck from the sky, three times over a second and a
  *       bit; the last bolt throws them into the air (no real lightning: drawn bolts, flashes, thunder)</li>
  * </ul>
- * Colour language: electric yellow, white-hot cores, a storm-cloud grey. The layers: the spear always crackling; the
- * charge counted in sparks round a marked head; every bolt struck twice (the flicker of real lightning) with a white
- * flash and a ring of light racing over the floor where it lands; scorches and sparks crawling after; the storm's
- * moment a shell of light over the first strike, the card on the screens under it.
+ * Colour language: electric yellow, white-hot cores, a storm-cloud grey. The skills are drawn with the stage (display
+ * sprites: kit/stage): every bolt a jagged channel of bolt segments that flashes, flickers once and is gone, a column
+ * of light inside the sky's bolts, a shock ring over the floor where one lands. Particles are only sparks.
  */
 public final class Thunder extends Ability {
 
@@ -118,7 +122,7 @@ public final class Thunder extends Ability {
         if (n < need) return;
         charge.remove(t.getUniqueId());
         charged.remove(t.getUniqueId());
-        Vfx.lightning(VfxWorld.active(ctx), VfxWorld.v(t.getLocation()), ctx.spec().palette(), 6, 1);
+        ctx.cast(Limits.Tier.ACTIVE).play(Place.at(VfxWorld.v(t.getLocation())), skyBolt(ctx.spec().palette(), 6, false, ctx.now()));
         Fx.sound(at, "thunder.strike", 0.6f, 1.5f);
         ctx.damage(t, p.num("charge_damage"), Hit.Kind.PASSIVE);
         Fx.sound(at, Sound.ENTITY_LIGHTNING_BOLT_IMPACT, 0.7f, 1.7f);
@@ -127,60 +131,56 @@ public final class Thunder extends Ability {
     }
 
     // ------------------------------------------------------------------------------------------
-    // The looks (pure: previewed by SkillLooks1Test)
+    // The looks (pure sprite timelines: previewed by StageLooksTest)
     // ------------------------------------------------------------------------------------------
 
-    /** A jagged arc of lightning from a to b: a white-hot core held 3 ticks (bright half when thin), a glow round it. */
-    static void arc(Sink s, V a, V b, Palette p, boolean thin) {
-        List<V> pts = Vfx.jagged(a, b, 0.5, 4);
-        int n = 0;
-        for (int i = 0; i + 1 < pts.size(); i++) {
-            V x = pts.get(i), y = pts.get(i + 1);
-            int k = Math.max(1, (int) Math.round(y.sub(x).len() / 0.28));
-            for (int j = 0; j < k; j++, n++) {
-                if (n > 46) break;
-                V v = x.lerp(y, (double) j / k);
-                if (!thin || n % 2 == 0) s.trail(v, v, p.core(), thin ? 2 : 3);
-                if (!thin && n % 3 == 0) s.dust(v, p.body(), p.edge(), 1.1f);
-            }
+    /** The spear lifting the chain (origin: its tip, +z along the aim): a star of light, a ring of it thrown forward. */
+    static List<Sprite> chainCast(Palette p) {
+        return List.of(Looks.flash(p, new V(0, 0, 0), 1.7, 1), Looks.ring("shock", p, new V(0, 0, 0.3), Turn.none(), 0.15, 0.75, 3).rank(1));
+    }
+
+    /**
+     * One jump of the chain (origin: where it leaps from; to: where it lands, relative): the jagged channel flashing
+     * and flickering, and on the struck body a burst of light, a ring snapping out round it, sparks of lightning off it.
+     */
+    static List<Sprite> hop(Palette p, V to, long seed) {
+        List<Sprite> out = new ArrayList<>(Looks.lightning(p, new V(0, 0, 0), to, 0.8, seed));
+        out.add(Looks.ring("shock", p, to, Turn.zTo(to.mul(-1)), 0.2, 1.0, 3).at(1).rank(1));
+        java.util.Random rnd = new java.util.Random(seed);
+        for (int i = 0; i < 3; i++) {
+            V d = Looks.sphere(i, 3, rnd.nextDouble() * 6).add(V.UP, 0.4).norm();
+            Pose a = Pose.of(to.add(d, 0.3), Turn.yTo(d), 0.35, 0.5, 0.35), b = Pose.of(to.add(d, 0.9), Turn.yTo(d), 0.4, 1.3, 0.4);
+            out.add(Sprite.fx(i % 2 == 0 ? "bolt_a" : "bolt_b").tint(Tint.hot(p)).rank(2).at(1).from(a).to(b, 2).recolor(Tint.of(p)).to(b.scaled(0.15, 1.1, 0.15), 2));
         }
-        s.spawn(Kind.SPARK, b, thin ? 2 : 5, 0.15, 0.25, 0xFFFFFF);
+        return out;
     }
 
-    /** The spear lifting the chain: a flare at its tip, a ring of sparks thrown forward. */
-    static void chainCast(Sink s, V tip, V dir, Palette p) {
-        Vfx.muzzle(s, tip, dir, p);
-        Vfx.pulse(s, tip, dir, p, 0.8, 3);
-        s.spawn(Kind.SPARK, tip, 10, 0.2, 0.3, 0xFFFFFF);
+    /** The storm's call (origin: the spear's head): a thin bolt straight up into the sky, a ring opening round the caster's raised spear. */
+    static List<Sprite> call(Palette p, long seed) {
+        List<Sprite> out = new ArrayList<>(Looks.lightning(p, new V(0, 0, 0), new V(0, 10, 0), 0.6, seed));
+        out.add(Looks.ring("ring", p, new V(0, 0.2, 0), Turn.floor(), 0.3, 2.4, 5).rank(1));
+        return out;
     }
 
-    /** One jump of the chain: the arc, the blow landing a tick later, the same channel flickering again. */
-    static void hop(Sink s, V from, V to, Palette p) {
-        arc(s, from, to, p, false);
-        s.later(1, () -> Vfx.strike(s, to, from.sub(to), p, 1));
-        s.later(2, () -> arc(s, from, to, p, true));
-    }
-
-    /** The storm's call: the spear sends a bolt straight up into the sky. */
-    static void call(Sink s, V head, Palette p) {
-        arc(s, head, head.up(9), p, true);
-        s.later(2, () -> arc(s, head, head.up(9), p, true));
-        s.spawn(Kind.FLASH, head, 1, 0, 0, p.body());
-    }
-
-    /** One bolt from the sky onto feet: the full lightning for the first of a wave, a lighter arc for the rest; the last throws a ring. */
-    static void bolt(Sink s, V feet, Palette p, boolean first, boolean last) {
-        if (first) Vfx.lightning(s, feet, p, 14, 3);
-        else {
-            arc(s, feet.add(new V(Math.random() - 0.5, 0, Math.random() - 0.5), 1).up(14), feet, p, false);
-            s.spawn(Kind.FLASH, feet.up(1), 1, 0, 0, p.body());
+    /**
+     * One bolt out of the sky onto the origin (a body's feet) from height up: a thick channel, a column of light inside
+     * it for a blink, a flash and a shock ring over the floor where it lands; the last of a storm throws a second,
+     * wider ring and leaves the floor cracked and glowing.
+     */
+    static List<Sprite> skyBolt(Palette p, double height, boolean last, long seed) {
+        java.util.Random rnd = new java.util.Random(seed);
+        V top = new V(rnd.nextDouble() * 3 - 1.5, height, rnd.nextDouble() * 3 - 1.5);
+        List<Sprite> out = new ArrayList<>(Looks.lightning(p, top, new V(0, 0.1, 0), 1.1, seed));
+        Pose col = Pose.of(top.x() / 2, height / 2, top.z() / 2, Turn.yTo(top), 0.9, height * 1.02, 0.9);
+        out.add(Sprite.fx("beam").tint(Tint.hot(p)).rank(1).from(col.scaled(1.6, 1, 1.6)).to(col.scaled(0.5, 1, 0.5), 2).recolor(Tint.of(p)).to(col.scaled(0.05, 1, 0.05), 2));
+        out.add(Looks.ring("shock", p, new V(0, 0.07, 0), Turn.floor(), 0.3, last ? 2.0 : 1.5, 4).rank(0));
+        if (last) {
+            out.add(Looks.ring("ring", p, new V(0, 0.12, 0), Turn.floor(), 0.4, 3.2, 6).at(1).rank(1));
+            out.add(Sprite.fx("crack").tint(Tint.hot(p)).rank(2).from(Pose.of(0, 0.04, 0, Turn.floor(), 1.0)).to(Pose.of(0, 0.04, 0, Turn.floor(), 3.2), 2)
+                    .recolor(Tint.of(p)).hold(6).recolor(Tint.cool(p)).hold(5).gone(3));
         }
-        if (last) s.later(1, () -> Vfx.pulse(s, feet.up(0.15), V.UP, p, 2.4, 4));
+        return out;
     }
-
-    // ------------------------------------------------------------------------------------------
-    // 번개 사슬: jump from enemy to enemy
-    // ------------------------------------------------------------------------------------------
 
     @Override
     public Result active() {
@@ -207,8 +207,9 @@ public final class Thunder extends Ability {
         Fx.sound(tip, Sound.BLOCK_BEACON_POWER_SELECT, 0.8f, 2f);
         Fx.sound(tip, "thunder.chain", 1.2f, 1f);
         Palette pal = ctx.spec().palette();
-        Sink s = VfxWorld.active(ctx);
-        chainCast(s, VfxWorld.v(tip), VfxWorld.v(me.getEyeLocation().getDirection()), pal);
+        Cast cast = ctx.cast(Limits.Tier.ACTIVE);
+        cast.play(Place.look(VfxWorld.v(tip), VfxWorld.v(me.getEyeLocation().getDirection())), chainCast(pal));
+        Fx.particle(tip, Particle.ELECTRIC_SPARK, 8, 0.2, 0.3);
         double[] dmg = {p.num("chain_damage_1"), p.num("chain_damage_2"), p.num("chain_damage_3")};
         int gap = 3;
         for (int i = 0; i < chain.size(); i++) {
@@ -219,7 +220,8 @@ public final class Thunder extends Ability {
                 Location from = k == 0 ? me.getEyeLocation().add(me.getEyeLocation().getDirection().multiply(1.2)).add(0, -0.3, 0)
                         : Ctx.middle(chain.get(k - 1));
                 Location to = Ctx.middle(t);
-                hop(s, VfxWorld.v(from), VfxWorld.v(to), pal);
+                cast.play(Place.at(VfxWorld.v(from)), hop(pal, VfxWorld.v(to).sub(VfxWorld.v(from)), ctx.now() + k));
+                Fx.particle(to, Particle.ELECTRIC_SPARK, 5, 0.15, 0.25);
                 ctx.damage(t, dmg[Math.min(k, dmg.length - 1)], Hit.Kind.ACTIVE);
                 Fx.sound(to, "thunder.zap", 1f, 0.9f + k * 0.15f);
                 if (k == 0) ctx.stun(t, p.ticks("chain_stun"));
@@ -246,26 +248,24 @@ public final class Thunder extends Ability {
         // the caster raises the spear to the sky: a bolt of light up from its head
         Location head = ToolsA.held(me, 2.35, 0.45, 0.45);
         Palette pal = ctx.spec().palette();
-        Sink s = VfxWorld.ult(ctx);
-        call(s, VfxWorld.v(head), pal);
+        ctx.cast(Limits.Tier.ULTIMATE).play(Place.at(VfxWorld.v(head)), call(pal, ctx.now()));
         for (int i = 0; i < strikes; i++) {
             final boolean last = i == strikes - 1;
             ctx.later(i * gap, () -> {
                 if (gone || !me.isValid()) return;
-                boolean first = true;
-                for (LivingEntity t : ctx.enemiesNear(me.getLocation(), r)) {
-                    strike(s, t, first, last);
-                    first = false;
-                }
+                // each wave of the storm has its own budget: the nearest are struck first, a crowd shares what there is
+                Cast wave = ctx.cast(Limits.Tier.ULTIMATE);
+                for (LivingEntity t : ctx.enemiesNear(me.getLocation(), r)) strike(wave, t, last);
             });
         }
         return Result.ok();
     }
 
     /** One bolt straight down onto t: white flash, the crack of thunder, damage (the last one throws them up). */
-    private void strike(Sink s, LivingEntity t, boolean first, boolean last) {
+    private void strike(Cast wave, LivingEntity t, boolean last) {
         Location at = t.getLocation();
-        bolt(s, VfxWorld.v(at), ctx.spec().palette(), first, last);
+        wave.play(Place.at(VfxWorld.v(at)), skyBolt(ctx.spec().palette(), 14, last, ctx.now() + t.getEntityId()));
+        Fx.particle(at.clone().add(0, 1, 0), Particle.ELECTRIC_SPARK, 6, 0.3, 0.4);
         Fx.sound(at, "thunder.strike", 1.6f, 1f);
         Fx.sound(at, Sound.ENTITY_LIGHTNING_BOLT_THUNDER, 1f, 1.2f);
         Fx.sound(at, Sound.ENTITY_LIGHTNING_BOLT_IMPACT, 1.4f, 0.9f);

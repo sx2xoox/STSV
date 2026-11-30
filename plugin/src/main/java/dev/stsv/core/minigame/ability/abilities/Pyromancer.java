@@ -8,23 +8,26 @@ import dev.stsv.core.minigame.ability.kit.Models;
 import dev.stsv.core.minigame.ability.kit.Projectile;
 import dev.stsv.core.minigame.ability.kit.Result;
 import dev.stsv.core.minigame.ability.kit.Shape;
-import dev.stsv.core.minigame.ability.kit.Vfx;
-import dev.stsv.core.minigame.ability.kit.Vfx.Kind;
 import dev.stsv.core.minigame.ability.kit.Vfx.Palette;
-import dev.stsv.core.minigame.ability.kit.Vfx.Sink;
 import dev.stsv.core.minigame.ability.kit.Vfx.V;
 import dev.stsv.core.minigame.ability.kit.VfxWorld;
+import dev.stsv.core.minigame.ability.kit.stage.Limits;
+import dev.stsv.core.minigame.ability.kit.stage.Looks;
+import dev.stsv.core.minigame.ability.kit.stage.Place;
+import dev.stsv.core.minigame.ability.kit.stage.Pose;
+import dev.stsv.core.minigame.ability.kit.stage.Sprite;
+import dev.stsv.core.minigame.ability.kit.stage.StagePlayer.Cast;
+import dev.stsv.core.minigame.ability.kit.stage.StagePlayer.Run;
+import dev.stsv.core.minigame.ability.kit.stage.Tint;
+import dev.stsv.core.minigame.ability.kit.stage.Turn;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
-import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
 import org.joml.Quaternionf;
-import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,9 +40,9 @@ import java.util.List;
  *   <li>ultimate 화염 고리: at once, a wall of fire rings the caster for a few seconds, following them: every enemy
  *       inside it burns each half second</li>
  * </ul>
- * Colour language: orange-red fire, white-hot cores, soot. The layers: a flare at the staff before every cast; embers
- * cooling from white to soot along every flight; a burst in steps (flash, ring of fire on the floor, chunks, smoke);
- * scorches and drifting embers after; the ring's moment a dome of heat over it.
+ * Colour language: orange-red fire, white-hot cores, soot. The skills are drawn with the stage (display sprites: kit/stage):
+ * a star at the staff before every cast; a comet with a long tail; a burst in steps (flash, ball of fire, shell, ring on
+ * the floor, rubble, smoke); the ring a wall of leaping tongues riding on the caster. Particles are only embers.
  */
 public final class Pyromancer extends Ability {
 
@@ -110,71 +113,66 @@ public final class Pyromancer extends Ability {
         Vector dir = eye.getDirection();
         Location tip = eye.clone().add(dir.clone().multiply(0.8));
         Palette pal = ctx.spec().palette();
-        Sink s = VfxWorld.active(ctx);
+        Cast cast = ctx.cast(Limits.Tier.ACTIVE);
         Fx.sound(eye, Sound.ENTITY_BLAZE_SHOOT, 1f, 0.7f);
         Fx.sound(eye, Sound.ITEM_FIRECHARGE_USE, 0.8f, 0.8f);
         Fx.sound(eye, "pyro.cast", 1f, 1f);
-        cast(s, VfxWorld.v(tip), VfxWorld.v(dir), pal);
-        BlockDisplay[] glow = new BlockDisplay[1];
+        cast.play(Place.look(VfxWorld.v(tip), VfxWorld.v(dir)), castLook(pal));
+        Fx.particle(tip, Particle.FLAME, 6, 0.1, 0.05);
+        double speed = p.num("fireball_speed");
         ctx.projectile(eye.clone().add(dir.clone().multiply(0.9)), dir)
-                .speed(p.num("fireball_speed")).gravity(0.012).radius(0.55).range(34)
-                .look(at -> {
-                    glow[0] = ctx.block(at, GLOW.createBlockData(), 0.3f, true);
-                    return Models.show(ctx, at, "ability_fx_fireball", Material.MAGMA_BLOCK, 1.1f);
-                })
+                .speed(speed).gravity(0.012).radius(0.55).range(34)
+                .look(at -> Models.show(ctx, at, "ability_fx_fireball", Material.MAGMA_BLOCK, 1.1f))
+                .ride(cast, comet(pal, (int) Math.ceil(34 / speed) + 2))
                 .trail(at -> {
-                    if (glow[0] != null && glow[0].isValid()) {
-                        glow[0].teleport(at);
-                        // the core flickers: a hair bigger, a hair smaller
-                        float k = 0.26f + (ctx.now() % 3) * 0.04f;
-                        glow[0].setTransformation(new Transformation(new Vector3f(-k / 2), new Quaternionf(), new Vector3f(k), new Quaternionf()));
+                    Fx.particle(at, Particle.FLAME, 1, 0.12, 0.02);
+                    if (ctx.now() % 3 == 0) {
+                        Fx.particle(at, Particle.LAVA, 1, 0.08, 0);
+                        Fx.sound(at, Sound.BLOCK_FIRE_AMBIENT, 0.5f, 1.4f);
                     }
-                    fly(s, VfxWorld.v(at), VfxWorld.v(at.getDirection()), pal, ctx.now());
-                    if (ctx.now() % 3 == 0) Fx.sound(at, Sound.BLOCK_FIRE_AMBIENT, 0.5f, 1.4f);
                 })
                 .onEnd(at -> {
-                    if (glow[0] != null && glow[0].isValid()) glow[0].remove();
-                    if (!gone) explode(s, at);
+                    if (!gone) explode(cast, at);
                 })
                 .launch();
         return Result.ok();
     }
 
-    /** The staff's head flares as the ball leaves it: a white-hot flare, a ring of air thrown forward, flames. */
-    static void cast(Sink s, V tip, V dir, Palette p) {
-        Vfx.muzzle(s, tip, dir, p);
-        Vfx.pulse(s, tip, dir, p, 0.9, 3);
-        s.spawn(Kind.FLAME, tip, 8, 0.1, 0.05, 0);
+    /** The staff's head flares as the ball leaves it (origin: the tip, +z along the aim): a white-hot star, two rings thrown forward. */
+    static List<Sprite> castLook(Palette p) {
+        return List.of(Looks.flash(p, new V(0, 0, 0), 1.9, 1), Looks.ring("shock", p, new V(0, 0, 0.3), Turn.none(), 0.15, 0.8, 4).rank(1),
+                Looks.ring("ring", p, new V(0, 0, 0.9), Turn.none(), 0.1, 0.5, 4).at(1).rank(2));
     }
 
-    /** One tick of the ball's flight: a comet's tail of embers cooling white to soot, flames licking, a wisp of smoke. */
-    static void fly(Sink s, V at, V dir, Palette p, long now) {
-        V back = at.add(dir.norm(), -0.4);
-        for (int i = 0; i < 4; i++)
-            s.trail(at.add(V.random(), 0.18), back.add(dir.norm(), -0.5 - 0.4 * i).add(V.random(), 0.3), i < 2 ? p.core() : p.body(), 3 + 2 * i);
-        s.dust(back, p.core(), p.body(), 1.7f);
-        s.dust(back.add(dir.norm(), -0.45).add(V.random(), 0.1), p.body(), p.edge(), 1.4f);
-        s.spawn(Kind.FLAME, at, 2, 0.12, 0.02, 0);
-        if (now % 2 == 0) s.fling(Kind.LARGE_SMOKE, back.add(dir.norm(), -0.6), new V(0, 0.03, 0), 0);
-        if (now % 3 == 0) s.spawn(Kind.LAVA, at, 1, 0.08, 0, 0);
+    /** The ball in flight (rides on it, +z along its flight) for life ticks: a white-hot heart that throbs, a long tail of fire, a turning ring of heat. */
+    static List<Sprite> comet(Palette p, int life) {
+        List<Sprite> out = new ArrayList<>();
+        Pose heart = Pose.of(0, 0, 0, Turn.none(), 1.25);
+        Sprite glow = Sprite.fx("glow").tint(Tint.hot(p)).camera().rank(0).from(heart.scaled(0.4)).to(heart, 2);
+        for (int t = 2; t < life; t += 4) glow.to(heart.scaled(1.22), 2).to(heart, 2);
+        out.add(glow);
+        Pose tail = Pose.of(0, 0, -2.3, Turn.x(90), 0.75, 4.6, 0.75);
+        out.add(Sprite.fx("streak").tint(Tint.of(p)).rank(0).from(tail.scaled(1, 0.1, 1).at(0, 0, -0.3)).to(tail, 4).hold(life));
+        Pose thin = Pose.of(0, 0, -3.2, Turn.x(90), 0.3, 6.4, 0.3);
+        out.add(Sprite.fx("streak").tint(Tint.hot(p)).rank(1).from(thin.scaled(1, 0.1, 1).at(0, 0, -0.3)).to(thin, 5).hold(life));
+        Pose ring = Pose.of(0, 0, -0.5, Turn.none(), 1.7);
+        Sprite heat = Sprite.fx("swirl").tint(Tint.of(p)).rank(2).from(ring.scaled(0.3));
+        for (int t = 0, a = 0; t < life; t += 3) heat.to(ring.turn(Turn.z(a += 110)), 3);
+        out.add(heat);
+        return out;
     }
 
-    /** The burst: a fireball swelling out of a white flash, debris, smoke rolling up; a wave of fire over the floor after. */
-    static void burst(Sink s, V at, V floor, double r, Palette p) {
-        Vfx.explosion(s, at, p, r * 0.75);
-        s.spawn(Kind.LAVA, at, 4, 0.3, 0, 0);
-        if (floor != null) s.later(4, () -> Vfx.shockwave(s, floor, p, r + 0.6, 5));
-    }
-
-    private void explode(Sink s, Location at) {
+    private void explode(Cast cast, Location at) {
         double r = p.num("fireball_radius");
         Location floor = ToolsA.floor(ctx, at.clone().add(0, 0.5, 0));
-        boolean low = at.getY() - floor.getY() < r + 0.5;
+        double drop = at.getY() - floor.getY();
         Fx.sound(at, Sound.ENTITY_GENERIC_EXPLODE, 1f, 1.35f);
         Fx.sound(at, Sound.ENTITY_BLAZE_HURT, 0.7f, 0.6f);
         Fx.sound(at, "pyro.burst", 1.3f, 1f);
         Fx.shakeAround(at, r + 3, ctx.others());
-        burst(s, VfxWorld.v(at), low ? VfxWorld.v(floor) : null, r, ctx.spec().palette());
+        cast.play(Place.at(VfxWorld.v(at)), Looks.explosion(ctx.spec().palette(), r, drop < r + 0.5 ? drop : -1, ctx.now()));
+        Fx.particle(at, Particle.LAVA, 4, 0.3, 0);
+        Fx.particle(at, Particle.FLAME, 10, 0.4, 0.08);
         for (LivingEntity t : ctx.enemiesNear(at, r + 0.6)) {
             double d = Ctx.middle(t).distance(at);
             double dmg = p.num("fireball_damage") * (d < r * 0.5 ? 1 : 0.7);
@@ -193,99 +191,84 @@ public final class Pyromancer extends Ability {
         return Result.ok();
     }
 
-    /** The moment: a wave of fire racing out to the ring, the ring erupting all round in jets of flame. */
-    static void ringOpen(Sink s, V c, double r, Palette p) {
-        Vfx.shockwave(s, c, p, r + 0.5, 5);
-        s.later(3, () -> {
-            for (int i = 0; i < 16; i++) {
-                double a = Math.PI * 2 * i / 16;
-                V at = c.add(new V(Math.cos(a), 0, Math.sin(a)), r).up(0.1);
-                s.trail(at, at.up(2.4 + (i % 3) * 0.5), i % 2 == 0 ? p.core() : p.body(), 6);
-                s.fling(Kind.FLAME, at, new V(0, 0.18 + (i % 3) * 0.04, 0), 0);
-                if (i % 2 == 0) s.dust(at.up(0.6), p.core(), p.body(), 2f);
+    /** Tongues of the wall. */
+    static final int TONGUES = 16;
+
+    /**
+     * The wall of fire (rides on the caster's feet) for ticks: a wave racing out to the ring, the ring burning on the
+     * floor and slowly turning, tongues of flame all round it leaping and sinking each in its own rhythm, taller ones
+     * between them; at the end they sink and smoke rolls up.
+     */
+    static List<Sprite> wall(Palette p, double r, int ticks, long seed) {
+        List<Sprite> out = new ArrayList<>(Looks.shockwave(p, r + 0.4, 5));
+        out.add(Looks.flash(p, new V(0, 1.0, 0), 3.2, 2));
+        java.util.Random rnd = new java.util.Random(seed);
+        Pose floor = Pose.of(0, 0.08, 0, Turn.floor(), r * 2 / 0.86);
+        Sprite ring = Sprite.fx("ring").tint(Tint.hot(p)).rank(0).at(3).from(floor.scaled(0.9));
+        Sprite inner = Sprite.fx("swirl").tint(Tint.of(p)).rank(1).at(4).from(Pose.of(0, 0.1, 0, Turn.floor(), r * 1.2));
+        for (int t = 0, a = 0; t < ticks - 4; t += 4) {
+            ring.to(floor.scaled(t % 8 == 0 ? 1.03 : 0.99), 4);
+            inner.to(Pose.of(0, 0.1, 0, Turn.of(Turn.y(a += 60), Turn.floor()), r * 1.9), 4);
+        }
+        out.add(ring.gone(3));
+        out.add(inner.gone(3));
+        for (int i = 0; i < TONGUES; i++) {
+            double a = Math.PI * 2 * i / TONGUES, x = Math.cos(a) * r, z = Math.sin(a) * r;
+            boolean tall = i % 2 == 0;
+            double w = tall ? 1.5 : 1.15, h = tall ? 3.0 : 2.0;
+            Quaternionf q = Turn.y(Math.toDegrees(-a) + rnd.nextInt(4) * 45);
+            Sprite s = Sprite.fx("flame").tint(tall ? Tint.of(p) : Tint.hot(p)).rank(tall ? 0 : 1).at(3 + i % 3)
+                    .from(Pose.of(x, 0.1, z, q, w, 0.2, w)).to(Pose.of(x, h * 0.62, z, q, w, h * 1.25, w), 3);
+            int left = ticks - 8 - i % 3;
+            while (left > 0) {
+                int n = Math.min(left, 3 + rnd.nextInt(3));
+                double k = 0.7 + 0.5 * rnd.nextDouble();
+                s.to(Pose.of(x, h * k / 2, z, q, w * (1.1 - 0.2 * rnd.nextDouble()), h * k, w), n);
+                left -= n;
             }
-        });
-    }
-
-    /** One tick of the wall: flames and embers streaming up off the ring as it turns, heat haze darkening above it. */
-    static void ringTick(Sink s, V c, double r, Palette p, long age) {
-        java.util.concurrent.ThreadLocalRandom rnd = java.util.concurrent.ThreadLocalRandom.current();
-        for (int i = 0; i < 12; i++) {
-            double a = Math.PI * 2 * (i + rnd.nextDouble()) / 12 + age * 0.03;
-            V at = c.add(new V(Math.cos(a), 0, Math.sin(a)), r).up(0.2);
-            s.trail(at, at.up(rnd.nextDouble(1.6, 2.8)).add(V.random(), 0.15), i % 3 == 0 ? p.core() : p.body(), rnd.nextInt(6, 11));
-            if (i % 3 == 0) s.fling(Kind.FLAME, at.up(rnd.nextDouble(0.1, 1.4)), new V(0, 0.04, 0), 0);
+            out.add(s.recolor(Tint.cool(p)).to(Pose.of(x, 0.1, z, q, w * 0.5, 0.2, w * 0.5), 4));
         }
-        if (age % 3 == 0) {
-            double a = rnd.nextDouble(Math.PI * 2);
-            s.dust(c.add(new V(Math.cos(a), 0, Math.sin(a)), r).up(2.2), p.body(), p.edge(), 1.8f);
+        for (int i = 0; i < 6; i++) {
+            double a = Math.PI * 2 * (i + 0.5) / 6;
+            out.addAll(Looks.smoke(Tint.SMOKE, new V(Math.cos(a) * r, 0.8, Math.sin(a) * r), 1, 0.4, 1.5, ticks - 3, seed + i));
         }
-    }
-
-    /** The ring going out: smoke rising all round where it stood. */
-    static void ringClose(Sink s, V c, double r, Palette p) {
-        for (int i = 0; i < 12; i++) {
-            double a = Math.PI * 2 * i / 12;
-            V at = c.add(new V(Math.cos(a), 0, Math.sin(a)), r).up(0.6);
-            s.fling(Kind.LARGE_SMOKE, at, new V(0, 0.05, 0), 0);
-            s.dust(at.up(0.5), p.edge(), 0x3a3a3a, 1.6f);
-        }
+        return out;
     }
 
     private void ring(double r, int ticks) {
         Player me = ctx.player();
         Palette pal = ctx.spec().palette();
-        Sink s = VfxWorld.ult(ctx);
-        int n = 22;
-        List<BlockDisplay> flames = new ArrayList<>();
-        for (int i = 0; i < n; i++) {
-            BlockDisplay f = ctx.track(ctx.block(me.getLocation(), Material.FIRE.createBlockData(), 1.0f, true), ticks + 4);
-            f.setTransformation(new Transformation(new Vector3f(-0.5f, 0, -0.5f), new Quaternionf(), new Vector3f(1.1f, 0.1f, 1.1f), new Quaternionf()));
-            flames.add(f);
-        }
-        ctx.later(1, () -> {
-            for (BlockDisplay f : flames) {
-                if (!f.isValid()) continue;
-                f.setInterpolationDelay(0);
-                f.setInterpolationDuration(4);
-                f.setTransformation(new Transformation(new Vector3f(-0.55f, 0, -0.55f), new Quaternionf(), new Vector3f(1.1f, 2.2f, 1.1f), new Quaternionf()));
-            }
-        });
         Location c0 = me.getLocation();
         Fx.sound(c0, Sound.ITEM_FIRECHARGE_USE, 1.2f, 0.6f);
         Fx.sound(c0, Sound.ENTITY_BLAZE_SHOOT, 1f, 0.6f);
         Fx.sound(c0, "pyro.ring", 1.6f, 1f);
-        ringOpen(s, VfxWorld.v(c0), r, pal);
+        Run wall = ctx.cast(Limits.Tier.ULTIMATE).follow(() -> me.isValid() && !gone ? Place.at(VfxWorld.v(me.getLocation())) : null, wall(pal, r, ticks, ctx.now()));
         double burn = p.num("ring_damage");
         ctx.area(Shape.circle(r + 0.5), () -> me.isValid() ? me.getLocation() : null)
                 .duration(ticks).every(10)
                 .draw((c, age) -> {
                     me.setFireTicks(0);
-                    double spin = age * 0.03;
-                    for (int i = 0; i < flames.size(); i++) {
-                        double a = 2 * Math.PI * i / flames.size() + spin;
-                        Location at = c.clone().add(Math.cos(a) * r, 0, Math.sin(a) * r);
-                        Location stand = ctx.standAt(at);
-                        flames.get(i).teleport(stand != null ? stand : at);
-                    }
-                    if (age > 4) ringTick(s, VfxWorld.v(c), r, pal, age);
+                    // garnish: a few embers off the wall
+                    double a = age * 0.9;
+                    Fx.particle(c.clone().add(Math.cos(a) * r, 0.4 + (age % 5) * 0.4, Math.sin(a) * r), Particle.FLAME, 2, 0.15, 0.03);
                     if (age % 8 == 0) Fx.sound(c, Sound.BLOCK_FIRE_AMBIENT, 1.2f, 0.8f);
                 })
                 .onTick((inside, i) -> {
                     // everyone inside the ring burns while it lasts: no throw, they stay in the fire
                     for (LivingEntity t : inside) {
                         ctx.damage(t, burn, Hit.Kind.ULTIMATE);
-                        Vfx.tap(s, VfxWorld.v(Ctx.middle(t)), VfxWorld.v(t.getLocation().subtract(me.getLocation())).mul(-1), pal);
-                        s.spawn(Kind.FLAME, VfxWorld.v(Ctx.middle(t)), 6, 0.25, 0.04, 0);
+                        ctx.cast(Limits.Tier.BASIC).play(Place.at(VfxWorld.v(Ctx.middle(t))), List.of(Looks.flash(pal, new V(0, 0, 0), 1.3, 0)));
+                        Fx.particle(Ctx.middle(t), Particle.FLAME, 6, 0.25, 0.04);
                         if (i % 2 == 0) Fx.sound(t.getLocation(), "pyro.burst", 0.5f, 1.4f);
                         t.setFireTicks(Math.max(t.getFireTicks(), p.ticks("burn_seconds")));
                     }
                 })
                 .onEnd(c -> {
-                    for (BlockDisplay f : flames) if (f.isValid()) f.remove();
-                    if (c == null || gone) return;
+                    if (c == null || gone) {
+                        wall.fade(3);
+                        return;
+                    }
                     Fx.sound(c, Sound.BLOCK_FIRE_EXTINGUISH, 1f, 0.8f);
-                    ringClose(s, VfxWorld.v(c), r, pal);
                 })
                 .start();
     }

@@ -43,7 +43,7 @@ public final class StageScene {
 
     private final String name;
     private int ticks = 60;
-    private double[] eye = {-2.9, 2.5, -3.4}, target = {0.2, 1.0, 3.2};
+    private double[] eye = {-3.1, 3.3, -3.0}, target = {0.2, 0.9, 2.6};
     private double fov = 62;
     private final List<String> figures = new ArrayList<>();
     private final Map<Integer, List<Consumer<StagePlayer>>> script = new TreeMap<>();

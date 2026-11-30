@@ -48,6 +48,7 @@ public final class Projectile {
     private Scheduler.Task task;
     private boolean ended, quiet;
     private float angle;
+    private dev.stsv.core.minigame.ability.kit.stage.StagePlayer.Run riders;
 
     Projectile(Ctx ctx, Location from, Vector direction) {
         this.ctx = ctx;
@@ -124,6 +125,16 @@ public final class Projectile {
         return this;
     }
 
+    /**
+     * Stage sprites that ride on it (built with +z along its flight: a glow, a tail), turning with it; they shrink away
+     * the tick it ends. Give them a life at least as long as its flight.
+     */
+    public Projectile ride(dev.stsv.core.minigame.ability.kit.stage.StagePlayer.Cast cast, java.util.List<dev.stsv.core.minigame.ability.kit.stage.Sprite> sprites) {
+        riders = cast.follow(() -> ended ? null : dev.stsv.core.minigame.ability.kit.stage.Place.look(VfxWorld.v(pos.toLocation(ctx.world())), VfxWorld.v(vel)),
+                true, sprites);
+        return this;
+    }
+
     public Projectile onHit(BiConsumer<LivingEntity, Location> onHit) {
         this.onHit = onHit;
         return this;
@@ -174,6 +185,7 @@ public final class Projectile {
         if (ended) return;
         ended = true;
         if (display != null && display.isValid()) display.remove();
+        if (riders != null) riders.fade(1);
         if (baseEnd != null && !quiet) baseEnd.accept(at);
         if (onEnd != null && !quiet) onEnd.accept(at);
     }

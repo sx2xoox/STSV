@@ -76,10 +76,10 @@ public final class Strikes {
         if (weapon == null) return out;
         int dir = a1 > a0 ? 1 : -1;
         for (int g = 0; g < 2; g++) {
-            double s = scale * (1 - 0.14 * g);
-            Sprite sp = Sprite.model(weapon).rank(1 + g).at(g).from(held(centre, plane, a0, dir, s * 0.9));
-            for (int i = 1; i <= 3; i++) sp.to(held(centre, plane, a0 + (a1 - a0) * i / 3.0, dir, s), i == 1 ? 1 : i == 2 ? 1 : 2);
-            out.add(sp.to(held(centre, plane, a1 + dir * 8, dir, s * 0.35), 2 - g));
+            double s = scale * (1 - 0.12 * g);
+            Sprite sp = Sprite.model(weapon).rank(1 + g).at(g).from(held(centre, plane, a0, dir, s));
+            for (int i = 1; i <= 3; i++) sp.to(held(centre, plane, a0 + (a1 - a0) * i / 3.0, dir, s), i == 3 ? 2 : 1);
+            out.add(g == 0 ? sp.hold(1) : sp);
         }
         return out;
     }
@@ -104,7 +104,7 @@ public final class Strikes {
         out.add(sweep(p, c, plane, dir * -72, dir * 76, r, 0));
         out.addAll(ghost(weapon, c, plane, dir * -72, dir * 76, 1.0));
         if (fin) {
-            Quaternionf cross = Turn.z(dir * -34);
+            Quaternionf cross = Turn.z(dir * -22);
             out.add(sweep(p, c, cross, dir * 70, dir * -70, r * 0.94, 0).at(2));
             out.add(flash(p, v(0, 0, r * 0.95), 1.6, 1).at(3).rank(1));
         }
@@ -123,7 +123,7 @@ public final class Strikes {
         }
         boolean fin = step == 3;
         if (fin) len += 0.6;
-        double w = fin ? 0.9 : 0.6;
+        double w = fin ? 1.5 : 1.05;
         Pose full = Pose.of(side, 0, 0.4 + len / 2, q, w, len, w);
         out.add(Sprite.fx("lance").tint(Tint.hot(p)).rank(0).from(Pose.of(side, 0, 0.55, q, w * 0.5, 0.5, w * 0.5)).to(full.scaled(1.2, 1, 1.2), 2)
                 .recolor(Tint.of(p)).to(full, 1).recolor(Tint.cool(p)).to(full.scaled(0.1, 1.06, 0.1).moved(0, 0, 0.25), 3));
@@ -171,15 +171,15 @@ public final class Strikes {
         List<Sprite> land = new ArrayList<>();
         land.add(flash(p, g.up(0.25), 1.5 * k, 1));
         land.add(ring("shock", p, g.up(0.07), Turn.floor(), 0.3, 1.5 * k, 4).rank(0));
-        land.add(Sprite.fx("crack").tint(new Tint(p.core(), p.body(), Vfx.mix(p.edge(), 0, 0.4))).rank(1)
+        land.add(Sprite.fx("crack").tint(Tint.hot(p)).rank(1)
                 .from(Pose.of(g.up(0.04), Turn.of(Turn.y(seed % 90), Turn.floor()), 0.8 * k)).to(Pose.of(g.up(0.04), Turn.of(Turn.y(seed % 90), Turn.floor()), 2.5 * k), 2)
-                .recolor(Tint.cool(p)).hold(8).recolor(Tint.flat(Vfx.mix(p.edge(), 0, 0.5))).hold(5).gone(3));
-        land.addAll(Looks.rubble(new Tint(p.body(), Vfx.mix(p.edge(), 0x3A342E, 0.6), 0), g, fin ? 6 : 4, 1.3 * k, 0.26, seed));
+                .recolor(Tint.of(p)).hold(4).recolor(Tint.cool(p)).hold(4).gone(3));
+        land.addAll(Looks.rubble(new Tint(p.body(), Vfx.mix(p.edge(), 0x3A342E, 0.6), 0), g, fin ? 6 : 3, 1.3 * k, 0.26, seed));
         if (fin) {
             land.add(ring("ring", p, g.up(0.12), Turn.floor(), 0.4, 2.6, 6).at(1).rank(1));
             land.addAll(Looks.spikes(p, g.up(0.1), 5, 1.5, 0.3, seed + 3).stream().peek(s -> s.rank(2)).toList());
         }
-        land.addAll(Looks.smoke(Tint.DUST, g.up(0.3), fin ? 3 : 2, 0.9 * k, 0.8, 1, seed + 5));
+        land.addAll(Looks.smoke(Tint.DUST, g.up(0.3), fin ? 3 : 1, 0.9 * k, 0.8, 1, seed + 5));
         out.addAll(Sprite.delayed(land, SMASH_LANDS));
         return out;
     }
@@ -198,7 +198,7 @@ public final class Strikes {
             return out;
         }
         boolean fin = step == 3;
-        double w = fin ? 1.3 : 0.95;
+        double w = fin ? 1.9 : 1.4;
         Pose full = Pose.of(x, -0.05, 0.3 + len / 2, q, w, len, w);
         out.add(Sprite.fx("lance").tint(Tint.hot(p)).rank(0).from(Pose.of(x, -0.05, 0.45, q, w * 0.6, 0.4, w * 0.6)).to(full, 1)
                 .recolor(Tint.of(p)).hold(1).recolor(Tint.cool(p)).to(full.scaled(0.12, 1.05, 0.12).moved(0, 0, 0.2), 2));
@@ -230,8 +230,8 @@ public final class Strikes {
             return out;
         }
         boolean fin = power > 1.3;
-        out.add(flash(p, at, 1.25 * power, 1));
-        out.add(ring("ring", p, at, Turn.none(), 0.15, 0.62 * power, 3).rank(1));
+        out.add(flash(p, at, 1.7 * power, 1));
+        out.add(ring("shock", p, at, Turn.none(), 0.15, 0.7 * power, 3).rank(1));
         Random rnd = new Random(seed);
         int n = fin ? 5 : 3;
         for (int i = 0; i < n; i++) {
@@ -258,7 +258,7 @@ public final class Strikes {
                 out.add(ring("ring", p, v(0, 0, -0.2), Turn.none(), 0.2, 0.75 * power, 4).at(1).rank(1));
             }
             case SMASH -> {
-                out.addAll(Looks.rubble(new Tint(p.body(), Vfx.mix(p.edge(), 0x3A342E, 0.6), 0), v(0, -0.2, 0.2), fin ? 4 : 2, 1.0, 0.22, seed));
+                out.addAll(Looks.rubble(new Tint(p.body(), Vfx.mix(p.edge(), 0x3A342E, 0.6), 0), v(0, -0.2, 0.2), fin ? 3 : 0, 1.0, 0.22, seed));
                 out.add(ring("shock", p, at, Turn.none(), 0.2, 0.95 * power, 4).rank(1));
             }
             case FIST -> {
@@ -309,21 +309,20 @@ public final class Strikes {
      */
     public static List<Sprite> bolt(Palette p, Bolt look, int life) {
         List<Sprite> out = new ArrayList<>();
-        Quaternionf fwd = Turn.x(90), back = Turn.x(-90);
+        Quaternionf fwd = Turn.x(90);
         Tint t = Tint.of(p), hot = Tint.hot(p);
         // the tail: a streak whose head is the bolt, drawn out behind it as it leaves
         double tl = switch (look) {
             case ARROW -> 3.0;
             case GUST, VOID -> 1.6;
             default -> 2.3;
-        }, tw = look == Bolt.ARROW ? 0.16 : look == Bolt.DRAGON || look == Bolt.FLAME ? 0.42 : 0.3;
+        }, tw = look == Bolt.ARROW ? 0.12 : look == Bolt.DRAGON || look == Bolt.FLAME ? 0.34 : 0.2;
         Pose tail = Pose.of(0, 0, -tl / 2, fwd, tw, tl, tw);
-        out.add(Sprite.fx("streak").tint(t).rank(1).from(Pose.of(0, 0, -0.15, fwd, tw, 0.3, tw)).to(tail, 3).hold(life));
+        out.add(Sprite.fx("streak").tint(hot).rank(1).from(Pose.of(0, 0, -0.15, fwd, tw, 0.3, tw)).to(tail, 3).hold(life));
         switch (look) {
             case FLAME -> {
-                out.add(pulse(Sprite.fx("glow").tint(hot).camera().rank(0), Pose.of(0, 0, 0, Turn.none(), 0.62), 1.25, life));
-                Pose f = Pose.of(0, 0, -0.45, back, 0.75, 1.5, 0.75);
-                out.add(roll(Sprite.fx("flame").tint(t).rank(0), f, 50, life));
+                out.add(pulse(Sprite.fx("glow").tint(hot).camera().rank(0), Pose.of(0, 0, 0, Turn.none(), 0.72), 1.25, life));
+                out.add(pulse(Sprite.fx("glow").tint(t).camera().rank(1), Pose.of(0, 0, -0.42, Turn.none(), 0.44), 1.3, life));
             }
             case SHARD -> {
                 out.add(roll(Sprite.fx("shard").tint(t).rank(0), Pose.of(0, 0, 0.05, fwd, 0.5, 1.15, 0.5), 40, life));
@@ -372,7 +371,7 @@ public final class Strikes {
             }
             case DRAGON -> {
                 out.add(pulse(Sprite.fx("glow").tint(hot).camera().rank(0), Pose.of(0, 0, 0.1, Turn.none(), 0.6), 1.2, life));
-                out.add(roll(Sprite.fx("flame").tint(t).rank(0), Pose.of(0, 0, -0.55, back, 0.95, 1.8, 0.95), 45, life));
+                out.add(pulse(Sprite.fx("glow").tint(t).camera().rank(1), Pose.of(0, 0, -0.5, Turn.none(), 0.5), 1.3, life));
                 for (int i = -1; i <= 1; i += 2)
                     out.add(Sprite.fx("shard").tint(hot).rank(1).from(Pose.of(0.16 * i, 0, 0.12, Turn.of(Turn.y(i * 16), Turn.x(90)), 0.2, 0.6, 0.2)).hold(life));
             }
@@ -381,6 +380,8 @@ public final class Strikes {
                 out.add(spin(Sprite.fx("ring").tint(t).rank(1), Pose.of(0, 0, 0, Turn.none(), 0.8), Turn.none(), 40, life, 3));
             }
         }
+        // drawn at a hand's size above; shown big enough to follow across an arena
+        for (Sprite s : out) s.grown(1.45);
         return out;
     }
 

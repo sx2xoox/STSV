@@ -77,10 +77,10 @@ class BasicFxPreviewTest {
     static Played bolts(String name, BasicFx fx, double speed, double range) {
         FxRecorder sink = new FxRecorder();
         Pose pose = new Pose(EYE, FAR.sub(EYE).norm(), 0);
-        StageScene sc = new StageScene(name).ticks(44).dummy(new V(FAR.x(), 0, FAR.z())).camera(-4.6, 2.6, 0.2, 0.6, 1.0, 5.0);
+        StageScene sc = new StageScene(name).ticks(56).dummy(new V(FAR.x(), 0, FAR.z())).camera(-3.4, 2.3, 1.6, 0.4, 1.1, 5.2);
         List<double[]> flying = new ArrayList<>();
         List<BasicFx.Shot> shots = new ArrayList<>();
-        for (int t = 0; t < 44; t++) {
+        for (int t = 0; t < 56; t++) {
             int tick = t;
             sc.at(t, st -> {
                 if (tick == 2 || tick == 16) {

@@ -13,6 +13,7 @@ game does not sort).
 
 Shapes (S = 16 model units = one block at display scale 1, centred on the pivot 8, 8, 8):
     flat    a quad in the model's x-y plane (seen from north and south)
+    fold    the same folded down its middle into a shallow scoop (the slash crescents)
     cross   two quads through the y axis (x-y and y-z planes): long things along +y (beams, bolts, shards)
     cube    a solid box (rubble), one tint
 
@@ -326,8 +327,8 @@ def f_cube(n=16):
 
 # name: (field, shape, (edge from, body from, core from), camera-facing hint, what it is)
 SPRITES = {
-    "crescent": (f_crescent, "flat", (0.04, 0.2, 0.62), "베기 궤적 (머리가 오른쪽 위, 꼬리가 왼쪽)"),
-    "crescent_thin": (lambda: f_crescent(thin=0.5), "flat", (0.06, 0.24, 0.7), "베기 궤적이 스러지는 프레임"),
+    "crescent": (f_crescent, "fold", (0.04, 0.2, 0.62), "베기 궤적 (머리가 오른쪽 위, 꼬리가 왼쪽)"),
+    "crescent_thin": (lambda: f_crescent(thin=0.5), "fold", (0.06, 0.24, 0.7), "베기 궤적이 스러지는 프레임"),
     "ring": (f_ring, "flat", (0.08, 0.3, 0.78), "얇은 고리"),
     "shock": (f_shock, "flat", (0.05, 0.25, 0.7), "충격파 고리 (안쪽이 갈라짐)"),
     "flare": (f_flare, "flat", (0.06, 0.22, 0.6), "별빛 섬광"),
@@ -405,6 +406,15 @@ def model(name, shape, images):
     if shape == "cube":
         f = {k: {"uv": [0, 0, 16, 16], "texture": 0, "tint": 0} for k in ("north", "east", "south", "west", "up", "down")}
         els.append(("cube", [0, 0, 0], [16, 16, 16], [0, 0, 0], f))
+    elif shape == "fold":
+        # a flat picture folded down its middle (each half turned 22.5 degrees about the upright axis): a slash's
+        # crescent as a shallow scoop, so it never shows as a mere line, whichever side it is seen from
+        for li, (tex, tint) in enumerate(ORDER):
+            e = EPS * (li + 1)
+            for half, (x0, x1, u0, u1, turn) in enumerate(((0, 8, 16, 8, -22.5), (8, 16, 8, 0, 22.5))):
+                f = {"north": {"uv": [u1, 0, u0, 16], "texture": tex, "tint": tint},
+                     "south": {"uv": [u0, 0, u1, 16], "texture": tex, "tint": tint}}
+                els.append((f"h{half}_l{li}", [x0, 0, 8 - e], [x1, 16, 8 + e], [0, turn, 0], f))
     else:
         for pi, (axis, turn) in enumerate(planes(shape)):
             for li, (tex, tint) in enumerate(ORDER):

@@ -218,6 +218,15 @@ public final class Sprite {
         return p;
     }
 
+    /** Everything k times as big and as far from the origin (a whole shape resized). */
+    public Sprite grown(double k) {
+        float f = (float) k;
+        first = new Pose(new org.joml.Vector3f(first.at()).mul(f), first.turn(), new org.joml.Vector3f(first.size()).mul(f));
+        keys.replaceAll(key -> new Key(new Pose(new org.joml.Vector3f(key.pose().at()).mul(f), key.pose().turn(), new org.joml.Vector3f(key.pose().size()).mul(f)),
+                key.ticks(), key.model(), key.tint()));
+        return this;
+    }
+
     /** A copy appearing ticks later. */
     public Sprite delayed(int ticks) {
         Sprite s = new Sprite(kind, model, block, text);

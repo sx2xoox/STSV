@@ -30,7 +30,7 @@ public record Tint(int core, int body, int edge) {
 
     /** Cooling: the palette pushed towards its edge (the last frames of something dying away). */
     public static Tint cool(Palette p) {
-        return new Tint(p.body(), Vfx.mix(p.body(), p.edge(), 0.55), Vfx.mix(p.edge(), 0x000000, 0.35));
+        return new Tint(Vfx.mix(p.core(), p.body(), 0.6), Vfx.mix(p.body(), p.edge(), 0.3), Vfx.mix(p.body(), p.edge(), 0.75));
     }
 
     /** All three layers one colour (a flat silhouette). */
