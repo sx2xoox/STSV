@@ -7,6 +7,12 @@ import dev.stsv.core.minigame.ability.kit.Hit;
 import dev.stsv.core.minigame.ability.kit.Models;
 import dev.stsv.core.minigame.ability.kit.Projectile;
 import dev.stsv.core.minigame.ability.kit.Result;
+import dev.stsv.core.minigame.ability.kit.Vfx;
+import dev.stsv.core.minigame.ability.kit.Vfx.Kind;
+import dev.stsv.core.minigame.ability.kit.Vfx.Palette;
+import dev.stsv.core.minigame.ability.kit.Vfx.Sink;
+import dev.stsv.core.minigame.ability.kit.Vfx.V;
+import dev.stsv.core.minigame.ability.kit.VfxWorld;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -123,7 +129,7 @@ public final class Gambler extends Ability {
         Fx.sound(me.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.8f, 1.6f);
         Fx.sound(me.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.6f, 1.4f);
         MindCues.chunks(ctx, Ctx.middle(victim), "ability_fx_coin", Material.GOLD_NUGGET, 0.45f, 3, 0.18, 14);
-        MindCues.helix(me.getLocation(), 0.6, 2.2, 1.5, 18, GOLD, 0.9f, 0);
+        Vfx.sparkle(VfxWorld.active(ctx), VfxWorld.v(me.getLocation()).up(2.2), VfxWorld.v(me.getEyeLocation()).up(-1), LUCKY, 0.5, 5);
     }
 
     /** 끗발 shows: one gold mote per face struck off, circling the gambler's head. */
@@ -153,13 +159,13 @@ public final class Gambler extends Ability {
         int roll = p.ticks("die_roll_seconds");
         // the wind-up: the flick of the wrist, the rattle, a rose glint where it leaves the hand
         MindCues.sound(eye, "gambler.roll", 1f, 1f, Sound.ENTITY_ITEM_FRAME_ROTATE_ITEM, 0.9f, 1.4f);
-        MindCues.fade(from, WHITE, ROSE, 1f, 6, 0.1);
+        Sink s = VfxWorld.active(ctx);
+        Palette pal = ctx.spec().palette();
+        Vfx.pulse(s, VfxWorld.v(from), VfxWorld.v(f), pal, 0.6, 3);
         Location start = from.clone();
         start.setYaw(0);
         start.setPitch(0);
         ItemDisplay die = MindCues.model(ctx, start, "ability_fx_die", Material.WHITE_CONCRETE, DIE, roll + 40);
-        // where it will come down: a faint rose ring on the floor
-        Fx.ring(floor.clone().add(0, 0.08, 0), 0.45, 14, ROSE, 0.7f);
         TextDisplay sign = MindCues.sign(ctx, land.clone().add(0, 1.0, 0), "<white><b>?", 1.4f, roll + 40, null, false);
         Location to = land.clone();
         Quaternionf spin = new Quaternionf();
@@ -174,13 +180,11 @@ public final class Gambler extends Ability {
             if (die.isValid()) die.teleport(at);
             spin.rotateXYZ(0.9f, 0.5f, 0.7f);
             if (i + 1 < roll) Models.pose(die, new Vector3f(), new Quaternionf(spin), DIE, 1);
-            MindCues.fade(at, ROSE, WHITE, 0.6f, 1, 0.05);
+            boolean skip = h < 0.08 && i % 2 == 0;
+            hop(s, VfxWorld.v(at), pal, skip);
             int shown = 1 + ThreadLocalRandom.current().nextInt(6);
             if (sign.isValid()) sign.text(dev.stsv.core.util.Text.mm("<gray><b>" + shown));
-            if (h < 0.08 && i % 2 == 0) {
-                Fx.sound(at, Sound.BLOCK_BONE_BLOCK_HIT, 0.8f, 1.5f + (float) t * 0.4f);
-                MindCues.debris(at, 4, 0.15);
-            }
+            if (skip) Fx.sound(at, Sound.BLOCK_BONE_BLOCK_HIT, 0.8f, 1.5f + (float) t * 0.4f);
         }).then(() -> landed(face, die, sign, to));
         return Result.ok();
     }
@@ -197,18 +201,11 @@ public final class Gambler extends Ability {
         ctx.later(2, () -> Models.pose(die, new Vector3f(), new Quaternionf().rotateY(yaw).mul(up), DIE, 3));
         if (sign.isValid()) MindCues.punch(ctx, sign, String.format("<#%06x><b>%d</b> <white>%s", col, face, FACE[face]), 1.6f);
         MindCues.sound(at, "gambler.land", 1f, good ? 1f + face * 0.03f : 0.85f, Sound.BLOCK_NOTE_BLOCK_BELL, 0.8f, good ? 1.4f + face * 0.08f : 0.6f);
-        Fx.particle(at.clone().add(0, 0.2, 0), Particle.FLASH, 1, 0, 0, col);
-        MindCues.wave(ctx, at.clone().add(0, -0.15, 0), 0.2, 1.3, 4, col, WHITE, 1f);
-        MindCues.debris(at, 8, 0.25);
-        MindCues.fade(at.clone().add(0, 0.4, 0), WHITE, col, 1.2f, 10, 0.25);
+        land(VfxWorld.active(ctx), VfxWorld.v(at), VfxWorld.v(ctx.player().getEyeLocation()), ctx.spec().palette(), face);
         if (face == 6) {
             MindCues.sound(at, "gambler.jackpot", 1f, 1f, Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.5f);
-            Fx.particle(at.clone().add(0, 0.6, 0), Particle.TOTEM_OF_UNDYING, 20, 0.3, 0.3);
             MindCues.chunks(ctx, at.clone().add(0, 0.4, 0), "ability_fx_coin", Material.GOLD_NUGGET, 0.4f, 6, 0.16, 16);
-        } else if (face == 1) {
-            MindCues.sound(at, "gambler.bust", 0.7f, 1.3f, null, 0, 0);
-            Fx.particle(at.clone().add(0, 0.3, 0), Particle.SMOKE, 8, 0.15, 0.02);
-        }
+        } else if (face == 1) MindCues.sound(at, "gambler.bust", 0.7f, 1.3f, null, 0, 0);
         ctx.later(6, () -> resolve(face, at));
         ctx.later(18, () -> MindCues.vanish(ctx, die, 6));
     }
@@ -216,6 +213,8 @@ public final class Gambler extends Ability {
     private void resolve(int face, Location at) {
         Player me = ctx.player();
         if (!me.isValid()) return;
+        Sink s = VfxWorld.active(ctx);
+        Palette pal = ctx.spec().palette();
         switch (face) {
             case 1 -> {
                 // a dud: nothing happens, half the wait comes back
@@ -229,11 +228,10 @@ public final class Gambler extends Ability {
                 if (t == null) return;
                 int slow = p.ticks("face2_slow_seconds");
                 ctx.slow(t, slow, p.num("face2_slow") / 100.0);
-                MindCues.fadeLine(at.clone().add(0, 0.5, 0), t.getLocation().add(0, 0.3, 0), 0.25, ROSE, GREY, 0.9f);
+                hobble(s, VfxWorld.v(at).up(0.4), VfxWorld.v(t.getLocation()), pal);
+                Vfx.orbit(s, () -> t.isValid() ? VfxWorld.v(t.getLocation()).up(0.25) : null, pal, 0.55, 3, slow);
                 Fx.sound(t.getLocation(), Sound.BLOCK_CHAIN_PLACE, 1f, 0.8f);
                 Fx.sound(t.getLocation(), Sound.BLOCK_ANVIL_LAND, 0.35f, 1.6f);
-                MindCues.impact(ctx, t.getLocation().add(0, 0.3, 0), ROSE, GREY, 0);
-                MindCues.shackle(ctx, t, slow, ROSE, GREY);     // a shackle of rose at their ankles for as long as it holds
             }
             case 3 -> fling(p.num("face3_damage"), 1f);
             case 4 -> {
@@ -242,17 +240,14 @@ public final class Gambler extends Ability {
                 Fx.sound(c, Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.9f);
                 Fx.sound(c, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.4f);
                 Fx.particle(c.clone().add(0, 1, 0), Particle.HEART, 5, 0.4, 0);
-                MindCues.helix(c, 0.7, 2.2, 2, 28, ROSE, 1f, 0);
-                ctx.later(3, () -> MindCues.helix(me.getLocation(), 0.55, 2.2, 2, 20, WHITE, 0.7f, Math.PI / 2));
-                MindCues.aura(ctx, me, ROSE, WHITE, 30);
+                Vfx.pulse(s, VfxWorld.v(c).up(0.2), V.UP, pal, 1.4, 4);
+                Vfx.aura(s, () -> me.isValid() ? VfxWorld.v(me.getLocation()) : null, pal, 1.9, 30);
+                Vfx.sparkle(s, VfxWorld.v(c).up(1.2), VfxWorld.v(c).up(1.2).add(VfxWorld.v(c.getDirection()), 3), pal, 0.8, 6);
             }
             case 5 -> {
                 double r = p.num("face5_radius");
                 Location c = me.getLocation();
-                Fx.particle(c.clone().add(0, 1, 0), Particle.FLASH, 1, 0, 0, ROSE);
-                MindCues.wave(ctx, c.clone().add(0, 0.15, 0), 0.5, r, 6, ROSE, WHITE, 1.4f);
-                MindCues.debris(c, 16, 0.8);
-                Fx.particle(c.clone().add(0, 1.2, 0), Particle.FIREWORK, 30, 0.4, 0.25);
+                fireworks(s, VfxWorld.v(c), VfxWorld.v(me.getEyeLocation()), pal, r);
                 Fx.sound(c, Sound.ENTITY_FIREWORK_ROCKET_BLAST, 1.2f, 1.2f);
                 Fx.sound(c, Sound.ENTITY_FIREWORK_ROCKET_TWINKLE, 1f, 1.1f);
                 Fx.sound(c, Sound.ENTITY_GENERIC_EXPLODE, 0.4f, 1.7f);
@@ -260,7 +255,7 @@ public final class Gambler extends Ability {
                 Fx.shakeAround(c, r, ctx.others());
                 for (LivingEntity t : ctx.enemiesNear(c, r)) {
                     ctx.damage(t, p.num("face5_damage"), Hit.Kind.ACTIVE);
-                    MindCues.impact(ctx, Ctx.middle(t), ROSE, WHITE, 1);
+                    Vfx.strike(s, VfxWorld.v(Ctx.middle(t)), VfxWorld.v(c).up(1), pal, 1);
                     ctx.knock(t, c, 0.4, 0.25);
                 }
             }
@@ -268,7 +263,7 @@ public final class Gambler extends Ability {
                 fling(p.num("face6_damage"), 1.6f);
                 ctx.later(1, () -> ctx.cooldown(0));
                 ctx.flash("<#ffd54a><b>잭팟!</b> <gray>주사위 다시");
-                MindCues.aura(ctx, me, GOLD, WHITE, 40);
+                Vfx.aura(s, () -> me.isValid() ? VfxWorld.v(me.getLocation()) : null, LUCKY, 1.9, 40);
             }
         }
     }
@@ -294,17 +289,15 @@ public final class Gambler extends Ability {
         Fx.sound(eye, Sound.ITEM_BOOK_PAGE_TURN, 1f, 1.3f);
         Fx.sound(eye, Sound.ENTITY_ARROW_SHOOT, 0.6f, 1.6f);
         Fx.sound(eye, Sound.ITEM_TRIDENT_THROW, 0.6f, gold ? 1.2f : 1.6f);
-        MindCues.fade(eye.clone().add(dir.clone().normalize().multiply(0.8)), WHITE, col, 1.2f, 8, 0.15);
+        Sink s = VfxWorld.active(ctx);
+        Palette pal = gold ? LUCKY : ctx.spec().palette();
+        Vfx.pulse(s, VfxWorld.v(eye.clone().add(dir.clone().normalize().multiply(0.8))), VfxWorld.v(dir), pal, 0.8, 3);
         ctx.projectile(eye.clone().add(dir.clone().normalize().multiply(0.6)), dir).speed(1.5).homing(0.35).radius(0.5).range(p.num("target_range") + 6)
                 .look(at -> card(at, gold, size * 1.9f)).spin(40)
-                .trail(at -> {
-                    MindCues.fade(at, col, WHITE, 1.3f, 2, 0.06);
-                    Fx.particle(at, Particle.END_ROD, 1, 0.02, 0);
-                    if (gold) Fx.particle(at, Particle.WAX_OFF, 1, 0.1, 0);
-                })
+                .trail(at -> cardTrail(s, VfxWorld.v(at), pal))
                 .onHit((x, at) -> {
                     ctx.damageShot(x, damage, Hit.Kind.ACTIVE);
-                    MindCues.impact(ctx, at, col, WHITE, gold ? 2 : 1);
+                    Vfx.strike(s, VfxWorld.v(at), VfxWorld.v(eye), pal, gold ? 2 : 1);
                     Fx.sound(at, Sound.ENTITY_PLAYER_ATTACK_CRIT, 1f, 1.2f);
                     Fx.sound(at, Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 1.6f);
                     Fx.sound(at, Sound.ENTITY_PLAYER_ATTACK_STRONG, 0.8f, gold ? 0.8f : 1.1f);
@@ -336,6 +329,7 @@ public final class Gambler extends Ability {
         TextDisplay sign = MindCues.sign(ctx, me.getLocation().add(0, 2.7, 0), "<#ffd54a><b>대박", 1.6f, spin + 20, null, false);
         MindCues.follow(ctx, sign, me, 0.75, spin + 20);
         MindCues.sound(c, "gambler.wheel", 1.2f, 1.3f, Sound.BLOCK_NOTE_BLOCK_CHIME, 1.2f, 0.8f);
+        Vfx.gather(VfxWorld.ult(ctx), VfxWorld.v(c).up(1.1), ctx.spec().palette(), 1.8, spin);
         double[] turn = {0};
         ctx.repeat(spin, 1, (task, i) -> {
             turn[0] += 0.7;
@@ -369,17 +363,83 @@ public final class Gambler extends Ability {
         MindCues.scatter(ctx, wheel, c, r * 0.6, 1.5, 6);
         MindCues.sound(c, "gambler.jackpot", 1.4f, jackpot ? 1f : 1.15f, Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.9f, 1.3f);
         Fx.sound(c, Sound.ENTITY_FIREWORK_ROCKET_LARGE_BLAST, 1.2f, jackpot ? 0.8f : 1.1f);
-        MindCues.wave(ctx, c.clone().add(0, 0.15, 0), 0.5, r, 5, col, WHITE, 1.5f);
-        if (jackpot) Fx.particle(c.clone().add(0, 1.2, 0), Particle.TOTEM_OF_UNDYING, 50, 0.6, 0.6);
+        Sink s = VfxWorld.ult(ctx);
+        Palette pal = jackpot ? LUCKY : ctx.spec().palette();
+        allIn(s, VfxWorld.v(c), VfxWorld.v(me.getEyeLocation()), pal, r, jackpot);
         ctx.heal(p.num(jackpot ? "jackpot_heal" : "allin_heal"));
-        MindCues.aura(ctx, me, col, WHITE, 40);
+        Vfx.aura(s, () -> me.isValid() ? VfxWorld.v(me.getLocation()) : null, pal, 1.9, 40);
         for (LivingEntity t : ctx.enemiesNear(c.clone().add(0, 1, 0), r)) {
             ctx.damage(t, dmg, Hit.Kind.ULTIMATE);
             Location h = Ctx.middle(t);
-            MindCues.impact(ctx, h, col, WHITE, jackpot ? 2 : 1);
+            s.later(2, () -> Vfx.strike(s, VfxWorld.v(h), VfxWorld.v(c).up(1), pal, jackpot ? 2 : 1.4));
             MindCues.chunks(ctx, h, jackpot ? "ability_fx_card_gold" : "ability_fx_card", jackpot ? Material.GOLD_BLOCK : Material.PINK_CONCRETE, 0.6f, 3, 0.18, 12);
             Fx.sound(t.getLocation(), Sound.ENTITY_PLAYER_ATTACK_CRIT, 1f, 0.9f);
             ctx.knock(t, c, 0.5, 0.3);
         }
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // The looks (pure: drawn through a sink, so a test draws them as the match does)
+    // ------------------------------------------------------------------------------------------
+
+    static final Palette LUCKY = Palette.of(GOLD), DUD = Palette.of(GREY);
+
+    /** The die in the air: a rose spark peeling off it; where it skips on the floor, grit and a spray of chips. */
+    static void hop(Sink s, V at, Palette p, boolean skip) {
+        s.trail(at, at.add(V.random(), 0.3).up(-0.25), p.core(), 5);
+        s.dust(at.add(V.random(), 0.1), p.body(), p.edge(), 0.7f);
+        if (!skip) return;
+        s.crumbs(at.up(-0.15), 4, 0.15, p.edge());
+        for (int i = 0; i < 4; i++) s.trail(at, at.add(V.random().flat(), 0.5).up(0.3), p.body(), 4);
+    }
+
+    /** The die settles: a ring of the face's colour racing over the floor, glints of luck over it (gold on a 6). */
+    static void land(Sink s, V at, V eye, Palette p, int face) {
+        Palette c = face == 6 ? LUCKY : bad(face) ? DUD : p;
+        Vfx.pulse(s, at.up(-0.1), V.UP, c, 1.5, 4);
+        s.spawn(Kind.FLASH, at.up(0.2), 1, 0, 0, c.body());
+        s.crumbs(at, 6, 0.25, c.edge());
+        if (face == 1) {
+            s.spawn(Kind.SMOKE, at.up(0.3), 8, 0.15, 0.02, 0);
+            return;
+        }
+        Vfx.sparkle(s, at.up(0.7), eye, c, 0.4 + 0.1 * face, 2 + face);
+        if (face == 6) {
+            Vfx.pillar(s, at.up(-0.2), c, 0.45, 2.4, 4);
+            s.spawn(Kind.TOTEM, at.up(0.6), 16, 0.3, 0.3, 0);
+        }
+    }
+
+    /** 2: a chain of rose lashed from the die to the foe's ankles. */
+    static void hobble(Sink s, V die, V feet, Palette p) {
+        Vfx.beam(s, die, feet.up(0.3), p, 0.3, 4);
+        s.later(2, () -> Vfx.strike(s, feet.up(0.3), die, DUD, 1));
+    }
+
+    /** 5: fireworks round the gambler: a wave racing out over the floor, a ring at the waist, gold glints bursting over it. */
+    static void fireworks(Sink s, V feet, V eye, Palette p, double r) {
+        s.spawn(Kind.FLASH, feet.up(1), 1, 0, 0, p.body());
+        Vfx.shockwave(s, feet, p, r, 6);
+        s.later(1, () -> Vfx.pulse(s, feet.up(1.1), V.UP, p, r * 0.6, 5));
+        s.later(2, () -> Vfx.sparkle(s, feet.up(2.2), eye, LUCKY, 1.4, 10));
+        for (int i = 0; i < 8; i++) s.fling(Kind.FIREWORK, feet.up(1.2), V.random().mul(0.35), 0);
+    }
+
+    /** A thrown card in flight: a hot point, a ribbon of its colour peeling off behind. */
+    static void cardTrail(Sink s, V at, Palette p) {
+        s.dust(at, p.core(), p.body(), 1.1f);
+        s.trail(at.add(V.random(), 0.12), at.add(V.random(), 0.3).up(-0.3), p.body(), 6);
+        s.trail(at, at.add(V.random(), 0.15), p.core(), 3);
+    }
+
+    /** 올인 pays out: a wave over the floor, a ring at the waist, glints raining; 잭팟 adds a fountain of gold. */
+    static void allIn(Sink s, V feet, V eye, Palette p, double r, boolean jackpot) {
+        s.spawn(Kind.FLASH, feet.up(1), 1, 0, 0, p.body());
+        Vfx.shockwave(s, feet, p, r, 7);
+        Vfx.pulse(s, feet.up(1.1), V.UP, p, r * 0.7, 5);
+        s.later(2, () -> Vfx.sparkle(s, feet.up(2.2), eye, p, 1.6, 12));
+        if (!jackpot) return;
+        s.later(1, () -> Vfx.pillar(s, feet, p, 0.9, 4.5, 4));
+        s.later(3, () -> s.spawn(Kind.TOTEM, feet.up(1.5), 40, 0.6, 0.6, 0));
     }
 }
