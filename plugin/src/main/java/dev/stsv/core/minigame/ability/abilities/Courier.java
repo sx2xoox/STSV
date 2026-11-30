@@ -5,6 +5,11 @@ import dev.stsv.core.minigame.ability.kit.Ctx;
 import dev.stsv.core.minigame.ability.kit.Fx;
 import dev.stsv.core.minigame.ability.kit.Hit;
 import dev.stsv.core.minigame.ability.kit.Result;
+import dev.stsv.core.minigame.ability.kit.Vfx;
+import dev.stsv.core.minigame.ability.kit.Vfx.Palette;
+import dev.stsv.core.minigame.ability.kit.Vfx.Sink;
+import dev.stsv.core.minigame.ability.kit.Vfx.V;
+import dev.stsv.core.minigame.ability.kit.VfxWorld;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -67,24 +72,10 @@ public final class Courier extends Ability {
             Fx.sound(me.getLocation(), Sound.ITEM_ARMOR_EQUIP_LEATHER, 0.6f, 1.6f);
             Fx.sound(me.getLocation(), Sound.ENTITY_BREEZE_SLIDE, 0.4f, 1.4f);
             Fx.sound(me.getLocation(), "courier.dash", 0.35f, 1.5f);
-            ToolsB.shock(ctx, me.getLocation().add(0, 0.1, 0), 0.2, 1.1, 3, TAPE, KRAFT, 0.9f);
+            Vfx.pulse(new VfxWorld(ctx), VfxWorld.v(me.getLocation()).up(0.1), V.UP, ctx.spec().palette(), 1.2, 3);
         }
-        if (full && now % 3 == 0) {
-            Location feet = me.getLocation().add(0, 0.1, 0);
-            Fx.dust(feet, KRAFT, 1.1f, 2, 0.15);
-            Fx.particle(feet, Particle.CLOUD, 1, 0.1, 0.01);
-            // at full speed: gold speed lines streaming off the shoulders
-            Vector back = me.getLocation().getDirection().setY(0);
-            if (back.lengthSquared() > 1e-6) {
-                back.normalize().multiply(-0.45);
-                Vector side = new Vector(-back.getZ(), 0, back.getX()).multiply(0.75);
-                for (int k = -1; k <= 1; k += 2) {
-                    Location a = me.getLocation().add(0, 1.2, 0).add(side.clone().multiply(k));
-                    ToolsB.fade(a.clone().add(back), TAPE, PAPER, 0.7f, 1, 0.02);
-                    ToolsB.fade(a.clone().add(back.clone().multiply(2)), TAPE, PAPER, 0.5f, 1, 0.02);
-                }
-            }
-        }
+        // at full speed: gold speed lines streaming off the shoulders
+        if (full && now % 3 == 0) speedFx(new VfxWorld(ctx), ctx.spec().palette(), VfxWorld.v(me.getLocation()), VfxWorld.v(me.getLocation().getDirection()));
         if (now < sameDayUntil) sameDay(now);
         else if (sameDayUntil != Long.MIN_VALUE) {
             sameDayUntil = Long.MIN_VALUE;
@@ -209,10 +200,10 @@ public final class Courier extends Ability {
         Fx.sound(start, Sound.ENTITY_BREEZE_WIND_BURST, 0.7f, 1.2f);
         Fx.sound(start, Sound.ITEM_ARMOR_EQUIP_LEATHER, 1f, 0.7f);
         Fx.sound(start, "courier.dash", 1f, 1f);
-        // the push-off: the floor's dust kicked back, a ring of kraft dust, gold streaks
-        Fx.particle(start.clone().add(0, 0.2, 0), Particle.CLOUD, 14, 0.3, 0.06);
-        ToolsB.crack(start, 14, 0.35);
-        ToolsB.ringModel(ctx, start.clone().add(0, 0.06, 0), "ability_fx_courier_ring", Material.YELLOW_CARPET, 0.3, 1.4, 4, 9);
+        // the push-off: a ring of air behind the shoulder, the floor's dust kicked back
+        Sink fx = express ? VfxWorld.ult(ctx) : VfxWorld.active(ctx);
+        Palette pal = ctx.spec().palette();
+        pushFx(fx, pal, VfxWorld.v(start), VfxWorld.v(dir));
         Vector d = dir.clone();
         ctx.repeat(ticks + 1, 1, (task, i) -> {
             if (!me.isValid()) {
@@ -227,24 +218,15 @@ public final class Courier extends Ability {
             }
             if (hit != null) {
                 task.cancel();
-                crash(hit, d, express);
+                crash(hit, d, express, fx, pal);
                 return;
             }
             if (i >= ticks) return;
             ctx.dash(d.clone().multiply(sp).setY(((org.bukkit.entity.Entity) me).isOnGround() ? 0.05 : Math.min(0, me.getVelocity().getY())));
-            Location behind = here.clone().add(0, 1, 0).subtract(d.clone().multiply(0.6));
-            Fx.dust(behind, TAPE, 1.4f, 3, 0.25);
-            Fx.dust(behind, PAPER, 0.8f, 2, 0.35);
-            Fx.particle(here.clone().add(0, 0.1, 0), Particle.CLOUD, 2, 0.2, 0.02);
-            // travel: speed lines along the charge, and the shoulder's leading edge lit gold
-            Vector side = new Vector(-d.getZ(), 0, d.getX());
-            for (int k = -1; k <= 1; k++) {
-                Location a = here.clone().add(0, 0.6 + 0.45 * (k + 1), 0).add(side.clone().multiply(0.5 * k));
-                Fx.line(a.clone().subtract(d.clone().multiply(1.8)), a.clone().subtract(d.clone().multiply(0.6)), 0.4, k == 0 ? PAPER : TAPE, 0.6f);
-            }
-            ToolsB.fade(here.clone().add(d.clone().multiply(0.8)).add(0, 1.1, 0), PAPER, TAPE, 1.0f, 2, 0.2);
+            chargeFx(fx, pal, VfxWorld.v(here), VfxWorld.v(d), i);
         }).then(() -> {
             dashing = false;
+            if (me.isValid() && me.getLocation().distanceSquared(start) > 1) trailFx(fx, pal, VfxWorld.v(start), VfxWorld.v(me.getLocation()));
             if (me.isValid()) me.setVelocity(me.getVelocity().multiply(0.3));
         });
         if (!express && ctx.now() < sameDayUntil) ctx.later(1, () -> ctx.cooldown((int) Math.round(ctx.spec().cooldownTicks() * (1 - p.num("sameday_cooldown") / 100.0))));
@@ -252,7 +234,7 @@ public final class Courier extends Ability {
     }
 
     /** The parcel lands: damage, a stun, a throw, the box bursting. */
-    private void crash(LivingEntity t, Vector d, boolean express) {
+    private void crash(LivingEntity t, Vector d, boolean express, Sink fx, Palette pal) {
         Player me = ctx.player();
         Location at = Ctx.middle(t);
         if (express) ctx.damage(t, p.num("sameday_damage"), Hit.Kind.ULTIMATE);
@@ -263,7 +245,8 @@ public final class Courier extends Ability {
         Fx.sound(at, "courier.crash", 1.2f, 1f);
         // the crash in two layers: a big gold POW facing everyone, and torn cardboard bursting off the box
         ToolsB.facing(ToolsB.pop(ctx, at, "ability_fx_courier_pow", Material.GOLD_NUGGET, new org.joml.Quaternionf(), 0.3f, express ? 2.2f : 1.5f, 3, 8));
-        scraps(at, 24, 0.45);
+        Vfx.strike(fx, VfxWorld.v(at), VfxWorld.v(me.getEyeLocation()), pal, express ? 2 : 1.2);
+        scraps(at, 12, 0.45);
         Fx.shakeAround(at, 4, ctx.others());
         Fx.hitStop(ctx, t, 4, d.clone().multiply(p.num("dash_knock")).setY(express ? 0.9 : 0.4));
         // dazed where they land (a stun now would hold them in place instead of letting them fly)
@@ -271,13 +254,7 @@ public final class Courier extends Ability {
             if (!t.isValid() || !ctx.isEnemy(t)) return;
             int got = ctx.stun(t, p.ticks("dash_stun"));
             // dazed: little gold stars circling the head while it lasts
-            ctx.repeat(Math.max(1, got / 2), 2, (task, i) -> {
-                if (!t.isValid()) return;
-                for (int k = 0; k < 3; k++) {
-                    double a = i * 0.7 + k * Math.PI * 2 / 3;
-                    Fx.dust(t.getLocation().add(Math.cos(a) * 0.45, t.getHeight() + 0.25, Math.sin(a) * 0.45), k == 0 ? PAPER : TAPE, 0.8f, 1, 0);
-                }
-            });
+            Vfx.orbit(fx, () -> t.isValid() ? VfxWorld.v(t.getLocation()).up(t.getHeight() + 0.25) : null, pal, 0.45, 3, got);
         });
         // the courier stops short on the spot (no bounce back)
         me.setVelocity(me.getVelocity().multiply(0.2));
@@ -299,9 +276,11 @@ public final class Courier extends Ability {
         Fx.sound(at, Sound.ENTITY_MINECART_RIDING, 0.9f, 1.4f);
         Fx.sound(at, Sound.BLOCK_PISTON_EXTEND, 1f, 0.6f);
         Fx.sound(at, "courier.horn", 1.4f, 1f);
-        // the signature: a ring of kraft dust and the courier glowing gold all day, then off at once
-        ToolsB.ringModel(ctx, at.clone().add(0, 0.06, 0), "ability_fx_courier_ring", Material.YELLOW_CARPET, 0.5, 3.5, 6, 14);
-        ToolsB.aura(ctx, me, TAPE, PAPER, p.ticks("sameday_seconds"));
+        // the signature: the horn's blast rolling out, and the courier glowing gold all day, then off at once
+        Sink fx = VfxWorld.ult(ctx);
+        hornFx(fx, ctx.spec().palette(), VfxWorld.v(at));
+        Vfx.aura(fx, () -> me.isValid() && ctx.now() < sameDayUntil ? VfxWorld.v(me.getLocation()) : null, ctx.spec().palette(), 1.9,
+                p.ticks("sameday_seconds"));
         if (!dashing) charge(true);
         ctx.later(1, () -> ctx.cooldown(0));
         // a stack of parcels bursts off the courier's back as they set off
@@ -318,10 +297,6 @@ public final class Courier extends Ability {
     private void sameDay(long now) {
         Player me = ctx.player();
         Location at = me.getLocation();
-        if (now % 2 == 0) {
-            Fx.dust(at.clone().add(0, 0.15, 0), TAPE, 1.2f, 2, 0.25);
-            Fx.particle(at.clone().add(0, 0.1, 0), Particle.CRIT, 1, 0.2, 0.05);
-        }
         if (now % 7 == 0) Fx.soundVaried(at, Sound.BLOCK_GRINDSTONE_USE, 0.25f, 1.7f);
         if (now % 12 == 0 && me.getLocation().getDirection().setY(0).lengthSquared() > 0) {
             Location drop = at.clone().add(0, 0.3, 0).subtract(at.getDirection().setY(0).normalize().multiply(0.8));
@@ -329,5 +304,48 @@ public final class Courier extends Ability {
             tumble(parcel(drop, 0.42f, 30), 0.42f, drop, back, 0.05, 22);
             Fx.sound(drop, Sound.BLOCK_WOOL_PLACE, 0.4f, 0.8f);
         }
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // the look (pure: drawn into the world, or recorded by the preview)
+    // ------------------------------------------------------------------------------------------
+
+    /** 배송 중 at full speed: gold speed lines peeling off the shoulders, a puff off the heels. */
+    static void speedFx(Sink s, Palette p, V feet, V look) {
+        V f = look.flat().norm(), side = new V(-f.z(), 0, f.x());
+        for (int k = -1; k <= 1; k += 2) {
+            V a = feet.up(1.2).add(side, 0.45 * k);
+            s.trail(a, a.add(f, -1.6), k < 0 ? p.core() : p.body(), 5);
+        }
+        s.spawn(Vfx.Kind.CLOUD, feet.up(0.1), 1, 0.1, 0.01, 0);
+    }
+
+    /** The push-off: a ring of air blown out behind the shoulder, grit kicked back. */
+    static void pushFx(Sink s, Palette p, V feet, V dir) {
+        Vfx.pulse(s, feet.up(1).add(dir, -0.3), dir, p, 1.5, 4);
+        s.crumbs(feet.up(0.1), 10, 0.35, p.edge());
+        s.spawn(Vfx.Kind.CLOUD, feet.up(0.2), 6, 0.3, 0.05, 0);
+    }
+
+    /** A tick of the charge: the shoulder's leading edge lit, streaks of air whipping back past the body. */
+    static void chargeFx(Sink s, Palette p, V feet, V dir, int i) {
+        V side = new V(-dir.z(), 0, dir.x());
+        s.dust(feet.up(1.15).add(dir, 0.7), p.core(), p.body(), 1.4f);
+        for (int k = 0; k < 5; k++) {
+            V a = feet.up(0.4 + 0.3 * k).add(side, (k % 2 == 0 ? 0.55 : -0.55) * (0.6 + 0.2 * ((i + k) % 3)));
+            s.trail(a.add(dir, 0.4), a.add(dir, -2.2), k % 2 == 0 ? p.core() : p.body(), 4);
+        }
+        s.crumbs(feet.up(0.1), 2, 0.2, p.edge());
+    }
+
+    /** Where the charge went: afterimages of the courier strung along it. */
+    static void trailFx(Sink s, Palette p, V from, V to) {
+        Vfx.dash(s, from, to, p, 1.8);
+    }
+
+    /** 당일 배송's horn: a gold wave racing out round the courier, a ring of air up the body. */
+    static void hornFx(Sink s, Palette p, V feet) {
+        Vfx.shockwave(s, feet, p, 3.5, 6);
+        s.later(1, () -> Vfx.pulse(s, feet.up(1.2), V.UP, p, 1.6, 4));
     }
 }

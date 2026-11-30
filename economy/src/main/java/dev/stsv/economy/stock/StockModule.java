@@ -50,6 +50,7 @@ import java.util.UUID;
 public final class StockModule extends EcoModule implements DailyListener, WeeklyListener {
 
     private StockSpec spec;
+    private StockEngine engine;
     private NewsSpec news;
     private StockStore store;
     private final NewsSpec.Writer writer = new NewsSpec.Writer(30);
@@ -152,9 +153,11 @@ public final class StockModule extends EcoModule implements DailyListener, Weekl
             eco.getLogger().severe("[stocks.yml] 파일을 읽을 수 없거나 회사가 하나도 없습니다. 회사를 상장폐지하지 않고 "
                     + (spec != null ? "이전 설정을 그대로 씁니다" : "저장된 회사와 기본 규칙으로 운영합니다") + ". 고친 뒤 /관리자 리로드 하세요.");
             if (spec == null) spec = parsed != null ? parsed : StockSpec.parse(new org.bukkit.configuration.file.YamlConfiguration(), new ArrayList<>());
+            if (engine == null) engine = new StockEngine(spec);
             return;
         }
         spec = parsed;
+        engine = new StockEngine(spec);
         for (StockSpec.Company c : spec.companies().values()) {
             StockStore.Co co = store.create(c.id());
             boolean fresh = co.name == null;
@@ -296,19 +299,27 @@ public final class StockModule extends EcoModule implements DailyListener, Weekl
         int at = StockSpec.atLimit(c.price, c.prevClose, spec.settings().limit());
         if (at != 0 && c.limitShown != at) {
             c.limitShown = at;
-            Bukkit.broadcast(Lang.msg(at > 0 ? "stock.limit-up" : "stock.limit-down", "company", c.name, "price", money(c.price)));
+            Bukkit.broadcast(Lang.msg(at > 0 ? "stock.limit-up" : "stock.limit-down", "company", c.name, "price", money(c.price),
+                    "pct", pct(spec.settings().limit() * 100)));
+            limitFeedback(c, at > 0);
         }
         store.save(c);
     }
 
-    /** Moves a company by a factor now (news, events, admin); part of it can stick to its value. */
-    private double jump(StockStore.Co c, double factor, double baseShare) {
-        double before = c.price;
-        c.price = StockSpec.clamp(c.price * factor, c.prevClose, spec.settings().limit());
-        c.base *= Math.pow(factor, baseShare);
-        record(c);
-        return (c.price / before - 1) * 100;
+    /** A limit move: everyone holding it hears it (a bright chime up, a low thud down) and sees it on screen. */
+    private void limitFeedback(StockStore.Co c, boolean up) {
+        for (StockStore.Hold h : store.holders(c.id)) {
+            Player p = Bukkit.getPlayer(h.player);
+            if (p == null) continue;
+            HudModule.flash(p, Lang.mm(up ? "stock.flash-limit-up" : "stock.flash-limit-down", "company", c.name));
+            if (up) {
+                p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.6f);
+            } else {
+                p.playSound(p.getLocation(), Sound.BLOCK_ANVIL_LAND, 0.4f, 0.6f);
+            }
+        }
     }
+
 
     /** When the next 실적 발표 comes (stocks.yml earnings-days apart; 0 = off). */
     public long nextEarnings() {
@@ -334,49 +345,63 @@ public final class StockModule extends EcoModule implements DailyListener, Weekl
 
     private void tick() {
         earningsClock();
-        StockSpec.Settings s = spec.settings();
-        int perDay = s.ticksPerDay();
-        for (StockStore.Co c : listed()) {
-            if (c.halted) continue;
-            double ind = drift.getOrDefault(c.industry, 0.0) / perDay;
-            c.base *= Math.exp(ind * c.sensitivity + s.baseKappa() * Math.log(c.start / c.base));
-            double p = StockSpec.step(c.price, c.base, c.volatility, rnd.nextGaussian(), ind, c.sensitivity, s.kappa());
-            c.price = StockSpec.clamp(p, c.prevClose, s.limit());
-            record(c);
-        }
-        if (rnd.nextDouble() < s.newsPerDay() / perDay) {
-            List<StockStore.Co> l = listed().stream().filter(c -> !c.halted).toList();
-            if (!l.isEmpty()) news(l.get(rnd.nextInt(l.size())), null, null);
+        List<StockStore.Co> l = listed();
+        List<StockEngine.Event> events = engine.tick(l, drift, rnd);
+        for (StockStore.Co c : l) if (!c.halted) record(c);
+        for (StockEngine.Event e : events) {
+            switch (e.kind()) {
+                case NEWS -> publish(e.company(), e.pct(), null, false);
+                case CRASH, REBOUND -> publish(e.company(), e.pct(), marketCause(e.kind() == StockEngine.Kind.REBOUND), false);
+                default -> { }
+            }
         }
         alerts();
     }
 
-    /** A company news: ±5~10% (or the given move), a line in chat and in /주식 뉴스. */
+    /** A crash or a rebound has its own reasons (news.yml market), else the industry's. */
+    private String marketCause(boolean up) {
+        List<String> l = news.market().getOrDefault(up, List.of());
+        return l.isEmpty() ? null : l.get(rnd.nextInt(l.size()));
+    }
+
+    /** A company news: the tier's size (or the given move), a line in chat and in /주식 뉴스. */
     public void news(StockStore.Co c, Double pctWanted, String cause) {
-        double want = pctWanted != null ? pctWanted : (rnd.nextBoolean() ? 1 : -1) * (5 + rnd.nextDouble() * 5);
-        double moved = jump(c, 1 + want / 100, 0.3);
-        String line = writer.line(news, c.id, c.name, c.industry, moved, cause, rnd);
-        store.addNews(now(), c.id, line);
-        Bukkit.broadcast(Lang.msg("stock.news", "line", line));
-        broadcastHidden(line);
+        double want = pctWanted != null ? pctWanted : engine.newsSize(c.risk, false, rnd);
+        double moved = engine.news(c, want, rnd);
+        record(c);
+        publish(c, moved, cause, false);
         alerts();
     }
 
-    /** 실적 발표: one industry, every company moves on its own by 5~15% up or down. */
+    /** Writes, stores and sends the line of a move that already happened (holders get it marked, with a sound). */
+    private void publish(StockStore.Co c, double moved, String cause, boolean earnings) {
+        String line = writer.line(news, c.id, c.name, c.industry, moved, cause, rnd);
+        store.addNews(now(), c.id, line, c.price, moved);
+        Component msg = earnings ? Lang.mm("stock.earnings-line", "line", line) : Lang.msg("stock.news", "line", line);
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            StockStore.Hold h = store.holdings(p.getUniqueId()).get(c.id);
+            if (h == null || h.shares <= 0) {
+                p.sendMessage(msg);
+                continue;
+            }
+            p.sendMessage(Lang.msg(earnings ? "stock.earnings-line-mine" : "stock.news-mine", "line", line));
+            if (Math.abs(moved) >= 5 && !eco.kv().has("stock.mute." + p.getUniqueId())) {
+                p.playSound(p.getLocation(), moved > 0 ? Sound.BLOCK_NOTE_BLOCK_BELL : Sound.BLOCK_NOTE_BLOCK_BASS, 0.5f, moved > 0 ? 1.4f : 0.6f);
+            }
+        }
+        broadcastHidden(line);
+    }
+
+    /** 실적 발표: one industry, every company moves on its own, a little more than news (now and then a 어닝 쇼크/서프라이즈). */
     private void earnings() {
         List<String> inds = new ArrayList<>(spec.industries().keySet());
         if (inds.isEmpty()) return;
         String ind = inds.get(rnd.nextInt(inds.size()));
         StockSpec.Industry i = spec.industries().get(ind);
         Bukkit.broadcast(Lang.msg("stock.earnings", "color", i.color(), "industry", i.name()));
-        for (StockStore.Co c : listed()) {
-            if (!c.industry.equals(ind) || c.halted) continue;
-            double want = (rnd.nextBoolean() ? 1 : -1) * (5 + rnd.nextDouble() * 10);
-            double moved = jump(c, 1 + want / 100, 0.5);
-            String line = writer.line(news, c.id, c.name, c.industry, moved, null, rnd);
-            store.addNews(now(), c.id, line);
-            Bukkit.broadcast(Lang.mm("stock.earnings-line", "line", line));
-            broadcastHidden(line);
+        for (StockEngine.Event e : engine.earnings(listed(), ind, rnd)) {
+            record(e.company());
+            publish(e.company(), e.pct(), null, true);
         }
         alerts();
     }
@@ -385,7 +410,10 @@ public final class StockModule extends EcoModule implements DailyListener, Weekl
     private void shock(String industry, double amount, ActiveEvent e) {
         if (industry == null) return;
         for (StockStore.Co c : listed()) {
-            if (c.industry.equals(industry) && !c.halted) jump(c, Math.exp(amount * c.sensitivity), 0.5);
+            if (c.industry.equals(industry) && !c.halted) {
+                engine.jump(c, (Math.exp(amount * c.sensitivity) - 1) * 100, 0.5);
+                record(c);
+            }
         }
         StockSpec.Industry i = spec.industries().get(industry);
         if (i != null) Bukkit.broadcast(Lang.msg(amount > 0 ? "stock.event-up" : "stock.event-down", "color", i.color(), "industry", i.name(),
@@ -414,7 +442,9 @@ public final class StockModule extends EcoModule implements DailyListener, Weekl
                 if (p == null || !further || eco.kv().has("stock.mute." + u)) continue;
                 double ch = (h.shares * c.price / h.cost - 1) * 100;
                 p.sendMessage(Lang.msg(ch >= 0 ? "stock.alert-up" : "stock.alert-down", "company", c.name, "pct", pct(ch),
-                        "value", money(h.shares * c.price), "profit", money(Math.abs(h.shares * c.price - h.cost))));
+                        "value", money(h.shares * c.price), "profit", money(Math.abs(h.shares * c.price - h.cost)), "today", changeText(c.dayChange())));
+                HudModule.flash(p, Lang.mm(ch >= 0 ? "stock.flash-alert-up" : "stock.flash-alert-down", "company", c.name, "pct", pct(ch)));
+                p.playSound(p.getLocation(), ch >= 0 ? Sound.BLOCK_NOTE_BLOCK_PLING : Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 0.5f, ch >= 0 ? 1.5f : 0.8f);
             }
         }
     }
@@ -426,10 +456,7 @@ public final class StockModule extends EcoModule implements DailyListener, Weekl
     @Override
     public void newDay(int day, long dayStart) {
         for (StockStore.Co c : store.companies().values()) {
-            c.prevClose = c.price;
-            c.dayHigh = c.dayLow = c.price;
-            c.limitShown = 0;
-            c.boughtToday = 0;
+            StockEngine.newDay(c);
             store.save(c);
         }
         StockSpec.Settings s = spec.settings();
@@ -501,6 +528,7 @@ public final class StockModule extends EcoModule implements DailyListener, Weekl
             total += paid;
             Player p = Bukkit.getPlayer(u);
             if (p != null) p.sendMessage(Lang.msg("stock.dividend-you", "amount", money(paid)));
+            else eco.kv().set(OFF_DIV + u, eco.kv().getLong(OFF_DIV + u, 0) + paid);   // told when they come back
         }
         if (total > 0) Bukkit.broadcast(Lang.msg("stock.dividend", "amount", money(total)));
     }
@@ -548,6 +576,8 @@ public final class StockModule extends EcoModule implements DailyListener, Weekl
         h.band = StockSpec.band(h.shares * c.price, h.cost, spec.settings().alerts());
         store.save(h);
         c.boughtToday += qty;
+        c.traded += qty;
+        store.save(c);
         StockStore.Week w = store.week(u, eco.calendar().week());
         w.flow -= total;
         w.invested += total;
@@ -557,6 +587,8 @@ public final class StockModule extends EcoModule implements DailyListener, Weekl
             params.put("first", true);
         }
         params.put("fee", money(fee));
+        params.put("avg", money(h.cost / h.shares));
+        params.put("have", String.format("%,d", h.shares));
         return null;
     }
 
@@ -586,6 +618,8 @@ public final class StockModule extends EcoModule implements DailyListener, Weekl
         h.shares -= qty;
         h.locked = Math.min(h.locked, h.shares);
         store.save(h);
+        c.traded += qty;
+        store.save(c);
         StockStore.Week w = store.week(u, eco.calendar().week());
         w.flow += net;
         store.save(w);
@@ -594,6 +628,8 @@ public final class StockModule extends EcoModule implements DailyListener, Weekl
         params.put("fee", money(fee));
         params.put("profit", money(Math.abs(net - basis)));
         params.put("sign", net - basis >= 0 ? "+" : "-");
+        params.put("pl", plText(net, basis));
+        params.put("gain", net - basis);
         return null;
     }
 
@@ -619,7 +655,16 @@ public final class StockModule extends EcoModule implements DailyListener, Weekl
             return;
         }
         p.sendMessage(Lang.msg(buying ? (params.containsKey("first") ? "stock.bought-first" : "stock.bought") : "stock.sold", flat.toArray()));
-        p.playSound(p.getLocation(), buying ? Sound.BLOCK_NOTE_BLOCK_CHIME : Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.6f, 1.3f);
+        // a buy chimes; a sale sounds like what it made: coins for a gain, a dull note for a loss
+        if (buying) {
+            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.6f, 1.3f);
+            HudModule.flash(p, Lang.mm("stock.flash-bought", flat.toArray()));
+        } else {
+            double gain = ((Number) params.getOrDefault("gain", 0.0)).doubleValue();
+            p.playSound(p.getLocation(), gain >= 0 ? Sound.ENTITY_EXPERIENCE_ORB_PICKUP : Sound.BLOCK_NOTE_BLOCK_BASS, 0.6f, gain >= 0 ? 1.3f : 0.7f);
+            if (gain >= 0) p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.3f, 1.8f);
+            HudModule.flash(p, Lang.mm("stock.flash-sold", flat.toArray()));
+        }
     }
 
     // ------------------------------------------------------------------------------------------
@@ -639,9 +684,9 @@ public final class StockModule extends EcoModule implements DailyListener, Weekl
         c.risk = price >= 1000 ? 1 : price >= 250 ? 2 : 3;
         c.shares = shares;
         c.start = c.base = c.price = c.prevClose = c.dayHigh = c.dayLow = price;
-        c.volatility = c.risk == 1 ? 0.0017 : c.risk == 2 ? 0.004 : 0.0085;
+        c.volatility = spec.settings().tier(c.risk).volatility();
         c.sensitivity = 1;
-        c.dividend = c.risk == 1 ? 1 : c.risk == 2 ? 0.5 : 0;
+        c.dividend = spec.settings().tier(c.risk).dividend();
         c.listed = true;
         record(c);
         Bukkit.broadcast(Lang.msg("stock.listed", "company", name, "industry", spec.industries().get(industry).name(), "price", money(price)));
@@ -664,6 +709,7 @@ public final class StockModule extends EcoModule implements DailyListener, Weekl
     public void setPrice(StockStore.Co c, double price) {
         c.price = Math.max(1, price);
         c.base = c.price;
+        c.trend = 0;
         c.dayHigh = Math.max(c.dayHigh, c.price);
         c.dayLow = Math.min(c.dayLow, c.price);
         record(c);
@@ -715,6 +761,7 @@ public final class StockModule extends EcoModule implements DailyListener, Weekl
         double[] range = range24(c);
         p.sendMessage(Lang.msg("stock.quote", "company", c.name, "color", i == null ? "white" : i.color(), "industry", i == null ? "-" : i.name(),
                 "stars", stars(c.risk), "price", money(c.price), "change", changeText(c.dayChange()), "low", money(range[0]), "high", money(range[1])));
+        p.sendMessage(Lang.msg("stock.quote-detail", details(c)));
         StockStore.Hold h = store.holdings(p.getUniqueId()).get(c.id);
         if (h != null && h.shares > 0) p.sendMessage(Lang.msg("stock.quote-mine", mine(h, c)));
     }
@@ -731,19 +778,37 @@ public final class StockModule extends EcoModule implements DailyListener, Weekl
         return new double[]{lo, hi};
     }
 
-    /** Placeholders of a holding: count, value, profit with its sign, colour (Korean: gain red, loss blue), percent. */
+    /** Days the period high and low look back (the day candles kept). */
+    static final int PERIOD_DAYS = 60;
+
+    /**
+     * Placeholders of a company's details: 시가총액, PER with 쌈/적정/비쌈, the period's high and low, 거래량 today and
+     * yesterday, dividend yield.
+     */
+    private Object[] details(StockStore.Co c) {
+        double per = engine.per(c), fair = spec.settings().tier(c.risk).per();
+        double[] period = StockInfo.periodRange(store.daily(c.id), eco.calendar().day(), PERIOD_DAYS, c.price);
+        Double div = c.dividend > 0 ? lastDividend(c) : null;
+        return new Object[]{"cap", StockInfo.korean(StockInfo.marketCap(c)), "per", String.format(Locale.ROOT, "%.1f", per),
+                "per_label", Lang.raw("stock.per." + StockInfo.perLabel(per, fair)), "fair", String.format(Locale.ROOT, "%.0f", fair),
+                "plow", money(period[0]), "phigh", money(period[1]), "days", PERIOD_DAYS,
+                "volume", String.format("%,d", c.traded), "volume_prev", String.format("%,d", c.tradedPrev),
+                "yield", div == null ? "-" : String.format(Locale.ROOT, "%.1f%%", StockInfo.yieldPct(div, c.price))};
+    }
+
+    /** Placeholders of a holding: count, value, 평균 단가, profit with its sign, colour (Korean: gain red, loss blue), percent. */
     private Object[] mine(StockStore.Hold h, StockStore.Co c) {
-        double v = h.shares * c.price, gain = v - h.cost, pct = h.cost <= 0 ? 0 : (v / h.cost - 1) * 100;
+        double v = h.shares * c.price, gain = v - h.cost, pct = StockInfo.returnPct(v, h.cost);
         boolean flat = Math.abs(pct) < 0.05 && Math.abs(gain) < 0.5;
         String colour = flat ? "gray" : gain > 0 ? "#ff5f57" : "#4d9bff";
         String sign = flat ? "" : gain > 0 ? "+" : "-";
         return new Object[]{"count", String.format("%,d", h.shares), "value", money(v), "color", colour,
-                "profit", sign + money(Math.abs(gain)), "pct", sign + pct(pct)};
+                "profit", sign + money(Math.abs(gain)), "pct", sign + pct(pct), "avg", money(StockInfo.average(h)), "today", changeText(c.dayChange())};
     }
 
     /** "+9,102 G (+0.3%)" in red, a loss in blue, nothing in grey. */
     private String plText(double value, double cost) {
-        double gain = value - cost, pct = cost <= 0 ? 0 : (value / cost - 1) * 100;
+        double gain = value - cost, pct = StockInfo.returnPct(value, cost);
         boolean flat = Math.abs(pct) < 0.05 && Math.abs(gain) < 0.5;
         String sign = flat ? "" : gain > 0 ? "+" : "-";
         return "<" + (flat ? "gray" : gain > 0 ? "#ff5f57" : "#4d9bff") + ">" + sign + money(Math.abs(gain)) + " (" + sign + pct(pct) + "%)";
@@ -782,14 +847,34 @@ public final class StockModule extends EcoModule implements DailyListener, Weekl
         showNews(p, viewNews(p, recentNews()));
     }
 
-    /** Sends these news lines (oldest first) as the news list. */
+    /** Sends these news lines (oldest first) as the news list, each with how its price went since (when it is a stored one). */
     public void showNews(Player p, List<String> lines) {
         if (lines.isEmpty()) {
             p.sendMessage(Lang.msg("stock.no-news"));
             return;
         }
         p.sendMessage(Lang.msg("stock.news-header"));
-        for (String line : lines) p.sendMessage(Lang.mm("stock.news-line", "line", line));
+        for (String line : lines) {
+            String reaction = reaction(stored(line));
+            p.sendMessage(Lang.mm("stock.news-line", "line", reaction.isEmpty() ? line : line + " " + reaction));
+        }
+    }
+
+    /** The stored news of this line (the latest one), or null for a line the hidden company made up. */
+    private StockStore.News stored(String line) {
+        List<StockStore.News> l = store.news();
+        for (int i = l.size() - 1; i >= 0; i--) if (l.get(i).line().equals(line)) return l.get(i);
+        return null;
+    }
+
+    /** "→ 지금 1,234 G ▲3.1%": how the price went since the news; empty for an old or unknown one. */
+    private String reaction(StockStore.News n) {
+        if (n == null) return "";
+        StockStore.Co c = store.company(n.company());
+        if (c == null) return "";
+        double since = StockInfo.sinceNews(n, c.price);
+        if (Double.isNaN(since)) return "";
+        return Lang.raw("stock.news-since", "price", money(c.price), "change", changeText(since));
     }
 
     /** The last 10 news lines, oldest first, as stored. */
@@ -841,6 +926,57 @@ public final class StockModule extends EcoModule implements DailyListener, Weekl
     }
 
     // ------------------------------------------------------------------------------------------
+    // Coming back: what the market did while they were away
+    // ------------------------------------------------------------------------------------------
+
+    private static final String SEEN_AT = "stock.seen.", SEEN_VALUE = "stock.seenval.", OFF_DIV = "stock.offdiv.";
+
+    @org.bukkit.event.EventHandler
+    public void onQuit(org.bukkit.event.player.PlayerQuitEvent e) {
+        UUID u = e.getPlayer().getUniqueId();
+        if (store == null || store.holdings(u).isEmpty()) return;
+        eco.kv().set(SEEN_AT + u, now());
+        eco.kv().set(SEEN_VALUE + u, Math.round(value(u)));
+    }
+
+    @org.bukkit.event.EventHandler
+    public void onJoin(org.bukkit.event.player.PlayerJoinEvent e) {
+        Player p = e.getPlayer();
+        Bukkit.getScheduler().runTaskLater(eco, () -> {
+            if (p.isOnline()) welcomeBack(p);
+        }, 80L);
+    }
+
+    /** A short summary for a returning investor: value then and now, dividends paid meanwhile, news of what they hold. */
+    private void welcomeBack(Player p) {
+        if (store == null || spec == null) return;
+        UUID u = p.getUniqueId();
+        long div = eco.kv().getLong(OFF_DIV + u, 0);
+        if (div > 0) eco.kv().remove(OFF_DIV + u);
+        Map<String, StockStore.Hold> mine = store.holdings(u);
+        long seen = eco.kv().getLong(SEEN_AT + u, 0);
+        if (mine.isEmpty() && div <= 0) return;
+        List<StockStore.News> held = new ArrayList<>();
+        for (StockStore.News n : store.news()) {
+            StockStore.Hold h = mine.get(n.company());
+            if (seen > 0 && n.at() > seen && h != null && h.shares > 0) held.add(n);
+        }
+        double then = eco.kv().getLong(SEEN_VALUE + u, -1), now = value(u);
+        boolean moved = seen > 0 && then > 0 && !mine.isEmpty();
+        if (!moved && div <= 0 && held.isEmpty()) return;
+        p.sendMessage(Lang.msg("stock.back-header"));
+        if (moved) p.sendMessage(Lang.mm("stock.back-value", "then", money(then), "now", money(now), "pl", plText(now, then)));
+        if (div > 0) p.sendMessage(Lang.mm("stock.back-dividend", "amount", money(div)));
+        for (StockStore.News n : held.subList(Math.max(0, held.size() - 3), held.size())) {
+            String r = reaction(n);
+            p.sendMessage(Lang.mm("stock.news-line", "line", r.isEmpty() ? n.line() : n.line() + " " + r));
+        }
+        if (held.size() > 3) p.sendMessage(Lang.mm("stock.back-more", "count", held.size() - 3));
+        eco.kv().set(SEEN_AT + u, now());
+        eco.kv().set(SEEN_VALUE + u, Math.round(now));
+    }
+
+    // ------------------------------------------------------------------------------------------
     // The windows
     // ------------------------------------------------------------------------------------------
 
@@ -850,27 +986,27 @@ public final class StockModule extends EcoModule implements DailyListener, Weekl
             eco.kv().set(k, 1);
             Lang.items("stock.intro").forEach(p::sendMessage);
         }
-        core.menus().open(p, "economy:stocks", new ListMenu("all", "industry"));
+        // someone who holds shares starts on 내 주식
+        boolean holds = store.holdings(p.getUniqueId()).values().stream().anyMatch(h -> h.shares > 0);
+        core.menus().open(p, "economy:stocks", new ListMenu(holds ? "mine" : "all", "industry"));
     }
 
     public void openCompany(Player p, StockStore.Co c, String period) {
-        core.menus().open(p, "economy:stock", new CompanyMenu(c.id, period));
+        openCompany(p, c, period, "all", "industry");
+    }
+
+    private void openCompany(Player p, StockStore.Co c, String period, String tab, String sort) {
+        core.menus().open(p, "economy:stock", new CompanyMenu(c.id, period, tab, sort));
     }
 
     private ItemStack companyIcon(StockStore.Co c, UUID viewer) {
         StockSpec.Industry i = industry(c);
-        ItemStack it;
-        if (spec.companies().containsKey(c.id)) {
-            // its own logo (economy_logos.py); a company an admin listed later shows its industry's item
-            it = new ItemStack(Material.PAPER);
-            it.editMeta(meta -> meta.setItemModel(new org.bukkit.NamespacedKey("economy", "gui/logo_" + c.id)));
-        } else {
-            it = Items.create(i == null ? "minecraft:paper" : i.icon(), 1).orElse(new ItemStack(Material.PAPER));
-        }
+        ItemStack it = logo(c);
         double[] range = range24(c);
         List<Component> lore = new ArrayList<>(Lang.items("stock.icon-lore", "color", i == null ? "white" : i.color(), "industry", i == null ? "-" : i.name(),
                 "risk", Lang.raw("stock.risk." + c.risk), "price", money(c.price), "change", changeText(c.dayChange()),
                 "low", money(range[0]), "high", money(range[1]), "dividend", dividendLine(c)));
+        lore.addAll(Lang.items("stock.icon-detail", details(c)));
         StockStore.Hold h = store.holdings(viewer).get(c.id);
         if (h != null && h.shares > 0) {
             lore.addAll(Lang.items("stock.icon-mine", mine(h, c)));
@@ -879,18 +1015,29 @@ public final class StockModule extends EcoModule implements DailyListener, Weekl
         if (c.halted) lore.add(Lang.item("stock.icon-halted"));
         lore.add(Lang.item("stock.icon-click"));
         it.editMeta(meta -> {
-            meta.itemName(Text.item("<white>" + c.name));
+            meta.itemName(Text.item("<white>" + c.name + " " + changeText(c.dayChange())));
             meta.lore(lore);
             meta.addItemFlags(org.bukkit.inventory.ItemFlag.values());
         });
         return it;
     }
 
+    /** Its own logo (economy_logos.py); a company an admin listed later shows its industry's item. */
+    private ItemStack logo(StockStore.Co c) {
+        if (spec.companies().containsKey(c.id)) {
+            ItemStack it = new ItemStack(Material.PAPER);
+            it.editMeta(meta -> meta.setItemModel(new org.bukkit.NamespacedKey("economy", "gui/logo_" + c.id)));
+            return it;
+        }
+        StockSpec.Industry i = industry(c);
+        return Items.create(i == null ? "minecraft:paper" : i.icon(), 1).orElse(new ItemStack(Material.PAPER));
+    }
+
     /** The list orders, in the order the sort button goes through them, with their icons. */
     private static final List<String> SORTS = List.of("industry", "up", "down", "popular");
     private static final Map<String, String> SORT_ICONS = Map.of("industry", "gui/refresh", "up", "gui/rise", "down", "gui/fall", "popular", "gui/trophy");
 
-        private final class ListMenu implements MenuHandler {
+    private final class ListMenu implements MenuHandler {
         private final String tab;
         private final String sort;
         private List<StockStore.Co> shown = List.of();
@@ -911,7 +1058,7 @@ public final class StockModule extends EcoModule implements DailyListener, Weekl
             String tabName = tab.equals("all") ? Lang.raw("stock.tab-all") : tab.equals("mine") ? Lang.raw("stock.tab-mine")
                     : i == null ? tab : "<" + i.color() + ">" + i.name();
             return Map.of("tab", tabName, "value", money(value), "profit", money(Math.abs(value - cost)), "sign", value >= cost ? "+" : "-",
-                    "pl", plText(value, cost), "sort", Lang.raw("stock.sort." + sort));
+                    "pl", plText(value, cost), "sort", Lang.raw("stock.sort." + sort), "cost", money(cost));
         }
 
         @Override
@@ -936,7 +1083,7 @@ public final class StockModule extends EcoModule implements DailyListener, Weekl
             switch (sort) {
                 case "up" -> l.sort(Comparator.comparingDouble(StockStore.Co::dayChange).reversed());
                 case "down" -> l.sort(Comparator.comparingDouble(StockStore.Co::dayChange));
-                case "popular" -> l.sort(Comparator.comparingLong((StockStore.Co c) -> c.boughtToday).reversed());
+                case "popular" -> l.sort(Comparator.comparingLong((StockStore.Co c) -> c.traded).reversed());
                 default -> { }
             }
             shown = l;
@@ -959,7 +1106,7 @@ public final class StockModule extends EcoModule implements DailyListener, Weekl
 
         @Override
         public void onListClick(MenuView v, int index, ClickType click) {
-            if (index < shown.size()) openCompany(v.player(), shown.get(index), "h24");
+            if (index < shown.size()) openCompany(v.player(), shown.get(index), "h24", tab, sort);
             else if (extra && index == shown.size() && hidden != null) {
                 try {
                     hidden.open(v.player());
@@ -977,14 +1124,126 @@ public final class StockModule extends EcoModule implements DailyListener, Weekl
                 int at = Math.max(0, SORTS.indexOf(sort)), step = click.isRightClick() ? SORTS.size() - 1 : 1;
                 core.menus().open(p, "economy:stocks", new ListMenu(tab, SORTS.get((at + step) % SORTS.size())));
             } else if (action.startsWith("stock:sort:")) core.menus().open(p, "economy:stocks", new ListMenu(tab, action.substring(11)));
-            else if (action.equals("stock:news")) {
-                p.closeInventory();
-                showNews(p);
-            } else if (action.equals("stock:help")) {
-                p.closeInventory();
-                Lang.items("stock.intro").forEach(p::sendMessage);
-            }
+            else if (action.equals("stock:news")) core.menus().open(p, "economy:stock_info", new InfoMenu("news", tab, sort));
+            else if (action.equals("stock:help")) core.menus().open(p, "economy:stock_info", new InfoMenu("help", tab, sort));
         }
+    }
+
+    /** What the info page's tabs show, in order. */
+    static final List<String> INFO_TABS = List.of("news", "up", "down", "volume", "help");
+
+    /**
+     * The 시장 정보 page: 최근 뉴스 (with how each price went since), 상승 TOP, 하락 TOP, 거래량 TOP, 주식 안내; a click
+     * on a company opens it, 목록으로 goes back to the list the player came from.
+     */
+    private final class InfoMenu implements MenuHandler {
+        private final String tab, backTab, backSort;
+        private List<StockStore.Co> shown = List.of();
+
+        InfoMenu(String tab, String backTab, String backSort) {
+            this.tab = INFO_TABS.contains(tab) ? tab : "news";
+            this.backTab = backTab;
+            this.backSort = backSort;
+        }
+
+        @Override
+        public Map<String, String> placeholders(MenuView v) {
+            return Map.of("tab", Lang.raw("stock.info-tab." + tab));
+        }
+
+        @Override
+        public ItemStack button(MenuView v, dev.stsv.core.gui.menu.MenuSpec.Button b, ItemStack base) {
+            if (b.action().equals("stock:info:" + tab)) base.editMeta(meta -> meta.setEnchantmentGlintOverride(true));
+            return base;
+        }
+
+        @Override
+        public List<ItemStack> list(MenuView v) {
+            Player p = v.player();
+            List<ItemStack> out = new ArrayList<>();
+            List<StockStore.Co> companies = new ArrayList<>();
+            switch (tab) {
+                case "news" -> {
+                    // newest first, as this player sees the list (the hidden company may change it)
+                    List<String> lines = new ArrayList<>(viewNews(p, recentNews()));
+                    java.util.Collections.reverse(lines);
+                    for (String line : lines) {
+                        StockStore.News n = stored(line);
+                        StockStore.Co c = n == null ? null : store.company(n.company());
+                        companies.add(c);
+                        out.add(newsIcon(line, n, c, p.getUniqueId()));
+                    }
+                    if (out.isEmpty()) out.add(note(Lang.raw("stock.no-news")));
+                }
+                case "help" -> {
+                    for (Component line : Lang.items("stock.help-pages")) out.add(note(line));
+                }
+                default -> {
+                    for (StockStore.Co c : StockInfo.top(listed(), tab, 27)) {
+                        companies.add(c);
+                        out.add(companyIcon(c, p.getUniqueId()));
+                    }
+                    if (out.isEmpty()) out.add(note(Lang.raw("stock.top-none")));
+                }
+            }
+            shown = companies;
+            return out;
+        }
+
+        private ItemStack newsIcon(String line, StockStore.News n, StockStore.Co c, UUID viewer) {
+            ItemStack it = c == null ? new ItemStack(Material.PAPER) : logo(c);
+            List<Component> lore = new ArrayList<>();
+            if (n != null) {
+                lore.add(Lang.item("stock.news-ago", "ago", ago(now() - n.at())));
+                if (n.price() > 0) lore.add(Lang.item("stock.news-then", "price", money(n.price()), "change", changeText(n.pct())));
+                String r = reaction(n);
+                if (!r.isEmpty()) lore.add(Text.item("<gray>" + r));
+                StockStore.Hold h = store.holdings(viewer).get(n.company());
+                if (h != null && h.shares > 0) lore.add(Lang.item("stock.news-held"));
+            }
+            if (c != null) lore.add(Lang.item("stock.icon-click"));
+            it.editMeta(meta -> {
+                meta.itemName(Text.item(line));
+                meta.lore(lore);
+                meta.addItemFlags(org.bukkit.inventory.ItemFlag.values());
+            });
+            return it;
+        }
+
+        private ItemStack note(String text) {
+            return note(Text.item(text));
+        }
+
+        private ItemStack note(Component text) {
+            ItemStack it = new ItemStack(Material.PAPER);
+            it.editMeta(meta -> {
+                meta.setItemModel(new org.bukkit.NamespacedKey("economy", "gui/ledger"));
+                meta.itemName(text);
+            });
+            return it;
+        }
+
+        @Override
+        public void onListClick(MenuView v, int index, ClickType click) {
+            if (index < 0 || index >= shown.size() || shown.get(index) == null) return;
+            openCompany(v.player(), shown.get(index), "h24", backTab, backSort);
+        }
+
+        @Override
+        public void onAction(MenuView v, String action, ClickType click) {
+            Player p = v.player();
+            if (action.startsWith("stock:info:")) core.menus().open(p, "economy:stock_info", new InfoMenu(action.substring(11), backTab, backSort));
+            else if (action.equals("stock:back")) core.menus().open(p, "economy:stocks", new ListMenu(backTab, backSort));
+        }
+    }
+
+    /** "3분 전", "2시간 전", "1일 전". */
+    static String ago(long ms) {
+        long m = Math.max(0, ms) / 60_000;
+        if (m < 1) return Lang.raw("stock.ago-now");
+        if (m < 60) return Lang.raw("stock.ago-min", "n", m);
+        if (m < 1440) return Lang.raw("stock.ago-hour", "n", m / 60);
+        return Lang.raw("stock.ago-day", "n", m / 1440);
     }
 
     /** The candles that start at `from` or later (t: a time in ms, or a day number for day candles). */
@@ -1023,17 +1282,31 @@ public final class StockModule extends EcoModule implements DailyListener, Weekl
         return out;
     }
 
+    /** Trades that need a second click (within CONFIRM_MS): 100 shares either way and selling everything. */
+    static final java.util.Set<String> CONFIRMED = java.util.Set.of("stock:buy:100", "stock:sell:100", "stock:sell:all");
+    static final long CONFIRM_MS = 5000;
+
     private final class CompanyMenu implements MenuHandler {
         private final String id;
         private final String period;
+        /** the list the player came from, for 목록으로 */
+        private final String tab, sort;
+        private String armed;
+        private long armedAt;
 
-        CompanyMenu(String id, String period) {
+        CompanyMenu(String id, String period, String tab, String sort) {
             this.id = id;
             this.period = period;
+            this.tab = tab;
+            this.sort = sort;
         }
 
         private StockStore.Co c() {
             return store.company(id);
+        }
+
+        private boolean isArmed(String action) {
+            return action.equals(armed) && now() - armedAt < CONFIRM_MS;
         }
 
         /**
@@ -1088,15 +1361,37 @@ public final class StockModule extends EcoModule implements DailyListener, Weekl
             m.put("value", money(val));
             m.put("profit", money(Math.abs(val - cost)));
             m.put("sign", val >= cost ? "+" : "-");
+            m.put("avg", have > 0 ? money(StockInfo.average(h)) : "-");
+            Object[] d = details(c);
+            for (int k = 0; k + 1 < d.length; k += 2) m.put((String) d[k], String.valueOf(d[k + 1]));
             boolean first = !eco.kv().has("stock.first." + u);
             double fee = first || feeFree() ? 0 : spec.settings().fee();
             for (int n : new int[]{1, 10, 100}) m.put("p" + n, money(Math.ceil(c.price * n) + Math.ceil(c.price * n * fee)));
             m.put("fee", first ? Lang.raw("stock.fee-first") : feeFree() ? Lang.raw("stock.fee-free") : Lang.raw("stock.fee", "pct", pct(spec.settings().fee() * 100)));
             m.put("halted", c.halted ? Lang.raw("stock.icon-halted") : "");
-            List<String> lines = new ArrayList<>();
-            for (StockStore.News n : store.news()) if (n.company().equals(id)) lines.add(n.line());
-            m.put("news", lines.isEmpty() ? Lang.raw("stock.no-news-company") : viewCompanyNews(v.player(), lines.getLast()));
+            List<StockStore.News> mineNews = new ArrayList<>();
+            for (StockStore.News n : store.news()) if (n.company().equals(id)) mineNews.add(n);
+            if (mineNews.isEmpty()) m.put("news", Lang.raw("stock.no-news-company"));
+            else {
+                StockStore.News last = mineNews.getLast();
+                String r = reaction(last);
+                m.put("news", viewCompanyNews(v.player(), last.line()) + (r.isEmpty() ? "" : "\n<gray>" + r));
+            }
             return m;
+        }
+
+        @Override
+        public ItemStack button(MenuView v, dev.stsv.core.gui.menu.MenuSpec.Button b, ItemStack base) {
+            // an armed trade asks for its second click
+            if (isArmed(b.action())) {
+                base.editMeta(meta -> {
+                    List<Component> lore = meta.lore() == null ? new ArrayList<>() : new ArrayList<>(meta.lore());
+                    lore.add(Lang.item("stock.confirm-lore"));
+                    meta.lore(lore);
+                    meta.setEnchantmentGlintOverride(true);
+                });
+            }
+            return base;
         }
 
         @Override
@@ -1107,8 +1402,17 @@ public final class StockModule extends EcoModule implements DailyListener, Weekl
                 p.closeInventory();
                 return;
             }
+            if (CONFIRMED.contains(action) && !isArmed(action)) {
+                armed = action;
+                armedAt = now();
+                p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.4f);
+                HudModule.flash(p, Lang.mm("stock.confirm-flash"));
+                v.refresh();
+                return;
+            }
+            armed = null;
             if (action.startsWith("stock:period:")) {
-                openCompany(p, c, action.substring(13));
+                openCompany(p, c, action.substring(13), tab, sort);
             } else if (action.startsWith("stock:buy:")) {
                 trade(p, c, true, Long.parseLong(action.substring(10)));
                 v.refresh();
@@ -1118,7 +1422,7 @@ public final class StockModule extends EcoModule implements DailyListener, Weekl
                 trade(p, c, false, n.equals("all") ? (h == null ? 0 : h.shares) : Long.parseLong(n));
                 v.refresh();
             } else if (action.equals("stock:back")) {
-                core.menus().open(p, "economy:stocks", new ListMenu(c.industry, "industry"));
+                core.menus().open(p, "economy:stocks", new ListMenu(tab, sort));
             }
         }
     }

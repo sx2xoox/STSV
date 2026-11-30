@@ -476,7 +476,7 @@ class ContentTest {
         List<String> problems = new ArrayList<>();
         List<MenuSpec> menus = MenuSpec.loadAll(List.of(new ContentPack("economy", "economy", PACK)), problems);
         assertTrue(problems.isEmpty(), String.join("\n", problems));
-        assertEquals(38, menus.size());   // 점프맵 코스 고르기 removed with 점프맵; 도박장 칩 창 1 (the mail background; the old 화투방 방 목록 · 판 screens are gone: tables are played in the hall); 도장 (the people background); 버스 내비 and 길라잡이 share the mail background; the hub is 7 menus (the first screen, 4 category pages, 2 minigame pages); 장신구 3 (칸 · 공방 · 효과); 인물 도감
+        assertEquals(40, menus.size());   // 주식 시장 정보 (the stocks background); 수첩 (the mail background); 점프맵 코스 고르기 removed with 점프맵; 도박장 칩 창 1 (the mail background; the old 화투방 방 목록 · 판 screens are gone: tables are played in the hall); 도장 (the people background); 버스 내비 and 길라잡이 share the mail background; the hub is 7 menus (the first screen, 4 category pages, 2 minigame pages); 장신구 3 (칸 · 공방 · 효과); 인물 도감
         for (MenuSpec m : menus) {
             // the button grid is mirror-symmetric, row by row (the machine's lanes are fixed by its code; their
             // empty cells hold arrows, so they read as full rows)

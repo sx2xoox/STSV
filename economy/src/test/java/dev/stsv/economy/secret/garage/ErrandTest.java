@@ -286,8 +286,7 @@ class ErrandTest {
         ConfigurationSection q = y.getConfigurationSection("sequel");
         assertNotNull(q);
         assertTrue(q.getBoolean("enabled"));
-        List<?> money = q.getList("reward.money");
-        assertEquals(List.of(150000, 300000), money, "HARD: 150,000 ~ 300,000 G");
+        assertFalse(q.contains("reward"), "the one reward of every 후속 임무 is common.yml sequel.reward (SequelRewardTest)");
         assertTrue(q.isString("lines.fail"));
         ConfigurationSection tasks = q.getConfigurationSection("tasks");
         assertNotNull(tasks);

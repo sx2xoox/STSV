@@ -464,7 +464,7 @@ public final class JesaSequel extends Sequel {
         }
         j.house().food(p, food);
         Map<Integer, String> layout = Jesa.ids(food);
-        Table.Verdict verdict = v.judge(layout, j.rules());
+        Table.Verdict verdict = judged(v, layout);
         set(u, "tries", getLong(u, "tries", 0) + 1);
         if (verdict.ok()) {
             step(u, Giil.ACCEPTED);
@@ -478,7 +478,16 @@ public final class JesaSequel extends Sequel {
      */
     Table.Verdict judgePut(UUID u, Map<Integer, String> layout, int newest) {
         Variant v = variant(u);
-        return v == null ? null : v.judge(layout, j.rules(), newest);
+        return v == null ? null : small(v, v.judge(layout, j.rules(), newest));
+    }
+
+    /** This family's verdict on a table, the small table when jesa.yml sequel.small-table is on (the default). */
+    private Table.Verdict judged(Variant v, Map<Integer, String> layout) {
+        return small(v, v.judge(layout, j.rules()));
+    }
+
+    private Table.Verdict small(Variant v, Table.Verdict verdict) {
+        return cfg().getBoolean("small-table", true) ? v.small(verdict) : verdict;
     }
 
     private long retryAt(UUID u) {
@@ -523,7 +532,7 @@ public final class JesaSequel extends Sequel {
         Map<Integer, ItemStack> food = j.plates(u, PRE);
         Variant v = variant(u);
         // the table is no longer the one that was accepted (things were taken off by an admin meanwhile): nothing was eaten
-        if (v == null || food.isEmpty() || j.saved(u, PRE).size() != food.size() || !v.judge(Jesa.ids(food), j.rules()).ok()) {
+        if (v == null || food.isEmpty() || j.saved(u, PRE).size() != food.size() || !judged(v, Jesa.ids(food)).ok()) {
             step(u, Giil.HOUSE);
             set(u, "retry", retryAt(u));
             j.whisper(p, "lines.gone");
@@ -698,8 +707,8 @@ public final class JesaSequel extends Sequel {
         out.add("집 " + get(u, "house", "-") + (stop == null ? "" : " (" + j.stopName(stop) + " 정류장)") + (showing.contains(u) ? " · 보이는 중" : ""));
         Map<Integer, String> laid = Jesa.ids(j.plates(u, PRE));
         if (v != null) {
-            Table.Verdict verdict = v.judge(laid, j.rules());
-            out.add("제기 " + laid.size() + "/" + Vessel.COUNT + (laid.isEmpty() ? "" : verdict.ok() ? " (맞음)" : " (틀린 것 " + verdict.wrong().size() + " · 빠진 자리 "
+            Table.Verdict verdict = judged(v, laid);
+            out.add((cfg().getBoolean("small-table", true) ? "작은 상 (줄 " + v.rows().stream().map(r -> String.valueOf(r + 1)).toList() + ") · " : "") + "제기 " + laid.size() + "/" + Vessel.COUNT + (laid.isEmpty() ? "" : verdict.ok() ? " (맞음)" : " (틀린 것 " + verdict.wrong().size() + " · 빠진 자리 "
                     + verdict.missing().size() + ")"));
             if (!laid.isEmpty()) out.add(row(laid, verdict.wrong()));
             out.add("맞는 상의 예: " + row(v.sample(j.rules()), Set.of()));

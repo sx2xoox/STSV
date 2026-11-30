@@ -78,9 +78,7 @@ class UsherSequelTest {
             assertTrue(line.startsWith("…"), "usher.yml sequel.memories." + s);
         }
         assertEquals(UsherPlan.PICTURES, y.getConfigurationSection("sequel.memories").getKeys(false).size());
-        List<Long> money = y.getLongList("sequel.reward.money");
-        assertEquals(2, money.size());
-        assertTrue(money.get(0) >= 30_000 && money.get(1) <= 80_000 && money.get(0) <= money.get(1));
+        assertFalse(y.contains("sequel.reward"), "the one reward of every 후속 임무 is common.yml sequel.reward (SequelRewardTest)");
         assertTrue(y.getStringList("sequel.ask").stream().anyMatch(l -> l.contains("체험관 그림이 또 하나 틀어졌어요")));
         for (String k : List.of("ask-dawn", "ask-end", "go", "thanks")) assertFalse(y.getStringList("sequel." + k).isEmpty(), k);
         for (String k : List.of("hint", "arrive", "found", "goodbye", "done")) assertTrue(y.isString("sequel." + k), k);

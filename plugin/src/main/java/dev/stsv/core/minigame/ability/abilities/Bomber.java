@@ -6,6 +6,12 @@ import dev.stsv.core.minigame.ability.kit.Fx;
 import dev.stsv.core.minigame.ability.kit.Hit;
 import dev.stsv.core.minigame.ability.kit.Models;
 import dev.stsv.core.minigame.ability.kit.Result;
+import dev.stsv.core.minigame.ability.kit.Vfx;
+import dev.stsv.core.minigame.ability.kit.Vfx.Kind;
+import dev.stsv.core.minigame.ability.kit.Vfx.Palette;
+import dev.stsv.core.minigame.ability.kit.Vfx.Sink;
+import dev.stsv.core.minigame.ability.kit.Vfx.V;
+import dev.stsv.core.minigame.ability.kit.VfxWorld;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -23,7 +29,6 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * 폭탄마 (bomber): a hammer with a powder keg for a head, a lit fuse on top; everything ends in a bang.
@@ -43,8 +48,6 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class Bomber extends Ability {
 
     private static final int POWDER = 0xFF9F1C, FLAME = 0xFFE066, SOOT = 0x2A2420;
-    // materials, not block data: block data needs a running server (the content tests build abilities without one)
-    private static final Material SCORCH = Material.BLACK_CONCRETE_POWDER, BURST = Material.ORANGE_STAINED_GLASS;
     /** The pack's keg is this tall at scale 1, in blocks. */
     private static final float KEG = 0.63f;
 
@@ -145,7 +148,7 @@ public final class Bomber extends Ability {
             if (now >= c.boom || c.n >= p.integer("fuse_max") && now >= c.boom - p.ticks("fuse_seconds") + 6) {
                 it.remove();
                 if (c.keg.isValid()) c.keg.remove();
-                blast(hip, p.num("fuse_radius"), c.n * p.num("fuse_damage"), Hit.Kind.PASSIVE, 0.45, 0.25, false);
+                blast(VfxWorld.active(ctx), hip, p.num("fuse_radius"), c.n * p.num("fuse_damage"), Hit.Kind.PASSIVE, 0.45, 0.25, false);
             }
         }
     }
@@ -154,43 +157,21 @@ public final class Bomber extends Ability {
     // Explosions (all of the bomber's: never the vanilla kind, which hurts everyone)
     // ------------------------------------------------------------------------------------------
 
-    private void blast(Location at, double r, double damage, Hit.Kind kind, double push, double up, boolean big) {
-        blast(at, r, damage, kind, push, up, big, null);
+    private void blast(Sink s, Location at, double r, double damage, Hit.Kind kind, double push, double up, boolean big) {
+        blast(s, at, r, damage, kind, push, up, big, null, false);
     }
 
     /** taken: the bombing's damage so far per target (each capped at bombing_max, thrown up only the first time), or null. */
-    private void blast(Location at, double r, double damage, Hit.Kind kind, double push, double up, boolean big, Map<UUID, Double> taken) {
+    private void blast(Sink s, Location at, double r, double damage, Hit.Kind kind, double push, double up, boolean big, Map<UUID, Double> taken,
+            boolean wave) {
         Location floor = ToolsA.floor(ctx, at.clone().add(0, 0.3, 0));
         boolean low = at.getY() - floor.getY() < r;
         Fx.sound(at, big ? "bomber.big" : "bomber.boom", big ? 2.2f : r >= 2.5 ? 1.4f : 0.9f, r >= 2.5 ? 1f : 1.25f);
-        // t0: a flash of fire swelling and gone
-        ToolsA.flash(ctx, at, BURST.createBlockData(), (float) r * (big ? 1.2f : 0.8f), big ? 5 : 3);
-        if (low) ToolsA.wave(ctx, floor, "ability_fx_ring_fire", Material.ORANGE_CARPET, r + (big ? 1.5 : 0.5), big ? 6 : 4);
         Fx.sound(at, Sound.ENTITY_GENERIC_EXPLODE, big ? 1.6f : 0.9f, big ? 0.8f : 1.3f);
         Fx.sound(at, Sound.ENTITY_FIREWORK_ROCKET_BLAST, big ? 1.4f : 0.8f, big ? 0.6f : 1f);
         if (big) Fx.sound(at, Sound.ENTITY_DRAGON_FIREBALL_EXPLODE, 1f, 0.8f);
-        Fx.particle(at, big ? Particle.EXPLOSION_EMITTER : Particle.EXPLOSION, 1, 0, 0);
-        if (big) Fx.particle(at, Particle.FLASH, 1, 0, 0, POWDER);
-        Fx.particle(at, Particle.FLAME, (int) (r * 10), r * 0.3, 0.12);
-        Fx.particle(at, Particle.LARGE_SMOKE, (int) (r * 6), r * 0.3, 0.04);
-        Fx.dust(at, SOOT, 2f, (int) (r * 6), r * 0.35);
-        Fx.dust(at, FLAME, 1.4f, (int) (r * 5), r * 0.3);
-        if (r >= 2.5) {
-            Fx.shockwave(at.clone().add(0, -0.3, 0), r, POWDER);
-            if (!big) ToolsA.debris(ctx, ToolsA.floor(ctx, at), ToolsA.floorData(ToolsA.floor(ctx, at)), 4, 1.1);
-        }
+        boom(s, VfxWorld.v(at), low && (wave || !big && r >= 2.5) ? VfxWorld.v(floor) : null, r, ctx.spec().palette(), big);
         Fx.shakeAround(at, r + (big ? 8 : 3), ctx.others());
-        // t2..t6: embers flying out cooling to soot, then a column of smoke
-        ctx.later(2, () -> ToolsA.fade(at, FLAME, SOOT, big ? 2.2f : 1.5f, (int) (r * 6), r * 0.45));
-        ctx.later(5, () -> Fx.particle(at.clone().add(0, 0.5, 0), Particle.CAMPFIRE_COSY_SMOKE, big ? 10 : 4, r * 0.2, 0.03));
-        // after: a scorch on the floor, smoking for a while
-        if (low) {
-            ToolsA.blot(ctx, floor, SCORCH.createBlockData(), r * 0.7, 2, big ? 70 : 50, false);
-            if (!big) ToolsA.linger(ctx, floor, r * 0.7, 0.3, 30, 4, 1, m -> {
-                Fx.particle(m, Particle.SMOKE, 1, 0.03, 0.01);
-                if (ThreadLocalRandom.current().nextInt(3) == 0) ToolsA.fade(m, POWDER, SOOT, 0.8f, 1, 0.03);
-            });
-        }
         for (LivingEntity t : ctx.enemiesNear(at, r + 0.5)) {
             if (taken != null) {
                 double got = taken.getOrDefault(t.getUniqueId(), 0.0), dmg = Math.min(damage, p.num("bombing_max") - got);
@@ -219,28 +200,26 @@ public final class Bomber extends Ability {
         Fx.sound(eye, Sound.ENTITY_TNT_PRIMED, 1f, 1.2f);
         Fx.sound(eye, Sound.ENTITY_WITCH_THROW, 0.8f, 0.7f);
         Fx.sound(eye, "bomber.fuse", 1f, 1f);
-        ToolsA.fade(eye.clone().add(eye.getDirection().multiply(0.8)), FLAME, SOOT, 1f, 6, 0.2);
+        Palette pal = ctx.spec().palette();
+        Sink s = VfxWorld.active(ctx);
+        Vfx.muzzle(s, VfxWorld.v(eye.clone().add(eye.getDirection().multiply(0.8))), VfxWorld.v(eye.getDirection()), pal);
         int fuse = p.ticks("bomb_fuse");
         long lit = ctx.now();
         var shot = ctx.projectile(eye.clone().add(eye.getDirection().multiply(0.8)), dir).speed(p.num("bomb_speed")).gravity(p.num("bomb_gravity"))
                 .radius(0.45).range(60).bounce(p.integer("bomb_bounces"), 0.6)
                 .look(at -> Models.show(ctx, at, "ability_fx_keg", Material.TNT, 0.6f / KEG)).spin(20)
                 .trail(at -> {
-                    Location top = at.clone().add(0, 0.35, 0);
-                    Fx.particle(top, Particle.SMALL_FLAME, 1, 0.02, 0.01);
-                    Fx.particle(top, Particle.SMOKE, 1, 0.03, 0.01);
+                    fuse(s, VfxWorld.v(at.clone().add(0, 0.35, 0)), pal);
                     long left = fuse - (ctx.now() - lit);
                     int every = left > fuse / 2 ? 6 : left > fuse / 4 ? 3 : 2;
                     if ((ctx.now() - lit) % every == 0) Fx.sound(at, Sound.BLOCK_NOTE_BLOCK_BIT, 0.7f, 1.2f + 0.8f * (1 - (float) left / fuse));
                 })
                 .onBlock(at -> {
                     Fx.sound(at, Sound.BLOCK_WOOD_HIT, 1f, 0.7f);
-                    Fx.particle(at, Particle.POOF, 3, 0.1, 0.02);
-                    ToolsA.crumbs(at, ToolsA.floorData(at.clone().add(0, 0.4, 0)), 8, 0.2, 0.05);
-                    Fx.ring(at.clone().add(0, 0.05, 0), 0.6, 10, SOOT, 1f);
+                    bounce(s, VfxWorld.v(at), pal);
                 })
                 .onEnd(at -> {
-                    if (!gone) blast(at.clone().add(0, 0.3, 0), p.num("bomb_radius"), p.num("bomb_damage"), Hit.Kind.ACTIVE, 0.8, 0.45, false);
+                    if (!gone) blast(s, at.clone().add(0, 0.3, 0), p.num("bomb_radius"), p.num("bomb_damage"), Hit.Kind.ACTIVE, 0.8, 0.45, false);
                 })
                 .launch();
         ctx.later(fuse, shot::end);
@@ -267,21 +246,55 @@ public final class Bomber extends Ability {
         Fx.sound(me.getLocation(), "bomber.primed", 1.6f, 1f);
         Fx.sound(me.getLocation(), Sound.ITEM_FIRECHARGE_USE, 1.2f, 0.6f);
         Map<UUID, Double> taken = new HashMap<>();
+        Sink s = VfxWorld.ult(ctx);
+        Palette pal = ctx.spec().palette();
         for (int i = 0; i < n; i++) {
             double d = first + (len - first) * i / Math.max(1, n - 1);
             Location at = ToolsA.floor(ctx, me.getLocation().add(dir.clone().multiply(d)).add(0, 1.5, 0));
             // each keg drops out of the air in three ticks and goes off where it lands
+            boolean last = i == n - 1;
             ctx.later(i * gap, () -> {
                 if (gone) return;
+                drop(s, VfxWorld.v(at), pal);
                 ItemDisplay keg = ctx.track(Models.show(ctx, at.clone().add(0, 4, 0), "ability_fx_keg", Material.TNT, 0.7f / KEG), 4);
                 Models.pose(keg, new Vector3f(0, -4, 0), new Quaternionf(), 0.7f / KEG, 3);
                 Fx.sound(at, Sound.ENTITY_TNT_PRIMED, 0.8f, 1.6f);
                 ctx.later(3, () -> {
                     if (keg.isValid()) keg.remove();
-                    if (!gone) blast(at.clone().add(0, 0.5, 0), r, p.num("bombing_damage"), Hit.Kind.ULTIMATE, 0, p.num("bombing_lift"), true, taken);
+                    if (!gone) blast(s, at.clone().add(0, 0.5, 0), r, p.num("bombing_damage"), Hit.Kind.ULTIMATE, 0, p.num("bombing_lift"), true, taken, last);
                 });
             });
         }
         return Result.ok();
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // The looks (pure: previewed by SkillLooks1Test)
+    // ------------------------------------------------------------------------------------------
+
+    /** A blast: a real explosion (fireball, debris, smoke rolling up), a wave over the floor after when it is a big one. */
+    static void boom(Sink s, V at, V floor, double r, Palette p, boolean big) {
+        Vfx.explosion(s, at, p, big ? 2.4 : r >= 2.5 ? 2.0 : 1.3);
+        if (floor != null) s.later(3, () -> Vfx.shockwave(s, floor, p, r + (big ? 2.5 : 0.6), big ? 7 : 5));
+    }
+
+    /** The lit fuse on a flying keg: sparks spitting off it, a wisp of smoke. */
+    static void fuse(Sink s, V top, Palette p) {
+        s.fling(Kind.SMALL_FLAME, top, new V(0, 0.03, 0), 0);
+        s.trail(top, top.add(V.random(), 0.45).up(0.15), p.core(), 3);
+        s.fling(Kind.SMOKE, top.up(0.1), new V(0, 0.02, 0), 0);
+    }
+
+    /** The keg striking the floor: a thud of dust and a little ring of air. */
+    static void bounce(Sink s, V at, Palette p) {
+        s.crumbs(at.up(0.05), 8, 0.2, p.edge());
+        s.spawn(Kind.POOF, at, 3, 0.1, 0.02, 0);
+        Vfx.pulse(s, at.up(0.05), V.UP, p, 0.9, 3);
+    }
+
+    /** A keg of the bombing dropping out of the air: streaks of fuse sparks falling with it. */
+    static void drop(Sink s, V at, Palette p) {
+        for (int i = 0; i < 4; i++) s.trail(at.up(4.6).add(V.random(), 0.15), at.up(0.4).add(V.random(), 0.2), i == 0 ? p.core() : p.body(), 3);
+        s.fling(Kind.SMALL_FLAME, at.up(4.2), new V(0, -0.5, 0), 0);
     }
 }

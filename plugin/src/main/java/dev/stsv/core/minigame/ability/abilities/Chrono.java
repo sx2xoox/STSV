@@ -6,12 +6,17 @@ import dev.stsv.core.minigame.ability.kit.Fx;
 import dev.stsv.core.minigame.ability.kit.Hit;
 import dev.stsv.core.minigame.ability.kit.Result;
 import dev.stsv.core.minigame.ability.kit.Shape;
+import dev.stsv.core.minigame.ability.kit.Vfx;
+import dev.stsv.core.minigame.ability.kit.Vfx.Kind;
+import dev.stsv.core.minigame.ability.kit.Vfx.Palette;
+import dev.stsv.core.minigame.ability.kit.Vfx.Sink;
+import dev.stsv.core.minigame.ability.kit.Vfx.V;
+import dev.stsv.core.minigame.ability.kit.VfxWorld;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
-import org.bukkit.block.data.BlockData;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
@@ -62,12 +67,6 @@ public final class Chrono extends Ability {
             haste(false);
             hasteEnd = Long.MIN_VALUE;
         }
-        if (hasteEnd != Long.MIN_VALUE) {
-            // hasted: sand streaming off the heels, a gold afterimage of the body left a step behind
-            if (tick % 3 == 0) Fx.dust(me.getLocation().add(0, 0.2, 0), SAND, 0.9f, 2, 0.2);
-            if (tick % 2 == 0) FxLayersC.fade(me.getLocation().add(0, 1.0, 0), GOLD, SAND, 0.9f, 2, 0.25);
-            if (tick % 4 == 0) FxLayersC.fadeRing(me.getLocation().add(0, 0.1, 0), 0.6, 6, GOLD, SAND, 0.6f, tick * 0.5);
-        }
         // the second hand: one gold mote going round the waist, a full turn a second (a clock always running)
         if (tick % 2 == 0) {
             double a = -tick * Math.PI / 10;
@@ -107,9 +106,11 @@ public final class Chrono extends Ability {
         Player me = ctx.player();
         Fx.sound(me.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.6f, 1.8f);
         Fx.sound(me.getLocation(), "chrono.tick", 0.8f, 1.4f);
-        Fx.ring(me.getLocation().add(0, 0.1, 0), 0.9, 14, GOLD, 1f);
-        FxLayersC.wave(ctx, me.getLocation().add(0, 0.1, 0), 0.4, 1.6, 4, GOLD, SAND, 0.8f);
-        FxLayersC.helix(me.getLocation(), 0.5, 1.8, 1.0, 10, 2, GOLD, SAND, 0.6f, 0);
+        // hasted: a ring of sand flying off, a gold aura wound round them while it lasts
+        Sink s = VfxWorld.active(ctx);
+        Vfx.pulse(s, VfxWorld.v(me.getLocation().add(0, 0.15, 0)), V.UP, ctx.spec().palette(), 1.6, 4);
+        Vfx.aura(s, () -> me.isValid() && hasteEnd != Long.MIN_VALUE ? VfxWorld.v(me.getLocation()) : null, ctx.spec().palette(), 1.9,
+                p.ticks("haste_seconds"));
     }
 
     private void haste(boolean on) {
@@ -142,12 +143,11 @@ public final class Chrono extends Ability {
         }
         if (then == null) return Result.fail("돌아갈 자리가 막힘");
         Location from = me.getLocation();
-        // one golden thread straight back, a single afterimage left where they were
+        // afterimages of the way back, a single one left where they were
         ctx.clone(me, from).glow(GOLD).life(12).spawn();
+        Sink s = VfxWorld.active(ctx);
         FxLayersC.sound(from, "chrono.rewind", 1f, 1f, Sound.ITEM_TRIDENT_RETURN, 1f, 0.7f);
         Fx.sound(from, Sound.BLOCK_BELL_RESONATE, 0.6f, 1.6f);
-        Fx.particle(from.clone().add(0, 1, 0), Particle.ENCHANT, 40, 0.4, 1.0);
-        FxLayersC.trail(from.clone().add(0, 1, 0), back.clone().add(0, 1, 0), GOLD, 14, 12);
         Location to = back.clone();
         to.setX(then.at.getX());
         to.setZ(then.at.getZ());
@@ -158,12 +158,9 @@ public final class Chrono extends Ability {
         me.setFireTicks(0);
         if (then.health > me.getHealth()) ctx.heal(then.health - me.getHealth());
         ctx.status().cleanse(me);
-        // where they land: a flash, a gold ring spreading, a helix wound up the body, an aura of sand fading off them
-        Fx.burst(to.clone().add(0, 1, 0), GOLD, 20, 0.1);
+        rewind(s, VfxWorld.v(from), VfxWorld.v(to), ctx.spec().palette());
         Fx.sound(to, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 0.6f);
         Fx.sound(to, "chrono.tick", 0.9f, 0.7f);
-        FxLayersC.wave(ctx, to.clone().add(0, 0.1, 0), 0.3, 2.2, 5, GOLD, SAND, 1f);
-        FxLayersC.aura(ctx, me, GOLD, SAND, 40);
         past.clear();
         return Result.ok();
     }
@@ -188,30 +185,69 @@ public final class Chrono extends Ability {
         Fx.sound(c, Sound.BLOCK_BELL_USE, 1.5f, 0.5f);
         Fx.sound(c, Sound.BLOCK_BEACON_DEACTIVATE, 1f, 1.4f);
         Fx.sound(c, "chrono.stop", 2f, 1f);
-        FxLayersC.wave(ctx, c.clone().add(0, 0.15, 0), 0.5, r, 6, GOLD, GREY, 1.3f);
+        Sink s = VfxWorld.ult(ctx);
+        Palette pal = ctx.spec().palette();
+        stop(s, VfxWorld.v(c), r, pal);
         List<LivingEntity> caught = ctx.enemiesIn(Shape.circle(r), c);
         ctx.freezeField(c.clone().add(0, 1, 0), r + 1, ticks);
         for (LivingEntity t : caught) {
             ctx.freeze(t, ticks);
-            Fx.particle(Ctx.middle(t), Particle.FLASH, 1, 0, 0, GREY);
             if (t instanceof Player tp) tp.playSound(tp, Sound.BLOCK_BELL_RESONATE, 1f, 0.5f);
         }
         ctx.repeat(ticks, 1, (task, i) -> {
             // the frozen stay grey; the clock ticks once a half second
             if (i % 10 == 0) Fx.sound(c, i % 20 == 0 ? Sound.BLOCK_NOTE_BLOCK_HAT : Sound.BLOCK_NOTE_BLOCK_SNARE, 0.8f, 0.5f);
-            if (i % 4 == 0) for (LivingEntity t : caught) if (t.isValid()) Fx.dust(Ctx.middle(t), GREY, 1.4f, 5, 0.35);
+            if (i % 5 == 0) for (LivingEntity t : caught) if (t.isValid()) dial(s, VfxWorld.v(Ctx.middle(t)), pal, i);
         }).then(() -> {
             Fx.sound(c, Sound.BLOCK_GLASS_BREAK, 1.2f, 0.6f);
             Fx.sound(c, "chrono.resume", 1.8f, 1f);
             for (LivingEntity t : caught) {
                 if (!t.isValid() || !ctx.isEnemy(t)) continue;
                 ctx.damage(t, p.num("stop_damage"), Hit.Kind.ULTIMATE);
-                Fx.particle(Ctx.middle(t), Particle.FLASH, 1, 0, 0, GOLD);
-                // the glass of the stopped moment breaks off them
-                BlockData glass = Material.YELLOW_STAINED_GLASS.createBlockData();
-                FxLayersC.chunks(ctx, t.getLocation().add(0, 1, 0), glass, 2, 0.8, 0.22f);
+                resume(s, VfxWorld.v(Ctx.middle(t)), VfxWorld.v(c.clone().add(0, 1, 0)), pal);
             }
         });
         return Result.ok();
+    }
+
+    /** The rewind: afterimages of the body along the way back, a clock's hand sweeping back where they land, a ring of sand. */
+    static void rewind(Sink s, V from, V to, Palette p) {
+        Vfx.dash(s, from, to, p, 1.8);
+        V mid = to.up(1.0);
+        s.later(1, () -> {
+            Vfx.pulse(s, to.up(0.15), V.UP, p, 2.2, 5);
+            Vfx.sparkle(s, mid, from.up(1.6), p, 0.8, 5);
+        });
+        // the hand turning backwards a full turn over 6 ticks
+        for (int k = 0; k < 6; k++) {
+            double a = -Math.PI * 2 * k / 6;
+            s.later(k, () -> {
+                V tipOf = mid.add(new V(Math.cos(a), 0, Math.sin(a)), 0.9);
+                Vfx.trace(s, mid, tipOf, p, 0.15, 1f);
+            });
+        }
+    }
+
+    /** Time stops: a wave of gold out to the reach, a thin ring of light at its edge, the dust in the air hanging. */
+    static void stop(Sink s, V c, double r, Palette p) {
+        Vfx.shockwave(s, c, p, r, 6);
+        s.later(2, () -> Vfx.pulse(s, c.up(1.2), V.UP, p, r, 5));
+    }
+
+    /** A frozen body every few ticks: a clock dial round its waist, twelve marks and a hand pointing to the tick. */
+    static void dial(Sink s, V mid, Palette p, long i) {
+        Vfx.ring(s, mid, V.UP, 0.85, 12, p.core(), p.body(), 0.9f, 0);
+        double a = -i * Math.PI / 20;
+        Vfx.trace(s, mid, mid.add(new V(Math.cos(a), 0, Math.sin(a)), 0.7), p, 0.14, 0.9f);
+        s.spawn(Kind.WAX_OFF, mid, 1, 0.3, 0.2, 0);
+    }
+
+    /** Time runs again: the stopped moment cracks off them (a strike, its pieces thrown out). */
+    static void resume(Sink s, V mid, V from, Palette p) {
+        Vfx.strike(s, mid, from.sub(mid), p, 1.5);
+        for (int i = 0; i < 10; i++) {
+            V d = Vfx.sphereDir(i, 10, 0.5);
+            s.trail(mid.add(d, 0.6), mid.add(d, 1.6).up(-0.6), i % 2 == 0 ? p.core() : 0xB8B8C8, 8);
+        }
     }
 }

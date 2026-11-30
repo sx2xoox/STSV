@@ -134,9 +134,7 @@ class LostKeySequelTest {
                 "again", "drop", "back", "owner-name", "taken", "done", "shelf", "shelf-quiet", "item.name", "item.heard", "keepsake.line"))
             assertTrue(y.isString("sequel." + k), k);
         assertTrue(y.getString("sequel.clues.initial").contains("{jamo}{ro}"));
-        List<Long> money = y.getLongList("sequel.reward.money");
-        assertEquals(2, money.size());
-        assertTrue(money.get(0) >= 150_000 && money.get(1) <= 300_000 && money.get(0) <= money.get(1));
+        assertFalse(y.contains("sequel.reward"), "the one reward of every 후속 임무 is common.yml sequel.reward (SequelRewardTest)");
         double gift = y.getDouble("sequel.keepsake.chance");
         assertTrue(gift > 0 && gift <= 0.5);
         // the keepsake's fallback kind really has gifts in bus.yml

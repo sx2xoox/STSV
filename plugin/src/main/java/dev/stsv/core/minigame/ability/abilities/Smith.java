@@ -7,21 +7,24 @@ import dev.stsv.core.minigame.ability.kit.Hit;
 import dev.stsv.core.minigame.ability.kit.Models;
 import dev.stsv.core.minigame.ability.kit.Result;
 import dev.stsv.core.minigame.ability.kit.Shape;
+import dev.stsv.core.minigame.ability.kit.Vfx;
+import dev.stsv.core.minigame.ability.kit.Vfx.Kind;
+import dev.stsv.core.minigame.ability.kit.Vfx.Palette;
+import dev.stsv.core.minigame.ability.kit.Vfx.Sink;
+import dev.stsv.core.minigame.ability.kit.Vfx.V;
+import dev.stsv.core.minigame.ability.kit.VfxWorld;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
-import org.bukkit.block.data.BlockData;
-import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-import java.util.concurrent.ThreadLocalRandom;
+import java.util.List;
 
 /**
  * 대장장이 (smith): a forge hammer with a head the size of a chest; slow, and every blow lands like an anvil.
@@ -40,9 +43,7 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 public final class Smith extends Ability {
 
-    private static final int COPPER = 0xC8743A, HOT = 0xFF5A1F, IRON = 0x5C6170, SPARK = 0xFFD27A;
-    // materials, not block data: block data needs a running server (the content tests build abilities without one)
-    private static final Material MAGMA = Material.MAGMA_BLOCK, CRACK = Material.BLACKSTONE, HEAT = Material.ORANGE_STAINED_GLASS;
+    private static final int HOT = 0xFF5A1F, IRON = 0x5C6170, SPARK = 0xFFD27A;
 
     private boolean gone;
     private long sparkReady;
@@ -124,68 +125,96 @@ public final class Smith extends Ability {
         Fx.sound(me.getLocation(), Sound.BLOCK_GRINDSTONE_USE, 0.8f, 0.6f);
         Fx.sound(me.getLocation(), Sound.ITEM_ARMOR_EQUIP_IRON, 1f, 0.6f);
         Fx.sound(me.getLocation(), "smith.lift", 1.2f, 0.9f);
-        Fx.particle(me.getLocation().add(0, 2.6, 0), Particle.LAVA, 4, 0.2, 0);
-        Fx.dust(me.getLocation().add(0, 2.4, 0), HOT, 1.4f, 10, 0.3);
         // the heat drawn into the head while it hangs up there
-        ToolsA.gather(ctx, me.getLocation().add(0, 2.5, 0), 1.4, Math.max(2, p.ticks("slam_windup")), 3, m -> ToolsA.fade(m, SPARK, HOT, 0.9f, 1, 0));
+        Sink s = VfxWorld.active(ctx);
+        lift(s, VfxWorld.v(me.getLocation().add(0, 2.5, 0)), ctx.spec().palette(), Math.max(2, p.ticks("slam_windup")));
         ctx.later(p.ticks("slam_windup"), () -> {
-            if (!gone && me.isValid()) slam(me.getLocation(), f);
+            if (!gone && me.isValid()) slam(s, me.getLocation(), f);
         });
         return Result.ok();
     }
 
-    private void slam(Location from, Vector f) {
+    private void slam(Sink s, Location from, Vector f) {
         double len = p.num("slam_length"), half = p.num("slam_angle") / 2;
         Fx.sound(from, Sound.ITEM_MACE_SMASH_GROUND_HEAVY, 1.4f, 0.7f);
         Fx.sound(from, Sound.BLOCK_ANVIL_LAND, 0.9f, 0.6f);
         Fx.sound(from, Sound.ENTITY_GENERIC_EXPLODE, 0.6f, 0.7f);
         Fx.sound(from, "smith.slam", 1.6f, 1f);
-        Location hitAt = from.clone().add(f.clone().multiply(1.2));
-        ToolsA.flash(ctx, hitAt.clone().add(0, 0.3, 0), HEAT.createBlockData(), 1.4f, 4);
-        ToolsA.wave(ctx, hitAt, "ability_fx_ring_hot", Material.ORANGE_CARPET, len * 0.6, 4);
         Fx.shakeAround(from, len + 2, ctx.others());
-        BlockData floor = ToolsA.floorData(from);
-        // three cracks fanning out, red-hot seams in them, the floor spraying up along them
-        for (int k = -1; k <= 1; k++) {
-            Vector d = f.clone().rotateAroundY(Math.toRadians(k * half * 0.7));
-            Location a = from.clone().add(d.clone().multiply(0.8)).add(0, 0.03, 0);
-            Location b = from.clone().add(d.clone().multiply(len)).add(0, 0.03, 0);
-            BlockDisplay crack = ToolsA.beam(ctx, a, b, Material.BLACKSTONE.createBlockData(), 1, 20);
-            crack.setTransformation(flat(d, 0.32f, (float) a.distance(b)));
-            BlockDisplay seam = ToolsA.beam(ctx, a.clone().add(0, 0.02, 0), b.clone().add(0, 0.02, 0), MAGMA.createBlockData(), 1, 16);
-            seam.setTransformation(flat(d, 0.14f, (float) a.distance(b)));
-            // the seams cool: embers and smoke rising off them for a while
-            Location ca = a.clone(), cb = b.clone();
-            ctx.repeat(6, 3, (task, i) -> {
-                Location m = ca.clone().add(cb.toVector().subtract(ca.toVector()).multiply(ThreadLocalRandom.current().nextDouble()));
-                ToolsA.fade(m.add(0, 0.1, 0), HOT, IRON, 0.8f, 1, 0.05);
-                if (i % 3 == 0) Fx.particle(m, Particle.SMOKE, 1, 0.05, 0.01);
-            });
-            for (double t = 1; t <= len; t += 0.8) {
-                Location at = from.clone().add(d.clone().multiply(t));
-                at.getWorld().spawnParticle(Particle.BLOCK, at.clone().add(0, 0.2, 0), 6, 0.2, 0.1, 0.2, 0, floor);
-                Fx.particle(at.clone().add(0, 0.1, 0), Particle.DUST_PLUME, 2, 0.1, 0.02);
-            }
-        }
-        ToolsA.debris(ctx, from.clone().add(f.clone().multiply(len * 0.5)), floor, 5, 1.1);
-        Fx.particle(from.clone().add(f.clone().multiply(1.2)).add(0, 0.3, 0), Particle.LAVA, 6, 0.4, 0);
-        ctx.later(2, () -> ToolsA.fade(hitAt.clone().add(0, 0.4, 0), SPARK, IRON, 1.3f, 16, 0.6));
+        Palette pal = ctx.spec().palette();
+        slam(s, VfxWorld.v(from), VfxWorld.v(f), len, Math.toRadians(half), pal);
         for (LivingEntity t : ctx.enemiesIn(Shape.cone(f, half, len), from)) {
             ctx.damage(t, p.num("slam_damage"), Hit.Kind.ACTIVE);
             ctx.knockUp(t, p.num("slam_lift"), p.ticks("slam_airborne"));
             Location m = Ctx.middle(t);
-            Fx.particle(m, Particle.CRIT, 18, 0.3, 0.4);
-            Fx.dust(m, SPARK, 1f, 8, 0.3);
+            Vfx.tap(s, VfxWorld.v(m), VfxWorld.v(from).sub(VfxWorld.v(m)), pal);
             Fx.sound(m, "smith.clang", 0.7f, 0.8f);
             if (t instanceof Player tp) Fx.shake(tp);
         }
     }
 
-    /** A strip lying on the ground along d (a crack): thick across, len along. */
-    private static Transformation flat(Vector d, float thick, float len) {
-        Quaternionf q = ToolsA.toward(d.clone().setY(0));
-        Vector3f shift = q.transform(new Vector3f(-thick / 2, 0, 0));
-        return new Transformation(shift, q, new Vector3f(thick, 0.03f, len), new Quaternionf());
+    /** The lift: heat and sparks drawn into the hammer's head while it hangs up there. */
+    static void lift(Sink s, V head, Palette p, int ticks) {
+        for (int k = 0; k < ticks; k++) {
+            int left = ticks - k;
+            s.later(k, () -> {
+                for (int i = 0; i < 6; i++) s.trail(head.add(V.random(), 1.4), head.add(V.random(), 0.1), i % 2 == 0 ? p.core() : p.body(), left);
+            });
+        }
+        s.dust(head, p.core(), p.body(), 1.1f);
+        s.spawn(Kind.LAVA, head, 2, 0.2, 0, 0);
+    }
+
+    /** A crack racing out along the floor from a to b over ticks: a glowing seam left in it, the floor thrown up along it. */
+    static void crack(Sink s, V a, V b, Palette p, int ticks, boolean dust) {
+        List<V> pts = Vfx.jagged(a, b, 0.3, 4);
+        for (int i = 1; i < pts.size(); i++) {
+            V x = pts.get(i - 1), y = pts.get(i);
+            int when = ticks * (i - 1) / pts.size();
+            int ii = i;
+            s.later(when, () -> {
+                s.trail(x.up(0.05), y.up(0.05), p.core(), 2);
+                s.dust(y.up(0.04), p.core(), p.edge(), 1.2f);
+                if (dust && ii % 3 == 0) s.crumbs(y.up(0.1), 3, 0.15, p.edge());
+                if (dust && ii % 5 == 0) s.fling(Kind.DUST_PLUME, y.up(0.1), new V(0, 0.08, 0), 0);
+            });
+        }
+    }
+
+    /** The slam: a blast of heat where the hammer lands, three cracks racing out in the cone, the floor thrown up. */
+    static void slam(Sink s, V from, V f, double len, double half, Palette p) {
+        V hit = from.add(f, 1.2).up(0.1);
+        for (int k = -1; k <= 1; k++) {
+            double a = Math.atan2(f.z(), f.x()) + k * half * 0.7;
+            V d = new V(Math.cos(a), 0, Math.sin(a));
+            crack(s, from.add(d, 0.8), from.add(d, len), p, 4, true);
+        }
+        s.spawn(Kind.FLASH, hit.up(0.3), 1, 0, 0, p.body());
+        s.spawn(Kind.EXPLOSION, hit.up(0.4), 1, 0.1, 0, 0xFFFFFF);
+        for (int i = 0; i < 10; i++) {
+            V d = Vfx.sphereDir(i, 20, 0.3);
+            s.trail(hit.up(0.2), hit.add(new V(d.x(), Math.abs(d.y()) + 0.3, d.z()), 1.6), i % 2 == 0 ? p.core() : p.body(), 6);
+        }
+        s.spawn(Kind.LAVA, hit, 3, 0.3, 0, 0);
+        s.crumbs(hit, 8, 0.4, p.edge());
+        s.later(1, () -> Vfx.pulse(s, hit, V.UP, p, len * 0.7, 4));
+        s.later(3, () -> s.spawn(Kind.CRIT, hit.up(0.3), 10, 0.6, 0.4, 0));
+    }
+
+    /** The anvil falling the last stretch: a hot streak of air behind it down the column. */
+    static void drop(Sink s, V top, V c, Palette p, int ticks) {
+        Vfx.fall(s, top, c.up(0.6), p, 0.7, ticks, null);
+    }
+
+    /** The landing: a blast of heat and sparks, a star of glowing cracks out of the middle, a wave over the floor. */
+    static void land(Sink s, V c, double r, Palette p) {
+        Vfx.explosion(s, c.up(0.5), p, 2.2);
+        double turn = Math.random() * Math.PI;
+        for (int i = 0; i < 6; i++) {
+            V d = new V(Math.cos(turn + Math.PI * 2 * i / 6), 0, Math.sin(turn + Math.PI * 2 * i / 6));
+            crack(s, c.add(d, 0.6), c.add(d, r * (1.0 + 0.3 * (i % 2))), p, 2, false);
+        }
+        s.later(3, () -> Vfx.shockwave(s, c, p, r * 1.5, 7));
     }
 
     // ------------------------------------------------------------------------------------------
@@ -201,6 +230,7 @@ public final class Smith extends Ability {
         // the pack's anvil (1.8 blocks long at scale 1, standing on its pivot), as long as the circle is wide
         float size = (float) (r * 1.35 / 1.8);
         float height = 7;
+        Sink s = VfxWorld.ult(ctx);
         Location stand = c.clone();
         stand.setYaw(me.getLocation().getYaw() + 90);
         stand.setPitch(0);
@@ -226,33 +256,21 @@ public final class Smith extends Ability {
             if (gone || !anvil.isValid()) return;
             Models.pose(anvil, new Vector3f(0, -0.1f, 0), new Quaternionf(), size, fall);
             Fx.sound(c, Sound.ITEM_MACE_SMASH_AIR, 1.5f, 0.5f);
-            // the drop: a whistle of air down the column
-            ctx.repeat(fall, 1, (task, i) -> Fx.particle(c.clone().add(0, height * (1 - (i + 1.0) / fall) + size, 0), Particle.CLOUD, 4, size * 0.3, 0.02));
+            drop(s, VfxWorld.v(c.clone().add(0, height, 0)), VfxWorld.v(c), ctx.spec().palette(), fall);
         });
         ctx.telegraph(Shape.circle(r), c, warn).then(() -> {
-            if (!gone) land(c, r, anvil, size);
+            if (!gone) land(s, c, r, anvil, size);
         });
         return Result.ok();
     }
 
-    private void land(Location c, double r, ItemDisplay anvil, float size) {
+    private void land(Sink s, Location c, double r, ItemDisplay anvil, float size) {
         Fx.sound(c, Sound.BLOCK_ANVIL_LAND, 2f, 0.5f);
         Fx.sound(c, "smith.anvil", 2.2f, 1f);
-        // the moment: a flash of heat, a ring of red-hot light, a dome of it closing over, the card on their screens
-        ToolsA.flash(ctx, c.clone().add(0, 0.8, 0), HEAT.createBlockData(), (float) r * 1.1f, 5);
-        ToolsA.wave(ctx, c, "ability_fx_ring_hot", Material.ORANGE_CARPET, r * 1.5, 6);
-        ctx.later(1, () -> ToolsA.kick(c, ToolsA.floorData(c), r, 12));
-        cracks(c, r);
         Fx.sound(c, Sound.ITEM_MACE_SMASH_GROUND_HEAVY, 2f, 0.6f);
         Fx.sound(c, Sound.ENTITY_GENERIC_EXPLODE, 1.2f, 0.6f);
-        Fx.particle(c.clone().add(0, 0.6, 0), Particle.EXPLOSION, 2, r * 0.2, 0);
-        Fx.particle(c.clone().add(0, 0.4, 0), Particle.FLASH, 1, 0, 0, SPARK);
-        Fx.particle(c.clone().add(0, 0.3, 0), Particle.CRIT, 40, r * 0.4, 0.6);
-        Fx.particle(c.clone().add(0, 0.3, 0), Particle.LAVA, 10, r * 0.3, 0);
-        ctx.later(4, () -> Fx.particle(c.clone().add(0, 0.2, 0), Particle.CAMPFIRE_COSY_SMOKE, 14, r * 0.35, 0.02));
-        Fx.shockwave(c.clone().add(0, 0.05, 0), r, COPPER);
-        BlockData floor = ToolsA.floorData(c);
-        c.getWorld().spawnParticle(Particle.BLOCK, c.clone().add(0, 0.3, 0), 50, r * 0.4, 0.2, r * 0.4, 0, floor);
+        Palette pal = ctx.spec().palette();
+        land(s, VfxWorld.v(c), r, pal);
         Fx.shakeAround(c, r + 10, ctx.others());
         double inner = r * p.num("anvil_core") / 100.0;
         for (LivingEntity t : ctx.enemiesIn(Shape.circle(r), c)) {
@@ -263,30 +281,13 @@ public final class Smith extends Ability {
             Vector away = t.getLocation().toVector().subtract(c.toVector()).setY(0);
             if (away.lengthSquared() > 1e-6) away.normalize();
             Fx.hitStop(ctx, t, core ? 4 : 2, core ? null : away.multiply(0.7).setY(0.3));
-            Fx.dust(Ctx.middle(t), SPARK, 1.3f, 12, 0.4);
+            Vfx.tap(s, VfxWorld.v(Ctx.middle(t)), VfxWorld.v(c).sub(VfxWorld.v(Ctx.middle(t))), pal);
         }
         // it sits there a moment, then sinks into the ground
         ctx.later(18, () -> {
             if (!anvil.isValid()) return;
             Models.pose(anvil, new Vector3f(0, -size * 0.9f, 0), new Quaternionf(), size, 10);
-            Fx.particle(c.clone().add(0, 0.3, 0), Particle.LARGE_SMOKE, 16, r * 0.3, 0.01);
+            Fx.particle(c.clone().add(0, 0.3, 0), Particle.LARGE_SMOKE, 8, r * 0.3, 0.01);
         });
-        // after: smoke and embers off the broken ground for a couple of seconds, the smith's hammer still glowing
-        ToolsA.aura(ctx, HOT, 40);
-    }
-
-    /** A star of cracks out of the middle (black, a glowing seam in each), lying a few seconds. */
-    private void cracks(Location c, double r) {
-        int n = 6;
-        double turn = ThreadLocalRandom.current().nextDouble(Math.PI);
-        for (int i = 0; i < n; i++) {
-            Vector d = new Vector(Math.cos(turn + Math.PI * 2 * i / n), 0, Math.sin(turn + Math.PI * 2 * i / n));
-            double len = r * ThreadLocalRandom.current().nextDouble(0.9, 1.4);
-            Location a = c.clone().add(d.clone().multiply(0.6)).add(0, 0.03, 0), b = c.clone().add(d.clone().multiply(len)).add(0, 0.03, 0);
-            BlockDisplay crack = ToolsA.beam(ctx, a, b, CRACK.createBlockData(), 1, 30);
-            crack.setTransformation(flat(d, 0.4f, (float) a.distance(b)));
-            BlockDisplay seam = ToolsA.beam(ctx, a.clone().add(0, 0.02, 0), b.clone().add(0, 0.02, 0), MAGMA.createBlockData(), 1, 24);
-            seam.setTransformation(flat(d, 0.16f, (float) a.distance(b)));
-        }
     }
 }

@@ -5,11 +5,15 @@ import dev.stsv.core.minigame.ability.kit.Ctx;
 import dev.stsv.core.minigame.ability.kit.Fx;
 import dev.stsv.core.minigame.ability.kit.Hit;
 import dev.stsv.core.minigame.ability.kit.Result;
+import dev.stsv.core.minigame.ability.kit.Vfx;
+import dev.stsv.core.minigame.ability.kit.Vfx.Kind;
+import dev.stsv.core.minigame.ability.kit.Vfx.Palette;
+import dev.stsv.core.minigame.ability.kit.Vfx.Sink;
+import dev.stsv.core.minigame.ability.kit.Vfx.V;
+import dev.stsv.core.minigame.ability.kit.VfxWorld;
 import org.bukkit.Location;
-import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
-import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
@@ -41,8 +45,6 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class Thunder extends Ability {
 
     private static final int VOLT = 0xF4F06B, CORE = 0xFFFFFF;
-    // materials, not block data: block data needs a running server (the content tests build abilities without one)
-    private static final Material WHITE = Material.WHITE_STAINED_GLASS, SCORCH = Material.BLACK_CONCRETE_POWDER;
 
     private final Map<UUID, Integer> charge = new HashMap<>();
     /** Who carries a charge (to draw it on them between stabs). */
@@ -116,45 +118,64 @@ public final class Thunder extends Ability {
         if (n < need) return;
         charge.remove(t.getUniqueId());
         charged.remove(t.getUniqueId());
-        Location top = t.getLocation().add(ThreadLocalRandom.current().nextDouble(-0.6, 0.6), 6, ThreadLocalRandom.current().nextDouble(-0.6, 0.6));
-        bolt(top, t.getLocation(), 0.12f, 5);
-        ctx.later(2, () -> bolt(top, t.getLocation(), 0.07f, 2));
-        ToolsA.flash(ctx, at, WHITE.createBlockData(), 1f, 3);
-        ToolsA.wave(ctx, t.getLocation(), "ability_fx_ring_volt", Material.YELLOW_CARPET, 1.3, 3);
-        ToolsA.decal(ctx, t.getLocation(), SCORCH.createBlockData(), 0.9f, 40, false);
+        Vfx.lightning(VfxWorld.active(ctx), VfxWorld.v(t.getLocation()), ctx.spec().palette(), 6, 1);
         Fx.sound(at, "thunder.strike", 0.6f, 1.5f);
         ctx.damage(t, p.num("charge_damage"), Hit.Kind.PASSIVE);
-        Fx.particle(at, Particle.FLASH, 1, 0, 0, VOLT);
         Fx.sound(at, Sound.ENTITY_LIGHTNING_BOLT_IMPACT, 0.7f, 1.7f);
         Fx.sound(at, Sound.BLOCK_RESPAWN_ANCHOR_DEPLETE, 0.5f, 1.8f);
         Fx.hitStop(ctx, t, 2, null);
     }
 
     // ------------------------------------------------------------------------------------------
-    // Lightning drawn with stretched blocks: a jagged line, white core in a yellow sheath
+    // The looks (pure: previewed by SkillLooks1Test)
     // ------------------------------------------------------------------------------------------
 
-    /** A jagged bolt from a to b (segments of thick blocks, gone after life ticks), with sparks along it. */
-    private void bolt(Location a, Location b, float thick, int life) {
-        ThreadLocalRandom rnd = ThreadLocalRandom.current();
-        Vector d = b.toVector().subtract(a.toVector());
-        double len = d.length();
-        int n = Math.max(3, Math.min(9, (int) Math.ceil(len / 1.6)));
-        Vector side = d.clone().crossProduct(new Vector(0, 1, 0));
-        if (side.lengthSquared() < 1e-6) side = new Vector(1, 0, 0);
-        side.normalize();
-        Vector side2 = d.clone().crossProduct(side).normalize();
-        double jag = Math.min(0.9, len * 0.08);
-        Location prev = a.clone();
-        for (int i = 1; i <= n; i++) {
-            Location next = a.clone().add(d.clone().multiply((double) i / n));
-            if (i < n) next.add(side.clone().multiply(rnd.nextDouble(-jag, jag))).add(side2.clone().multiply(rnd.nextDouble(-jag, jag)));
-            ToolsA.beam(ctx, prev, next, Material.WHITE_CONCRETE.createBlockData(), thick, life);
-            if (thick >= 0.15) ToolsA.beam(ctx, prev, next, Material.YELLOW_STAINED_GLASS.createBlockData(), thick * 2.6f, life - 1);
-            Fx.particle(next, Particle.ELECTRIC_SPARK, 2, 0.05, 0.1);
-            prev = next;
+    /** A jagged arc of lightning from a to b: a white-hot core held 3 ticks (bright half when thin), a glow round it. */
+    static void arc(Sink s, V a, V b, Palette p, boolean thin) {
+        List<V> pts = Vfx.jagged(a, b, 0.5, 4);
+        int n = 0;
+        for (int i = 0; i + 1 < pts.size(); i++) {
+            V x = pts.get(i), y = pts.get(i + 1);
+            int k = Math.max(1, (int) Math.round(y.sub(x).len() / 0.28));
+            for (int j = 0; j < k; j++, n++) {
+                if (n > 46) break;
+                V v = x.lerp(y, (double) j / k);
+                if (!thin || n % 2 == 0) s.trail(v, v, p.core(), thin ? 2 : 3);
+                if (!thin && n % 3 == 0) s.dust(v, p.body(), p.edge(), 1.1f);
+            }
         }
-        Fx.line(a, b, 0.5, VOLT, 0.9f);
+        s.spawn(Kind.SPARK, b, thin ? 2 : 5, 0.15, 0.25, 0xFFFFFF);
+    }
+
+    /** The spear lifting the chain: a flare at its tip, a ring of sparks thrown forward. */
+    static void chainCast(Sink s, V tip, V dir, Palette p) {
+        Vfx.muzzle(s, tip, dir, p);
+        Vfx.pulse(s, tip, dir, p, 0.8, 3);
+        s.spawn(Kind.SPARK, tip, 10, 0.2, 0.3, 0xFFFFFF);
+    }
+
+    /** One jump of the chain: the arc, the blow landing a tick later, the same channel flickering again. */
+    static void hop(Sink s, V from, V to, Palette p) {
+        arc(s, from, to, p, false);
+        s.later(1, () -> Vfx.strike(s, to, from.sub(to), p, 1));
+        s.later(2, () -> arc(s, from, to, p, true));
+    }
+
+    /** The storm's call: the spear sends a bolt straight up into the sky. */
+    static void call(Sink s, V head, Palette p) {
+        arc(s, head, head.up(9), p, true);
+        s.later(2, () -> arc(s, head, head.up(9), p, true));
+        s.spawn(Kind.FLASH, head, 1, 0, 0, p.body());
+    }
+
+    /** One bolt from the sky onto feet: the full lightning for the first of a wave, a lighter arc for the rest; the last throws a ring. */
+    static void bolt(Sink s, V feet, Palette p, boolean first, boolean last) {
+        if (first) Vfx.lightning(s, feet, p, 14, 3);
+        else {
+            arc(s, feet.add(new V(Math.random() - 0.5, 0, Math.random() - 0.5), 1).up(14), feet, p, false);
+            s.spawn(Kind.FLASH, feet.up(1), 1, 0, 0, p.body());
+        }
+        if (last) s.later(1, () -> Vfx.pulse(s, feet.up(0.15), V.UP, p, 2.4, 4));
     }
 
     // ------------------------------------------------------------------------------------------
@@ -184,10 +205,10 @@ public final class Thunder extends Ability {
         Location tip = me.getEyeLocation().add(me.getEyeLocation().getDirection().multiply(1.2)).add(0, -0.3, 0);
         Fx.sound(tip, Sound.ENTITY_LIGHTNING_BOLT_IMPACT, 1f, 1.4f);
         Fx.sound(tip, Sound.BLOCK_BEACON_POWER_SELECT, 0.8f, 2f);
-        Fx.particle(tip, Particle.ELECTRIC_SPARK, 20, 0.2, 0.3);
         Fx.sound(tip, "thunder.chain", 1.2f, 1f);
-        ToolsA.flash(ctx, tip, WHITE.createBlockData(), 0.5f, 2);
-        Fx.ring(tip, 0.5, 10, VOLT, 0.8f);
+        Palette pal = ctx.spec().palette();
+        Sink s = VfxWorld.active(ctx);
+        chainCast(s, VfxWorld.v(tip), VfxWorld.v(me.getEyeLocation().getDirection()), pal);
         double[] dmg = {p.num("chain_damage_1"), p.num("chain_damage_2"), p.num("chain_damage_3")};
         int gap = 3;
         for (int i = 0; i < chain.size(); i++) {
@@ -198,21 +219,10 @@ public final class Thunder extends Ability {
                 Location from = k == 0 ? me.getEyeLocation().add(me.getEyeLocation().getDirection().multiply(1.2)).add(0, -0.3, 0)
                         : Ctx.middle(chain.get(k - 1));
                 Location to = Ctx.middle(t);
-                bolt(from, to, 0.1f, 6);
-                // the flicker: struck again a tick later along another path
-                ctx.later(2, () -> {
-                    if (t.isValid()) bolt(from, Ctx.middle(t), 0.06f, 2);
-                });
+                hop(s, VfxWorld.v(from), VfxWorld.v(to), pal);
                 ctx.damage(t, dmg[Math.min(k, dmg.length - 1)], Hit.Kind.ACTIVE);
-                ToolsA.flash(ctx, to, WHITE.createBlockData(), 0.9f, 3);
-                ToolsA.wave(ctx, t.getLocation(), "ability_fx_ring_volt", Material.YELLOW_CARPET, 1.4, 3);
                 Fx.sound(to, "thunder.zap", 1f, 0.9f + k * 0.15f);
-                ToolsA.linger(ctx, to.clone().add(0, -0.6, 0), 0.4, 1.4, k == 0 ? p.ticks("chain_stun") + 6 : 8, 2, 1,
-                        m -> Fx.particle(m, Particle.ELECTRIC_SPARK, 1, 0.02, 0.05));
                 if (k == 0) ctx.stun(t, p.ticks("chain_stun"));
-                Fx.particle(to, Particle.FLASH, 1, 0, 0, VOLT);
-                Fx.particle(to, Particle.ELECTRIC_SPARK, 24, 0.3, 0.4);
-                Fx.dust(to, CORE, 1.2f, 8, 0.3);
                 Fx.sound(to, Sound.ENTITY_LIGHTNING_BOLT_IMPACT, 0.9f, 1.6f + k * 0.15f);
                 Fx.sound(to, Sound.BLOCK_COPPER_BULB_TURN_OFF, 0.8f, 1.2f);
                 Fx.hitStop(ctx, t, 2, null);
@@ -235,34 +245,33 @@ public final class Thunder extends Ability {
         Fx.sound(me.getLocation(), "thunder.charge", 1f, 1.2f);
         // the caster raises the spear to the sky: a bolt of light up from its head
         Location head = ToolsA.held(me, 2.35, 0.45, 0.45);
-        bolt(head, head.clone().add(0, 7, 0), 0.06f, 4);
-        ToolsA.aura(ctx, VOLT, strikes * gap + 10);
+        Palette pal = ctx.spec().palette();
+        Sink s = VfxWorld.ult(ctx);
+        call(s, VfxWorld.v(head), pal);
         for (int i = 0; i < strikes; i++) {
             final boolean last = i == strikes - 1;
             ctx.later(i * gap, () -> {
                 if (gone || !me.isValid()) return;
-                for (LivingEntity t : ctx.enemiesNear(me.getLocation(), r)) strike(t, last);
+                boolean first = true;
+                for (LivingEntity t : ctx.enemiesNear(me.getLocation(), r)) {
+                    strike(s, t, first, last);
+                    first = false;
+                }
             });
         }
         return Result.ok();
     }
 
     /** One bolt straight down onto t: white flash, the crack of thunder, damage (the last one throws them up). */
-    private void strike(LivingEntity t, boolean last) {
+    private void strike(Sink s, LivingEntity t, boolean first, boolean last) {
         Location at = t.getLocation();
-        Location sky = at.clone().add(ThreadLocalRandom.current().nextDouble(-1, 1), 14, ThreadLocalRandom.current().nextDouble(-1, 1));
-        bolt(sky, at.clone().add(0, 0.1, 0), 0.26f, 5);
-        // the return stroke: the same channel lit again, thinner, two ticks later
-        ctx.later(2, () -> bolt(sky, at.clone().add(0, 0.1, 0), 0.1f, 2));
+        bolt(s, VfxWorld.v(at), ctx.spec().palette(), first, last);
         Fx.sound(at, "thunder.strike", 1.6f, 1f);
         Fx.sound(at, Sound.ENTITY_LIGHTNING_BOLT_THUNDER, 1f, 1.2f);
         Fx.sound(at, Sound.ENTITY_LIGHTNING_BOLT_IMPACT, 1.4f, 0.9f);
-        Fx.particle(Ctx.middle(t), Particle.FLASH, 1, 0, 0, CORE);
-        Fx.particle(Ctx.middle(t), Particle.ELECTRIC_SPARK, 24, 0.3, 0.5);
         ctx.damage(t, p.num("storm_damage"), Hit.Kind.ULTIMATE);
         if (last) {
             ctx.knockUp(t, p.num("storm_lift"), p.ticks("storm_airborne"));
-            ToolsA.decal(ctx, at, SCORCH.createBlockData(), 1.2f, 40, false);
         } else Fx.hitStop(ctx, t, 2, null);
     }
 }

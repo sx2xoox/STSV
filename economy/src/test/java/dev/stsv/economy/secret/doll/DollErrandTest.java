@@ -144,9 +144,7 @@ class DollErrandTest {
         YamlConfiguration y = YamlConfiguration.loadConfiguration(PACK.resolve("secrets/doll.yml").toFile());
         var s = y.getConfigurationSection("sequel");
         assertTrue(s != null && s.getBoolean("enabled"));
-        List<?> money = s.getList("reward.money");
-        assertEquals(30000, ((Number) money.get(0)).intValue());   // the easy tier
-        assertEquals(80000, ((Number) money.get(1)).intValue());
+        assertFalse(s.contains("reward"), "the one reward of every 후속 임무 is common.yml sequel.reward (SequelRewardTest)");
         for (Riddles.Kind k : Riddles.POOL) assertTrue(s.isString("riddles." + k.id()), "sequel.riddles." + k.id());
         assertTrue(s.isString("riddles.stranger"));
         assertTrue(s.getStringList("openers").size() >= 6);

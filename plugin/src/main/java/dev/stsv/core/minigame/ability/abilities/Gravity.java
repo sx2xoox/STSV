@@ -347,17 +347,16 @@ public final class Gravity extends Ability {
     /** A tick of the sphere in flight: a tilted accretion disc of motes, streams falling in from round it, a black heart. */
     static void orbFx(Sink s, Palette p, V at, double pullR, int i) {
         double a = i * 0.45;
-        for (int k = 0; k < 6; k++) {
-            double b = a + k * Math.PI / 3;
-            V d = new V(Math.cos(b), Math.sin(b) * 0.3, Math.sin(b));
-            s.dust(at.add(d, 1.0), k % 3 == 0 ? p.core() : p.body(), p.edge(), 0.9f);
+        for (int k = 0; k < 8; k++) {
+            double b = a + k * Math.PI / 4, b2 = b + 0.6;
+            V d = new V(Math.cos(b), Math.sin(b) * 0.3, Math.sin(b)), d2 = new V(Math.cos(b2), Math.sin(b2) * 0.3, Math.sin(b2));
+            s.trail(at.add(d, 1.0), at.add(d2, 0.9), k % 4 == 0 ? p.core() : p.body(), 2);
         }
         for (int k = 0; k < 4; k++) {
             V d = V.random();
             s.trail(at.add(d, pullR * 0.7), at.add(d, 0.15), k == 0 ? p.core() : p.body(), 5);
         }
-        s.dust(at, p.edge(), p.edge(), 2.2f);
-        s.dust(at.add(V.random(), 0.25), p.body(), p.edge(), 1.1f);
+        for (int k = 0; k < 3; k++) s.trail(at.add(V.random(), 0.2), at.add(V.random(), 0.05), p.edge(), 2);
     }
 
     /** The end: the sphere falls in on itself, then bursts out (2 ticks later, with the damage). */
@@ -373,7 +372,7 @@ public final class Gravity extends Ability {
     static void liftFx(Sink s, Palette p, V c, double r, int up) {
         s.spawn(Vfx.Kind.FLASH, c.up(0.5), 1, 0, 0, p.body());
         Vfx.pulse(s, c.up(0.15), V.UP, p, r, 4);
-        Vfx.pillar(s, c, p, r * 0.75, 6, 4);
+        Vfx.pillar(s, c, p, Math.min(1.3, r * 0.3), 6, 4);
         for (int k = 0; k < Math.min(up, 30); k += 3) {
             int kk = k;
             s.later(k + 2, () -> {

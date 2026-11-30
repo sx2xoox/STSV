@@ -111,7 +111,7 @@ class NextSequelTest {
         }
         assertEquals(Wishes.THANKS, y.getStringList("sequel.thanks"));
         assertEquals(Wishes.NAMES, y.getStringList("sequel.names"));
-        assertEquals(List.of(80000, 150000), y.getIntegerList("sequel.reward.money"), "NORMAL: 80,000-150,000 G");
+        assertFalse(y.contains("sequel.reward"), "the one reward of every 후속 임무 is common.yml sequel.reward (SequelRewardTest)");
         assertTrue(y.getBoolean("sequel.enabled"));
         assertTrue(y.isBoolean("sequel.public-chat"), "its own switch for the public fake chat");
         assertTrue(y.getString("sequel.done").contains("{reward}"));

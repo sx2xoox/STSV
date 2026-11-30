@@ -18,7 +18,12 @@ import java.util.Random;
  * prefix twice in a row. Pure (unit-tested).
  */
 public record NewsSpec(String format, List<String> prefixes, Map<String, Map<Boolean, List<String>>> causes,
-                       Map<Boolean, Map<String, List<String>>> results) {
+                       Map<Boolean, Map<String, List<String>>> results, Map<Boolean, List<String>> market) {
+
+    public NewsSpec(String format, List<String> prefixes, Map<String, Map<Boolean, List<String>>> causes,
+                    Map<Boolean, Map<String, List<String>>> results) {
+        this(format, prefixes, causes, results, Map.of());
+    }
 
     public static NewsSpec parse(ConfigurationSection c, List<String> problems) {
         Map<String, Map<Boolean, List<String>>> causes = new LinkedHashMap<>();
@@ -40,17 +45,24 @@ public record NewsSpec(String format, List<String> prefixes, Map<String, Map<Boo
                 if (l.isEmpty()) problems.add("news.results." + (up ? "up" : "down") + "." + size + " 필요");
                 m.put(size, l);
             }
+            // huge (a limit-sized move) is optional: without it the large ones are used
+            List<String> huge = c.getStringList("results." + (up ? "up" : "down") + ".huge");
+            m.put("huge", huge.isEmpty() ? m.get("large") : huge);
             results.put(up, m);
         }
         List<String> prefixes = c.getStringList("prefixes");
         if (prefixes.isEmpty()) prefixes = List.of("[속보]");
-        return new NewsSpec(c.getString("format", "{prefix} {company}, {cause}… {result} {change}"), prefixes, causes, results);
+        // the reasons of a crash after a run-up (down) and of a rebound after a fall (up): optional
+        Map<Boolean, List<String>> market = new HashMap<>();
+        market.put(true, c.getStringList("market.up"));
+        market.put(false, c.getStringList("market.down"));
+        return new NewsSpec(c.getString("format", "{prefix} {company}, {cause}… {result} {change}"), prefixes, causes, results, market);
     }
 
-    /** small < 6.5%, medium < 8.5%, large. */
+    /** small < 6.5%, medium < 12%, large < 25%, huge (near the limit). */
     public static String size(double pct) {
         double a = Math.abs(pct);
-        return a < 6.5 ? "small" : a < 8.5 ? "medium" : "large";
+        return a < 6.5 ? "small" : a < 12 ? "medium" : a < 25 ? "large" : "huge";
     }
 
     /** "<#ff5f57>▲9.4%" / "<#4d9bff>▼6.1%": Korean stock colours, red up and blue down */

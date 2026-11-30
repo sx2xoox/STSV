@@ -119,9 +119,7 @@ class ScarecrowFavorTest {
     void theFileIsTheEasyTierWithAModestGiftAndEnoughThanks() {
         var s = yml("secrets/scarecrow.yml").getConfigurationSection("sequel");
         assertTrue(s != null && s.getBoolean("enabled"));
-        List<?> money = s.getList("reward.money");
-        assertEquals(30000, ((Number) money.get(0)).intValue());
-        assertEquals(80000, ((Number) money.get(1)).intValue());
+        assertFalse(s.contains("reward"), "the one reward of every 후속 임무 is common.yml sequel.reward (SequelRewardTest)");
         List<String> thanks = s.getStringList("thanks");
         assertTrue(thanks.size() >= 8);
         for (String t : thanks) assertTrue(t.startsWith("…") && !t.contains("!"), t);

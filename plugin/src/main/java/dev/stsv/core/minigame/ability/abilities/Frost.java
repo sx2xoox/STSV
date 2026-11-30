@@ -8,6 +8,12 @@ import dev.stsv.core.minigame.ability.kit.Models;
 import dev.stsv.core.minigame.ability.kit.Projectile;
 import dev.stsv.core.minigame.ability.kit.Result;
 import dev.stsv.core.minigame.ability.kit.Shape;
+import dev.stsv.core.minigame.ability.kit.Vfx;
+import dev.stsv.core.minigame.ability.kit.Vfx.Kind;
+import dev.stsv.core.minigame.ability.kit.Vfx.Palette;
+import dev.stsv.core.minigame.ability.kit.Vfx.Sink;
+import dev.stsv.core.minigame.ability.kit.Vfx.V;
+import dev.stsv.core.minigame.ability.kit.VfxWorld;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -46,7 +52,7 @@ public final class Frost extends Ability {
 
     private static final int ICE = 0x7FD4FF, WHITE = 0xF2FBFF, DEEP = 0x2F6FB0;
     // materials, not block data: block data needs a running server (the content tests build abilities without one)
-    private static final Material FROSTED = Material.SNOW_BLOCK, BLUE = Material.BLUE_ICE, CLEAR = Material.ICE, PACKED = Material.PACKED_ICE;
+    private static final Material CLEAR = Material.ICE, PACKED = Material.PACKED_ICE;
 
     /** The chill on each target: how many stacks, until when. */
     private record Chill(int stacks, long until) {}
@@ -172,11 +178,9 @@ public final class Frost extends Ability {
         Fx.sound(eye, Sound.ITEM_TRIDENT_THROW, 1f, 0.6f);
         Fx.sound(eye, "frost.charge", 0.8f, 1.3f);
         Fx.sound(eye, "frost.cast", 1.1f, 1f);
-        Fx.particle(from, Particle.SNOWFLAKE, 16, 0.3, 0.08);
-        Fx.ring(from, 0.6, 12, ICE, 1.2f);
-        Fx.ring(from, 0.9, 14, WHITE, 0.8f);
-        ToolsA.flash(ctx, from, CLEAR.createBlockData(), 0.6f, 3);
-        ToolsA.fade(from, WHITE, ICE, 1.3f, 8, 0.25);
+        Palette pal = ctx.spec().palette();
+        Sink s = VfxWorld.active(ctx);
+        lanceCast(s, VfxWorld.v(from), VfxWorld.v(dir), pal);
         float len = 2.4f;
         BlockDisplay[] shine = new BlockDisplay[1];
         ctx.projectile(from, dir).speed(p.num("lance_speed")).radius(0.5).range(p.num("lance_range"))
@@ -194,11 +198,7 @@ public final class Frost extends Ability {
                     if (shine[0] != null && shine[0].isValid()) shine[0].teleport(at);
                     // afterimages: a ghost of the lance left behind every other tick, thinning out
                     if (ctx.now() % 2 == 0) ghost(at, len);
-                    if (ctx.now() % 3 == 0) ToolsA.fade(at, WHITE, DEEP, 1.2f, 4, 0.2);
-                    Fx.dust(at, WHITE, 1.1f, 2, 0.08);
-                    Fx.dust(at.clone().subtract(at.getDirection().multiply(1.4)), ICE, 1.4f, 3, 0.12);
-                    Fx.particle(at, Particle.SNOWFLAKE, 2, 0.1, 0.01);
-                    if (ctx.now() % 2 == 0) Fx.particle(at, Particle.END_ROD, 1, 0.05, 0.01);
+                    lanceFly(s, VfxWorld.v(at), VfxWorld.v(at.getDirection()), pal, ctx.now());
                 })
                 .onHit((t, at) -> {
                     ctx.damageShot(t, p.num("lance_damage"), Hit.Kind.ACTIVE);
@@ -207,29 +207,20 @@ public final class Frost extends Ability {
                     Fx.sound(m, Sound.BLOCK_GLASS_BREAK, 1f, 1.3f);
                     Fx.sound(m, Sound.ITEM_TRIDENT_HIT, 0.9f, 1.2f);
                     Fx.sound(m, Sound.BLOCK_POWDER_SNOW_BREAK, 1f, 0.6f);
-                    Fx.particle(m, Particle.FLASH, 1, 0, 0, ICE);
-                    m.getWorld().spawnParticle(Particle.BLOCK, m, 24, 0.3, 0.4, 0.3, 0, Material.ICE.createBlockData());
-                    Fx.burst(m, ICE, 14, 0.1);
+                    m.getWorld().spawnParticle(Particle.BLOCK, m, 16, 0.3, 0.4, 0.3, 0, Material.ICE.createBlockData());
+                    lanceHit(s, VfxWorld.v(m), VfxWorld.v(me.getEyeLocation()), pal);
                     Fx.sound(m, "frost.shatter", 1.1f, 1f);
-                    ToolsA.flash(ctx, m, BLUE.createBlockData(), 0.9f, 4);
                     Fx.hitStop(ctx, t, 2, null);
                     crystals(t, 3, 0.8f, p.ticks("lance_freeze") + 14);
                     rime(t, 110);
-                    ctx.later(2, () -> ToolsA.fade(m, WHITE, DEEP, 1.4f, 10, 0.35));
                     if (t instanceof Player tp) tp.playSound(tp, Sound.ENTITY_PLAYER_HURT_FREEZE, 1f, 0.6f);
                 })
                 .onEnd(at -> {
                     if (shine[0] != null && shine[0].isValid()) shine[0].remove();
                     Fx.sound(at, Sound.BLOCK_GLASS_BREAK, 0.8f, 1.6f);
                     Fx.sound(at, "frost.shatter", 0.7f, 1.2f);
-                    at.getWorld().spawnParticle(Particle.BLOCK, at, 16, 0.25, 0.25, 0.25, 0, PACKED.createBlockData());
-                    Fx.particle(at, Particle.SNOWFLAKE, 12, 0.3, 0.06);
-                    Location floor = ToolsA.floor(ctx, at.clone().add(0, 0.5, 0));
-                    if (at.getY() - floor.getY() < 1.6 && !gone) {
-                        ToolsA.wave(ctx, floor, "ability_fx_ring_frost", Material.LIGHT_BLUE_CARPET, 1.6, 4);
-                        ToolsA.blot(ctx, floor, FROSTED.createBlockData(), 1.2, 2, 50, false);
-                        ToolsA.linger(ctx, floor, 1.2, 0.6, 40, 4, 1, m -> Fx.particle(m, Particle.SNOWFLAKE, 1, 0.02, 0.005));
-                    }
+                    at.getWorld().spawnParticle(Particle.BLOCK, at, 12, 0.25, 0.25, 0.25, 0, PACKED.createBlockData());
+                    if (!gone) lanceEnd(s, VfxWorld.v(at), VfxWorld.v(at.getDirection()), pal);
                 })
                 .launch();
         return Result.ok();
@@ -264,13 +255,16 @@ public final class Frost extends Ability {
         Fx.sound(c, Sound.ENTITY_PLAYER_HURT_FREEZE, 1.5f, 0.6f);
         Fx.sound(c, Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 1.2f, 0.5f);
         Fx.sound(c, "frost.prison", 2f, 1f);
-        ToolsA.wave(ctx, c, "ability_fx_ring_frost", Material.LIGHT_BLUE_CARPET, r + 0.5, 5);
-        Fx.particle(c.clone().add(0, 1, 0), Particle.SNOWFLAKE, 60, r * 0.3, 0.08);
+        Palette pal = ctx.spec().palette();
+        Sink s = VfxWorld.ult(ctx);
+        burst(s, VfxWorld.v(c), r, pal);
         List<LivingEntity> caught = ctx.enemiesIn(Shape.circle(r), c);
-        for (LivingEntity t : caught) {
+        for (int i = 0; i < caught.size(); i++) {
+            LivingEntity t = caught.get(i);
             int got = ctx.freeze(t, hold);
             if (got > 0) cage(t, got);
-            Fx.particle(Ctx.middle(t), Particle.FLASH, 1, 0, 0, WHITE);
+            V feet = VfxWorld.v(t.getLocation());
+            s.later(2 + i % 3, () -> Vfx.pillar(s, feet, pal, 0.75, 2.8, 3));
             rime(t, 120);
             if (t instanceof Player tp) tp.playSound(tp, Sound.BLOCK_GLASS_PLACE, 1f, 0.5f);
         }
@@ -280,13 +274,15 @@ public final class Frost extends Ability {
             Fx.sound(c, Sound.BLOCK_GLASS_BREAK, 1.5f, 1.1f);
             Fx.sound(c, Sound.ENTITY_GENERIC_EXPLODE, 0.6f, 1.6f);
             Fx.sound(c, "frost.shatter", 2f, 0.7f);
+            int k = 0;
             for (LivingEntity t : caught) {
                 if (!t.isValid() || !ctx.isEnemy(t)) continue;
                 Location m = Ctx.middle(t);
                 ctx.damage(t, p.num("prison_damage"), Hit.Kind.ULTIMATE);
                 ctx.slow(t, p.ticks("prison_slow_seconds"), p.num("prison_slow") / 100.0);
-                m.getWorld().spawnParticle(Particle.BLOCK, m, 50, 0.5, 0.7, 0.5, 0, CLEAR.createBlockData());
-                Fx.burst(m, ICE, 20, 0.15);
+                m.getWorld().spawnParticle(Particle.BLOCK, m, 30, 0.5, 0.7, 0.5, 0, CLEAR.createBlockData());
+                V mid = VfxWorld.v(m);
+                s.later(k++ % 3, () -> shatter(s, mid, pal));
                 Fx.hitStop(ctx, t, 3, null);
             }
         });
@@ -308,5 +304,70 @@ public final class Frost extends Ability {
                     if (dy < 2 && !side || dy == 2 && side && (dx != 0 && dz != 0)) continue;
                     ctx.tempBlock(feet.getRelative(dx, dy, dz), rnd.nextInt(4) == 0 ? Material.PACKED_ICE.createBlockData() : Material.ICE.createBlockData(), ticks);
                 }
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // The looks (pure: previewed by SkillLooks1Test)
+    // ------------------------------------------------------------------------------------------
+
+    /** The lance leaving the staff: a flare, a ring of frost thrown forward, a star of ice round the tip. */
+    static void lanceCast(Sink s, V from, V dir, Palette p) {
+        Vfx.muzzle(s, from, dir, p);
+        Vfx.pulse(s, from, dir, p, 1.1, 3);
+        Vfx.spikes(s, from, dir, p, 6, 0.6);
+        s.spawn(Kind.SNOWFLAKE, from, 8, 0.2, 0.06, 0);
+    }
+
+    /** One tick of its flight: streaks of frost peeling back off it, a white glint at the head, snow shed. */
+    static void lanceFly(Sink s, V at, V dir, Palette p, long now) {
+        V f = dir.norm();
+        for (int i = 0; i < 4; i++) {
+            V side = V.random().mul(0.12);
+            s.trail(at.add(f, -0.6 * i).add(side), at.add(f, -2.2 - 0.6 * i).add(side, 2.5), i == 0 ? p.core() : p.body(), 4 + i);
+        }
+        s.dust(at.add(f, 1.1), p.core(), p.body(), 1.2f);
+        s.dust(at.add(f, -1.3), p.body(), p.edge(), 1.1f);
+        s.spawn(Kind.SNOWFLAKE, at, 2, 0.12, 0.01, 0);
+        if (now % 2 == 0) s.spawn(Kind.END_ROD, at.add(f, 1.1), 1, 0.03, 0.01, 0);
+    }
+
+    /** The lance through a body: a strike, a star of ice spikes bursting out square to it. */
+    static void lanceHit(Sink s, V m, V from, Palette p) {
+        Vfx.strike(s, m, from.sub(m), p, 1.2);
+        s.later(1, () -> Vfx.spikes(s, m, from.sub(m), p, 8, 1.3));
+        s.spawn(Kind.SNOWFLAKE, m, 8, 0.3, 0.05, 0);
+    }
+
+    /** Where it ends: it breaks into glinting splinters and snow. */
+    static void lanceEnd(Sink s, V at, V dir, Palette p) {
+        Vfx.sparkle(s, at, at.add(dir.norm(), -3), p, 0.7, 5);
+        for (int i = 0; i < 10; i++) {
+            V d = Vfx.sphereDir(i, 10, 0.2);
+            s.trail(at, at.add(d, 1.1).up(-0.5), i % 2 == 0 ? p.core() : p.body(), 6);
+        }
+        s.spawn(Kind.SNOWFLAKE, at, 10, 0.3, 0.05, 0);
+    }
+
+    /** The prison's moment: the cold bursts out of the caster, a ring of ice spikes round them, a wave of frost to the reach. */
+    static void burst(Sink s, V c, double r, Palette p) {
+        for (int i = 0; i < 12; i++) {
+            double a = Math.PI * 2 * i / 12;
+            V d = new V(Math.cos(a), 0, Math.sin(a));
+            V root = c.add(d, 1.2).up(0.1);
+            s.trail(root, root.add(d, 0.5).up(1.1 + (i % 2) * 0.6), i % 2 == 0 ? p.core() : p.body(), 2);
+            s.dust(root.add(d, 0.3).up(0.7), p.body(), p.edge(), 1.3f);
+        }
+        s.spawn(Kind.SNOWFLAKE, c.up(1), 20, 0.6, 0.1, 0);
+        s.later(1, () -> Vfx.shockwave(s, c, p, r + 0.5, 6));
+    }
+
+    /** A cage breaking: ice bursting off the body, splinters falling, snow. */
+    static void shatter(Sink s, V m, Palette p) {
+        Vfx.strike(s, m, V.UP, p, 1.8);
+        for (int i = 0; i < 14; i++) {
+            V d = Vfx.sphereDir(i, 14, 0.7);
+            s.trail(m.add(d, 0.4), m.add(d, 1.6).up(-1.1), i % 3 == 0 ? p.core() : p.body(), 8 + i % 4);
+        }
+        s.spawn(Kind.SNOWFLAKE, m, 10, 0.5, 0.08, 0);
     }
 }

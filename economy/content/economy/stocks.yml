@@ -25,7 +25,7 @@ settings:
   bubble: 0.35            # 기준 가치보다 약 42% 넘게 오르면(또는 그만큼 내리면) 붕괴·반등이 생기기 시작
   activity-cap: 0.03      # 서버 활동으로 산업 지수가 하루 움직이는 최대치
   activity-scale: 0.03    # 평소(7일 평균)의 2배 활동 = +3%
-  reversion-days: 10      # 주가가 기준 가치로 반쯤 돌아오는 데 걸리는 날
+  reversion-days: 15      # 주가가 기준 가치로 반쯤 돌아오는 데 걸리는 날
   base-reversion-days: 30 # 기준 가치가 처음 값으로 반쯤 돌아오는 데 걸리는 날
   dividend-share: 0.15    # 매주(월요일 05시) 지난주 사라진 돈(세금·수수료 등)의 15%를 배당으로 나눔
   min-invested: 1000      # 주간 주식왕 집계: 그 주에 이만큼 이상 투자한 사람만
@@ -38,8 +38,8 @@ settings:
 #   news 뉴스 하나의 크기 [최소, 최대]% · big 뉴스가 대형(상·하한가 근처)일 확률 · per 적정 PER · news-weight 뉴스에 나오는 빈도
 risk:
   1: { volatility: 0.0022, shares: 10000, dividend: 1.0, trend: 0.015, news: [3, 8], big: 0.02, per: 8, news-weight: 0.6 }
-  2: { volatility: 0.0038, shares: 5000, dividend: 0.5, trend: 0.03, news: [5, 12], big: 0.05, per: 12, news-weight: 1.0 }
-  3: { volatility: 0.0060, shares: 2000, dividend: 0.0, trend: 0.05, news: [8, 20], big: 0.10, per: 20, news-weight: 1.6 }
+  2: { volatility: 0.0038, shares: 5000, dividend: 0.5, trend: 0.025, news: [5, 12], big: 0.05, per: 12, news-weight: 1.0 }
+  3: { volatility: 0.0060, shares: 2000, dividend: 0.0, trend: 0.03, news: [8, 18], big: 0.10, per: 20, news-weight: 1.6 }
 
 # swing: 산업 전체가 함께 출렁이는 정도 (제약·바이오 크게, 식품 작게)
 industries:

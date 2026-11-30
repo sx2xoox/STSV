@@ -141,6 +141,35 @@ record Variant(String id, List<String> say, Map<String, Set<String>> replace, bo
         return new Table.Verdict(wrong, missing);
     }
 
+    /** The row of the table a kind of jesa.yml {@code table} lies in (0 = 1열 … 4 = 5열). */
+    static int rowOfKind(String kind) {
+        return switch (kind) {
+            case "rice", "soup", "liquor" -> 0;
+            case "meat", "fish", "jeon" -> 1;
+            case "dried", "sikhye", "namul" -> 3;
+            default -> 4;   // pale, red, sweets
+        };
+    }
+
+    /** The rows a small table (jesa.yml sequel.small-table) must fill: 1열, and every row this family's circumstance speaks of. */
+    Set<Integer> rows() {
+        Set<Integer> out = new TreeSet<>();
+        out.add(0);
+        for (String k : replace.keySet()) out.add(rowOfKind(k));
+        if (noFish) out.add(1);
+        for (int r : must.values()) if (r >= 0 && r < Table.ROWS) out.add(r);
+        if (soups > 1) out.add(2);
+        return out;
+    }
+
+    /** A verdict for the small table: what is wrong stays wrong, only the places of {@link #rows()} are owed. */
+    Table.Verdict small(Table.Verdict v) {
+        Set<Integer> rows = rows();
+        List<Integer> missing = new ArrayList<>();
+        for (int slot : v.missing()) if (rows.contains(Table.row(slot))) missing.add(slot);
+        return new Table.Verdict(v.wrong(), missing);
+    }
+
     private static boolean stands(Map<Integer, String> layout, Set<Integer> wrong, int slot) {
         return layout.get(slot) != null && !wrong.contains(slot);
     }

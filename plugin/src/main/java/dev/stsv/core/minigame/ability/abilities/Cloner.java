@@ -6,6 +6,12 @@ import dev.stsv.core.minigame.ability.kit.Ctx;
 import dev.stsv.core.minigame.ability.kit.Fx;
 import dev.stsv.core.minigame.ability.kit.Hit;
 import dev.stsv.core.minigame.ability.kit.Result;
+import dev.stsv.core.minigame.ability.kit.Vfx;
+import dev.stsv.core.minigame.ability.kit.Vfx.Kind;
+import dev.stsv.core.minigame.ability.kit.Vfx.Palette;
+import dev.stsv.core.minigame.ability.kit.Vfx.Sink;
+import dev.stsv.core.minigame.ability.kit.Vfx.V;
+import dev.stsv.core.minigame.ability.kit.VfxWorld;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -16,7 +22,6 @@ import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * 분신술사 (clone): a twin-mirror blade; which one of them is real?
@@ -60,17 +65,14 @@ public final class Cloner extends Ability {
     }
 
     /** A new clone at a place, mirroring the owner, bursting when hit. */
-    private Clone make(Location at, int life) {
+    private Clone make(Sink s, Location at, int life, int delay) {
         Player me = ctx.player();
         Clone[] self = new Clone[1];
         self[0] = ctx.clone(me, at).mirror().life(life).onHit((by, kind) -> burst(self[0])).spawn();
         clones.add(self[0]);
         MindCues.sound(at, "clone.split", 0.9f, 1f, Sound.BLOCK_GLASS_PLACE, 0.8f, 1.4f);
-        Fx.dust(at.clone().add(0, 1, 0), GLASS, 1.3f, 14, 0.4);
-        Fx.particle(at.clone().add(0, 1, 0), Particle.END_ROD, 6, 0.3, 0.05);
-        // it steps out of a pane of light: a column of cyan rising, a ring on the floor
-        MindCues.helix(at, 0.55, 2.0, 1, 16, GLASS, 0.9f, 0);
-        MindCues.wave(ctx, at.clone().add(0, 0.12, 0), 0.2, 1.1, 3, GLINT, GLASS, 1f);
+        V feet = VfxWorld.v(at);
+        s.later(delay, () -> stepOut(s, feet, ctx.spec().palette()));
         return self[0];
     }
 
@@ -82,13 +84,7 @@ public final class Cloner extends Ability {
         double r = p.num("burst_radius");
         MindCues.sound(at, "clone.shatter", 1.3f, 1f, Sound.BLOCK_GLASS_BREAK, 1.4f, 0.8f);
         Fx.sound(at, Sound.ENTITY_GENERIC_EXPLODE, 0.5f, 1.8f);
-        // flash, a ring running out to the burst's reach, glass shards flung and falling, grit, a cold haze
-        MindCues.impact(ctx, at, GLASS, SILVER, 2);
-        MindCues.wave(ctx, at.clone().add(0, -0.85, 0), 0.3, r, 5, GLINT, GLASS, 1.3f);
-        Fx.dust(at, GLASS, 1.6f, 24, r * 0.3);
-        MindCues.glass(at, Material.LIGHT_BLUE_STAINED_GLASS, 24, 0.5);
-        MindCues.chunks(ctx, at, "ability_fx_clone_shard", Material.LIGHT_BLUE_STAINED_GLASS, 0.9f, 6, 0.2, 14);
-        MindCues.debris(at.clone().add(0, -1, 0), 10, 0.6);
+        shatter(VfxWorld.active(ctx), VfxWorld.v(at), VfxWorld.v(at.clone().add(0, -1, 0)), r, ctx.spec().palette());
         Fx.shakeAround(at, r + 2, ctx.others());
         for (LivingEntity t : ctx.enemiesNear(at, r)) {
             if (ctx.host().decoys().decoy(t) != null) continue;
@@ -108,10 +104,11 @@ public final class Cloner extends Ability {
         if (at == null) at = ctx.standAt(me.getLocation().subtract(side));
         if (at == null) return Result.fail("분신이 설 곳이 없음");
         at.setYaw(me.getLocation().getYaw());
-        make(at, p.ticks("clone_seconds"));
+        Sink s = VfxWorld.active(ctx);
+        // who stepped out of whom: an afterimage of you sliding to where the clone stands
+        Vfx.dash(s, VfxWorld.v(me.getLocation()), VfxWorld.v(at), ctx.spec().palette(), 1.8);
+        make(s, at, p.ticks("clone_seconds"), 2);
         Fx.sound(me.getLocation(), Sound.ENTITY_ILLUSIONER_MIRROR_MOVE, 1f, 1.2f);
-        // the mirror line between the two: who stepped out of whom
-        MindCues.fadeLine(me.getLocation().add(0, 1, 0), at.clone().add(0, 1, 0), 0.2, GLINT, GLASS, 0.9f);
         return Result.ok();
     }
 
@@ -145,20 +142,20 @@ public final class Cloner extends Ability {
         spots.add(c.clone());
         MindCues.sound(c, "clone.maze", 1.3f, 1f, Sound.ENTITY_ILLUSIONER_PREPARE_MIRROR, 1.3f, 1f);
         Fx.sound(c, Sound.BLOCK_GLASS_BREAK, 1f, 1.2f);
-        Fx.particle(c.clone().add(0, 1, 0), Particle.FLASH, 1, 0, 0, GLINT);
-        MindCues.glass(c.clone().add(0, 1, 0), Material.LIGHT_BLUE_STAINED_GLASS, 20, 0.5);
+        Sink s = VfxWorld.ult(ctx);
+        maze(s, VfxWorld.v(c), d, ctx.spec().palette());
         int vanish = p.ticks("ult_vanish_seconds");
         for (Player o : ctx.audience()) if (!o.equals(me) && ctx.isEnemy(o)) ctx.hideFrom(o, me, vanish);
         mine.setYaw(c.getYaw());
         mine.setPitch(c.getPitch());
         List<Clone> made = new ArrayList<>();
-        for (Location at : spots) {
+        for (int i = 0; i < spots.size(); i++) {
+            Location at = spots.get(i);
             at.setYaw(c.getYaw());
-            made.add(make(at, life));
+            made.add(make(s, at, life, 1 + 2 * i));
         }
         ctx.teleport(me, mine);
         me.setFallDistance(0);
-        Fx.particle(mine.clone().add(0, 1, 0), Particle.CLOUD, 10, 0.3, 0.03);
         for (Clone x : made) x.reanchor(x.location());
         return Result.ok();
     }
@@ -172,7 +169,35 @@ public final class Cloner extends Ability {
         List<Location> who = new ArrayList<>();
         who.add(ctx.player().getLocation());
         for (Clone c : clones) who.add(c.location());
-        for (Location l : who) MindCues.fade(l.add(0, 0.3 + ThreadLocalRandom.current().nextDouble(1.5), 0), GLINT, GLASS, 0.6f, 1, 0.25);
+        Sink s = new VfxWorld(ctx);
+        Palette pal = ctx.spec().palette();
+        for (Location l : who) Vfx.sparkle(s, VfxWorld.v(l.add(0, 1.1, 0)), VfxWorld.v(l.add(0, 0, 2)), pal, 0.6, 1);
+    }
+
+    /** A clone stepping out of a pane of light: a thin column of cyan erupting where it stands, glints round it. */
+    static void stepOut(Sink s, V feet, Palette p) {
+        Vfx.pillar(s, feet, p, 0.45, 2.1, 3);
+        s.later(2, () -> Vfx.sparkle(s, feet.up(1.1), feet.up(1.1).add(new V(0, 0, -3)), p, 0.7, 4));
+    }
+
+    /** A clone hit: it shatters, a burst of glass from its heart, a wave of shards over the floor to the reach. */
+    static void shatter(Sink s, V mid, V feet, double r, Palette p) {
+        Vfx.strike(s, mid, V.UP, p, 1.6);
+        for (int i = 0; i < 14; i++) {
+            V d = Vfx.sphereDir(i, 14, 0.4);
+            s.trail(mid.add(d, 0.3), mid.add(d, 1.4 + 0.3 * (i % 3)).up(-1.0), i % 2 == 0 ? p.core() : p.body(), 7 + i % 4);
+        }
+        s.later(2, () -> Vfx.shockwave(s, feet, p, r, 5));
+        s.spawn(Kind.END_ROD, mid, 4, 0.3, 0.08, 0);
+    }
+
+    /** The maze opening: a flash of shards out of the caster, a ring of glass flying out to where the clones stand. */
+    static void maze(Sink s, V c, double d, Palette p) {
+        V mid = c.up(1);
+        s.spawn(Kind.FLASH, mid, 1, 0, 0, p.body());
+        Vfx.shell(s, mid, 0.6, 16, p.core(), p.body(), 1.4f);
+        Vfx.pulse(s, c.up(0.2), V.UP, p, d + 0.6, 5);
+        s.later(1, () -> Vfx.sparkle(s, mid, mid.add(new V(0, 0, -4)), p, 1.4, 8));
     }
 
     @Override

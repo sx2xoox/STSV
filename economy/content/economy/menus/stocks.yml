@@ -24,13 +24,13 @@ stocks:
       icon: economy:gui/bag
       material: PAPER
       name: "<aqua>내 주식"
-      lore: ["<gray>평가액 <white>{value}", "<gray>손익 {pl}"]
+      lore: ["<gray>평가액 <white>{value} <dark_gray>(산 값 {cost})", "<gray>평가 손익 {pl}"]
     M:
       action: "stock:news"
       icon: economy:gui/ledger
       material: PAPER
-      name: "<gold>최근 뉴스"
-      lore: ["<gray>채팅으로 최근 뉴스 10개"]
+      name: "<gold>시장 정보"
+      lore: ["<gray>최근 뉴스와 그 뒤 주가", "<gray>상승 · 하락 · 거래량 TOP"]
     P: { action: "page:prev", icon: stsv:gui/prev, material: ARROW, name: "<yellow>◀ 이전 페이지", lore: ["<gray>{page} / {pages}"], off: { icon: stsv:gui/prev_off, material: GRAY_DYE, name: "<dark_gray>◀ 첫 페이지" } }
     X: { action: close, icon: stsv:gui/exit, material: OAK_DOOR, name: "<red>닫기" }
     # 정렬: 누를 때마다 산업순 → 오른 순 → 내린 순 → 많이 산 순 (우클릭은 거꾸로). 아이콘은 지금 정렬에 맞게 바뀜
@@ -45,7 +45,7 @@ stocks:
       icon: stsv:gui/info
       material: BOOK
       name: "<white>주식 안내"
-      lore: ["<gray>10분마다 변동 · 하루 ±20%", "<gray>산 뒤 10분부터 팔기 · 수수료 1%", "<gray>회사당 발행량 30%까지", "<gray>배당 매주 월요일"]
+      lore: ["<gray>10분마다 변동 · 하루 ±30%", "<gray>산 뒤 10분부터 팔기 · 수수료 1%", "<gray>회사당 발행량 30%까지", "<gray>배당 매주 월요일", "<yellow>클릭: 자세한 안내"]
     Q: { action: "page:next", icon: stsv:gui/next, material: ARROW, name: "<yellow>다음 페이지 ▶", lore: ["<gray>{page} / {pages}"], off: { icon: stsv:gui/next_off, material: GRAY_DYE, name: "<dark_gray>마지막 페이지 ▶" } }
 
 # 회사 화면: 위 두 줄 = 봉 그래프 (제목 글꼴로 그림), 아래 = 기간, 사기, 팔기
@@ -69,7 +69,10 @@ stock:
       material: BOOK
       name: "<white>{name}"
       lore: ["<gray>{industry} · 변동 {risk}", "<gray>현재가 <white>{price}</white> {change} <dark_gray>(어제 {close})",
-             "<gray>오늘 <white>{low}</white> ~ <white>{high}", "{dividend}", "<gray>발행 {shares}주 · 보유 {held}주", "{halted}"]
+             "<gray>오늘 <white>{low}</white> ~ <white>{high}", "<gray>{days}일 최저 <white>{plow}</white> <gray>· 최고 <white>{phigh}",
+             "<gray>시가총액 <white>{cap} G", "<gray>PER <white>{per}</white> {per_label} <dark_gray>(적정 {fair})",
+             "<gray>거래량 오늘 <white>{volume}주 <dark_gray>(어제 {volume_prev}주)", "{dividend} <dark_gray>· 수익률 {yield}",
+             "<gray>발행 {shares}주 · 보유 {held}주", "{halted}"]
     A: { action: "stock:period:m10", icon: economy:gui/period_10, material: CLOCK, name: "<white>10분 <dark_gray>(10분 봉)", lore: ["<gray>지금 그래프: {period}"] }
     B: { action: "stock:period:h24", icon: economy:gui/period_24, material: CLOCK, name: "<white>24시간 <dark_gray>(2시간 봉)", lore: ["<gray>지금 그래프: {period}"] }
     C: { action: "stock:period:d7", icon: economy:gui/period_7, material: CLOCK, name: "<white>7일 <dark_gray>(하루 봉)", lore: ["<gray>지금 그래프: {period}"] }
@@ -78,19 +81,42 @@ stock:
       icon: economy:gui/ledger
       material: PAPER
       name: "<gold>최근 뉴스"
-      lore: ["{news}"]
+      lore: ["{news}", "<dark_gray>목록의 '시장 정보'에서 더 보기"]
     "1": { action: "stock:buy:1", icon: economy:gui/buy_1, material: LIME_DYE, name: "<#ff5f57>1주 사기", lore: ["<gray>{p1} <dark_gray>({fee})"] }
     "2": { action: "stock:buy:10", icon: economy:gui/buy_10, material: LIME_DYE, name: "<#ff5f57>10주 사기", lore: ["<gray>{p10} <dark_gray>({fee})"] }
-    "3": { action: "stock:buy:100", icon: economy:gui/buy_100, material: LIME_DYE, name: "<#ff5f57>100주 사기", lore: ["<gray>{p100} <dark_gray>({fee})"] }
+    "3": { action: "stock:buy:100", icon: economy:gui/buy_100, material: LIME_DYE, name: "<#ff5f57>100주 사기", lore: ["<gray>{p100} <dark_gray>({fee})", "<dark_gray>두 번 클릭해야 삼"] }
     H:
       action: ""
       icon: economy:gui/bag
       material: PAPER
       name: "<aqua>내 주식 {have}주"
-      lore: ["<gray>평가액 <white>{value}", "<gray>손익 {pl}", "{mydiv}", "<gray>팔 수 있음 <white>{sellable}주 <dark_gray>(산 지 10분 뒤)"]
+      lore: ["<gray>평균 단가 <white>{avg}", "<gray>평가액 <white>{value}", "<gray>평가 손익 {pl}", "{mydiv}", "<gray>팔 수 있음 <white>{sellable}주 <dark_gray>(산 지 10분 뒤)"]
     "4": { action: "stock:sell:1", icon: economy:gui/sell_1, material: RED_DYE, name: "<#4d9bff>1주 팔기", lore: ["<gray>팔 수 있음 {sellable}주 <dark_gray>({fee})"] }
     "5": { action: "stock:sell:10", icon: economy:gui/sell_10, material: RED_DYE, name: "<#4d9bff>10주 팔기", lore: ["<gray>팔 수 있음 {sellable}주 <dark_gray>({fee})"] }
-    "6": { action: "stock:sell:100", icon: economy:gui/sell_100, material: RED_DYE, name: "<#4d9bff>100주 팔기", lore: ["<gray>팔 수 있음 {sellable}주 <dark_gray>({fee})"] }
-    Z: { action: "stock:sell:all", icon: economy:gui/sell_all, material: REDSTONE, name: "<#4d9bff>전부 팔기", lore: ["<gray>팔 수 있는 {sellable}주 전부"] }
+    "6": { action: "stock:sell:100", icon: economy:gui/sell_100, material: RED_DYE, name: "<#4d9bff>100주 팔기", lore: ["<gray>팔 수 있음 {sellable}주 <dark_gray>({fee})", "<dark_gray>두 번 클릭해야 팖"] }
+    Z: { action: "stock:sell:all", icon: economy:gui/sell_all, material: REDSTONE, name: "<#4d9bff>전부 팔기", lore: ["<gray>팔 수 있는 {sellable}주 전부", "<gray>평가 손익 {pl}", "<dark_gray>두 번 클릭해야 팖"] }
     R: { action: "stock:back", icon: economy:gui/back, material: ARROW, name: "<white>목록으로", lore: ["<gray>회사 목록으로 돌아가기"] }
     X: { action: close, icon: stsv:gui/exit, material: OAK_DOOR, name: "<red>닫기" }
+
+# 시장 정보: 위 = 탭 (뉴스 · 상승 TOP · 하락 TOP · 거래량 TOP · 안내), 가운데 = 목록 (회사를 누르면 회사 화면), 아래 = 목록으로 (닫기는 Esc)
+stock_info:
+  title: "<#f0e2b0>주식 <#b9a6d6>· {tab}"
+  rows: 6
+  background: economy:gui/stocks
+  layout:
+    - "..NUDVH.."
+    - "LLLLLLLLL"
+    - "LLLLLLLLL"
+    - "LLLLLLLLL"
+    - "LLLLLLLLL"
+    - "P...R...Q"
+  list: L
+  buttons:
+    N: { action: "stock:info:news", icon: economy:gui/ledger, material: PAPER, name: "<gold>최근 뉴스", lore: ["<gray>뉴스와 그 뒤 주가 움직임"] }
+    U: { action: "stock:info:up", icon: economy:gui/rise, material: PAPER, name: "<#ff5f57>상승 TOP", lore: ["<gray>오늘 많이 오른 회사"] }
+    D: { action: "stock:info:down", icon: economy:gui/fall, material: PAPER, name: "<#4d9bff>하락 TOP", lore: ["<gray>오늘 많이 내린 회사"] }
+    V: { action: "stock:info:volume", icon: economy:gui/trophy, material: PAPER, name: "<white>거래량 TOP", lore: ["<gray>오늘 많이 사고판 회사"] }
+    H: { action: "stock:info:help", icon: stsv:gui/info, material: BOOK, name: "<white>주식 안내", lore: ["<gray>주가가 움직이는 방식"] }
+    R: { action: "stock:back", icon: economy:gui/back, material: ARROW, name: "<white>목록으로", lore: ["<gray>회사 목록으로 돌아가기"] }
+    P: { action: "page:prev", icon: stsv:gui/prev, material: ARROW, name: "<yellow>◀ 이전 페이지", lore: ["<gray>{page} / {pages}"], off: { icon: stsv:gui/prev_off, material: GRAY_DYE, name: "<dark_gray>◀ 첫 페이지" } }
+    Q: { action: "page:next", icon: stsv:gui/next, material: ARROW, name: "<yellow>다음 페이지 ▶", lore: ["<gray>{page} / {pages}"], off: { icon: stsv:gui/next_off, material: GRAY_DYE, name: "<dark_gray>마지막 페이지 ▶" } }

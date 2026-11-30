@@ -134,9 +134,7 @@ class FishSequelTest {
             assertTrue(memories.add(String.valueOf(t.get("memory"))));
             assertTrue(t.get("lore") instanceof List<?> l && !l.isEmpty() && looks.add(String.valueOf(l)), t.get("id") + ".lore");
         }
-        List<Long> money = y.getLongList("sequel.reward.money");
-        assertEquals(2, money.size());
-        assertTrue(money.get(0) >= 150_000 && money.get(1) <= 300_000 && money.get(0) <= money.get(1));
+        assertFalse(y.contains("sequel.reward"), "the one reward of every 후속 임무 is common.yml sequel.reward (SequelRewardTest)");
         for (String k : List.of("where.far", "where.near", "where.close", "here", "here-how", "slip", "hurry", "rise", "rise-subtitle", "hold", "back",
                 "memory-format", "done", "sunk", "perk.line", "perk.bite"))
             assertTrue(y.isString("sequel." + k), k);

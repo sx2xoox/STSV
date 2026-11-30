@@ -174,8 +174,7 @@ class CallsTest {
     void sequelSettings() {
         YamlConfiguration y = yml();
         assertTrue(y.getBoolean("sequel.enabled"));
-        List<Integer> money = y.getIntegerList("sequel.reward.money");
-        assertEquals(List.of(30000, 80000), money, "EASY: 30,000-80,000 G");
+        assertFalse(y.contains("sequel.reward"), "the one reward of every 후속 임무 is common.yml sequel.reward (SequelRewardTest)");
         for (String k : List.of("done", "missed", "screen", "screen-late", "note.title", "note.author", "note.page", "note.name"))
             assertTrue(y.isString("sequel." + k), k);
         assertTrue(y.getString("sequel.screen").contains("{code}"));

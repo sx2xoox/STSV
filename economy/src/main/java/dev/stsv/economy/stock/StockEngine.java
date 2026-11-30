@@ -105,9 +105,10 @@ public final class StockEngine {
         // far from its value: a crash (bubble) or a rebound gets likely, up to 3 a day
         double gap = Math.log(c.price / c.base);
         double over = Math.abs(gap) - s.bubble();
-        if (over > 0 && r.nextDouble() < Math.min(3, 2 * over / s.bubble()) / perDay) {
-            boolean crash = gap > 0;
-            double size = (crash ? 12 : 8) + r.nextDouble() * (tier.newsMax() - tier.newsMin() + 8);
+        // (a crash comes harder and sooner than a rebound: cheap is not a sure win)
+        boolean crash = gap > 0;
+        if (over > 0 && r.nextDouble() < Math.min(3, (crash ? 2 : 0.5) * over / s.bubble()) / perDay) {
+            double size = crash ? 12 + r.nextDouble() * (tier.newsMax() - tier.newsMin() + 8) : 5 + r.nextDouble() * (tier.newsMax() - tier.newsMin());
             double moved = jump(c, crash ? -size : size, 0);
             c.trend = (crash ? -1 : 1) * tier.trend() * 1.5;
             return new Event(c, crash ? Kind.CRASH : Kind.REBOUND, moved);

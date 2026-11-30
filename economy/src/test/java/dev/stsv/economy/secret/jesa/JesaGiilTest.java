@@ -314,9 +314,7 @@ class JesaGiilTest {
     void theFileIsTheNormalTierWithEightFamilies() throws Exception {
         var s = yml().getConfigurationSection("sequel");
         assertTrue(s != null && s.getBoolean("enabled"));
-        List<?> money = s.getList("reward.money");
-        assertEquals(80000, ((Number) money.get(0)).intValue());
-        assertEquals(150000, ((Number) money.get(1)).intValue());
+        assertFalse(s.contains("reward"), "the one reward of every 후속 임무 is common.yml sequel.reward (SequelRewardTest)");
         assertTrue(s.getStringList("types").contains(yml().getString("start.type")), "the grandmother's kind is one of them");
         YamlConfiguration bus = YamlConfiguration.loadConfiguration(JesaTest.PACK.resolve("bus.yml").toFile());
         String flat = Files.readString(JesaTest.PACK.resolve("bus.yml"));

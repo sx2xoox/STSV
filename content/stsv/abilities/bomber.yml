@@ -2,6 +2,7 @@
 # 문서: docs/admin/능력자_대전_능력_만들기.md · 코드: dev.stsv.core.minigame.ability.abilities.Bomber
 name: 폭탄마
 color: "#ff9f1c"
+palette: ["#fff3c4", "#ff8f1f", "#2b211c"]   # 효과의 밝은 심 · 몸 색 · 어두운 테
 group: 단순
 difficulty: 2
 weapon:

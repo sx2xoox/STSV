@@ -2,6 +2,7 @@
 # 문서: docs/admin/능력자_대전_능력_만들기.md · 코드: dev.stsv.core.minigame.ability.abilities.Builder
 name: 건축가
 color: "#b38b5d"
+palette: ["#fff1d2", "#d29a55", "#3a2614"]   # 효과의 밝은 심 · 몸 색 · 어두운 테
 group: 제어·지형
 difficulty: 2
 weapon:

@@ -7,6 +7,11 @@ import dev.stsv.core.minigame.ability.kit.Hit;
 import dev.stsv.core.minigame.ability.kit.Models;
 import dev.stsv.core.minigame.ability.kit.Result;
 import dev.stsv.core.minigame.ability.kit.Shape;
+import dev.stsv.core.minigame.ability.kit.Vfx;
+import dev.stsv.core.minigame.ability.kit.Vfx.Palette;
+import dev.stsv.core.minigame.ability.kit.Vfx.Sink;
+import dev.stsv.core.minigame.ability.kit.Vfx.V;
+import dev.stsv.core.minigame.ability.kit.VfxWorld;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -46,7 +51,6 @@ public final class Angler extends Ability {
     private static final int SEA = 0x3FA7D6, FOAM = 0xE8F8FF, LINE = 0xD8E4EA, DEEP = 0x1B4F6E;
     private static final NamespacedKey SWIM = new NamespacedKey("stsv", "ability_angler_swim");
     private static final NamespacedKey DASH = new NamespacedKey("stsv", "ability_angler_dash");
-    private static final String RIPPLE = "ability_fx_angler_ripple";
     /** The net model's drawn radius in blocks at display scale 1 (models/ability_weapons_b.py: 30 drawn, k 0.5). */
     private static final double NET = 30.0 / 32.0;
 
@@ -68,14 +72,15 @@ public final class Angler extends Ability {
             speed(SWIM, in ? p.num("swim_speed") / 100.0 : 0);
             if (in) {
                 Fx.sound(me.getLocation(), Sound.ENTITY_DOLPHIN_SPLASH, 0.7f, 1.2f);
-                ToolsB.ringModel(ctx, me.getLocation().add(0, 0.6, 0), RIPPLE, Material.LIGHT_BLUE_STAINED_GLASS_PANE, 0.3, 1.4, 6, 12);
+                Vfx.pulse(new VfxWorld(ctx), VfxWorld.v(me.getLocation()).up(0.6), V.UP, ctx.spec().palette(), 1.4, 6);
             } else burst();
         }
         if (in && now % 3 == 0) Fx.particle(me.getLocation().add(0, 0.4, 0), Particle.BUBBLE, 4, 0.3, 0.05);
         // in the water: a slow ring of sea motes round the angler, so everyone reads the fish's speed
         if (in && now % 4 == 0) {
             double a = now * 0.35;
-            ToolsB.fade(me.getLocation().add(Math.cos(a) * 0.7, 0.9, Math.sin(a) * 0.7), SEA, FOAM, 0.8f, 1, 0.02);
+            V at = VfxWorld.v(me.getLocation()).add(new V(Math.cos(a) * 0.7, 0.9, Math.sin(a) * 0.7));
+            new VfxWorld(ctx).dust(at, ctx.spec().palette().core(), ctx.spec().palette().body(), 0.8f);
         }
         if (burstUntil != Long.MIN_VALUE) {
             if (now >= burstUntil) {
@@ -84,9 +89,9 @@ public final class Angler extends Ability {
             } else if (now % 2 == 0) {
                 Location feet = me.getLocation().add(0, 0.15, 0);
                 Fx.particle(feet, Particle.FALLING_WATER, 2, 0.2, 0);
-                Fx.dust(feet, FOAM, 0.8f, 1, 0.15);
-                // the burst's wake: foam fading to deep blue behind the heels, drips off the body
-                ToolsB.fade(feet.clone().subtract(me.getLocation().getDirection().setY(0).multiply(0.4)), FOAM, DEEP, 1.1f, 2, 0.12);
+                // the burst's wake: foam streaking off behind the heels, drips off the body
+                V f = VfxWorld.v(feet);
+                new VfxWorld(ctx).trail(f, f.add(VfxWorld.v(me.getLocation().getDirection()).flat().norm(), -1.2), ctx.spec().palette().core(), 5);
                 Fx.particle(me.getLocation().add(0, 1.2, 0), Particle.DRIPPING_WATER, 1, 0.25, 0);
             }
         }
@@ -100,8 +105,9 @@ public final class Angler extends Ability {
         Fx.sound(me.getLocation(), Sound.ENTITY_FISH_SWIM, 0.8f, 1.4f);
         Fx.sound(me.getLocation(), Sound.ENTITY_PLAYER_SPLASH_HIGH_SPEED, 0.5f, 1.5f);
         Fx.particle(me.getLocation().add(0, 0.6, 0), Particle.SPLASH, 16, 0.3, 0.1);
-        ToolsB.shock(ctx, me.getLocation().add(0, 0.1, 0), 0.3, 1.4, 4, FOAM, SEA, 1.0f);
-        ToolsB.aura(ctx, me, SEA, FOAM, p.ticks("burst_seconds"));
+        Sink s = VfxWorld.active(ctx);
+        Vfx.pulse(s, VfxWorld.v(me.getLocation()).up(0.1), V.UP, ctx.spec().palette(), 1.4, 4);
+        Vfx.aura(s, () -> me.isValid() && ctx.now() < burstUntil ? VfxWorld.v(me.getLocation()) : null, ctx.spec().palette(), 1.8, p.ticks("burst_seconds"));
     }
 
     private void speed(NamespacedKey key, double v) {
@@ -154,15 +160,7 @@ public final class Angler extends Ability {
 
     /** The fishing line from the rod's tip to a point: a pale line sagging a little in the middle. */
     private void line(Location tip, Location to) {
-        Vector d = to.toVector().subtract(tip.toVector());
-        double len = d.length();
-        if (len < 0.3) return;
-        int n = (int) Math.min(48, len / 0.4);
-        for (int i = 1; i < n; i++) {
-            double t = (double) i / n;
-            Location at = tip.clone().add(d.clone().multiply(t)).add(0, -Math.sin(Math.PI * t) * Math.min(1.2, len * 0.06), 0);
-            Fx.dust(at, LINE, 0.45f, 1, 0);
-        }
+        lineFx(new VfxWorld(ctx), ctx.spec().palette(), VfxWorld.v(tip), VfxWorld.v(to));
     }
 
     private Location rodTip() {
@@ -188,8 +186,10 @@ public final class Angler extends Ability {
         Fx.sound(eye, Sound.ENTITY_FISHING_BOBBER_THROW, 1f, 0.7f);
         Fx.sound(eye, Sound.ITEM_TRIDENT_THROW, 0.8f, 1.3f);
         Fx.sound(eye, "angler.cast", 0.9f, 1f);
-        // the whip of the rod: a spray off the tip as the line pays out
-        ToolsB.fade(rodTip(), FOAM, SEA, 1.1f, 6, 0.15);
+        // the whip of the rod: a ring of spray off the tip as the line pays out
+        Sink fx = VfxWorld.active(ctx);
+        Palette pal = ctx.spec().palette();
+        castFx(fx, pal, VfxWorld.v(rodTip()), VfxWorld.v(dir));
         boolean[] caught = {false};
         ctx.projectile(rodTip(), dir).speed(p.num("hook_speed")).range(p.num("hook_range")).radius(0.45)
                 .look(at -> {
@@ -199,18 +199,15 @@ public final class Angler extends Ability {
                 })
                 .trail(at -> {
                     line(rodTip(), at);
-                    Fx.dust(at, SEA, 0.9f, 1, 0.03);
-                    // a glint at the point and a thin wake of spray behind it
-                    ToolsB.fade(at.clone().subtract(at.getDirection().multiply(0.6)), FOAM, SEA, 0.7f, 2, 0.04);
-                    if (ctx.now() % 2 == 0) Fx.particle(at, Particle.FALLING_WATER, 1, 0.05, 0);
+                    hookFx(fx, pal, VfxWorld.v(at), VfxWorld.v(at.getDirection()));
                 })
                 .onHit((t, at) -> {
                     caught[0] = true;
-                    haul(t);
+                    haul(t, fx, pal);
                 })
                 .onBlock(at -> {
                     caught[0] = true;
-                    grapple(at);
+                    grapple(at, fx, pal);
                 })
                 .onEnd(at -> {
                     if (caught[0]) return;
@@ -219,7 +216,7 @@ public final class Angler extends Ability {
                     Fx.sound(at, Sound.ENTITY_FISHING_BOBBER_RETRIEVE, 0.9f, 1.2f);
                     Fx.sound(rodTip(), "angler.reel", 0.6f, 1.3f);
                     Fx.particle(at, Particle.SPLASH, 8, 0.15, 0.05);
-                    ToolsB.fade(at, LINE, DEEP, 0.8f, 4, 0.15);
+                    Vfx.sparkle(fx, VfxWorld.v(at), VfxWorld.v(rodTip()), pal, 0.3, 3);
                     ctx.later(1, () -> ctx.cooldown(Math.min(ctx.cooldown(), p.ticks("miss_cooldown"))));
                 })
                 .launch();
@@ -227,7 +224,7 @@ public final class Angler extends Ability {
     }
 
     /** An enemy hooked: a jab, then hauled in to stop at the angler's feet. */
-    private void haul(LivingEntity t) {
+    private void haul(LivingEntity t, Sink fx, Palette pal) {
         Player me = ctx.player();
         Location at = Ctx.middle(t);
         ctx.damageShot(t, p.num("hook_damage"), Hit.Kind.ACTIVE);
@@ -236,14 +233,9 @@ public final class Angler extends Ability {
         Fx.sound(me.getLocation(), Sound.ENTITY_FISHING_BOBBER_RETRIEVE, 1f, 0.6f);
         Fx.sound(at, "angler.hook", 1f, 1f);
         Fx.sound(me.getLocation(), "angler.reel", 0.8f, 1f);
-        // the bite in layers: a sea-blue flash, the spray bursting, a ring of white water, then drips off the catch
-        Fx.particle(at, Particle.FLASH, 1, 0, 0, SEA);
-        Fx.particle(at, Particle.SPLASH, 30, 0.3, 0.2);
-        Fx.dust(at, DEEP, 1.4f, 8, 0.3);
-        Fx.particle(at, Particle.CRIT, 8, 0.2, 0.3);
-        ctx.later(1, () -> ToolsB.shock(ctx, at, 0.3, 1.6, 4, FOAM, SEA, 1.2f));
-        ctx.later(2, () -> ToolsB.fade(at, FOAM, DEEP, 1.3f, 10, 0.4));
-        ToolsB.motes(ctx, at, SEA, FOAM, 0.4, 20);
+        // the bite: the harpoon's blow bursting out of the catch, white water spraying off it
+        Vfx.strike(fx, VfxWorld.v(at), VfxWorld.v(rodTip()), pal, 1.2);
+        Fx.particle(at, Particle.SPLASH, 24, 0.3, 0.2);
         Fx.hitStop(ctx, t, 3, null);
         int max = p.ticks("pull_seconds");
         ctx.every(2, 1, (task, i) -> {
@@ -265,7 +257,7 @@ public final class Angler extends Ability {
             t.setVelocity(d.normalize().multiply(sp).setY(Math.max(0.12, d.getY() * 0.3 + 0.1)));
             t.setFallDistance(0);
             Fx.particle(Ctx.middle(t), Particle.SPLASH, 6, 0.25, 0.05);
-            ToolsB.fade(Ctx.middle(t), FOAM, SEA, 1.0f, 2, 0.25);
+            wakeFx(fx, pal, VfxWorld.v(Ctx.middle(t)), VfxWorld.v(d.clone().normalize()));
             if (i % 3 == 0) Fx.sound(me.getLocation(), Sound.ENTITY_FISHING_BOBBER_RETRIEVE, 0.5f, 1.4f + i * 0.04f);
         }).then(() -> {
             casting = false;
@@ -275,23 +267,21 @@ public final class Angler extends Ability {
             Fx.sound(t.getLocation(), Sound.ENTITY_COD_FLOP, 1f, 0.7f);
             Fx.sound(t.getLocation(), Sound.ENTITY_PLAYER_SPLASH, 0.6f, 1.2f);
             Fx.particle(t.getLocation().add(0, 0.3, 0), Particle.SPLASH, 16, 0.35, 0.1);
-            ToolsB.ringModel(ctx, t.getLocation().add(0, 0.08, 0), RIPPLE, Material.LIGHT_BLUE_STAINED_GLASS_PANE, 0.3, 1.3, 5, 10);
+            Vfx.shockwave(fx, VfxWorld.v(t.getLocation()), pal, 1.6, 4);
         });
     }
 
     /** A wall hooked: the barb bites, the line goes taut, the angler is reeled in. */
-    private void grapple(Location anchor) {
+    private void grapple(Location anchor, Sink fx, Palette pal) {
         Player me = ctx.player();
         Fx.sound(anchor, Sound.ITEM_TRIDENT_HIT_GROUND, 1f, 1.2f);
         Fx.sound(anchor, Sound.BLOCK_CHAIN_PLACE, 0.8f, 1.4f);
         Fx.sound(anchor, "angler.hook", 0.9f, 1.25f);
         Fx.sound(me.getLocation(), "angler.reel", 0.8f, 1.15f);
         // the barb biting stone: sparks, the wall's own crumbs, a spray of sea-blue
-        Fx.particle(anchor, Particle.CRIT, 10, 0.1, 0.2);
-        Fx.particle(anchor, Particle.ELECTRIC_SPARK, 6, 0.1, 0.1);
+        Vfx.impact(fx, VfxWorld.v(anchor), VfxWorld.v(me.getEyeLocation()).sub(VfxWorld.v(anchor)), pal, 1.1);
         org.bukkit.block.Block bit = anchor.clone().add(me.getEyeLocation().getDirection().multiply(0.3)).getBlock();
         if (!bit.isPassable()) anchor.getWorld().spawnParticle(Particle.BLOCK, anchor, 14, 0.15, 0.15, 0.15, 0.1, bit.getBlockData());
-        ToolsB.fade(anchor, FOAM, SEA, 1f, 6, 0.15);
         Location lodged = anchor.clone();
         lodged.setDirection(anchor.toVector().subtract(me.getEyeLocation().toVector()));
         ItemDisplay hook = ctx.track(Models.show(ctx, lodged, "ability_fx_angler_harpoon", Material.TRIPWIRE_HOOK, 0.85f), p.ticks("pull_seconds") + 4);
@@ -313,9 +303,8 @@ public final class Angler extends Ability {
             }
             double sp = Math.min(d.length() * 0.5, p.num("reel_speed"));
             ctx.dash(d.normalize().multiply(sp).add(new Vector(0, 0.08, 0)));
-            if (i % 2 == 0) Fx.dust(me.getLocation().add(0, 1, 0), FOAM, 0.9f, 2, 0.2);
-            // the reel's pull: a wake of spray streaming off the angler, the line twanging bright
-            ToolsB.fade(me.getLocation().add(0, 0.8, 0).subtract(d.clone().normalize().multiply(0.5)), FOAM, DEEP, 1.1f, 2, 0.15);
+            // the reel's pull: a wake of spray streaming off the angler
+            wakeFx(fx, pal, VfxWorld.v(me.getLocation()).up(0.9), VfxWorld.v(d.clone().normalize()));
             if (i % 3 == 0) Fx.sound(me.getLocation(), Sound.ENTITY_FISHING_BOBBER_RETRIEVE, 0.6f, 1.2f + i * 0.05f);
         }).then(() -> {
             casting = false;
@@ -325,7 +314,7 @@ public final class Angler extends Ability {
             ctx.dash(me.getVelocity().multiply(0.35).setY(0.42));
             Fx.sound(me.getLocation(), Sound.ENTITY_PLAYER_SPLASH, 0.6f, 1.6f);
             Fx.particle(me.getLocation().add(0, 0.8, 0), Particle.SPLASH, 18, 0.35, 0.15);
-            ToolsB.shock(ctx, me.getLocation().add(0, 0.6, 0), 0.3, 1.5, 4, FOAM, SEA, 1f);
+            Vfx.pulse(fx, VfxWorld.v(me.getLocation()).up(0.6), V.UP, pal, 1.5, 4);
             if (me.getLocation().distanceSquared(from) > 9) burst();
         });
     }
@@ -357,6 +346,9 @@ public final class Angler extends Ability {
         Fx.sound(from, Sound.ENTITY_PLAYER_ATTACK_SWEEP, 1f, 0.5f);
         Fx.sound(from, "angler.cast", 1.2f, 0.7f);
         // the net in flight: a quick flat throw that opens as it goes, no warning on the ground
+        Sink fx = VfxWorld.ult(ctx);
+        Palette pal = ctx.spec().palette();
+        throwFx(fx, pal, VfxWorld.v(from), VfxWorld.v(c), fly);
         ItemDisplay net = ctx.track(Models.show(ctx, from, "ability_fx_angler_net", Material.COBWEB, 0.1f), fly + 2);
         ctx.repeat(fly, 1, (task, i) -> {
             double t = (i + 1.0) / fly;
@@ -370,19 +362,18 @@ public final class Angler extends Ability {
             net.setInterpolationDuration(1);
             net.setTransformation(new Transformation(new Vector3f(), new Quaternionf().rotateY(i * 0.35f), new Vector3f(s), new Quaternionf()));
         });
-        ctx.later(fly, () -> land(c, r));
+        ctx.later(fly, () -> land(c, r, fx, pal));
         return Result.ok();
     }
 
     /** The net slams down: one heavy hit and everyone under it is yanked up out of the water. */
-    private void land(Location c, double r) {
+    private void land(Location c, double r, Sink fx, Palette pal) {
         Fx.sound(c, Sound.ENTITY_FISHING_BOBBER_SPLASH, 1.5f, 0.5f);
         Fx.sound(c, Sound.BLOCK_COBWEB_PLACE, 1.5f, 0.6f);
         Fx.sound(c, Sound.BLOCK_CHAIN_FALL, 1.2f, 0.7f);
         Fx.sound(c, "angler.net", 1.6f, 1f);
-        // two layers: the splash, and one ring of water spreading out
-        Fx.particle(c.clone().add(0, 0.3, 0), Particle.SPLASH, 80, r * 0.5, 0.3);
-        ToolsB.ringModel(ctx, c.clone().add(0, 0.1, 0), RIPPLE, Material.LIGHT_BLUE_STAINED_GLASS_PANE, r * 0.4, r * 1.35, 6, 10);
+        // the slam: a wave of water racing out from under the net, the spray thrown up raining back down
+        netFx(fx, pal, VfxWorld.v(c), r);
         Fx.shakeAround(c, r + 3, ctx.others());
         Location lay = c.clone().add(0, 0.06, 0);
         lay.setYaw(0);
@@ -394,8 +385,64 @@ public final class Angler extends Ability {
         for (LivingEntity t : ctx.enemiesIn(Shape.circle(r), c)) {
             ctx.damage(t, p.num("net_damage"), Hit.Kind.ULTIMATE);
             ctx.knockUp(t, p.num("net_lift"), p.ticks("net_seconds"));
-            Fx.particle(Ctx.middle(t), Particle.ITEM_COBWEB, 20, 0.35, 0.05);
-            Fx.particle(Ctx.middle(t), Particle.SPLASH, 16, 0.3, 0.2);
+            Fx.particle(Ctx.middle(t), Particle.ITEM_COBWEB, 12, 0.35, 0.05);
+            fx.later(1, () -> Vfx.strike(fx, VfxWorld.v(Ctx.middle(t)), VfxWorld.v(Ctx.middle(t)).up(3), pal, 1.3));
         }
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // the look (pure: drawn into the world, or recorded by the preview)
+    // ------------------------------------------------------------------------------------------
+
+    /** The fishing line from the rod's tip to a point: pale, sagging a little in the middle. */
+    static void lineFx(Sink s, Palette p, V tip, V to) {
+        V d = to.sub(tip);
+        double len = d.len();
+        if (len < 0.3) return;
+        int n = (int) Math.min(28, len / 0.55);
+        for (int i = 1; i < n; i++) {
+            double t = (double) i / n;
+            s.dust(tip.add(d, t).up(-Math.sin(Math.PI * t) * Math.min(1.2, len * 0.06)), p.core(), p.core(), 0.4f);
+        }
+    }
+
+    /** The cast: a ring of spray off the rod's tip, droplets flung ahead. */
+    static void castFx(Sink s, Palette p, V tip, V dir) {
+        Vfx.pulse(s, tip, dir, p, 0.9, 3);
+        for (int i = 0; i < 8; i++) s.trail(tip, tip.add(dir, 1.5).add(V.random(), 0.5), i % 2 == 0 ? p.core() : p.body(), 4);
+    }
+
+    /** The barb in flight: a glint at the point, a wake of spray peeling off behind it. */
+    static void hookFx(Sink s, Palette p, V at, V dir) {
+        s.dust(at, p.core(), p.body(), 1.0f);
+        for (int i = 0; i < 3; i++) s.trail(at, at.add(dir, -1.2).add(V.random(), 0.3).up(-0.2), i == 0 ? p.core() : p.body(), 5);
+    }
+
+    /** A body (or the angler) reeled along: spray streaming off behind it. */
+    static void wakeFx(Sink s, Palette p, V mid, V dir) {
+        for (int i = 0; i < 4; i++) s.trail(mid.add(V.random(), 0.25), mid.add(dir, -1.4).add(V.random(), 0.4), i % 2 == 0 ? p.core() : p.body(), 5);
+    }
+
+    /** The net thrown: a fan of spray flung along its arc. */
+    static void throwFx(Sink s, Palette p, V from, V to, int fly) {
+        for (int k = 0; k < fly; k++) {
+            double t = (k + 1.0) / fly;
+            V at = from.lerp(to.up(0.2), t).up(Math.sin(Math.PI * t) * 1.2);
+            s.later(k, () -> {
+                for (int i = 0; i < 6; i++) s.trail(at.add(V.random(), 0.8), at.add(V.random(), 0.3).up(-0.6), i % 2 == 0 ? p.core() : p.body(), 6);
+            });
+        }
+    }
+
+    /** The net slams down: a wave of water racing out, the spray thrown up and raining back down on the catch. */
+    static void netFx(Sink s, Palette p, V c, double r) {
+        s.spawn(Vfx.Kind.FLASH, c.up(0.4), 1, 0, 0, p.core());
+        Vfx.shockwave(s, c, p, r * 1.35, 7);
+        for (int i = 0; i < 16; i++) {
+            V d = V.random().flat().norm();
+            V from = c.add(d, r * 0.5).up(0.2);
+            s.trail(from, from.add(d, r * 0.4).up(2.2 + (i % 3) * 0.6), i % 3 == 0 ? p.core() : p.body(), 5);
+        }
+        s.later(5, () -> Vfx.rain(s, c, p, r, 2.8, 36, 10));
     }
 }

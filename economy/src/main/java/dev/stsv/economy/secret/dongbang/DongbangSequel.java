@@ -135,7 +135,7 @@ public final class DongbangSequel extends Sequel {
         String name = holders(u).get(v.slot());
         set(u, "slot", v.slot());
         if (v.again()) set(u, "again", 1);
-        Map<String, String> clue = address(u, v.slot());
+        Map<String, String> clue = address(u, v.slot(), p.getLocation());
         ItemStack paper = statement(u, name, v, clue);
         if (eco.mail() != null) eco.mail().store().send(u, Items.bytes(paper), "dongbang", System.currentTimeMillis());
         else give(p, paper);
@@ -156,9 +156,18 @@ public final class DongbangSequel extends Sequel {
      * Chooses where this slot's family lives and saves it ({@code at}, {@code stop}); returns the clue lines' values
      * ({tag}, {initials}, {where}; a missing one is null and its line is left out).
      */
-    private Map<String, String> address(UUID u, int slot) {
+    private Map<String, String> address(UUID u, int slot, Location from) {
         Map<String, String> clue = new HashMap<>();
         List<BusStop> all = stops();
+        // a short walk: only the stops within sequel.near-blocks of where the liquidator is when the paper is written (when
+        // there are any in their world; else every stop as before)
+        double near = cfg().getDouble("near-blocks", 600);
+        if (near > 0 && from != null && from.getWorld() != null) {
+            List<BusStop> close = new ArrayList<>();
+            for (BusStop st : all)
+                if (st.world().equals(from.getWorld().getName()) && Math.hypot(st.x() - from.getX(), st.z() - from.getZ()) <= near) close.add(st);
+            if (!close.isEmpty()) all = close;
+        }
         int i = Liquidation.stopFor(seed(u), slot, all.size());
         World w;
         double x, z;

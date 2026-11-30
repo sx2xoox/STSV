@@ -45,7 +45,7 @@ class DesignerSequelTest {
                 slowest = Math.max(slowest, Blueprint.minutes(o.need(), r.amount(), r.seconds()));
             }
             assertTrue(slowest > 0, o.id() + ": " + o.item() + " is not a plain recipe of " + o.machine());
-            assertTrue(slowest >= 4.5 && slowest <= 15, o.id() + ": " + slowest + " minutes at the machine's own pace");
+            assertTrue(slowest >= 1.5 && slowest <= 8, o.id() + ": " + slowest + " minutes at the machine's own pace (a short weekly job)");
             assertTrue(o.lines().size() >= 3, o.id() + ": a blueprint says a few lines");
             assertTrue(o.lines().size() <= 12, o.id() + ": it fits one book page with the count under it");
         }

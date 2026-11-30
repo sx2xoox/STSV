@@ -7,6 +7,12 @@ import dev.stsv.core.minigame.ability.kit.Hit;
 import dev.stsv.core.minigame.ability.kit.Models;
 import dev.stsv.core.minigame.ability.kit.Projectile;
 import dev.stsv.core.minigame.ability.kit.Result;
+import dev.stsv.core.minigame.ability.kit.Vfx;
+import dev.stsv.core.minigame.ability.kit.Vfx.Kind;
+import dev.stsv.core.minigame.ability.kit.Vfx.Palette;
+import dev.stsv.core.minigame.ability.kit.Vfx.Sink;
+import dev.stsv.core.minigame.ability.kit.Vfx.V;
+import dev.stsv.core.minigame.ability.kit.VfxWorld;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -43,6 +49,8 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class Archer extends Ability {
 
     private static final int LEAF = 0x8BC34A, PALE = 0xF1F8E0, GOLD = 0xFFD54A;
+    /** The headshot's own colours, whatever the ability's palette. */
+    static final Palette HEAD = new Palette(0xFFFBE0, GOLD, 0x6B4A00);
 
     /** The weapon's arrows in flight (to tell, as one lands, how high it hit). */
     private final List<Projectile> flying = new ArrayList<>();
@@ -71,19 +79,17 @@ public final class Archer extends Ability {
     }
 
     private Projectile dress(Projectile shot, boolean glow) {
+        return dress(shot, glow, new VfxWorld(ctx));
+    }
+
+    private Projectile dress(Projectile shot, boolean glow, Sink s) {
+        Palette pal = ctx.spec().palette();
         return shot.look(at -> {
                     ItemDisplay a = arrow(at, 0.9f);
                     if (glow) ToolsA.outline(ctx, a, LEAF, 40);
                     return a;
                 })
-                .trail(at -> {
-                    Location back = at.clone().subtract(at.getDirection().multiply(0.45));
-                    Fx.dust(back, LEAF, glow ? 1.1f : 0.7f, 1, 0.02);
-                    // the streak of wind behind it
-                    if (glow || ctx.now() % 2 == 0) ToolsA.fade(back.clone().subtract(at.getDirection().multiply(0.4)), PALE, LEAF, 0.5f, 1, 0.01);
-                    if (glow) Fx.particle(at, Particle.HAPPY_VILLAGER, 1, 0.05, 0);
-                    else if (ctx.now() % 2 == 0) Fx.particle(at, Particle.CRIT, 1, 0.02, 0);
-                });
+                .trail(at -> streak(s, VfxWorld.v(at), VfxWorld.v(at.getDirection()), pal, glow, ctx.now()));
     }
 
     // ------------------------------------------------------------------------------------------
@@ -155,15 +161,7 @@ public final class Archer extends Ability {
         Fx.sound(head, Sound.ENTITY_ARROW_HIT_PLAYER, 0.9f, 0.8f);
         Fx.sound(head, Sound.ENTITY_PLAYER_ATTACK_CRIT, 0.8f, 1.2f);
         Fx.sound(head, "archer.headshot", 1.2f, 1f);
-        Fx.particle(head, Particle.FLASH, 1, 0, 0, GOLD);
-        ToolsA.flash(ctx, head, Material.YELLOW_STAINED_GLASS.createBlockData(), 0.7f, 3);
-        ctx.later(2, () -> {
-            Fx.ring(head.clone().add(0, 0.25, 0), 0.9, 16, GOLD, 0.8f);
-            ToolsA.fade(head, 0xFFFFFF, GOLD, 1f, 8, 0.3);
-        });
-        Fx.dust(head, GOLD, 1.3f, 12, 0.25);
-        Fx.particle(head, Particle.CRIT, 16, 0.2, 0.4);
-        Fx.ring(head.clone().add(0, 0.25, 0), 0.5, 12, GOLD, 1f);
+        headshot(VfxWorld.active(ctx), VfxWorld.v(head), VfxWorld.v(ctx.player().getEyeLocation()));
         Fx.hitStop(ctx, t, 2, null);
         ctx.flash("<#ffd54a><b>헤드샷");
     }
@@ -194,26 +192,24 @@ public final class Archer extends Ability {
         Fx.sound(eye, Sound.ITEM_CROSSBOW_LOADING_END, 0.6f, 1.3f);
         Fx.sound(eye, "archer.draw", 0.9f, 1.1f);
         Fx.sound(eye, "archer.loose", 1.2f, 0.85f);
-        Fx.particle(eye.clone().add(eye.getDirection().multiply(0.8)), Particle.SWEEP_ATTACK, 1, 0, 0);
-        // the string snapping forward: a puff of leaves and a fan of light where the arrows leave
+        // the string snapping forward: a flare and a ring of air where the arrows leave
         Location nock = eye.clone().add(eye.getDirection().multiply(0.9)).add(0, -0.15, 0);
-        ToolsA.fade(nock, PALE, LEAF, 1f, 8, 0.25);
-        Fx.ring(nock, 0.6, 10, LEAF, 0.8f);
+        Palette pal = ctx.spec().palette();
+        Sink s = VfxWorld.active(ctx);
+        loose(s, VfxWorld.v(nock), VfxWorld.v(eye.getDirection()), pal);
         int n = p.integer("fan_arrows");
         double spread = p.num("fan_angle");
         for (int i = 0; i < n; i++) {
             double deg = n == 1 ? 0 : -spread + 2 * spread * i / (n - 1);
             Vector d = eye.getDirection().rotateAroundY(Math.toRadians(deg));
             Location from = eye.clone().add(d.clone().multiply(0.6)).add(0, -0.15, 0);
-            dress(ctx.projectile(from, d), true).speed(p.num("fan_speed")).gravity(p.num("arrow_gravity")).radius(0.35).range(p.num("fan_range"))
+            dress(ctx.projectile(from, d), true, s).speed(p.num("fan_speed")).gravity(p.num("arrow_gravity")).radius(0.35).range(p.num("fan_range"))
                     .onHit((t, at) -> {
                         boolean h = head(t, at);
                         ctx.damageShot(t, p.num("fan_damage") * (h ? 1 + p.num("headshot_bonus") / 100.0 : 1), Hit.Kind.ACTIVE);
                         if (h) ding(t);
                         else Fx.sound(at, Sound.ENTITY_ARROW_HIT_PLAYER, 0.7f, 1.1f);
-                        Fx.particle(Ctx.middle(t), Particle.CRIT, 10, 0.2, 0.3);
-                        Fx.dust(Ctx.middle(t), LEAF, 1.2f, 8, 0.25);
-                        ToolsA.wave(ctx, t.getLocation(), "ability_fx_ring_leaf", Material.LIME_CARPET, 1.1, 3);
+                        Vfx.strike(s, VfxWorld.v(Ctx.middle(t)), VfxWorld.v(eye).sub(VfxWorld.v(Ctx.middle(t))), pal, 1);
                         Fx.hitStop(ctx, t, 1, null);
                     })
                     .onEnd(at -> planted(at, at.getDirection(), 36))
@@ -238,22 +234,21 @@ public final class Archer extends Ability {
         Fx.sound(eye, Sound.ENTITY_ARROW_SHOOT, 1.2f, 0.6f);
         Fx.sound(eye, "archer.draw", 1.2f, 0.8f);
         Fx.sound(eye, "archer.loose", 1.4f, 0.7f);
-        ToolsA.aura(ctx, LEAF, 50);
-        Fx.particle(eye.clone().add(0, 0.6, 0), Particle.CRIT, 16, 0.3, 0.6);
+        Sink s = VfxWorld.ult(ctx);
+        volley(s, VfxWorld.v(eye), VfxWorld.v(c), ctx.spec().palette());
         // no warning: the first arrows are already falling, they are the warning
-        rain(c, r);
+        rain(s, c, r);
         return Result.ok();
     }
 
-    private void rain(Location c, double r) {
+    private void rain(Sink s, Location c, double r) {
         int period = p.ticks("rain_interval"), volleys = Math.max(1, p.ticks("rain_seconds") / period), per = p.integer("rain_arrows");
         ThreadLocalRandom rnd = ThreadLocalRandom.current();
         Fx.sound(c, Sound.ENTITY_ARROW_SHOOT, 1.5f, 0.5f);
         Fx.sound(c, "archer.volley", 1.8f, 1f);
-        // the moment: one ring of green light out over the circle
-        ToolsA.wave(ctx, c, "ability_fx_ring_leaf", Material.LIME_CARPET, r + 0.4, 6);
+        Palette pal = ctx.spec().palette();
+        storm(s, VfxWorld.v(c), r, pal, volleys * period);
         ctx.repeat(volleys, period, (task, v) -> {
-            Fx.dust(c.clone().add(0, 8, 0), LEAF, 2.2f, 6, r * 0.5);
             Fx.soundVaried(c, Sound.ENTITY_ARROW_SHOOT, 0.7f, 1.4f);
             if (v % 4 == 3) Fx.sound(c, "archer.volley", 1.2f, 1.1f);
             for (int k = 0; k < per; k++) {
@@ -261,7 +256,7 @@ public final class Archer extends Ability {
                 Location ground = c.clone().add(Math.cos(a) * d, 0, Math.sin(a) * d);
                 Location sky = ground.clone().add(rnd.nextDouble(-0.8, 0.8), 8, rnd.nextDouble(-0.8, 0.8));
                 Vector down = ground.toVector().subtract(sky.toVector());
-                dress(ctx.projectile(sky, down), false).speed(1.8).radius(0.5).range(11)
+                dress(ctx.projectile(sky, down), false, s).speed(1.8).radius(0.5).range(11)
                         .onHit((t, at) -> {
                             double got = rained.getOrDefault(t.getUniqueId(), 0.0), dmg = Math.min(p.num("rain_damage"), p.num("rain_max") - got);
                             if (dmg <= 0) return;
@@ -269,20 +264,70 @@ public final class Archer extends Ability {
                             ctx.damageShot(t, dmg, Hit.Kind.ULTIMATE);
                             ctx.slow(t, p.ticks("rain_slow_seconds"), p.num("rain_slow") / 100.0);
                             Fx.sound(at, Sound.ENTITY_ARROW_HIT_PLAYER, 0.6f, 1f);
-                            Fx.particle(Ctx.middle(t), Particle.CRIT, 6, 0.2, 0.2);
+                            s.spawn(Kind.CRIT, VfxWorld.v(Ctx.middle(t)), 5, 0.2, 0.2, 0);
                         })
                         .onEnd(at -> {
-                            Fx.particle(at, Particle.CRIT, 3, 0.1, 0.1);
-                            at.getWorld().spawnParticle(Particle.BLOCK, at, 3, 0.1, 0.05, 0.1, 0, ToolsA.floorData(at.clone().add(0, 0.5, 0)));
+                            thud(s, VfxWorld.v(at), pal);
                             if (rnd.nextInt(3) == 0) Fx.soundVaried(at, Sound.ENTITY_ARROW_HIT, 0.5f, 1.1f);
                             planted(at, at.getDirection(), 30);
                         })
                         .launch();
             }
-        }).then(() -> {
-            if (gone) return;
-            // after: leaves drifting down over the field of arrows
-            ToolsA.linger(ctx, c, r, 3, 40, 3, 2, m -> ToolsA.fade(m, LEAF, PALE, 0.8f, 1, 0.05));
         });
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // The looks (pure: previewed by SkillLooks1Test)
+    // ------------------------------------------------------------------------------------------
+
+    /** One tick of an arrow's flight: a streak of light chasing its head (brighter for a skill's arrows). */
+    static void streak(Sink s, V at, V dir, Palette p, boolean glow, long now) {
+        V f = dir.norm();
+        s.trail(at.add(f, glow ? -1.6 : -1.1), at.add(f, -0.3), glow ? p.core() : p.body(), 2);
+        if (glow) {
+            s.trail(at.add(f, -2.2).add(V.random(), 0.08), at.add(f, -0.9), p.body(), 3);
+            s.dust(at.add(f, -0.6), p.core(), p.body(), 0.8f);
+        }
+        if (now % 2 == 0) s.spawn(Kind.CRIT, at, 1, 0.02, 0, 0);
+    }
+
+    /** The fan let go: a flare at the bow, a ring of air thrown forward, a sweep. */
+    static void loose(Sink s, V nock, V dir, Palette p) {
+        Vfx.muzzle(s, nock, dir, p);
+        Vfx.pulse(s, nock, dir, p, 1.0, 3);
+        s.spawn(Kind.SWEEP, nock.add(dir.norm(), 0.3), 1, 0, 0, 0);
+    }
+
+    /** A headshot: a gold strike on the head, glints round it, a gold ring flying out over it. */
+    static void headshot(Sink s, V head, V from) {
+        Vfx.strike(s, head, from.sub(head), HEAD, 1.3);
+        s.later(1, () -> {
+            Vfx.sparkle(s, head, from, HEAD, 0.6, 5);
+            Vfx.pulse(s, head.up(0.35), V.UP, HEAD, 1.2, 4);
+        });
+    }
+
+    /** The volley going up: streaks of light flying from the bow high over where the rain will fall. */
+    static void volley(Sink s, V eye, V c, Palette p) {
+        V up = eye.lerp(c, 0.5).up(9);
+        for (int i = 0; i < 12; i++) {
+            V aim = up.add(V.random(), 1.2);
+            s.trail(eye.up(0.3), aim, i % 3 == 0 ? p.core() : p.body(), 5);
+        }
+        Vfx.pulse(s, eye.up(0.2), V.UP, p, 1.0, 3);
+        s.spawn(Kind.CRIT, eye.up(0.6), 10, 0.3, 0.6, 0);
+    }
+
+    /** Over the circle while it rains: one thin ring of light marking it, streaks of light falling all through it. */
+    static void storm(Sink s, V c, double r, Palette p, int ticks) {
+        Vfx.pulse(s, c.up(0.15), V.UP, p, r + 0.3, 6);
+        Vfx.rain(s, c, p, r, 8, ticks * 2, ticks);
+    }
+
+    /** An arrow of the rain striking the floor: a spray of crumbs and a little star of light. */
+    static void thud(Sink s, V at, Palette p) {
+        s.crumbs(at, 4, 0.12, p.edge());
+        for (int i = 0; i < 3; i++) s.trail(at, at.add(V.random(), 0.5).up(0.4), p.body(), 4);
+        s.spawn(Kind.CRIT, at, 2, 0.1, 0.1, 0);
     }
 }

@@ -129,6 +129,17 @@ public final class LostKeySequel extends Sequel {
         return out;
     }
 
+    /** The stops of net within max blocks (straight) of here, here included; all of net when max is 0 or less. */
+    private List<Clues.Stop> near(List<Clues.Stop> net, BusStop here, double max) {
+        if (max <= 0) return net;
+        List<Clues.Stop> out = new ArrayList<>();
+        for (Clues.Stop s : net) {
+            BusStop b = key.stop(s.id());
+            if (b != null && Math.hypot(b.x() - here.x(), b.z() - here.z()) <= max) out.add(s);
+        }
+        return out;
+    }
+
     private static int parse(String s, int def) {
         try {
             return s == null ? def : Integer.parseInt(s.trim());
@@ -259,6 +270,10 @@ public final class LostKeySequel extends Sequel {
         int v = Owners.variant(week, u, pool.size(), Owners.recent(kept(u, "recent", "")));
         keep(u, "recent", Owners.remember(kept(u, "recent", ""), v, cfg().getInt("no-repeat", 4), pool.size()));
         Thing t = pool.get(v);
+        // the owner waits not far off (sequel.max-distance from where it turned up), so a week's errand stays a short drive;
+        // the clues are made among those near stops (a far stop that fits them all is taken too)
+        List<Clues.Stop> near = near(net, here, cfg().getDouble("max-distance", 800));
+        if (near.size() >= 2) net = near;
         Clues.Stop target = Owners.target(net, here.id(), Owners.hash(week, u));
         if (target == null) {   // one stop only (an admin's start): nowhere to take it
             p.sendMessage(Text.mm("<yellow>[후속] 정류장이 두 곳 이상 있어야 주인을 찾으러 갈 수 있어요."));
