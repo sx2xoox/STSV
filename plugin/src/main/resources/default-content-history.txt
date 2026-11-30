@@ -8,8 +8,10 @@ b49ef8c3235feff66457b5a509618fdc7f7c399f stsv/abilities/angler.yml
 efaaffc13dbe7ff622336afad1e4253ec7265422 stsv/abilities/blink.yml
 fe616c0f8013d63d024ca3442941ff26abe458ac stsv/abilities/blink.yml
 158dfe197b5f1f676888418339524d71716b0737 stsv/abilities/bomber.yml
+31e130bccfce279a31dc85776e64d0d51c32d540 stsv/abilities/bomber.yml
 387f848d4d43e8f055aced420ec53ec660de57b9 stsv/abilities/bomber.yml
 e54bc5eb53a1b0e53bb9ff8e16bd4418b723e496 stsv/abilities/bomber.yml
+01233c0f13c08d34157ad78829f169382183d519 stsv/abilities/builder.yml
 02d57a2f7b6f63f9f7706e4f526df347d012a8d6 stsv/abilities/builder.yml
 9a256f3151baf394c56c6f057ad6e2943c66fec8 stsv/abilities/builder.yml
 c2abf5ec34792c38f8006a19e73fa45b277e98c2 stsv/abilities/builder.yml
@@ -21,6 +23,7 @@ f1d5d81f6ccd4f95bb68e85b493c2aae0395ccea stsv/abilities/clone.yml
 30dafc2d70b6019d83c5ba2fd767fb64efe8958f stsv/abilities/courier.yml
 8d2b8ecece4e1564640c6671272ff6180efe015e stsv/abilities/courier.yml
 934e674f4ffc4a8223aaf55e6fbd596dd16a029c stsv/abilities/courier.yml
+93c5c8777475aaaef6b25225307e5439a5a430ba stsv/abilities/courier.yml
 50e1ce9d1cbb412d85f0c2f3e92287e98a14725f stsv/abilities/curse.yml
 76e0dbc76b26ab94f437abaca79978dda5077213 stsv/abilities/curse.yml
 773951379729096aa2757d0c7256864649503f1a stsv/abilities/curse.yml
@@ -32,6 +35,7 @@ f1d5d81f6ccd4f95bb68e85b493c2aae0395ccea stsv/abilities/clone.yml
 cb77800820eede91f5d2b74d59055ec3e8868d6a stsv/abilities/dragon.yml
 322d6ed874b07f81d818d00be72a8bbc8f1ae96b stsv/abilities/earth.yml
 5becdadaa0944851835cd804602e4e404084be3a stsv/abilities/earth.yml
+79d3954009a424859fe11c90c5c415c0c8eb3d7b stsv/abilities/earth.yml
 f25890aadd38e1daaf15434c08cf833e6c4e65b5 stsv/abilities/earth.yml
 3fa2db586af6c82f0243981644d20cc7d310d23a stsv/abilities/farmer.yml
 5f6b6bc7adeeb45e9040d0f0de94546e27851d61 stsv/abilities/farmer.yml
@@ -57,6 +61,7 @@ fa5f254106e0732793333d46342c4f85185957ff stsv/abilities/illusion.yml
 5f74e9d88e1d1e16ca7ea6302a03832b26ce042b stsv/abilities/miner.yml
 710612db20902cfec8355c3dee43be9b800c5cf1 stsv/abilities/miner.yml
 bb4f5be0d92bbfeb8ded74f56b740728061f3724 stsv/abilities/miner.yml
+fb6ad3dde43157f88e27126f584aeb038b25908a stsv/abilities/miner.yml
 28cf8a62dc833e6954792b41acaa46bc36bbf38a stsv/abilities/mirror.yml
 61462f5c2a131f815442a93c37c47cdc677db4d3 stsv/abilities/mirror.yml
 8d591a002413f2b8078508030b6f3418eca11b17 stsv/abilities/mirror.yml
@@ -1200,6 +1205,7 @@ ef2faf247a7e808d9d3d7611cfbd0c57ffeeafb7 stsv/items/vehicles_road.yml
 af39a6a6fc2364a5d5ddf5b7c8559e1eb3362fae stsv/menus/achievements.yml
 72eb0610e22afc3df4f197854c505523b65e2a10 stsv/menus/circuit.yml
 f99596d07e7c1a34a10aef5babfd9f6e28df833b stsv/menus/circuit.yml
+1e38f3a53bedbcf8baec1bd53f3918b21a28bd88 stsv/menus/donation.yml
 74177980a97f307af8bd0e36a44ae107c05b7e0a stsv/menus/donation.yml
 af1474cac5a3f6c6a68ed81591d6dcc4214a6b5c stsv/menus/donation.yml
 df9991ce23145ae96f29c771c30af278c8363aa0 stsv/menus/donation.yml
@@ -1252,6 +1258,7 @@ d87965f2ecec1ebcbd752e8e0b1826f32f61b1e2 stsv/menus/titles.yml
 5993cca643293c61cc261507c4deec9f155ff417 stsv/menus/tuning.yml
 ad510c48f9d6abc37a81aa45f0e90505d2a7ff4d stsv/menus/tuning.yml
 f353ec6e49dd4e22f3b5d9bfbe0fb2f1ee68d7ce stsv/menus/tuning.yml
+39e85e3f2411f2f2f8faa378bba8851265a57d07 stsv/menus/wardrobe.yml
 3fa768466d385bb4e9b1a704ad17635be183931d stsv/menus/wardrobe.yml
 4c502c9997a0806c1589956f7dc37b84f96b93cc stsv/menus/wardrobe.yml
 4ea65b211d8b0fe2a4af05fea4a502a6d60ce3fe stsv/menus/wardrobe.yml
