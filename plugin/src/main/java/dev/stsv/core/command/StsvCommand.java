@@ -570,7 +570,10 @@ public final class StsvCommand implements TabExecutor {
         }
         boolean give = args[1].equalsIgnoreCase("give");
         boolean changed = plugin.cosmetics().grant(target, c.get(), give);
-        if (give && changed) plugin.cosmetics().celebrate(target, c.get());
+        // a set handed over piece by piece (the donation shop) celebrates once, by whoever holds the player
+        if (give && changed && !dev.stsv.core.util.Celebrations.SHARED.absorb(target.getUniqueId(), c.get().key().asString())) {
+            plugin.cosmetics().celebrate(target, c.get());
+        }
         sender.sendMessage(Text.msg(changed
                 ? "<green>" + target.getName() + " 에게 " + c.get().key().asString() + (give ? " 지급" : " 회수")
                 : "<yellow>변화 없음 (" + (give ? "이미 보유" : "보유하지 않음") + ")"));

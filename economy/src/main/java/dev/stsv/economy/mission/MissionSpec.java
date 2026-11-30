@@ -255,6 +255,11 @@ public record MissionSpec(Kind daily, Kind weekly) {
         return out;
     }
 
+    /** Whether a reroll now spends a 다시 뽑기권: the free ones (`free` a period) used up and a ticket to spend. */
+    public static boolean paidReroll(int used, int free, int tickets) {
+        return used >= free && tickets > 0;
+    }
+
     /**
      * Another mission for slot index of the set: a job mission is swapped for another of the same job
      * (else one for everyone), a mission for everyone for another for everyone; never one already in the

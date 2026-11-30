@@ -1,7 +1,10 @@
 package dev.stsv.economy.stock;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * The candle chart in the /주식 company window, drawn into the window title with the resource pack font
@@ -50,12 +53,223 @@ public final class StockGraph {
     }
 
     static char digit(char ch, int top) {
-        return (char) (EXTRA + 0x100 + Math.clamp(top, 0, H - 5) * 16 + (ch == ',' ? 10 : ch - '0'));
+        return (char) (EXTRA + 0x100 + Math.clamp(top, 0, H - 5) * 16 + digitIndex(ch));
     }
 
-    /** Advance of a tag character: a digit is 3 px, the comma 1 px, plus 1. */
+    /** 0..9, then , % + - . (the font's DIGIT order). */
+    static int digitIndex(char ch) {
+        return switch (ch) {
+            case ',' -> 10;
+            case '%' -> 11;
+            case '+' -> 12;
+            case '-' -> 13;
+            case '.' -> 14;
+            default -> ch - '0';
+        };
+    }
+
+    /** Advance of a tag character: a digit is 3 px, the comma and the point 1 px, plus 1. */
     static int digitAdvance(char ch) {
-        return ch == ',' ? 2 : 4;
+        return ch == ',' || ch == '.' ? 2 : 4;
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // The marks of the detailed chart (from MARKS): moving averages, grid, my average price, news, limits, labels
+    // ------------------------------------------------------------------------------------------
+
+    /** Glyphs from MARKS: 1 px dots (MA 5 gold, MA 20 violet, grid grey), my average's dash and tag column (gold),
+     *  the news marker (3 x 3), the limit bars (5 x 2, up / down), grey label digits (as the tag's, 16 per top row). */
+    public static final int MARKS = 0xF400;
+    static final int MA_SHORT = MARKS, MA_LONG = MARKS + 0x20, GRID = MARKS + 0x40, AVG_DASH = MARKS + 0x60, AVG_TAG = MARKS + 0x80,
+            NEWS = MARKS + 0xA0, LIMIT_UP = MARKS + 0xC0, LIMIT_DOWN = MARKS + 0xE0, LABEL = MARKS + 0x100;
+    /** The news marker's and the limit bar's size. */
+    static final int NEWS_H = 3, LIMIT_H = 2;
+    /** The moving averages, in candles. */
+    public static final int MA_SHORT_N = 5, MA_LONG_N = 20;
+
+    static char mark(int base, int top, int height) {
+        return (char) (base + Math.clamp(top, 0, H - height));
+    }
+
+    static char label(char ch, int top) {
+        return (char) (LABEL + Math.clamp(top, 0, H - 5) * 16 + digitIndex(ch));
+    }
+
+    /**
+     * What the detailed chart adds to the candles: `before` = earlier candles (only for the moving averages), my
+     * average buy price (null when I hold none) and its text ("+12.3%"), the shown candles with news, and those that
+     * closed at the day's limit (+1 상한가, -1 하한가).
+     */
+    public record Marks(List<Candle> before, Double average, String averageText, Set<Integer> news, Map<Integer, Integer> limits) {
+        public static final Marks NONE = new Marks(List.of(), null, null, Set.of(), Map.of());
+    }
+
+    /** The moving average of n candles' closes ending at each candle of `all` (NaN until there are n). */
+    static double[] movingAverage(List<Candle> all, int n) {
+        double[] out = new double[all.size()];
+        double sum = 0;
+        for (int i = 0; i < all.size(); i++) {
+            sum += all.get(i).close();
+            if (i >= n) sum -= all.get(i - n).close();
+            out[i] = i >= n - 1 ? sum / n : Double.NaN;
+        }
+        return out;
+    }
+
+    /** A pen that only moves right or left by spaces between glyphs. */
+    private static final class Pen {
+        final StringBuilder sb;
+        int at = ORIGIN;
+
+        Pen(StringBuilder sb) {
+            this.sb = sb;
+        }
+
+        void put(int x, char glyph, int advance) {
+            sb.append(space(x - at)).append(glyph);
+            at = x + advance;
+        }
+
+        void text(int x, String text, int top, boolean grey) {
+            for (char ch : text.toCharArray()) {
+                put(x, grey ? label(ch, top) : digit(ch, top), digitAdvance(ch));
+                x = at;
+            }
+        }
+    }
+
+    static int textWidth(String text) {
+        int w = -1;
+        for (char ch : text.toCharArray()) w += digitAdvance(ch);
+        return w;
+    }
+
+    /**
+     * The detailed chart of the company window: the candles (as {@link #title(List, int)}), plus faint grid lines at
+     * the quarters, the 5- and 20-candle moving averages as dotted lines, my average buy price as a gold dashed line
+     * with my return on a gold tag at the left, a gold marker over candles with news, a bar on candles that closed at
+     * the limit, and the highest and lowest price of the view in grey next to their candles.
+     */
+    public static String title(List<Candle> candles, int slots, Marks marks) {
+        if (candles.isEmpty()) return "";
+        double lo = Double.MAX_VALUE, hi = -Double.MAX_VALUE;
+        int hiAt = 0, loAt = 0;
+        for (int i = 0; i < candles.size(); i++) {
+            Candle c = candles.get(i);
+            if (c.low() < lo) {
+                lo = c.low();
+                loAt = i;
+            }
+            if (c.high() > hi) {
+                hi = c.high();
+                hiAt = i;
+            }
+        }
+        double realLo = lo, realHi = hi;
+        // my average price joins the view when it is near (within half the view's height), else it shows at an edge
+        Double avg = marks.average();
+        if (avg != null && avg > 0) {
+            double band = Math.max(hi - lo, hi * MIN_BAND);
+            if (avg > hi && avg - hi < band / 2) hi = avg;
+            if (avg < lo && lo - avg < band / 2) lo = avg;
+        }
+        if (hi - lo < hi * MIN_BAND) {
+            double mid = (hi + lo) / 2;
+            lo = mid * (1 - MIN_BAND / 2);
+            hi = mid * (1 + MIN_BAND / 2);
+        }
+        // a little room above and below for the labels and markers
+        double pad = (hi - lo) * 0.08;
+        lo -= pad;
+        hi += pad;
+        Candle last = candles.getLast();
+        boolean lastUp = last.close() >= last.open();
+        int lastRow = row(last.close(), lo, hi);
+        String text = label(last.close());
+        int tagLeft = TAG_RIGHT - tagWidth(text);
+        int tagTop = Math.clamp(lastRow - TAG_H / 2, 0, H - TAG_H);
+        int n = Math.max(slots, candles.size());
+        int step = Math.max(BODY + 1, (RIGHT - LEFT) / n);
+        int start = RIGHT - step * candles.size() + (step - BODY) / 2;
+
+        StringBuilder sb = new StringBuilder("<white><font:" + FONT + ">");
+        Pen pen = new Pen(sb);
+        // grid: a dot every 4 px at the quarters
+        for (int q = 1; q <= 3; q++) {
+            int r = q * (H - 1) / 4;
+            for (int x = LEFT; x < RIGHT; x += 4) pen.put(x, mark(GRID, r, 1), 2);
+        }
+        // the last price's dashed line
+        for (int x = LEFT; x + 3 <= tagLeft - 2; x += 5) pen.put(x, dash(lastUp, lastRow), 4);
+        // my average price: gold dashes (none when it is off the view)
+        int avgRow = -1;
+        if (avg != null && avg > 0) {
+            avgRow = row(avg, lo, hi);
+            if (avg >= lo && avg <= hi) for (int x = LEFT + 2; x + 3 <= RIGHT; x += 6) pen.put(x, mark(AVG_DASH, avgRow, 1), 4);
+            avgRow = Math.clamp(avgRow, 0, H - 1);
+        }
+        // moving averages: a dot in every pixel column between candle centres
+        List<Candle> all = new ArrayList<>(marks.before());
+        all.addAll(candles);
+        int offset = marks.before().size();
+        for (int[] ma : new int[][]{{MA_LONG_N, MA_LONG}, {MA_SHORT_N, MA_SHORT}}) {
+            double[] v = movingAverage(all, ma[0]);
+            for (int i = 1; i < candles.size(); i++) {
+                double a = v[offset + i - 1], b = v[offset + i];
+                if (Double.isNaN(a) || Double.isNaN(b)) continue;
+                int x0 = start + (i - 1) * step + BODY / 2, x1 = start + i * step + BODY / 2;
+                for (int x = x0; x < x1; x++) {
+                    double p = a + (b - a) * (x - x0) / (double) (x1 - x0);
+                    int r = row(p, lo, hi);
+                    if (r < 0 || r >= H) continue;
+                    pen.put(x, mark(ma[1], r, 1), 2);
+                }
+            }
+        }
+        // candles, with their news and limit marks
+        for (int i = 0; i < candles.size(); i++) {
+            Candle c = candles.get(i);
+            boolean up = c.close() >= c.open();
+            int x = start + i * step;
+            int wTop = row(c.high(), lo, hi), wBottom = row(c.low(), lo, hi);
+            pen.put(x + BODY / 2, glyph(up, true, wTop, wBottom - wTop + 1), advance(true));
+            int bTop = row(Math.max(c.open(), c.close()), lo, hi), bBottom = row(Math.min(c.open(), c.close()), lo, hi);
+            pen.put(x, glyph(up, false, bTop, bBottom - bTop + 1), advance(false));
+            Integer limit = marks.limits().get(i);
+            if (limit != null && limit != 0) {
+                pen.put(x, mark(limit > 0 ? LIMIT_UP : LIMIT_DOWN, limit > 0 ? bTop - LIMIT_H - 1 : bBottom + 2, LIMIT_H), BODY + 1);
+            }
+            if (marks.news().contains(i)) {
+                int top = wTop - NEWS_H - 1;
+                if (top < 0) top = wBottom + 2;
+                pen.put(x + 1, mark(NEWS, top, NEWS_H), 4);
+            }
+        }
+        // the view's highest and lowest price, grey, beside their candles (on the side with room)
+        for (int k = 0; k < 2; k++) {
+            boolean high = k == 0;
+            int at = high ? hiAt : loAt;
+            String t = label(high ? realHi : realLo);
+            int w = textWidth(t);
+            int cx = start + at * step;
+            int x = cx + BODY + 2 + w <= tagLeft - 2 ? cx + BODY + 2 : Math.max(LEFT - 10, cx - 2 - w);
+            int top = Math.clamp(row(high ? realHi : realLo, lo, hi) - 2, 0, H - 5);
+            if (Math.abs(top - tagTop) < 6 && x + w >= tagLeft - 2) continue;   // never over the price tag
+            pen.text(x, t, top, true);
+        }
+        // my return on a gold tag at the left, at my average's row
+        if (avgRow >= 0 && marks.averageText() != null && !marks.averageText().isEmpty()) {
+            String t = marks.averageText();
+            int w = textWidth(t) + 4, top = Math.clamp(avgRow - TAG_H / 2, 0, H - TAG_H);
+            int left = LEFT - 10;
+            for (int x = left; x < left + w; x++) pen.put(x, mark(AVG_TAG, top, TAG_H), 2);
+            pen.text(left + 2, t, top + 1, false);
+        }
+        // the price tag
+        for (int x = tagLeft; x < TAG_RIGHT; x++) pen.put(x, tagColumn(lastUp, tagTop), 2);
+        pen.text(tagLeft + 2, text, tagTop + 1, false);
+        sb.append(space(ORIGIN - pen.at)).append("</font></white>");
+        return sb.toString();
     }
 
     /** Chars that move the pen by px (positive right, negative left): +1 .. +128 = SPACE+1..+8, -1 .. -128 = SPACE+17..+24. */

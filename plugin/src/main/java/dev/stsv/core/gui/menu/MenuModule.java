@@ -122,6 +122,7 @@ public final class MenuModule implements StsvModule, Listener {
             return;
         }
         int slot = e.getSlot();
+        view.lastSlot = slot;
         Integer index = view.listAt.get(slot);
         if (index != null) {
             view.handler().onListClick(view, index, e.getClick());

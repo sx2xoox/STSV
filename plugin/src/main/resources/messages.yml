@@ -609,6 +609,15 @@ worlds:
   spots-fill-usage: "<red>/관리자 야생스팟 채우기 <개수>"
   spots-cleared: "<yellow>준비된 자리를 모두 버렸습니다. 서버가 한가할 때 다시 채웁니다."
 
+# 가구: 설치 실패 이유 · 부수기 · 앉기
+furniture:
+  refuse-room: "<red>여기에는 놓을 자리가 없어요."
+  refuse-entity: "<red>누가 서 있어서 놓을 수 없어요."
+  refuse-protected: "<red>여기는 보호된 땅이에요."
+  refuse-height: "<red>이 높이에는 놓을 수 없어요."
+  hit-again: "<gray>한 번 더 치면 부서져요 <dark_gray>(웅크리고 치면 바로)"
+  seats-taken: "<red>빈자리가 없어요."
+
 # 텔레포트 요청 (/tpa, /tpahere, /tpaccept, /tpdeny, /tpacancel, /tpatoggle). {player} = 상대 이름
 tpa:
   usage: "<gray>/tpa <플레이어> <dark_gray>(가기) <gray>· /tpahere <플레이어> <dark_gray>(부르기)"

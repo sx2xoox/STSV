@@ -298,6 +298,15 @@ public final class MissionModule extends EcoModule implements DailyListener {
         return null;
     }
 
+    /** Whether swapping this mission now would spend a 다시 뽑기권 (the free ones used up, a ticket there, not done). */
+    boolean paidReroll(UUID u, Period period, int index) {
+        MissionStore.State st = states.get(u);
+        if (st == null) return false;
+        MissionStore.Set set = set(st, period);
+        if (index >= set.slots.size() || set.slots.get(index).done()) return false;
+        return MissionSpec.paidReroll(set.rerolls, spec.kind(period).rerolls(), eco.stamps() == null ? 0 : eco.stamps().rerolls(u));
+    }
+
     // ------------------------------------------------------------------------------------------
     // /미션, sidebar
     // ------------------------------------------------------------------------------------------
@@ -315,6 +324,8 @@ public final class MissionModule extends EcoModule implements DailyListener {
     }
 
     private final class View implements MenuHandler {
+        /** a reroll that spends a 다시 뽑기권 takes two clicks: the list index armed */
+        private final dev.stsv.economy.util.Arm<Integer> arm = new dev.stsv.economy.util.Arm<>();
 
         @Override
         public Map<String, String> placeholders(MenuView v) {
@@ -344,7 +355,7 @@ public final class MissionModule extends EcoModule implements DailyListener {
                 int count = spec.kind(period).count();
                 for (int i = 0; i < count; i++) {
                     Slot slot = s == null || i >= set(s, period).slots.size() ? null : set(s, period).slots.get(i);
-                    out.add(slot == null ? waiting(s) : card(u, period, set(s, period), slot));
+                    out.add(slot == null ? waiting(s) : card(u, period, set(s, period), slot, arm.armed(out.size(), now())));
                 }
             }
             return out;
@@ -359,7 +370,7 @@ public final class MissionModule extends EcoModule implements DailyListener {
             return it;
         }
 
-        private ItemStack card(UUID u, Period period, MissionStore.Set set, Slot slot) {
+        private ItemStack card(UUID u, Period period, MissionStore.Set set, Slot slot, boolean armed) {
             Mission m = mission(period, slot);
             if (m == null) {
                 ItemStack it = new ItemStack(Material.BARRIER);
@@ -385,11 +396,12 @@ public final class MissionModule extends EcoModule implements DailyListener {
                 else {
                     int left = spec.kind(period).rerolls() - set.rerolls;
                     int tickets = eco.stamps() == null ? 0 : eco.stamps().rerolls(u);
-                    lore.add(Lang.item(left > 0 ? "mission.lore-reroll" : tickets > 0 ? "mission.lore-reroll-ticket" : "mission.lore-reroll-none",
+                    lore.add(Lang.item(left > 0 ? "mission.lore-reroll" : tickets <= 0 ? "mission.lore-reroll-none"
+                                    : armed ? "mission.lore-reroll-ticket-confirm" : "mission.lore-reroll-ticket",
                             "left", Math.max(0, left), "tickets", tickets));
                 }
                 meta.lore(lore);
-                meta.setEnchantmentGlintOverride(slot.done());
+                meta.setEnchantmentGlintOverride(slot.done() || armed);
                 meta.addItemFlags(ItemFlag.values());
             });
             it.setAmount(1);
@@ -403,8 +415,16 @@ public final class MissionModule extends EcoModule implements DailyListener {
             Period period = index < daily ? Period.DAILY : Period.WEEKLY;
             int i = index < daily ? index : index - daily;
             if (i >= spec.kind(period).count()) return;
-            String refused = reroll(v.player(), period, i);
-            if (refused != null) HudModule.flash(v.player(), Lang.mm(refused));
+            Player p = v.player();
+            // one that spends a 다시 뽑기권 (the free ones used up) takes two clicks: the first only arms it
+            if (paidReroll(p.getUniqueId(), period, i) && !arm.click(index, now())) {
+                p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.4f);
+                v.refresh();
+                return;
+            }
+            arm.clear();
+            String refused = reroll(p, period, i);
+            if (refused != null) HudModule.flash(p, Lang.mm(refused));
             v.refresh();
         }
 

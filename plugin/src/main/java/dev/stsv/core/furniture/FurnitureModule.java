@@ -3,7 +3,9 @@ package dev.stsv.core.furniture;
 import dev.stsv.core.STSVPlugin;
 import dev.stsv.core.content.CustomItem;
 import dev.stsv.core.content.FurnitureSpec;
+import dev.stsv.core.hud.HudModule;
 import dev.stsv.core.module.StsvModule;
+import dev.stsv.core.util.Lang;
 import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
@@ -97,6 +99,8 @@ public final class FurnitureModule implements StsvModule, Listener {
     private final Map<String, FurnitureBehavior> behaviors = new HashMap<>();
     private final Map<UUID, Preview> previews = new HashMap<>();
     private final Map<UUID, Long> lastPlace = new HashMap<>();
+    /** first hits that only cracked a piece (FurnitureFeel.BreakGuard) */
+    private final FurnitureFeel.BreakGuard breaks = new FurnitureFeel.BreakGuard();
     private BukkitTask previewTask;
 
     @Override
@@ -157,6 +161,7 @@ public final class FurnitureModule implements StsvModule, Listener {
         if (guard != null) HandlerList.unregisterAll(guard);
         reserved.clear();
         refreshAt.clear();
+        breaks.clear();
         shapes.clear();
         resolved.clear();
         new ArrayList<>(previews.keySet()).forEach(this::clearPreview);
@@ -204,7 +209,7 @@ public final class FurnitureModule implements StsvModule, Listener {
      * shape: its click boxes and barrier cells there. It does not fit where a barrier would go into a player or
      * mob (as a block cannot be placed inside one); a cell without a barrier may have someone standing in it.
      */
-    public record Plan(Block anchor, float yaw, List<Block> cells, boolean fits, Placed shape) {}
+    public record Plan(Block anchor, float yaw, List<Block> cells, boolean fits, Placed shape, FurnitureFeel.Refusal why) {}
 
     public Plan plan(Player player, CustomItem item, Block anchor) {
         return planAt(item, anchor, placementYaw(item.furniture(), player.getYaw()));
@@ -215,17 +220,18 @@ public final class FurnitureModule implements StsvModule, Listener {
         FurnitureSpec spec = item.furniture();
         World world = anchor.getWorld();
         List<Block> cells = new ArrayList<>();
-        boolean fits = true;
+        boolean outOfWorld = false, taken = false;
         for (int[] c : spec.cells()) {
             int[] o = rotate(c, yaw);
             Block b = anchor.getRelative(o[0], o[1], o[2]);
-            if (b.getY() >= world.getMaxHeight() || b.getY() < world.getMinHeight()) fits = false;
-            else if (!(b.isEmpty() || b.isReplaceable()) || reserved(b) || furnitureAt(b).isPresent()) fits = false;
+            if (b.getY() >= world.getMaxHeight() || b.getY() < world.getMinHeight()) outOfWorld = true;
+            else if (!(b.isEmpty() || b.isReplaceable()) || reserved(b) || furnitureAt(b).isPresent()) taken = true;
             cells.add(b);
         }
         Placed shape = placed(spec, shape(item, item.itemModelKey(), List.of()), anchor, yaw, cells);
-        if (fits && obstructed(shape.barriers())) fits = false;
-        return new Plan(anchor, yaw, cells, fits, shape);
+        boolean inWay = !outOfWorld && !taken && obstructed(shape.barriers());
+        FurnitureFeel.Refusal why = FurnitureFeel.refusal(outOfWorld, taken, inWay, true);
+        return new Plan(anchor, yaw, cells, why == null, shape, why);
     }
 
     /** A player, mob, armor stand, boat or minecart is (partly) inside this block. */
@@ -293,9 +299,16 @@ public final class FurnitureModule implements StsvModule, Listener {
     }
 
     public Optional<Furniture> place(Player player, CustomItem item, Block anchor, Block against, EquipmentSlot hand) {
+        return Optional.ofNullable(tryPlace(player, item, anchor, against, hand).placed());
+    }
+
+    /** A placement: the piece placed, or (placed null) why not. */
+    private record Placing(Furniture placed, FurnitureFeel.Refusal why) {}
+
+    private Placing tryPlace(Player player, CustomItem item, Block anchor, Block against, EquipmentSlot hand) {
         Plan plan = plan(player, item, anchor);
-        if (!plan.fits()) return Optional.empty();
-        if (!mayBuild(player, plan.cells(), against, hand)) return Optional.empty();
+        if (!plan.fits()) return new Placing(null, plan.why());
+        if (!mayBuild(player, plan.cells(), against, hand)) return new Placing(null, FurnitureFeel.Refusal.PROTECTED);
 
         ItemDisplay display = spawnDisplay(item, plan);
         Furniture furniture = new Furniture(display, item);
@@ -303,14 +316,26 @@ public final class FurnitureModule implements StsvModule, Listener {
         Bukkit.getPluginManager().callEvent(event);
         if (event.isCancelled()) {
             display.remove();
-            return Optional.empty();
+            return new Placing(null, FurnitureFeel.Refusal.PROTECTED);
         }
         settle(display, item, plan);
 
-        display.getWorld().playSound(display.getLocation(), Sound.BLOCK_STONE_PLACE, 1f, 0.9f);
+        display.getWorld().playSound(display.getLocation(), kind(item).place, 1f, 0.9f);
         ItemStack from = player.getInventory().getItem(hand);
         behavior(item).ifPresent(b -> b.onPlace(player, furniture, from));
-        return Optional.of(furniture);
+        return new Placing(furniture, null);
+    }
+
+    /** What the piece is made of (its sounds and break crumbs), by its id and name. */
+    private static FurnitureFeel.Kind kind(CustomItem item) {
+        return FurnitureFeel.kindOf(item.key().getKey(), item.name());
+    }
+
+    /** A few crumbs of the piece's material flying off its middle (a crack: few, broken: many). */
+    private static void crumbs(Furniture f, int count) {
+        ItemDisplay d = f.display();
+        d.getWorld().spawnParticle(org.bukkit.Particle.BLOCK, d.getLocation(), count, 0.3, 0.3, 0.3, 0.05,
+                kind(f.item()).crumbs.createBlockData());
     }
 
     /**
@@ -907,7 +932,9 @@ public final class FurnitureModule implements StsvModule, Listener {
         Location loc = display.getLocation();
         clearPiece(display);
         if (dropped != null && !dropped.isEmpty()) world.dropItemNaturally(loc, dropped);
-        world.playSound(loc, Sound.BLOCK_STONE_BREAK, 1f, 0.9f);
+        FurnitureFeel.Kind kind = kind(furniture.item());
+        world.playSound(loc, kind.broken, 1f, 0.9f);
+        world.spawnParticle(org.bukkit.Particle.BLOCK, loc, 30, 0.35, 0.35, 0.35, 0.1, kind.crumbs.createBlockData());
         return true;
     }
 
@@ -1176,6 +1203,7 @@ public final class FurnitureModule implements StsvModule, Listener {
     public void onQuit(PlayerQuitEvent e) {
         clearPreview(e.getPlayer().getUniqueId());
         lastPlace.remove(e.getPlayer().getUniqueId());
+        breaks.forget(e.getPlayer().getUniqueId());
         Entity vehicle = e.getPlayer().getVehicle();
         if (vehicle instanceof ItemDisplay seat && seat.getPersistentDataContainer().has(keySeat)) {
             seat.eject();
@@ -1318,12 +1346,13 @@ public final class FurnitureModule implements StsvModule, Listener {
 
         Block anchor = clicked.isReplaceable() ? clicked : clicked.getRelative(e.getBlockFace());
         Block against = anchor == clicked ? clicked.getRelative(BlockFace.DOWN) : clicked;
-        if (place(player, item.get(), anchor, against, e.getHand()).isPresent()) {
+        Placing placing = tryPlace(player, item.get(), anchor, against, e.getHand());
+        if (placing.placed() != null) {
             lastPlace.put(player.getUniqueId(), now);
             if (player.getGameMode() != GameMode.CREATIVE) hand.subtract(1);
             player.swingHand(e.getHand());
         } else {
-            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.6f, 0.6f);
+            refuse(player, Lang.mm(placing.why() == null ? FurnitureFeel.Refusal.NO_ROOM.message : placing.why().message));
         }
     }
 
@@ -1341,7 +1370,7 @@ public final class FurnitureModule implements StsvModule, Listener {
         // holding furniture = the player wants to place next to it, not to sit
         boolean holdingFurniture = heldFurniture(player).isPresent();
         if (f.get().item().furniture().sittable() && !player.isSneaking() && !holdingFurniture) {
-            sit(player, f.get(), part.getLocation());
+            if (!player.isInsideVehicle() && !sit(player, f.get(), part.getLocation())) refuse(player, Lang.mm("furniture.seats-taken"));
             return;
         }
         behavior(f.get().item()).ifPresent(b -> b.onInteract(player, f.get()));
@@ -1353,7 +1382,22 @@ public final class FurnitureModule implements StsvModule, Listener {
         Optional<Furniture> f = fromPart(part);
         if (f.isEmpty()) return;
         e.setCancelled(true);
-        breakFurniture(e.getPlayer(), f.get(), shouldDrop(e.getPlayer()));
+        Player p = e.getPlayer();
+        // one stray hit does not break a piece: sneak + hit, or hit it again within a second
+        if (!breaks.hit(p.getUniqueId(), f.get().display().getUniqueId(), p.getWorld().getGameTime(), p.isSneaking())) {
+            FurnitureFeel.Kind kind = kind(f.get().item());
+            p.getWorld().playSound(f.get().display().getLocation(), kind.hit, 0.9f, 0.8f);
+            crumbs(f.get(), 8);
+            HudModule.flash(p, Lang.mm("furniture.hit-again"), 1000);
+            return;
+        }
+        breakFurniture(p, f.get(), shouldDrop(p));
+    }
+
+    /** A refused placement or click: why, on the HUD, with a low note (as VehicleModule does). */
+    private static void refuse(Player p, net.kyori.adventure.text.Component why) {
+        HudModule.flash(p, why);
+        p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.6f, 0.6f);
     }
 
     /** Creative players can break the barrier blocks directly. */

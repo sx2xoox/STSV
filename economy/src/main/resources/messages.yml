@@ -195,6 +195,7 @@ market:
   lore-buy: ["<yellow>두 번 클릭: 구매"]
   lore-confirm: ["<gold><b>한 번 더 클릭: 구매</b>"]
   lore-own: ["<yellow>클릭: 등록 취소"]
+  lore-own-confirm: ["<gold><b>한 번 더 클릭: 등록 취소</b>", "<gray>물건은 인벤토리·우편함으로"]
 
 auction:
   usage: "<red>/경매 등록 [시작가] <gray>(손에 든 물건, 시작가 없이 = 등록 화면)</gray> | /경매 입찰 <번호> [금액] | /경매 취소 <번호>"
@@ -742,6 +743,7 @@ mission:
   lore-reroll: "<yellow>우클릭: 다른 미션으로 <dark_gray>({left}번 남음)"
   lore-reroll-none: "<dark_gray>다시 뽑기를 다 썼습니다 <dark_gray>(/도장 가게의 다시 뽑기권)"
   lore-reroll-ticket: "<yellow>우클릭: 다른 미션으로 <dark_gray>(다시 뽑기권 {tickets}장)"
+  lore-reroll-ticket-confirm: "<gold><b>한 번 더 우클릭: 다시 뽑기권 1장 쓰기</b> <dark_gray>({tickets}장 있음)"
   bonus-lore: ["<gray>미션 {count}개를 모두 끝내면"]
   bonus-lore-progress: "<gray>진행 <white>{done} / {count}"
   bonus-lore-done: "<green>✔ 받음"
@@ -1037,6 +1039,14 @@ dock:
   overloaded: "<red>과적: {weight} / {payload}. 덜어 내야 팔 수 있어요."
   sold: "<green>하역장 판매: 완제품 {kinds}종 <gold>{amount}</gold> <dark_gray>({owner}에게)"
   sold-owner: "<green>{player}님이 {dock} 하역장에서 내 짐을 팔았어요: <gold>{amount}"
+  sold-breakdown: "<gray>  {parts}"
+  part-promised: "<gray>약속 <white>{g}</white>"
+  part-road: " <gray>+ 국도 <green>{pct}</green> <dark_gray>({g})</dark_gray>"
+  part-bonus: " <gray>+ 장신구 <light_purple>{pct}</light_purple> <dark_gray>({g})</dark_gray>"
+  part-total: " <gray>= <gold>{g} G</gold>"
+  confirm-parts: "<gray>{parts}"
+  payday-title: "<gold><b>{amount}</b>"
+  payday-sub: "<gray>{dock} 하역장 · 완제품 {kinds}종"
   usage: "<red>/관리자 하역장 설치 <이름> [육지|항구] <gray>(이름은 16자까지 글자·숫자·_ , 서 있는 자리에 보는 방향으로) | 목록 | 가격 <이름> <퍼센트|기본> | 제거 <이름> | 다시꾸미기 <이름> | 후보 <거리> | 기록 [이름]"
   price-usage: "<red>/관리자 하역장 가격 <이름> <퍼센트> <gray>(상점 기준가의 1~300%, 예: 가까운 곳 95, 먼 곳 110) · <white>기본</white> = docks.price-ratio({pct}%)로 되돌리기"
   price-bad: "<red>매입가는 {min}~{max} 사이 숫자(%)나 기본이어야 해요: {value}"
@@ -1254,6 +1264,8 @@ terminal:
   sealed-promise-old: "<dark_gray>봉인 때 고정된 값"
   cancel: "<red>운송 취소 (봉인 풀기)"
   cancel-lore: "<gray>주인만 · 운송 무효, 짐칸 열림"
+  cancel-confirm: "<red><b>정말 운송을 취소할까요?</b>"
+  cancel-confirm-lore: ["<gold><b>한 번 더 클릭: 운송 취소</b>", "<gray>봉인 때 정한 값은 사라져요"]
   cancel-owner: "<red>운송은 탈것 주인만 취소할 수 있어요."
   cancelled: "<yellow>{dock} 하역장 운송을 취소했어요. <gray>짐칸 봉인이 풀렸어요."
   voided: "<red>짐이 검사 때와 달라 운송이 무효가 됐어요. <gray>({terminal} → {dock})"
@@ -1965,6 +1977,7 @@ stamp:
   reward-rerolls: "<#ffd166>미션 다시 뽑기권 ×{n}"
   shop-owned: "<yellow>이미 가지고 있습니다."
   shop-short: "<red>도장이 모자랍니다."
+  shop-grant-failed: "<red>지금은 바꿀 수 없어요. 도장은 그대로예요. <gray>(관리자에게 알려 주세요)"
   bought: "<#ffd166>도장 가게</#ffd166> <gray>도장 {price}개 →</gray> {rewards} <dark_gray>(남은 도장 {balance}개)"
   toggle-shop: "<#ffd166>도장 가게 보기"
   toggle-board: "<#ffd166>이달의 도장판 보기"
@@ -1975,6 +1988,7 @@ stamp:
   cell-next: "<yellow>다음 도장이 여기에 찍혀요"
   shop-price: "<gray>값: <#ffd166>도장 {price}개"
   shop-lore-buy: "<yellow>클릭: 바꾸기"
+  shop-lore-confirm: "<gold><b>한 번 더 클릭: 도장 {price}개로 바꾸기</b>"
   shop-lore-short: "<red>도장이 {need}개 모자라요"
   shop-lore-owned: "<green>✔ 가지고 있음"
 

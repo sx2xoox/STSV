@@ -266,7 +266,8 @@ public final class MarketModule extends EcoModule {
                 List<Component> extra = Lang.items(crash ? "market.lore-crash" : "market.lore",
                         "price", EconomyModule.format(l.price()), "unit", String.format("%,.1f", l.unit()),
                         "seller", Players.name(l.seller()), "left", dev.stsv.economy.event.EventModule.hoursText(l.expires() - now()));
-                extra.addAll(Lang.items(l.seller().equals(me) ? "market.lore-own" : isArmed ? "market.lore-confirm" : "market.lore-buy"));
+                extra.addAll(Lang.items(l.seller().equals(me) ? (isArmed ? "market.lore-own-confirm" : "market.lore-own")
+                        : isArmed ? "market.lore-confirm" : "market.lore-buy"));
                 it.editMeta(meta -> {
                     List<Component> lore = meta.hasLore() ? new ArrayList<>(meta.lore()) : new ArrayList<>();
                     lore.addAll(extra);
@@ -283,12 +284,8 @@ public final class MarketModule extends EcoModule {
             if (index >= shown.size()) return;
             MarketStore.Listing l = shown.get(index);
             Player p = v.player();
-            if (l.seller().equals(p.getUniqueId()) || (click.isShiftClick() && p.hasPermission("stsv.economy.admin"))) {
-                cancel(p, l);
-                Bukkit.getScheduler().runTaskLater(eco, v::refresh, 2L);
-                return;
-            }
-            // two clicks to buy: the first one only arms it
+            boolean cancel = l.seller().equals(p.getUniqueId()) || (click.isShiftClick() && p.hasPermission("stsv.economy.admin"));
+            // two clicks to buy or to take one's own listing down: the first one only arms it
             if (armed != l.id() || now() - armedAt > 5000) {
                 armed = l.id();
                 armedAt = now();
@@ -297,6 +294,12 @@ public final class MarketModule extends EcoModule {
                 return;
             }
             armed = -1;
+            if (cancel) {
+                cancel(p, l);
+                p.playSound(p.getLocation(), Sound.ITEM_BUNDLE_REMOVE_ONE, 0.7f, 1.0f);
+                Bukkit.getScheduler().runTaskLater(eco, v::refresh, 2L);
+                return;
+            }
             buy(p, l);
             Bukkit.getScheduler().runTaskLater(eco, v::refresh, 2L);
         }

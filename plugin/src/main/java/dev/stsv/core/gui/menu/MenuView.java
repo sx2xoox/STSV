@@ -1,7 +1,13 @@
 package dev.stsv.core.gui.menu;
 
+import dev.stsv.core.STSVPlugin;
 import dev.stsv.core.util.Text;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
@@ -23,6 +29,9 @@ public final class MenuView implements InventoryHolder {
     final Map<Integer, MenuSpec.Button> buttonAt = new HashMap<>();
     final Map<Integer, Boolean> buttonOff = new HashMap<>();
     Inventory inventory;
+    /** the slot of the last click in this menu (-1: none yet): where a toast shows by default */
+    int lastSlot = -1;
+    private final MenuToasts<ItemStack> toasts = new MenuToasts<>();
     private int page;
     private int pages = 1;
 
@@ -63,6 +72,7 @@ public final class MenuView implements InventoryHolder {
     }
 
     public void refresh() {
+        toasts.clear();
         listAt.clear();
         buttonAt.clear();
         buttonOff.clear();
@@ -111,6 +121,48 @@ public final class MenuView implements InventoryHolder {
             meta.lore(Text.itemLines(l.lore().stream().map(this::fill).toList()));
         });
         return it;
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // Toasts: a short answer inside the menu (the action bar and the chat are hidden behind a tall chest panel)
+    // ------------------------------------------------------------------------------------------
+
+    /** How long a toast stays (ticks). */
+    public static final long TOAST_TICKS = 40;
+
+    /** A toast on the slot last clicked (or the bottom row's middle when nothing was clicked yet). */
+    public void toast(boolean ok, Component message) {
+        toast(lastSlot >= 0 && lastSlot < inventory.getSize() ? lastSlot : inventory.getSize() - 5, ok, message);
+    }
+
+    /** An error toast ({@link #toast(boolean, Component)} with ok false): the commonest. */
+    public void fail(Component message) {
+        toast(false, message);
+    }
+
+    /**
+     * Shows a message in the menu for {@link #TOAST_TICKS}: the slot's item is swapped for a red (ok false) or green
+     * pane named with the message, with a sound, and comes back by itself. A redraw ({@link #refresh}) in between
+     * simply wins. Call it after any refresh of the same click, or the refresh wipes it.
+     */
+    public void toast(int slot, boolean ok, Component message) {
+        if (inventory == null || slot < 0 || slot >= inventory.getSize()) return;
+        ItemStack pane = new ItemStack(ok ? Material.LIME_STAINED_GLASS_PANE : Material.RED_STAINED_GLASS_PANE);
+        pane.editMeta(m -> {
+            m.itemName(message.colorIfAbsent(ok ? NamedTextColor.GREEN : NamedTextColor.RED).decoration(TextDecoration.ITALIC, false));
+            m.setEnchantmentGlintOverride(ok);
+        });
+        ItemStack before = inventory.getItem(slot);
+        MenuToasts.Ticket ticket = toasts.show(slot, before == null ? null : before.clone());
+        inventory.setItem(slot, pane);
+        if (ok) player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f, 1.4f);
+        else player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.7f, 0.7f);
+        STSVPlugin plugin = STSVPlugin.get();
+        if (plugin == null || !plugin.isEnabled()) return;
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            MenuToasts.Restore<ItemStack> back = toasts.due(ticket);
+            if (back != null) inventory.setItem(slot, back.item());
+        }, TOAST_TICKS);
     }
 
     public void close() {

@@ -669,8 +669,13 @@ public final class DockModule extends EcoModule {
         inv.setItem(BED, pane(Material.CHEST, Lang.raw("dock.open-bed")));
         if (ok) {
             // what it pays: the value sealed at inspection (the dock's ratio then), whatever its price is now
-            ItemStack confirm = pane(Material.EMERALD_BLOCK, Lang.raw("dock.confirm", "total", EconomyModule.format(trip.total())));
-            confirm.editMeta(m -> m.lore(List.of(Lang.item("dock.confirm-to", "owner", h.ownerName()))));
+            // (with the road's and the seller's 장신구 extra on top: the same sum confirm() pays)
+            Payday pd = payday(p.getUniqueId(), d.name(), trip.total());
+            ItemStack confirm = pane(Material.EMERALD_BLOCK, Lang.raw("dock.confirm", "total", EconomyModule.format(pd.total())));
+            List<Component> lore = new ArrayList<>();
+            if (pd.extra()) lore.add(dev.stsv.core.util.Text.item(Lang.raw("dock.confirm-parts", "parts", breakdown(pd))));
+            lore.add(Lang.item("dock.confirm-to", "owner", h.ownerName()));
+            confirm.editMeta(m -> m.lore(lore));
             inv.setItem(CONFIRM, confirm);
         } else {
             String reason = why != null ? why : "dock.why-nothing";
@@ -758,14 +763,9 @@ public final class DockModule extends EcoModule {
         }
         // what was taken is what was sealed (the version matched): pay the owner what it was worth at inspection
         UUID owner = h.owner();
-        long paid = trip.total();
-        // the dock's road (README "국도", 성격 · "하역장"): roads.characters.<id>.dock-pay (default 1: none)
-        if (eco.roads() != null) paid = Math.round(paid * dev.stsv.economy.road.RoadRewards.dock(eco.roads().characterOf(s.dock.name())));
-        // 장신구 하역 웃돈: the seller's (usually the owner, who drove it here) on top
-        if (eco.accessories() != null) {
-            paid = Math.round(paid * (1 + eco.accessories().value(p.getUniqueId(), "dock_bonus")));
-            eco.accessories().activity(p.getUniqueId(), "dock", paid);
-        }
+        Payday pd = payday(p.getUniqueId(), s.dock.name(), trip.total());
+        long paid = pd.total();
+        if (eco.accessories() != null) eco.accessories().activity(p.getUniqueId(), "dock", paid);
         CargoTrip done = trip.end(CargoTrip.Status.DONE, now());
         sealed.remove(h.id());
         trips.end(done);
@@ -780,10 +780,45 @@ public final class DockModule extends EcoModule {
         eco.getLogger().info("[하역장] " + s.dock.name() + ": " + p.getName() + " 님이 " + h.name() + " #" + Math.abs(h.id()) + " (주인 "
                 + h.ownerName() + ") 의 짐을 " + paid + " G 에 팜 (거리 " + Math.round(straight) + ", 주행 " + Math.round(odometer) + "): " + items);
         p.sendMessage(Lang.msg("dock.sold", "kinds", plan.lines().size(), "amount", EconomyModule.format(paid), "owner", h.ownerName()));
-        p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.7f, 1.2f);
+        if (pd.extra()) p.sendMessage(Lang.mm("dock.sold-breakdown", "parts", breakdown(pd)));
+        payday(p, s.dock.name(), plan.lines().size(), paid);
         Player o = Bukkit.getPlayer(owner);
         if (o != null && !o.equals(p)) o.sendMessage(Lang.msg("dock.sold-owner", "player", p.getName(), "dock", s.dock.name(),
                 "amount", EconomyModule.format(paid)));
+    }
+
+    /**
+     * What a sale pays: the promise (the value sealed), × the dock's road (README "국도", 성격 · "하역장":
+     * roads.characters.&lt;id&gt;.dock-pay, default 1), then × the seller's 장신구 하역 웃돈 (usually the owner, who drove it here).
+     */
+    private Payday payday(UUID seller, String dock, long promised) {
+        double road = eco.roads() != null ? dev.stsv.economy.road.RoadRewards.dock(eco.roads().characterOf(dock)) : 1;
+        double bonus = eco.accessories() != null ? eco.accessories().value(seller, "dock_bonus") : 0;
+        return Payday.of(promised, road, bonus);
+    }
+
+    /** "약속 120,000 + 국도 +10% (+12,000) + 장신구 +5% (+6,600) = 138,600 G" */
+    static String breakdown(Payday pd) {
+        StringBuilder b = new StringBuilder(Lang.raw("dock.part-promised", "g", String.format("%,d", pd.promised())));
+        if (pd.road() != 0) b.append(Lang.raw("dock.part-road", "pct", Payday.percent(pd.roadRate()), "g", Payday.signed(pd.road())));
+        if (pd.bonus() != 0) b.append(Lang.raw("dock.part-bonus", "pct", Payday.percent(pd.bonusRate()), "g", Payday.signed(pd.bonus())));
+        b.append(Lang.raw("dock.part-total", "g", String.format("%,d", pd.total())));
+        return b.toString();
+    }
+
+    /** The payday moment at the dock: a title, coins in the air, the till's ring. */
+    private void payday(Player p, String dock, int kinds, long paid) {
+        p.showTitle(net.kyori.adventure.title.Title.title(Lang.mm("dock.payday-title", "amount", EconomyModule.format(paid)),
+                Lang.mm("dock.payday-sub", "dock", dock, "kinds", kinds),
+                net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(200), java.time.Duration.ofMillis(2200), java.time.Duration.ofMillis(600))));
+        Location at = p.getLocation().add(0, 1.2, 0);
+        p.getWorld().spawnParticle(org.bukkit.Particle.ITEM, at, 24, 0.4, 0.4, 0.4, 0.15, new ItemStack(Material.GOLD_NUGGET));
+        p.getWorld().spawnParticle(org.bukkit.Particle.WAX_OFF, at, 12, 0.6, 0.5, 0.6, 0.5);
+        p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.7f, 1.2f);
+        p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.9f, 1.6f);
+        Bukkit.getScheduler().runTaskLater(eco, () -> {
+            if (p.isOnline()) p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.5f, 1.8f);
+        }, 4L);
     }
 
     // ------------------------------------------------------------------------------------------

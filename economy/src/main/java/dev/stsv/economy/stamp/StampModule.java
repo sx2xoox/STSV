@@ -167,25 +167,60 @@ public final class StampModule extends EcoModule implements DailyListener {
 
     /** Gives what a reward holds (items to the inventory or the mailbox); returns its parts as MiniMessage. */
     public List<String> grant(UUID player, StampSpec.Reward r, String reason) {
+        return give(player, r, reason).got();
+    }
+
+    /** What a grant gave (its parts as MiniMessage) and whether a part of it could not be given (logged). */
+    record Granted(List<String> got, boolean failed) {}
+
+    /** The cosmetic of a reward as content knows it, if it is one. */
+    private java.util.Optional<dev.stsv.core.content.CustomItem> cosmetic(String id) {
+        if (id == null || core.cosmetics() == null) return java.util.Optional.empty();
+        return core.content().item(id).filter(c -> c.cosmetic() != null);
+    }
+
+    /**
+     * Null if every part of the reward can be given now, else the refusal key: the 도장 가게 asks before it takes the
+     * stamps, so a cosmetic or title the server does not know (a content change) never costs anything.
+     */
+    String grantable(StampSpec.Reward r) {
+        if (r.cosmetic() != null && cosmetic(r.cosmetic()).isEmpty()) return "stamp.shop-grant-failed";
+        if (r.title() != null && core.profiles().title(r.title()).isEmpty()) return "stamp.shop-grant-failed";
+        return null;
+    }
+
+    private Granted give(UUID player, StampSpec.Reward r, String reason) {
         List<String> out = new ArrayList<>();
+        boolean failed = false;
+        // the parts that can fail first (nothing else is given if they do: the shop then keeps the stamps)
+        if (r.cosmetic() != null) {
+            var c = cosmetic(r.cosmetic());
+            if (c.isPresent()) {
+                core.cosmetics().grant(player, c.get());   // (false = owned already: still theirs)
+                out.add("<white>" + Items.mmName(r.cosmetic()));
+            } else {
+                failed = true;
+                eco.getLogger().warning("[도장] " + player + " 에게 치장 " + r.cosmetic() + " 을(를) 주지 못함 (그런 치장이 없음)");
+            }
+        }
+        if (r.title() != null) {
+            if (core.profiles().title(r.title()).isEmpty()) {
+                failed = true;
+                eco.getLogger().warning("[도장] " + player + " 에게 칭호 " + r.title() + " 을(를) 주지 못함 (그런 칭호가 없음)");
+            } else if (core.profiles().grantTitle(player, r.title())) out.add(titleName(r.title()));
+        }
+        if (failed && reason.equals("stamp_shop")) return new Granted(out, true);
         for (String i : r.items()) {
             MissionSpec.ItemReward ir = MissionSpec.item(i);
             if (ir == null) continue;
             Items.create(ir.id(), ir.amount()).ifPresent(it -> eco.mail().deliver(player, it, reason));
             out.add("<white>" + Items.mmName(ir.id()) + " ×" + ir.amount());
         }
-        if (r.title() != null && core.profiles().grantTitle(player, r.title())) out.add(titleName(r.title()));
-        if (r.cosmetic() != null) {
-            String name = Players.accountName(player);
-            if (name != null && Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "관리자 치장 지급 " + name + " " + r.cosmetic())) {
-                out.add("<white>" + Items.mmName(r.cosmetic()));
-            } else eco.getLogger().warning("[도장] " + player + " 에게 치장 " + r.cosmetic() + " 을(를) 주지 못함");
-        }
         if (r.rerolls() > 0) {
             store.addRerolls(player, r.rerolls());
             out.add(Lang.raw("stamp.reward-rerolls", "n", r.rerolls()));
         }
-        return out;
+        return new Granted(out, failed);
     }
 
     private String titleName(String id) {
@@ -218,13 +253,24 @@ public final class StampModule extends EcoModule implements DailyListener {
         return false;
     }
 
-    /** Returns null on success, else the refusal key. */
+    /**
+     * Returns null on success, else the refusal key. The reward is given first and the stamps taken only once it was
+     * (StampSpec.purchase): a part that cannot be given keeps every stamp.
+     */
     String buy(Player p, StampSpec.ShopItem item) {
         UUID u = p.getUniqueId();
-        String refused = StampSpec.canBuy(item, balance(u), owned(p, item));
+        List<String> got = new ArrayList<>();
+        String refused = StampSpec.purchase(item, balance(u), owned(p, item), () -> {
+            if (grantable(item.reward()) != null) return false;
+            Granted g = give(u, item.reward(), "stamp_shop");
+            got.addAll(g.got());
+            return !g.failed();
+        }, n -> store.spend(u, n));
+        if ("stamp.shop-spend-failed".equals(refused)) {   // given, but the balance moved under it (cannot happen on one thread)
+            eco.getLogger().warning("[도장 가게] " + p.getName() + ": " + item.id() + " 을(를) 줬지만 도장 " + item.price() + "개를 빼지 못함");
+            refused = null;
+        }
         if (refused != null) return refused;
-        if (!store.spend(u, item.price())) return "stamp.shop-short";
-        List<String> got = grant(u, item.reward(), "stamp_shop");
         p.sendMessage(Lang.msg("stamp.bought", "price", item.price(), "rewards", String.join("<gray>, </gray>", got), "balance", balance(u)));
         p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_YES, 0.7f, 1.2f);
         eco.getLogger().info("[도장 가게] " + p.getName() + ": " + item.id() + " (도장 " + item.price() + ")");
@@ -245,6 +291,8 @@ public final class StampModule extends EcoModule implements DailyListener {
 
     private final class View implements MenuHandler {
         private boolean shop;
+        /** a purchase takes two clicks (stamps are not given back): the item id armed */
+        private final dev.stsv.economy.util.Arm<String> arm = new dev.stsv.economy.util.Arm<>();
 
         View(boolean shop) {
             this.shop = shop;
@@ -315,6 +363,7 @@ public final class StampModule extends EcoModule implements DailyListener {
                 String icon = item.icon() != null ? item.icon() : r.cosmetic() != null ? r.cosmetic() : r.title() != null ? "minecraft:name_tag" : "minecraft:paper";
                 ItemStack it = Items.create(icon, 1).orElseGet(() -> new ItemStack(Material.PAPER));
                 boolean own = owned(p, item);
+                boolean armed = !own && arm.armed(item.id(), now());
                 String name = item.name() != null ? item.name() : r.title() != null ? titleName(r.title()) : Items.mmName(icon);
                 it.editMeta(meta -> {
                     meta.itemName(Text.item(name));
@@ -322,10 +371,10 @@ public final class StampModule extends EcoModule implements DailyListener {
                     for (String s : describe(r)) lore.add(Text.item("<dark_gray> · </dark_gray>" + s));
                     lore.add(Component.empty());
                     lore.add(Lang.item("stamp.shop-price", "price", item.price()));
-                    lore.add(Lang.item(own ? "stamp.shop-lore-owned" : bal >= item.price() ? "stamp.shop-lore-buy" : "stamp.shop-lore-short",
-                            "need", item.price() - bal));
+                    lore.add(Lang.item(own ? "stamp.shop-lore-owned" : bal < item.price() ? "stamp.shop-lore-short"
+                            : armed ? "stamp.shop-lore-confirm" : "stamp.shop-lore-buy", "need", item.price() - bal, "price", item.price()));
                     meta.lore(lore);
-                    meta.setEnchantmentGlintOverride(own);
+                    meta.setEnchantmentGlintOverride(own || armed);
                     meta.addItemFlags(ItemFlag.values());
                 });
                 out.add(it);
@@ -338,8 +387,21 @@ public final class StampModule extends EcoModule implements DailyListener {
             if (!shop) return;
             List<StampSpec.ShopItem> items = new ArrayList<>(spec.shop().values());
             if (index < 0 || index >= items.size()) return;
-            String refused = buy(v.player(), items.get(index));
-            if (refused != null) HudModule.flash(v.player(), Lang.mm(refused));
+            Player p = v.player();
+            StampSpec.ShopItem item = items.get(index);
+            // checks first (owned, short: told at once), then two clicks: the first only arms it
+            String refused = StampSpec.canBuy(item, balance(p.getUniqueId()), owned(p, item));
+            if (refused == null && !arm.click(item.id(), now())) {
+                p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.4f);
+                v.refresh();
+                return;
+            }
+            if (refused == null) refused = buy(p, item);
+            if (refused != null) {
+                arm.clear();
+                HudModule.flash(p, Lang.mm(refused));
+                p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.5f, 1.2f);
+            }
             v.refresh();
         }
 

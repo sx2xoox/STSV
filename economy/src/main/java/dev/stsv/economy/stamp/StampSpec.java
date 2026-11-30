@@ -180,4 +180,16 @@ public record StampSpec(Map<String, Integer> earn, Map<String, ShopItem> shop, i
         if (balance < item.price()) return "stamp.shop-short";
         return null;
     }
+
+    /**
+     * A 도장 가게 purchase: the checks, then the reward (`grant`: false = it could not be given, nothing is taken), only then
+     * the stamps (`spend`). Returns null when bought, else the refusal key ("stamp.shop-spend-failed": given, not charged).
+     */
+    public static String purchase(ShopItem item, int balance, boolean owned, java.util.function.BooleanSupplier grant,
+                                  java.util.function.IntPredicate spend) {
+        String refused = canBuy(item, balance, owned);
+        if (refused != null) return refused;
+        if (!grant.getAsBoolean()) return "stamp.shop-grant-failed";
+        return spend.test(item.price()) ? null : "stamp.shop-spend-failed";
+    }
 }

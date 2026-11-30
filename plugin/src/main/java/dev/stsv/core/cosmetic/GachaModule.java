@@ -270,6 +270,14 @@ public final class GachaModule implements StsvModule, Listener, CommandExecutor 
             switch (action) {
                 case "gacha:pull:1", "gacha:pull:multi" -> {
                     String which = action.endsWith("multi") ? "multi" : "1";
+                    // said in the menu itself (the action bar and chat are behind it)
+                    Component why = refusal(p, which.equals("multi") ? rules.multiCount() : 1);
+                    if (why != null) {
+                        armed = null;
+                        v.refresh();
+                        v.fail(why);
+                        return;
+                    }
                     if (!armed(which)) {
                         armed = which;
                         armedAt = System.currentTimeMillis();
@@ -299,6 +307,19 @@ public final class GachaModule implements StsvModule, Listener, CommandExecutor 
     // ------------------------------------------------------------------------------------------
     // A pull
     // ------------------------------------------------------------------------------------------
+
+    /** Why a player cannot pull n now (daily limit, money), or null. Nothing is spent. */
+    private Component refusal(Player p, int n) {
+        UUID id = p.getUniqueId();
+        GachaStore.Row row = store.get(id);
+        int today = today();
+        if (rules.dailyLimit() > 0 && row.pullsOn(today) + n > rules.dailyLimit()) {
+            return Lang.mm("gacha.daily-limit", "limit", rules.dailyLimit(), "left", Math.max(0, rules.dailyLimit() - row.pullsOn(today)));
+        }
+        long price = rules.price(n);
+        if (!plugin.economy().has(id, price)) return Lang.mm("gacha.not-enough", "price", EconomyModule.format(price));
+        return null;
+    }
 
     /** Pays, draws, grants (new cosmetics to the account, duplicates as vouchers), then shows the reveal. */
     public void pull(Player p, int n, Runnable back) {

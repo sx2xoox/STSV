@@ -18,6 +18,7 @@ import dev.stsv.economy.util.Players;
 import net.kyori.adventure.text.Component;
 import dev.stsv.core.gui.menu.MenuSpec;
 import org.bukkit.Bukkit;
+import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -25,9 +26,12 @@ import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
 import org.bukkit.Tag;
+import org.bukkit.World;
+import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.inventory.ClickType;
@@ -38,15 +42,19 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.util.Transformation;
 import org.jetbrains.annotations.NotNull;
+import org.joml.AxisAngle4f;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
@@ -147,6 +155,9 @@ public final class MachineModule extends EcoModule {
         }
         refundPresses();
         register();
+        // labels left in loaded worlds by an earlier run of the plugin (they are never saved)
+        for (World w : Bukkit.getWorlds())
+            for (TextDisplay t : w.getEntitiesByClass(TextDisplay.class)) if (t.getPersistentDataContainer().has(LABEL)) t.remove();
         every(20L, this::tick);
         every(600L, this::saveDirty);
         eco.onReset(() -> {
@@ -185,6 +196,7 @@ public final class MachineModule extends EcoModule {
 
     @Override
     protected void stop() {
+        removeLabels();
         for (Machine m : machines.values()) {
             m.dirty = true;
             for (var v : List.copyOf(m.inv.getViewers())) v.closeInventory();
@@ -370,7 +382,11 @@ public final class MachineModule extends EcoModule {
         final Inventory inv;
         final Lane[] lanes = new Lane[LANES];
         boolean dirty, working, shownWorking;
+        /** worked out once a tick (a lane's blocked state from before is known: no heads-up for what was already full at start) */
+        boolean ticked;
         long armedUpgrade;
+        /** the cells it stands on (for its label), read from its furniture once it is loaded */
+        MachineLabels.Footprint footprint;
 
         Machine(UUID id, MachineSpec spec) {
             this.id = id;
@@ -545,8 +561,10 @@ public final class MachineModule extends EcoModule {
                 ItemStack proto = product(m, r, 1, op);
                 if (proto == null) continue;
                 ItemStack slot = m.inv.getItem(output(k));
+                boolean was = l.blocked;
                 l.mixed = slot != null && !slot.isEmpty() && !slot.isSimilar(proto);
                 l.blocked = l.mixed || !(slot == null || slot.isEmpty() || slot.getAmount() + maxAmount(m, r, op) <= slot.getMaxStackSize());
+                if (l.blocked && !was && m.ticked) blockedAlert(m, k, op);
                 if (l.blocked) continue;
                 any = true;
                 l.progress += trial(m) ? TRIAL_SPEED : 1;
@@ -564,9 +582,30 @@ public final class MachineModule extends EcoModule {
                 }
             }
             m.working = any;
+            m.ticked = true;
             if (!m.inv.getViewers().isEmpty()) draw(m);
             animate(m);
         }
+        labels();
+    }
+
+    /** operator -> when they were last told a lane of theirs stopped (one heads-up, not one per lane and machine) */
+    private final Map<UUID, Long> alerted = new ConcurrentHashMap<>();
+    static final long ALERT_MS = 30_000;
+
+    /**
+     * A lane just stopped because its output slot is full (or holds something else): its operator hears it once, on the
+     * action bar, unless they have the machine open (they see it there) or were told within {@link #ALERT_MS}.
+     */
+    private void blockedAlert(Machine m, int lane, UUID op) {
+        Player p = op == null ? null : Bukkit.getPlayer(op);
+        if (p == null || m.inv.getViewers().contains(p)) return;
+        long now = System.currentTimeMillis();
+        Long last = alerted.get(op);
+        if (last != null && now - last < ALERT_MS) return;
+        alerted.put(op, now);
+        HudModule.flash(p, Lang.mm(m.lanes[lane].mixed ? "machine.alert-mixed" : "machine.alert-full", "machine", m.spec.name(), "n", lane + 1));
+        p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 0.6f, 0.7f);
     }
 
     /**
@@ -705,6 +744,157 @@ public final class MachineModule extends EcoModule {
             }
         }
         if (fx.sound() != null && ticks % 4 == 0) at.getWorld().playSound(at, fx.sound(), SoundCategory.BLOCKS, fx.volume(), fx.pitch());
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // Status labels over the machines: one per column of stacked machines (MachineLabels), only for players near it
+    // ------------------------------------------------------------------------------------------
+
+    /** A label is there, and shown, only to players this close (blocks) to it. */
+    static final double LABEL_RANGE = 10;
+    private static final NamespacedKey LABEL = new NamespacedKey("economy", "machine_label");
+    /** The cells a placed piece of furniture stands on (written by the core's furniture module: "x,y,z;..."). */
+    private static final NamespacedKey CELLS = new NamespacedKey("stsv", "furniture_cells");
+
+    private static final class Label {
+        TextDisplay display;
+        String text = "";
+        /** players it has been shown to (it is hidden from everyone else) */
+        final Set<UUID> viewers = new HashSet<>();
+    }
+
+    /** column (its top machine's id) -> its label; labels are not saved (not persistent), so a restart leaves none behind */
+    private final Map<UUID, Label> labels = new HashMap<>();
+
+    private MachineLabels.Footprint footprint(Machine m, ItemDisplay d) {
+        if (m.footprint == null) {
+            MachineLabels.Footprint f = MachineLabels.Footprint.parse(m.id, d.getPersistentDataContainer().get(CELLS, PersistentDataType.STRING));
+            Location at = d.getLocation();
+            m.footprint = f != null ? f : MachineLabels.Footprint.block(m.id, at.getBlockX(), at.getBlockY(), at.getBlockZ());
+        }
+        return m.footprint;
+    }
+
+    /**
+     * Once a second: the loaded machines of each world with players in it, in columns; a column with a player within
+     * {@link #LABEL_RANGE} has its label (spawned if needed, its text set when it changed), shown to those players only.
+     * Labels of columns that are gone (machine taken away, chunk unloaded, restacked) or that nobody is near are removed.
+     */
+    private void labels() {
+        Map<World, List<Player>> players = new HashMap<>();
+        for (Player p : Bukkit.getOnlinePlayers()) players.computeIfAbsent(p.getWorld(), w -> new ArrayList<>()).add(p);
+        Map<World, List<MachineLabels.Footprint>> byWorld = new HashMap<>();
+        Map<UUID, Machine> loaded = new HashMap<>();
+        if (!players.isEmpty()) {
+            for (Machine m : machines.values()) {
+                if (!(Bukkit.getEntity(m.id) instanceof ItemDisplay d) || !d.isValid() || !players.containsKey(d.getWorld())) continue;
+                byWorld.computeIfAbsent(d.getWorld(), w -> new ArrayList<>()).add(footprint(m, d));
+                loaded.put(m.id, m);
+            }
+        }
+        Set<UUID> keep = new HashSet<>();
+        double r2 = LABEL_RANGE * LABEL_RANGE;
+        for (Map.Entry<World, List<MachineLabels.Footprint>> w : byWorld.entrySet()) {
+            for (List<MachineLabels.Footprint> col : MachineLabels.columns(w.getValue())) {
+                double[] a = col.getFirst().anchor();
+                Location at = new Location(w.getKey(), a[0], a[1], a[2]);
+                List<Player> near = new ArrayList<>();
+                for (Player p : players.get(w.getKey())) if (p.getLocation().distanceSquared(at) <= r2) near.add(p);
+                if (near.isEmpty()) continue;
+                UUID key = col.getFirst().id();
+                keep.add(key);
+                List<String> lines = new ArrayList<>();
+                for (MachineLabels.Footprint f : col) lines.add(labelLine(loaded.get(f.id())));
+                showLabel(key, at, String.join("\n", lines), near);
+            }
+        }
+        labels.entrySet().removeIf(e -> {
+            if (keep.contains(e.getKey())) return false;
+            if (e.getValue().display != null) e.getValue().display.remove();
+            return true;
+        });
+    }
+
+    private void showLabel(UUID key, Location at, String text, List<Player> near) {
+        Label l = labels.computeIfAbsent(key, k -> new Label());
+        if (l.display == null || !l.display.isValid()) {
+            l.viewers.clear();
+            l.text = text;
+            l.display = at.getWorld().spawn(at, TextDisplay.class, t -> {
+                t.setPersistent(false);
+                t.setVisibleByDefault(false);
+                t.text(Text.mm(text));
+                t.setBillboard(Display.Billboard.CENTER);
+                t.setViewRange((float) (LABEL_RANGE * 1.5 / 64));
+                t.setLineWidth(400);
+                t.setShadowed(true);
+                t.setBrightness(new Display.Brightness(15, 15));
+                t.setBackgroundColor(Color.fromARGB(110, 0, 0, 0));
+                t.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(), new Vector3f(0.5f, 0.5f, 0.5f), new AxisAngle4f()));
+                t.getPersistentDataContainer().set(LABEL, PersistentDataType.BYTE, (byte) 1);
+            });
+        } else {
+            if (l.display.getLocation().distanceSquared(at) > 0.0001) l.display.teleport(at);
+            if (!text.equals(l.text)) {
+                l.text = text;
+                l.display.text(Text.mm(text));
+            }
+        }
+        Set<UUID> now = new HashSet<>();
+        for (Player p : near) {
+            now.add(p.getUniqueId());
+            if (l.viewers.add(p.getUniqueId())) p.showEntity(eco, l.display);
+        }
+        for (java.util.Iterator<UUID> it = l.viewers.iterator(); it.hasNext(); ) {
+            UUID u = it.next();
+            if (now.contains(u)) continue;
+            it.remove();
+            Player p = Bukkit.getPlayer(u);
+            if (p != null) p.hideEntity(eco, l.display);
+        }
+    }
+
+    /** "세공대 · 2/4 작업 중 · 결과 48": one machine's line on its column's label. */
+    private String labelLine(Machine m) {
+        int open = m.open(), working = 0, blocked = 0, out = 0;
+        boolean inputs = false;
+        for (int k = 0; k < open; k++) {
+            Lane l = m.lanes[k];
+            if (l.blocked) blocked++;
+            else if (l.making >= 0) working++;
+            ItemStack o = m.inv.getItem(output(k));
+            if (o != null && !o.isEmpty()) out += o.getAmount();
+            for (int i = 0; i < 3; i++) {
+                ItemStack in = m.inv.getItem(input(k, i));
+                if (in != null && !in.isEmpty()) inputs = true;
+            }
+        }
+        String state = switch (MachineLabels.state(working, blocked, inputs)) {
+            case FULL -> Lang.raw("machine.label-full");
+            case WORKING -> Lang.raw("machine.label-working", "working", working, "open", open);
+            case SHORT -> Lang.raw("machine.label-short");
+            case IDLE -> Lang.raw("machine.label-idle");
+        };
+        return Lang.raw("machine.label", "machine", m.spec.name(), "state", state,
+                "output", out > 0 ? Lang.raw("machine.label-output", "count", out) : "");
+    }
+
+    private void removeLabels() {
+        for (Label l : labels.values()) if (l.display != null) l.display.remove();
+        labels.clear();
+    }
+
+    /** Labels are not saved; one that was (an older build, a crash mid-save) goes when its chunk loads. */
+    @EventHandler
+    public void onLabelsLoad(org.bukkit.event.world.EntitiesLoadEvent e) {
+        for (Entity en : e.getEntities()) if (en instanceof TextDisplay && en.getPersistentDataContainer().has(LABEL)) en.remove();
+    }
+
+    /** A player who leaves is shown the labels afresh when back (what the client was shown went with them). */
+    @EventHandler
+    public void onLabelsQuit(org.bukkit.event.player.PlayerQuitEvent e) {
+        for (Label l : labels.values()) l.viewers.remove(e.getPlayer().getUniqueId());
+        alerted.remove(e.getPlayer().getUniqueId());
     }
 
     // ------------------------------------------------------------------------------------------
@@ -1168,6 +1358,7 @@ public final class MachineModule extends EcoModule {
             m.dirty = true;
             applyLooks(m);
             for (ItemDisplay part : core.furniture().parts(furniture)) core.furniture().setSpinning(part, false);
+            Bukkit.getScheduler().runTask(eco, MachineModule.this::labels);   // its cells are stored by now: joins a column at once
         }
 
         @Override
@@ -1205,6 +1396,7 @@ public final class MachineModule extends EcoModule {
             }
             m.inv.clear();
             db.execute("DELETE FROM eco_machines WHERE id = ?", m.id.toString());
+            Bukkit.getScheduler().runTask(eco, MachineModule.this::labels);   // its column's label goes or shrinks now
         }
 
         private void drop(Location at, ItemStack it) {
@@ -1252,7 +1444,7 @@ public final class MachineModule extends EcoModule {
             else if (Items.sized(placing) && puts(e.getAction())) {
                 if (!refuseFish(p, m, placing, e)) placePlain(p, m, in, slot, e);
             }
-            else m.lanes[in].operator = p.getUniqueId();
+            else if (becomesOperator(e.getAction(), placing != null && !placing.isEmpty())) m.lanes[in].operator = p.getUniqueId();
             return;
         }
         int out = outputLane(slot);
@@ -1294,6 +1486,14 @@ public final class MachineModule extends EcoModule {
     static int swapSlot(InventoryClickEvent e) {
         if (e.getAction() != InventoryAction.HOTBAR_SWAP) return -1;
         return e.getClick() == ClickType.SWAP_OFFHAND ? 40 : e.getHotbarButton();
+    }
+
+    /**
+     * A click on an input slot makes the clicker the lane's operator only when it puts something in (a whole or part
+     * stack, a swap with what the hand holds): taking inputs out, or a number key on an empty hotbar slot, does not.
+     */
+    static boolean becomesOperator(InventoryAction a, boolean handHolds) {
+        return handHolds && puts(a);
     }
 
     /** Goods bought from the admin shop cannot go into a machine (they cannot be sold back either). */

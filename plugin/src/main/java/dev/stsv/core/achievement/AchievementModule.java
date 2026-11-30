@@ -217,11 +217,11 @@ public final class AchievementModule implements StsvModule, Listener {
     // Rewards
     // ------------------------------------------------------------------------------------------
 
-    /** Gives the reward; null on success, else the message key why not. */
-    String claim(Player p, AchievementSpec a) {
+    /** Gives the reward; null on success, else why not (for a toast in the menu, or the chat). */
+    Component claim(Player p, AchievementSpec a) {
         AchievementStore.Done d = store.of(p.getUniqueId()).get(a.id());
-        if (d == null) return "achievement.not-done";
-        if (d.claimed()) return "achievement.already-claimed";
+        if (d == null) return Lang.mm("achievement.not-done");
+        if (d.claimed()) return Lang.mm("achievement.already-claimed");
         AchievementSpec.Rewards r = a.rewards();
         List<ItemStack> items = new ArrayList<>();
         for (AchievementSpec.ItemReward i : r.items()) {
@@ -232,10 +232,7 @@ public final class AchievementModule implements StsvModule, Listener {
         for (ItemStack s : p.getInventory().getStorageContents()) if (s == null || s.isEmpty()) free++;
         int need = 0;
         for (ItemStack it : items) need += (it.getAmount() + it.getMaxStackSize() - 1) / it.getMaxStackSize();
-        if (need > free) {
-            p.sendMessage(Lang.msg("achievement.no-room", "count", need));
-            return "";
-        }
+        if (need > free) return Lang.mm("achievement.no-room", "count", need);
         store.claimed(p.getUniqueId(), a.id(), System.currentTimeMillis());
         if (r.gold() > 0) plugin.economy().deposit(p.getUniqueId(), r.gold(), "achievement");
         for (ItemStack it : items) p.getInventory().addItem(it).values().forEach(left -> p.getWorld().dropItemNaturally(p.getLocation(), left));
@@ -312,18 +309,23 @@ public final class AchievementModule implements StsvModule, Listener {
         return m;
     }
 
-    /** Takes every reward waiting in the list; stops at the first one that does not fit. */
-    private void claimAll(Player p, List<AchievementSpec> list) {
+    /** Takes every reward waiting in the list; stops at the first one that does not fit. Tells the menu how it went. */
+    private void claimAll(MenuView v, List<AchievementSpec> list) {
+        Player p = v.player();
         Map<String, AchievementStore.Done> d = store.of(p.getUniqueId());
         int n = 0;
+        Component why = null;
         for (AchievementSpec a : list) {
             AchievementStore.Done x = d.get(a.id());
             if (x == null || x.claimed() || a.rewards().isEmpty()) continue;
-            String why = claim(p, a);
+            why = claim(p, a);
             if (why != null) break;
             n++;
         }
-        if (n == 0) p.sendMessage(Lang.msg("achievement.nothing-to-claim"));
+        v.refresh();
+        if (why != null) v.fail(why);
+        else if (n == 0) v.fail(Lang.mm("achievement.nothing-to-claim"));
+        else v.toast(true, Lang.mm("achievement.claimed-toast", "count", n));
     }
 
     private ItemStack icon(String id) {
@@ -385,8 +387,7 @@ public final class AchievementModule implements StsvModule, Listener {
         @Override
         public void onAction(MenuView v, String action, ClickType click) {
             if (action.equals("achievements:claim_all")) {
-                claimAll(v.player(), List.copyOf(specs.values()));
-                v.refresh();
+                claimAll(v, List.copyOf(specs.values()));
             } else if (action.equals("achievements:ranking")) {
                 Player p = v.player();
                 Bukkit.getScheduler().runTask(plugin, () -> {
@@ -464,16 +465,17 @@ public final class AchievementModule implements StsvModule, Listener {
             if (index >= list.size()) return;
             AchievementSpec a = list.get(index);
             AchievementStore.Done d = store.of(v.player().getUniqueId()).get(a.id());
-            if (d == null || d.claimed() || a.rewards().isEmpty()) return;
-            claim(v.player(), a);
+            if (d == null || a.rewards().isEmpty()) return;
+            Component why = claim(v.player(), a);
             v.refresh();
+            if (why != null) v.fail(why);
+            else v.toast(true, Lang.mm("achievement.claimed-toast", "count", 1));
         }
 
         @Override
         public void onAction(MenuView v, String action, ClickType click) {
             if (action.equals("achievements:claim_all")) {
-                claimAll(v.player(), inCategory(category));
-                v.refresh();
+                claimAll(v, inCategory(category));
             }
         }
     }

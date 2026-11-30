@@ -1036,6 +1036,8 @@ public final class CosmeticModule implements StsvModule, Listener {
         int page;
         /** a shop preview (tryOn): the tools the mannequin holds in turn, a few seconds each */
         List<ItemStack> hands = List.of();
+        /** a shop preview: what runs once the player has left the wardrobe (back to the shop's product), or null */
+        Runnable afterExit;
     }
 
 
@@ -1053,9 +1055,16 @@ public final class CosmeticModule implements StsvModule, Listener {
      * opens the wardrobe menu as usual (its exit button leaves). False when the wardrobe cannot open here and now.
      */
     public boolean tryOn(Player p, List<String> cosmetics, List<ItemStack> tools) {
+        return tryOn(p, cosmetics, tools, null);
+    }
+
+    /** {@link #tryOn(Player, List, List)}, then after runs (a few ticks after the player has left the wardrobe, if still online). */
+    public boolean tryOn(Player p, List<String> cosmetics, List<ItemStack> tools, Runnable after) {
         if (inWardrobe(p)) return false;
         enterWardrobe(p, cosmetics, tools);
-        return inWardrobe(p);
+        Session s = sessions.get(p.getUniqueId());
+        if (s != null) s.afterExit = after;
+        return s != null;
     }
 
     private static final int HAND_TICKS = 40;   // a preview's tool: two seconds each
@@ -1723,6 +1732,9 @@ public final class CosmeticModule implements StsvModule, Listener {
             p.sendMessage(Lang.msg("wardrobe.left", "cosmetic", names(worn.values())));
             if (!selfView(p) && worn.keySet().stream().anyMatch(slot -> slot != CosmeticSlot.HEAD)) p.sendMessage(Lang.msg("wardrobe.left-self-hint"));
         }
+        if (s.afterExit != null && plugin.isEnabled()) Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (p.isOnline() && !inWardrobe(p)) s.afterExit.run();
+        }, 5L);
     }
 
     /**
