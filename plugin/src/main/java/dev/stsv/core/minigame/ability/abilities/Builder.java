@@ -325,7 +325,7 @@ public final class Builder extends Ability {
         ToolsB.chunks(ctx, mid.clone().add(1.8, 0, 0), BRICK.createBlockData(), 2, 0.3, 14);
         ToolsB.chunks(ctx, mid.clone().add(-1.8, 0, 0), BRICK.createBlockData(), 2, 0.3, 14);
         if (t.isValid() && ctx.isEnemy(t)) Fx.hitStop(ctx, t, 3, null);
-        Fx.shakeAround(centre, 6, ctx.audience());
+        Fx.shakeAround(centre, 6, ctx.others());
         for (int row = 0; row <= h; row++) {
             int r = row;
             ctx.later(1 + row, () -> {
@@ -354,7 +354,7 @@ public final class Builder extends Ability {
         });
         ctx.later(ticks - 1, () -> {
             crumble(built, BRICK);
-            Fx.shakeAround(centre, 6, ctx.audience());
+            Fx.shakeAround(centre, 6, ctx.others());
             Fx.sound(centre, Sound.ENTITY_GENERIC_EXPLODE, 0.6f, 1.4f);
             centre.getWorld().spawnParticle(Particle.BLOCK, centre, 60, 1.2, 1.2, 1.2, 0, BRICK.createBlockData());
             Fx.dust(centre, STONE, 1.6f, 16, 1.0);

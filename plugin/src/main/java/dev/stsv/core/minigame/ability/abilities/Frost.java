@@ -297,7 +297,7 @@ public final class Frost extends Ability {
         ToolsA.cue(ctx, c, r + 3);
         ctx.later(2, () -> ToolsA.fade(c.clone().add(0, 1, 0), WHITE, DEEP, 2f, 30, r * 0.4));
         Fx.particle(c.clone().add(0, 1, 0), Particle.SNOWFLAKE, 60, r * 0.4, 0.05);
-        Fx.shakeAround(c, r + 3, ctx.audience());
+        Fx.shakeAround(c, r + 3, ctx.others());
         List<LivingEntity> caught = ctx.enemiesIn(Shape.circle(r), c);
         for (LivingEntity t : caught) {
             int got = ctx.freeze(t, hold);

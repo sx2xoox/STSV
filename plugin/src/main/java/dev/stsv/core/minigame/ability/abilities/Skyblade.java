@@ -286,7 +286,7 @@ public final class Skyblade extends Ability {
         Fx.sound(mid, Sound.BLOCK_ANVIL_LAND, 1.4f, 0.5f);
         Fx.sound(mid, Sound.ENTITY_GENERIC_EXPLODE, 1f, 0.8f);
         Fx.sound(mid, Sound.BLOCK_BELL_USE, 1.4f, 0.7f);
-        Fx.shakeAround(mid, len, ctx.audience());
+        Fx.shakeAround(mid, len, ctx.others());
         // the struck ground: real light along it, the floor thrown up at three points, rings of light out from them,
         // and a glowing cleft the length of the strip that stays a while after the sword is gone
         int stay = p.ticks("blade_stay");

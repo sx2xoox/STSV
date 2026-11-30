@@ -156,7 +156,7 @@ public final class Pyromancer extends Ability {
         ToolsA.flash(ctx, at, GLOW.createBlockData(), (float) r * 0.9f, 4);
         Fx.particle(at, Particle.FLAME, 40, r * 0.3, 0.12);
         Fx.particle(at, Particle.LAVA, 8, 0.4, 0);
-        Fx.shakeAround(at, r + 3, ctx.audience());
+        Fx.shakeAround(at, r + 3, ctx.others());
         // the burst: a sphere of fire swelling and gone; a ring of fire racing out over the floor
         BlockDisplay ball = ctx.track(ctx.block(at, Material.ORANGE_STAINED_GLASS.createBlockData(), 0.6f, true), 10);
         ctx.later(1, () -> grow(ball, (float) r * 1.6f, 5));
@@ -252,7 +252,7 @@ public final class Pyromancer extends Ability {
         ToolsA.dome(ctx, c0, r + 0.8, FIRE, CORE, 14);
         ToolsA.cue(ctx, c0, r + 3);
         ToolsA.stillness(ctx, c0, r + 1.2, 2);
-        Fx.shakeAround(c0, r + 3, ctx.audience());
+        Fx.shakeAround(c0, r + 3, ctx.others());
         double wallDamage = p.num("ring_damage"), innerDamage = p.num("ring_inner_damage");
         ctx.area(Shape.circle(r + 1), () -> me.isValid() ? me.getLocation() : null)
                 .duration(ticks).every(10)

@@ -257,7 +257,7 @@ public final class Earth extends Ability {
         Fx.sound(c, Sound.BLOCK_DEEPSLATE_BREAK, 1.6f, 0.5f);
         Fx.sound(c, Sound.ITEM_MACE_SMASH_GROUND_HEAVY, 1.2f, 0.6f);
         if (last) Fx.sound(c, Sound.ENTITY_WARDEN_SONIC_BOOM, 0.6f, 0.5f);
-        Fx.shakeAround(c, r + 6, ctx.audience());
+        Fx.shakeAround(c, r + 6, ctx.others());
         Fx.shockwave(c.clone().add(0, 0.05, 0), r * (0.5 + 0.25 * n), EARTH);
         // each heave: a flash in the middle, a wave of grit running out to the edge, chunks of the floor jumping
         Fx.particle(c.clone().add(0, 0.6, 0), Particle.FLASH, 1, 0, 0, AMBER);

@@ -187,7 +187,7 @@ public final class Bomber extends Ability {
             Fx.shockwave(at.clone().add(0, -0.3, 0), r, POWDER);
             ToolsA.debris(ctx, ToolsA.floor(ctx, at), ToolsA.floorData(ToolsA.floor(ctx, at)), big ? 7 : 4, big ? 1.5 : 1.1);
         }
-        Fx.shakeAround(at, r + (big ? 8 : 3), ctx.audience());
+        Fx.shakeAround(at, r + (big ? 8 : 3), ctx.others());
         // t2..t6: embers flying out cooling to soot, then a column of smoke
         ctx.later(2, () -> ToolsA.fade(at, FLAME, SOOT, big ? 2.2f : 1.5f, (int) (r * 6), r * 0.45));
         ctx.later(5, () -> Fx.particle(at.clone().add(0, 0.5, 0), Particle.CAMPFIRE_COSY_SMOKE, big ? 10 : 4, r * 0.2, 0.03));

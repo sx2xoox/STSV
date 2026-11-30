@@ -39,7 +39,8 @@ public final class Telegraph {
         this.ctx = ctx;
         this.shape = shape;
         this.center = center.clone();
-        this.ticks = Math.max(4, ticks);
+        // a glance, never a raid marker: at most half a second, whatever the ability asked for
+        this.ticks = Math.max(2, Math.min(10, ticks));
     }
 
     /** The edge's colour (default red; the ability's own for its friendly zones). */
@@ -62,21 +63,13 @@ public final class Telegraph {
 
     private void start() {
         Location ground = center.clone();
-        Display fill = switch (shape) {
-            case Shape.Circle c -> decal(ground, c.r());
-            case Shape.Ring r -> decal(ground, r.outer());
-            case Shape.Line l -> strip(ground, l);
-            default -> null;
-        };
-        if (fill != null) ctx.track(fill, ticks + 2);
-        if (!quiet) Fx.sound(center, Sound.BLOCK_NOTE_BLOCK_BIT, 0.8f, 0.6f);
+        // only a thin edge in the colour, no filled red decal and no ticking: it reads as the skill winding up, not as
+        // an arena boss telling everyone where to stand
+        int colour = edge == RED ? ctx.rgb() : edge;
         ctx.every(0, 1, (t, i) -> {
-            if (i % 3 == 0) shape.outline(ground.clone().add(0, 0.12, 0), 0.6, p -> Fx.dust(p, edge, 1.1f, 1, 0));
-            if (!quiet && i > 0 && i % 8 == 0) Fx.sound(center, Sound.BLOCK_NOTE_BLOCK_BIT, 0.5f, 0.6f + 1.2f * i / ticks);
-            if (i == 1 && fill != null) grow(fill, ticks - 1);
+            if (i % 2 == 0) shape.outline(ground.clone().add(0, 0.12, 0), 0.9, p -> Fx.dust(p, colour, 0.8f, 1, 0));
             if (i >= ticks) {
                 t.cancel();
-                if (fill != null && fill.isValid()) fill.remove();
                 if (then != null) then.run();
             }
         });

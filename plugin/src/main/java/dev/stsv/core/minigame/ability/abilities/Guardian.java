@@ -308,7 +308,7 @@ public final class Guardian extends Ability implements Blocking {
         Fx.sound(c, Sound.BLOCK_BELL_RESONATE, 1f, 1.4f);
         Fx.sound(c, "guardian.sanctum", 2f, 1f);
         Fx.shockwave(c.clone().add(0, 0.05, 0), r, BLUE);
-        Fx.shakeAround(c, r, ctx.audience());
+        Fx.shakeAround(c, r, ctx.others());
         // the signature: a dawn sky for those near, a flash where the shield bites the ground (its floor thrown up),
         // a wave of light running out to the pillars, a dome of light closing over the sanctuary, the great ward on
         // the ground for as long as it stands; enemies inside stop for a beat and see whose it is

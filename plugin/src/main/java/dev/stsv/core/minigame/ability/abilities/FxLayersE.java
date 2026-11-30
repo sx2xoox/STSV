@@ -52,7 +52,7 @@ final class FxLayersE {
         fx.wave(at, "ability_fx_ring_rose", r * 1.15, big ? 8 : 6, M_PINK);
         Fx.shockwave(at, r, M_PINK);
         fx.debris(at, big ? 7 : 4, big ? 1.3 : 1, 22);
-        Fx.shakeAround(at, r + (big ? 7 : 3), ctx.audience());
+        Fx.shakeAround(at, r + (big ? 7 : 3), ctx.others());
         // 3. the fountain of star sparks
         ctx.later(1, () -> {
             Fx.particle(mid, Particle.FIREWORK, big ? 24 : 12, 0.2, 0.28);
@@ -145,7 +145,7 @@ final class FxLayersE {
             ToolsE.fade(g.clone().add(0, 0.8, 0), P_FLAME, P_ASH, 1.4f, 8, r * 0.35);
         });
         ctx.repeat(6, 5, (task, i) -> Fx.particle(g.clone().add(0, 0.2, 0), Particle.SMALL_FLAME, 2, r * 0.4, 0.01));
-        Fx.shakeAround(g, r + 2, ctx.audience());
+        Fx.shakeAround(g, r + 2, ctx.others());
     }
 
     /** 불사조 변신's take-off: the burst under them, the sunset for the players near, feathers and a pillar of fire. */
@@ -169,7 +169,6 @@ final class FxLayersE {
         // the signature: the sky goes to a burning sunset for the players near, the card on their screens, feathers
         // of fire bursting off the caster as the great wings open
         List<Player> near = fx.near(at, 24);
-        if (!near.contains(me)) near.add(me);
         fx.sky(near, PHOENIX_SUNSET, null, 50);
         fx.cue(near);
         fx.scatter(at.clone().add(0, 1.4, 0), "ability_fx_feather", Material.FEATHER, 6, 2.8, 1f, 1.8, 10);

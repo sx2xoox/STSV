@@ -148,8 +148,7 @@ public final class Smith extends Ability {
         Location hitAt = from.clone().add(f.clone().multiply(1.2));
         ToolsA.flash(ctx, hitAt.clone().add(0, 0.3, 0), HEAT.createBlockData(), 1.4f, 4);
         ToolsA.wave(ctx, hitAt, "ability_fx_ring_hot", Material.ORANGE_CARPET, len * 0.6, 4);
-        Fx.shake(ctx.player());
-        Fx.shakeAround(from, len + 2, ctx.audience());
+        Fx.shakeAround(from, len + 2, ctx.others());
         BlockData floor = ToolsA.floorData(from);
         // three cracks fanning out, red-hot seams in them, the floor spraying up along them
         for (int k = -1; k <= 1; k++) {
@@ -266,7 +265,7 @@ public final class Smith extends Ability {
         BlockData floor = ToolsA.floorData(c);
         c.getWorld().spawnParticle(Particle.BLOCK, c.clone().add(0, 0.3, 0), 50, r * 0.4, 0.2, r * 0.4, 0, floor);
         ToolsA.debris(ctx, c, floor, 7, 1.5);
-        Fx.shakeAround(c, r + 10, ctx.audience());
+        Fx.shakeAround(c, r + 10, ctx.others());
         double inner = r * p.num("anvil_core") / 100.0;
         for (LivingEntity t : ctx.enemiesIn(Shape.circle(r), c)) {
             double d = Math.hypot(t.getLocation().getX() - c.getX(), t.getLocation().getZ() - c.getZ());

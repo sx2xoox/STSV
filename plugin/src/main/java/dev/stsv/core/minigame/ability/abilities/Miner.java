@@ -234,7 +234,7 @@ public final class Miner extends Ability {
         if (hard) {
             Fx.sound(at, Sound.ENTITY_GENERIC_EXPLODE, 0.6f, 1.4f);
             Fx.particle(at.clone().add(0, 0.6, 0), Particle.EXPLOSION, 1, 0, 0);
-            Fx.shakeAround(at, 6, ctx.audience());
+            Fx.shakeAround(at, 6, ctx.others());
             // the wreck: a lamp flash, a ring of dust, a heap of rubble and ore left glinting for a while, smoke
             Fx.particle(at.clone().add(0, 0.7, 0), Particle.FLASH, 1, 0, 0, LAMP);
             FxLayersC.wave(ctx, at.clone().add(0, 0.1, 0), 0.4, 2.4, 4, DUST, ROCK, 1.1f);
@@ -361,7 +361,7 @@ public final class Miner extends Ability {
         debris(at.clone().add(0, 0.5, 0), Material.STONE, 30, r * 0.4);
         Fx.dust(at.clone().add(0, 0.4, 0), DUST, 2f, 14, r * 0.4);
         Fx.shockwave(at.clone().add(0, 0.05, 0), r, ROCK);
-        Fx.shakeAround(at, r + 5, ctx.audience());
+        Fx.shakeAround(at, r + 5, ctx.others());
         Fx.sound(at, "miner.rockfall", 1.6f, 0.9f + ThreadLocalRandom.current().nextFloat() * 0.2f);
         // the landing: a lamp-lit flash, a wave of dust, the floor thrown up in chunks, a heap of rubble left for a
         // while with ore glinting in it, dust hanging in the air after

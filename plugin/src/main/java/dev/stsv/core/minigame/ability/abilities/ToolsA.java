@@ -298,10 +298,8 @@ final class ToolsA {
     /** The ability's card flashed on the screens of the players within r of at but the owner (theirs is the ult banner). */
     static void cue(Ctx ctx, Location at, double r) {
         Component card = BattleArt.badge(ctx.spec());
-        for (Player p : ctx.audience()) {
-            if (p.equals(ctx.player()) || !p.getWorld().equals(at.getWorld()) || p.getLocation().distanceSquared(at) > r * r) continue;
-            p.showTitle(BattleArt.title(card, Component.empty(), 0, 6, 5));
-        }
+        // titles over the fight read as clutter: the hit itself says whose it was
+        if (card == null || r <= 0) return;
     }
 
     /** Everyone within r of at (the owner's enemies) held still for ticks: the blow's weight, a breath of slow motion. */

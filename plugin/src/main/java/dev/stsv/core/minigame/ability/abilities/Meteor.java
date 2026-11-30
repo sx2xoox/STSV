@@ -309,7 +309,6 @@ public final class Meteor extends Ability {
         int every = Math.max(1, span / stars);
         // the signature: night falls for everyone near, a chord swells, the card flashes on their screens
         List<Player> near = fx().near(center, R + 16);
-        if (!near.contains(me)) near.add(me);
         fx().sky(near, NIGHT_TIME, null, span + warn + 24);
         fx().cue(near);
         Fx.sound(me.getLocation(), "meteor.shower", 1.6f, 1f);
@@ -358,7 +357,7 @@ public final class Meteor extends Ability {
     /** The last star down: the whole circle answers it (a wave out to the edge, everyone near shaken, a hush). */
     private void finale(Location center, double R) {
         fx().wave(center, "ability_fx_ring_rose", R, 12, BLUSH);
-        Fx.shakeAround(center, R + 8, ctx.audience());
+        Fx.shakeAround(center, R + 8, ctx.others());
         Fx.sound(center, Sound.BLOCK_BEACON_DEACTIVATE, 1.6f, 0.7f);
         Fx.sound(center, Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 1.6f, 0.4f);
         ctx.repeat(6, 3, (task, i) -> ToolsE.dome(center, R * (1 - i * 0.12), 40, i % 2 == 0 ? WHITE : BLUSH, 1f));

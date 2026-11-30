@@ -155,7 +155,6 @@ public final class Shadow extends Ability {
             ToolsB.ringModel(ctx, t.getLocation().add(0, 0.06, 0), RING, Material.BLACK_CARPET, 0.3, 1.5, 4, 14);
             ToolsB.motes(ctx, at, INK, DUSK, 0.35, 30);
             Fx.hitStop(ctx, t, 3, away.clone().multiply(0.55).setY(0.3));
-            Fx.shake(ctx.player());
         } else {
             Fx.particle(at, Particle.LARGE_SMOKE, 6, 0.2, 0.02);
             Fx.dust(at, DUSK, 1.2f, 6, 0.25);
@@ -320,7 +319,7 @@ public final class Shadow extends Ability {
         ToolsB.chunks(ctx, t.getLocation(), null, 4, 0.3, 14);
         ToolsB.motes(ctx, at, INK, HAZE, 0.6, 60);
         ToolsB.aura(ctx, me, DUSK, INK, 40);
-        Fx.shakeAround(at, 6, ctx.audience());
+        Fx.shakeAround(at, 6, ctx.others());
         Fx.hitStop(ctx, t, 6, face.clone().multiply(0.7).setY(0.35));
     }
 

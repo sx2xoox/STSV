@@ -247,7 +247,6 @@ public final class Angler extends Ability {
         ctx.later(2, () -> ToolsB.fade(at, FOAM, DEEP, 1.3f, 10, 0.4));
         ToolsB.motes(ctx, at, SEA, FOAM, 0.4, 20);
         Fx.hitStop(ctx, t, 3, null);
-        Fx.shake(me);
         int max = p.ticks("pull_seconds");
         ctx.every(2, 1, (task, i) -> {
             if (!t.isValid() || !me.isValid() || i >= max || !ctx.isEnemy(t)) {
@@ -402,7 +401,7 @@ public final class Angler extends Ability {
         ctx.later(2, () -> ToolsB.shock(ctx, c.clone().add(0, 0.2, 0), r * 0.6, r * 1.5, 6, FOAM, DEEP, 1.4f));
         ToolsB.crack(c, 30, r * 0.5);
         ToolsB.chunks(ctx, c, null, 5, 0.3, 16);
-        Fx.shakeAround(c, r + 3, ctx.audience());
+        Fx.shakeAround(c, r + 3, ctx.others());
         ctx.repeat(Math.max(1, hold / 5), 5, (task, i) -> {
             Fx.particle(c.clone().add(0, 0.2, 0), Particle.DRIPPING_WATER, 4, r * 0.5, 0);
             ToolsB.fade(c.clone().add(0, 0.25, 0), SEA, DEEP, 1f, 3, r * 0.5);

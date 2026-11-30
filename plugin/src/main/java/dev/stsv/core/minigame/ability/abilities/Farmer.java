@@ -356,7 +356,7 @@ public final class Farmer extends Ability {
         Fx.sound(c, Sound.BLOCK_ROOTS_BREAK, 1.6f, 0.5f);
         Fx.sound(c, Sound.BLOCK_BIG_DRIPLEAF_TILT_DOWN, 1.4f, 0.5f);
         Fx.sound(c, Sound.BLOCK_AZALEA_LEAVES_BREAK, 1.4f, 0.7f);
-        Fx.shakeAround(c, r + 4, ctx.audience());
+        Fx.shakeAround(c, r + 4, ctx.others());
         Fx.shockwave(c.clone().add(0, 0.05, 0), r, LEAF);
         // the signature: a sudden shower over the field for those near (the field drinks), a flash, a green wave
         // rolling out, a dome of leaves closing like a hand

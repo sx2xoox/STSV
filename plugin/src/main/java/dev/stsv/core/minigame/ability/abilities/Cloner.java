@@ -94,7 +94,7 @@ public final class Cloner extends Ability {
         MindCues.glass(at, Material.LIGHT_BLUE_STAINED_GLASS, 24, 0.5);
         MindCues.chunks(ctx, at, "ability_fx_clone_shard", Material.LIGHT_BLUE_STAINED_GLASS, 0.9f, 6, 0.2, 14);
         MindCues.debris(at.clone().add(0, -1, 0), 10, 0.6);
-        Fx.shakeAround(at, r + 2, ctx.audience());
+        Fx.shakeAround(at, r + 2, ctx.others());
         for (LivingEntity t : ctx.enemiesNear(at, r)) {
             if (ctx.host().decoys().decoy(t) != null) continue;
             ctx.damage(t, p.num("burst_damage"), Hit.Kind.PASSIVE);

@@ -263,7 +263,7 @@ public final class Gambler extends Ability {
                 Fx.sound(c, Sound.ENTITY_FIREWORK_ROCKET_TWINKLE, 1f, 1.1f);
                 Fx.sound(c, Sound.ENTITY_GENERIC_EXPLODE, 0.4f, 1.7f);
                 MindCues.chunks(ctx, c.clone().add(0, 1.2, 0), "ability_fx_card", Material.PINK_CONCRETE, 0.8f, 6, 0.22, 16);
-                Fx.shakeAround(c, r, ctx.audience());
+                Fx.shakeAround(c, r, ctx.others());
                 for (LivingEntity t : ctx.enemiesNear(c, r)) {
                     ctx.damage(t, p.num("face5_damage"), Hit.Kind.ACTIVE);
                     MindCues.impact(ctx, Ctx.middle(t), ROSE, WHITE, 1);

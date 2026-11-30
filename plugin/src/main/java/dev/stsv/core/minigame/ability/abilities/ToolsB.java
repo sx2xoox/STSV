@@ -124,7 +124,7 @@ final class ToolsB {
 
     /** A coloured flash in front of the eyes of every player within r of at (seen by each of them only): a screen cue. */
     static void flash(Ctx ctx, Location at, double r, int rgb) {
-        for (Player p : ctx.audience()) {
+        for (Player p : ctx.others()) {
             if (!p.getWorld().equals(at.getWorld()) || p.getLocation().distanceSquared(at) > r * r) continue;
             Location eye = p.getEyeLocation();
             Location in = eye.add(eye.getDirection().multiply(0.6));

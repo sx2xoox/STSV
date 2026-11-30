@@ -315,13 +315,6 @@ final class MindCues {
      * beat (a hit-stop) and sees the ability's card flash on their screen; the owner keeps the match's own banner.
      */
     static void signature(Ctx ctx, Location c, double r, int rgb, int freezeTicks) {
-        dome(c, Math.min(r, 6), rgb, 1.3f, 4);
-        Player me = ctx.player();
-        Component card = BattleArt.badge(ctx.spec());
-        for (Player o : ctx.audience()) {
-            if (o.equals(me) || !o.getWorld().equals(c.getWorld()) || o.getLocation().distanceSquared(c) > r * r) continue;
-            o.showTitle(BattleArt.title(card, Component.empty(), 0, 4, 6));
-        }
         if (freezeTicks > 0) for (LivingEntity t : ctx.enemiesNear(c, r)) Fx.hitStop(ctx, t, freezeTicks, null);
     }
 

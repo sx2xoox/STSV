@@ -395,4 +395,11 @@ public final class Ctx {
     public Collection<Player> audience() {
         return host.audience();
     }
+
+    /** Everyone watching but the caster: screen cues (shakes, flashes, skies) are for the people hit, never the one hitting. */
+    public java.util.List<Player> others() {
+        java.util.List<Player> out = new java.util.ArrayList<>();
+        for (Player p : host.audience()) if (!p.equals(player)) out.add(p);
+        return out;
+    }
 }

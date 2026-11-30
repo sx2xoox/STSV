@@ -317,7 +317,7 @@ public final class Mirror extends Ability {
         MindCues.glass(a, Material.WHITE_STAINED_GLASS, 20, 0.5);
         MindCues.fadeLine(a, b, 0.2, GLINT, SHIMMER, 1.3f);
         Fx.line(a, b, 0.5, SHIMMER, 0.8f);
-        Fx.shakeAround(a, 6, ctx.audience());
+        Fx.shakeAround(a, 6, ctx.others());
         ctx.later(2, () -> {
             if (!by.isValid() || !ctx.isEnemy(by)) return;
             ctx.damage(by, amount, Hit.Kind.ULTIMATE);

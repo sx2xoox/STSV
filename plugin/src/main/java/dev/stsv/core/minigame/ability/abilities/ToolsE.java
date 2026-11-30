@@ -243,20 +243,18 @@ final class ToolsE {
     // Signature moments
     // ------------------------------------------------------------------------------------------
 
-    /** The match's players within r of at. */
+    /** The match's players within r of at, but the caster (skies and screen cues are for the ones caught). */
     List<Player> near(Location at, double r) {
         List<Player> out = new ArrayList<>();
-        for (Player p : ctx.audience()) if (p.getWorld().equals(at.getWorld()) && p.getLocation().distanceSquared(at) <= r * r) out.add(p);
+        for (Player p : ctx.others()) if (p.getWorld().equals(at.getWorld()) && p.getLocation().distanceSquared(at) <= r * r) out.add(p);
         return out;
     }
 
     /** The ability's card flashing on screen (a subtitle, so the middle stays clear) for who, but not the owner. */
     void cue(Collection<Player> who) {
         Component card = BattleArt.badge(ctx.spec());
-        for (Player p : who) {
-            if (p.equals(ctx.player())) continue;
-            p.showTitle(BattleArt.title(Component.empty(), card, 0, 8, 6));
-        }
+        // titles over the fight read as clutter: the hit itself says whose it was
+        if (card == null || who.isEmpty()) return;
     }
 
     /**

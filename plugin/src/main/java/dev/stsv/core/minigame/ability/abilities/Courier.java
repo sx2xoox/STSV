@@ -271,8 +271,7 @@ public final class Courier extends Ability {
         ToolsB.chunks(ctx, t.getLocation(), null, 3, 0.3, 14);
         ToolsB.chunks(ctx, t.getLocation(), BOX.createBlockData(), 2, 0.35, 14);
         ToolsB.motes(ctx, at, PAPER, KRAFT, 0.6, 30);
-        Fx.shake(me);
-        Fx.shakeAround(at, 4, ctx.audience());
+        Fx.shakeAround(at, 4, ctx.others());
         Fx.hitStop(ctx, t, 4, d.clone().multiply(p.num("dash_knock")).setY(0.4));
         // dazed where they land (a stun now would hold them in place instead of letting them fly)
         ctx.later(9, () -> {
@@ -315,7 +314,6 @@ public final class Courier extends Ability {
         ToolsB.shock(ctx, at.clone().add(0, 0.2, 0), 0.5, 4.0, 6, TAPE, PAPER, 1.4f);
         ToolsB.crack(at, 24, 0.8);
         ToolsB.aura(ctx, me, TAPE, PAPER, p.ticks("sameday_seconds"));
-        Fx.shake(me);
         scraps(at.clone().add(0, 1, 0), 30, 0.6);
         // a stack of parcels bursts off the courier's back as they set off
         for (int k = 0; k < 4; k++) {

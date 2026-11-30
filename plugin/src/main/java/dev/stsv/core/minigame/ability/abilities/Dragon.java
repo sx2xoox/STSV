@@ -312,7 +312,6 @@ public final class Dragon extends Ability {
         // the card on their screens, the caster's staff skull blazing green
         Location centre = start.clone().add(d.clone().multiply(len / 2));
         List<Player> near = fx().near(centre, len / 2 + 14);
-        if (!near.contains(me)) near.add(me);
         fx().sky(near, DUSK, WeatherType.DOWNFALL, warn + p.ticks("breath_pass_seconds") + 26);
         fx().cue(near);
         Location staff = me.getEyeLocation().add(me.getEyeLocation().getDirection().multiply(0.8)).add(0, 0.5, 0);
@@ -367,7 +366,7 @@ public final class Dragon extends Ability {
             Fx.particle(ground, Particle.LARGE_SMOKE, 1, 0.6, 0.02);
             ToolsE.fade(ground.clone().add(0, 0.8, 0), PALE, SMOKE, 2f, 3, 0.9);
             if (i % 3 == 0) Fx.sound(ground, Sound.ENTITY_BLAZE_SHOOT, 1.4f, 0.6f);
-            if (i % 4 == 0) Fx.shakeAround(ground, 6, ctx.audience());
+            if (i % 4 == 0) Fx.shakeAround(ground, 6, ctx.others());
             // the fire lights the ground as it rolls on; every few blocks the floor bursts and is left charred
             if (i % 3 == 0) fx().light(ground.clone().add(0, 0.8, 0), 15, 8);
             double here = Math.clamp(along, 0, len);

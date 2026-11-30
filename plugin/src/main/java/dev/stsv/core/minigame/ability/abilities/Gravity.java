@@ -266,7 +266,7 @@ public final class Gravity extends Ability {
             Fx.dust(at, VOID, 1.8f, 16, r * 0.3);
             Fx.ring(at, r, 30, LILAC, 1.2f);
             FxLayersC.wave(ctx, at, 0.4, r + 0.6, 4, LILAC, VOID, 1.2f);
-            Fx.shakeAround(at, r + 2, ctx.audience());
+            Fx.shakeAround(at, r + 2, ctx.others());
             // after: the pull let go, motes drift up slowly where it was for a second and a half
             Location mid = at.clone();
             ctx.repeat(10, 3, (task, i) -> FxLayersC.fade(mid.clone().add(0, i * 0.08, 0), LILAC, VIOLET, 0.6f, 3, r * 0.35));
@@ -370,7 +370,7 @@ public final class Gravity extends Ability {
             Material m = at.clone().add(0, -0.5, 0).getBlock().getType();
             at.getWorld().spawnParticle(Particle.BLOCK, at.clone().add(0, 0.2, 0), 30, 0.6, 0.2, 0.6, 0.15,
                     (m.isSolid() ? m : Material.STONE).createBlockData());
-            Fx.shakeAround(at, 6 + Math.min(6, from - at.getY()), ctx.audience());
+            Fx.shakeAround(at, 6 + Math.min(6, from - at.getY()), ctx.others());
             // the crater: a spreading violet ring, chunks of the real floor thrown up, a violet well left on the ground,
             // motes rising off it after
             org.bukkit.block.data.BlockData floor = FxLayersC.floor(at, Material.STONE);

@@ -235,7 +235,7 @@ public final class Wind extends Ability {
         ToolsB.shock(ctx, c.clone().add(0, 0.2, 0), r * 0.5, r * 1.6, 6, WHITE, MINT, 1.4f);
         ToolsB.crack(c, 30, r * 0.5);
         ToolsB.chunks(ctx, c, null, 4, 0.35, 16);
-        Fx.shakeAround(c, r + 4, ctx.audience());
+        Fx.shakeAround(c, r + 4, ctx.others());
         Location fc = c.clone();
         fc.setYaw(0);
         fc.setPitch(0);

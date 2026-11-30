@@ -103,7 +103,6 @@ public final class Blinker extends Ability {
             Vector away = t.getLocation().toVector().subtract(ctx.player().getLocation().toVector()).setY(0);
             if (away.lengthSquared() > 1e-6) away.normalize();
             Fx.hitStop(ctx, t, 3, away.multiply(0.65).setY(0.3));
-            Fx.shake(ctx.player());
         } else if (hit.basic()) {
             Fx.particle(at, Particle.CRIT, 6, 0.2, 0.2);
             Fx.dust(at, RIFT, 1f, 4, 0.2);
@@ -204,7 +203,7 @@ public final class Blinker extends Ability {
         ToolsB.chunks(ctx, themTo, null, 3, 0.3, 12);
         ToolsB.motes(ctx, Ctx.middle(target), RIFT, CRACK, 0.5, 40);
         Fx.hitStop(ctx, target, 4, null);
-        Fx.shakeAround(themTo, 6, ctx.audience());
+        Fx.shakeAround(themTo, 6, ctx.others());
         ctx.damage(target, p.num("swap_damage"), Hit.Kind.ULTIMATE);
         ctx.stun(target, p.ticks("swap_stun"));
         teleported();

@@ -285,7 +285,7 @@ public final class Curse extends Ability {
         MindCues.wave(ctx, c.clone().add(0, 0.15, 0), 0.5, 6, 6, VIOLET, WHISPER, 1.5f);
         MindCues.debris(c, 16, 1.0);
         Fx.particle(c.clone().add(0, 1.5, 0), Particle.WITCH, 40, 0.8, 0.1);
-        Fx.shakeAround(c, 8, ctx.audience());
+        Fx.shakeAround(c, 8, ctx.others());
         MindCues.signature(ctx, c, p.num("ban_radius"), VIOLET, 3);
         for (LivingEntity t : foes) {
             Ban ban = Ban.pick(ThreadLocalRandom.current().nextDouble());

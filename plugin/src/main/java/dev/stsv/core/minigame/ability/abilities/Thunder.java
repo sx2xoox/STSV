@@ -298,7 +298,7 @@ public final class Thunder extends Ability {
         ToolsA.debris(ctx, at, ToolsA.floorData(at), 3, 1.2);
         ToolsA.kick(at, ToolsA.floorData(at), r * 0.8, 10);
         ToolsA.blot(ctx, at, SCORCH.createBlockData(), r * 0.55, 2, 60, false);
-        Fx.shakeAround(at, r + 6, ctx.audience());
+        Fx.shakeAround(at, r + 6, ctx.others());
         for (LivingEntity t : ctx.enemiesIn(Shape.circle(r), at)) {
             if (!struck.add(t.getUniqueId())) {
                 ctx.knockUp(t, p.num("storm_lift") * 0.6, p.ticks("storm_airborne"));

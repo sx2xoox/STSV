@@ -42,10 +42,18 @@ public final class TempBlocks {
         return b.getType().isAir() || (b.isPassable() && !b.isLiquid() && b.getType() != org.bukkit.Material.WATER);
     }
 
+    /** Does a living body (players, dummies, clones) overlap b? */
+    private static boolean occupied(Block b) {
+        org.bukkit.util.BoundingBox box = org.bukkit.util.BoundingBox.of(b);
+        return !b.getWorld().getNearbyEntities(box, e -> e instanceof org.bukkit.entity.LivingEntity).isEmpty();
+    }
+
     /** Puts data at b for ticks (owner: whose); false when the spot is taken. A block placed twice keeps its first "before". */
     public boolean place(UUID owner, Block b, BlockData data, int ticks) {
         Placed old = placed.get(b);
         if (old == null && !free(b)) return false;
+        // never inside anyone (the caster above all): a solid block in a body traps or shoves them
+        if (old == null && data.getMaterial().isSolid() && occupied(b)) return false;
         String before = old != null ? old.before : b.getBlockData().getAsString();
         b.setBlockData(data, false);
         placed.put(b, new Placed(owner, b, before, now + Math.max(1, ticks)));

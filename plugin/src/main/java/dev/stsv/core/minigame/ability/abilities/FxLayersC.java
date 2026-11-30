@@ -243,9 +243,8 @@ final class FxLayersC {
     /** The ability's card flashed on the screens of the players in who (caught by an ultimate: they see whose). */
     static void cue(Ctx ctx, Collection<? extends LivingEntity> who) {
         Component card = BattleArt.badge(ctx.spec());
-        for (LivingEntity t : who) {
-            if (t instanceof Player p && !p.equals(ctx.player())) p.showTitle(BattleArt.title(card, Component.empty(), 0, 8, 6));
-        }
+        // titles over the fight read as clutter: the hit itself says whose it was
+        if (card == null || who.isEmpty()) return;
     }
 
     /** One of the ability's own sounds with a vanilla layer under it (heard without the pack too). */
@@ -267,7 +266,7 @@ final class FxLayersC {
     /** Players (other than none) within r of c. */
     static java.util.List<Player> playersNear(Ctx ctx, Location c, double r) {
         java.util.List<Player> out = new java.util.ArrayList<>();
-        for (Player p : ctx.audience()) if (p.getWorld().equals(c.getWorld()) && p.getLocation().distanceSquared(c) <= r * r) out.add(p);
+        for (Player p : ctx.others()) if (p.getWorld().equals(c.getWorld()) && p.getLocation().distanceSquared(c) <= r * r) out.add(p);
         return out;
     }
 

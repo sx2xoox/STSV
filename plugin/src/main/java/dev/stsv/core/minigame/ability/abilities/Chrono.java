@@ -198,7 +198,7 @@ public final class Chrono extends Ability {
         Fx.sound(c, Sound.BLOCK_BEACON_DEACTIVATE, 1f, 1.4f);
         Fx.sound(c, "chrono.stop", 2f, 1f);
         Fx.shockwave(c.clone().add(0, 0.1, 0), r, GOLD);
-        Fx.shakeAround(c, r + 4, ctx.audience());
+        Fx.shakeAround(c, r + 4, ctx.others());
         // the stopped moment: a grey dome closing over the field, the sky held still in old gold for those near, the
         // clock's two hands on the face (the minute hand running, the hour hand creeping)
         Fx.particle(c.clone().add(0, 1, 0), Particle.FLASH, 1, 0, 0, GOLD);
