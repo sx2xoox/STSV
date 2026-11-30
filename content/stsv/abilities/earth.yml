@@ -21,7 +21,7 @@ active:
   text: "땅을 내리쳐 앞으로 {rise_length}칸, 땅이 차례로 솟구칩니다. 맞은 적은 {rise_damage} 피해를 입고 {rise_knockup}초 떠오릅니다."
 ultimate:
   name: 지진
-  text: "{quake_warning}초 뒤 주변 {quake_radius}칸이 {quake_count}번 흔들립니다. 한 번마다 {quake_damage} 피해, {quake_slow_seconds}초 {quake_slow}% 느려짐."
+  text: "곧바로 주변 {quake_radius}칸 땅이 솟구칩니다. 안의 적은 {quake_damage} 피해를 입고 {quake_root}초 땅에 붙잡힌 뒤, 두 번째 흔들림에 {quake_final} 피해를 입고 튀어 오르며 {quake_slow_seconds}초 {quake_slow}% 느려집니다."
 params:
   steady_percent: 50
   rise_length: 12
@@ -31,9 +31,9 @@ params:
   rise_lift: 0.75
   rise_knockup: 0.6
   quake_radius: 7
-  quake_warning: 1
-  quake_count: 3
   quake_interval: 0.5
-  quake_damage: 3
+  quake_root: 0.5
+  quake_damage: 5
+  quake_final: 3
   quake_slow: 30
   quake_slow_seconds: 1

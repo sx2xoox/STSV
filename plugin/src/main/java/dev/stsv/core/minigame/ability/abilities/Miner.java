@@ -7,6 +7,7 @@ import dev.stsv.core.minigame.ability.kit.Fx;
 import dev.stsv.core.minigame.ability.kit.Hit;
 import dev.stsv.core.minigame.ability.kit.Result;
 import dev.stsv.core.minigame.ability.kit.Shape;
+import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -14,6 +15,7 @@ import org.bukkit.Sound;
 import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
 import org.joml.Quaternionf;
@@ -21,8 +23,10 @@ import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -33,8 +37,8 @@ import java.util.concurrent.ThreadLocalRandom;
  *       cut, a shield that swallowed it whole), with a crack of split stone</li>
  *   <li>active 광차 굴리기: an ore cart rattles off along the ground where they look, follows the floor's ups and
  *       downs, and smashes into the first enemy (a big shove), coming apart in planks and ore</li>
- *   <li>ultimate 낙석: the roof comes down round them: warning circles (on the enemies near, the rest around), a
- *       boulder over each, falling one after another; each crushes and stuns</li>
+ *   <li>ultimate 낙석: three boulders crash down where they look, one on the spot and one each side, right after
+ *       each other; whoever they catch is crushed and stunned (once each)</li>
  * </ul>
  * Colour language: dusty khaki, stone grey, the lamp's warm yellow.
  */
@@ -271,42 +275,38 @@ public final class Miner extends Ability {
     @Override
     public Result ultimate() {
         Player me = ctx.player();
-        Location c = me.getLocation();
-        double r = p.num("rock_area");
-        int n = p.integer("rock_count");
+        Location eye = me.getEyeLocation();
+        Vector look = eye.getDirection();
+        double range = p.num("rock_range");
+        RayTraceResult ray = ctx.world().rayTraceBlocks(eye, look, range, FluidCollisionMode.NEVER, true);
+        Location aim = ray != null ? ray.getHitPosition().toLocation(ctx.world()).subtract(look.clone().multiply(0.4))
+                : eye.clone().add(look.clone().multiply(range));
+        Location c = ctx.standAt(aim);
+        for (int dy = 2; c == null && dy < 12; dy += 2) c = ctx.standAt(aim.clone().subtract(0, dy, 0));
+        if (c == null || !ctx.host().inArena(c)) return Result.fail("돌이 떨어질 곳이 없음");
+        // the rocks: one on the spot, the rest beside it across the line of sight, never on the miner
+        Vector flat = look.clone().setY(0);
+        if (flat.lengthSquared() < 1e-6) flat = new Vector(0, 0, 1);
+        flat.normalize();
+        Vector side = new Vector(-flat.getZ(), 0, flat.getX()).multiply(p.num("rock_radius") * 1.2);
         List<Location> spots = new ArrayList<>();
-        for (LivingEntity t : ctx.enemiesNear(c, r)) if (spots.size() < n / 2) add(spots, t.getLocation());
-        ThreadLocalRandom rnd = ThreadLocalRandom.current();
-        for (int tries = 0; spots.size() < n && tries < 40; tries++) {
-            double a = rnd.nextDouble(Math.PI * 2), d = 2 + rnd.nextDouble(r - 2);
-            add(spots, c.clone().add(Math.cos(a) * d, 0, Math.sin(a) * d));
-        }
-        if (spots.isEmpty()) return Result.fail("돌이 떨어질 곳이 없음");
-        Fx.sound(c, Sound.AMBIENT_CAVE, 1.6f, 0.6f);
+        add(spots, c);
+        add(spots, c.clone().add(side));
+        add(spots, c.clone().subtract(side));
+        spots.removeIf(s -> s.distanceSquared(me.getLocation()) < 2.5 * 2.5);
+        if (spots.isEmpty()) return Result.fail("너무 가까움");
         Fx.sound(c, Sound.BLOCK_POINTED_DRIPSTONE_FALL, 1.4f, 0.5f);
-        Fx.sound(c, Sound.ENTITY_RAVAGER_STEP, 1.4f, 0.5f);
         Fx.sound(c, "miner.cart", 1.2f, 0.55f);
-        int warn = p.ticks("rock_warning");
-        // the signature: the roof closes over the arena for those near (the sky goes dark as a mine), the miner's lamp
-        // flares, a helix of dust winds up them; the stones overhead are lit from below
-        sky.tint(ctx, c, r + 6, 15_200, null, warn + spots.size() * 3 + 24);
-        Fx.particle(me.getEyeLocation().add(0, 0.4, 0), Particle.FLASH, 1, 0, 0, LAMP);
-        FxLayersC.helix(me.getLocation(), 0.7, 2.3, 1.5, 14, 2, DUST, ROCK, 0.8f, 0);
-        FxLayersC.wave(ctx, c.clone().add(0, 0.1, 0), 0.5, r, 6, DUST, ROCK, 1.1f);
+        int fall = p.ticks("rock_warning");
+        Set<UUID> hit = new HashSet<>();
         for (int k = 0; k < spots.size(); k++) {
             Location at = spots.get(k);
-            int when = warn + k * 3;
+            int when = fall + k * 2;
             List<Part> boulder = boulder(at);
-            ctx.later(when - 8, () -> drop(boulder));
-            ctx.repeat(when / 2, 2, (task, i) -> {
-                at.getWorld().spawnParticle(Particle.FALLING_DUST, at.clone().add(0, 6, 0), 2, 0.8, 1.5, 0.8, 0, Material.GRAVEL.createBlockData());
-                // its shadow gathering on the ground as it nears
-                if (i % 3 == 0) FxLayersC.fadeRing(at.clone().add(0, 0.08, 0), p.num("rock_radius") * (0.3 + 0.7 * i / Math.max(1.0, when / 2.0)),
-                        12, ROCK, 0x2A2622, 1.1f, i * 0.4);
-            });
-            var tg = ctx.telegraph(Shape.circle(p.num("rock_radius")), at, when);
-            if (k > 0) tg.quiet();
-            tg.then(() -> land(at, boulder));
+            ctx.later(k * 2 + 1, () -> drop(boulder, fall - 1));
+            // only its shadow on the ground, growing as it falls
+            FxLayersC.fadeRing(at.clone().add(0, 0.08, 0), p.num("rock_radius") * 0.6, 12, ROCK, 0x2A2622, 1.1f, 0);
+            ctx.later(when, () -> land(at, boulder, hit));
         }
         return Result.ok();
     }
@@ -341,41 +341,28 @@ public final class Miner extends Ability {
         return out;
     }
 
-    private void drop(List<Part> boulder) {
+    private void drop(List<Part> boulder, int ticks) {
         for (Part c : boulder) {
             if (!c.d.isValid()) continue;
             Transformation t = c.d.getTransformation();
             c.d.setInterpolationDelay(0);
-            c.d.setInterpolationDuration(8);
+            c.d.setInterpolationDuration(ticks);
             c.d.setTransformation(new Transformation(new Vector3f(c.at), t.getLeftRotation(), t.getScale(), t.getRightRotation()));
         }
     }
 
-    private void land(Location at, List<Part> boulder) {
+    private void land(Location at, List<Part> boulder, Set<UUID> hit) {
         double r = p.num("rock_radius");
         Fx.sound(at, Sound.ENTITY_GENERIC_EXPLODE, 1f, 0.7f);
         Fx.sound(at, Sound.BLOCK_STONE_BREAK, 1.4f, 0.5f);
         Fx.sound(at, Sound.BLOCK_ANVIL_LAND, 0.6f, 0.5f);
-        Fx.particle(at.clone().add(0, 0.5, 0), Particle.EXPLOSION, 1, 0, 0);
-        Fx.particle(at.clone().add(0, 0.3, 0), Particle.DUST_PLUME, 12, r * 0.4, 0.05);
-        debris(at.clone().add(0, 0.5, 0), Material.STONE, 30, r * 0.4);
-        Fx.dust(at.clone().add(0, 0.4, 0), DUST, 2f, 14, r * 0.4);
-        Fx.shockwave(at.clone().add(0, 0.05, 0), r, ROCK);
         Fx.shakeAround(at, r + 5, ctx.others());
         Fx.sound(at, "miner.rockfall", 1.6f, 0.9f + ThreadLocalRandom.current().nextFloat() * 0.2f);
-        // the landing: a lamp-lit flash, a wave of dust, the floor thrown up in chunks, a heap of rubble left for a
-        // while with ore glinting in it, dust hanging in the air after
-        Fx.particle(at.clone().add(0, 0.8, 0), Particle.FLASH, 1, 0, 0, LAMP);
+        // the landing in two layers: stone bursting off the impact, a wave of dust rolling out
+        debris(at.clone().add(0, 0.5, 0), Material.STONE, 30, r * 0.4);
         FxLayersC.wave(ctx, at.clone().add(0, 0.1, 0), 0.4, r + 0.8, 4, DUST, ROCK, 1.3f);
-        org.bukkit.block.data.BlockData floor = FxLayersC.floor(at, Material.STONE);
-        FxLayersC.crumble(at.clone().add(0, 0.2, 0), floor, 12, r * 0.4);
-        FxLayersC.chunks(ctx, at, floor, 1, 1.0, 0.35f);
-        FxLayersC.decal(ctx, at, "ability_fx_rubble", Material.GRAVEL, 2.4f, ThreadLocalRandom.current().nextFloat() * 360f, 3, 46, 12);
-        Location haze = at.clone();
-        ctx.repeat(8, 4, (task, k) -> FxLayersC.fade(haze.clone().add(0, 0.6 + k * 0.12, 0), DUST, ROCK, 1.0f, 3, r * 0.5));
-        List<LivingEntity> crushed = ctx.enemiesIn(Shape.circle(r), at);
-        FxLayersC.cue(ctx, crushed);
-        for (LivingEntity t : crushed) {
+        for (LivingEntity t : ctx.enemiesIn(Shape.circle(r), at)) {
+            if (!hit.add(t.getUniqueId())) continue;
             ctx.damage(t, p.num("rock_damage"), Hit.Kind.ULTIMATE);
             ctx.stun(t, p.ticks("rock_stun"));
             Fx.hitStop(ctx, t, 2, null);

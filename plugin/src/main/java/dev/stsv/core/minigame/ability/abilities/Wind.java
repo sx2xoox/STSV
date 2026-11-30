@@ -34,10 +34,10 @@ import java.util.concurrent.ThreadLocalRandom;
  * 바람술사 (wind): a great feather fan; the wind carries its holder and throws everyone else about.
  * <ul>
  *   <li>passive 가벼운 몸: a second jump in the air (a fresh press of jump while airborne: a puff of wind underfoot)</li>
- *   <li>active 돌풍: one sweep of the fan: a cone of wind in front hurts and hurls enemies away, and the recoil throws the
- *       fan's holder back and up (with the second jump given back)</li>
- *   <li>ultimate 회오리: after a warning ring, a tornado stands where they looked: everyone inside is sucked round and to
- *       the middle, hurt and tossed up again and again; leaves, grass and dust whirl up its funnel</li>
+ *   <li>active 돌풍: one sweep of the fan: a cone of wind in front hurts and hurls enemies away, and the holder leaps
+ *       forward on it; the landing puffs out and hurts again (the second jump given back)</li>
+ *   <li>ultimate 회오리: a tornado stands at once where they looked: everyone inside is torn up and hurt, held whirling
+ *       in the funnel, then slammed into the ground</li>
  * </ul>
  * Colour language: mint wind, white gusts, a touch of leaf green.
  */
@@ -170,13 +170,34 @@ public final class Wind extends Ability {
             ToolsB.fade(Ctx.middle(t), WHITE, LEAF, 1.1f, 8, 0.35);
             Fx.sound(t.getLocation(), Sound.ENTITY_BREEZE_DEFLECT, 0.8f, 0.8f);
         }
-        // a few leaves still turning in the air where the gust went
-        ToolsB.motes(ctx, c.clone().add(dir.clone().multiply(len * 0.6)).add(0, 0.8, 0), LEAF, MINT, len * 0.25, 24);
-        // the recoil: back and up, and the second jump given back for the landing
-        ctx.dash(dir.clone().multiply(-p.num("gust_recoil")).setY(0.55));
+        // the leap: forward on the gust's back, low and fast, and the second jump given back for the landing
+        ctx.dash(dir.clone().multiply(p.num("gust_leap")).setY(0.42));
         air.recharge();
         Fx.particle(c.clone().add(0, 0.2, 0), Particle.CLOUD, 12, 0.3, 0.06);
+        ctx.every(4, 1, (task, i) -> {
+            Player m = ctx.player();
+            if (!m.isValid() || i > 30) {
+                task.cancel();
+                return;
+            }
+            if (!((org.bukkit.entity.Entity) m).isOnGround()) return;
+            task.cancel();
+            land(m.getLocation());
+        });
         return Result.ok();
+    }
+
+    /** The leap's landing: a puff of wind round the feet that hurts and pops up everyone close. */
+    private void land(Location at) {
+        double r = p.num("land_radius");
+        Fx.sound(at, Sound.ENTITY_WIND_CHARGE_WIND_BURST, 1f, 1.1f);
+        Fx.particle(at.clone().add(0, 0.3, 0), Particle.GUST, 1, 0, 0);
+        ToolsB.ringModel(ctx, at.clone().add(0, 0.06, 0), RING, Material.LIME_STAINED_GLASS_PANE, 0.4, r * 1.2, 4, 8);
+        for (LivingEntity t : ctx.enemiesNear(at.clone().add(0, 1, 0), r)) {
+            ctx.damage(t, p.num("land_damage"), Hit.Kind.ACTIVE);
+            ctx.knock(t, at, 0.5, 0.5);
+            Fx.particle(Ctx.middle(t), Particle.SMALL_GUST, 2, 0.3, 0);
+        }
     }
 
     // ------------------------------------------------------------------------------------------
@@ -198,26 +219,8 @@ public final class Wind extends Ability {
     public Result ultimate() {
         Location c = aim(p.num("tornado_range"));
         if (c == null || !ctx.host().inArena(c)) return Result.fail("회오리를 일으킬 곳이 없음");
-        double r = p.num("tornado_radius");
-        Fx.sound(ctx.player().getLocation(), Sound.ENTITY_BREEZE_INHALE, 1.2f, 0.6f);
-        Fx.sound(c, Sound.ENTITY_BREEZE_CHARGE, 1.2f, 0.5f);
-        Fx.sound(c, "wind.inhale", 1.4f, 1f);
         Fx.sound(ctx.player().getLocation(), "wind.inhale", 0.8f, 1.1f);
-        int warn = p.ticks("tornado_warning");
-        // the air drawn in: a ring of wind on the ground closing on the middle as the warning fills
-        ToolsB.ringModel(ctx, c.clone().add(0, 0.08, 0), RING, Material.LIME_STAINED_GLASS_PANE, r * 1.4, 0.4, warn, warn + 2);
-        ToolsB.aura(ctx, ctx.player(), MINT, SKY, warn + 10);
-        // the wind gathering in the warning circle
-        ctx.repeat(warn, 2, (task, i) -> {
-            double a = i * 0.9;
-            for (int k = 0; k < 3; k++) {
-                double b = a + k * Math.PI * 2 / 3;
-                Fx.dust(c.clone().add(Math.cos(b) * r * 0.8, 0.3, Math.sin(b) * r * 0.8), MINT, 1.1f, 1, 0.05);
-            }
-            Fx.particle(c.clone().add(0, 0.2, 0), Particle.CLOUD, 2, r * 0.3, 0.02);
-            ToolsB.fade(c.clone().add(Math.cos(-a) * r, 0.4, Math.sin(-a) * r), SKY, MINT, 1f, 2, 0.1);
-        });
-        ctx.telegraph(Shape.circle(r), c, warn).then(() -> tornado(c, r));
+        tornado(c, p.num("tornado_radius"));
         return Result.ok();
     }
 
@@ -228,14 +231,17 @@ public final class Wind extends Ability {
         Fx.sound(c, Sound.ENTITY_BREEZE_WHIRL, 1.5f, 0.6f);
         Fx.sound(c, Sound.ITEM_ELYTRA_FLYING, 1.2f, 0.7f);
         Fx.sound(c, "wind.tornado", 1.6f, 0.9f);
-        Fx.particle(c.clone().add(0, 0.5, 0), Particle.GUST_EMITTER_SMALL, 1, 0, 0);
-        // the signature: a mint flash for everyone near, the ground ring and dust thrown out, the funnel rising
-        ToolsB.flash(ctx, c, r + 5, MINT);
-        Fx.shockwave(c, r, MINT);
-        ToolsB.shock(ctx, c.clone().add(0, 0.2, 0), r * 0.5, r * 1.6, 6, WHITE, MINT, 1.4f);
-        ToolsB.crack(c, 30, r * 0.5);
-        ToolsB.chunks(ctx, c, null, 4, 0.35, 16);
-        Fx.shakeAround(c, r + 4, ctx.others());
+        Map<UUID, Long> lifted = new HashMap<>();
+        // the signature in two layers: a ring of wind thrown out over the ground, and the funnel rising at once
+        ToolsB.shock(ctx, c.clone().add(0, 0.2, 0), r * 0.5, r * 1.3, 5, WHITE, MINT, 1.4f);
+        Fx.shakeAround(c, r + 2, ctx.others());
+        // everyone in reach is torn off the ground at once
+        for (LivingEntity t : ctx.enemiesIn(Shape.circle(r), c)) {
+            ctx.damage(t, p.num("tornado_damage"), Hit.Kind.ULTIMATE);
+            ctx.knockUp(t, p.num("tornado_lift"), p.ticks("tornado_seconds"));
+            lifted.put(t.getUniqueId(), ctx.now());
+            Fx.particle(Ctx.middle(t), Particle.SMALL_GUST, 2, 0.3, 0);
+        }
         Location fc = c.clone();
         fc.setYaw(0);
         fc.setPitch(0);
@@ -247,10 +253,9 @@ public final class Wind extends Ability {
         List<BlockDisplay> bits = new ArrayList<>();
         for (int k = 0; k < 10; k++)
             bits.add(ctx.track(ctx.block(c, DEBRIS[k % DEBRIS.length].createBlockData(), (float) rnd.nextDouble(0.22, 0.45), false), ticks + 2));
-        Map<UUID, Long> lifted = new HashMap<>();
         double[] phase = new double[bits.size()];
         for (int k = 0; k < phase.length; k++) phase[k] = rnd.nextDouble(0, 1);
-        ctx.area(Shape.circle(r + 0.5), c).duration(ticks).every(p.ticks("tornado_interval"))
+        ctx.area(Shape.circle(r + 0.5), c).duration(ticks)
                 .draw((ctr, age) -> {
                     double spin = age * 0.45;
                     // the funnel: spiral bands, narrow at the ground, wide at the top
@@ -264,7 +269,6 @@ public final class Wind extends Ability {
                     }
                     if (age % 3 == 0) Fx.particle(ctr.clone().add(0, 0.3, 0), Particle.CLOUD, 4, r * 0.25, 0.04);
                     if (age % 6 == 0) Fx.particle(ctr.clone().add(0, 2 + rnd.nextDouble() * 3, 0), Particle.SMALL_GUST, 1, 0.8, 0);
-                    if (age % 10 == 0) Fx.ring(ctr.clone().add(0, 0.12, 0), r, 30, LEAF, 1f);
                     if (age % 20 == 0) Fx.sound(ctr, Sound.ENTITY_BREEZE_WHIRL, 1.3f, 0.6f + age * 0.004f);
                     if (age % 24 == 12) Fx.sound(ctr, "wind.tornado", 1.4f, 0.9f + (age % 48 == 12 ? 0.05f : 0f));
                     // the funnel model turning (a quarter turn every 4 ticks, eased) and following the centre
@@ -279,29 +283,19 @@ public final class Wind extends Ability {
                         double h = t * 6, w = 0.6 + h * 0.4, a = spin * 1.2 + k * 2.4;
                         b.teleport(ctr.clone().add(Math.cos(a) * w, h, Math.sin(a) * w));
                     }
-                    // the suck: round and in, for everyone near the edge or inside (not while a toss carries them up)
+                    // the suck: round, in and held up in the funnel
                     if (age % 3 != 0) return;
                     for (LivingEntity t : ctx.enemiesNear(ctr.clone().add(0, 1, 0), r + 1.5)) {
                         Long up = lifted.get(t.getUniqueId());
-                        if (up != null && ctx.now() - up < 7) continue;
+                        if (up != null && ctx.now() - up < 6) continue;
                         Vector in = ctr.toVector().subtract(t.getLocation().toVector()).setY(0);
                         double d = in.length();
                         if (d < 0.3) continue;
                         in.normalize();
                         Vector round = new Vector(-in.getZ(), 0, in.getX());
                         Vector want = in.multiply(pull * Math.min(1, d / 1.5)).add(round.multiply(pull * 1.2));
-                        t.setVelocity(want.setY(t.isOnGround() ? 0 : Math.min(0, t.getVelocity().getY())));
+                        t.setVelocity(want.setY(up != null ? 0.12 : 0));
                         t.setFallDistance(0);
-                    }
-                })
-                .onTick((inside, i) -> {
-                    for (LivingEntity t : inside) {
-                        ctx.damage(t, p.num("tornado_damage"), Hit.Kind.ULTIMATE);
-                        ctx.knockUp(t, p.num("tornado_lift"), p.ticks("tornado_lift_seconds"));
-                        lifted.put(t.getUniqueId(), ctx.now());
-                        Fx.particle(Ctx.middle(t), Particle.SMALL_GUST, 2, 0.3, 0);
-                        Fx.dust(Ctx.middle(t), WHITE, 1.2f, 6, 0.4);
-                        Fx.soundVaried(t.getLocation(), Sound.ENTITY_BREEZE_DEFLECT, 0.8f, 0.9f);
                     }
                 })
                 .onEnd(ctr -> {
@@ -309,13 +303,17 @@ public final class Wind extends Ability {
                     if (funnel.isValid()) Models.pose(funnel, new Vector3f(0, 2f, 0), new Quaternionf().rotateY(4f), big * 1.6f * 0.02f, 6);
                     if (ctr == null) return;
                     Fx.sound(ctr, "wind.gust", 1.4f, 0.7f);
-                    ToolsB.ringModel(ctx, ctr.clone().add(0, 0.08, 0), RING, Material.LIME_STAINED_GLASS_PANE, r * 0.6, r * 1.8, 6, 12);
-                    ToolsB.motes(ctx, ctr.clone().add(0, 0.6, 0), LEAF, SKY, r * 0.5, 50);
-                    Fx.sound(ctr, Sound.ENTITY_BREEZE_DEATH, 1f, 1.2f);
                     Fx.sound(ctr, Sound.ENTITY_WIND_CHARGE_WIND_BURST, 1.2f, 0.6f);
-                    Fx.particle(ctr.clone().add(0, 1.5, 0), Particle.CLOUD, 40, r * 0.5, 0.08);
-                    Fx.particle(ctr.clone().add(0, 0.5, 0), Particle.GUST, 2, r * 0.3, 0);
-                    ctr.getWorld().spawnParticle(Particle.BLOCK, ctr.clone().add(0, 1, 0), 30, r * 0.4, 1, r * 0.4, 0, DEBRIS[0].createBlockData());
+                    Fx.sound(ctr, Sound.ENTITY_PLAYER_ATTACK_KNOCKBACK, 1.2f, 0.6f);
+                    // the slam: the funnel lets go and drives everyone in it into the ground
+                    ToolsB.ringModel(ctx, ctr.clone().add(0, 0.08, 0), RING, Material.LIME_STAINED_GLASS_PANE, r * 0.4, r * 1.5, 5, 10);
+                    Fx.particle(ctr.clone().add(0, 0.5, 0), Particle.CLOUD, 40, r * 0.5, 0.08);
+                    for (LivingEntity t : ctx.enemiesNear(ctr.clone().add(0, 2, 0), r + 2.5)) {
+                        if (!lifted.containsKey(t.getUniqueId()) && !ctx.enemiesIn(Shape.circle(r + 0.5), ctr).contains(t)) continue;
+                        ctx.damage(t, p.num("tornado_slam"), Hit.Kind.ULTIMATE);
+                        Fx.hitStop(ctx, t, 3, new Vector(0, -1.4, 0));
+                        if (t instanceof Player tp) Fx.shake(tp);
+                    }
                 })
                 .start();
     }

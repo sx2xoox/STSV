@@ -20,14 +20,13 @@ active:
   text: "박쥐 떼와 함께 {dash_distance}칸 돌진합니다. 지나간 적은 {dash_damage} 피해를 입고 {dash_dark_seconds}초 눈앞이 어두워집니다."
 ultimate:
   name: 피의 밤
-  text: "{night_warning}초 뒤 나를 따라다니는 반지름 {night_radius}칸 붉은 원이 {night_seconds}초 동안 펼쳐집니다. 안의 적은 0.5초마다 {night_damage} 피해를 입고 어두워지며, 그만큼 내가 회복합니다."
+  text: "곧바로 {night_seconds}초 동안 내 주변 {night_radius}칸이 밤이 됩니다. 안의 적은 0.5초마다 {night_damage} 피해를 입고 어두워지며, 그만큼 내가 회복합니다."
 params:
   drain_percent: 15
   dash_distance: 6
   dash_width: 1.6
   dash_damage: 3
   dash_dark_seconds: 1
-  night_warning: 0.5
   night_radius: 7
   night_seconds: 3
   night_damage: 1

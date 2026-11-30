@@ -31,8 +31,8 @@ import java.util.Set;
  *   <li>passive 내 땅: standing on or near something they built, they take less damage (a ring of sawdust shows it)</li>
  *   <li>active 벽: a timber wall springs up a few steps ahead across their view, row by row (never inside anyone),
  *       stopping people and projectiles, and falls apart in splinters when its time is up</li>
- *   <li>ultimate 가두기: an enemy in sight is marked; a moment later a stone cell (four walls with barred windows, a roof)
- *       slams up round them, two by two inside, that nothing breaks; when it ends the roof caves in on them</li>
+ *   <li>ultimate 요새: at once stone walls (barred windows at the top) slam up round the builder, throwing out and
+ *       hurting anyone too close; inside, the builder heals while the walls stand</li>
  * </ul>
  * Colour language: pale oak, sawdust, grey stone, the iron of the mallet's band.
  */
@@ -226,9 +226,8 @@ public final class Builder extends Ability {
         Fx.sound(c, Sound.BLOCK_SCAFFOLDING_PLACE, 1f, 0.7f);
         Fx.sound(at, Sound.ITEM_BOOK_PAGE_TURN, 0.8f, 0.6f);
         Fx.sound(c, "builder.wall", 1.2f, 1f);
-        // the chalk line snapped along the footing first, then it rises row by row
+        // it rises row by row
         Location first = bases.get(0).getLocation().add(0.5, 0.05, 0.5), last = bases.get(bases.size() - 1).getLocation().add(0.5, 0.05, 0.5);
-        Fx.line(first, last, 0.2, DUST, 1.1f);
         ToolsB.fade(c.clone().add(0, 0.2, 0), DUST, OAK, 1.2f, 10, width * 0.3);
         ToolsB.crack(c, 16, width * 0.3);
         List<Block> built = new ArrayList<>();
@@ -260,116 +259,54 @@ public final class Builder extends Ability {
     @Override
     public Result ultimate() {
         Player me = ctx.player();
-        LivingEntity t = ctx.enemyInSight(p.num("cage_range"), 0.5);
-        if (t == null) return Result.fail("보이는 적이 없음");
-        int warn = p.ticks("cage_warning");
-        Fx.sound(me.getLocation(), Sound.BLOCK_ANVIL_USE, 0.8f, 1.4f);
-        Fx.sound(t.getLocation(), Sound.BLOCK_STONE_PLACE, 1.2f, 0.6f);
-        Fx.sound(t.getLocation(), "builder.knock", 1.2f, 0.6f);
-        if (t instanceof Player tp) Fx.shake(tp);
-        Location where = t.getLocation();
-        // the footprint chalked out round the mark, a ring of sawdust closing in on it
-        ToolsB.ringModel(ctx, where.clone().add(0, 0.06, 0), RING, Material.BIRCH_PRESSURE_PLATE, 2.4, 1.2, warn, warn + 2);
-        ToolsB.aura(ctx, me, DUST, STONE, warn + 6);
-        ctx.telegraph(Shape.circle(p.num("cage_escape")), where, warn).then(() -> cage(t, where));
-        // a builder's line drawn from the mallet to the mark
-        ctx.repeat(warn, 2, (task, i) -> {
-            if (t.isValid()) Fx.line(Ctx.middle(me), Ctx.middle(t), 0.5, i % 2 == 0 ? OAK : DUST, 0.7f);
-        });
-        return Result.ok();
-    }
-
-    /** A two by two floor at the corner c0, y0 with room for a body (h rows of nothing solid)? */
-    private boolean roomy(int[] c0, int y0, int h) {
-        for (int dx = 0; dx < 2; dx++)
-            for (int dz = 0; dz < 2; dz++)
-                for (int dy = 0; dy < h; dy++) if (!ctx.world().getBlockAt(c0[0] + dx, y0 + dy, c0[1] + dz).isPassable()) return false;
-        return true;
-    }
-
-    private void cage(LivingEntity t, Location spot) {
-        Location floor = ctx.standAt(spot);
-        if (floor == null) floor = spot;
-        int y0 = floor.getBlockY(), ticks = p.ticks("cage_seconds"), h = p.integer("cage_height");
-        int[] c0 = cellCorner(spot.getX(), spot.getZ());
-        int bx = spot.getBlockX(), bz = spot.getBlockZ();
-        for (int[] alt : new int[][]{c0, {bx - 1, bz - 1}, {bx, bz - 1}, {bx - 1, bz}, {bx, bz}}) {
-            if (roomy(alt, y0, h)) {
-                c0 = alt;
-                break;
-            }
-        }
-        Location mid = new Location(ctx.world(), c0[0] + 1, y0, c0[1] + 1);
-        // a prisoner still on the mark is set in the middle of the cell, so the walls close round them, never in them
-        if (t.isValid() && ctx.isEnemy(t) && t.getLocation().distanceSquared(spot) <= p.num("cage_escape") * p.num("cage_escape")
-                && roomy(c0, y0, Math.min(h, 2))) {
-            Location in = mid.clone();
-            in.setYaw(t.getLocation().getYaw());
-            in.setPitch(t.getLocation().getPitch());
-            ctx.teleport(t, in);
-            t.setVelocity(new Vector());
-        }
-        int[] corner = c0;
-        List<int[]> ring = cellRing(corner[0], corner[1]);
-        List<Block> built = new ArrayList<>();
+        Location where = me.getLocation();
+        Location floor = ctx.standAt(where);
+        if (floor == null) return Result.fail("발밑이 비어 있음");
+        int y0 = floor.getBlockY(), ticks = p.ticks("fort_seconds"), h = p.integer("fort_height");
+        int[] corner = cellCorner(where.getX(), where.getZ());
+        Location mid = new Location(ctx.world(), corner[0] + 1, y0, corner[1] + 1);
         Location centre = mid.clone().add(0, 1, 0);
         Fx.sound(centre, Sound.BLOCK_STONE_PLACE, 1.5f, 0.5f);
         Fx.sound(centre, Sound.BLOCK_ANVIL_LAND, 0.6f, 0.6f);
         Fx.sound(centre, "builder.slam", 1.6f, 1f);
-        // the signature: a stone-grey flash for everyone near, dust and floor chunks bursting out from under the walls,
-        // a ring of dust racing out; the prisoner held still a beat
-        ToolsB.flash(ctx, centre, 7, STONE);
-        ToolsB.shock(ctx, mid.clone().add(0, 0.15, 0), 1.6, 4.5, 6, DUST, STONE, 1.5f);
-        ToolsB.ringModel(ctx, mid.clone().add(0, 0.06, 0), RING, Material.BIRCH_PRESSURE_PLATE, 1.5, 4.0, 6, 14);
-        ToolsB.crack(mid, 30, 1.6);
-        ToolsB.chunks(ctx, mid.clone().add(1.8, 0, 0), BRICK.createBlockData(), 2, 0.3, 14);
-        ToolsB.chunks(ctx, mid.clone().add(-1.8, 0, 0), BRICK.createBlockData(), 2, 0.3, 14);
-        if (t.isValid() && ctx.isEnemy(t)) Fx.hitStop(ctx, t, 3, null);
+        // the walls slam up from the floor: everyone too close is thrown out and hurt first, so the fort is the builder's alone
+        for (LivingEntity t : ctx.enemiesNear(centre, p.num("fort_push"))) {
+            ctx.damage(t, p.num("fort_damage"), Hit.Kind.ULTIMATE);
+            Fx.hitStop(ctx, t, 2, ToolsB.away(mid, t.getLocation()).multiply(1.3).setY(0.5));
+            if (t instanceof Player tp) Fx.shake(tp);
+        }
+        // two layers: a ring of dust racing out, stone chips off the rising walls
+        ToolsB.ringModel(ctx, mid.clone().add(0, 0.06, 0), RING, Material.BIRCH_PRESSURE_PLATE, 1.5, 4.0, 6, 12);
+        centre.getWorld().spawnParticle(Particle.BLOCK, centre, 40, 1.6, 0.6, 1.6, 0, BRICK.createBlockData());
         Fx.shakeAround(centre, 6, ctx.others());
-        for (int row = 0; row <= h; row++) {
+        List<int[]> ring = cellRing(corner[0], corner[1]);
+        List<Block> built = new ArrayList<>();
+        for (int row = 0; row < h; row++) {
             int r = row;
-            ctx.later(1 + row, () -> {
-                if (r == h) {
-                    for (int dx = -1; dx <= 2; dx++)
-                        for (int dz = -1; dz <= 2; dz++)
-                            if (put(ctx.world().getBlockAt(corner[0] + dx, y0 + h, corner[1] + dz), ROOF.createBlockData(), ticks - h, true)) built.add(ctx.world().getBlockAt(corner[0] + dx, y0 + h, corner[1] + dz));
-                    Fx.sound(centre, Sound.BLOCK_STONE_PLACE, 1.4f, 0.7f);
-                    return;
-                }
+            ctx.later(2 + row, () -> {
                 for (int i = 0; i < ring.size(); i++) {
                     int[] col = ring.get(i);
                     Block b = ctx.world().getBlockAt(col[0], y0 + r, col[1]);
-                    BlockData d = i < 4 ? CORNER.createBlockData() : r == 1 ? window(col, corner) : BRICK.createBlockData();
+                    BlockData d = i < 4 ? CORNER.createBlockData() : r == h - 1 ? window(col, corner) : BRICK.createBlockData();
                     if (put(b, d, ticks - r, i % 3 != 0)) built.add(b);
                 }
                 Fx.sound(centre, Sound.BLOCK_STONE_PLACE, 1.2f, 0.6f + r * 0.2f);
-                centre.getWorld().spawnParticle(Particle.BLOCK, mid.clone().add(0, r + 0.5, 0), 20, 1.4, 0.2, 1.4, 0, BRICK.createBlockData());
             });
         }
-        // the cell's last moments: cracking, dust sifting from the roof, then it caves in
-        int warnEnd = Math.min(ticks - 2, 12);
-        ctx.repeat(warnEnd / 3, 3, (task, i) -> {
-            Fx.sound(centre, Sound.BLOCK_STONE_HIT, 1f, 0.5f + i * 0.1f);
-            centre.getWorld().spawnParticle(Particle.FALLING_DUST, mid.clone().add(0, h - 0.1, 0), 8, 0.6, 0, 0.6, 0, BRICK.createBlockData());
+        // inside, the builder patches themself up while the walls stand
+        int every = 10;
+        double each = p.num("fort_heal") / Math.max(1, ticks / every);
+        ToolsB.aura(ctx, me, DUST, STONE, ticks);
+        ctx.repeat(Math.max(1, ticks / every), every, (task, i) -> {
+            if (!me.isValid()) return;
+            ctx.heal(each);
+            Fx.particle(me.getLocation().add(0, 1.2, 0), Particle.HEART, 1, 0.3, 0);
         });
-        ctx.later(ticks - 1, () -> {
-            crumble(built, BRICK);
-            Fx.shakeAround(centre, 6, ctx.others());
-            Fx.sound(centre, Sound.ENTITY_GENERIC_EXPLODE, 0.6f, 1.4f);
-            centre.getWorld().spawnParticle(Particle.BLOCK, centre, 60, 1.2, 1.2, 1.2, 0, BRICK.createBlockData());
-            Fx.dust(centre, STONE, 1.6f, 16, 1.0);
-            ToolsB.flash(ctx, centre, 4, STONE);
-            ToolsB.ringModel(ctx, mid.clone().add(0, 0.06, 0), RING, Material.BIRCH_PRESSURE_PLATE, 1.0, 3.5, 6, 16);
-            ToolsB.motes(ctx, centre, STONE, DUST, 1.2, 60);
-            if (t.isValid() && ctx.isEnemy(t) && t.getLocation().distanceSquared(mid) < 2.5) {
-                ctx.damage(t, p.num("cage_collapse_damage"), Hit.Kind.ULTIMATE);
-                ctx.slow(t, p.ticks("cage_slow_seconds"), p.num("cage_slow") / 100.0);
-                Fx.hitStop(ctx, t, 2, new Vector(0, -0.4, 0));
-            }
-        });
+        ctx.later(ticks - 1, () -> crumble(built, BRICK));
         ctx.later(ticks + 2, () -> {
             for (Block b : built) mine.remove(b);
         });
+        return Result.ok();
     }
 
     /** The middle row's windows: iron bars along the wall (the cell's prisoner sees out, everyone sees in). */

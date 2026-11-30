@@ -18,23 +18,20 @@ passive:
 active:
   name: 별똥
   cooldown: 8
-  text: "보는 곳({star_range}칸)에 {star_warning}초 뒤 별이 떨어집니다. {star_radius}칸 안에 {star_damage} 피해, 밀쳐 냅니다."
+  text: "보는 곳({star_range}칸)에 별이 곧장 떨어집니다 ({star_fall}초). {star_radius}칸 안에 {star_damage} 피해, 밀쳐 냅니다."
 ultimate:
-  name: 유성우
-  text: "보는 곳 반지름 {shower_radius}칸에 {shower_seconds}초 동안 별똥 {shower_count}개가 쏟아집니다. 하나마다 {shower_warning}초 예고, {shower_damage} 피해."
+  name: 대유성
+  text: "보는 곳({big_range}칸)에 큰 별 하나가 {big_fall}초 만에 내리꽂힙니다. {big_radius}칸 안에 {big_damage} 피해, 공중에 띄웁니다."
 params:
   mark_seconds: 5
   mark_max: 3
   mark_damage: 4
   star_range: 30
   star_radius: 2.5
-  star_warning: 0.7
+  star_fall: 0.4
   star_damage: 5
   star_push: 0.75
-  shower_range: 30
-  shower_radius: 12
-  shower_seconds: 3
-  shower_count: 10
-  shower_warning: 0.8
-  shower_star_radius: 2.5
-  shower_damage: 4
+  big_range: 30
+  big_radius: 5
+  big_fall: 0.5
+  big_damage: 8

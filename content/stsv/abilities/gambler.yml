@@ -19,15 +19,15 @@ passive:
 active:
   name: 주사위
   cooldown: 8
-  text: "주사위를 굴립니다. 1 내가 {face1_self_damage} 피해 · 2 적 {face2_slow_seconds}초 느림 · 3 적에게 카드 {face3_damage} · 4 체력 +{face4_heal} · 5 주변 {face5_radius}칸 {face5_damage} · 6 적에게 금 카드 {face6_damage} + 쿨타임 초기화."
+  text: "주사위를 굴립니다. 1 꽝 (쿨타임 {face1_refund}% 돌려받음) · 2 적 {face2_slow_seconds}초 느림 · 3 적에게 카드 {face3_damage} · 4 체력 +{face4_heal} · 5 주변 {face5_radius}칸 {face5_damage} · 6 적에게 금 카드 {face6_damage} + 쿨타임 초기화."
 ultimate:
   name: 올인
-  text: "{allin_spin_seconds}초 동안 룰렛이 돕니다. {allin_chance}% 대박: {allin_radius}칸 안 모든 적 {allin_damage} 피해, 체력 +{allin_heal}. 쪽박: 체력 {allin_loss} 잃음 (죽지는 않음)."
+  text: "룰렛이 {allin_spin_seconds}초 돌고 무조건 이깁니다. 대박: 주변 {allin_radius}칸 적 {allin_damage} 피해, 체력 +{allin_heal}. {jackpot_chance}% 확률로 잭팟: 주변 {jackpot_radius}칸 적 {jackpot_damage} 피해, 체력 +{jackpot_heal}."
 params:
   luck_max: 2
   die_roll_seconds: 0.6
   target_range: 20
-  face1_self_damage: 2
+  face1_refund: 50
   face2_slow_seconds: 2
   face2_slow: 40
   face3_damage: 4
@@ -35,9 +35,11 @@ params:
   face5_radius: 6
   face5_damage: 3
   face6_damage: 6
-  allin_spin_seconds: 1
-  allin_chance: 50
-  allin_radius: 20
-  allin_damage: 6
-  allin_heal: 10
-  allin_loss: 8
+  allin_spin_seconds: 0.6
+  allin_radius: 7
+  allin_damage: 5
+  allin_heal: 5
+  jackpot_chance: 30
+  jackpot_radius: 10
+  jackpot_damage: 8
+  jackpot_heal: 10

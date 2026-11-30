@@ -21,7 +21,7 @@ active:
   text: "{slam_windup}초 들어 올렸다 내려찍어 앞 {slam_angle}도 · {slam_length}칸의 땅을 가릅니다. {slam_damage} 피해, 띄움 {slam_airborne}초."
 ultimate:
   name: 모루 낙하
-  text: "보는 곳({anvil_range}칸) 하늘에 거대한 모루가 걸리고 {anvil_warning}초 뒤 떨어집니다. 반지름 {anvil_radius}칸, 가운데 {anvil_damage} 피해와 기절 {anvil_stun}초, 가장자리 {anvil_edge_damage}."
+  text: "보는 곳({anvil_range}칸)에 거대한 모루가 {anvil_warning}초 만에 떨어집니다. 반지름 {anvil_radius}칸, 가운데 {anvil_damage} 피해와 기절 {anvil_stun}초, 가장자리 {anvil_edge_damage}."
 params:
   skin_reduction: 20
   slam_windup: 0.3
@@ -32,7 +32,7 @@ params:
   slam_airborne: 0.6
   anvil_range: 24
   anvil_radius: 3.5
-  anvil_warning: 1.2
+  anvil_warning: 0.5
   anvil_core: 55
   anvil_damage: 8
   anvil_stun: 1.5

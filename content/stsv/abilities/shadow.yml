@@ -21,12 +21,12 @@ active:
   text: "{hide_seconds}초 동안 모든 적에게 보이지 않습니다. {hide_seen_within}칸 안에서는 발밑 그림자가 보입니다. 적을 치면 풀립니다."
 ultimate:
   name: 처형
-  text: "{execute_range}칸 안에서 체력이 {execute_below}% 아래인 가장 약한 적을 노립니다. {execute_warning}초 뒤 그 등 뒤에 나타나 {execute_damage} 피해."
+  text: "{execute_range}칸 안의 가까운 적(최대 3명) 등 뒤로 차례로 순간이동하며 {execute_cuts}번 벱니다. 한 번에 {execute_damage} 피해."
 params:
   back_bonus: 40
   hide_seconds: 3
   hide_seen_within: 4
-  execute_range: 30
-  execute_below: 40
-  execute_warning: 0.4
-  execute_damage: 7
+  execute_range: 14
+  execute_cuts: 3
+  execute_gap: 0.25
+  execute_damage: 2.5

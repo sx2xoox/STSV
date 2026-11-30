@@ -20,7 +20,7 @@ active:
   text: "옆에 분신이 나타나 {clone_seconds}초 동안 내 움직임을 그대로 따라 합니다."
 ultimate:
   name: 거울 미궁
-  text: "분신 셋이 나를 둘러싸고 나는 그중 한 자리로 섞여 들어갑니다. 분신은 {ult_seconds}초 동안 나를 따라 합니다."
+  text: "분신 셋이 나를 둘러싸고, 나는 바라보는 쪽 분신과 자리를 바꿔 {ult_vanish_seconds}초 동안 적에게 보이지 않습니다. 분신은 {ult_seconds}초 동안 나를 따라 합니다."
 params:
   burst_damage: 4
   burst_radius: 3
@@ -30,4 +30,4 @@ params:
   clone_seconds: 6
   ult_distance: 4
   ult_seconds: 6
-  ult_vanish_seconds: 0.5
+  ult_vanish_seconds: 2.5

@@ -32,8 +32,8 @@ import java.util.UUID;
  *   <li>passive 버팀: below a share of their health every hit on them is smaller (a clang, a blue flash)</li>
  *   <li>active 보호막: a faceted blue barrier round them for a few seconds swallows the next few points of damage,
  *       pulsing at each blow, shattering when spent</li>
- *   <li>ultimate 성역: they plant the tower shield in the ground: a ring of light pillars for a few seconds where
- *       enemies hit them softer and they mend while they stand inside</li>
+ *   <li>ultimate 철벽: at once the shield slams down round them, hurting and throwing back everyone close; then for a
+ *       few seconds a barrier swallows damage and every hit that gets through is smaller</li>
  * </ul>
  * Colour language: shield blue, white light, steel.
  */
@@ -44,7 +44,7 @@ public final class Guardian extends Ability implements Blocking {
     /** The tower shield: its parts and where each sits on the back (display space: +z ahead, y up from the feet). */
     private final List<BlockDisplay> shield = new ArrayList<>();
     private final List<BlockDisplay> bubble = new ArrayList<>();
-    private Location planted;
+    private long steelUntil = Long.MIN_VALUE;
     private double absorb;
     private long absorbUntil, swallowedAt = Long.MIN_VALUE;
     private UUID swallowedFrom;
@@ -78,10 +78,13 @@ public final class Guardian extends Ability implements Blocking {
     @Override
     public void tick(long now) {
         Player me = ctx.player();
-        if (planted == null) {
-            Location back = flat(me.getLocation(), me.getBodyYaw());
-            for (BlockDisplay b : shield) if (b.isValid()) b.teleport(back);
-        }
+        Location back = flat(me.getLocation(), me.getBodyYaw());
+        for (BlockDisplay b : shield) if (b.isValid()) b.teleport(back);
+        if (steelUntil != Long.MIN_VALUE && now >= steelUntil) {
+            steelUntil = Long.MIN_VALUE;
+            if (!braced) for (BlockDisplay b : shield) if (b.isValid()) b.setBrightness(null);
+            Fx.sound(me.getLocation(), Sound.BLOCK_BEACON_DEACTIVATE, 0.8f, 1.3f);
+        } else if (steelUntil != Long.MIN_VALUE && now % 4 == 0) Fx.dust(me.getLocation().add(0, 1.2, 0), LIGHT, 1f, 2, 0.4);
         if (!bubble.isEmpty()) {
             if (now >= absorbUntil || absorb <= 0) pop(absorb > 0);
             else {
@@ -101,7 +104,7 @@ public final class Guardian extends Ability implements Blocking {
         if (low != braced) {
             braced = low;
             // braced: the tower shield on the back lights up blue-white (everyone sees it), off again when it ends
-            for (BlockDisplay b : shield) if (b.isValid()) b.setBrightness(low ? new Display.Brightness(15, 15) : null);
+            for (BlockDisplay b : shield) if (b.isValid()) b.setBrightness(low || steelUntil != Long.MIN_VALUE ? new Display.Brightness(15, 15) : null);
             if (low) {
                 ctx.flash("<#5c9ded>버팀");
                 Fx.sound(me.getLocation(), Sound.ITEM_ARMOR_EQUIP_IRON, 1f, 0.6f);
@@ -169,8 +172,7 @@ public final class Guardian extends Ability implements Blocking {
         if (hit.kind() == Hit.Kind.ZONE) return;
         Player me = ctx.player();
         if (braced) hit.multiply(1 - p.num("brace_reduction") / 100.0);
-        if (planted != null && hit.by() != null && Shape.circle(p.num("haven_radius")).contains(planted, hit.by()))
-            hit.multiply(1 - p.num("haven_weaken") / 100.0);
+        if (steelUntil != Long.MIN_VALUE && ctx.now() < steelUntil) hit.multiply(1 - p.num("steel_resist") / 100.0);
         if (absorb > 0 && ctx.now() < absorbUntil && hit.amount() > 0) {
             double took = Math.min(absorb, hit.amount());
             absorb -= took;
@@ -221,10 +223,16 @@ public final class Guardian extends Ability implements Blocking {
 
     @Override
     public Result active() {
+        raise(p.num("barrier_amount"), p.ticks("barrier_seconds"));
+        return Result.ok();
+    }
+
+    /** The faceted barrier round them, swallowing amount of damage for ticks. */
+    private void raise(double amount, int ticks) {
         Player me = ctx.player();
         pop(false);
-        absorb = p.num("barrier_amount");
-        absorbUntil = ctx.now() + p.ticks("barrier_seconds");
+        absorb = amount;
+        absorbUntil = ctx.now() + ticks;
         Location mid = flat(me.getLocation().add(0, 0.95, 0), 0);
         for (int i = 0; i < 2; i++) {
             BlockDisplay b = ctx.block(mid, (i == 0 ? Material.LIGHT_BLUE_STAINED_GLASS : Material.WHITE_STAINED_GLASS).createBlockData(), 0.01f, true);
@@ -244,7 +252,6 @@ public final class Guardian extends Ability implements Blocking {
         FxLayersC.decal(ctx, me.getLocation(), "ability_fx_ward", Material.BLUE_STAINED_GLASS, 3.6f, me.getLocation().getYaw(), 4, 14, 8);
         FxLayersC.sphere(mid, 1.3, 30, LIGHT, BLUE, 0.7f);
         FxLayersC.helix(me.getLocation(), 0.9, 2.1, 1.5, 14, 2, BLUE, LIGHT, 0.7f, 0);
-        return Result.ok();
     }
 
     /** A cube display to side s about its own middle (whatever its turn), over ticks. */
@@ -289,90 +296,26 @@ public final class Guardian extends Ability implements Blocking {
     @Override
     public Result ultimate() {
         Player me = ctx.player();
-        if (planted != null) return Result.fail("이미 성역이 있음");
         Location c = me.getLocation();
-        double r = p.num("haven_radius");
-        int ticks = p.ticks("haven_seconds");
-        planted = flat(c, me.getBodyYaw());
-        // the shield comes off the back and slams into the ground right behind them, twice its size
-        for (BlockDisplay b : shield) if (b.isValid()) {
-            b.teleport(planted.clone().add(0, -0.95, 0));
-            Transformation t = b.getTransformation();
-            b.setInterpolationDelay(0);
-            b.setInterpolationDuration(4);
-            b.setTransformation(new Transformation(new Vector3f(t.getTranslation()).mul(1.6f), t.getLeftRotation(), new Vector3f(t.getScale()).mul(1.6f), t.getRightRotation()));
-        }
+        double r = p.num("steel_radius");
+        int ticks = p.ticks("steel_seconds");
         Fx.sound(c, Sound.ITEM_MACE_SMASH_GROUND_HEAVY, 1.4f, 0.8f);
-        Fx.sound(c, Sound.BLOCK_ANVIL_LAND, 0.8f, 0.6f);
-        Fx.sound(c, Sound.BLOCK_BEACON_ACTIVATE, 1.4f, 1.2f);
         Fx.sound(c, Sound.BLOCK_BELL_RESONATE, 1f, 1.4f);
         Fx.sound(c, "guardian.sanctum", 2f, 1f);
-        Fx.shockwave(c.clone().add(0, 0.05, 0), r, BLUE);
-        Fx.shakeAround(c, r, ctx.others());
-        // the signature: a dawn sky for those near, a flash where the shield bites the ground (its floor thrown up),
-        // a wave of light running out to the pillars, a dome of light closing over the sanctuary, the great ward on
-        // the ground for as long as it stands; enemies inside stop for a beat and see whose it is
-        sky.tint(ctx, c, r + 6, 23_300, null, 50);
-        Fx.particle(c.clone().add(0, 0.8, 0), Particle.FLASH, 1, 0, 0, LIGHT);
-        org.bukkit.block.data.BlockData floor = FxLayersC.floor(c, Material.STONE);
-        FxLayersC.crumble(c.clone().add(0, 0.15, 0), floor, 16, 0.6);
-        FxLayersC.chunks(ctx, c, floor, 3, 1.0, 0.35f);
-        FxLayersC.wave(ctx, c.clone().add(0, 0.12, 0), 0.5, r, 6, LIGHT, BLUE, 1.3f);
-        FxLayersC.dome(ctx, c, r, 10, LIGHT, BLUE, 1.1f);
-        ItemDisplay ward = FxLayersC.decal(ctx, c, "ability_fx_ward", Material.BLUE_STAINED_GLASS, (float) r * 1.9f, me.getBodyYaw(), 6, ticks - 6, 10);
-        List<LivingEntity> within = ctx.enemiesIn(Shape.circle(r), c);
-        FxLayersC.cue(ctx, within);
-        FxLayersC.hold(ctx, within, 3);
-        List<BlockDisplay> pillars = new ArrayList<>();
-        for (int i = 0; i < 8; i++) {
-            double a = Math.PI * 2 * i / 8;
-            Location at = ctx.standAt(c.clone().add(Math.cos(a) * r, 0, Math.sin(a) * r));
-            if (at == null) at = c.clone().add(Math.cos(a) * r, 0, Math.sin(a) * r);
-            BlockDisplay b = ctx.track(ctx.block(flat(at, 0), Material.LIGHT_BLUE_STAINED_GLASS.createBlockData(), 1f, true), ticks + 8);
-            b.setTransformation(new Transformation(new Vector3f(-0.09f, 0, -0.09f), new Quaternionf(), new Vector3f(0.18f, 0.01f, 0.18f), new Quaternionf()));
-            ctx.later(1 + i, () -> {
-                if (!b.isValid()) return;
-                b.setInterpolationDelay(0);
-                b.setInterpolationDuration(5);
-                b.setTransformation(new Transformation(new Vector3f(-0.09f, 0, -0.09f), new Quaternionf(), new Vector3f(0.18f, 3.2f, 0.18f), new Quaternionf()));
-            });
-            pillars.add(b);
+        // the shield swung round and slammed down: everyone close is hurt and thrown back
+        for (LivingEntity t : ctx.enemiesNear(c.clone().add(0, 1, 0), r)) {
+            ctx.damage(t, p.num("steel_damage"), Hit.Kind.ULTIMATE);
+            Fx.hitStop(ctx, t, 2, ToolsB.away(c, t.getLocation()).multiply(1.2).setY(0.45));
+            if (t instanceof Player tp) Fx.shake(tp);
         }
-        double heal = p.num("haven_heal");
-        ctx.area(Shape.circle(r), c).duration(ticks).every(10)
-                .draw((at, age) -> {
-                    if (age % 3 == 0) Fx.ring(at.clone().add(0, 0.12, 0), r, 48, age % 6 == 0 ? BLUE : LIGHT, 1.2f);
-                    if (age % 2 == 0) {
-                        double a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * r;
-                        Fx.particle(at.clone().add(Math.cos(a) * d, 0.2, Math.sin(a) * d), Particle.END_ROD, 1, 0, 0.04);
-                    }
-                    if (age % 20 == 0) Fx.sound(at, Sound.BLOCK_BEACON_AMBIENT, 1.2f, 1.3f);
-                    if (age > 6 && age % 4 == 0) FxLayersC.turn(ward, me.getBodyYaw() + age * 1.5f, (float) r * 1.9f, 4);
-                })
-                .onTick((inside, i) -> {
-                    if (me.isValid() && Shape.circle(r).contains(c, me)) {
-                        ctx.heal(heal);
-                        Fx.particle(me.getLocation().add(0, 1.9, 0), Particle.HEART, 1, 0.1, 0);
-                        FxLayersC.helix(me.getLocation(), 0.6, 1.9, 1, 8, 2, LIGHT, BLUE, 0.6f, i * 0.7);
-                    }
-                    for (LivingEntity t : inside) Fx.dust(t.getLocation().add(0, t.getHeight() + 0.4, 0), BLUE, 1f, 3, 0.15);
-                })
-                .onEnd(at -> {
-                    planted = null;
-                    for (BlockDisplay b : pillars) if (b.isValid()) Fx.grow(b, new Vector3f(), 0.01f, 6);
-                    for (BlockDisplay b : shield) if (b.isValid()) {
-                        Transformation t = b.getTransformation();
-                        b.setInterpolationDelay(0);
-                        b.setInterpolationDuration(4);
-                        b.setTransformation(new Transformation(new Vector3f(t.getTranslation()).div(1.6f), t.getLeftRotation(), new Vector3f(t.getScale()).div(1.6f),
-                                t.getRightRotation()));
-                    }
-                    if (at != null) {
-                        Fx.sound(at, Sound.BLOCK_BEACON_DEACTIVATE, 1.2f, 1.1f);
-                        Fx.particle(at.clone().add(0, 1, 0), Particle.END_ROD, 20, r * 0.3, 0.05);
-                    }
-                })
-                .start();
+        Fx.shakeAround(c, r + 2, ctx.others());
+        // two layers: a wave of light out over the ground, and the barrier closing round them (its own facets)
+        FxLayersC.wave(ctx, c.clone().add(0, 0.12, 0), 0.5, r, 5, LIGHT, BLUE, 1.3f);
+        raise(p.num("steel_absorb"), ticks);
+        // steeled: everything that lands is smaller while it lasts, and the shield on the back burns blue-white
+        steelUntil = ctx.now() + ticks;
+        for (BlockDisplay b : shield) if (b.isValid()) b.setBrightness(new Display.Brightness(15, 15));
+        ctx.flash("<#5c9ded>철벽");
         return Result.ok();
     }
 
@@ -380,7 +323,7 @@ public final class Guardian extends Ability implements Blocking {
     public void end() {
         bubble.clear();
         shield.clear();
-        planted = null;
+        steelUntil = Long.MIN_VALUE;
         sky.clear();
     }
 }

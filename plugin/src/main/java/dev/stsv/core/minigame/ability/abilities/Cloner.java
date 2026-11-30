@@ -15,7 +15,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -25,8 +24,8 @@ import java.util.concurrent.ThreadLocalRandom;
  *   <li>passive 거울 파편: a clone an enemy hits bursts into mirror shards: damage and a slow round it</li>
  *   <li>active 거울 분신: a clone steps out beside you and copies every move you make (walks when you walk, swings when
  *       you swing)</li>
- *   <li>ultimate 거울 미궁: three clones round you in a flash of shards, you vanish for a blink and come back in a
- *       shuffled place among them; all of them copy you</li>
+ *   <li>ultimate 거울 미궁: three clones round you in a flash of shards; you step into the one you face, a clone
+ *       takes your place, and enemies lose sight of you for a couple of seconds; all of them copy you</li>
  * </ul>
  * Colour language: cyan glass, white glints, silver. Pack: ability_fx_clone_shard; sounds clone.split / shatter / maze.
  */
@@ -126,42 +125,44 @@ public final class Cloner extends Ability {
         Location c = me.getLocation();
         double d = p.num("ult_distance");
         int life = p.ticks("ult_seconds");
+        // three clones round you (the first straight ahead); you step into the one you look at most, a clone stays
+        // where you stood, and you are unseen for a while among them
         List<Location> spots = new ArrayList<>();
-        spots.add(c.clone());
         for (int i = 0; i < 3; i++) {
             double a = Math.toRadians(c.getYaw() + 90 + 120 * i);
             Location at = ctx.standAt(c.clone().add(Math.cos(a) * d, 0, Math.sin(a) * d));
             if (at != null && ctx.host().inArena(at)) spots.add(at);
         }
-        if (spots.size() < 2) return Result.fail("분신이 설 곳이 없음");
-        // the flash: shards everywhere, the owner gone for a blink
+        if (spots.isEmpty()) return Result.fail("분신이 설 곳이 없음");
+        Vector look = c.getDirection().setY(0);
+        Location mine = spots.getFirst();
+        double best = -2;
+        for (Location at : spots) {
+            Vector to = at.toVector().subtract(c.toVector()).setY(0);
+            double dot = look.lengthSquared() < 1e-6 || to.lengthSquared() < 1e-6 ? 0 : to.normalize().dot(look.clone().normalize());
+            if (dot > best) {
+                best = dot;
+                mine = at;
+            }
+        }
+        spots.remove(mine);
+        spots.add(c.clone());
         MindCues.sound(c, "clone.maze", 1.3f, 1f, Sound.ENTITY_ILLUSIONER_PREPARE_MIRROR, 1.3f, 1f);
         Fx.sound(c, Sound.BLOCK_GLASS_BREAK, 1f, 1.2f);
         Fx.particle(c.clone().add(0, 1, 0), Particle.FLASH, 1, 0, 0, GLINT);
-        Fx.particle(c.clone().add(0, 1, 0), Particle.CLOUD, 30, 0.6, 0.05);
-        MindCues.signature(ctx, c, d + 6, GLASS, 3);
         MindCues.glass(c.clone().add(0, 1, 0), Material.LIGHT_BLUE_STAINED_GLASS, 20, 0.5);
-        MindCues.chunks(ctx, c.clone().add(0, 1.2, 0), "ability_fx_clone_shard", Material.LIGHT_BLUE_STAINED_GLASS, 1f, 8, 0.24, 14);
         int vanish = p.ticks("ult_vanish_seconds");
         for (Player o : ctx.audience()) if (!o.equals(me) && ctx.isEnemy(o)) ctx.hideFrom(o, me, vanish);
-        Collections.shuffle(spots, ThreadLocalRandom.current());
-        Location mine = spots.getFirst();
         mine.setYaw(c.getYaw());
         mine.setPitch(c.getPitch());
         List<Clone> made = new ArrayList<>();
-        for (int i = 1; i < spots.size(); i++) {
-            Location at = spots.get(i);
+        for (Location at : spots) {
             at.setYaw(c.getYaw());
             made.add(make(at, life));
         }
         ctx.teleport(me, mine);
         me.setFallDistance(0);
-        for (Location at : spots) {
-            Fx.dust(at.clone().add(0, 1, 0), GLASS, 1.5f, 16, 0.4);
-            Fx.particle(at.clone().add(0, 1, 0), Particle.CLOUD, 10, 0.3, 0.03);
-            MindCues.fadeLine(c.clone().add(0, 1, 0), at.clone().add(0, 1, 0), 0.3, GLINT, GLASS, 0.9f);
-            MindCues.debris(at, 6, 0.3);
-        }
+        Fx.particle(mine.clone().add(0, 1, 0), Particle.CLOUD, 10, 0.3, 0.03);
         for (Clone x : made) x.reanchor(x.location());
         return Result.ok();
     }

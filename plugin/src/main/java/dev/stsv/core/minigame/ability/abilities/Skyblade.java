@@ -19,19 +19,15 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
-import java.util.UUID;
 
 /**
  * 천검 (skyblade): a long sword of white light, and more swords waiting in the air behind its holder.
  * <ul>
  *   <li>passive 떠도는 검: every few sword hits a light sword appears floating behind their back (a fan of up to three)</li>
  *   <li>active 검 날리기: the floating swords turn on the enemy and fly at them one after another, homing</li>
- *   <li>ultimate 빛의 대검: a strip of ground is marked; a colossal sword of light appears high over it, hangs while
- *       curtains of light rise along the strip, and falls edge first along its whole length, throwing everyone on it
- *       into the air; the ground rings out from it, splits in a glowing cleft, and the sword breaks into small ones</li>
+ *   <li>ultimate 일섬: at once, the holder flashes forward along their aim, cutting everyone on the way and throwing
+ *       them up; a streak of white light hangs on the path for a moment</li>
  * </ul>
  * Colour language: sky blue, white light, a pale gold for the guard. Its own sounds: skyblade.summon, .launch, .hit,
  * .descend (the great sword forming), .slam.
@@ -214,151 +210,36 @@ public final class Skyblade extends Ability {
     @Override
     public Result ultimate() {
         Player me = ctx.player();
-        Vector dir = me.getLocation().getDirection().setY(0);
-        if (dir.lengthSquared() < 1e-6) dir = new Vector(0, 0, 1);
+        Location from = me.getLocation();
+        Vector dir = from.getDirection().setY(0);
+        if (dir.lengthSquared() < 1e-6) return Result.fail("갈 곳이 없음");
         dir.normalize();
-        Location start = Models.ground(ctx, me.getLocation().add(dir.clone().multiply(1.2)), 4);
-        if (start == null) {
-            start = me.getLocation();
-            start.setYaw(0);
-            start.setPitch(0);
+        Location to = ctx.blinkSpot(from, dir, p.num("slash_length"), false);
+        if (to == null) return Result.fail("앞이 막힘");
+        double len = Math.max(1, to.toVector().subtract(from.toVector()).setY(0).length()), half = p.num("slash_width") / 2;
+        // the cut is resolved before the step: everyone on the path, struck once
+        Shape path = Shape.line(dir, len + 1, half);
+        for (LivingEntity t : ctx.enemiesIn(path, from)) {
+            ctx.damage(t, p.num("slash_damage"), Hit.Kind.ULTIMATE);
+            ctx.knockUp(t, 0.8, p.ticks("slash_lift"));
+            Location m = Ctx.middle(t);
+            Fx.particle(m, Particle.FLASH, 1, 0, 0, WHITE);
+            Fx.particle(m, Particle.CRIT, 14, 0.3, 0.4);
         }
-        double len = p.num("blade_length"), half = p.num("blade_width") / 2;
-        int warn = p.ticks("blade_warning");
-        Shape strip = Shape.line(dir, len, half);
-        Location s0 = start.clone();
-        Vector d0 = dir.clone();
-        // the sword appears high over the strip while it fills, already lying along it
-        ItemDisplay blade = ctx.track(Models.show(ctx, s0, "ability_fx_lightblade", Material.END_ROD, 0.01f), warn + 30);
-        Quaternionf turn = Models.basis(new Vector(0, -1, 0), d0);
-        float scale = (float) (len / BLADE_LONG);
-        ctx.later(1, () -> Models.pose(blade, lift(d0, scale, HIGH), turn, scale, Math.min(10, warn - 2)));
-        ctx.telegraph(strip, s0, warn).then(() -> {
-            Models.pose(blade, lift(d0, scale, 0), turn, scale, 3);
-            ctx.later(3, () -> impact(s0, d0, len, half, strip, blade, scale, turn));
-        });
-        Fx.sound(me.getLocation(), Sound.BLOCK_BEACON_POWER_SELECT, 1.4f, 1.6f);
-        Fx.sound(me.getLocation(), Sound.BLOCK_BELL_RESONATE, 1.2f, 1.4f);
-        Fx.sound(s0.clone().add(d0.clone().multiply(len / 2)), "skyblade.descend", 2f, 1f);
-        Fx.sound(me.getLocation(), "skyblade.descend", 1f, 1f);
-        // the signature: the card on the screens of everyone near; the caster's sword raised, a pillar of light on it
-        Location mid = s0.clone().add(d0.clone().multiply(len / 2));
-        fx().cue(fx().near(mid, len));
-        Location raised = me.getEyeLocation().add(0, 0.6, 0);
-        Fx.particle(raised, Particle.FLASH, 1, 0, 0, WHITE);
-        Fx.line(raised, raised.clone().add(0, 9, 0), 0.45, WHITE, 0.9f);
-        Vector side = new Vector(-d0.getZ(), 0, d0.getX());
-        ctx.repeat(warn / 2, 2, (task, i) -> {
-            Location over = s0.clone().add(d0.clone().multiply(len * Math.random())).add(0, HIGH + Math.random(), 0);
-            Fx.particle(over, Particle.END_ROD, 2, 0.4, 0.02);
-            Fx.dust(over, SKY, 1.5f, 2, 0.6);
-            // curtains of light rising on both sides of the strip, higher as the warning fills, motes drawn up to the blade
-            double f = (i + 1.0) / (warn / 2.0);
-            for (double t = 0; t <= len; t += 2) {
-                for (int s2 = -1; s2 <= 1; s2 += 2) {
-                    Location foot = s0.clone().add(d0.clone().multiply(t)).add(side.clone().multiply(s2 * (half + 0.4)));
-                    Fx.dust(foot.clone().add(0, 0.2 + f * 2.5 * Math.random(), 0), s2 < 0 ? SKY : WHITE, 0.8f, 1, 0.05);
-                }
-            }
-            if (i % 2 == 0) {
-                Location up = s0.clone().add(d0.clone().multiply(len * Math.random())).add(0, 0.3, 0);
-                ToolsE.fade(up, WHITE, SKY, 0.9f, 3, 0.4);
-                Fx.particle(up, Particle.END_ROD, 1, 0.3, 0.12);
-            }
-        });
+        ctx.teleport(me, to);
+        me.setFallDistance(0);
+        // one streak of light along the path, a flash at each end
+        Location a = from.clone().add(0, 1.1, 0), b = to.clone().add(0, 1.1, 0);
+        Fx.line(a, b, 0.25, WHITE, 1.6f);
+        ToolsE.fade(a.clone().add(b.toVector().subtract(a.toVector()).multiply(0.5)), WHITE, SKY, 1.4f, 16, len * 0.3);
+        ctx.later(2, () -> Fx.line(a, b, 0.4, SKY, 1.1f));
+        Fx.particle(b, Particle.FLASH, 1, 0, 0, SKY);
+        if (me.isValid()) Fx.slash(me, WHITE, 3, true);
+        Fx.sound(from, "skyblade.slam", 1.6f, 1.2f);
+        Fx.sound(to, Sound.ITEM_TRIDENT_RIPTIDE_1, 1.2f, 1.4f);
+        Fx.sound(to, Sound.ENTITY_PLAYER_ATTACK_SWEEP, 1.4f, 0.7f);
+        Fx.shakeAround(b, 6, ctx.others());
         return Result.ok();
-    }
-
-    /** The light blade model's blade length in blocks at display scale 1, and where its guard sits from the pivot. */
-    private static final double BLADE_LONG = 2.125, GUARD_BACK = 0.625, HIGH = 11;
-
-    /** The pose's translation: guard on the strip's start, blade lying along dir, raised by up. */
-    private static Vector3f lift(Vector dir, float scale, double up) {
-        Vector v = dir.clone().multiply(GUARD_BACK * scale).add(new Vector(0, up + 0.22 * scale, 0));
-        return new Vector3f((float) v.getX(), (float) v.getY(), (float) v.getZ());
-    }
-
-    private void impact(Location start, Vector dir, double len, double half, Shape strip, ItemDisplay blade, float scale, Quaternionf turn) {
-        Location mid = start.clone().add(dir.clone().multiply(len / 2));
-        Fx.sound(mid, "skyblade.slam", 2.4f, 1f);
-        Fx.sound(start, "skyblade.slam", 1.2f, 1.15f);
-        Fx.sound(mid, Sound.ITEM_TRIDENT_THUNDER, 1.6f, 1.2f);
-        Fx.sound(mid, Sound.BLOCK_ANVIL_LAND, 1.4f, 0.5f);
-        Fx.sound(mid, Sound.ENTITY_GENERIC_EXPLODE, 1f, 0.8f);
-        Fx.sound(mid, Sound.BLOCK_BELL_USE, 1.4f, 0.7f);
-        Fx.shakeAround(mid, len, ctx.others());
-        // the struck ground: real light along it, the floor thrown up at three points, rings of light out from them,
-        // and a glowing cleft the length of the strip that stays a while after the sword is gone
-        int stay = p.ticks("blade_stay");
-        for (double f : new double[]{0.15, 0.5, 0.85}) {
-            Location g = Models.ground(ctx, start.clone().add(dir.clone().multiply(len * f)), 3);
-            if (g == null) continue;
-            fx().light(g.clone().add(0, 1, 0), 15, stay + 6);
-            fx().debris(g, 3, 1.2, 22);
-            fx().wave(g, "ability_fx_ring_sky", half + 2.2, 7, SKY);
-        }
-        Location cleft = start.clone().add(dir.clone().multiply(len / 2));
-        cleft.setDirection(dir);
-        fx().decal(cleft, "ability_fx_fissure", Material.LIGHT_BLUE_STAINED_GLASS_PANE, (float) (half * 2 + 0.4), (float) len, cleft.getYaw(),
-                stay + 50);
-        ctx.repeat((stay + 46) / 4, 4, (task, i) -> {
-            Location at = start.clone().add(dir.clone().multiply(len * Math.random())).add(0, 0.25, 0);
-            Fx.particle(at, Particle.END_ROD, 1, 0.2, 0.04);
-            ToolsE.fade(at, WHITE, SKY, 0.8f, 2, 0.3);
-        });
-        for (double t = 0; t <= len; t += 1.5) {
-            Location at = start.clone().add(dir.clone().multiply(t)).add(0, 0.3, 0);
-            Fx.dust(at, t % 3 == 0 ? WHITE : SKY, 1.8f, 4, 0.35);
-            Fx.particle(at, Particle.END_ROD, 3, 0.2, 0.15);
-            Fx.particle(at, Particle.CLOUD, 2, 0.3, 0.04);
-        }
-        Fx.particle(mid.clone().add(0, 1, 0), Particle.FLASH, 1, 0, 0, SKY);
-        Fx.particle(start.clone().add(0, 1, 0), Particle.FLASH, 1, 0, 0, WHITE);
-        Set<UUID> struck = new HashSet<>();
-        for (LivingEntity t : ctx.enemiesIn(strip, start)) {
-            struck.add(t.getUniqueId());
-            ctx.damage(t, p.num("blade_damage_ult"), Hit.Kind.ULTIMATE);
-            ctx.knockUp(t, 0.9, p.ticks("blade_lift"));
-            Fx.particle(Ctx.middle(t), Particle.FLASH, 1, 0, 0, WHITE);
-            Fx.dust(Ctx.middle(t), SKY, 1.6f, 12, 0.4);
-            Fx.particle(Ctx.middle(t), Particle.CRIT, 14, 0.3, 0.4);
-            if (t instanceof Player v) Fx.shake(v);
-        }
-        // the ground rings out from the blade: two waves rolling away from it on both sides, the edge of them shoving
-        Vector side = new Vector(-dir.getZ(), 0, dir.getX());
-        ctx.repeat(6, 1, (task, i) -> {
-            double out = half + 0.6 + i * 0.7;
-            for (double t = 0; t <= len; t += 0.9) {
-                Location a = start.clone().add(dir.clone().multiply(t)).add(0, 0.2, 0);
-                Fx.dust(a.clone().add(side.clone().multiply(out)), i % 2 == 0 ? SKY : WHITE, 1.2f, 1, 0.05);
-                Fx.dust(a.clone().subtract(side.clone().multiply(out)), i % 2 == 0 ? SKY : WHITE, 1.2f, 1, 0.05);
-            }
-            if (i == 2) for (LivingEntity t : ctx.enemiesIn(Shape.line(dir, len, half + 3), start)) {
-                if (struck.contains(t.getUniqueId())) continue;
-                Vector v = t.getLocation().toVector().subtract(start.toVector());
-                double s = Math.signum(v.dot(side));
-                t.setVelocity(side.clone().multiply((s == 0 ? 1 : s) * p.num("wave_push")).setY(0.3));
-            }
-        });
-        Fx.ring(start.clone().add(dir.clone().multiply(len)).add(0, 0.2, 0), 3, 30, DEEP, 1.5f);
-        // it stands in the ground a moment, glowing, then breaks into light
-        ctx.later(p.ticks("blade_stay"), () -> {
-            if (!blade.isValid()) return;
-            Models.pose(blade, lift(dir, scale * 0.05f, 0.2), turn, scale * 0.05f, 8);
-            for (double t = 0; t <= len; t += 1) {
-                Location at = start.clone().add(dir.clone().multiply(t)).add(0, 0.9, 0);
-                Fx.particle(at, Particle.END_ROD, 2, 0.3, 0.06);
-                Fx.dust(at, GILT, 1f, 1, 0.3);
-            }
-            Fx.sound(mid, Sound.BLOCK_GLASS_BREAK, 1.4f, 0.7f);
-            Fx.sound(mid, Sound.BLOCK_AMETHYST_BLOCK_BREAK, 1.2f, 0.9f);
-            Fx.sound(mid, "skyblade.summon", 1.4f, 0.6f);
-            // it breaks into a spray of small swords of light, flying out and fading
-            fx().scatter(mid.clone().add(0, 1.4, 0), "ability_fx_skysword", Material.END_ROD, 6, 3.2, 0.7f, 1.6, 10);
-            ctx.later(9, () -> {
-                if (blade.isValid()) blade.remove();
-            });
-        });
     }
 
     @Override

@@ -22,7 +22,7 @@ active:
   text: "곧게 날아가는 얼음 창. 적을 {lance_targets}명까지 꿰뚫고, 맞은 적마다 {lance_damage} 피해와 빙결 {lance_freeze}초."
 ultimate:
   name: 얼음 감옥
-  text: "{prison_warning}초 뒤 보는 곳 {prison_radius}칸 안의 적을 얼음에 {prison_seconds}초 가둡니다. 얼음이 깨지며 {prison_damage} 피해, {prison_slow_seconds}초 동안 {prison_slow}% 느려짐."
+  text: "즉시 내 주변 {prison_radius}칸 안의 모든 적을 얼음에 {prison_seconds}초 가둡니다. 얼음이 깨지며 {prison_damage} 피해, {prison_slow_seconds}초 동안 {prison_slow}% 느려짐."
 params:
   chill_seconds: 1.5
   chill_slow: 20
@@ -32,9 +32,7 @@ params:
   lance_targets: 2
   lance_damage: 4
   lance_freeze: 1
-  prison_range: 24
-  prison_radius: 4
-  prison_warning: 1
+  prison_radius: 8
   prison_seconds: 2
   prison_damage: 5
   prison_slow: 40

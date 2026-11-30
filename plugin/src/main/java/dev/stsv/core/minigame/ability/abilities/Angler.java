@@ -16,7 +16,6 @@ import org.bukkit.Sound;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
-import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.LivingEntity;
@@ -37,8 +36,8 @@ import java.util.List;
  *   <li>passive 물고기: much faster in water; coming out of it (or off the end of the line) gives a short burst of speed</li>
  *   <li>active 갈고리: a barbed hook on a line. Into a wall: it reels its owner in. Into an enemy: a jab of damage and the
  *       catch is hauled to the angler's feet. A miss reels back and gives part of the cooldown back</li>
- *   <li>ultimate 큰 그물: a weighted net is flung in an arc to where you look (its landing ring warned on the ground);
- *       everyone under it is tangled (rooted) and hurt</li>
+ *   <li>ultimate 큰 그물: a weighted net is flung to where you look and slams down at once: everyone under it is hit
+ *       hard and yanked into the air</li>
  * </ul>
  * Colour language: sea blue, white water, the pale line.
  */
@@ -350,91 +349,54 @@ public final class Angler extends Ability {
 
     @Override
     public Result ultimate() {
-        Player me = ctx.player();
         Location c = aim(p.num("net_range"));
         if (c == null || !ctx.host().inArena(c)) return Result.fail("그물을 던질 곳이 없음");
         double r = p.num("net_radius");
-        int warn = p.ticks("net_warning");
+        int fly = 4;
         Location from = rodTip();
         Fx.sound(from, Sound.ENTITY_FISHING_BOBBER_THROW, 1.3f, 0.5f);
-        Fx.sound(from, Sound.ITEM_ARMOR_EQUIP_LEATHER, 1f, 0.6f);
         Fx.sound(from, Sound.ENTITY_PLAYER_ATTACK_SWEEP, 1f, 0.5f);
         Fx.sound(from, "angler.cast", 1.2f, 0.7f);
-        ToolsB.fade(from, FOAM, SEA, 1.3f, 12, 0.3);
-        // the net in flight: a bundle that opens as it arcs over, landing as the warning fills
-        ItemDisplay net = ctx.track(Models.show(ctx, from, "ability_fx_angler_net", Material.COBWEB, 0.1f), warn + 4);
-        ctx.repeat(warn, 1, (task, i) -> {
-            double t = (i + 1.0) / warn;
+        // the net in flight: a quick flat throw that opens as it goes, no warning on the ground
+        ItemDisplay net = ctx.track(Models.show(ctx, from, "ability_fx_angler_net", Material.COBWEB, 0.1f), fly + 2);
+        ctx.repeat(fly, 1, (task, i) -> {
+            double t = (i + 1.0) / fly;
             Location at = from.clone().add(c.clone().add(0, 0.2, 0).toVector().subtract(from.toVector()).multiply(t))
-                    .add(0, Math.sin(Math.PI * t) * (2.5 + from.distance(c) * 0.15), 0);
+                    .add(0, Math.sin(Math.PI * t) * 1.2, 0);
             at.setPitch(0);
-            if (net.isValid()) {
-                net.teleport(at);
-                float s = (float) ((0.15 + (r - 0.15) * t * t) / NET);
-                Quaternionf rot = new Quaternionf().rotateY(i * 0.35f).rotateX((float) (0.9 * (1 - t)));
-                net.setInterpolationDelay(0);
-                net.setInterpolationDuration(1);
-                net.setTransformation(new Transformation(new Vector3f(), rot, new Vector3f(s), new Quaternionf()));
-            }
-            Fx.dust(at, LINE, 0.8f, 3, 0.4 * t * r);
-            if (i % 2 == 0) Fx.particle(at, Particle.FALLING_WATER, 3, 0.4 * t * r, 0);
+            if (!net.isValid()) return;
+            net.teleport(at);
+            float s = (float) ((0.15 + (r - 0.15) * t) / NET);
+            net.setInterpolationDelay(0);
+            net.setInterpolationDuration(1);
+            net.setTransformation(new Transformation(new Vector3f(), new Quaternionf().rotateY(i * 0.35f), new Vector3f(s), new Quaternionf()));
         });
-        // the ground under it darkens as the shadow of the net grows
-        ctx.repeat(Math.max(1, warn / 3), 3, (task, i) -> ToolsB.fade(c.clone().add(0, 0.15, 0), DEEP, SEA, 1.4f, 6, r * 0.45));
-        ctx.telegraph(Shape.circle(r), c, warn).then(() -> land(c, r));
+        ctx.later(fly, () -> land(c, r));
         return Result.ok();
     }
 
+    /** The net slams down: one heavy hit and everyone under it is yanked up out of the water. */
     private void land(Location c, double r) {
-        int hold = p.ticks("net_seconds");
         Fx.sound(c, Sound.ENTITY_FISHING_BOBBER_SPLASH, 1.5f, 0.5f);
         Fx.sound(c, Sound.BLOCK_COBWEB_PLACE, 1.5f, 0.6f);
         Fx.sound(c, Sound.BLOCK_CHAIN_FALL, 1.2f, 0.7f);
         Fx.sound(c, "angler.net", 1.6f, 1f);
-        Fx.sound(c, Sound.AMBIENT_UNDERWATER_ENTER, 0.9f, 1.3f);
-        // the landing in layers: a sea-blue flash for everyone under it, the splash, two rings of water spreading out,
-        // the floor's crumbs kicked up, then the ground stays wet a while
-        ToolsB.flash(ctx, c, r + 4, SEA);
+        // two layers: the splash, and one ring of water spreading out
         Fx.particle(c.clone().add(0, 0.3, 0), Particle.SPLASH, 80, r * 0.5, 0.3);
-        Fx.shockwave(c, r, SEA);
-        ToolsB.ringModel(ctx, c.clone().add(0, 0.1, 0), RIPPLE, Material.LIGHT_BLUE_STAINED_GLASS_PANE, r * 0.4, r * 1.35, 7, 14);
-        ctx.later(2, () -> ToolsB.shock(ctx, c.clone().add(0, 0.2, 0), r * 0.6, r * 1.5, 6, FOAM, DEEP, 1.4f));
-        ToolsB.crack(c, 30, r * 0.5);
-        ToolsB.chunks(ctx, c, null, 5, 0.3, 16);
+        ToolsB.ringModel(ctx, c.clone().add(0, 0.1, 0), RIPPLE, Material.LIGHT_BLUE_STAINED_GLASS_PANE, r * 0.4, r * 1.35, 6, 10);
         Fx.shakeAround(c, r + 3, ctx.others());
-        ctx.repeat(Math.max(1, hold / 5), 5, (task, i) -> {
-            Fx.particle(c.clone().add(0, 0.2, 0), Particle.DRIPPING_WATER, 4, r * 0.5, 0);
-            ToolsB.fade(c.clone().add(0, 0.25, 0), SEA, DEEP, 1f, 3, r * 0.5);
-        });
-        // the net lies over the ground, weighted at its rim by lead sinkers, and wraps everyone it caught
         Location lay = c.clone().add(0, 0.06, 0);
         lay.setYaw(0);
         lay.setPitch(0);
-        ItemDisplay web = ctx.track(Models.show(ctx, lay, "ability_fx_angler_net", Material.COBWEB, (float) (r * 1.25 / NET)), hold + 10);
-        ctx.later(1, () -> Models.pose(web, new Vector3f(), new Quaternionf().rotateY(0.3f), (float) (r / NET), 3));
+        ItemDisplay web = ctx.track(Models.show(ctx, lay, "ability_fx_angler_net", Material.COBWEB, (float) (r / NET)), 14);
+        ctx.later(6, () -> {
+            if (web.isValid()) Fx.grow(web, new Vector3f(), 0.01f, 8);
+        });
         for (LivingEntity t : ctx.enemiesIn(Shape.circle(r), c)) {
             ctx.damage(t, p.num("net_damage"), Hit.Kind.ULTIMATE);
-            int got = ctx.root(t, hold);
+            ctx.knockUp(t, p.num("net_lift"), p.ticks("net_seconds"));
             Fx.particle(Ctx.middle(t), Particle.ITEM_COBWEB, 20, 0.35, 0.05);
-            ToolsB.fade(Ctx.middle(t), FOAM, DEEP, 1.3f, 8, 0.35);
-            Fx.hitStop(ctx, t, 4, new Vector(0, -0.3, 0));
-            if (got <= 0) continue;
-            BlockDisplay wrap = ctx.track(ctx.block(Ctx.middle(t), Material.COBWEB.createBlockData(), 1.5f, false), got);
-            ctx.repeat(got, 2, (task, i) -> {
-                if (!t.isValid() || !wrap.isValid()) {
-                    task.cancel();
-                    return;
-                }
-                wrap.teleport(t.getLocation().add(0, 0.95, 0));
-                if (i % 4 == 0) Fx.particle(t.getLocation().add(0, 0.4, 0), Particle.DRIPPING_WATER, 2, 0.3, 0);
-            });
+            Fx.particle(Ctx.middle(t), Particle.SPLASH, 16, 0.3, 0.2);
         }
-        ctx.later(hold, () -> {
-            Fx.sound(c, Sound.BLOCK_COBWEB_BREAK, 1.2f, 0.8f);
-            Fx.particle(c.clone().add(0, 0.3, 0), Particle.ITEM_COBWEB, 30, r * 0.4, 0.05);
-            Fx.sound(c, Sound.ENTITY_FISHING_BOBBER_RETRIEVE, 1f, 0.8f);
-            if (web.isValid()) Fx.grow(web, new Vector3f(), 0.01f, 8);
-            ToolsB.fade(c.clone().add(0, 0.3, 0), LINE, SEA, 1f, 12, r * 0.4);
-        });
     }
 }

@@ -20,8 +20,8 @@ active:
   cooldown: 9
   text: "{wall_distance}칸 앞에 폭 {wall_width} · 높이 {wall_height} 나무 벽을 {wall_seconds}초 세웁니다. 사람이 선 자리는 비웁니다."
 ultimate:
-  name: 가두기
-  text: "보이는 적({cage_range}칸)을 노려 {cage_warning}초 뒤 돌 감옥에 {cage_seconds}초 가둡니다. 무너질 때 {cage_collapse_damage} 피해, {cage_slow_seconds}초 {cage_slow}% 느려짐."
+  name: 요새
+  text: "내 둘레에 돌벽을 바로 세웁니다. {fort_push}칸 안의 적은 {fort_damage} 피해를 입고 밖으로 튕겨 나갑니다. 벽은 {fort_seconds}초 서 있고, 그동안 체력을 {fort_heal} 회복합니다."
 params:
   ground_within: 3
   ground_reduce: 20
@@ -29,11 +29,8 @@ params:
   wall_width: 5
   wall_height: 3
   wall_seconds: 3
-  cage_range: 20
-  cage_warning: 0.5
-  cage_escape: 2
-  cage_seconds: 3
-  cage_height: 3
-  cage_collapse_damage: 4
-  cage_slow_seconds: 1
-  cage_slow: 30
+  fort_push: 3
+  fort_damage: 5
+  fort_seconds: 4
+  fort_height: 3
+  fort_heal: 6

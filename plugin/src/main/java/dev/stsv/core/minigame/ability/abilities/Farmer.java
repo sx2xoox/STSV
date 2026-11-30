@@ -36,8 +36,8 @@ import java.util.concurrent.ThreadLocalRandom;
  *   <li>passive 풀밭: standing on grass (a grass block, moss, or in tall grass) slowly heals, even mid-fight</li>
  *   <li>active 덩굴 덫: a pouch of seeds tossed where they look sprouts a thorn patch (two at most, a while each); the
  *       first enemy to step on it is snared by vines that whip up round their legs</li>
- *   <li>ultimate 거대 덩굴: a circle where they look warns, then giant vines burst from its edge, arch over and drag
- *       everyone inside to the middle, binding them; a meadow is left behind (grass to heal on)</li>
+ *   <li>ultimate 거대 덩굴: giant vines burst at once from a circle where they look, arch over and drag everyone
+ *       inside to the middle, hurting and binding them; a meadow is left behind (grass to heal on)</li>
  * </ul>
  * Colour language: leaf green, white, a wheat-gold accent.
  */
@@ -144,9 +144,8 @@ public final class Farmer extends Ability {
         int n = (int) Math.clamp(Math.round(dist / 1.3), 4, 14);
         Fx.sound(from, Sound.ENTITY_SNOWBALL_THROW, 0.8f, 0.6f);
         Fx.sound(from, Sound.ITEM_BUNDLE_DROP_CONTENTS, 0.6f, 1.3f);
-        // a handful of seeds flung: a puff of chaff at the hand, a thread of green light ahead to where they land
+        // a handful of seeds flung: a puff of chaff at the hand
         FxLayersC.fade(from, WHEAT, LEAF, 0.6f, 5, 0.15);
-        FxLayersC.trail(from, ground.clone().add(0, 0.3, 0), LEAF, 6, n + 2);
         Vector span = ground.toVector().subtract(from.toVector());
         ctx.repeat(n, 1, (task, i) -> {
             double t = (i + 1) / (double) n;
@@ -323,29 +322,8 @@ public final class Farmer extends Ability {
         if (c == null) return Result.fail("보는 곳에 땅이 없음");
         Player me = ctx.player();
         double r = p.num("vine_radius");
-        int warn = p.ticks("vine_warning");
         Fx.sound(me.getLocation(), Sound.BLOCK_ROOTS_BREAK, 1.2f, 0.5f);
-        Fx.sound(c, Sound.BLOCK_CHORUS_FLOWER_GROW, 1.5f, 0.6f);
-        Fx.sound(c, "farmer.sprout", 1.6f, 0.6f);
-        Fx.particle(me.getLocation().add(0, 1.2, 0), Particle.TINTED_LEAVES, 14, 0.5, 0, LEAF);
-        // the call: a green helix up the farmer, a great sprout pushing up in the middle of the circle while it warns,
-        // roots crawling in from the edge toward it
-        FxLayersC.helix(me.getLocation(), 0.7, 2.2, 1.5, 16, 3, LEAF, WHEAT, 0.8f, 0);
-        org.bukkit.entity.ItemDisplay heart = FxLayersC.decal(ctx, c, "ability_fx_sprout", Material.SWEET_BERRIES, 3.2f, 0, warn, p.ticks("vine_root") + 4, 8);
-        ctx.repeat(warn / 3, 3, (task, i) -> {
-            double a = i * 2.4;
-            Location edge = FxLayersC.around(c, r, a, 0.12);
-            FxLayersC.trail(edge, c.clone().add(0, 0.12, 0), DEEP, 3, 14);
-        });
-        ctx.repeat(warn, 2, (task, i) -> {
-            // the ground stirs: leaves boil up along the edge, a low rumble of roots
-            for (int k = 0; k < 6; k++) {
-                double a = ThreadLocalRandom.current().nextDouble(Math.PI * 2);
-                Fx.particle(c.clone().add(Math.cos(a) * r, 0.2, Math.sin(a) * r), Particle.TINTED_LEAVES, 1, 0.1, 0, i % 2 == 0 ? LEAF : DEEP);
-            }
-            if (i % 4 == 0) Fx.sound(c, Sound.BLOCK_ROOTED_DIRT_BREAK, 1f, 0.5f + i * 0.03f);
-        });
-        ctx.telegraph(Shape.circle(r), c, warn).then(() -> burst(c, r));
+        burst(c, r);
         return Result.ok();
     }
 
@@ -357,13 +335,8 @@ public final class Farmer extends Ability {
         Fx.sound(c, Sound.BLOCK_BIG_DRIPLEAF_TILT_DOWN, 1.4f, 0.5f);
         Fx.sound(c, Sound.BLOCK_AZALEA_LEAVES_BREAK, 1.4f, 0.7f);
         Fx.shakeAround(c, r + 4, ctx.others());
-        Fx.shockwave(c.clone().add(0, 0.05, 0), r, LEAF);
-        // the signature: a sudden shower over the field for those near (the field drinks), a flash, a green wave
-        // rolling out, a dome of leaves closing like a hand
-        sky.tint(ctx, c, r + 8, -1, org.bukkit.WeatherType.DOWNFALL, root + 20);
-        Fx.particle(c.clone().add(0, 1, 0), Particle.FLASH, 1, 0, 0, LEAF);
+        // the signature in two layers: a green wave rolling out over the ground, and the giant vines themselves
         FxLayersC.wave(ctx, c.clone().add(0, 0.15, 0), 0.5, r, 5, LEAF, WHEAT, 1.3f);
-        FxLayersC.dome(ctx, c, r, 8, LEAF, DEEP, 1.1f);
         // the giant vines: out of the edge, arching over the middle like a closing hand
         int n = 10;
         List<BlockDisplay> arms = new ArrayList<>();
@@ -375,7 +348,7 @@ public final class Farmer extends Ability {
             BlockDisplay v = ctx.track(ctx.block(foot, (i % 3 == 0 ? Material.AZALEA_LEAVES : Material.MOSS_BLOCK).createBlockData(), 1f, false), root + 14);
             beam(v, in, 0.01f, 0.45f, 0);
             float len = (float) in.length();
-            ctx.later(1 + i % 3, () -> beam(v, in, len, 0.45f, 4));
+            ctx.later(i % 2, () -> beam(v, in, len, 0.45f, 3));
             arms.add(v);
             clods(foot.clone().add(0, 0.3, 0), Material.ROOTED_DIRT, 6, 0.3);
         }
@@ -393,12 +366,10 @@ public final class Farmer extends Ability {
             if (d > 0.4) {
                 Vector pull = to.normalize().multiply(Math.min(1.15, d * 0.3)).setY(0.42);
                 t.setVelocity(new Vector());
-                ctx.later(3, () -> {
+                ctx.later(2, () -> {
                     if (t.isValid()) t.setVelocity(pull);
                 });
             }
-            Fx.particle(Ctx.middle(t), Particle.FLASH, 1, 0, 0, LEAF);
-            FxLayersC.trail(Ctx.middle(t), c.clone().add(0, 0.8, 0), LEAF, 4, 8);
             if (shown++ < 4) ctx.later(6, () -> {
                 if (t.isValid()) vines(t, 3, root - 6);
             });

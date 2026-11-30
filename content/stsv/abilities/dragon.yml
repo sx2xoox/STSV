@@ -21,7 +21,7 @@ active:
   text: "어깨 위 새끼 용이 보는 쪽 부채꼴({breath_angle}°, {breath_length}칸)에 {breath_seconds}초 동안 불을 뿜습니다. {breath_every}초마다 {breath_damage} 피해."
 ultimate:
   name: 용의 숨결
-  text: "보는 곳을 지나 경기장을 가로지르는 폭 {breath_width}칸 띠에 {breath_warning}초 예고 뒤 큰 용이 날며 불을 뿜습니다. {breath_ult_damage} 피해, {breath_burn_seconds}초 탐."
+  text: "큰 용이 곧바로 어깨 위에 나타나 {ult_seconds}초 동안 보는 쪽 부채꼴({ult_angle}°, {ult_length}칸)에 불을 뿜습니다. {ult_every}초마다 {ult_damage} 피해, {ult_burn_seconds}초 탐."
 params:
   scale_guard: 25
   breath_seconds: 1
@@ -29,11 +29,9 @@ params:
   breath_angle: 50
   breath_length: 7
   breath_damage: 1.2
-  breath_range: 40
-  breath_span: 60
-  breath_width: 3
-  breath_warning: 1.5
-  breath_pass_seconds: 1.2
-  fly_height: 6
-  breath_ult_damage: 7
-  breath_burn_seconds: 3
+  ult_seconds: 2
+  ult_every: 0.25
+  ult_angle: 70
+  ult_length: 12
+  ult_damage: 1
+  ult_burn_seconds: 2

@@ -13,24 +13,26 @@ weapon:
   text: "둥근 거울로 후려칩니다"
 passive:
   name: 반사
-  text: "투사체에 맞을 때 {reflect_chance}% 확률로 튕겨 내고, 그 피해의 {reflect_ratio}%를 쏜 사람에게 돌려줍니다."
+  text: "투사체 피해를 {reflect_cut}% 덜 받고, 원래 피해의 {reflect_ratio}%를 쏜 사람에게 돌려줍니다."
 active:
   name: 반사막
   cooldown: 11
   text: "{wall_seconds}초 동안 앞에 거울벽(폭 {wall_width}칸)이 섭니다. 닿은 적의 투사체를 삼키고 쏜 사람에게 {wall_reflect_damage} 피해로 되돌립니다."
 ultimate:
   name: 되갚음
-  text: "{payback_seconds}초 안에 받는 다음 큰 공격({payback_min} 이상) 하나를 막고, 그 {payback_mult}배(최대 {payback_max})를 때린 사람에게 돌려줍니다."
+  text: "거울이 터져 주변 {payback_radius}칸 적에게 바로 {payback_burst} 피해. 이어서 {payback_seconds}초 동안 받는 모든 피해가 {payback_cut}% 줄고, 원래 피해만큼(한 번에 최대 {payback_max}) 때린 사람에게 돌아갑니다."
 params:
-  reflect_chance: 20
-  reflect_ratio: 50
+  reflect_cut: 25
+  reflect_ratio: 30
   wall_seconds: 2
   wall_distance: 1.6
   wall_width: 3
   wall_height: 2.6
   wall_reflect_damage: 4
   reflect_speed: 1.6
+  payback_radius: 5
+  payback_burst: 5
   payback_seconds: 4
-  payback_min: 4
-  payback_mult: 2
-  payback_max: 10
+  payback_cut: 50
+  payback_reflect: 100
+  payback_max: 6

@@ -36,8 +36,8 @@ import java.util.concurrent.ThreadLocalRandom;
  *   <li>passive 뿌리내림: pushes move them less (knock-back resistance: vanilla hits and every ability's push)</li>
  *   <li>active 땅 솟구침: a punch into the ground sends a line of stone spikes erupting one after another along it,
  *       made of whatever the ground is; whoever a spike catches is thrown up</li>
- *   <li>ultimate 지진: a wide circle round them warns, then the ground heaves three times: chunks of it jump, cracks
- *       run out, everyone inside is hurt, slowed and jolted, every screen nearby shakes</li>
+ *   <li>ultimate 지진: at once the ground round them heaves: everyone inside is hurt and held fast in it, then a
+ *       second heave hurts again and throws them up, slowed</li>
  * </ul>
  * Colour language: earth brown, stone grey, an amber glow from the cracks.
  */
@@ -165,9 +165,6 @@ public final class Earth extends Ability {
                 }
                 last[0] = ground;
                 spike(ground, i);
-                // the crack runs on ahead of the spikes: a dark seam with amber in it to the next one
-                Location next = ground.clone().add(dir.clone().multiply(1.1)).add(0, 0.08, 0);
-                Fx.line(ground.clone().add(0, 0.08, 0), next, 0.2, i % 2 == 0 ? DARK : AMBER, 1f);
                 if (i % 4 == 2) FxLayersC.decal(ctx, ground, "ability_fx_crack", Material.COARSE_DIRT, 1.5f, i * 47f, 2, 36, 12);
                 for (LivingEntity t : ctx.enemiesIn(Shape.circle(half + 0.35), ground)) {
                     if (!hit.add(t.getUniqueId())) continue;
@@ -218,35 +215,11 @@ public final class Earth extends Ability {
         Player me = ctx.player();
         Location c = me.getLocation();
         double r = p.num("quake_radius");
-        int warn = p.ticks("quake_warning");
         Fx.sound(c, Sound.ENTITY_RAVAGER_ROAR, 0.8f, 0.5f);
-        Fx.sound(c, Sound.BLOCK_ANCIENT_DEBRIS_BREAK, 1.4f, 0.5f);
-        Fx.sound(c, "earth.charge", 1.8f, 1f);
-        // the gathering: the sky turns to a dust-red dusk for those near, a crack star opens under the earth-mage and
-        // spreads while the ground hums, dust columns rise round the edge
-        int total = warn + p.integer("quake_count") * p.ticks("quake_interval") + 10;
-        sky.tint(ctx, c, r + 8, 12_900, null, total);
-        FxLayersC.decal(ctx, c, "ability_fx_crack", Material.COARSE_DIRT, (float) r * 0.9f, me.getLocation().getYaw(), warn, total - warn + 20, 14);
-        FxLayersC.helix(me.getLocation(), 0.8, 2.2, 1.5, 14, 2, AMBER, EARTH, 0.8f, 0);
-        ctx.repeat(warn / 4, 4, (task, i) -> {
-            double a = i * 1.3;
-            Location edge = FxLayersC.around(c, r, a, 0.1);
-            FxLayersC.pillar(edge, FxLayersC.floor(edge, Material.COARSE_DIRT), 4, 0.3);
-        });
-        ctx.repeat(warn, 2, (task, i) -> {
-            // the build-up: pebbles hop, grit rises round the earth-mage's feet, a growing rumble
-            Fx.dust(me.getLocation().add(0, 0.3, 0), AMBER, 1.1f, 3, 0.5);
-            for (int k = 0; k < 3; k++) {
-                double a = ThreadLocalRandom.current().nextDouble(Math.PI * 2), d = ThreadLocalRandom.current().nextDouble(r);
-                Location at = c.clone().add(Math.cos(a) * d, 0.15, Math.sin(a) * d);
-                debris(at, groundOf(at), 2, 0.1);
-            }
-            if (i % 3 == 0) Fx.sound(c, Sound.AMBIENT_BASALT_DELTAS_MOOD, 1.2f, 0.6f);
-        });
-        ctx.telegraph(Shape.circle(r), c, warn).then(() -> {
-            int every = p.ticks("quake_interval");
-            ctx.repeat(p.integer("quake_count"), every, (task, i) -> quake(c, r, i, i == p.integer("quake_count") - 1));
-        });
+        Fx.sound(c, "earth.charge", 1.8f, 1.2f);
+        // at once: the first heave locks everyone in the ground, the second throws them out of it
+        quake(c, r, 0, false);
+        ctx.later(p.ticks("quake_interval"), () -> quake(c, r, 1, true));
         return Result.ok();
     }
 
@@ -258,23 +231,8 @@ public final class Earth extends Ability {
         Fx.sound(c, Sound.ITEM_MACE_SMASH_GROUND_HEAVY, 1.2f, 0.6f);
         if (last) Fx.sound(c, Sound.ENTITY_WARDEN_SONIC_BOOM, 0.6f, 0.5f);
         Fx.shakeAround(c, r + 6, ctx.others());
-        Fx.shockwave(c.clone().add(0, 0.05, 0), r * (0.5 + 0.25 * n), EARTH);
-        // each heave: a flash in the middle, a wave of grit running out to the edge, chunks of the floor jumping
-        Fx.particle(c.clone().add(0, 0.6, 0), Particle.FLASH, 1, 0, 0, AMBER);
-        FxLayersC.wave(ctx, c.clone().add(0, 0.12, 0), 0.5, r, 5, AMBER, DARK, 1.4f);
-        FxLayersC.chunks(ctx, c, FxLayersC.floor(c, Material.COARSE_DIRT), last ? 4 : 2, 1.2, 0.4f);
-        Fx.ring(c.clone().add(0, 0.2, 0), r, 50, AMBER, 1.3f);
-        // cracks: jagged dark lines out from the middle, amber in them
-        for (int k = 0; k < 6; k++) {
-            double a = Math.PI * 2 * k / 6 + n * 0.5 + rnd.nextDouble(0.4);
-            Location from = c.clone().add(0, 0.12, 0);
-            for (double d = 0.6; d < r; d += 0.6) {
-                a += rnd.nextDouble(-0.25, 0.25);
-                Location at = c.clone().add(Math.cos(a) * d, 0.12, Math.sin(a) * d);
-                Fx.line(from, at, 0.2, rnd.nextInt(4) == 0 ? AMBER : DARK, 1.1f);
-                from = at;
-            }
-        }
+        // each heave in two layers: a wave of grit running out to the edge, chunks of the floor jumping
+        FxLayersC.wave(ctx, c.clone().add(0, 0.12, 0), 0.5, r, 4, AMBER, DARK, 1.4f);
         // chunks of the ground jump and fall back
         for (int k = 0; k < (last ? 12 : 8); k++) {
             double a = rnd.nextDouble(Math.PI * 2), d = 1 + rnd.nextDouble(r - 1);
@@ -282,35 +240,18 @@ public final class Earth extends Ability {
             if (at != null) chunk(at);
         }
         java.util.List<LivingEntity> caught = ctx.enemiesIn(Shape.circle(r), c);
-        if (n == 0) FxLayersC.cue(ctx, caught);
-        if (last) {
-            // the last heave: everyone caught hangs a beat before they are thrown (a slow-motion jolt), cracks left
-            // glowing round the field for a while after
-            for (int k = 0; k < 3; k++) {
-                Location at = ctx.standAt(FxLayersC.around(c, r * (0.4 + 0.2 * k), k * 2.1 + rnd.nextDouble(0.5), 0));
-                if (at != null) FxLayersC.decal(ctx, at, "ability_fx_crack", Material.COARSE_DIRT, 1.6f + k * 0.3f, rnd.nextFloat() * 360f, 3, 50, 14);
-            }
-            Location mid = c.clone();
-            ctx.repeat(16, 4, (task, k) -> {
-                double a = rnd.nextDouble(Math.PI * 2), d = rnd.nextDouble(r);
-                FxLayersC.fade(FxLayersC.around(mid, d, a, 0.2 + k * 0.03), AMBER, DARK, 0.8f, 2, 0.15);
-                if (k % 3 == 0) Fx.particle(FxLayersC.around(mid, d, a, 0.2), Particle.WHITE_SMOKE, 2, 0.3, 0.01);
-            });
-        }
         for (LivingEntity t : caught) {
-            ctx.damage(t, p.num("quake_damage"), Hit.Kind.ULTIMATE);
-            ctx.slow(t, p.ticks("quake_slow_seconds"), p.num("quake_slow") / 100.0);
-            if (ctx.status().canMove(t)) {
-                Vector jolt = new Vector(rnd.nextDouble(-0.15, 0.15), last ? 0.55 : 0.32, rnd.nextDouble(-0.15, 0.15));
-                if (last) {
-                    t.setVelocity(new Vector());
-                    ctx.later(3, () -> {
-                        if (t.isValid()) t.setVelocity(jolt);
-                    });
-                } else t.setVelocity(jolt);
-            }
-            debris(t.getLocation().add(0, 0.2, 0), groundOf(t.getLocation()), 10, 0.4);
+            debris(t.getLocation().add(0, 0.2, 0), groundOf(t.getLocation()), 14, 0.4);
             if (t instanceof Player tp) tp.playSound(tp, Sound.BLOCK_DEEPSLATE_BREAK, 1f, 0.5f);
+            if (!last) {
+                // the ground closes on their feet: a rock prison for a moment
+                ctx.damage(t, p.num("quake_damage"), Hit.Kind.ULTIMATE);
+                ctx.root(t, p.ticks("quake_root"));
+                continue;
+            }
+            ctx.damage(t, p.num("quake_final"), Hit.Kind.ULTIMATE);
+            ctx.slow(t, p.ticks("quake_slow_seconds"), p.num("quake_slow") / 100.0);
+            ctx.knockUp(t, 0.6, 8);
         }
     }
 

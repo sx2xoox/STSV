@@ -19,8 +19,8 @@ active:
   cooldown: 6
   text: "떠도는 검을 모두 적에게 날립니다. 적을 쫓아가며 한 자루에 {blade_damage} 피해."
 ultimate:
-  name: 빛의 대검
-  text: "보는 쪽 {blade_length}칸 띠에 {blade_warning}초 예고 뒤 거대한 빛의 검이 내리꽂힙니다. {blade_damage_ult} 피해, {blade_lift}초 띄움."
+  name: 일섬
+  text: "보는 쪽으로 최대 {slash_length}칸을 순식간에 베고 지나갑니다. 길 위의 적은 {slash_damage} 피해를 입고 {slash_lift}초 떠오릅니다."
 params:
   hits_per_sword: 4
   max_swords: 3
@@ -28,10 +28,7 @@ params:
   blade_speed: 1.4
   blade_homing: 0.15
   blade_range: 26
-  blade_length: 18
-  blade_width: 1.5
-  blade_warning: 1.2
-  blade_damage_ult: 8
-  blade_lift: 0.5
-  blade_stay: 0.8
-  wave_push: 0.6
+  slash_length: 10
+  slash_width: 2.4
+  slash_damage: 8
+  slash_lift: 0.5

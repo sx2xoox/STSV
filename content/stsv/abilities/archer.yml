@@ -22,7 +22,7 @@ active:
   text: "부채꼴(±{fan_angle}도)로 화살 {fan_arrows}발. 각 {fan_damage} 피해 (헤드샷 적용)."
 ultimate:
   name: 화살비
-  text: "보는 곳({rain_range}칸) {rain_radius}칸 원에 {rain_warning}초 뒤 {rain_seconds}초 동안 화살이 쏟아집니다. 한 발 {rain_damage} 피해와 {rain_slow_seconds}초 {rain_slow}% 느려짐, 한 적에게 최대 {rain_max}."
+  text: "보는 곳({rain_range}칸) {rain_radius}칸 원에 즉시 {rain_seconds}초 동안 화살이 쏟아집니다. 한 발 {rain_damage} 피해와 {rain_slow_seconds}초 {rain_slow}% 느려짐, 한 적에게 최대 {rain_max}."
 params:
   arrow_gravity: 0.03
   headshot_bonus: 50
@@ -33,11 +33,10 @@ params:
   fan_range: 32
   rain_range: 30
   rain_radius: 5
-  rain_warning: 0.8
   rain_seconds: 3
   rain_interval: 0.25
   rain_arrows: 3
-  rain_damage: 2
+  rain_damage: 2.5
   rain_slow: 10
   rain_slow_seconds: 0.5
   rain_max: 8

@@ -22,14 +22,12 @@ active:
   text: "포물선으로 날아가 터지는 화염구. 주변 {fireball_radius}칸에 {fireball_damage} 피해를 주고 밀어냅니다."
 ultimate:
   name: 화염 고리
-  text: "{ring_warning}초 뒤 나를 따라다니는 불의 벽이 {ring_seconds}초 동안 둘러쌉니다. 벽에 닿은 적은 {ring_damage} 피해를 입고 튕겨 나갑니다."
+  text: "즉시 나를 따라다니는 {ring_radius}칸 불의 고리가 {ring_seconds}초 동안 타오릅니다. 안에 있는 적은 0.5초마다 {ring_damage} 피해를 입고 불탑니다."
 params:
   burn_seconds: 2
   fireball_damage: 5
   fireball_radius: 3
   fireball_speed: 1.1
   ring_radius: 5
-  ring_seconds: 4
-  ring_warning: 0.6
-  ring_damage: 2.5
-  ring_inner_damage: 1
+  ring_seconds: 5
+  ring_damage: 0.8

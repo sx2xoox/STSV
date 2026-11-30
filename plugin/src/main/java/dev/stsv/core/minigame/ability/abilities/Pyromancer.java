@@ -30,8 +30,8 @@ import java.util.concurrent.ThreadLocalRandom;
  * <ul>
  *   <li>passive 불씨: every hit sets the target burning (the staff's head always smoulders: embers drift off it)</li>
  *   <li>active 화염구: a heavy fireball on a slight arc that bursts in a small area (knock-back, burning)</li>
- *   <li>ultimate 화염 고리: after a short warning, a wall of fire rings the caster for a few seconds, following them:
- *       touching it burns and throws enemies out, standing inside it with them singes</li>
+ *   <li>ultimate 화염 고리: at once, a wall of fire rings the caster for a few seconds, following them: every enemy
+ *       inside it burns each half second</li>
  * </ul>
  * Colour language: orange-red fire, white-hot cores, soot. The layers: a flare at the staff before every cast; embers
  * cooling from white to soot along every flight; a burst in steps (flash, ring of fire on the floor, chunks, smoke);
@@ -195,32 +195,12 @@ public final class Pyromancer extends Ability {
     }
 
     // ------------------------------------------------------------------------------------------
-    // 화염 고리: the warning swirl, the wall rising, the heat dome, the ring of scorches after
+    // 화염 고리: the wall rising at once and following the caster, the ring of scorches after
     // ------------------------------------------------------------------------------------------
 
     @Override
     public Result ultimate() {
-        Player me = ctx.player();
-        double r = p.num("ring_radius");
-        int ticks = p.ticks("ring_seconds"), warn = p.ticks("ring_warning");
-        Fx.sound(me.getLocation(), Sound.ENTITY_BLAZE_AMBIENT, 1.2f, 0.5f);
-        Fx.sound(me.getLocation(), Sound.ITEM_FIRECHARGE_USE, 1f, 0.5f);
-        Fx.sound(me.getLocation(), "pyro.cast", 1.2f, 0.7f);
-        // the wind-up: flame spirals up round the caster, tighter and faster, the staff white-hot
-        ctx.repeat(warn, 1, (task, i) -> {
-            if (!me.isValid()) return;
-            double k = (double) i / Math.max(1, warn);
-            for (int j = 0; j < 3; j++) {
-                double a = i * (0.35 + k * 0.4) + j * Math.PI * 2 / 3;
-                double rr = 1.4 - k * 0.6;
-                Location at = me.getLocation().add(Math.cos(a) * rr, 0.2 + k * 2 + j * 0.15, Math.sin(a) * rr);
-                Fx.particle(at, Particle.FLAME, 1, 0.02, 0.01);
-                ToolsA.fade(at, CORE, FIRE, 1f, 1, 0.02);
-            }
-        });
-        ctx.telegraph(Shape.ring(r - 1, r + 1), me.getLocation(), warn).then(() -> {
-            if (!gone) ring(r, ticks);
-        });
+        if (!gone) ring(p.num("ring_radius"), p.ticks("ring_seconds"));
         return Result.ok();
     }
 
@@ -237,24 +217,19 @@ public final class Pyromancer extends Ability {
             for (BlockDisplay f : flames) {
                 if (!f.isValid()) continue;
                 f.setInterpolationDelay(0);
-                f.setInterpolationDuration(6);
+                f.setInterpolationDuration(4);
                 f.setTransformation(new Transformation(new Vector3f(-0.55f, 0, -0.55f), new Quaternionf(), new Vector3f(1.1f, 2.2f, 1.1f), new Quaternionf()));
             }
         });
         Location c0 = me.getLocation();
-        // the moment: the wall bursts up, a wave of fire, heat closing over the ring, the card on every screen in it
+        // the moment: the wall bursts up round the caster at once, one wave of fire racing out
         Fx.sound(c0, Sound.ITEM_FIRECHARGE_USE, 1.2f, 0.6f);
-        Fx.sound(c0, Sound.ENTITY_GHAST_SHOOT, 0.8f, 0.6f);
+        Fx.sound(c0, Sound.ENTITY_BLAZE_SHOOT, 1f, 0.6f);
         Fx.sound(c0, "pyro.ring", 1.6f, 1f);
-        Fx.shockwave(c0.clone().add(0, 0.1, 0), r, FIRE);
         ToolsA.wave(ctx, c0, "ability_fx_ring_fire", Material.ORANGE_CARPET, r + 0.5, 6);
-        ToolsA.flash(ctx, Ctx.middle(me), GLOW.createBlockData(), 1.6f, 4);
-        ToolsA.dome(ctx, c0, r + 0.8, FIRE, CORE, 14);
-        ToolsA.cue(ctx, c0, r + 3);
-        ToolsA.stillness(ctx, c0, r + 1.2, 2);
-        Fx.shakeAround(c0, r + 3, ctx.others());
-        double wallDamage = p.num("ring_damage"), innerDamage = p.num("ring_inner_damage");
-        ctx.area(Shape.circle(r + 1), () -> me.isValid() ? me.getLocation() : null)
+        Fx.particle(c0.clone().add(0, 0.5, 0), Particle.FLAME, 40, r * 0.4, 0.1);
+        double burn = p.num("ring_damage");
+        ctx.area(Shape.circle(r + 0.5), () -> me.isValid() ? me.getLocation() : null)
                 .duration(ticks).every(10)
                 .draw((c, age) -> {
                     me.setFireTicks(0);
@@ -277,19 +252,11 @@ public final class Pyromancer extends Ability {
                     if (age % 8 == 0) Fx.sound(c, Sound.BLOCK_FIRE_AMBIENT, 1.2f, 0.8f);
                 })
                 .onTick((inside, i) -> {
-                    Location c = me.getLocation();
+                    // everyone inside the ring burns while it lasts: no throw, they stay in the fire
                     for (LivingEntity t : inside) {
-                        double d = Math.hypot(t.getLocation().getX() - c.getX(), t.getLocation().getZ() - c.getZ());
-                        if (d >= r - 1.2) {
-                            ctx.damage(t, wallDamage, Hit.Kind.ULTIMATE);
-                            ctx.knock(t, c, 0.75, 0.35);
-                            Fx.particle(Ctx.middle(t), Particle.FLAME, 14, 0.25, 0.06);
-                            ToolsA.fade(Ctx.middle(t), CORE, SOOT, 1.4f, 6, 0.3);
-                            Fx.sound(t.getLocation(), Sound.ENTITY_PLAYER_HURT_ON_FIRE, 0.8f, 1f);
-                            Fx.sound(t.getLocation(), "pyro.burst", 0.6f, 1.4f);
-                        } else {
-                            ctx.damage(t, innerDamage, Hit.Kind.ULTIMATE);
-                        }
+                        ctx.damage(t, burn, Hit.Kind.ULTIMATE);
+                        Fx.particle(Ctx.middle(t), Particle.FLAME, 10, 0.25, 0.04);
+                        if (i % 2 == 0) Fx.sound(t.getLocation(), "pyro.burst", 0.5f, 1.4f);
                         t.setFireTicks(Math.max(t.getFireTicks(), p.ticks("burn_seconds")));
                     }
                 })

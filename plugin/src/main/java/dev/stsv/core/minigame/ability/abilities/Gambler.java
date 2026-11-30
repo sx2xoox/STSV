@@ -7,7 +7,6 @@ import dev.stsv.core.minigame.ability.kit.Hit;
 import dev.stsv.core.minigame.ability.kit.Models;
 import dev.stsv.core.minigame.ability.kit.Projectile;
 import dev.stsv.core.minigame.ability.kit.Result;
-import dev.stsv.core.minigame.ability.kit.Shape;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -31,10 +30,10 @@ import java.util.concurrent.ThreadLocalRandom;
  * <ul>
  *   <li>passive 끗발: each kill takes the worst face off the next throw (up to two faces)</li>
  *   <li>active 주사위: a white die tumbles out in front and lands; its pips and a sign over it ("6 · 잭팟") say what
- *       happens, to whom, before it happens: 1 hurts the gambler, 2 hobbles a foe, 3 sends a card, 4 heals, 5 bursts
- *       round the gambler, 6 sends a big card and resets the cooldown</li>
- *   <li>ultimate 올인: a wheel of cards spins round the gambler for a second, a sign flicking 대박 / 쪽박 above, the
- *       whole reach marked on the ground; 대박 hits every foe in it and heals, 쪽박 costs the gambler (never to death)</li>
+ *       happens, to whom, before it happens: 1 is a dud (half the cooldown back), 2 hobbles a foe, 3 sends a card,
+ *       4 heals, 5 bursts round the gambler, 6 sends a big card and resets the cooldown. Never hurts the gambler.</li>
+ *   <li>ultimate 올인: a short spin of the card wheel, then always a win: 대박 (a burst round the gambler) or, by
+ *       chance, 잭팟 (a bigger, harder burst). No ground marker, no losing side.</li>
  * </ul>
  * Colour language: rose pink cards, white, gold for luck; grey for a bad throw. Pack models: ability_fx_card (_gold),
  * ability_fx_die (its faces on the model: DIE_UP), ability_fx_coin; pack sounds gambler.roll / land / jackpot / bust / wheel.
@@ -219,16 +218,11 @@ public final class Gambler extends Ability {
         if (!me.isValid()) return;
         switch (face) {
             case 1 -> {
-                hurtSelf(p.num("face1_self_damage"));
-                Location c = me.getLocation().add(0, 1, 0);
-                Fx.sound(me.getLocation(), Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 1f, 0.6f);
-                Fx.particle(c, Particle.SMOKE, 12, 0.3, 0.02);
-                MindCues.fade(c, GREY, 0x303030, 1.3f, 12, 0.35);
-                // a grey card falls on the gambler and crumples
-                ItemDisplay bad = MindCues.model(ctx, me.getLocation().add(0, 3, 0), "ability_fx_card", Material.GRAY_CONCRETE, 1.4f, 14);
-                Models.glide(bad, me.getLocation().add(0, 1.2, 0), 5);
-                ctx.later(6, () -> MindCues.vanish(ctx, bad, 5));
-                MindCues.aura(ctx, me, GREY, 0x303030, 30);
+                // a dud: nothing happens, half the wait comes back
+                ctx.cooldown((int) (ctx.cooldown() * (1 - p.num("face1_refund") / 100.0)));
+                Fx.sound(me.getLocation(), Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 0.8f, 0.8f);
+                Fx.particle(me.getLocation().add(0, 1, 0), Particle.SMOKE, 8, 0.25, 0.02);
+                ctx.flash("<gray>꽝 · 쿨타임 절반 돌려받음");
             }
             case 2 -> {
                 LivingEntity t = target();
@@ -322,14 +316,6 @@ public final class Gambler extends Ability {
                 .launch();
     }
 
-    /** The gambler pays: never below 1 health (a throw of the die never kills its thrower). */
-    private void hurtSelf(double amount) {
-        Player me = ctx.player();
-        me.setHealth(Math.max(1, me.getHealth() - amount));
-        me.playHurtAnimation(0);
-        Fx.sound(me.getLocation(), Sound.ENTITY_PLAYER_HURT, 0.8f, 1f);
-    }
-
     // ------------------------------------------------------------------------------------------
     // 올인
     // ------------------------------------------------------------------------------------------
@@ -338,98 +324,62 @@ public final class Gambler extends Ability {
     public Result ultimate() {
         Player me = ctx.player();
         Location c = me.getLocation();
-        double r = p.num("allin_radius");
         int spin = p.ticks("allin_spin_seconds");
-        boolean jackpot = ThreadLocalRandom.current().nextDouble() * 100 < p.num("allin_chance");
-        ctx.telegraph(Shape.circle(r), c, spin).color(ROSE).quiet().then(() -> { });
+        boolean jackpot = ThreadLocalRandom.current().nextDouble() * 100 < p.num("jackpot_chance");
         List<ItemDisplay> wheel = new ArrayList<>();
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < 6; i++) {
             ItemDisplay b = MindCues.model(ctx, c.clone().add(0, 1, 0), i % 2 == 0 ? "ability_fx_card_gold" : "ability_fx_card",
-                    i % 2 == 0 ? Material.GOLD_BLOCK : Material.GRAY_CONCRETE, 0.01f, spin + 24);
+                    i % 2 == 0 ? Material.GOLD_BLOCK : Material.PINK_CONCRETE, 0.01f, spin + 16);
             wheel.add(b);
-            ctx.later(1 + i / 2, () -> Models.pose(b, new Vector3f(), new Quaternionf(), 2.2f, 4));
+            ctx.later(1, () -> Models.pose(b, new Vector3f(), new Quaternionf(), 1.8f, 3));
         }
-        TextDisplay sign = MindCues.sign(ctx, me.getLocation().add(0, 2.7, 0), "<#ffd54a><b>대박", 1.8f, spin + 30, null, false);
-        MindCues.follow(ctx, sign, me, 0.75, spin + 30);
-        MindCues.sound(c, "gambler.wheel", 1.2f, 1f, Sound.BLOCK_NOTE_BLOCK_CHIME, 1.2f, 0.8f);
-        MindCues.signature(ctx, c, Math.min(r, 10), ROSE, 0);
+        TextDisplay sign = MindCues.sign(ctx, me.getLocation().add(0, 2.7, 0), "<#ffd54a><b>대박", 1.6f, spin + 20, null, false);
+        MindCues.follow(ctx, sign, me, 0.75, spin + 20);
+        MindCues.sound(c, "gambler.wheel", 1.2f, 1.3f, Sound.BLOCK_NOTE_BLOCK_CHIME, 1.2f, 0.8f);
         double[] turn = {0};
         ctx.repeat(spin, 1, (task, i) -> {
-            double t = i / (double) spin;
-            turn[0] += 0.55 * (1 - t) + 0.04;
+            turn[0] += 0.7;
             Location at = me.getLocation();
             for (int k = 0; k < wheel.size(); k++) {
                 double a = turn[0] + Math.PI * 2 * k / wheel.size();
-                Location w = at.clone().add(Math.cos(a) * 1.8, 1.1, Math.sin(a) * 1.8);
+                Location w = at.clone().add(Math.cos(a) * 1.5, 1.1, Math.sin(a) * 1.5);
                 w.setYaw((float) Math.toDegrees(a) - 90);     // face out from the gambler
                 w.setPitch(0);
                 if (wheel.get(k).isValid()) wheel.get(k).teleport(w);
             }
-            // a rose and gold rim of light under the wheel, turning with it
-            if (i % 2 == 0) for (int k = 0; k < 8; k++) {
-                double a = -turn[0] + Math.PI * 2 * k / 8;
-                Fx.dust(at.clone().add(Math.cos(a) * 1.8, 0.15, Math.sin(a) * 1.8), k % 2 == 0 ? GOLD : ROSE, 1f, 1, 0);
-            }
-            // the sign flicks slower and slower: tick, tick ... tick
-            int gap = 1 + (int) (t * t * 6);
-            if (i % gap == 0 && sign.isValid()) {
-                boolean up = (i / gap) % 2 == 0;
-                sign.text(dev.stsv.core.util.Text.mm(up ? "<#ffd54a><b>대박" : "<gray><b>쪽박"));
-                Fx.sound(at, Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1.2f + (float) t);
+            if (i % 2 == 0 && sign.isValid()) {
+                sign.text(dev.stsv.core.util.Text.mm((i / 2) % 2 == 0 ? "<#ffd54a><b>잭팟" : "<#e94e77><b>대박"));
+                Fx.sound(at, Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1.2f + i * 0.05f);
             }
         }).then(() -> {
-            if (me.isValid()) allIn(jackpot, sign, r, wheel);
+            if (me.isValid()) allIn(jackpot, sign, wheel);
             else for (ItemDisplay b : wheel) if (b.isValid()) b.remove();
         });
         return Result.ok();
     }
 
-    private void allIn(boolean jackpot, TextDisplay sign, double r, List<ItemDisplay> wheel) {
+    /** Always a win: 대박, or 잭팟 (wider, harder, more health). */
+    private void allIn(boolean jackpot, TextDisplay sign, List<ItemDisplay> wheel) {
         Player me = ctx.player();
         Location c = me.getLocation();
-        if (sign.isValid()) MindCues.punch(ctx, sign, jackpot ? "<#ffd54a><b>대박!" : "<gray><b>쪽박...", 2.2f);
-        if (jackpot) {
-            // the wheel's cards fly out like a burst fan
-            MindCues.scatter(ctx, wheel, c, 4.5, 2.6, 6);
-            MindCues.sound(c, "gambler.jackpot", 1.4f, 1f, Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.9f, 1.3f);
-            Fx.sound(c, Sound.ENTITY_FIREWORK_ROCKET_LARGE_BLAST, 1.2f, 1f);
-            Fx.burst(c.clone().add(0, 1.4, 0), GOLD, 30, 0.25);
-            Fx.particle(c.clone().add(0, 1.2, 0), Particle.TOTEM_OF_UNDYING, 60, 0.6, 0.6);
-            MindCues.wave(ctx, c.clone().add(0, 0.15, 0), 0.5, 6, 7, GOLD, ROSE, 1.5f);
-            MindCues.chunks(ctx, c.clone().add(0, 1.6, 0), "ability_fx_coin", Material.GOLD_NUGGET, 0.45f, 8, 0.24, 18);
-            MindCues.helix(c, 1.0, 3, 2, 36, GOLD, 1.1f, 0);
-            MindCues.aura(ctx, me, GOLD, WHITE, 60);
-            ctx.heal(p.num("allin_heal"));
-            List<LivingEntity> foes = ctx.enemiesNear(c, r);
-            for (LivingEntity t : foes) Fx.hitStop(ctx, t, 3, null);
-            for (LivingEntity t : foes) {
-                // a gold card falls on each of them from above: who was hit is plain to see
-                Location m = Ctx.middle(t);
-                ItemDisplay gold = foes.size() <= 8 ? MindCues.model(ctx, m.clone().add(0, 3.2, 0), "ability_fx_card_gold", Material.GOLD_BLOCK, 2.2f, 12) : null;
-                if (gold != null) Models.glide(gold, m.clone().add(0, 0.6, 0), 5);
-                ctx.repeat(5, 1, (task, i) -> MindCues.fade(m.clone().add(0, 2.5 - i * 0.5, 0), GOLD, WHITE, 1.4f, 3, 0.1)).then(() -> {
-                    if (gold != null) MindCues.vanish(ctx, gold, 4);
-                    if (!t.isValid() || !ctx.isEnemy(t)) return;
-                    ctx.damage(t, p.num("allin_damage"), Hit.Kind.ULTIMATE);
-                    Location h = Ctx.middle(t);
-                    MindCues.impact(ctx, h, GOLD, ROSE, 2);
-                    MindCues.debris(t.getLocation(), 10, 0.4);
-                    Fx.sound(t.getLocation(), Sound.ENTITY_PLAYER_ATTACK_CRIT, 1f, 0.9f);
-                    Fx.sound(t.getLocation(), Sound.BLOCK_ANVIL_LAND, 0.4f, 1.8f);
-                    Fx.hitStop(ctx, t, 3, new Vector(0, 0.3, 0));
-                });
-            }
-        } else {
-            // the cards go dull and drop where they were
-            MindCues.scatter(ctx, wheel, null, 0, -1.0, 8);
-            MindCues.sound(c, "gambler.bust", 1.2f, 1f, Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 1.2f, 0.7f);
-            ctx.later(5, () -> Fx.sound(c, Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 1.2f, 0.6f));
-            ctx.later(10, () -> Fx.sound(c, Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 1.2f, 0.5f));
-            Fx.particle(c.clone().add(0, 1.2, 0), Particle.LARGE_SMOKE, 30, 0.4, 0.02);
-            MindCues.fade(c.clone().add(0, 1, 0), GREY, 0x303030, 1.6f, 20, 0.5);
-            MindCues.wave(ctx, c.clone().add(0, 0.12, 0), 2, 0.3, 6, GREY, 0x303030, 1.2f);
-            MindCues.aura(ctx, me, GREY, 0x303030, 50);
-            hurtSelf(p.num("allin_loss"));
+        double r = p.num(jackpot ? "jackpot_radius" : "allin_radius");
+        double dmg = p.num(jackpot ? "jackpot_damage" : "allin_damage");
+        int col = jackpot ? GOLD : ROSE;
+        if (sign.isValid()) MindCues.punch(ctx, sign, jackpot ? "<#ffd54a><b>잭팟!" : "<#e94e77><b>대박!", 2.2f);
+        MindCues.scatter(ctx, wheel, c, r * 0.6, 1.5, 6);
+        MindCues.sound(c, "gambler.jackpot", 1.4f, jackpot ? 1f : 1.15f, Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.9f, 1.3f);
+        Fx.sound(c, Sound.ENTITY_FIREWORK_ROCKET_LARGE_BLAST, 1.2f, jackpot ? 0.8f : 1.1f);
+        MindCues.wave(ctx, c.clone().add(0, 0.15, 0), 0.5, r, 5, col, WHITE, 1.5f);
+        if (jackpot) Fx.particle(c.clone().add(0, 1.2, 0), Particle.TOTEM_OF_UNDYING, 50, 0.6, 0.6);
+        ctx.heal(p.num(jackpot ? "jackpot_heal" : "allin_heal"));
+        MindCues.aura(ctx, me, col, WHITE, 40);
+        for (LivingEntity t : ctx.enemiesNear(c.clone().add(0, 1, 0), r)) {
+            ctx.damage(t, dmg, Hit.Kind.ULTIMATE);
+            Location h = Ctx.middle(t);
+            MindCues.impact(ctx, h, col, WHITE, jackpot ? 2 : 1);
+            MindCues.chunks(ctx, h, jackpot ? "ability_fx_card_gold" : "ability_fx_card", jackpot ? Material.GOLD_BLOCK : Material.PINK_CONCRETE, 0.6f, 3, 0.18, 12);
+            Fx.sound(t.getLocation(), Sound.ENTITY_PLAYER_ATTACK_CRIT, 1f, 0.9f);
+            ctx.knock(t, c, 0.5, 0.3);
         }
     }
 }

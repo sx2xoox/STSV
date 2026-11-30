@@ -25,7 +25,6 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 
@@ -33,9 +32,9 @@ import java.util.List;
  * 시간술사 (chrono): a clock-hand blade; time bends round its holder.
  * <ul>
  *   <li>passive 가속: being hit makes them briefly faster (not more often than every few seconds)</li>
- *   <li>active 되감기: back to where they stood, with the health they had, a few seconds ago; the path back is drawn as
- *       a golden trail with afterimages along it</li>
- *   <li>ultimate 시간 정지: a clock face spreads on the ground; every enemy inside freezes and every projectile in it
+ *   <li>active 되감기: back to where they stood, with the health they had, a few seconds ago (the oldest of those spots
+ *       they still fit at); one golden thread back</li>
+ *   <li>ultimate 시간 정지: a clock face flashes on the ground; every enemy inside freezes and every projectile in it
  *       hangs in the air until time runs again, with a crack of the clock's bell</li>
  * </ul>
  * Colour language: old gold, sand, a ticking clock; the frozen world grey.
@@ -49,7 +48,6 @@ public final class Chrono extends Ability {
     private record Past(Location at, double health) {}
 
     private final Deque<Past> past = new ArrayDeque<>();
-    private final FxLayersC.Sky sky = new FxLayersC.Sky();
     private long hasteReady, hasteEnd = Long.MIN_VALUE;
 
     @Override
@@ -130,36 +128,34 @@ public final class Chrono extends Ability {
     @Override
     public void end() {
         haste(false);
-        sky.clear();
     }
 
     @Override
     public Result active() {
         Player me = ctx.player();
         if (past.size() < 4) return Result.fail("되돌아갈 시간이 없음");
-        Past then = past.getLast();
-        List<Location> path = new ArrayList<>();
-        for (Past x : past) path.add(x.at);
-        Location from = me.getLocation();
-        // the trail back: a golden thread through every place, afterimages along it
-        for (int i = 1; i < path.size(); i++) Fx.line(path.get(i - 1).clone().add(0, 1, 0), path.get(i).clone().add(0, 1, 0), 0.4, i % 2 == 0 ? GOLD : SAND, 0.9f);
-        int ghosts = Math.min(3, path.size() / 6);
-        for (int k = 1; k <= ghosts; k++) {
-            Location g = path.get(path.size() * k / (ghosts + 1));
-            ctx.clone(me, g).glow(GOLD).life(10 + k * 4).spawn();
+        // the oldest place they still fit at (a cage or a wall put there since is skipped)
+        Past then = null;
+        Location back = null;
+        for (var it = past.descendingIterator(); it.hasNext() && back == null; ) {
+            Past x = it.next();
+            Location stand = ctx.standAt(x.at);
+            if (stand != null && Math.abs(stand.getY() - x.at.getY()) < 1.1) {
+                then = x;
+                back = stand;
+            }
         }
+        if (then == null) return Result.fail("돌아갈 자리가 막힘");
+        Location from = me.getLocation();
+        // one golden thread straight back, a single afterimage left where they were
+        ctx.clone(me, from).glow(GOLD).life(12).spawn();
         FxLayersC.sound(from, "chrono.rewind", 1f, 1f, Sound.ITEM_TRIDENT_RETURN, 1f, 0.7f);
         Fx.sound(from, Sound.BLOCK_BELL_RESONATE, 0.6f, 1.6f);
         Fx.particle(from.clone().add(0, 1, 0), Particle.ENCHANT, 40, 0.4, 1.0);
-        // where they leave: a clock hand spun backwards under their feet, gold threads drawn off toward the past
-        FxLayersC.decal(ctx, from, "ability_fx_clock_hand", Material.CLOCK, 2.2f, from.getYaw(), 2, 6, 6);
-        ItemDisplay hand = FxLayersC.decal(ctx, from, "ability_fx_clock_hand", Material.CLOCK, 1.4f, from.getYaw() + 180, 2, 6, 6);
-        ctx.every(3, 2, (task, i) -> {
-            if (i >= 4) task.cancel();
-            else FxLayersC.turn(hand, from.getYaw() + 180 - (i + 1) * 120, 1.4f, 2);
-        });
-        FxLayersC.trail(from.clone().add(0, 1, 0), then.at.clone().add(0, 1, 0), GOLD, 14, 12);
-        Location to = then.at.clone();
+        FxLayersC.trail(from.clone().add(0, 1, 0), back.clone().add(0, 1, 0), GOLD, 14, 12);
+        Location to = back.clone();
+        to.setX(then.at.getX());
+        to.setZ(then.at.getZ());
         to.setYaw(from.getYaw());
         to.setPitch(from.getPitch());
         ctx.teleport(me, to);
@@ -172,7 +168,6 @@ public final class Chrono extends Ability {
         Fx.sound(to, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 0.6f);
         Fx.sound(to, "chrono.tick", 0.9f, 0.7f);
         FxLayersC.wave(ctx, to.clone().add(0, 0.1, 0), 0.3, 2.2, 5, GOLD, SAND, 1f);
-        FxLayersC.helix(to, 0.6, 2.0, 1.5, 14, 2, GOLD, SAND, 0.8f, 0);
         FxLayersC.aura(ctx, me, GOLD, SAND, 40);
         past.clear();
         return Result.ok();
@@ -184,78 +179,42 @@ public final class Chrono extends Ability {
         Location c = me.getLocation();
         double r = p.num("stop_radius");
         int ticks = p.ticks("stop_seconds");
-        // the clock face spreads under everyone in reach
-        ItemDisplay face = ctx.track(ctx.sprite(c.clone().add(0, 0.08, 0), "ability_fx_clock", Material.CLOCK, 0.01f, Display.Billboard.FIXED, true),
-                ticks + 16);
+        // the moment: a clock face flashes open on the ground and is gone; one gold wave marks the reach
+        ItemDisplay face = ctx.track(ctx.sprite(c.clone().add(0, 0.08, 0), "ability_fx_clock", Material.CLOCK, 0.01f, Display.Billboard.FIXED, true), 14);
         face.setTransformation(new Transformation(new Vector3f(), Fx.flat(), new Vector3f(0.01f), new Quaternionf()));
         ctx.later(1, () -> {
             face.setInterpolationDelay(0);
-            face.setInterpolationDuration(6);
+            face.setInterpolationDuration(4);
             face.setTransformation(new Transformation(new Vector3f(), Fx.flat(), new Vector3f((float) r * 2), new Quaternionf()));
         });
+        ctx.later(8, () -> {
+            if (face.isValid()) Fx.grow(face, new Vector3f(), 0.01f, 5);
+        });
         Fx.sound(c, Sound.BLOCK_BELL_USE, 1.5f, 0.5f);
-        Fx.sound(c, Sound.BLOCK_BELL_RESONATE, 1.2f, 0.7f);
         Fx.sound(c, Sound.BLOCK_BEACON_DEACTIVATE, 1f, 1.4f);
         Fx.sound(c, "chrono.stop", 2f, 1f);
-        Fx.shockwave(c.clone().add(0, 0.1, 0), r, GOLD);
-        Fx.shakeAround(c, r + 4, ctx.others());
-        // the stopped moment: a grey dome closing over the field, the sky held still in old gold for those near, the
-        // clock's two hands on the face (the minute hand running, the hour hand creeping)
-        Fx.particle(c.clone().add(0, 1, 0), Particle.FLASH, 1, 0, 0, GOLD);
         FxLayersC.wave(ctx, c.clone().add(0, 0.15, 0), 0.5, r, 6, GOLD, GREY, 1.3f);
-        FxLayersC.dome(ctx, c, r, 10, GREY, GOLD, 1.1f);
-        sky.tint(ctx, c, r + 6, 12_400, null, ticks + 12);
-        float yaw = me.getLocation().getYaw();
-        ItemDisplay minute = FxLayersC.decal(ctx, c.clone().add(0, 0.1, 0), "ability_fx_clock_hand", Material.CLOCK, (float) r * 0.55f, yaw, 6, ticks, 6);
-        ItemDisplay hour = FxLayersC.decal(ctx, c.clone().add(0, 0.12, 0), "ability_fx_clock_hand", Material.CLOCK, (float) r * 0.35f, yaw + 90, 6, ticks, 6);
         List<LivingEntity> caught = ctx.enemiesIn(Shape.circle(r), c);
-        FxLayersC.cue(ctx, caught);
         ctx.freezeField(c.clone().add(0, 1, 0), r + 1, ticks);
         for (LivingEntity t : caught) {
             ctx.freeze(t, ticks);
             Fx.particle(Ctx.middle(t), Particle.FLASH, 1, 0, 0, GREY);
-            if (t instanceof Player tp) {
-                Fx.shake(tp);
-                tp.playSound(tp, Sound.BLOCK_BELL_RESONATE, 1f, 0.5f);
-            }
+            if (t instanceof Player tp) tp.playSound(tp, Sound.BLOCK_BELL_RESONATE, 1f, 0.5f);
         }
         ctx.repeat(ticks, 1, (task, i) -> {
-            // the second hand sweeps; the stopped world goes grey round the frozen
-            if (face.isValid() && i % 2 == 0) Fx.spin(face, -6f, (float) r * 2, 2);
-            if (i >= 6 && i % 2 == 0) {
-                FxLayersC.turn(minute, yaw + (i - 6) * 9f, (float) r * 0.55f, 2);
-                FxLayersC.turn(hour, yaw + 90 + (i - 6) * 1.5f, (float) r * 0.35f, 2);
-            }
-            if (i % 5 == 0) {
-                // dust hanging in the air, not falling: motes that stay where they are
-                double a = i * 0.9;
-                FxLayersC.fade(FxLayersC.around(c, r * 0.6, a, 1.2), SAND, GREY, 0.9f, 3, 0.6);
-            }
+            // the frozen stay grey; the clock ticks once a half second
             if (i % 10 == 0) Fx.sound(c, i % 20 == 0 ? Sound.BLOCK_NOTE_BLOCK_HAT : Sound.BLOCK_NOTE_BLOCK_SNARE, 0.8f, 0.5f);
-            if (i % 3 == 0) {
-                Fx.ring(c.clone().add(0, 0.15, 0), r, 40, GOLD, 1.3f);
-                for (LivingEntity t : caught) if (t.isValid()) Fx.dust(Ctx.middle(t), GREY, 1.4f, 6, 0.35);
-            }
+            if (i % 4 == 0) for (LivingEntity t : caught) if (t.isValid()) Fx.dust(Ctx.middle(t), GREY, 1.4f, 5, 0.35);
         }).then(() -> {
-            if (face.isValid()) Fx.grow(face, new Vector3f(), 0.01f, 6);
             Fx.sound(c, Sound.BLOCK_GLASS_BREAK, 1.2f, 0.6f);
-            Fx.sound(c, Sound.BLOCK_BELL_USE, 1f, 1.2f);
             Fx.sound(c, "chrono.resume", 1.8f, 1f);
-            // time rushes back: the sky of those near spins through a few hours at once, then is theirs again
-            long[] lapse = {13_400, 15_000, 17_500, 20_500, 23_000, 1_500, 4_000, 6_000};
-            ctx.repeat(lapse.length, 1, (t2, k) -> sky.step(lapse[k]));
-            FxLayersC.wave(ctx, c.clone().add(0, 0.2, 0), r, 0.5, 5, GREY, GOLD, 1.2f);
             for (LivingEntity t : caught) {
                 if (!t.isValid() || !ctx.isEnemy(t)) continue;
                 ctx.damage(t, p.num("stop_damage"), Hit.Kind.ULTIMATE);
-                Fx.dust(Ctx.middle(t), GOLD, 1.6f, 14, 0.4);
-                Fx.particle(Ctx.middle(t), Particle.CRIT, 12, 0.3, 0.3);
                 Fx.particle(Ctx.middle(t), Particle.FLASH, 1, 0, 0, GOLD);
-                FxLayersC.sphere(Ctx.middle(t), 0.8, 24, GOLD, SAND, 0.8f);
                 // the glass of the stopped moment breaks off them
                 BlockData glass = Material.YELLOW_STAINED_GLASS.createBlockData();
                 FxLayersC.chunks(ctx, t.getLocation().add(0, 1, 0), glass, 2, 0.8, 0.22f);
-                if (t instanceof Player tp) Fx.shake(tp);
             }
         });
         return Result.ok();

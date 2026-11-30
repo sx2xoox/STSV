@@ -7,7 +7,6 @@ import dev.stsv.core.minigame.ability.kit.Hit;
 import dev.stsv.core.minigame.ability.kit.Models;
 import dev.stsv.core.minigame.ability.kit.Projectile;
 import dev.stsv.core.minigame.ability.kit.Result;
-import dev.stsv.core.minigame.ability.kit.Shape;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -32,7 +31,7 @@ import java.util.concurrent.ThreadLocalRandom;
  * <ul>
  *   <li>passive 헤드샷: an arrow that hits at head height hurts much more (a gold flash, a bright ding)</li>
  *   <li>active 부채살: three arrows at once in a fan</li>
- *   <li>ultimate 화살비: a circle where you look is marked; then arrows rain into it for a few seconds, sticking in the
+ *   <li>ultimate 화살비: arrows start raining at once into a circle where you look for a few seconds, sticking in the
  *       ground where they miss</li>
  * </ul>
  * Colour language: leaf green fletching, pale birch shafts, a gold glint for the head. The layers: leaves drifting off the
@@ -224,7 +223,7 @@ public final class Archer extends Ability {
     }
 
     // ------------------------------------------------------------------------------------------
-    // 화살비: a marked circle, then arrows from the sky
+    // 화살비: arrows from the sky at once
     // ------------------------------------------------------------------------------------------
 
     @Override
@@ -240,11 +239,9 @@ public final class Archer extends Ability {
         Fx.sound(eye, "archer.draw", 1.2f, 0.8f);
         Fx.sound(eye, "archer.loose", 1.4f, 0.7f);
         ToolsA.aura(ctx, LEAF, 50);
-        for (int k = 0; k < 6; k++) Fx.line(eye, eye.clone().add(ThreadLocalRandom.current().nextDouble(-1.5, 1.5), 7, ThreadLocalRandom.current().nextDouble(-1.5, 1.5)),
-                0.5, k % 2 == 0 ? LEAF : PALE, 0.8f);
-        ctx.telegraph(Shape.circle(r), c, p.ticks("rain_warning")).then(() -> {
-            if (!gone) rain(c, r);
-        });
+        Fx.particle(eye.clone().add(0, 0.6, 0), Particle.CRIT, 16, 0.3, 0.6);
+        // no warning: the first arrows are already falling, they are the warning
+        rain(c, r);
         return Result.ok();
     }
 
@@ -253,20 +250,18 @@ public final class Archer extends Ability {
         ThreadLocalRandom rnd = ThreadLocalRandom.current();
         Fx.sound(c, Sound.ENTITY_ARROW_SHOOT, 1.5f, 0.5f);
         Fx.sound(c, "archer.volley", 1.8f, 1f);
-        // the moment: a ring of green light out over the circle, a thin shell of it overhead, the card on their screens
+        // the moment: one ring of green light out over the circle
         ToolsA.wave(ctx, c, "ability_fx_ring_leaf", Material.LIME_CARPET, r + 0.4, 6);
-        ToolsA.dome(ctx, c, r + 0.5, LEAF, GOLD, 8);
-        ToolsA.cue(ctx, c, r + 3);
         ctx.repeat(volleys, period, (task, v) -> {
-            Fx.dust(c.clone().add(0, 11, 0), LEAF, 2.2f, 6, r * 0.5);
+            Fx.dust(c.clone().add(0, 8, 0), LEAF, 2.2f, 6, r * 0.5);
             Fx.soundVaried(c, Sound.ENTITY_ARROW_SHOOT, 0.7f, 1.4f);
             if (v % 4 == 3) Fx.sound(c, "archer.volley", 1.2f, 1.1f);
             for (int k = 0; k < per; k++) {
                 double a = rnd.nextDouble(Math.PI * 2), d = r * Math.sqrt(rnd.nextDouble());
                 Location ground = c.clone().add(Math.cos(a) * d, 0, Math.sin(a) * d);
-                Location sky = ground.clone().add(rnd.nextDouble(-0.8, 0.8), 11, rnd.nextDouble(-0.8, 0.8));
+                Location sky = ground.clone().add(rnd.nextDouble(-0.8, 0.8), 8, rnd.nextDouble(-0.8, 0.8));
                 Vector down = ground.toVector().subtract(sky.toVector());
-                dress(ctx.projectile(sky, down), false).speed(1.5).radius(0.45).range(14)
+                dress(ctx.projectile(sky, down), false).speed(1.8).radius(0.5).range(11)
                         .onHit((t, at) -> {
                             double got = rained.getOrDefault(t.getUniqueId(), 0.0), dmg = Math.min(p.num("rain_damage"), p.num("rain_max") - got);
                             if (dmg <= 0) return;

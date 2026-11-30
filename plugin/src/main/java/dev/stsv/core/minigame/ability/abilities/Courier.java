@@ -31,8 +31,8 @@ import java.util.concurrent.ThreadLocalRandom;
  *   <li>passive 배송 중: always a little faster; after a few seconds of running, faster still (a dust trail shows it)</li>
  *   <li>active 돌진: a shoulder charge straight ahead; the first one in the way takes the parcel: damage, a short stun,
  *       thrown back in a burst of torn cardboard</li>
- *   <li>ultimate 당일 배송: for a while the charge is nearly always ready and the courier is faster, rolling along with a
- *       trail of parcels tumbling off behind</li>
+ *   <li>ultimate 당일 배송: an express charge at once (farther, a heavy hit that knocks up); then for a while the charge
+ *       is nearly always ready, hits harder and the courier is faster, parcels tumbling off behind</li>
  * </ul>
  * Colour language: packing-tape gold, kraft brown, white paper.
  */
@@ -194,12 +194,17 @@ public final class Courier extends Ability {
     @Override
     public Result active() {
         if (dashing) return Result.fail("돌진 중");
+        return charge(false);
+    }
+
+    /** The shoulder charge; express: the same-day delivery's opening charge (longer, a heavier hit that knocks up). */
+    private Result charge(boolean express) {
         Player me = ctx.player();
         Vector dir = me.getLocation().getDirection().setY(0);
         if (dir.lengthSquared() < 1e-6) return Result.fail("앞을 보세요");
         dir.normalize();
         int ticks = Math.max(2, p.ticks("dash_seconds"));
-        double sp = p.num("dash_distance") / ticks;
+        double sp = p.num("dash_distance") * (express ? 1.4 : 1) / ticks;
         dashing = true;
         Location start = me.getLocation();
         Fx.sound(start, Sound.BLOCK_PISTON_EXTEND, 0.9f, 0.7f);
@@ -224,7 +229,7 @@ public final class Courier extends Ability {
             }
             if (hit != null) {
                 task.cancel();
-                crash(hit, d);
+                crash(hit, d, express);
                 return;
             }
             if (i >= ticks) return;
@@ -244,35 +249,25 @@ public final class Courier extends Ability {
             dashing = false;
             if (me.isValid()) me.setVelocity(me.getVelocity().multiply(0.3));
         });
-        if (ctx.now() < sameDayUntil) ctx.later(1, () -> ctx.cooldown((int) Math.round(ctx.spec().cooldownTicks() * (1 - p.num("sameday_cooldown") / 100.0))));
+        if (!express && ctx.now() < sameDayUntil) ctx.later(1, () -> ctx.cooldown((int) Math.round(ctx.spec().cooldownTicks() * (1 - p.num("sameday_cooldown") / 100.0))));
         return Result.ok();
     }
 
     /** The parcel lands: damage, a stun, a throw, the box bursting. */
-    private void crash(LivingEntity t, Vector d) {
+    private void crash(LivingEntity t, Vector d, boolean express) {
         Player me = ctx.player();
         Location at = Ctx.middle(t);
-        ctx.damage(t, p.num("dash_damage"), Hit.Kind.ACTIVE);
+        if (express) ctx.damage(t, p.num("sameday_damage"), Hit.Kind.ULTIMATE);
+        else ctx.damage(t, p.num("dash_damage") + (ctx.now() < sameDayUntil ? p.num("sameday_bonus") : 0), Hit.Kind.ACTIVE);
         Fx.sound(at, Sound.ENTITY_ZOMBIE_BREAK_WOODEN_DOOR, 0.8f, 1.3f);
         Fx.sound(at, Sound.ENTITY_PLAYER_ATTACK_KNOCKBACK, 1f, 0.7f);
         Fx.sound(at, Sound.BLOCK_BARREL_CLOSE, 1f, 0.6f);
         Fx.sound(at, "courier.crash", 1.2f, 1f);
-        // the crash in layers: a gold flash and a big burst facing everyone, a ring of dust over the floor, torn
-        // cardboard and real floor chunks flying, then paper scraps hanging in the air
-        Fx.particle(at, Particle.FLASH, 1, 0, 0, TAPE);
-        Fx.particle(at, Particle.EXPLOSION, 1, 0, 0);
-        ToolsB.facing(ToolsB.pop(ctx, at, "ability_fx_courier_pow", Material.GOLD_NUGGET, new org.joml.Quaternionf(), 0.3f, 1.5f, 3, 8));
+        // the crash in two layers: a big gold POW facing everyone, and torn cardboard bursting off the box
+        ToolsB.facing(ToolsB.pop(ctx, at, "ability_fx_courier_pow", Material.GOLD_NUGGET, new org.joml.Quaternionf(), 0.3f, express ? 2.2f : 1.5f, 3, 8));
         scraps(at, 24, 0.45);
-        ctx.later(1, () -> {
-            ToolsB.ringModel(ctx, t.getLocation().add(0, 0.06, 0), "ability_fx_courier_ring", Material.YELLOW_CARPET, 0.5, 2.6, 5, 12);
-            ToolsB.shock(ctx, at.clone().subtract(0, 0.7, 0), 0.4, 2.8, 5, TAPE, KRAFT, 1.3f);
-        });
-        ToolsB.crack(t.getLocation(), 24, 0.6);
-        ToolsB.chunks(ctx, t.getLocation(), null, 3, 0.3, 14);
-        ToolsB.chunks(ctx, t.getLocation(), BOX.createBlockData(), 2, 0.35, 14);
-        ToolsB.motes(ctx, at, PAPER, KRAFT, 0.6, 30);
         Fx.shakeAround(at, 4, ctx.others());
-        Fx.hitStop(ctx, t, 4, d.clone().multiply(p.num("dash_knock")).setY(0.4));
+        Fx.hitStop(ctx, t, 4, d.clone().multiply(p.num("dash_knock")).setY(express ? 0.9 : 0.4));
         // dazed where they land (a stun now would hold them in place instead of letting them fly)
         ctx.later(9, () -> {
             if (!t.isValid() || !ctx.isEnemy(t)) return;
@@ -286,7 +281,8 @@ public final class Courier extends Ability {
                 }
             });
         });
-        me.setVelocity(d.clone().multiply(-0.25).setY(0.2));
+        // the courier stops short on the spot (no bounce back)
+        me.setVelocity(me.getVelocity().multiply(0.2));
         // a parcel pops off the impact and tumbles
         tumble(parcel(at.clone().add(0, 0.6, 0), 0.6f, 20), 0.6f, at.clone().add(0, 0.6, 0), d.clone().multiply(0.14), 0.16, 14);
     }
@@ -300,21 +296,16 @@ public final class Courier extends Ability {
         Player me = ctx.player();
         sameDayUntil = ctx.now() + p.ticks("sameday_seconds");
         attr(SAMEDAY, p.num("sameday_speed") / 100.0);
-        int left = ctx.cooldown();
-        if (left > 0) ctx.cooldown((int) Math.round(left * (1 - p.num("sameday_cooldown") / 100.0)));
         Location at = me.getLocation();
         Fx.sound(at, Sound.ITEM_GOAT_HORN_SOUND_1, 1.2f, 1.3f);
         Fx.sound(at, Sound.ENTITY_MINECART_RIDING, 0.9f, 1.4f);
         Fx.sound(at, Sound.BLOCK_PISTON_EXTEND, 1f, 0.6f);
         Fx.sound(at, "courier.horn", 1.4f, 1f);
-        // the signature: a gold flash for everyone near, a big ring of kraft dust, the courier glowing gold all day
-        ToolsB.flash(ctx, at, 8, TAPE);
-        Fx.shockwave(at, 2.5, TAPE);
+        // the signature: a ring of kraft dust and the courier glowing gold all day, then off at once
         ToolsB.ringModel(ctx, at.clone().add(0, 0.06, 0), "ability_fx_courier_ring", Material.YELLOW_CARPET, 0.5, 3.5, 6, 14);
-        ToolsB.shock(ctx, at.clone().add(0, 0.2, 0), 0.5, 4.0, 6, TAPE, PAPER, 1.4f);
-        ToolsB.crack(at, 24, 0.8);
         ToolsB.aura(ctx, me, TAPE, PAPER, p.ticks("sameday_seconds"));
-        scraps(at.clone().add(0, 1, 0), 30, 0.6);
+        if (!dashing) charge(true);
+        ctx.later(1, () -> ctx.cooldown(0));
         // a stack of parcels bursts off the courier's back as they set off
         for (int k = 0; k < 4; k++) {
             ThreadLocalRandom r = ThreadLocalRandom.current();

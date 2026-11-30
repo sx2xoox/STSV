@@ -33,10 +33,10 @@ import java.util.concurrent.ThreadLocalRandom;
  * 중력술사 (gravity): a staff with a violet sphere ringed by three black rings; they bend which way is down.
  * <ul>
  *   <li>passive 추락: enemies off the ground take more from everything they do (a purple streak drags them down)</li>
- *   <li>active 중력 구체: a slow black sphere in a violet shell drifts where they look, dragging every enemy near it
- *       along, and collapses at the end with a small blast</li>
- *   <li>ultimate 들었다 내리꽂기: a circle round them warns, then gravity lets go of everyone inside: they float up,
- *       hang for a beat, and are slammed into the ground</li>
+ *   <li>active 중력 구체: a black sphere in a violet shell flies where they look, dragging every enemy near it along,
+ *       and collapses at the end with a blast that hurts and pops them up</li>
+ *   <li>ultimate 들었다 내리꽂기: where they look, gravity lets go at once: everyone there is hurt and floats up, hangs
+ *       for a beat, and is slammed into the ground</li>
  * </ul>
  * Colour language: deep violet, black, a pale lilac rim.
  */
@@ -225,7 +225,6 @@ public final class Gravity extends Ability {
                 Fx.dust(at.clone().add(Math.cos(b) * 0.95, Math.sin(b * 2) * 0.12, Math.sin(b) * 0.95), k == 0 ? LILAC : VIOLET, 0.9f, 1, 0);
             }
             Fx.particle(at, Particle.PORTAL, 6, 0, pullR * 0.45);
-            if (i % 4 == 0) Fx.ring(at.clone().add(0, -0.6, 0), pullR - (i / 4 % 4) * pullR / 4, 26, VIOLET, 0.8f);
             if (i % 10 == 0) Fx.sound(at, Sound.BLOCK_BEACON_AMBIENT, 1.2f, 0.6f);
             for (LivingEntity t : ctx.enemiesNear(at, pullR)) drag(t, at, pull);
         }).then(() -> {
@@ -244,35 +243,27 @@ public final class Gravity extends Ability {
         double keep = 1 - Ctx.steady(t);
         t.setVelocity(new Vector(to.getX() * pull * keep, Math.clamp(to.getY() * pull, -0.08, 0.1), to.getZ() * pull * keep));
         t.setFallDistance(0);
-        if (ctx.now() % 3 == 0) Fx.line(Ctx.middle(t), at, 0.5, VIOLET, 0.6f);
-        if (ctx.now() % 4 == 0) FxLayersC.trail(Ctx.middle(t), at, LILAC, 2, 10);
+        if (ctx.now() % 3 == 0) Fx.particle(Ctx.middle(t), Particle.REVERSE_PORTAL, 3, 0.2, 0.02);
     }
 
     private void collapse(Location at, BlockDisplay core, BlockDisplay shell) {
         Fx.grow(core, new Vector3f(), 0.01f, 3);
         Fx.grow(shell, new Vector3f(), 0.01f, 3);
-        // the in-fall before the blast: a shell of motes rushing to the middle
-        FxLayersC.sphere(at, 2.0, 30, LILAC, VOID, 0.8f);
         Fx.particle(at, Particle.REVERSE_PORTAL, 20, 0.1, 0.02);
-        ctx.later(4, () -> {
+        ctx.later(2, () -> {
             if (core.isValid()) core.remove();
             if (shell.isValid()) shell.remove();
             double r = p.num("orb_burst_radius");
             Fx.sound(at, Sound.BLOCK_RESPAWN_ANCHOR_DEPLETE, 1.3f, 0.7f);
             Fx.sound(at, Sound.ENTITY_GENERIC_EXPLODE, 0.7f, 1.6f);
             Fx.sound(at, Sound.ENTITY_ENDERMAN_TELEPORT, 0.8f, 0.5f);
-            Fx.particle(at, Particle.FLASH, 1, 0, 0, VIOLET);
+            // the blast in two layers: a burst of void, a lilac wave running out
             Fx.particle(at, Particle.REVERSE_PORTAL, 40, 0.2, 0.25);
-            Fx.dust(at, VOID, 1.8f, 16, r * 0.3);
-            Fx.ring(at, r, 30, LILAC, 1.2f);
             FxLayersC.wave(ctx, at, 0.4, r + 0.6, 4, LILAC, VOID, 1.2f);
             Fx.shakeAround(at, r + 2, ctx.others());
-            // after: the pull let go, motes drift up slowly where it was for a second and a half
-            Location mid = at.clone();
-            ctx.repeat(10, 3, (task, i) -> FxLayersC.fade(mid.clone().add(0, i * 0.08, 0), LILAC, VIOLET, 0.6f, 3, r * 0.35));
             for (LivingEntity t : ctx.enemiesNear(at, r + 0.5)) {
                 ctx.damage(t, p.num("orb_damage"), Hit.Kind.ACTIVE);
-                Fx.hitStop(ctx, t, 2, null);
+                ctx.knockUp(t, p.num("orb_lift"), 8);
             }
         });
     }
@@ -284,25 +275,16 @@ public final class Gravity extends Ability {
     @Override
     public Result ultimate() {
         Player me = ctx.player();
-        Location c = me.getLocation();
-        double r = p.num("lift_radius");
-        int warn = p.ticks("lift_warning");
-        Fx.sound(c, Sound.BLOCK_BEACON_ACTIVATE, 1.4f, 0.5f);
-        Fx.sound(c, Sound.BLOCK_END_PORTAL_FRAME_FILL, 1.2f, 0.6f);
-        Fx.sound(c, "gravity.cast", 1.6f, 0.7f);
-        // the well opens under the circle and turns while it gathers; the staff's holder rises a helix of lilac
-        ItemDisplay well = FxLayersC.decal(ctx, c, "ability_fx_well", Material.PURPLE_STAINED_GLASS, (float) r * 1.6f, 0, warn, p.ticks("lift_seconds") + 4, 8);
-        FxLayersC.helix(me.getLocation(), 0.7, 2.4, 2, 18, 3, LILAC, VIOLET, 0.7f, 0);
-        ctx.repeat(warn / 2, 2, (task, i) -> FxLayersC.turn(well, (i + 1) * 18f, (float) (r * 1.6 * (i + 1) / Math.max(1, warn / 2)), 2));
-        ctx.repeat(warn, 1, (task, i) -> {
-            // the field gathers: lilac motes drift UP off the whole circle
-            for (int k = 0; k < 4; k++) {
-                double a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * r;
-                Fx.particle(c.clone().add(Math.cos(a) * d, 0.2, Math.sin(a) * d), Particle.REVERSE_PORTAL, 1, 0.05, 0.02);
-            }
-            if (i % 3 == 0) Fx.ring(c.clone().add(0, 0.2 + i * 0.05, 0), r, 36, VIOLET, 1.1f);
-        });
-        ctx.telegraph(Shape.circle(r), c, warn).then(() -> lift(c, r));
+        Location eye = me.getEyeLocation();
+        double range = p.num("lift_range");
+        RayTraceResult hit = ctx.world().rayTraceBlocks(eye, eye.getDirection(), range, FluidCollisionMode.NEVER, true);
+        Location aim = hit != null ? hit.getHitPosition().toLocation(ctx.world()).subtract(eye.getDirection().multiply(0.4))
+                : eye.clone().add(eye.getDirection().multiply(range));
+        Location c = ctx.standAt(aim);
+        for (int dy = 2; c == null && dy < 12; dy += 2) c = ctx.standAt(aim.clone().subtract(0, dy, 0));
+        if (c == null || !ctx.host().inArena(c)) return Result.fail("들어 올릴 곳이 없음");
+        Fx.sound(me.getLocation(), "gravity.cast", 1.6f, 0.7f);
+        lift(c, p.num("lift_radius"));
         return Result.ok();
     }
 
@@ -311,17 +293,13 @@ public final class Gravity extends Ability {
         Fx.sound(c, Sound.ENTITY_ENDERMAN_TELEPORT, 1.4f, 0.5f);
         Fx.sound(c, Sound.BLOCK_BEACON_DEACTIVATE, 1.4f, 0.6f);
         Fx.sound(c, "gravity.lift", 2f, 1f);
-        Fx.shockwave(c.clone().add(0, 0.1, 0), r, VIOLET);
         int up = p.ticks("lift_seconds");
-        // the signature: the sky goes to midnight for those near, a violet dome closes over the circle, a flash at its
-        // heart; the caught see whose it is
-        sky.tint(ctx, c, r + 8, 18_000, null, up + 16);
-        Fx.particle(c.clone().add(0, 1, 0), Particle.FLASH, 1, 0, 0, VIOLET);
-        FxLayersC.dome(ctx, c, r, 8, VIOLET, VOID, 1.2f);
-        FxLayersC.wave(ctx, c.clone().add(0, 0.2, 0), 0.5, r, 5, LILAC, VIOLET, 1.2f);
-        FxLayersC.cue(ctx, caught);
+        // two layers: a lilac wave out over the ground, the well turning under it while they hang
+        FxLayersC.wave(ctx, c.clone().add(0, 0.2, 0), 0.5, r, 4, LILAC, VIOLET, 1.2f);
+        FxLayersC.decal(ctx, c, "ability_fx_well", Material.PURPLE_STAINED_GLASS, (float) r * 1.6f, 0, 3, up + 4, 6);
         Set<LivingEntity> held = new HashSet<>();
         for (LivingEntity t : caught) {
+            ctx.damage(t, p.num("lift_damage"), Hit.Kind.ULTIMATE);
             if (ctx.knockUp(t, p.num("lift_power"), up) > 0) held.add(t);
             Fx.particle(t.getLocation(), Particle.REVERSE_PORTAL, 20, 0.3, 0.15);
             if (t instanceof Player tp) tp.playSound(tp, Sound.BLOCK_BEACON_DEACTIVATE, 1f, 1.6f);
@@ -332,14 +310,9 @@ public final class Gravity extends Ability {
                 if (!t.isValid()) continue;
                 Location at = t.getLocation();
                 if (i >= rise && held.contains(t)) t.setVelocity(new Vector(0, 0.02, 0));          // hanging at the top
-                if (i % 2 == 0) Fx.line(at, at.clone().add(0, -1.5, 0), 0.3, i % 4 == 0 ? VIOLET : LILAC, 0.8f);
                 Fx.particle(at.clone().add(0, 1, 0), Particle.PORTAL, 3, 0.2, 0.4);
             }
-            if (i == rise) {
-                Fx.sound(c, Sound.BLOCK_RESPAWN_ANCHOR_SET_SPAWN, 1.3f, 0.5f);
-                // the hang at the top: a ring of lilac round each one held, still for a beat
-                for (LivingEntity t : caught) if (t.isValid()) FxLayersC.fadeRing(Ctx.middle(t), 0.9, 12, LILAC, VOID, 0.9f, 0);
-            }
+            if (i == rise) Fx.sound(c, Sound.BLOCK_RESPAWN_ANCHOR_SET_SPAWN, 1.3f, 0.5f);
         }).then(() -> {
             for (LivingEntity t : caught) if (t.isValid() && ctx.isEnemy(t)) slam(t);
         });
@@ -364,21 +337,12 @@ public final class Gravity extends Ability {
             Fx.sound(at, Sound.ITEM_MACE_SMASH_GROUND_HEAVY, 1.4f, 0.7f);
             Fx.sound(at, Sound.ENTITY_GENERIC_EXPLODE, 0.8f, 0.6f);
             Fx.sound(at, Sound.ENTITY_WARDEN_SONIC_BOOM, 0.35f, 1.6f);
-            Fx.particle(at.clone().add(0, 0.5, 0), Particle.FLASH, 1, 0, 0, VIOLET);
-            Fx.shockwave(at.clone().add(0, 0.05, 0), 2.5, VIOLET);
-            Fx.ring(at.clone().add(0, 0.1, 0), 1.4, 16, VOID, 1.6f);
             Material m = at.clone().add(0, -0.5, 0).getBlock().getType();
             at.getWorld().spawnParticle(Particle.BLOCK, at.clone().add(0, 0.2, 0), 30, 0.6, 0.2, 0.6, 0.15,
                     (m.isSolid() ? m : Material.STONE).createBlockData());
             Fx.shakeAround(at, 6 + Math.min(6, from - at.getY()), ctx.others());
-            // the crater: a spreading violet ring, chunks of the real floor thrown up, a violet well left on the ground,
-            // motes rising off it after
-            org.bukkit.block.data.BlockData floor = FxLayersC.floor(at, Material.STONE);
+            // the crater: the floor's dust thrown out (above) and a violet wave running from it
             FxLayersC.wave(ctx, at.clone().add(0, 0.1, 0), 0.4, 3.2, 5, LILAC, VOID, 1.4f);
-            FxLayersC.chunks(ctx, at, floor, 3, 0.9, 0.35f);
-            FxLayersC.decal(ctx, at, "ability_fx_well", Material.PURPLE_STAINED_GLASS, 2.6f, ThreadLocalRandom.current().nextFloat() * 360f, 3, 24, 10);
-            Location spot = at.clone();
-            ctx.repeat(12, 3, (task2, k) -> FxLayersC.fade(spot.clone().add(0, 0.3 + k * 0.1, 0), VIOLET, VOID, 0.7f, 2, 0.8));
         });
     }
 }

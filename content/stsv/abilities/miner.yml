@@ -21,16 +21,15 @@ active:
   text: "광석을 실은 광차가 땅을 따라 {cart_range}칸 굴러갑니다. 처음 부딪힌 적은 {cart_damage} 피해를 입고 멀리 밀려납니다."
 ultimate:
   name: 낙석
-  text: "주변 {rock_area}칸에 돌덩이 {rock_count}개가 {rock_warning}초 예고 뒤 차례로 떨어집니다. 맞으면 {rock_damage} 피해, {rock_stun}초 기절."
+  text: "보는 곳({rock_range}칸)에 돌덩이 셋이 나란히 떨어집니다. 반지름 {rock_radius}칸 안의 적은 {rock_damage} 피해를 입고 {rock_stun}초 기절합니다."
 params:
   pierce_percent: 30
   cart_speed: 1
   cart_range: 18
   cart_damage: 5
   cart_push: 1.5
-  rock_area: 8
-  rock_count: 6
+  rock_range: 22
   rock_radius: 2
-  rock_warning: 1
-  rock_damage: 5
+  rock_warning: 0.4
+  rock_damage: 7
   rock_stun: 1

@@ -20,13 +20,12 @@ active:
   text: "보는 쪽으로 최대 {blink_distance}칸 순간이동합니다. 벽 앞에서는 멈춥니다."
 ultimate:
   name: 차원 교환
-  text: "보이는 적과 {swap_warning}초 동안 균열로 이어진 뒤 자리를 바꿉니다. 그 적은 {swap_damage} 피해를 입고 {swap_stun}초 기절합니다."
+  text: "보고 있는 적과 즉시 자리를 바꿉니다. 그 적은 {swap_damage} 피해를 입고 {swap_stun}초 기절합니다."
 params:
   ambush_seconds: 3
   ambush_bonus: 60
   blink_distance: 8
   afterimage_seconds: 0.6
   swap_range: 25
-  swap_warning: 0.4
-  swap_damage: 3
-  swap_stun: 1
+  swap_damage: 4
+  swap_stun: 1.5

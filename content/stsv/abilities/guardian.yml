@@ -20,14 +20,15 @@ active:
   cooldown: 12
   text: "{barrier_seconds}초 동안 다음 피해 {barrier_amount}까지 막는 방벽을 두릅니다."
 ultimate:
-  name: 성역
-  text: "방패를 땅에 꽂아 {haven_seconds}초 동안 {haven_radius}칸 성역을 엽니다. 안의 적이 나에게 주는 피해 {haven_weaken}% 감소, 나는 안에서 0.5초마다 {haven_heal} 회복."
+  name: 철벽
+  text: "방패를 내리찍어 {steel_radius}칸 안의 적에게 {steel_damage} 피해를 주고 밀어냅니다. {steel_seconds}초 동안 피해 {steel_absorb}을 막는 방벽을 두르고, 받는 피해가 {steel_resist}% 줄어듭니다."
 params:
   brace_health: 30
   brace_reduction: 25
   barrier_amount: 8
   barrier_seconds: 4
-  haven_radius: 6
-  haven_seconds: 5
-  haven_weaken: 30
-  haven_heal: 0.5
+  steel_radius: 4
+  steel_damage: 4
+  steel_seconds: 6
+  steel_absorb: 8
+  steel_resist: 35

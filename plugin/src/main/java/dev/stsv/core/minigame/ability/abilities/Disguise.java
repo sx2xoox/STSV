@@ -7,6 +7,7 @@ import dev.stsv.core.minigame.ability.kit.Clone;
 import dev.stsv.core.minigame.ability.kit.Ctx;
 import dev.stsv.core.minigame.ability.kit.Fx;
 import dev.stsv.core.minigame.ability.kit.Hit;
+import dev.stsv.core.minigame.ability.kit.Host;
 import dev.stsv.core.minigame.ability.kit.Models;
 import dev.stsv.core.minigame.ability.kit.Projectile;
 import dev.stsv.core.minigame.ability.kit.Result;
@@ -36,8 +37,8 @@ import java.util.logging.Level;
  *   <li>active 사물 위장: a puff of smoke and the disguiser is a prop of the arena (짚더미 · 항아리 · 등) to every foe,
  *       for as long as they keep still. Fair tells: the puff is seen, the prop breathes now and then, it can be hit
  *       (a hit on it is a hit on them) and moving, attacking or being hurt ends it</li>
- *   <li>ultimate 능력 복사: the right click of the foe in sight is theirs for a while, with that ability's own numbers;
- *       a sign over the thief's head says what was taken, and the victim is told</li>
+ *   <li>ultimate 능력 복사: the right click of the foe in sight, ready at once, for one use (with that ability's own
+ *       numbers). The stolen skill runs on a host that never lets it hurt the thief.</li>
  * </ul>
  * Colour language: ash grey, white mask, a black grin. Pack: ability_fx_mask; sounds disguise.poof / ambush / steal.
  */
@@ -56,6 +57,7 @@ public final class Disguise extends Ability {
     private Ability copy;
     private AbilitySpec copied;
     private long copyUntil;
+    private boolean used;
     private TextDisplay copySign;
     private ItemDisplay ambushMask;
 
@@ -158,7 +160,7 @@ public final class Disguise extends Ability {
 
     @Override
     public Result active() {
-        if (copy != null && ctx.now() < copyUntil) return copied();
+        if (copy != null && !used && ctx.now() < copyUntil) return copied();
         Player me = ctx.player();
         if (prop != null) return Result.fail("이미 위장 중");
         if (me.getLocation().add(0, -0.2, 0).getBlock().isPassable()) return Result.fail("땅에 서야 함");
@@ -254,12 +256,9 @@ public final class Disguise extends Ability {
         Fx.dust(at, GRIN, 0.8f, 5, 0.4);
         MindCues.wave(ctx, me.getLocation().add(0, 0.12, 0), 0.3, 1.4, 4, MASK, ASH, 1f);
         MindCues.sound(at, "disguise.poof", 0.9f, 1.25f, Sound.ENTITY_ILLUSIONER_MIRROR_MOVE, 0.8f, 1.8f);
-        if (attacking) {
-            ambushUntil = ctx.now() + p.ticks("ambush_window");
-            Fx.sound(at, Sound.ENTITY_WITCH_CELEBRATE, 0.9f, 1.2f);
-            Fx.particle(at, Particle.FLASH, 1, 0, 0, MASK);
-            primeAmbush();
-        }
+        ambushUntil = ctx.now() + p.ticks("ambush_window");
+        if (attacking) Fx.sound(at, Sound.ENTITY_WITCH_CELEBRATE, 0.9f, 1.2f);
+        primeAmbush();
     }
 
     // ------------------------------------------------------------------------------------------
@@ -276,9 +275,10 @@ public final class Disguise extends Ability {
         if (spec == null || !Abilities.has(spec.id())) return Result.fail("따라 할 기술이 없음");
         dropCopy(false);
         Ability a = Abilities.create(spec.id());
-        a.bind(new Ctx(ctx.host(), me, spec));
+        a.bind(new Ctx(safeHost(), me, spec));
         copy = a;
         copied = spec;
+        used = false;
         int ticks = p.ticks("copy_seconds");
         copyUntil = ctx.now() + ticks;
         guard("start", a::start);
@@ -287,7 +287,7 @@ public final class Disguise extends Ability {
         int rgb = Integer.parseInt(col.substring(1), 16);
         // the theft: the victim freezes a beat and sees their own card flash; a mask peels off their face, flies to
         // the thief trailing the stolen colour and lands with a flash; the stolen skill's name rides over the thief
-        Location from = Ctx.middle(t), to = Ctx.middle(me);
+        Location from = Ctx.middle(t);
         Fx.hitStop(ctx, t, 3, null);
         if (t instanceof Player tp) tp.showTitle(dev.stsv.core.minigame.ability.BattleArt.title(dev.stsv.core.minigame.ability.BattleArt.badge(spec),
                 net.kyori.adventure.text.Component.empty(), 0, 5, 8));
@@ -315,42 +315,55 @@ public final class Disguise extends Ability {
             MindCues.wave(ctx, me.getLocation().add(0, 0.15, 0), 0.3, 2.5, 5, rgb, ASH, 1.3f);
             MindCues.helix(me.getLocation(), 0.7, 2.4, 2, 28, rgb, 1f, 0);
         });
-        MindCues.signature(ctx, to, 8, rgb, 0);
         copySign = MindCues.sign(ctx, me.getLocation().add(0, 2.6, 0), "<#bdbdbd>복사 <" + col + "><b>" + spec.active().name(), 1.1f, ticks + 2, null, false);
         MindCues.pop(ctx, copySign, 1.1f);
         MindCues.follow(ctx, copySign, me, 0.6, ticks + 2);
         if (t instanceof Player tp) ctx.host().flash(tp, "<#bdbdbd><b>복사당함</b> <gray>· <" + col + ">" + spec.active().name() + "<gray> 을 흉내 낸다", 2000);
-        ctx.flash("<#bdbdbd>우클릭 = <" + col + "><b>" + spec.active().name());
+        ctx.flash("<#bdbdbd>다음 우클릭 한 번 = <" + col + "><b>" + spec.active().name());
         return Result.ok();
     }
 
+    /** The stolen skill, once: my own right click comes back after it (the copy lives on a few seconds for its effects). */
     private Result copied() {
         Result[] r = {null};
         guard("active", () -> r[0] = copy.active());
         if (r[0] == null) return Result.fail("따라 하지 못함");
         if (r[0].success()) {
-            int cd = copied.cooldownTicks();
-            // the match puts my own cooldown on after this; the stolen skill keeps its own (unless it reset itself)
-            ctx.later(1, () -> {
-                if (ctx.cooldown() > 0) ctx.cooldown(cd);
-            });
+            used = true;
+            copyUntil = ctx.now() + 120;
+            if (copySign != null && copySign.isValid()) copySign.remove();
             Location c = ctx.player().getLocation();
-            Fx.dust(c.clone().add(0, 2.1, 0), MASK, 1f, 6, 0.25);
             MindCues.fade(c.clone().add(0, 1, 0), Integer.parseInt(copied.color().substring(1), 16), ASH, 1f, 8, 0.4);
             Fx.sound(c, Sound.ENTITY_ILLUSIONER_MIRROR_MOVE, 0.5f, 1.7f);
         }
         return r[0];
     }
 
+    /** The match, seen by a stolen skill: everything passes through, but nothing it does can hurt the thief. */
+    private Host safeHost() {
+        Host real = ctx.host();
+        java.util.UUID me = ctx.owner();
+        return (Host) java.lang.reflect.Proxy.newProxyInstance(Host.class.getClassLoader(), new Class<?>[]{Host.class}, (proxy, m, args) -> {
+            if (m.getName().equals("damage") && args != null && args[1] instanceof LivingEntity v && v.getUniqueId().equals(me)) return null;
+            if (m.getName().equals("audience")) return ctx.others();
+            try {
+                return m.invoke(real, args);
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                throw e.getCause();
+            }
+        });
+    }
+
     private void dropCopy(boolean tell) {
         if (copy == null) return;
+        boolean wasted = !used;
         Ability a = copy;
         copy = null;
         copied = null;
         guard("end", a::end);
         if (copySign != null && copySign.isValid()) copySign.remove();
         copySign = null;
-        if (tell) {
+        if (tell && wasted) {
             ctx.flash("<gray>베낀 기술이 사라졌다");
             Fx.particle(ctx.player().getLocation().add(0, 2.2, 0), Particle.POOF, 8, 0.2, 0.02);
             MindCues.fade(ctx.player().getLocation().add(0, 2.2, 0), MASK, GRIN, 1f, 6, 0.25);

@@ -17,17 +17,18 @@ passive:
 active:
   name: 저주
   cooldown: 10
-  text: "보는 적({curse_range}칸)을 {curse_seconds}초 저주합니다. 그동안 나를 등지면 초당 {curse_dps} 피해."
+  text: "보는 적({curse_range}칸)을 {curse_seconds}초 저주합니다. 초당 {curse_dps} 피해를 입고, 내 기본 공격에 {curse_amp}% 더 아파합니다."
 ultimate:
   name: 금제
-  text: "{ban_radius}칸 안 모든 적에게 금지 하나(점프 · 달리기 · 스킬)를 머리 위에 써 붙입니다. {ban_grace}초 뒤부터 {ban_seconds}초 동안, 어길 때마다 {ban_damage} 피해."
+  text: "주변 {ban_radius}칸 적 모두에게 금지 하나(점프 · 달리기 · 스킬)를 겁니다. {ban_grace}초 뒤부터 {ban_seconds}초 동안 어길 때마다 {ban_damage} 피해 (최대 {ban_max_hits}번). 달리기는 {ban_sprint_every}초 이어 달릴 때마다."
 params:
   curse_range: 20
   curse_seconds: 6
-  curse_dps: 1.5
-  curse_cone: 120
-  ban_radius: 20
+  curse_dps: 1
+  curse_amp: 20
+  ban_radius: 10
   ban_grace: 1
   ban_seconds: 6
   ban_damage: 3
+  ban_max_hits: 3
   ban_sprint_every: 1

@@ -39,8 +39,8 @@ import java.util.UUID;
  *       meanwhile, and nobody is credited with a kill)</li>
  *   <li>active 불꽃 날개: wings of fire open on their back and they glide forward low and fast, striking whoever is in the
  *       way and leaving a strip of burning ground</li>
- *   <li>ultimate 불사조 변신: great flapping wings and a tail of flame; they fly for a few seconds dropping fireballs,
- *       each with a warning circle under it, then sail slowly down</li>
+ *   <li>ultimate 불사조 변신: great flapping wings and a tail of flame; they fly for a few seconds and fire bursts on
+ *       the ground under them every half second (no warning: the streak of fire lands at once), then sail slowly down</li>
  * </ul>
  * Colour language: coral flame, a gold-white heart, ash grey. While the rebirth is still to come, embers drift up off
  * their shoulders (ash once it is spent). Its own sounds: phoenix.cry, .wings, .rebirth, .blast.
@@ -323,7 +323,13 @@ public final class Phoenix extends Ability {
         me.setFlying(true);
         me.setVelocity(new Vector(0, 0.9, 0));
         form = new Form(me.getLocation(), 1.6f);
-        FxLayersE.phoenixTakeoff(ctx, fx(), me);
+        // the take-off: a cry, a flash, one ring of flame, feathers bursting off the opening wings
+        Location at = me.getLocation();
+        Fx.sound(at, "phoenix.cry", 2f, 0.9f);
+        Fx.sound(at, Sound.ENTITY_ENDER_DRAGON_FLAP, 1.6f, 0.8f);
+        Fx.particle(at.clone().add(0, 1, 0), Particle.FLASH, 1, 0, 0, FLAME);
+        fx().wave(at, "ability_fx_ring_flame", 4, 6, FLAME);
+        fx().scatter(at.clone().add(0, 1.4, 0), "ability_fx_feather", Material.FEATHER, 6, 2.8, 1f, 1.8, 10);
         return Result.ok();
     }
 
@@ -373,35 +379,17 @@ public final class Phoenix extends Ability {
         if (age >= 6 && (age - 6) % every == 0) fireball(l);
     }
 
+    /** A fire burst straight down under the flyer, at once: a streak of flame to the ground, a flash and a ring there. */
     private void fireball(Location from) {
         Location g = Models.ground(ctx, from, 30);
         if (g == null || from.getY() - g.getY() < 1.5) return;
-        int warn = p.ticks("fire_warning");
         double r = p.num("fire_radius");
-        Location start = from.clone().add(0, 0.6, 0);
-        start.setYaw(0);
-        start.setPitch(0);
-        ctx.telegraph(Shape.circle(r), g, warn).quiet().then(() -> blast(g, r));
-        BlockDisplay ball = ctx.track(ctx.block(start, Material.MAGMA_BLOCK.createBlockData(), 0.7f, true), warn + 2);
-        BlockDisplay core = ctx.track(ctx.block(start, Material.SHROOMLIGHT.createBlockData(), 0.4f, true), warn + 2);
-        Location end = g.clone().add(0, 0.35, 0);
-        ctx.later(1, () -> {
-            Models.glide(ball, end, warn - 1);
-            Models.glide(core, end, warn - 1);
-        });
+        Fx.line(from.clone().add(0, 0.4, 0), g.clone().add(0, 0.3, 0), 0.4, CRIMSON, 1.3f);
+        Fx.particle(g.clone().add(0, 0.5, 0), Particle.FLAME, 18, r * 0.3, 0.08);
+        fx().wave(g, "ability_fx_ring_flame", r * 1.1, 4, FLAME);
+        Fx.sound(g, "phoenix.blast", 1.4f, 1f);
         Fx.sound(from, Sound.ENTITY_BLAZE_SHOOT, 0.9f, 0.9f);
-        ctx.repeat(warn, 1, (task, i) -> {
-            Location at = start.clone().add(end.toVector().subtract(start.toVector()).multiply((i + 1.0) / warn));
-            Fx.particle(at, Particle.FLAME, 3, 0.15, 0.02);
-            Fx.particle(at, Particle.SMOKE, 1, 0.1, 0.01);
-            ToolsE.fade(at.clone().add(0, 0.5, 0), HEART, ASH, 1.1f, 1, 0.1);
-            // the heat of it on the ground below, brighter as it comes
-            if (i % 2 == 0) Fx.particle(g.clone().add(0, 0.15, 0), Particle.SMALL_FLAME, 1 + i / 3, r * 0.4, 0.01);
-        });
-    }
-
-    private void blast(Location g, double r) {
-        FxLayersE.phoenixBlast(ctx, fx(), g, r);
+        Fx.shakeAround(g, r + 1, ctx.others());
         for (LivingEntity t : ctx.enemiesIn(Shape.circle(r), g)) {
             ctx.damage(t, p.num("fire_damage"), Hit.Kind.ULTIMATE);
             t.setFireTicks(Math.max(t.getFireTicks(), 30));

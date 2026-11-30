@@ -6,20 +6,15 @@ import dev.stsv.core.minigame.ability.kit.Fx;
 import dev.stsv.core.minigame.ability.kit.Hit;
 import dev.stsv.core.minigame.ability.kit.Models;
 import dev.stsv.core.minigame.ability.kit.Result;
-import dev.stsv.core.minigame.ability.kit.Shape;
+import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
-import org.bukkit.attribute.Attribute;
-import org.bukkit.attribute.AttributeInstance;
-import org.bukkit.attribute.AttributeModifier;
-import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.EquipmentSlotGroup;
+import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -37,14 +32,13 @@ import java.util.concurrent.ThreadLocalRandom;
  *       charges; a moment later, or when it is full, it goes off, hurting them and everyone close to them</li>
  *   <li>active 튀는 폭탄: a keg thrown on an arc that bounces twice, fuse beeping faster, and blows up on the first
  *       enemy it touches or when the fuse is out</li>
- *   <li>ultimate 자폭 돌진: pays with health; crouches glowing while the landing circle warns everyone, then charges
- *       ahead in a trail of fire and blows up where it stops, throwing everyone up</li>
+ *   <li>ultimate 융단 폭격: at once, a line of kegs drops along where you look and they go off one after another
+ *       away from you, throwing everyone up; the bomber is never hurt, slowed or moved by it</li>
  * </ul>
  * Colour language: gunpowder orange, flame yellow, soot black. The layers: the hammer's fuse always spitting sparks; every
  * stuck charge the pack's own keg, fizzing, blinking and beeping faster as it nears; every blast in steps (a flash of
- * fire, a ring of it racing over the floor, chunks, a column of smoke), a scorch left behind smoking; the charge a
- * whine climbing while the bomber pulses brighter, a trail of burning footprints, and the last blast's moment a dome
- * of fire over it with the card on every screen inside.
+ * fire, a ring of it racing over the floor, chunks, a column of smoke), a scorch left behind smoking; the bombing a
+ * row of kegs falling out of the air and big blasts marching away.
  */
 public final class Bomber extends Ability {
 
@@ -53,7 +47,6 @@ public final class Bomber extends Ability {
     private static final Material SCORCH = Material.BLACK_CONCRETE_POWDER, BURST = Material.ORANGE_STAINED_GLASS;
     /** The pack's keg is this tall at scale 1, in blocks. */
     private static final float KEG = 0.63f;
-    private static final NamespacedKey BRACE = new NamespacedKey("stsv", "ability_bomber_brace");
 
     /** The charges stuck on one enemy. */
     private static final class Charge {
@@ -74,7 +67,6 @@ public final class Bomber extends Ability {
     @Override
     public void end() {
         gone = true;
-        brace(false);
         for (Charge c : charges.values()) if (c.keg.isValid()) c.keg.remove();
         charges.clear();
     }
@@ -164,28 +156,29 @@ public final class Bomber extends Ability {
     // ------------------------------------------------------------------------------------------
 
     private void blast(Location at, double r, double damage, Hit.Kind kind, double push, double up, boolean big) {
+        blast(at, r, damage, kind, push, up, big, null);
+    }
+
+    /** taken: the bombing's damage so far per target (each capped at bombing_max, thrown up only the first time), or null. */
+    private void blast(Location at, double r, double damage, Hit.Kind kind, double push, double up, boolean big, Map<UUID, Double> taken) {
         Location floor = ToolsA.floor(ctx, at.clone().add(0, 0.3, 0));
         boolean low = at.getY() - floor.getY() < r;
         Fx.sound(at, big ? "bomber.big" : "bomber.boom", big ? 2.2f : r >= 2.5 ? 1.4f : 0.9f, r >= 2.5 ? 1f : 1.25f);
         // t0: a flash of fire swelling and gone
         ToolsA.flash(ctx, at, BURST.createBlockData(), (float) r * (big ? 1.2f : 0.8f), big ? 5 : 3);
         if (low) ToolsA.wave(ctx, floor, "ability_fx_ring_fire", Material.ORANGE_CARPET, r + (big ? 1.5 : 0.5), big ? 6 : 4);
-        if (big) {
-            ToolsA.dome(ctx, floor, r + 1, POWDER, FLAME, 12);
-            ToolsA.cue(ctx, floor, r + 5);
-        }
         Fx.sound(at, Sound.ENTITY_GENERIC_EXPLODE, big ? 1.6f : 0.9f, big ? 0.8f : 1.3f);
         Fx.sound(at, Sound.ENTITY_FIREWORK_ROCKET_BLAST, big ? 1.4f : 0.8f, big ? 0.6f : 1f);
         if (big) Fx.sound(at, Sound.ENTITY_DRAGON_FIREBALL_EXPLODE, 1f, 0.8f);
         Fx.particle(at, big ? Particle.EXPLOSION_EMITTER : Particle.EXPLOSION, 1, 0, 0);
-        Fx.particle(at, Particle.FLASH, 1, 0, 0, POWDER);
+        if (big) Fx.particle(at, Particle.FLASH, 1, 0, 0, POWDER);
         Fx.particle(at, Particle.FLAME, (int) (r * 10), r * 0.3, 0.12);
         Fx.particle(at, Particle.LARGE_SMOKE, (int) (r * 6), r * 0.3, 0.04);
         Fx.dust(at, SOOT, 2f, (int) (r * 6), r * 0.35);
         Fx.dust(at, FLAME, 1.4f, (int) (r * 5), r * 0.3);
         if (r >= 2.5) {
             Fx.shockwave(at.clone().add(0, -0.3, 0), r, POWDER);
-            ToolsA.debris(ctx, ToolsA.floor(ctx, at), ToolsA.floorData(ToolsA.floor(ctx, at)), big ? 7 : 4, big ? 1.5 : 1.1);
+            if (!big) ToolsA.debris(ctx, ToolsA.floor(ctx, at), ToolsA.floorData(ToolsA.floor(ctx, at)), 4, 1.1);
         }
         Fx.shakeAround(at, r + (big ? 8 : 3), ctx.others());
         // t2..t6: embers flying out cooling to soot, then a column of smoke
@@ -193,18 +186,25 @@ public final class Bomber extends Ability {
         ctx.later(5, () -> Fx.particle(at.clone().add(0, 0.5, 0), Particle.CAMPFIRE_COSY_SMOKE, big ? 10 : 4, r * 0.2, 0.03));
         // after: a scorch on the floor, smoking for a while
         if (low) {
-            ToolsA.blot(ctx, floor, SCORCH.createBlockData(), r * 0.7, big ? 4 : 2, big ? 90 : 50, false);
-            ToolsA.linger(ctx, floor, r * 0.7, 0.3, big ? 60 : 30, 4, big ? 3 : 1, m -> {
+            ToolsA.blot(ctx, floor, SCORCH.createBlockData(), r * 0.7, 2, big ? 70 : 50, false);
+            if (!big) ToolsA.linger(ctx, floor, r * 0.7, 0.3, 30, 4, 1, m -> {
                 Fx.particle(m, Particle.SMOKE, 1, 0.03, 0.01);
                 if (ThreadLocalRandom.current().nextInt(3) == 0) ToolsA.fade(m, POWDER, SOOT, 0.8f, 1, 0.03);
             });
         }
         for (LivingEntity t : ctx.enemiesNear(at, r + 0.5)) {
+            if (taken != null) {
+                double got = taken.getOrDefault(t.getUniqueId(), 0.0), dmg = Math.min(damage, p.num("bombing_max") - got);
+                if (dmg <= 0) continue;
+                taken.put(t.getUniqueId(), got + dmg);
+                ctx.damage(t, dmg, kind);
+                if (got == 0) ctx.knockUp(t, up, p.ticks("bombing_airborne"));
+                continue;
+            }
             ctx.damage(t, damage, kind);
             Vector away = t.getLocation().toVector().subtract(at.toVector()).setY(0);
             if (away.lengthSquared() < 1e-6) away = new Vector(0, 0, 1);
-            if (kind == Hit.Kind.ULTIMATE) ctx.knockUp(t, up, p.ticks("charge_airborne"));
-            else Fx.hitStop(ctx, t, 2, away.normalize().multiply(push).setY(up));
+            Fx.hitStop(ctx, t, 2, away.normalize().multiply(push).setY(up));
         }
     }
 
@@ -249,71 +249,40 @@ public final class Bomber extends Ability {
     }
 
     // ------------------------------------------------------------------------------------------
-    // 자폭 돌진: pay, glow, charge, boom
+    // 융단 폭격: a line of kegs dropped where you look, going off one after another away from you
     // ------------------------------------------------------------------------------------------
 
     @Override
     public Result ultimate() {
         Player me = ctx.player();
-        Location from = me.getLocation();
-        Location to = ctx.blinkSpot(from, from.getDirection(), p.num("charge_distance"), false);
-        if (to == null) to = from.clone();
-        double cost = Math.min(p.num("charge_cost"), me.getHealth() - 1);
-        if (cost > 0) me.setHealth(me.getHealth() - cost);
-        Location end = to;
-        int wind = p.ticks("charge_windup");
-        brace(true);
-        Fx.sound(from, Sound.ENTITY_CREEPER_PRIMED, 1.4f, 0.6f);
-        Fx.sound(from, Sound.ENTITY_TNT_PRIMED, 1.2f, 0.7f);
-        Fx.sound(from, "bomber.primed", 1.6f, 1f);
-        ctx.repeat(wind, 1, (task, i) -> {
-            Location m = Ctx.middle(me);
-            Fx.dust(m, i % 2 == 0 ? POWDER : FLAME, 1.6f, 6, 0.45);
-            Fx.particle(m, Particle.SMALL_FLAME, 3, 0.35, 0.02);
-            if (i % 4 == 0) Fx.sound(m, Sound.ENTITY_CREEPER_HURT, 0.5f, 0.6f + i * 0.05f);
-            // it pulses brighter and faster, a swelling flash round the body
-            if (i % Math.max(2, 6 - i / 3) == 0) ToolsA.flash(ctx, m, BURST.createBlockData(), 0.8f + 1.2f * i / Math.max(1, wind), 2);
-        });
-        ctx.telegraph(Shape.circle(p.num("charge_radius")), end, wind).then(() -> {
-            brace(false);
-            if (!gone && me.isValid()) charge(end);
-        });
+        Location eye = me.getEyeLocation();
+        Vector dir = eye.getDirection().setY(0);
+        if (dir.lengthSquared() < 1e-6) dir = new Vector(0, 0, 1);
+        dir.normalize();
+        double len = p.num("bombing_range"), r = p.num("bombing_radius");
+        RayTraceResult wall = ctx.world().rayTraceBlocks(eye, dir, len, FluidCollisionMode.NEVER, true);
+        if (wall != null) len = Math.max(3, wall.getHitPosition().distance(eye.toVector()) - 0.5);
+        int n = p.integer("bombing_bombs"), gap = p.ticks("bombing_gap");
+        double first = Math.min(3, len);
+        Fx.sound(me.getLocation(), Sound.ENTITY_TNT_PRIMED, 1.4f, 0.7f);
+        Fx.sound(me.getLocation(), "bomber.primed", 1.6f, 1f);
+        Fx.sound(me.getLocation(), Sound.ITEM_FIRECHARGE_USE, 1.2f, 0.6f);
+        Map<UUID, Double> taken = new HashMap<>();
+        for (int i = 0; i < n; i++) {
+            double d = first + (len - first) * i / Math.max(1, n - 1);
+            Location at = ToolsA.floor(ctx, me.getLocation().add(dir.clone().multiply(d)).add(0, 1.5, 0));
+            // each keg drops out of the air in three ticks and goes off where it lands
+            ctx.later(i * gap, () -> {
+                if (gone) return;
+                ItemDisplay keg = ctx.track(Models.show(ctx, at.clone().add(0, 4, 0), "ability_fx_keg", Material.TNT, 0.7f / KEG), 4);
+                Models.pose(keg, new Vector3f(0, -4, 0), new Quaternionf(), 0.7f / KEG, 3);
+                Fx.sound(at, Sound.ENTITY_TNT_PRIMED, 0.8f, 1.6f);
+                ctx.later(3, () -> {
+                    if (keg.isValid()) keg.remove();
+                    if (!gone) blast(at.clone().add(0, 0.5, 0), r, p.num("bombing_damage"), Hit.Kind.ULTIMATE, 0, p.num("bombing_lift"), true, taken);
+                });
+            });
+        }
         return Result.ok();
-    }
-
-    /** Rooted in place while the fuse burns (the owner's own movement only: no crowd control on them). */
-    private void brace(boolean on) {
-        AttributeInstance a = ctx.player().getAttribute(Attribute.MOVEMENT_SPEED);
-        if (a == null) return;
-        a.removeModifier(BRACE);
-        if (on) a.addTransientModifier(new AttributeModifier(BRACE, -0.9, AttributeModifier.Operation.MULTIPLY_SCALAR_1, EquipmentSlotGroup.ANY));
-    }
-
-    private void charge(Location end) {
-        Player me = ctx.player();
-        Location start = me.getLocation();
-        int steps = 4;
-        Fx.sound(start, Sound.ENTITY_BREEZE_WIND_BURST, 1.2f, 0.7f);
-        Fx.sound(start, Sound.ITEM_FIRECHARGE_USE, 1.2f, 0.6f);
-        ctx.repeat(steps, 1, (task, i) -> {
-            if (gone || !me.isValid()) return;
-            Location at = start.clone().add(end.toVector().subtract(start.toVector()).multiply((i + 1.0) / steps));
-            at.setYaw(start.getYaw());
-            at.setPitch(start.getPitch());
-            Location prev = me.getLocation();
-            ctx.teleport(me, at);
-            me.setFallDistance(0);
-            Fx.line(prev.clone().add(0, 0.6, 0), at.clone().add(0, 0.6, 0), 0.35, FLAME, 1.3f);
-            Fx.particle(at.clone().add(0, 0.5, 0), Particle.FLAME, 10, 0.3, 0.03);
-            Fx.particle(at.clone().add(0, 0.5, 0), Particle.LARGE_SMOKE, 3, 0.3, 0.02);
-            ToolsA.fade(at.clone().add(0, 0.8, 0), FLAME, SOOT, 1.6f, 6, 0.35);
-            // burning footprints left on the way
-            if (i % 2 == 1) ToolsA.decal(ctx, ToolsA.floor(ctx, at.clone().add(0, 0.5, 0)), SCORCH.createBlockData(), 0.9f, 50, false);
-        }).then(() -> {
-            if (gone || !me.isValid()) return;
-            me.setVelocity(new Vector());
-            blast(me.getLocation().add(0, 0.5, 0), p.num("charge_radius"), p.num("charge_damage"), Hit.Kind.ULTIMATE, 0, p.num("charge_lift"), true);
-            ToolsA.aura(ctx, SOOT, 40);
-        });
     }
 }

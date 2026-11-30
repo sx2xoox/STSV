@@ -13,7 +13,6 @@ import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.block.Block;
-import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.LivingEntity;
@@ -23,7 +22,6 @@ import org.bukkit.util.Vector;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,9 +34,8 @@ import java.util.concurrent.ThreadLocalRandom;
  *   <li>passive 서리: every hit chills (slower for a moment); a second hit while chilled chills harder (the slow
  *       stacks to its cap), frost creeping up the target's legs</li>
  *   <li>active 얼음 창: a long lance of ice flies straight and fast, through the first enemies it meets, freezing each</li>
- *   <li>ultimate 얼음 감옥: a circle where you look frosts over (warning); then the ground snows over, ice spikes burst
- *       up round its edge, everyone inside is shut in a cage of real ice; a moment later the cages burst for damage
- *       and a long slow</li>
+ *   <li>ultimate 얼음 감옥: at once, every enemy within reach of the caster is frozen in a cage of real ice (built
+ *       round them only); a moment later the cages burst for damage and a long slow</li>
  * </ul>
  * Colour language: pale sky blue, white frost, a deep glacier blue for shadows. The layers: cold mist always falling off
  * the staff's crystal; frost gathering at its tip before a cast; afterimages of ice behind the lance; crystals sprouting
@@ -251,53 +248,24 @@ public final class Frost extends Ability {
     }
 
     // ------------------------------------------------------------------------------------------
-    // 얼음 감옥: frost, spikes, cages, the burst
+    // 얼음 감옥: the ring of frost, cages, the burst
     // ------------------------------------------------------------------------------------------
 
     @Override
     public Result ultimate() {
-        Player me = ctx.player();
-        Location c = ToolsA.ground(ctx, p.num("prison_range"));
-        double r = p.num("prison_radius");
-        Fx.sound(me.getLocation(), Sound.ENTITY_PLAYER_HURT_FREEZE, 1.2f, 0.5f);
-        Fx.sound(c, Sound.BLOCK_POWDER_SNOW_FALL, 1.5f, 0.5f);
-        Fx.sound(c, Sound.BLOCK_BEACON_DEACTIVATE, 1f, 1.6f);
-        Fx.sound(c, "frost.charge", 1.4f, 0.7f);
-        Fx.sound(me.getLocation(), "frost.charge", 0.8f, 0.9f);
-        // the caster draws the cold in: frost gathering into the staff while the circle frosts over
-        ToolsA.gather(ctx, ToolsA.held(me, 2.15, 0.45, 0.25), 1.6, Math.min(12, p.ticks("prison_warning")), 2, m -> ToolsA.fade(m, WHITE, ICE, 0.9f, 1, 0));
-        ToolsA.blot(ctx, c, FROSTED.createBlockData(), r * 0.5, 4, p.ticks("prison_warning") + p.ticks("prison_seconds") + 20, false);
-        // the warning: a whirl of snow over the circle
-        ctx.repeat(p.ticks("prison_warning"), 2, (task, i) -> {
-            double a = i * 0.5;
-            for (int k = 0; k < 3; k++) {
-                double b = a + k * Math.PI * 2 / 3, rr = r * (1 - (i % 10) / 12.0);
-                Fx.particle(c.clone().add(Math.cos(b) * rr, 0.3 + (i % 5) * 0.3, Math.sin(b) * rr), Particle.SNOWFLAKE, 2, 0.1, 0.02);
-            }
-        });
-        ctx.telegraph(Shape.circle(r), c, p.ticks("prison_warning")).color(ICE).then(() -> {
-            if (!gone) shut(c, r);
-        });
+        if (!gone) shut(ctx.player().getLocation(), p.num("prison_radius"));
         return Result.ok();
     }
 
     private void shut(Location c, double r) {
         int hold = p.ticks("prison_seconds");
-        snow(c, r, hold + 30);
-        spikes(c, r, hold);
+        // at once: the cold bursts out of the caster, one ring of frost racing to the reach, everyone in it caged
         Fx.sound(c, Sound.BLOCK_GLASS_PLACE, 1.6f, 0.5f);
         Fx.sound(c, Sound.ENTITY_PLAYER_HURT_FREEZE, 1.5f, 0.6f);
         Fx.sound(c, Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 1.2f, 0.5f);
         Fx.sound(c, "frost.prison", 2f, 1f);
-        Fx.shockwave(c.clone().add(0, 0.1, 0), r, ICE);
-        // the moment: a flash of ice, a ring of frost racing out, a dome of cold closing over, the card on their screens
-        ToolsA.flash(ctx, c.clone().add(0, 1, 0), BLUE.createBlockData(), 2.2f, 5);
-        ToolsA.wave(ctx, c, "ability_fx_ring_frost", Material.LIGHT_BLUE_CARPET, r + 0.6, 5);
-        ToolsA.dome(ctx, c, r + 0.5, ICE, WHITE, 16);
-        ToolsA.cue(ctx, c, r + 3);
-        ctx.later(2, () -> ToolsA.fade(c.clone().add(0, 1, 0), WHITE, DEEP, 2f, 30, r * 0.4));
-        Fx.particle(c.clone().add(0, 1, 0), Particle.SNOWFLAKE, 60, r * 0.4, 0.05);
-        Fx.shakeAround(c, r + 3, ctx.others());
+        ToolsA.wave(ctx, c, "ability_fx_ring_frost", Material.LIGHT_BLUE_CARPET, r + 0.5, 5);
+        Fx.particle(c.clone().add(0, 1, 0), Particle.SNOWFLAKE, 60, r * 0.3, 0.08);
         List<LivingEntity> caught = ctx.enemiesIn(Shape.circle(r), c);
         for (LivingEntity t : caught) {
             int got = ctx.freeze(t, hold);
@@ -306,19 +274,12 @@ public final class Frost extends Ability {
             rime(t, 120);
             if (t instanceof Player tp) tp.playSound(tp, Sound.BLOCK_GLASS_PLACE, 1f, 0.5f);
         }
-        // the cold lingers: snow drifting down over the circle while the prison holds, and after
-        ToolsA.linger(ctx, c, r, 3, hold + 40, 3, 3, m -> {
-            Fx.particle(m, Particle.SNOWFLAKE, 1, 0.05, 0.005);
-            if (ThreadLocalRandom.current().nextInt(3) == 0) ToolsA.fade(m, WHITE, ICE, 0.8f, 1, 0.05);
-        });
-        ToolsA.aura(ctx, ICE, 40);
         ctx.later(hold, () -> {
             if (gone) return;
             Fx.sound(c, Sound.BLOCK_GLASS_BREAK, 2f, 0.6f);
             Fx.sound(c, Sound.BLOCK_GLASS_BREAK, 1.5f, 1.1f);
             Fx.sound(c, Sound.ENTITY_GENERIC_EXPLODE, 0.6f, 1.6f);
             Fx.sound(c, "frost.shatter", 2f, 0.7f);
-            ToolsA.wave(ctx, c, "ability_fx_ring_frost", Material.LIGHT_BLUE_CARPET, r + 1.5, 4);
             for (LivingEntity t : caught) {
                 if (!t.isValid() || !ctx.isEnemy(t)) continue;
                 Location m = Ctx.middle(t);
@@ -326,10 +287,6 @@ public final class Frost extends Ability {
                 ctx.slow(t, p.ticks("prison_slow_seconds"), p.num("prison_slow") / 100.0);
                 m.getWorld().spawnParticle(Particle.BLOCK, m, 50, 0.5, 0.7, 0.5, 0, CLEAR.createBlockData());
                 Fx.burst(m, ICE, 20, 0.15);
-                ToolsA.flash(ctx, m, CLEAR.createBlockData(), 1.4f, 4);
-                ToolsA.debris(ctx, t.getLocation(), PACKED.createBlockData(), 3, 1.2);
-                ctx.later(2, () -> ToolsA.fade(m, WHITE, DEEP, 1.6f, 14, 0.5));
-                Fx.particle(m, Particle.SNOWFLAKE, 30, 0.4, 0.12);
                 Fx.hitStop(ctx, t, 3, null);
             }
         });
@@ -351,46 +308,5 @@ public final class Frost extends Ability {
                     if (dy < 2 && !side || dy == 2 && side && (dx != 0 && dz != 0)) continue;
                     ctx.tempBlock(feet.getRelative(dx, dy, dz), rnd.nextInt(4) == 0 ? Material.PACKED_ICE.createBlockData() : Material.ICE.createBlockData(), ticks);
                 }
-    }
-
-    /** A thin snow over the circle (only on air above a floor), for the frozen look. */
-    private void snow(Location c, double r, int ticks) {
-        BlockData snow = Material.SNOW.createBlockData();
-        int ir = (int) Math.ceil(r);
-        for (int dx = -ir; dx <= ir; dx++)
-            for (int dz = -ir; dz <= ir; dz++) {
-                if (dx * dx + dz * dz > r * r) continue;
-                Location at = ToolsA.floor(ctx, c.clone().add(dx, 1.5, dz));
-                Block b = at.getBlock();
-                if (b.getType().isAir() && b.getRelative(0, -1, 0).getType().isSolid()) ctx.tempBlock(b, snow, ticks - (dx * dx + dz * dz));
-            }
-    }
-
-    /** Ice spikes bursting up, leaning out, round the circle's edge. */
-    private void spikes(Location c, double r, int hold) {
-        int n = 10;
-        List<ItemDisplay> made = new ArrayList<>();
-        for (int i = 0; i < n; i++) {
-            double a = Math.PI * 2 * i / n + ThreadLocalRandom.current().nextDouble(0.3);
-            Location at = ToolsA.floor(ctx, c.clone().add(Math.cos(a) * r, 1, Math.sin(a) * r));
-            // the pack's icicle (1.1 blocks tall at scale 1), leaning out of the circle, bursting up a tick or two apart
-            float h = (float) (1.6 + ThreadLocalRandom.current().nextDouble(1.2)), sc = h / 1.1f;
-            at.setYaw((float) Math.toDegrees(-a) - 90);
-            at.setPitch(0);
-            Quaternionf lean = new Quaternionf().rotateX((float) Math.toRadians(20 + ThreadLocalRandom.current().nextDouble(10)));
-            ItemDisplay s = ctx.track(Models.show(ctx, at.clone().add(0, -0.3, 0), "ability_fx_icicle", Material.PACKED_ICE, 0.01f), hold + 12);
-            made.add(s);
-            Fx.particle(at.clone().add(0, 0.4, 0), Particle.SNOWFLAKE, 6, 0.2, 0.08);
-            ToolsA.crumbs(at.clone().add(0, 0.2, 0), ToolsA.floorData(at), 6, 0.2, 0.1);
-            ctx.later(1 + i % 3, () -> Models.pose(s, new Vector3f(), lean, new Vector3f(sc * 0.8f, sc, sc * 0.8f), 3));
-        }
-        ctx.later(hold, () -> {
-            for (ItemDisplay s : made) {
-                if (!s.isValid()) continue;
-                Models.pose(s, new Vector3f(0, -0.3f, 0), s.getTransformation().getLeftRotation(), new Vector3f(0.05f, 0.01f, 0.05f), 8);
-                s.getWorld().spawnParticle(Particle.BLOCK, s.getLocation().add(0, 0.8, 0), 8, 0.2, 0.5, 0.2, 0, PACKED.createBlockData());
-            }
-        });
-        Fx.dust(c.clone().add(0, 0.2, 0), DEEP, 1.6f, 20, r * 0.4);
     }
 }

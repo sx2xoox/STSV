@@ -21,7 +21,7 @@ active:
   text: "보는 곳에 씨앗을 던져 덫을 심습니다 (최대 {trap_max}개, {trap_seconds}초). 밟은 적은 {trap_root}초 묶이고 {trap_damage} 피해."
 ultimate:
   name: 거대 덩굴
-  text: "보는 곳 {vine_radius}칸 원에 {vine_warning}초 뒤 덩굴이 솟아 안의 적을 가운데로 끌어오고 {vine_root}초 묶습니다. {vine_damage} 피해. 그 자리는 {meadow_seconds}초 동안 풀밭이 됩니다."
+  text: "보는 곳 반지름 {vine_radius}칸에 덩굴이 바로 솟습니다. 안의 적은 {vine_damage} 피해를 입고 가운데로 끌려와 {vine_root}초 묶입니다. 그 자리는 {meadow_seconds}초 동안 풀밭이 됩니다."
 params:
   grass_heal: 0.4
   trap_range: 18
@@ -33,7 +33,6 @@ params:
   trap_damage: 2
   vine_range: 24
   vine_radius: 5
-  vine_warning: 1
-  vine_root: 2
-  vine_damage: 4
+  vine_root: 1.5
+  vine_damage: 7
   meadow_seconds: 6

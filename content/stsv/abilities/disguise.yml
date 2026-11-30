@@ -14,18 +14,18 @@ weapon:
   text: "웃는 가면을 날립니다"
 passive:
   name: 기습 가면
-  text: "위장에서 나오며 한 첫 공격이 {ambush_bonus}% 더 아픕니다."
+  text: "위장이 풀리고 {ambush_window}초 안에 한 첫 공격이 {ambush_bonus}% 더 아픕니다."
 active:
   name: 사물 위장
   cooldown: 10
-  text: "적에게 나는 경기장 소품(짚더미 · 항아리 · 등)으로 보입니다. 움직이거나 공격하거나 맞으면 풀림, 최대 {prop_seconds}초."
+  text: "최대 {prop_seconds}초 동안 적에게 경기장 소품으로 보입니다. 움직이거나 공격하거나 맞으면 풀립니다."
 ultimate:
   name: 능력 복사
-  text: "{copy_range}칸 안 보이는 적의 우클릭 기술을 {copy_seconds}초 동안 내 우클릭으로 씁니다 (숫자는 그 능력 것)."
+  text: "{copy_range}칸 안 보이는 적의 우클릭 기술을 훔칩니다. {copy_seconds}초 안에 우클릭하면 그 기술을 한 번 씁니다. 훔친 기술은 나를 다치게 하지 않습니다."
 params:
-  ambush_bonus: 80
+  ambush_bonus: 60
   ambush_window: 1
-  prop_seconds: 8
+  prop_seconds: 5
   prop_sway: 0.15
   copy_range: 25
-  copy_seconds: 15
+  copy_seconds: 10

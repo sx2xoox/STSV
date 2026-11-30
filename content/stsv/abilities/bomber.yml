@@ -20,8 +20,8 @@ active:
   cooldown: 8
   text: "두 번 튀는 화약통을 던집니다. 적에 닿거나 {bomb_fuse}초 뒤 터져 {bomb_radius}칸에 {bomb_damage} 피해, 밀어냄."
 ultimate:
-  name: 자폭 돌진
-  text: "체력 {charge_cost}을 써서 {charge_windup}초 웅크렸다가 앞으로 {charge_distance}칸 돌진, 멈춘 곳에서 폭발합니다. {charge_radius}칸에 {charge_damage} 피해, 띄움 {charge_airborne}초. 나는 다치지 않습니다."
+  name: 융단 폭격
+  text: "보는 쪽 {bombing_range}칸에 화약통 {bombing_bombs}개를 차례로 떨어뜨립니다. 한 발 {bombing_radius}칸에 {bombing_damage} 피해 (한 적에게 최대 {bombing_max}), 처음 맞으면 {bombing_airborne}초 띄움. 나는 다치지 않습니다."
 params:
   fuse_max: 3
   fuse_seconds: 2
@@ -33,10 +33,11 @@ params:
   bomb_fuse: 1.5
   bomb_radius: 3
   bomb_damage: 5
-  charge_cost: 6
-  charge_windup: 0.6
-  charge_distance: 8
-  charge_radius: 4
-  charge_damage: 8
-  charge_lift: 0.7
-  charge_airborne: 0.5
+  bombing_range: 16
+  bombing_bombs: 6
+  bombing_gap: 0.1
+  bombing_radius: 2.5
+  bombing_damage: 3
+  bombing_max: 8
+  bombing_lift: 0.6
+  bombing_airborne: 0.5

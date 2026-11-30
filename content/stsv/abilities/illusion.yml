@@ -19,10 +19,10 @@ passive:
 active:
   name: 환영 분산
   cooldown: 12
-  text: "적마다 서로 다른 가짜 내가 달아나는 것이 보이고, 진짜 나는 {scatter_seconds}초 동안 적들에게 안 보입니다. 공격하면 풀립니다."
+  text: "적마다 서로 다른 가짜 내가 달아나는 것이 보이고, 진짜 나는 {scatter_seconds}초 동안 적에게 안 보입니다. 공격하면 풀립니다."
 ultimate:
-  name: 모두가 나
-  text: "{all_seconds}초 동안 적마다 다른 모든 사람이 내 모습 · 내 이름으로 보입니다. 맞히면 진짜 그 사람이 맞습니다."
+  name: 분신 돌격
+  text: "분신 {all_copies}개가 곧바로 튀어나와 {all_range}칸 안의 가까운 적에게 달려듭니다. 닿거나 맞으면 깨지며 {all_radius}칸 안 적에게 {all_damage} 피해. 최대 {all_seconds}초."
 params:
   shake_chance: 25
   shake_cooldown: 4
@@ -30,4 +30,9 @@ params:
   shake_seconds: 0.6
   scatter_seconds: 2
   scatter_speed: 5.6
-  all_seconds: 4
+  all_copies: 3
+  all_range: 12
+  all_speed: 12
+  all_seconds: 1.5
+  all_radius: 2.5
+  all_damage: 2.5

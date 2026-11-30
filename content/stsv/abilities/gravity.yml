@@ -19,22 +19,24 @@ passive:
 active:
   name: 중력 구체
   cooldown: 10
-  text: "느린 검은 구체가 {orb_range}칸 날아가며 {orb_seconds}초 동안 주변 {orb_pull_radius}칸의 적을 끌어당깁니다. 끝에 무너지며 {orb_damage} 피해."
+  text: "검은 구체가 {orb_range}칸 날아가며 {orb_seconds}초 동안 주변 {orb_pull_radius}칸의 적을 끌어당깁니다. 끝에 터지며 {orb_burst_radius}칸 안에 {orb_damage} 피해를 주고 띄웁니다."
 ultimate:
   name: 들었다 내리꽂기
-  text: "{lift_warning}초 뒤 주변 {lift_radius}칸의 적이 {lift_seconds}초 떠올랐다가 땅에 내리꽂혀 {slam_damage} 피해."
+  text: "보는 곳 {lift_radius}칸 안의 적에게 {lift_damage} 피해를 주고 바로 띄웁니다. {lift_seconds}초 뒤 땅에 내리꽂아 {slam_damage} 피해."
 params:
   fall_bonus: 30
-  orb_speed: 0.6
+  orb_speed: 1
   orb_range: 18
-  orb_seconds: 2
+  orb_seconds: 1.4
   orb_pull_radius: 5
-  orb_pull: 0.15
+  orb_pull: 0.22
   orb_burst_radius: 3
-  orb_damage: 3
-  lift_radius: 6
-  lift_warning: 0.8
-  lift_seconds: 1
+  orb_damage: 4
+  orb_lift: 0.5
+  lift_range: 22
+  lift_radius: 4.5
+  lift_damage: 2
+  lift_seconds: 0.7
   lift_power: 0.95
   slam_speed: 2.2
   slam_damage: 6

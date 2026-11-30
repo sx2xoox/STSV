@@ -21,7 +21,7 @@ active:
   text: "갈고리를 {hook_range}칸 던집니다. 벽에 박히면 그쪽으로 날아가고, 적이 걸리면 {hook_damage} 피해를 주고 내 앞 {pull_stop}칸까지 끌어옵니다. 빗나가면 쿨타임이 {miss_cooldown}초로 줄어듭니다."
 ultimate:
   name: 큰 그물
-  text: "보는 곳에 그물을 던집니다. {net_warning}초 뒤 반지름 {net_radius}칸 안의 적은 {net_damage} 피해를 입고 {net_seconds}초 묶입니다."
+  text: "보는 곳에 그물을 내리꽂습니다. 반지름 {net_radius}칸 안의 적은 {net_damage} 피해를 입고 공중으로 끌려 올라갑니다."
 params:
   swim_speed: 50
   burst_seconds: 2
@@ -35,6 +35,6 @@ params:
   miss_cooldown: 3
   net_range: 24
   net_radius: 4
-  net_warning: 0.6
-  net_seconds: 2
-  net_damage: 3
+  net_seconds: 0.6
+  net_lift: 0.9
+  net_damage: 7

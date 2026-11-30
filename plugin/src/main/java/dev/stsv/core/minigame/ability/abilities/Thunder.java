@@ -5,7 +5,6 @@ import dev.stsv.core.minigame.ability.kit.Ctx;
 import dev.stsv.core.minigame.ability.kit.Fx;
 import dev.stsv.core.minigame.ability.kit.Hit;
 import dev.stsv.core.minigame.ability.kit.Result;
-import dev.stsv.core.minigame.ability.kit.Shape;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -31,8 +30,8 @@ import java.util.concurrent.ThreadLocalRandom;
  *       the charge up on them before it)</li>
  *   <li>active 번개 사슬: lightning leaps from the spear to the enemy in sight, then on to the nearest enemy near them,
  *       and on again, weaker at each jump; the first is stunned for a blink</li>
- *   <li>ultimate 낙뢰: a storm gathers over where you look; three bolts fall one after another, each a step nearer
- *       you, each throwing whoever is under it into the air (no real lightning: drawn bolts, flashes, thunder)</li>
+ *   <li>ultimate 낙뢰: at once, every enemy within reach is struck from the sky, three times over a second and a
+ *       bit; the last bolt throws them into the air (no real lightning: drawn bolts, flashes, thunder)</li>
  * </ul>
  * Colour language: electric yellow, white-hot cores, a storm-cloud grey. The layers: the spear always crackling; the
  * charge counted in sparks round a marked head; every bolt struck twice (the flicker of real lightning) with a white
@@ -41,7 +40,7 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 public final class Thunder extends Ability {
 
-    private static final int VOLT = 0xF4F06B, CORE = 0xFFFFFF, CLOUD = 0x4A4E5C;
+    private static final int VOLT = 0xF4F06B, CORE = 0xFFFFFF;
     // materials, not block data: block data needs a running server (the content tests build abilities without one)
     private static final Material WHITE = Material.WHITE_STAINED_GLASS, SCORCH = Material.BLACK_CONCRETE_POWDER;
 
@@ -224,96 +223,47 @@ public final class Thunder extends Ability {
     }
 
     // ------------------------------------------------------------------------------------------
-    // 낙뢰: three bolts marching towards you
+    // 낙뢰: every enemy in reach struck from the sky, a few times
     // ------------------------------------------------------------------------------------------
 
     @Override
     public Result ultimate() {
         Player me = ctx.player();
-        Location c = ToolsA.ground(ctx, p.num("storm_range"));
-        Vector back = me.getLocation().toVector().subtract(c.toVector()).setY(0);
-        double dist = back.length();
-        if (back.lengthSquared() > 1e-6) back.normalize();
-        double r = p.num("storm_radius"), step = Math.min(p.num("storm_step"), Math.max(0, (dist - r) / 2));
-        int strikes = p.integer("storm_strikes"), warn = p.ticks("storm_warning"), gap = p.ticks("storm_gap");
+        double r = p.num("storm_radius");
+        if (ctx.enemiesNear(me.getLocation(), r).isEmpty()) return Result.fail("주변에 적이 없음");
+        int strikes = p.integer("storm_strikes"), gap = p.ticks("storm_gap");
         Fx.sound(me.getLocation(), Sound.ITEM_TRIDENT_THUNDER, 1.2f, 1.2f);
-        Fx.sound(c, Sound.ENTITY_LIGHTNING_BOLT_THUNDER, 0.6f, 1.6f);
-        Fx.particle(me.getEyeLocation(), Particle.ELECTRIC_SPARK, 30, 0.4, 0.4);
         Fx.sound(me.getLocation(), "thunder.charge", 1f, 1.2f);
         // the caster raises the spear to the sky: a bolt of light up from its head
         Location head = ToolsA.held(me, 2.35, 0.45, 0.45);
         bolt(head, head.clone().add(0, 7, 0), 0.06f, 4);
-        ToolsA.aura(ctx, VOLT, 40);
-        Set<UUID> struck = new HashSet<>();
+        ToolsA.aura(ctx, VOLT, strikes * gap + 10);
         for (int i = 0; i < strikes; i++) {
-            final int i0 = i;
-            Location at = ToolsA.floor(ctx, c.clone().add(back.clone().multiply(step * i)).add(0, 1.5, 0));
+            final boolean last = i == strikes - 1;
             ctx.later(i * gap, () -> {
-                if (gone) return;
-                // the storm cloud gathers over the circle while it warns
-                Fx.sound(at, "thunder.charge", 1.3f, 1f);
-                ctx.repeat(warn / 2, 2, (task, k) -> {
-                    Location sky = at.clone().add(0, 9, 0);
-                    Fx.dust(sky, CLOUD, 3f, 6, r * 0.6);
-                    Fx.particle(sky, Particle.LARGE_SMOKE, 3, r * 0.4, 0.01);
-                    if (k % 3 == 0) Fx.particle(sky, Particle.ELECTRIC_SPARK, 6, r * 0.5, 0.2);
-                    // static climbing out of the ground under it, thicker as the strike nears
-                    for (int j = 0; j < 1 + k / 2; j++) {
-                        double a = ThreadLocalRandom.current().nextDouble(Math.PI * 2), d = r * Math.sqrt(ThreadLocalRandom.current().nextDouble());
-                        Fx.particle(at.clone().add(Math.cos(a) * d, 0.1, Math.sin(a) * d), Particle.ELECTRIC_SPARK, 1, 0.02, 0.15);
-                    }
-                });
-                final boolean first = i0 == 0;
-                ctx.telegraph(Shape.circle(r), at, warn).color(VOLT).then(() -> {
-                    if (!gone) strike(at, r, struck, first);
-                });
+                if (gone || !me.isValid()) return;
+                for (LivingEntity t : ctx.enemiesNear(me.getLocation(), r)) strike(t, last);
             });
         }
         return Result.ok();
     }
 
-    private void strike(Location at, double r, Set<UUID> struck, boolean first) {
-        Location sky = at.clone().add(ThreadLocalRandom.current().nextDouble(-1, 1), 16, ThreadLocalRandom.current().nextDouble(-1, 1));
-        bolt(sky, at.clone().add(0, 0.1, 0), 0.32f, 6);
+    /** One bolt straight down onto t: white flash, the crack of thunder, damage (the last one throws them up). */
+    private void strike(LivingEntity t, boolean last) {
+        Location at = t.getLocation();
+        Location sky = at.clone().add(ThreadLocalRandom.current().nextDouble(-1, 1), 14, ThreadLocalRandom.current().nextDouble(-1, 1));
+        bolt(sky, at.clone().add(0, 0.1, 0), 0.26f, 5);
         // the return stroke: the same channel lit again, thinner, two ticks later
-        ctx.later(2, () -> bolt(sky, at.clone().add(0, 0.1, 0), 0.12f, 2));
-        Fx.sound(at, "thunder.strike", 2f, 1f);
-        ToolsA.flash(ctx, at.clone().add(0, 1, 0), WHITE.createBlockData(), 2.4f, 4);
-        ToolsA.wave(ctx, at, "ability_fx_ring_volt", Material.YELLOW_CARPET, r + 0.8, 4);
-        if (first) {
-            ToolsA.dome(ctx, at, r + 1.5, VOLT, CORE, 10);
-            ToolsA.cue(ctx, at, r + 4);
-        }
-        // a forked twig off the main bolt
-        bolt(sky.clone().add(0, -6, 0), at.clone().add(ThreadLocalRandom.current().nextDouble(-2.5, 2.5), 0.2, ThreadLocalRandom.current().nextDouble(-2.5, 2.5)),
-                0.1f, 4);
-        Fx.sound(at, Sound.ENTITY_LIGHTNING_BOLT_THUNDER, 1.4f, 1.1f);
-        Fx.sound(at, Sound.ENTITY_LIGHTNING_BOLT_IMPACT, 1.6f, 0.8f);
-        Fx.sound(at, Sound.ENTITY_GENERIC_EXPLODE, 0.8f, 1.4f);
-        Fx.particle(at.clone().add(0, 1, 0), Particle.FLASH, 2, 0.2, 0, CORE);
-        Fx.particle(at.clone().add(0, 0.5, 0), Particle.EXPLOSION, 1, 0, 0);
-        Fx.particle(at.clone().add(0, 0.3, 0), Particle.ELECTRIC_SPARK, 45, r * 0.4, 0.5);
-        Fx.shockwave(at.clone().add(0, 0.05, 0), r, VOLT);
-        at.getWorld().spawnParticle(Particle.BLOCK, at.clone().add(0, 0.2, 0), 40, r * 0.3, 0.1, r * 0.3, 0, ToolsA.floorData(at));
-        ToolsA.debris(ctx, at, ToolsA.floorData(at), 3, 1.2);
-        ToolsA.kick(at, ToolsA.floorData(at), r * 0.8, 10);
-        ToolsA.blot(ctx, at, SCORCH.createBlockData(), r * 0.55, 2, 60, false);
-        Fx.shakeAround(at, r + 6, ctx.others());
-        for (LivingEntity t : ctx.enemiesIn(Shape.circle(r), at)) {
-            if (!struck.add(t.getUniqueId())) {
-                ctx.knockUp(t, p.num("storm_lift") * 0.6, p.ticks("storm_airborne"));
-                continue;
-            }
-            ctx.damage(t, p.num("storm_damage"), Hit.Kind.ULTIMATE);
+        ctx.later(2, () -> bolt(sky, at.clone().add(0, 0.1, 0), 0.1f, 2));
+        Fx.sound(at, "thunder.strike", 1.6f, 1f);
+        Fx.sound(at, Sound.ENTITY_LIGHTNING_BOLT_THUNDER, 1f, 1.2f);
+        Fx.sound(at, Sound.ENTITY_LIGHTNING_BOLT_IMPACT, 1.4f, 0.9f);
+        Fx.particle(Ctx.middle(t), Particle.FLASH, 1, 0, 0, CORE);
+        Fx.particle(Ctx.middle(t), Particle.ELECTRIC_SPARK, 24, 0.3, 0.5);
+        ctx.damage(t, p.num("storm_damage"), Hit.Kind.ULTIMATE);
+        if (last) {
             ctx.knockUp(t, p.num("storm_lift"), p.ticks("storm_airborne"));
-            Fx.particle(Ctx.middle(t), Particle.ELECTRIC_SPARK, 30, 0.3, 0.6);
-            Fx.dust(Ctx.middle(t), CORE, 1.6f, 10, 0.4);
-        }
-        // sparks crawl over the scorched ground for a while, smoke curling off it
-        ctx.repeat(5, 3, (task, i) -> Fx.particle(at.clone().add(0, 0.15, 0), Particle.ELECTRIC_SPARK, 10, r * 0.45, 0.05));
-        ToolsA.linger(ctx, at, r * 0.6, 0.3, 50, 4, 2, m -> {
-            Fx.particle(m, Particle.ELECTRIC_SPARK, 1, 0.02, 0.08);
-            if (ThreadLocalRandom.current().nextInt(3) == 0) Fx.particle(m, Particle.SMOKE, 1, 0.02, 0.01);
-        });
+            ToolsA.decal(ctx, at, SCORCH.createBlockData(), 1.2f, 40, false);
+        } else Fx.hitStop(ctx, t, 2, null);
     }
 }

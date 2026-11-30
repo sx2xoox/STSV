@@ -33,10 +33,9 @@ import java.util.concurrent.ThreadLocalRandom;
  *   <li>passive 별자국: the staff's bolts and the falling star leave a star mark on an enemy (a little star turning over
  *       their head, bigger with each mark); the last mark bursts it. Marked enemies are joined by faint lines of
  *       star-light, a constellation the caster is drawing</li>
- *   <li>active 별똥: a warning circle where they look, and a star already streaking down out of the sky towards it,
- *       landing as the warning fills: damage, a shove, a mark; it leaves a cracked, glowing crater</li>
- *   <li>ultimate 유성우: night falls over the players near, the sky over a wide circle turns pink and stars rain into
- *       it, each one with its own small warning circle; the last one lands hardest</li>
+ *   <li>active 별똥: a star drops straight down where they look (a thin ring under it while it falls): damage, a
+ *       shove, a mark</li>
+ *   <li>ultimate 대유성: one big star, straight down where they look, almost at once: one heavy hit and a knock-up</li>
  * </ul>
  * Colour language: rose pink, white star-light, a deep night blue. Its own sounds: meteor.charge (the staff calls),
  * meteor.fall (a star coming), meteor.impact, meteor.shower.
@@ -44,8 +43,6 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class Meteor extends Ability {
 
     private static final int PINK = 0xFF6F91, WHITE = 0xFFFFFF, NIGHT = 0x2B2D6E, BLUSH = 0xFFC2D1;
-    /** The night the shower brings (player time: deep night, the stars out). */
-    private static final long NIGHT_TIME = 18000;
 
     /** A star mark on someone: how many, until when, the little star over their head. */
     private static final class Mark {
@@ -205,73 +202,49 @@ public final class Meteor extends Ability {
     }
 
     // ------------------------------------------------------------------------------------------
-    // A star from the sky (the active, and each of the ultimate's)
+    // A star from the sky (the active, and the ultimate's big one)
     // ------------------------------------------------------------------------------------------
 
     /**
-     * A star falls on ground over ticks along from (a point up in the sky), drawn as the meteor model streaking in with
-     * its tail behind it, a whistle rising as it comes; under it a rune circle of star-light tightens; then land runs.
+     * A star falls straight down on ground over ticks: the meteor model dropping with a short tail, a thin ring under
+     * it (the only warning); then land runs.
      */
-    private void fall(Location from, Location ground, int ticks, float size, double r, Runnable land) {
-        Vector back = from.toVector().subtract(ground.toVector()).normalize();
-        Quaternionf turn = Models.upTo(back);
-        Location to = ground.clone().add(0, 0.4, 0);
+    private void fall(Location ground, int ticks, float size, double r, Runnable land) {
+        Location from = ground.clone().add(0, 11, 0), to = ground.clone().add(0, 0.4, 0);
         ItemDisplay rock = fx().model(from, "ability_fx_meteor", Material.MAGMA_BLOCK, ticks + 4);
         if (rock != null) {
-            ctx.later(1, () -> {
-                Models.pose(rock, new Vector3f(), turn, size, 3);
-                Models.glide(rock, to, ticks - 1);
-            });
+            Models.pose(rock, new Vector3f(), Models.upTo(new Vector(0, 1, 0)), size, 0);
+            ctx.later(1, () -> Models.glide(rock, to, Math.max(1, ticks - 1)));
         }
-        Fx.sound(ground, "meteor.fall", 1.3f, ticks < 15 ? 1.2f : 1f);   // the clip is a second long: a shorter fall, played faster
+        Fx.sound(ground, "meteor.fall", 1.3f, 1.3f);
         ctx.repeat(ticks, 1, (task, i) -> {
             double f = Math.min(1, (i + 1.0) / ticks);
-            Location at = from.clone().add(to.toVector().subtract(from.toVector()).multiply(f));
-            Fx.dust(at, PINK, size, 3, 0.25);
-            Fx.dust(at.clone().add(back.clone().multiply(1.2)), BLUSH, 1.6f, 2, 0.3);
-            ToolsE.fade(at.clone().add(back.clone().multiply(2.2)), PINK, NIGHT, 2f, 2, 0.35);
-            Fx.particle(at.clone().add(back.clone().multiply(0.6)), Particle.END_ROD, 2, 0.15, 0.02);
-            if (i % 2 == 0) Fx.particle(at, Particle.FIREWORK, 1, 0.1, 0.02);
-            if (i % 4 == 0) Fx.sound(at, Sound.ENTITY_FIREWORK_ROCKET_LAUNCH, 0.6f, 0.6f + 0.9f * (float) f);
-            // the rune under it: a circle of star-light closing in on the spot, a turning cross of points inside
-            if (i % 2 == 0) {
-                Location g = ground.clone().add(0, 0.15, 0);
-                Fx.ring(g, r * (1.15 - 0.85 * f), Math.max(10, (int) (r * 8)), f > 0.7 ? WHITE : BLUSH, 0.9f);
-                double spin = i * 0.3;
-                for (int k = 0; k < 4; k++) {
-                    double a = spin + k * Math.PI / 2;
-                    Fx.dust(g.clone().add(Math.cos(a) * r * 0.5, 0, Math.sin(a) * r * 0.5), PINK, 0.9f, 1, 0);
-                }
-            }
-            // light stirs on the ground as it comes: motes rising towards it
-            if (f > 0.5 && i % 2 == 1) Fx.particle(ground.clone().add(0, 0.3, 0), Particle.END_ROD, 2, r * 0.4, 0.04);
+            Location at = from.clone().add(0, -11 * f, 0);
+            Fx.dust(at, PINK, size, 3, 0.2);
+            Fx.dust(at.clone().add(0, 1.2, 0), BLUSH, 1.4f, 2, 0.2);
+            if (i % 2 == 0) Fx.ring(ground.clone().add(0, 0.12, 0), r, Math.max(12, (int) (r * 7)), PINK, 0.6f);
         }).then(() -> {
             if (rock != null && rock.isValid()) rock.remove();
             land.run();
         });
     }
 
-    /**
-     * The landing, in layers: a white flash and a real light, the boom; a rose shock-wave ring racing out and chunks of
-     * the floor thrown up; a fountain of star sparks; then smoke and embers fading pink to night, and a cracked, glowing
-     * crater left behind a couple of seconds. Damage and a shove for everyone in r.
-     */
+    /** The landing: a white-pink flash and a rose ring racing out (two layers), damage and a shove for everyone in r. */
     private void land(Location at, double r, double damage, Hit.Kind kind, double push, boolean big) {
-        FxLayersE.meteorLanding(ctx, fx(), at, r, big);
+        Location mid = at.clone().add(0, 0.6, 0);
+        Fx.sound(at, "meteor.impact", big ? 2f : 1.5f, big ? 0.8f : 1f);
+        Fx.sound(at, Sound.ENTITY_GENERIC_EXPLODE, big ? 0.9f : 0.6f, 1.5f);
+        Fx.particle(mid, Particle.FLASH, 1, 0, 0, PINK);
+        Fx.dust(mid, PINK, 2f, big ? 26 : 16, r * 0.35);
+        fx().wave(at, "ability_fx_ring_rose", r * 1.1, big ? 7 : 5, PINK);
+        Fx.shakeAround(at, r + 2, ctx.others());
         for (LivingEntity t : ctx.enemiesIn(Shape.circle(r), at)) {
             ctx.damage(t, damage, kind);
             Vector away = t.getLocation().toVector().subtract(at.toVector()).setY(0);
             if (away.lengthSquared() < 1e-4) away = new Vector(0, 0, 1);
-            Fx.hitStop(ctx, t, big ? 4 : 2, away.normalize().multiply(push).setY(0.35));
-            Fx.particle(Ctx.middle(t), Particle.FLASH, 1, 0, 0, WHITE);
+            if (big) ctx.knockUp(t, 0.7, 10);
+            else Fx.hitStop(ctx, t, 2, away.normalize().multiply(push).setY(0.35));
         }
-    }
-
-    /** A point high up behind and above a spot, for a star to come from. */
-    private static Location sky(Location ground, Vector from, double height) {
-        Vector side = from.clone().setY(0);
-        if (side.lengthSquared() < 1e-6) side = new Vector(0, 0, 1);
-        return ground.clone().add(side.normalize().multiply(height * 0.45)).add(0, height, 0);
     }
 
     @Override
@@ -280,106 +253,26 @@ public final class Meteor extends Ability {
         Location g = Models.aimGround(ctx, p.num("star_range"));
         if (g == null) return Result.fail("별이 떨어질 곳이 없음");
         double r = p.num("star_radius");
-        int warn = p.ticks("star_warning");
-        Vector back = me.getLocation().toVector().subtract(g.toVector());
-        Location from = sky(g, back.lengthSquared() < 1 ? me.getLocation().getDirection().multiply(-1) : back, 18);
-        // the staff calls it: a pink flare at the tip, a beam of light shot up to the sky, a rising chime
         Location tip = tip(me);
         Fx.particle(tip, Particle.FLASH, 1, 0, 0, PINK);
         Fx.dust(tip, PINK, 1.4f, 10, 0.2);
-        Fx.line(tip, tip.clone().add(0, 7, 0), 0.5, BLUSH, 0.8f);
-        Fx.particle(tip.clone().add(0, 3, 0), Particle.END_ROD, 6, 0.1, 0.25);
-        Fx.sound(me.getLocation(), "meteor.charge", 1f, 1f);
-        Fx.sound(me.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 1f, 1.4f);
-        Fx.sound(me.getLocation(), Sound.ENTITY_ILLUSIONER_CAST_SPELL, 0.8f, 1.5f);
-        ctx.telegraph(Shape.circle(r), g, warn).then(() -> {});
-        fall(from, g, warn, 2.2f, r, () -> land(g, r, p.num("star_damage"), Hit.Kind.ACTIVE, p.num("star_push"), false));
+        Fx.sound(me.getLocation(), "meteor.charge", 1f, 1.2f);
+        fall(g, p.ticks("star_fall"), 2.2f, r, () -> land(g, r, p.num("star_damage"), Hit.Kind.ACTIVE, p.num("star_push"), false));
         return Result.ok();
     }
 
     @Override
     public Result ultimate() {
         Player me = ctx.player();
-        Location c = Models.aimGround(ctx, p.num("shower_range"));
-        if (c == null) c = Models.ground(ctx, me.getLocation(), 6);
-        if (c == null) return Result.fail("별이 떨어질 곳이 없음");
-        Location center = c;
-        double R = p.num("shower_radius"), r = p.num("shower_star_radius");
-        int stars = p.integer("shower_count"), span = p.ticks("shower_seconds"), warn = p.ticks("shower_warning");
-        int every = Math.max(1, span / stars);
-        // the signature: night falls for everyone near, a chord swells, the card flashes on their screens
-        List<Player> near = fx().near(center, R + 16);
-        fx().sky(near, NIGHT_TIME, null, span + warn + 24);
-        fx().cue(near);
-        Fx.sound(me.getLocation(), "meteor.shower", 1.6f, 1f);
-        Fx.sound(center, "meteor.shower", 1.8f, 0.9f);
-        Fx.sound(me.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 1.5f, 0.6f);
-        Fx.sound(center, Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 2f, 0.5f);
-        Fx.sound(center, Sound.ENTITY_ILLUSIONER_PREPARE_BLINDNESS, 1.2f, 1.4f);
-        // the staff lifts: a pillar of star-light from the caster
+        Location g = Models.aimGround(ctx, p.num("big_range"));
+        if (g == null) return Result.fail("별이 떨어질 곳이 없음");
+        double r = p.num("big_radius");
         Location tip = tip(me);
         Fx.particle(tip, Particle.FLASH, 1, 0, 0, PINK);
-        ctx.repeat(6, 2, (task, i) -> ToolsE.helix(me.getLocation(), 1.1, 3.5, 14, i * 0.6, PINK, WHITE, 0.9f));
-        // a dome of star-light over the circle for a moment: where the sky will fall
-        ctx.repeat(3, 3, (task, i) -> ToolsE.dome(center, R, 70, i % 2 == 0 ? BLUSH : PINK, 1.2f));
-        // the sky over the circle blushes for the whole shower; its edge is drawn pink on the ground
-        ctx.repeat((span + warn) / 2 + 6, 2, (task, i) -> {
-            ThreadLocalRandom rnd = ThreadLocalRandom.current();
-            for (int k = 0; k < 14; k++) {
-                double a = rnd.nextDouble(Math.PI * 2), d = Math.sqrt(rnd.nextDouble()) * R;
-                Location up = center.clone().add(Math.cos(a) * d, 13 + rnd.nextDouble(4), Math.sin(a) * d);
-                Fx.dust(up, k % 4 == 0 ? BLUSH : PINK, 3.2f, 1, 0.4);
-            }
-            if (i % 3 == 0) Fx.ring(center.clone().add(0, 0.2, 0), R, 64, PINK, 1.3f);
-            if (i % 2 == 0) Fx.particle(center.clone().add(rnd.nextDouble(-R, R), 15, rnd.nextDouble(-R, R)), Particle.END_ROD, 1, 0.3, 0.02);
-            // shooting stars far off in the night, crossing the sky
-            if (i % 4 == 1) {
-                Location s0 = center.clone().add(rnd.nextDouble(-R, R), 20 + rnd.nextDouble(6), rnd.nextDouble(-R, R));
-                Fx.line(s0, s0.clone().add(rnd.nextDouble(-6, 6), -2.5, rnd.nextDouble(-6, 6)), 0.6, WHITE, 0.7f);
-            }
-        });
-        Vector lean = me.getLocation().getDirection().multiply(-1);
-        ctx.repeat(stars, every, (task, i) -> {
-            Location g = spot(center, R);
-            if (g == null) return;
-            Vector from = lean.clone().add(new Vector(ThreadLocalRandom.current().nextDouble(-0.6, 0.6), 0, ThreadLocalRandom.current().nextDouble(-0.6, 0.6)));
-            ctx.telegraph(Shape.circle(r), g, warn).color(PINK).quiet().then(() -> {});
-            Fx.sound(g, Sound.BLOCK_NOTE_BLOCK_CHIME, 0.7f, 0.8f + 0.1f * i);
-            boolean last = i == stars - 1;
-            fall(sky(g, from, 20), g, warn, last ? 2.6f : 1.8f, r, () -> {
-                land(g, r, p.num("shower_damage"), Hit.Kind.ULTIMATE, p.num("star_push") * 0.7, last);
-                if (last) finale(center, R);
-            });
-        });
+        Fx.sound(me.getLocation(), "meteor.shower", 1.6f, 1.1f);
+        Fx.sound(me.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 1.2f, 0.8f);
+        fall(g, p.ticks("big_fall"), 4f, r, () -> land(g, r, p.num("big_damage"), Hit.Kind.ULTIMATE, 0, true));
         return Result.ok();
-    }
-
-    /** The last star down: the whole circle answers it (a wave out to the edge, everyone near shaken, a hush). */
-    private void finale(Location center, double R) {
-        fx().wave(center, "ability_fx_ring_rose", R, 12, BLUSH);
-        Fx.shakeAround(center, R + 8, ctx.others());
-        Fx.sound(center, Sound.BLOCK_BEACON_DEACTIVATE, 1.6f, 0.7f);
-        Fx.sound(center, Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 1.6f, 0.4f);
-        ctx.repeat(6, 3, (task, i) -> ToolsE.dome(center, R * (1 - i * 0.12), 40, i % 2 == 0 ? WHITE : BLUSH, 1f));
-    }
-
-    /** Where one star of the shower lands: half of them on an enemy inside (where they stand now), the rest anywhere. */
-    private Location spot(Location center, double R) {
-        ThreadLocalRandom rnd = ThreadLocalRandom.current();
-        if (rnd.nextBoolean()) {
-            var in = ctx.enemiesIn(Shape.circle(R), center);
-            if (!in.isEmpty()) {
-                LivingEntity t = in.get(rnd.nextInt(in.size()));
-                Location g = Models.ground(ctx, t.getLocation().add(rnd.nextDouble(-1, 1), 0, rnd.nextDouble(-1, 1)), 6);
-                if (g != null) return g;
-            }
-        }
-        for (int k = 0; k < 6; k++) {
-            double a = rnd.nextDouble(Math.PI * 2), d = Math.sqrt(rnd.nextDouble()) * R;
-            Location g = Models.ground(ctx, center.clone().add(Math.cos(a) * d, 2, Math.sin(a) * d), 10);
-            if (g != null && ctx.host().inArena(g)) return g;
-        }
-        return null;
     }
 
     @Override

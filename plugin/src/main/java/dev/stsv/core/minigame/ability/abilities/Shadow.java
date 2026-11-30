@@ -19,6 +19,9 @@ import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
 import org.joml.Quaternionf;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * 그림자 (shadow): a scythe of living shadow; it is never in front of you.
  * <ul>
@@ -26,8 +29,8 @@ import org.joml.Quaternionf;
  *       an enemy in reach whose back is to them</li>
  *   <li>active 그림자 숨기: gone from every enemy's sight (name too) for a few seconds; only someone very close sees the
  *       shadow pooling at its feet. A hit brings them back out, with a burst of black smoke</li>
- *   <li>ultimate 처형: the weakest wounded enemy in range is marked (they hear it, everyone sees the mark), the shadow
- *       sinks into the ground and rises behind them with one great cut</li>
+ *   <li>ultimate 처형: at once the shadow blinks behind the nearest enemies (up to three) in turn, one cut each
+ *       blink, three cuts in all; it only ever lands on free ground behind or beside them</li>
  * </ul>
  * Colour language: dusk violet, ink black, a thin white edge.
  */
@@ -219,108 +222,73 @@ public final class Shadow extends Ability {
     // Ultimate: 처형
     // ------------------------------------------------------------------------------------------
 
-    private static double maxHealth(LivingEntity t) {
-        AttributeInstance a = t.getAttribute(Attribute.MAX_HEALTH);
-        return a == null ? 20 : a.getValue();
-    }
-
     @Override
     public Result ultimate() {
         Player me = ctx.player();
-        LivingEntity target = null;
-        double low = Double.MAX_VALUE, cut = p.num("execute_below") / 100.0;
-        for (LivingEntity t : ctx.enemiesNear(me.getLocation(), p.num("execute_range"))) {
-            if (ctx.host().decoys().decoy(t) != null || t.getHealth() >= maxHealth(t) * cut) continue;
-            if (t.getHealth() < low) {
-                low = t.getHealth();
-                target = t;
-            }
-        }
-        if (target == null) return Result.fail("약한 적이 없음");
-        LivingEntity t = target;
-        int wait = p.ticks("execute_warning");
+        List<LivingEntity> targets = new ArrayList<>();
+        for (LivingEntity t : ctx.enemiesNear(me.getLocation(), p.num("execute_range")))
+            if (ctx.host().decoys().decoy(t) == null) targets.add(t);
+        if (targets.isEmpty()) return Result.fail("가까운 적이 없음");
+        targets.sort(java.util.Comparator.comparingDouble(t -> t.getLocation().distanceSquared(me.getLocation())));
+        if (targets.size() > 3) targets = targets.subList(0, 3);
+        List<LivingEntity> marks = targets;
+        int cuts = p.integer("execute_cuts"), gap = p.ticks("execute_gap");
         Location from = me.getLocation();
-        // the mark: a ring of ink under the victim, a whisper in their ear; the shadow sinks away
-        Fx.sound(t.getLocation(), Sound.ENTITY_EVOKER_PREPARE_ATTACK, 1f, 0.6f);
-        Fx.sound(t.getLocation(), "shadow.mark", 1.2f, 1f);
-        if (t instanceof Player tp) {
-            tp.playSound(tp, Sound.ENTITY_WARDEN_HEARTBEAT, 1f, 1.2f);
-            Fx.shake(tp);
-        }
-        // the marked one's screen goes dusk for a blink; a ring of ink closes on them; the execution's swell starts
-        // just early enough that its cut lands with the blade
-        ToolsB.flash(ctx, t.getLocation(), 1.5, DUSK);
-        ToolsB.ringModel(ctx, t.getLocation().add(0, 0.06, 0), RING, Material.BLACK_CARPET, 2.2, 0.6, wait, wait + 2);
-        ctx.later(Math.max(0, wait - 8), () -> {
-            if (t.isValid()) Fx.sound(t.getLocation(), "shadow.execute", 1.6f, 1f);
-        });
-        Fx.particle(from.clone().add(0, 1, 0), Particle.LARGE_SMOKE, 30, 0.35, 0.03);
-        Fx.particle(from.clone().add(0, 0.5, 0), Particle.SQUID_INK, 24, 0.3, 0.05);
+        Fx.particle(from.clone().add(0, 1, 0), Particle.LARGE_SMOKE, 20, 0.35, 0.03);
         Fx.sound(from, Sound.ENTITY_PHANTOM_SWOOP, 1f, 0.5f);
-        for (Player o : ctx.audience()) if (!o.equals(me) && ctx.isEnemy(o)) ctx.hideFrom(o, me, wait + 1);
-        ctx.repeat(wait, 1, (task, i) -> {
-            if (!t.isValid()) return;
-            Location feet = t.getLocation().add(0, 0.1, 0);
-            Fx.ring(feet, 1.3 - i * 0.05, 16, i % 2 == 0 ? DUSK : INK, 1.3f);
-            Fx.dust(Ctx.middle(t), INK, 1.2f, 3, 0.35);
-            Fx.line(Ctx.middle(me), Ctx.middle(t), 0.8, DUSK, 0.6f);
-            if (i % 2 == 0) ToolsB.fade(t.getLocation().add(0, t.getHeight() + 0.3, 0), EDGE, INK, 0.9f, 2, 0.1);
-        }).then(() -> strike(t));
+        Fx.sound(from, "shadow.execute", 1.4f, 1.1f);
+        ctx.repeat(cuts, gap, (task, i) -> {
+            LivingEntity t = marks.get(i % marks.size());
+            if (!t.isValid() || !ctx.isEnemy(t)) {
+                for (LivingEntity o : marks) if (o.isValid() && ctx.isEnemy(o)) t = o;
+            }
+            if (t.isValid() && ctx.isEnemy(t)) strike(t, i, i == cuts - 1);
+        }).then(() -> emerge(false));
         return Result.ok();
     }
 
-    private void strike(LivingEntity t) {
-        Player me = ctx.player();
-        if (!me.isValid()) return;
-        if (!t.isValid() || !ctx.isEnemy(t)) {
-            emerge(false);
-            return;
-        }
-        Vector face = t.getLocation().getDirection().setY(0);
-        if (face.lengthSquared() < 1e-6) face = new Vector(0, 0, 1);
-        face.normalize();
-        Location spot = null;
+    /** A free spot a step behind t (or to its sides), clear of its body and of walls; null when there is none. */
+    private Location behindOf(LivingEntity t, Vector face) {
+        double clear = t.getWidth() / 2 + 0.7;
         for (double side : new double[]{0, 1, -1}) {
             Vector off = face.clone().multiply(-1.3).add(new Vector(-face.getZ(), 0, face.getX()).multiply(side * 1.2));
             Location s = ctx.standAt(t.getLocation().add(off));
-            if (s != null && ctx.host().inArena(s)) {
-                spot = s;
-                break;
-            }
+            if (s == null || !ctx.host().inArena(s)) continue;
+            double dx = s.getX() - t.getX(), dz = s.getZ() - t.getZ();
+            if (Math.hypot(dx, dz) >= clear) return s;
         }
-        if (spot == null) spot = t.getLocation();
-        spot.setDirection(Ctx.middle(t).toVector().subtract(spot.clone().add(0, 1.6, 0).toVector()));
-        ctx.teleport(me, spot);
-        me.setFallDistance(0);
-        emerge(true);
+        return null;
+    }
+
+    /** One blink behind t and a cut through it; the last cut is the big one. */
+    private void strike(LivingEntity t, int n, boolean last) {
+        Player me = ctx.player();
+        if (!me.isValid()) return;
+        Vector face = t.getLocation().getDirection().setY(0);
+        if (face.lengthSquared() < 1e-6) face = new Vector(0, 0, 1);
+        face.normalize();
+        Location spot = behindOf(t, face);
+        if (spot != null) {
+            Fx.particle(me.getLocation().add(0, 1, 0), Particle.LARGE_SMOKE, 10, 0.3, 0.02);
+            spot.setDirection(Ctx.middle(t).toVector().subtract(spot.clone().add(0, 1.6, 0).toVector()));
+            ctx.teleport(me, spot);
+            me.setFallDistance(0);
+        } else if (me.getLocation().distanceSquared(t.getLocation()) > 16) return;
         Location at = Ctx.middle(t);
         ctx.damage(t, p.num("execute_damage"), Hit.Kind.ULTIMATE);
-        // the cut: a great crescent of shadow with a white edge through the victim, the world holding still a moment
-        Vector right = new Vector(-face.getZ(), 0, face.getX());
-        for (int k = -8; k <= 8; k++) {
-            double a = k / 8.0;
-            Location s = at.clone().add(right.clone().multiply(a * 1.6)).add(0, -a * 0.9 + (1 - a * a) * 0.35, 0).add(face.clone().multiply((1 - a * a) * 0.5));
-            Fx.dust(s, Math.abs(k) % 3 == 0 ? EDGE : DUSK, 1.6f, 2, 0.05);
-            Fx.dust(s.clone().add(face.clone().multiply(-0.15)), INK, 1.8f, 1, 0.05);
+        Fx.sound(at, Sound.ENTITY_PLAYER_ATTACK_SWEEP, 1.2f, 0.5f + n * 0.1f);
+        Fx.sound(at, "shadow.cut", 1.1f, 0.9f + n * 0.1f);
+        if (t instanceof Player tp) Fx.shake(tp);
+        // each cut in two layers: a crescent of shadow through the body, a spray of ink
+        crescent(at.clone().add(0, 0.4, 0), face, last ? 2.6f : 1.6f, n % 2 == 0 ? 0.4f : -0.4f, 8);
+        Fx.particle(at, Particle.SQUID_INK, 16, 0.3, 0.1);
+        if (!last) {
+            Fx.hitStop(ctx, t, 2, null);
+            return;
         }
         Fx.sound(at, Sound.ENTITY_WARDEN_ATTACK_IMPACT, 1.2f, 0.8f);
-        Fx.sound(at, Sound.ENTITY_PLAYER_ATTACK_CRIT, 1.2f, 0.5f);
-        Fx.sound(at, Sound.ENTITY_PLAYER_ATTACK_SWEEP, 1.2f, 0.45f);
-        Fx.particle(at, Particle.FLASH, 1, 0, 0, EDGE);
-        Fx.particle(at, Particle.SQUID_INK, 30, 0.35, 0.12);
-        Fx.particle(at, Particle.SWEEP_ATTACK, 3, 0.4, 0);
-        // the signature: everyone near sees the world flash dusk, a great crescent hangs through the victim, ink rings
-        // spread over the ground and the floor cracks; the victim hangs still, then ink lingers where they stood
-        ToolsB.flash(ctx, at, 8, DUSK);
-        crescent(at.clone().add(0, 0.6, 0), face, 2.6f, 0.4f, 12);
-        ToolsB.ringModel(ctx, t.getLocation().add(0, 0.06, 0), RING, Material.BLACK_CARPET, 0.4, 3.2, 6, 20);
-        ctx.later(2, () -> ToolsB.shock(ctx, t.getLocation().add(0, 0.15, 0), 0.5, 3.5, 6, EDGE, INK, 1.5f));
-        ToolsB.crack(t.getLocation(), 24, 0.6);
-        ToolsB.chunks(ctx, t.getLocation(), null, 4, 0.3, 14);
-        ToolsB.motes(ctx, at, INK, HAZE, 0.6, 60);
-        ToolsB.aura(ctx, me, DUSK, INK, 40);
-        Fx.shakeAround(at, 6, ctx.others());
-        Fx.hitStop(ctx, t, 6, face.clone().multiply(0.7).setY(0.35));
+        ToolsB.ringModel(ctx, t.getLocation().add(0, 0.06, 0), RING, Material.BLACK_CARPET, 0.4, 3.2, 6, 14);
+        Fx.hitStop(ctx, t, 5, face.clone().multiply(0.7).setY(0.35));
     }
 
     @Override

@@ -9,7 +9,6 @@ import dev.stsv.core.minigame.ability.kit.Mirrors;
 import dev.stsv.core.minigame.ability.kit.Params;
 import dev.stsv.core.minigame.ability.kit.Projectile;
 import dev.stsv.core.minigame.ability.kit.Result;
-import dev.stsv.core.util.Text;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -18,7 +17,6 @@ import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.TextDisplay;
 import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
 import org.joml.Quaternionf;
@@ -31,12 +29,11 @@ import java.util.concurrent.ThreadLocalRandom;
 /**
  * 거울술사 (mirror): a round silver mirror swung like a shield; what you throw at it comes back.
  * <ul>
- *   <li>passive 반사: now and then a projectile's hit glints off and part of it flies back at the shooter (a silver
- *       beam to them, a glass ping: they see why they were hurt)</li>
+ *   <li>passive 반사: every projectile that hits lands softer, and a part of it goes back to the shooter at once</li>
  *   <li>active 반사막: a tall mirror stands in front for a moment, turning as its holder turns; every enemy projectile
  *       that reaches it is swallowed and a glass shard flies back at whoever threw it</li>
- *   <li>ultimate 되갚음: mirror shards circle the holder (and a sign says so) for a few seconds: the next big hit is
- *       stopped and returned doubled to the one who struck</li>
+ *   <li>ultimate 되갚음: the mirror bursts: shards hit every foe near at once, then circle the holder for a few
+ *       seconds, cutting every hit taken and returning it to the striker</li>
  * </ul>
  * Colour language: silver, white glints, a cold blue shimmer. Pack: ability_fx_mirror_shard; sounds mirror.chime / wall /
  * shatter / payback.
@@ -47,7 +44,6 @@ public final class Mirror extends Ability {
 
     private long retaliateUntil = Long.MIN_VALUE;
     private final List<ItemDisplay> shards = new ArrayList<>();
-    private TextDisplay retaliateSign;
 
     /** What 되갚음 returns (pure): the hit times mult, never more than cap. */
     static double payback(double hit, double mult, double cap) {
@@ -89,7 +85,6 @@ public final class Mirror extends Ability {
         Location hand = c.clone().add(right.multiply(0.4)).add(f.multiply(0.3)).add(0, 1.05, 0);
         Fx.particle(hand, Particle.END_ROD, 1, 0.08, 0.0);
         MindCues.fade(hand, GLINT, SHIMMER, 0.6f, 2, 0.12);
-        if (ctx.now() <= retaliateUntil) MindCues.fade(c.clone().add(0, 0.1, 0), SHIMMER, SILVER, 0.9f, 4, 0.5);
     }
 
     // ------------------------------------------------------------------------------------------
@@ -100,35 +95,21 @@ public final class Mirror extends Ability {
     public void beforeTake(Hit hit) {
         LivingEntity by = hit.by();
         Player me = ctx.player();
-        if (by == null || by.equals(me) || !ctx.isEnemy(by)) return;
-        if (ctx.now() <= retaliateUntil && hit.amount() >= p.num("payback_min")) {
-            double back = payback(hit.amount(), p.num("payback_mult"), p.num("payback_max"));
-            hit.cancel();
-            retaliateUntil = Long.MIN_VALUE;
-            payback(by, back);
-            return;
-        }
-        if (!hit.projectile() || ThreadLocalRandom.current().nextDouble() * 100 >= p.num("reflect_chance")) return;
-        hit.cancel();
-        double back = hit.amount() * p.num("reflect_ratio") / 100.0;
+        if (by == null || by.equals(me) || !ctx.isEnemy(by) || hit.kind() == Hit.Kind.ZONE || hit.kind() == Hit.Kind.OTHER) return;
+        double in = hit.amount();
+        boolean ult = ctx.now() <= retaliateUntil;
+        if (!ult && !hit.projectile()) return;
+        hit.amount(in * (1 - p.num(ult ? "payback_cut" : "reflect_cut") / 100.0));
+        // what comes back: never a returned return (two mirrors do not ping-pong a hit forever)
+        if (hit.kind() == Hit.Kind.PASSIVE || hit.kind() == Hit.Kind.ULTIMATE) return;
+        double back = ult ? payback(in, p.num("payback_reflect") / 100.0, p.num("payback_max")) : in * p.num("reflect_ratio") / 100.0;
         Location a = Ctx.middle(me), b = Ctx.middle(by);
-        // the glint: a flash off the disc, a silver beam back, a shard riding it
-        MindCues.fadeLine(a, b, 0.3, GLINT, SHIMMER, 0.8f);
-        Fx.particle(a, Particle.FLASH, 1, 0, 0, SILVER);
-        MindCues.glass(a, Material.WHITE_STAINED_GLASS, 6, 0.2);
-        MindCues.sound(a, "mirror.chime", 1.1f, 1.2f, Sound.BLOCK_AMETHYST_BLOCK_HIT, 1f, 2f);
-        Fx.sound(a, Sound.BLOCK_GLASS_HIT, 1f, 1.6f);
-        ItemDisplay sh = MindCues.model(ctx, a, "ability_fx_mirror_shard", Material.WHITE_STAINED_GLASS, 1f, 6);
-        Models.pose(sh, new Vector3f(), Models.upTo(b.toVector().subtract(a.toVector())), 1f, 0);
-        Models.glide(sh, b, 2);
-        ctx.later(2, () -> {
-            if (sh.isValid()) sh.remove();
-            if (!by.isValid() || !ctx.isEnemy(by)) return;
-            ctx.damage(by, back, Hit.Kind.PASSIVE);
-            MindCues.impact(ctx, Ctx.middle(by), SILVER, SHIMMER, 1);
-            MindCues.glass(Ctx.middle(by), Material.WHITE_STAINED_GLASS, 8, 0.2);
-            if (by instanceof Player bp) ctx.host().flash(bp, "<#cfd8dc>반사됨", 1000);
-        });
+        MindCues.fadeLine(a, b, 0.35, GLINT, SHIMMER, ult ? 1.1f : 0.7f);
+        MindCues.sound(a, "mirror.chime", 1.1f, ult ? 0.9f : 1.2f, Sound.BLOCK_AMETHYST_BLOCK_HIT, 1f, 2f);
+        ctx.damage(by, back, ult ? Hit.Kind.ULTIMATE : Hit.Kind.PASSIVE);
+        MindCues.impact(ctx, b, SILVER, SHIMMER, ult ? 2 : 1);
+        MindCues.glass(b, Material.WHITE_STAINED_GLASS, ult ? 12 : 6, 0.2);
+        if (by instanceof Player bp) ctx.host().flash(bp, ult ? "<#cfd8dc><b>되갚음</b> <gray>-" + Params.format(back) : "<#cfd8dc>반사됨", 900);
     }
 
     // ------------------------------------------------------------------------------------------
@@ -251,90 +232,49 @@ public final class Mirror extends Ability {
         int ticks = p.ticks("payback_seconds");
         retaliateUntil = ctx.now() + ticks;
         clearShards();
+        Location c = me.getLocation(), mid = Ctx.middle(me);
+        // the burst: the mirror breaks outward, every foe near takes the shards at once
+        double r = p.num("payback_radius");
+        MindCues.sound(c, "mirror.payback", 1.5f, 1f, Sound.BLOCK_GLASS_BREAK, 1.5f, 0.6f);
+        Fx.sound(c, Sound.ENTITY_ILLUSIONER_MIRROR_MOVE, 1.2f, 0.7f);
+        MindCues.wave(ctx, c.clone().add(0, 0.2, 0), 0.4, r, 4, GLINT, SHIMMER, 1.4f);
+        MindCues.glass(mid, Material.WHITE_STAINED_GLASS, 24, 0.6);
+        for (LivingEntity t : ctx.enemiesNear(mid, r)) {
+            ctx.damage(t, p.num("payback_burst"), Hit.Kind.ULTIMATE);
+            MindCues.impact(ctx, Ctx.middle(t), SILVER, SHIMMER, 2);
+            ctx.knock(t, c, 0.6, 0.3);
+            if (t instanceof Player tp) ctx.host().flash(tp, "<#cfd8dc><b>되갚음</b> <gray>· 그를 때리면 돌아온다", 1400);
+        }
+        // then the shards circle the holder for the rest: every hit is cut and returned
         for (int i = 0; i < 6; i++) {
             ItemDisplay b = MindCues.model(ctx, me.getLocation().add(0, 1, 0), "ability_fx_mirror_shard", Material.WHITE_STAINED_GLASS, 0.01f, ticks + 4);
             shards.add(b);
-            ctx.later(1 + i, () -> Models.pose(b, new Vector3f(), new Quaternionf(), 1.7f, 4));
+            ctx.later(1, () -> Models.pose(b, new Vector3f(), new Quaternionf(), 1.5f, 3));
         }
-        retaliateSign = MindCues.sign(ctx, me.getLocation().add(0, 2.6, 0), "<#cfd8dc><b>되갚음", 1.1f, ticks + 2, null, false);
-        MindCues.follow(ctx, retaliateSign, me, 0.6, ticks + 2);
-        MindCues.sound(me.getLocation(), "mirror.wall", 1.2f, 0.8f, Sound.ENTITY_ILLUSIONER_PREPARE_MIRROR, 1.2f, 1.3f);
-        Fx.sound(me.getLocation(), Sound.BLOCK_BEACON_POWER_SELECT, 0.8f, 1.8f);
-        Fx.burst(me.getLocation().add(0, 1.1, 0), SILVER, 20, 0.1);
-        MindCues.helix(me.getLocation(), 1.2, 2.4, 2, 32, SHIMMER, 1f, 0);
-        MindCues.signature(ctx, me.getLocation(), 8, SILVER, 0);
         ctx.repeat(ticks, 1, (task, i) -> {
             if (ctx.now() > retaliateUntil || !me.isValid()) {
                 task.cancel();
                 return;
             }
-            Location c = me.getLocation();
+            Location l = me.getLocation();
             for (int k = 0; k < shards.size(); k++) {
-                double a = i * 0.18 + Math.PI * 2 / shards.size() * k;
-                Location s = c.clone().add(Math.cos(a) * 1.2, 1.0 + Math.sin(i * 0.2 + k) * 0.25, Math.sin(a) * 1.2);
+                double a = i * 0.25 + Math.PI * 2 / shards.size() * k;
+                Location s = l.clone().add(Math.cos(a) * 1.2, 1.0 + Math.sin(i * 0.2 + k) * 0.25, Math.sin(a) * 1.2);
                 s.setYaw((float) Math.toDegrees(a));
                 s.setPitch(0);
                 if (shards.get(k).isValid()) shards.get(k).teleport(s);
             }
-            if (i % 20 == 0 && retaliateSign != null && retaliateSign.isValid())
-                retaliateSign.text(Text.mm("<#cfd8dc><b>되갚음</b> <gray>" + (ticks - i + 19) / 20));
-            if (i % 5 == 0) Fx.dust(c.clone().add(0, 1, 0), SHIMMER, 0.7f, 2, 0.6);
         }).then(() -> {
-            if (!shards.isEmpty() && retaliateUntil != Long.MIN_VALUE) {
-                Fx.sound(me.getLocation(), Sound.BLOCK_GLASS_BREAK, 0.6f, 0.8f);
-                Fx.particle(me.getLocation().add(0, 1, 0), Particle.POOF, 8, 0.4, 0.02);
-                MindCues.fade(me.getLocation().add(0, 1, 0), SHIMMER, SILVER, 1f, 8, 0.5);
-            }
             retaliateUntil = Long.MIN_VALUE;
+            if (me.isValid()) Fx.sound(me.getLocation(), Sound.BLOCK_GLASS_BREAK, 0.6f, 0.8f);
             clearShards();
         });
         return Result.ok();
     }
 
-    private void payback(LivingEntity by, double amount) {
-        Player me = ctx.player();
-        Location a = Ctx.middle(me), b = Ctx.middle(by);
-        // the orbiting shards fly at the striker along the beam
-        List<ItemDisplay> fly = new ArrayList<>(shards);
-        shards.clear();
-        Vector dir = b.toVector().subtract(a.toVector());
-        for (int k = 0; k < fly.size(); k++) {
-            ItemDisplay s = fly.get(k);
-            if (!s.isValid()) continue;
-            Models.pose(s, new Vector3f(), Models.upTo(dir), 1.7f, 1);
-            int k2 = k;
-            ctx.later(k / 2, () -> Models.glide(s, b.clone().add((k2 % 3 - 1) * 0.2, (k2 % 2) * 0.3 - 0.15, 0), 2));
-            ctx.later(k / 2 + 3, () -> MindCues.vanish(ctx, s, 2));
-        }
-        clearShards();
-        // the slow beat: everyone near holds still a moment, then the blow, returned
-        for (LivingEntity t : ctx.enemiesNear(a, 8)) if (!t.equals(by)) Fx.hitStop(ctx, t, 3, null);
-        MindCues.sound(a, "mirror.payback", 1.5f, 1f, Sound.BLOCK_GLASS_BREAK, 1.5f, 0.6f);
-        Fx.sound(a, Sound.ENTITY_ILLUSIONER_MIRROR_MOVE, 1.2f, 0.7f);
-        Fx.sound(b, Sound.ENTITY_PLAYER_ATTACK_CRIT, 1.2f, 0.7f);
-        Fx.particle(a, Particle.FLASH, 1, 0, 0, GLINT);
-        Fx.dust(a, SILVER, 1.6f, 24, 0.6);
-        MindCues.glass(a, Material.WHITE_STAINED_GLASS, 20, 0.5);
-        MindCues.fadeLine(a, b, 0.2, GLINT, SHIMMER, 1.3f);
-        Fx.line(a, b, 0.5, SHIMMER, 0.8f);
-        Fx.shakeAround(a, 6, ctx.others());
-        ctx.later(2, () -> {
-            if (!by.isValid() || !ctx.isEnemy(by)) return;
-            ctx.damage(by, amount, Hit.Kind.ULTIMATE);
-            Location h = Ctx.middle(by);
-            MindCues.impact(ctx, h, SILVER, SHIMMER, 2);
-            MindCues.glass(h, Material.WHITE_STAINED_GLASS, 16, 0.3);
-            MindCues.debris(by.getLocation(), 12, 0.5);
-            MindCues.sound(h, "mirror.shatter", 1.3f, 0.8f, Sound.ENTITY_PLAYER_ATTACK_STRONG, 1f, 0.6f);
-            Fx.hitStop(ctx, by, 4, by.getLocation().toVector().subtract(me.getLocation().toVector()).setY(0).normalize().multiply(0.6).setY(0.3));
-            if (by instanceof Player bp) ctx.host().flash(bp, "<#cfd8dc><b>되갚음</b> <gray>-" + Params.format(amount), 1400);
-        });
-    }
-
     private void clearShards() {
         for (ItemDisplay b : shards) if (b.isValid()) b.remove();
         shards.clear();
-        if (retaliateSign != null && retaliateSign.isValid()) retaliateSign.remove();
     }
 
     @Override

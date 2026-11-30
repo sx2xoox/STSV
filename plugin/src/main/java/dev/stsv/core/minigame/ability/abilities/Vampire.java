@@ -11,7 +11,6 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
-import org.bukkit.entity.Bat;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -21,9 +20,7 @@ import org.bukkit.util.Vector;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -130,22 +127,8 @@ public final class Vampire extends Ability {
         f.normalize();
         int dashTicks = 5;
         double speed = p.num("dash_distance") / dashTicks;
-        List<Bat> bats = new ArrayList<>();
         Location start = me.getLocation();
-        for (int i = 0; i < 7; i++) {
-            Location at = start.clone().add(ThreadLocalRandom.current().nextDouble(-0.8, 0.8), 0.6 + ThreadLocalRandom.current().nextDouble(1.4),
-                    ThreadLocalRandom.current().nextDouble(-0.8, 0.8));
-            Bat b = ctx.track(me.getWorld().spawn(at, Bat.class, x -> {
-                x.setPersistent(false);
-                x.setAwake(true);
-                x.setInvulnerable(true);
-                x.setSilent(true);
-                x.setCollidable(false);
-                x.setAI(false);
-                x.setRemoveWhenFarAway(false);
-            }), dashTicks + 16);
-            bats.add(b);
-        }
+        int swarm = 7;     // the bats are wisps of dark, never bodies: nothing to swing at by mistake
         MindCues.sound(start, "vampire.swarm", 1.2f, 1f, Sound.ENTITY_BAT_TAKEOFF, 1.3f, 0.8f);
         Fx.sound(start, Sound.ENTITY_PHANTOM_FLAP, 1f, 1.4f);
         Fx.particle(start.clone().add(0, 1, 0), Particle.LARGE_SMOKE, 16, 0.4, 0.03);
@@ -157,11 +140,11 @@ public final class Vampire extends Ability {
             if (!me.isValid()) return;
             ctx.dash(f.clone().multiply(speed).setY(0.08));
             Location c = me.getLocation();
-            for (int k = 0; k < bats.size(); k++) {
-                Bat b = bats.get(k);
-                if (!b.isValid()) continue;
-                double a = i * 0.9 + k * Math.PI * 2 / bats.size();
-                b.teleport(c.clone().add(Math.cos(a) * 0.9 + f.getX() * 0.5, 0.7 + (k % 3) * 0.45, Math.sin(a) * 0.9 + f.getZ() * 0.5));
+            for (int k = 0; k < swarm; k++) {
+                double a = i * 0.9 + k * Math.PI * 2 / swarm;
+                Location b = c.clone().add(Math.cos(a) * 0.9 + f.getX() * 0.5, 0.7 + (k % 3) * 0.45, Math.sin(a) * 0.9 + f.getZ() * 0.5);
+                Fx.dust(b, DARK, 1.3f, 2, 0.08);
+                Fx.particle(b, Particle.SQUID_INK, 1, 0.05, 0.01);
             }
             Fx.dust(c.clone().add(0, 1, 0), DARK, 1.6f, 6, 0.4);
             MindCues.fade(c.clone().add(0, 1, 0), BRIGHT, DARK, 1f, 4, 0.35);
@@ -189,18 +172,7 @@ public final class Vampire extends Ability {
                 MindCues.aura(ctx, me, BLOOD, DARK, 24);
             }
             // the swarm scatters up and away
-            for (Bat b : bats) if (b.isValid()) {
-                Location at = b.getLocation();
-                ctx.repeat(10, 1, (task, i) -> {
-                    if (!b.isValid()) return;
-                    b.teleport(at.clone().add((at.getX() - me.getLocation().getX()) * i * 0.15, i * 0.25, (at.getZ() - me.getLocation().getZ()) * i * 0.15));
-                }).then(() -> {
-                    if (b.isValid()) {
-                        Fx.particle(b.getLocation(), Particle.SMOKE, 4, 0.1, 0.02);
-                        b.remove();
-                    }
-                });
-            }
+            if (me.isValid()) Fx.particle(me.getLocation().add(0, 1.6, 0), Particle.SQUID_INK, 14, 0.6, 0.12);
         });
         return Result.ok();
     }
@@ -216,10 +188,7 @@ public final class Vampire extends Ability {
         Location c = me.getLocation();
         MindCues.sound(c, "vampire.night", 1.4f, 1f, Sound.ENTITY_WARDEN_HEARTBEAT, 1.5f, 0.8f);
         Fx.sound(c, Sound.AMBIENT_CAVE, 1f, 0.6f);
-        // the wind-up: the vampire's cloak of dark drawing in, a spiral of crimson going up
-        MindCues.helix(c, 1.1, 2.6, 2, 30, BLOOD, 1.1f, 0);
-        Fx.particle(c.clone().add(0, 1, 0), Particle.LARGE_SMOKE, 10, 0.5, 0.02);
-        ctx.telegraph(Shape.circle(r), c, p.ticks("night_warning")).color(BLOOD).then(() -> night(r));
+        night(r);
         return Result.ok();
     }
 
@@ -228,10 +197,7 @@ public final class Vampire extends Ability {
         if (!me.isValid()) return;
         Fx.sound(me.getLocation(), Sound.ENTITY_WITHER_AMBIENT, 0.9f, 1.4f);
         Fx.sound(me.getLocation(), Sound.ENTITY_PHANTOM_SWOOP, 1.2f, 0.6f);
-        Fx.shockwave(me.getLocation().add(0, 0.1, 0), r, BLOOD);
         MindCues.wave(ctx, me.getLocation().add(0, 0.15, 0), 0.5, r, 6, BRIGHT, DARK, 1.5f);
-        MindCues.debris(me.getLocation(), 14, 1.0);
-        MindCues.signature(ctx, me.getLocation(), r, BLOOD, 3);
         double each = p.num("night_damage");
         int darkTicks = p.ticks("night_dark_seconds");
         int nightTicks = p.ticks("night_seconds");
@@ -243,7 +209,7 @@ public final class Vampire extends Ability {
         ctx.area(Shape.circle(r), () -> me.isValid() ? me.getLocation() : null)
                 .duration(p.ticks("night_seconds")).every(10)
                 .draw((center, age) -> {
-                    if (age % 2 == 0) Fx.ring(center.clone().add(0, 0.15, 0), r, 44, age % 4 == 0 ? BLOOD : DARK, 1.5f);
+                    if (age % 4 == 0) Fx.ring(center.clone().add(0, 0.15, 0), r, 36, DARK, 1.2f);
                     if (age % 3 == 0) for (int i = 0; i < 6; i++) {
                         double a = ThreadLocalRandom.current().nextDouble(Math.PI * 2), d = Math.sqrt(ThreadLocalRandom.current().nextDouble()) * r;
                         Fx.dust(center.clone().add(Math.cos(a) * d, 0.3 + ThreadLocalRandom.current().nextDouble(1.8), Math.sin(a) * d), i % 3 == 0 ? BLOOD : DARK, 1.6f, 1, 0.1);
@@ -264,7 +230,7 @@ public final class Vampire extends Ability {
                         motes(at, 2);
                         MindCues.fade(at, BRIGHT, DARK, 1.2f, 5, 0.2);
                         Fx.sound(at, Sound.ENTITY_GENERIC_DRINK, 0.6f, 0.6f);
-                        if (t instanceof Player tp && i % 2 == 0) ctx.host().flash(tp, "<#b71c1c><b>피의 밤</b> <gray>· 붉은 원 밖으로", 1100);
+                        if (t instanceof Player tp && i % 2 == 0) ctx.host().flash(tp, "<#b71c1c><b>피의 밤</b> <gray>· 그에게서 멀어져라", 1100);
                     }
                 })
                 .onEnd(center -> {

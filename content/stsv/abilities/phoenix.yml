@@ -20,7 +20,7 @@ active:
   text: "불꽃 날개로 앞으로 {dash_distance}칸 활강합니다. 부딪힌 적 {dash_damage} 피해, 지나간 길은 {trail_seconds}초 동안 타며 밟으면 0.5초마다 {trail_damage} 피해."
 ultimate:
   name: 불사조 변신
-  text: "{fly_seconds}초 동안 불사조가 되어 날며 (최대 {fly_height}칸 위), {fire_every}초마다 아래로 불덩이를 떨어뜨립니다 (반지름 {fire_radius}칸 예고, {fire_damage} 피해). 끝나면 천천히 내려옵니다."
+  text: "{fly_seconds}초 동안 불사조가 되어 날며 (최대 {fly_height}칸 위), {fire_every}초마다 바로 아래에 불길을 내리꽂습니다 (반지름 {fire_radius}칸, {fire_damage} 피해). 끝나면 천천히 내려옵니다."
 params:
   revive_delay: 1.5
   revive_health: 50
@@ -34,6 +34,5 @@ params:
   fly_height: 10
   glide_seconds: 4
   fire_every: 0.5
-  fire_warning: 0.5
-  fire_radius: 2
-  fire_damage: 3
+  fire_radius: 2.5
+  fire_damage: 2

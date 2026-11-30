@@ -34,8 +34,8 @@ import java.util.concurrent.ThreadLocalRandom;
  *       while); the doses show as green beads circling the target's head</li>
  *   <li>active 독 웅덩이: a flask thrown on an arc shatters into a bubbling green pool (real carpet on the floor): inside
  *       it hurts, poisons and slows</li>
- *   <li>ultimate 맹독 폭발: every poisoned enemy in range swells green for a moment (a line from you to each), then the
- *       poison bursts out of them all at once, harder for every dose, and is gone</li>
+ *   <li>ultimate 맹독 폭발: a wave of poison runs out from you; every enemy in range takes extra doses, swells green
+ *       for a blink, then the poison bursts out of them all at once, harder for every dose, and is gone</li>
  * </ul>
  * Colour language: venom green, a sickly yellow-green highlight, bone white. The layers: venom always beading and dripping
  * off the fangs; every cut a green streak; the flask (the pack's own, glowing) tumbling on a dripping arc and bursting
@@ -44,9 +44,9 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 public final class Venom extends Ability {
 
-    private static final int VENOM = 0x6FD34B, BILE = 0xC8F55A, DARK = 0x1F5A1A, BONE = 0xF3ECD8;
+    private static final int VENOM = 0x6FD34B, BILE = 0xC8F55A, DARK = 0x1F5A1A;
     // materials, not block data: block data needs a running server (the content tests build abilities without one)
-    private static final Material SPLAT = Material.LIME_CONCRETE_POWDER, SPLAT_DARK = Material.GREEN_CONCRETE_POWDER, GLASS = Material.LIME_STAINED_GLASS;
+    private static final Material SPLAT = Material.LIME_CONCRETE_POWDER, GLASS = Material.LIME_STAINED_GLASS;
 
     /** Poison on one target: how many doses, until when. */
     private static final class Dose {
@@ -197,12 +197,13 @@ public final class Venom extends Ability {
         ThreadLocalRandom rnd = ThreadLocalRandom.current();
         BlockData lime = Material.LIME_CARPET.createBlockData(), green = Material.GREEN_CARPET.createBlockData();
         int ir = (int) Math.ceil(r);
+        Block mine = ctx.player().getLocation().getBlock();
         for (int dx = -ir; dx <= ir; dx++)
             for (int dz = -ir; dz <= ir; dz++) {
                 double d = Math.sqrt(dx * dx + dz * dz);
                 if (d > r + 0.3 || d > r - 0.6 && rnd.nextBoolean()) continue;
                 Block b = ToolsA.floor(ctx, c.clone().add(dx, 1.2, dz)).getBlock();
-                if (Math.abs(b.getY() - c.getBlockY()) > 1 || !b.getType().isAir() || !b.getRelative(0, -1, 0).getType().isSolid()) continue;
+                if (b.equals(mine) || Math.abs(b.getY() - c.getBlockY()) > 1 || !b.getType().isAir() || !b.getRelative(0, -1, 0).getType().isSolid()) continue;
                 ctx.tempBlock(b, rnd.nextInt(3) == 0 ? green : lime, ticks - rnd.nextInt(8));
             }
         List<BlockDisplay> bubbles = new ArrayList<>();
@@ -214,7 +215,7 @@ public final class Venom extends Ability {
                         Fx.particle(b, Particle.ENTITY_EFFECT, 1, 0.05, 0, rnd.nextBoolean() ? VENOM : BILE);
                         Fx.dust(b, DARK, 1.2f, 1, 0.05);
                     }
-                    if (age % 8 == 0) Fx.ring(at.clone().add(0, 0.12, 0), r, 28, VENOM, 1f);
+                    if (age % 20 == 0) Fx.ring(at.clone().add(0, 0.12, 0), r, 28, VENOM, 1f);
                     // fumes curling up off it
                     if (age % 4 == 0) {
                         double a = rnd.nextDouble(Math.PI * 2), d = r * Math.sqrt(rnd.nextDouble());
@@ -256,35 +257,25 @@ public final class Venom extends Ability {
     }
 
     // ------------------------------------------------------------------------------------------
-    // 맹독 폭발: everyone poisoned swells, then bursts
+    // 맹독 폭발: everyone near is dosed and the poison bursts out of them
     // ------------------------------------------------------------------------------------------
 
     @Override
     public Result ultimate() {
         Player me = ctx.player();
-        List<LivingEntity> sick = new ArrayList<>();
-        for (LivingEntity t : ctx.enemiesNear(me.getLocation(), p.num("burst_range"))) if (stacks(t) > 0) sick.add(t);
-        if (sick.isEmpty()) return Result.fail("중독된 적이 없음");
+        double range = p.num("burst_range");
+        List<LivingEntity> sick = ctx.enemiesNear(me.getLocation(), range);
+        if (sick.isEmpty()) return Result.fail("주변에 적이 없음");
         int wait = p.ticks("burst_delay");
-        Fx.sound(me.getLocation(), Sound.ENTITY_WITCH_CELEBRATE, 1f, 0.7f);
         Fx.sound(me.getLocation(), Sound.BLOCK_BREWING_STAND_BREW, 1.2f, 0.6f);
         Fx.sound(me.getLocation(), "venom.swell", 1.2f, 1f);
-        ToolsA.aura(ctx, VENOM, wait + 30);
-        boolean domes = sick.size() <= 4;
+        // a green wave of poison runs out from the caster; everyone it reaches takes a dose and swells
+        ToolsA.wave(ctx, me.getLocation(), "ability_fx_ring_venom", Material.LIME_CARPET, range, 4);
         for (LivingEntity t : sick) {
+            poison(t, p.integer("burst_dose"));
             Fx.sound(t.getLocation(), "venom.swell", 1f, 1.1f);
-            // the moment: a bubble of poison closing over them, their screen marked with the card
-            if (domes) ToolsA.dome(ctx, t.getLocation(), 1.5, VENOM, BILE, wait, 24);
-            ToolsA.cue(ctx, t.getLocation(), 1);
-            if (t instanceof Player tp) tp.playSound(tp, Sound.ENTITY_WARDEN_HEARTBEAT, 1f, 1.4f);
             BlockDisplay swell = ctx.track(ctx.block(Ctx.middle(t), Material.LIME_STAINED_GLASS.createBlockData(), 0.6f, true), wait + 2);
-            ctx.later(1, () -> Fx.grow(swell, new Vector3f(-0.9f, -0.9f, -0.9f), 1.8f, wait - 1));
-            ctx.repeat(wait, 2, (task, i) -> {
-                if (!t.isValid()) return;
-                if (swell.isValid()) swell.teleport(Ctx.middle(t));
-                Fx.line(Ctx.middle(me), Ctx.middle(t), 0.8, i % 2 == 0 ? VENOM : BILE, 0.8f);
-                if (i % 3 == 0 && t instanceof Player tp) tp.playSound(tp, Sound.ENTITY_WARDEN_HEARTBEAT, 0.8f, 1.6f + i * 0.04f);
-            });
+            ctx.later(1, () -> Fx.grow(swell, new Vector3f(-0.9f, -0.9f, -0.9f), 1.8f, Math.max(1, wait - 1)));
         }
         ctx.later(wait, () -> {
             if (gone) return;
@@ -306,15 +297,9 @@ public final class Venom extends Ability {
         Fx.dust(m, VENOM, 1.8f, 30, 0.6);
         Fx.dust(m, BILE, 1.2f, 16, 0.8);
         m.getWorld().spawnParticle(Particle.BLOCK, m, 30, 0.4, 0.4, 0.4, 0, Material.LIME_STAINED_GLASS.createBlockData());
-        Fx.shockwave(t.getLocation().add(0, 0.1, 0), 1.6, VENOM);
         Fx.sound(m, "venom.burst", 1.5f, 1f);
         Location floor = ToolsA.floor(ctx, t.getLocation().add(0, 0.5, 0));
-        ToolsA.flash(ctx, m, GLASS.createBlockData(), 1.6f, 4);
-        ToolsA.wave(ctx, floor, "ability_fx_ring_venom", Material.LIME_CARPET, 2.2, 4);
-        ToolsA.decal(ctx, floor, SPLAT.createBlockData(), 1.6f, 70, false);
-        ToolsA.decal(ctx, floor, SPLAT_DARK.createBlockData(), 0.9f, 60, false);
-        ctx.later(2, () -> ToolsA.fade(m, BILE, BONE, 1.4f, 14, 0.6));
-        ToolsA.linger(ctx, floor, 1.2, 0.8, 40, 4, 1, f -> ToolsA.fade(f, VENOM, DARK, 1.2f, 1, 0.05));
+        ToolsA.decal(ctx, floor, SPLAT.createBlockData(), 1.6f, 40, false);
         if (n <= 0) return;
         ctx.damage(t, Math.min(p.num("burst_max"), n * p.num("burst_per_dose")), Hit.Kind.ULTIMATE);
         Fx.hitStop(ctx, t, 3, null);

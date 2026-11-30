@@ -21,7 +21,7 @@ active:
   text: "{dash_seconds}초 동안 앞으로 {dash_distance}칸 돌진합니다. 처음 부딪힌 적은 {dash_damage} 피해를 입고 밀려나며 {dash_stun}초 기절합니다."
 ultimate:
   name: 당일 배송
-  text: "{sameday_seconds}초 동안 돌진의 쿨타임이 {sameday_cooldown}% 줄고 {sameday_speed}% 더 빨라집니다."
+  text: "곧바로 더 멀리 돌진해 처음 부딪힌 적에게 {sameday_damage} 피해를 주고 띄웁니다. 이후 {sameday_seconds}초 동안 {sameday_speed}% 빨라지고, 돌진 쿨타임이 {sameday_cooldown}% 줄며 돌진 피해가 {sameday_bonus} 늘어납니다."
 params:
   walk_speed: 10
   run_seconds: 3
@@ -31,6 +31,8 @@ params:
   dash_damage: 4
   dash_stun: 0.5
   dash_knock: 1.1
-  sameday_seconds: 10
+  sameday_seconds: 8
+  sameday_damage: 7
+  sameday_bonus: 2
   sameday_cooldown: 80
   sameday_speed: 30

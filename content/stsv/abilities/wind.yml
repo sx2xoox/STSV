@@ -19,10 +19,10 @@ passive:
 active:
   name: 돌풍
   cooldown: 7
-  text: "앞 {gust_angle}° 부채꼴 {gust_length}칸에 {gust_damage} 피해를 주고 크게 밀어냅니다. 나는 뒤로 높이 뛰고, 공중 점프가 다시 찹니다."
+  text: "앞 {gust_angle}° 부채꼴 {gust_length}칸에 {gust_damage} 피해를 주고 밀어낸 뒤 바람을 타고 앞으로 뜁니다. 착지할 때 {land_radius}칸 안의 적에게 {land_damage} 피해를 줍니다. 공중 점프가 다시 찹니다."
 ultimate:
   name: 회오리
-  text: "{tornado_warning}초 뒤 보는 곳에 반지름 {tornado_radius}칸 회오리가 {tornado_seconds}초 섭니다. 안의 적은 가운데로 휘말리며 {tornado_interval}초마다 {tornado_damage} 피해를 입고 {tornado_lift_seconds}초 떠오릅니다."
+  text: "보는 곳에 반지름 {tornado_radius}칸 회오리를 바로 일으킵니다. 안의 적은 {tornado_damage} 피해를 입고 {tornado_seconds}초 동안 휘말려 떠 있다가, 땅에 내리꽂히며 {tornado_slam} 피해를 입습니다."
 params:
   air_jump_power: 0.62
   air_jump_forward: 0.3
@@ -30,13 +30,13 @@ params:
   gust_length: 6
   gust_damage: 2
   gust_push: 1.5
-  gust_recoil: 0.85
+  gust_leap: 1.1
+  land_radius: 2.5
+  land_damage: 2
   tornado_range: 24
-  tornado_radius: 3
-  tornado_warning: 0.8
-  tornado_seconds: 3
-  tornado_interval: 0.5
-  tornado_damage: 1
-  tornado_lift: 0.55
-  tornado_lift_seconds: 0.4
-  tornado_pull: 0.32
+  tornado_radius: 5.5
+  tornado_seconds: 1.5
+  tornado_damage: 2
+  tornado_slam: 6
+  tornado_lift: 0.8
+  tornado_pull: 0.4

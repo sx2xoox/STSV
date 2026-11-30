@@ -21,8 +21,8 @@ import org.joml.Quaternionf;
  *   <li>passive 기습: the first hit within a few seconds of any teleport lands much harder (a violet crack, a hit-stop)</li>
  *   <li>active 점멸: a blink up to a few blocks where you look, to a safe spot short of walls, leaving a fading
  *       afterimage where you stood</li>
- *   <li>ultimate 차원 교환: the enemy in your sight is tied to you by a rift for a moment (everyone sees it), then you
- *       swap places and they are stunned</li>
+ *   <li>ultimate 차원 교환: you swap places with the enemy in your sight at once (you land on free ground beside
+ *       their spot, facing them) and they are stunned</li>
  * </ul>
  * Colour language: violet rifts, cyan edges, black cracks.
  */
@@ -120,7 +120,7 @@ public final class Blinker extends Ability {
         departure(from);
         ctx.teleport(me, to);
         me.setFallDistance(0);
-        arrival(to, from);
+        arrival(to, from, true);
         teleported();
         return Result.ok();
     }
@@ -136,8 +136,8 @@ public final class Blinker extends Ability {
         Fx.dust(from.clone().add(0, 1, 0), CRACK, 1.5f, 12, 0.35);
     }
 
-    private void arrival(Location to, Location from) {
-        Fx.line(from.clone().add(0, 1, 0), to.clone().add(0, 1, 0), 0.35, EDGE, 0.8f);
+    private void arrival(Location to, Location from, boolean trail) {
+        if (trail) Fx.line(from.clone().add(0, 1, 0), to.clone().add(0, 1, 0), 0.35, EDGE, 0.8f);
         Fx.sound(to, Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 0.9f, 1.8f);
         Fx.sound(to, Sound.ENTITY_ILLUSIONER_MIRROR_MOVE, 0.7f, 1.4f);
         Fx.particle(to.clone().add(0, 1, 0), Particle.PORTAL, 40, 0.3, 0.8);
@@ -153,59 +153,47 @@ public final class Blinker extends Ability {
         Player me = ctx.player();
         LivingEntity target = ctx.enemyInSight(p.num("swap_range"), 0.6);
         if (target == null) return Result.fail("보이는 적이 없음");
-        int wind = p.ticks("swap_warning");
-        Fx.sound(me.getLocation(), Sound.BLOCK_PORTAL_TRIGGER, 0.7f, 1.8f);
-        Fx.sound(target.getLocation(), Sound.BLOCK_PORTAL_TRIGGER, 0.7f, 1.8f);
-        if (target instanceof Player tp) Fx.shake(tp);
-        // the swap's whine winds up over the tie and snaps with it; rift rings close on both ends
-        ctx.later(Math.max(0, wind - 15), () -> {
-            Fx.sound(me.getLocation(), "blink.swap", 1.2f, 1f);
-            if (target.isValid()) Fx.sound(target.getLocation(), "blink.swap", 1.2f, 1f);
-        });
-        ToolsB.ringModel(ctx, me.getLocation().add(0, 0.06, 0), RING, Material.PURPLE_CARPET, 1.8, 0.4, wind, wind + 2);
-        ToolsB.ringModel(ctx, target.getLocation().add(0, 0.06, 0), RING, Material.PURPLE_CARPET, 1.8, 0.4, wind, wind + 2);
-        ctx.repeat(wind, 1, (task, i) -> {
-            if (!target.isValid()) {
-                task.cancel();
-                return;
-            }
-            Location a = Ctx.middle(me), b = Ctx.middle(target);
-            Fx.line(a, b, 0.45, i % 2 == 0 ? RIFT : EDGE, 1.1f);
-            Fx.particle(b, Particle.REVERSE_PORTAL, 6, 0.3, 0.05);
-            Fx.ring(target.getLocation().add(0, 0.1, 0), 1.2 - i * 0.04, 14, RIFT, 1f);
-        }).then(() -> swap(target));
-        return Result.ok();
-    }
-
-    private void swap(LivingEntity target) {
-        Player me = ctx.player();
-        if (!target.isValid() || !ctx.isEnemy(target) || !me.isValid()) return;
         Location mine = me.getLocation(), theirs = target.getLocation();
-        Location meTo = theirs.clone();
-        meTo.setYaw(mine.getYaw());
-        meTo.setPitch(mine.getPitch());
+        Location meTo = safeBeside(theirs, mine);
+        if (meTo == null) return Result.fail("그 자리에 설 곳이 없음");
+        // at once: they are thrown to where I stood, I step out of the rift where they were, facing them
         Location themTo = mine.clone();
         themTo.setYaw(theirs.getYaw());
         themTo.setPitch(theirs.getPitch());
+        Vector look = themTo.toVector().subtract(meTo.toVector());
+        meTo.setDirection(look.lengthSquared() > 1e-6 ? look : mine.getDirection());
+        meTo.setPitch(0);
+        Fx.sound(mine, "blink.swap", 1.2f, 1.1f);
+        Fx.sound(theirs, "blink.swap", 1.2f, 1.1f);
         departure(mine);
         ctx.teleport(target, themTo);
         ctx.teleport(me, meTo);
         me.setFallDistance(0);
-        arrival(meTo, mine);
+        arrival(meTo, mine, false);
         Fx.particle(Ctx.middle(target), Particle.FLASH, 1, 0, 0, EDGE);
         Fx.sound(themTo, Sound.ENTITY_ENDERMAN_SCREAM, 0.5f, 1.5f);
-        // the signature: everyone near both ends sees the violet flash, the floor cracks at both, the victim hangs
-        ToolsB.flash(ctx, meTo, 7, RIFT);
-        ToolsB.flash(ctx, themTo, 7, RIFT);
+        ToolsB.flash(ctx, themTo, 4, RIFT);
         tear(Ctx.middle(target), 2.0f, 12);
-        ToolsB.shock(ctx, themTo.clone().add(0, 0.1, 0), 0.3, 2.6, 5, EDGE, RIFT, 1.3f);
         ToolsB.crack(themTo, 20, 0.5);
-        ToolsB.chunks(ctx, themTo, null, 3, 0.3, 12);
-        ToolsB.motes(ctx, Ctx.middle(target), RIFT, CRACK, 0.5, 40);
         Fx.hitStop(ctx, target, 4, null);
-        Fx.shakeAround(themTo, 6, ctx.others());
         ctx.damage(target, p.num("swap_damage"), Hit.Kind.ULTIMATE);
         ctx.stun(target, p.ticks("swap_stun"));
         teleported();
+        return Result.ok();
+    }
+
+    /** Where the caster can stand at the target's spot: on it if there is room, else the nearest free spot round it. */
+    private Location safeBeside(Location theirs, Location mine) {
+        Location on = ctx.standAt(theirs);
+        if (on != null && Math.abs(on.getY() - theirs.getY()) < 1.1 && on.getBlock().isPassable()) return on;
+        Vector back = mine.toVector().subtract(theirs.toVector()).setY(0);
+        double base = back.lengthSquared() > 1e-6 ? Math.atan2(back.getZ(), back.getX()) : 0;
+        for (double d : new double[]{1.2, 2.0})
+            for (int i = 0; i < 8; i++) {
+                double a = base + (i % 2 == 0 ? 1 : -1) * ((i + 1) / 2) * Math.PI / 4;
+                Location at = ctx.standAt(theirs.clone().add(Math.cos(a) * d, 0, Math.sin(a) * d));
+                if (at != null && Math.abs(at.getY() - theirs.getY()) < 2.1) return at;
+            }
+        return null;
     }
 }
