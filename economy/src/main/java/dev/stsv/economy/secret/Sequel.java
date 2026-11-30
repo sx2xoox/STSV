@@ -94,6 +94,35 @@ public abstract class Sequel implements Listener {
         return "";
     }
 
+    /**
+     * The 수첩's line (/수첩, player-facing MiniMessage) for what this player does next while the mission is going on. Default:
+     * the secret's {@code journal.<offered|active>-<step>}, else {@code journal.<offered|active>}, else
+     * {@code journal.active} (the secret's yml, top level, beside its title and story). Never an answer the player was not told: a reminder of what the mission itself said.
+     */
+    public String journalNext(UUID u) {
+        String k = state(u) == State.OFFERED ? "offered" : "active";
+        ConfigurationSection c = secret.cfg;
+        String v = c.getString("journal." + k + "-" + step(u));
+        if (v == null) v = c.getString("journal." + k);
+        if (v == null) v = c.getString("journal.active", "");
+        return v;
+    }
+
+    /** The 수첩's line while nothing came this week: how this one tends to begin ({@code journal.waiting}). */
+    public String journalWaiting() {
+        return secret.cfg.getString("journal.waiting", "");
+    }
+
+    /** This player's mission as the 수첩 shows it. */
+    final NotebookPage.Mission notebook(UUID u) {
+        SequelState.Store s = store(u);
+        State st = SequelState.shown(s, week(u));
+        long now = System.currentTimeMillis();
+        long ends = SequelState.weekEnds(now, SecretModule.KST, m.test(u), m.sequelTestWeek());
+        String got = st == State.DONE ? Optional.ofNullable(s.get("reward")).orElse("") : "";
+        return new NotebookPage.Mission(st, st.live() ? journalNext(u) : "", journalWaiting(), SequelState.count(s), got, ends - now, m.test(u));
+    }
+
     /** Scene words for /관리자 비밀 후속 &lt;비밀&gt; 연출 &lt;장면&gt;. */
     public List<String> scenes() {
         return List.of();
@@ -313,6 +342,7 @@ public abstract class Sequel implements Listener {
         UUID u = p.getUniqueId();
         if (SequelState.offer(store(u), week(u), System.currentTimeMillis())) {
             shown.add(u);
+            m.notebook().tip(p);
             eco.getLogger().info("[비밀] 후속 " + secret.name() + " · " + id() + ": " + p.getName() + " 에게 시작 (" + week(u) + ")");
         }
     }
@@ -331,6 +361,7 @@ public abstract class Sequel implements Listener {
         UUID u = p.getUniqueId();
         if (!SequelState.finish(store(u), true, System.currentTimeMillis())) return "";
         String got = reward(p);
+        store(u).set("reward", plain(got));   // for the 수첩: what this week's one gave (read only while the state is done this week)
         String line = cfg().getString("done", m.sequelLine("done", "<dark_gray>…이번 주의 일은 끝났다. <gray>({reward})"));
         if (!line.isEmpty()) p.sendMessage(Text.msg(line.replace("{reward}", got.isEmpty() ? "-" : got)));
         p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.7f, 0.6f);
@@ -361,7 +392,10 @@ public abstract class Sequel implements Listener {
      * {@code items: ["id amount"]}. Returns what was given, MiniMessage ("150,000 G, 낡은 단추"). {@link #complete} calls it.
      */
     protected final String reward(Player p) {
+        // one reward for every secret: common.yml sequel.reward (docs/admin/숨은_비밀/후속_임무_보상.md). A secret's own
+        // sequel.reward is still read when it is there (an admin's override), but the shipped files have none (SequelRewardTest)
         ConfigurationSection r = cfg().getConfigurationSection("reward");
+        if (r == null) r = m.sequelReward();
         if (r == null) return "";
         UUID u = p.getUniqueId();
         List<String> got = new ArrayList<>();

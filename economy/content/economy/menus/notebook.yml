@@ -1,0 +1,39 @@
+# /수첩: 내가 겪은 이야기 다시 보기 (코드: secret/Notebook.java · 운영자 문서: docs/admin/숨은_비밀.md "수첩").
+# 목록은 그 사람이 푼 것만, 칸마다 하나 (제목 · 이야기 한 줄 · 이번 주 일). 아무것도 없으면 목록이 비고 I 칸이 빈 수첩이라고만 말함.
+# 배경은 우편함과 같은 칸 모양.
+notebook:
+  title: "<#f0e2b0>수첩"
+  rows: 6
+  background: economy:gui/mail
+  layout:
+    - "....I...."
+    - "LLLLLLLLL"
+    - "LLLLLLLLL"
+    - "LLLLLLLLL"
+    - "LLLLLLLLL"
+    - "P...X...N"
+  list: L
+  buttons:
+    I:
+      action: ""
+      icon: stsv:gui/info
+      material: WRITABLE_BOOK
+      name: "<gold>수첩"
+      lore: ["{summary}"]
+    P:
+      action: "page:prev"
+      icon: stsv:gui/prev
+      material: ARROW
+      name: "<yellow>◀ 이전"
+      off: { icon: stsv:gui/prev_off, material: GRAY_DYE, name: "<dark_gray>◀ 첫 페이지" }
+    N:
+      action: "page:next"
+      icon: stsv:gui/next
+      material: ARROW
+      name: "<yellow>다음 ▶"
+      off: { icon: stsv:gui/next_off, material: GRAY_DYE, name: "<dark_gray>마지막 페이지 ▶" }
+    X:
+      action: close
+      icon: stsv:gui/exit
+      material: OAK_DOOR
+      name: "<red>닫기"

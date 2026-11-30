@@ -7,6 +7,11 @@ import dev.stsv.core.minigame.ability.kit.Hit;
 import dev.stsv.core.minigame.ability.kit.Projectile;
 import dev.stsv.core.minigame.ability.kit.Result;
 import dev.stsv.core.minigame.ability.kit.Shape;
+import dev.stsv.core.minigame.ability.kit.Vfx;
+import dev.stsv.core.minigame.ability.kit.Vfx.Palette;
+import dev.stsv.core.minigame.ability.kit.Vfx.Sink;
+import dev.stsv.core.minigame.ability.kit.Vfx.V;
+import dev.stsv.core.minigame.ability.kit.VfxWorld;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -44,8 +49,6 @@ public final class Gravity extends Ability {
 
     private static final int VIOLET = 0x7E57C2, LILAC = 0xD7C4FF, VOID = 0x1A1026;
 
-    private final FxLayersC.Sky sky = new FxLayersC.Sky();
-
     // ------------------------------------------------------------------------------------------
     // the state everyone reads: three motes orbiting the gravity mage; enemies off the ground near them marked
     // ------------------------------------------------------------------------------------------
@@ -53,28 +56,17 @@ public final class Gravity extends Ability {
     @Override
     public void tick(long now) {
         Player me = ctx.player();
+        Sink s = new VfxWorld(ctx);
+        Palette pal = ctx.spec().palette();
         if (now % 2 == 0) {
             // three motes on a tilted orbit round the body: the pull they carry with them
             for (int k = 0; k < 3; k++) {
                 double a = now * 0.21 + k * Math.PI * 2 / 3;
-                Location at = me.getLocation().add(Math.cos(a) * 0.8, 1.0 + Math.sin(a + k) * 0.35, Math.sin(a) * 0.8);
-                FxLayersC.fade(at, k == 0 ? LILAC : VIOLET, VOID, 0.55f, 1, 0);
+                s.dust(VfxWorld.v(me.getLocation()).add(new V(Math.cos(a) * 0.8, 1.0 + Math.sin(a + k) * 0.35, Math.sin(a) * 0.8)), k == 0 ? pal.core() : pal.body(), pal.edge(), 0.55f);
             }
         }
-        if (now % 6 == 0) {
-            // 추락: an enemy in the air near them gets a violet weight under its feet (hits on it land harder)
-            for (LivingEntity t : ctx.enemiesNear(me.getLocation(), 14)) {
-                if (!airborne(t)) continue;
-                Location f = t.getLocation();
-                FxLayersC.fadeRing(f.clone().add(0, -0.1, 0), 0.45, 6, VIOLET, VOID, 0.7f, now * 0.3);
-                Fx.dust(f.clone().add(0, -0.6, 0), VIOLET, 0.7f, 1, 0.05);
-            }
-        }
-    }
-
-    @Override
-    public void end() {
-        sky.clear();
+        // 추락: an enemy in the air near them is dragged at: violet weights streaming down off its feet
+        if (now % 6 == 0) for (LivingEntity t : ctx.enemiesNear(me.getLocation(), 14)) if (airborne(t)) weightFx(s, pal, VfxWorld.v(t.getLocation()));
     }
 
     // ------------------------------------------------------------------------------------------
@@ -173,9 +165,9 @@ public final class Gravity extends Ability {
         Fx.sound(eye, Sound.BLOCK_BEACON_ACTIVATE, 1f, 0.6f);
         Fx.sound(eye, Sound.BLOCK_RESPAWN_ANCHOR_CHARGE, 1f, 0.6f);
         Fx.sound(eye, "gravity.cast", 1.2f, 1f);
-        Fx.particle(pos[0], Particle.PORTAL, 30, 0, 1.2);
-        Fx.particle(pos[0], Particle.FLASH, 1, 0, 0, VIOLET);
-        FxLayersC.sphere(pos[0], 1.1, 24, LILAC, VOID, 0.7f);
+        Sink fx = VfxWorld.active(ctx);
+        Palette pal = ctx.spec().palette();
+        castFx(fx, pal, VfxWorld.v(pos[0]));
         // the accretion disc: a flat violet ring turning round the sphere as it goes
         Location disc0 = pos[0].clone();
         disc0.setYaw(0);
@@ -218,18 +210,12 @@ public final class Gravity extends Ability {
                 if (i % 2 == 0 && i > 4) FxLayersC.turn(disc, i * 14f, 3.4f, 2);
             }
             if (i == life - 11) Fx.sound(at, "gravity.collapse", 1.4f, 1f);
-            // the accretion ring and the in-fall
-            double a = i * 0.45;
-            for (int k = 0; k < 3; k++) {
-                double b = a + k * Math.PI * 2 / 3;
-                Fx.dust(at.clone().add(Math.cos(b) * 0.95, Math.sin(b * 2) * 0.12, Math.sin(b) * 0.95), k == 0 ? LILAC : VIOLET, 0.9f, 1, 0);
-            }
-            Fx.particle(at, Particle.PORTAL, 6, 0, pullR * 0.45);
+            orbFx(fx, pal, VfxWorld.v(at), pullR, i);
             if (i % 10 == 0) Fx.sound(at, Sound.BLOCK_BEACON_AMBIENT, 1.2f, 0.6f);
             for (LivingEntity t : ctx.enemiesNear(at, pullR)) drag(t, at, pull);
         }).then(() -> {
             FxLayersC.turn(disc, 0, 0.01f, 3);
-            collapse(pos[0], core, shell);
+            collapse(pos[0], core, shell, fx, pal);
         });
         return Result.ok();
     }
@@ -243,13 +229,12 @@ public final class Gravity extends Ability {
         double keep = 1 - Ctx.steady(t);
         t.setVelocity(new Vector(to.getX() * pull * keep, Math.clamp(to.getY() * pull, -0.08, 0.1), to.getZ() * pull * keep));
         t.setFallDistance(0);
-        if (ctx.now() % 3 == 0) Fx.particle(Ctx.middle(t), Particle.REVERSE_PORTAL, 3, 0.2, 0.02);
     }
 
-    private void collapse(Location at, BlockDisplay core, BlockDisplay shell) {
+    private void collapse(Location at, BlockDisplay core, BlockDisplay shell, Sink fx, Palette pal) {
         Fx.grow(core, new Vector3f(), 0.01f, 3);
         Fx.grow(shell, new Vector3f(), 0.01f, 3);
-        Fx.particle(at, Particle.REVERSE_PORTAL, 20, 0.1, 0.02);
+        collapseFx(fx, pal, VfxWorld.v(at), p.num("orb_burst_radius"));
         ctx.later(2, () -> {
             if (core.isValid()) core.remove();
             if (shell.isValid()) shell.remove();
@@ -257,9 +242,6 @@ public final class Gravity extends Ability {
             Fx.sound(at, Sound.BLOCK_RESPAWN_ANCHOR_DEPLETE, 1.3f, 0.7f);
             Fx.sound(at, Sound.ENTITY_GENERIC_EXPLODE, 0.7f, 1.6f);
             Fx.sound(at, Sound.ENTITY_ENDERMAN_TELEPORT, 0.8f, 0.5f);
-            // the blast in two layers: a burst of void, a lilac wave running out
-            Fx.particle(at, Particle.REVERSE_PORTAL, 40, 0.2, 0.25);
-            FxLayersC.wave(ctx, at, 0.4, r + 0.6, 4, LILAC, VOID, 1.2f);
             Fx.shakeAround(at, r + 2, ctx.others());
             for (LivingEntity t : ctx.enemiesNear(at, r + 0.5)) {
                 ctx.damage(t, p.num("orb_damage"), Hit.Kind.ACTIVE);
@@ -294,31 +276,29 @@ public final class Gravity extends Ability {
         Fx.sound(c, Sound.BLOCK_BEACON_DEACTIVATE, 1.4f, 0.6f);
         Fx.sound(c, "gravity.lift", 2f, 1f);
         int up = p.ticks("lift_seconds");
-        // two layers: a lilac wave out over the ground, the well turning under it while they hang
-        FxLayersC.wave(ctx, c.clone().add(0, 0.2, 0), 0.5, r, 4, LILAC, VIOLET, 1.2f);
-        FxLayersC.decal(ctx, c, "ability_fx_well", Material.PURPLE_STAINED_GLASS, (float) r * 1.6f, 0, 3, up + 4, 6);
+        Sink fx = VfxWorld.ult(ctx);
+        Palette pal = ctx.spec().palette();
+        liftFx(fx, pal, VfxWorld.v(c), r, up);
         Set<LivingEntity> held = new HashSet<>();
         for (LivingEntity t : caught) {
             ctx.damage(t, p.num("lift_damage"), Hit.Kind.ULTIMATE);
             if (ctx.knockUp(t, p.num("lift_power"), up) > 0) held.add(t);
-            Fx.particle(t.getLocation(), Particle.REVERSE_PORTAL, 20, 0.3, 0.15);
+            Vfx.orbit(fx, () -> t.isValid() ? VfxWorld.v(Ctx.middle(t)) : null, pal, 0.8, 3, up);
             if (t instanceof Player tp) tp.playSound(tp, Sound.BLOCK_BEACON_DEACTIVATE, 1f, 1.6f);
         }
         int rise = Math.max(4, up * 3 / 5);
         ctx.repeat(up, 1, (task, i) -> {
             for (LivingEntity t : caught) {
                 if (!t.isValid()) continue;
-                Location at = t.getLocation();
                 if (i >= rise && held.contains(t)) t.setVelocity(new Vector(0, 0.02, 0));          // hanging at the top
-                Fx.particle(at.clone().add(0, 1, 0), Particle.PORTAL, 3, 0.2, 0.4);
             }
             if (i == rise) Fx.sound(c, Sound.BLOCK_RESPAWN_ANCHOR_SET_SPAWN, 1.3f, 0.5f);
         }).then(() -> {
-            for (LivingEntity t : caught) if (t.isValid() && ctx.isEnemy(t)) slam(t);
+            for (LivingEntity t : caught) if (t.isValid() && ctx.isEnemy(t)) slam(t, fx, pal);
         });
     }
 
-    private void slam(LivingEntity t) {
+    private void slam(LivingEntity t, Sink fx, Palette pal) {
         t.setVelocity(new Vector(0, -p.num("slam_speed"), 0));
         Fx.sound(t.getLocation(), Sound.ITEM_MACE_SMASH_AIR, 1.2f, 0.6f);
         Fx.sound(t.getLocation(), "gravity.slam", 1.8f, 1f);
@@ -327,7 +307,7 @@ public final class Gravity extends Ability {
             boolean down = !airborne(t) || i >= 10;
             if (!t.isValid() || !down) {
                 if (!t.isValid()) task.cancel();
-                else Fx.dust(Ctx.middle(t), VIOLET, 1.3f, 4, 0.2);
+                else dropFx(fx, pal, VfxWorld.v(Ctx.middle(t)));
                 return;
             }
             task.cancel();
@@ -341,8 +321,81 @@ public final class Gravity extends Ability {
             at.getWorld().spawnParticle(Particle.BLOCK, at.clone().add(0, 0.2, 0), 30, 0.6, 0.2, 0.6, 0.15,
                     (m.isSolid() ? m : Material.STONE).createBlockData());
             Fx.shakeAround(at, 6 + Math.min(6, from - at.getY()), ctx.others());
-            // the crater: the floor's dust thrown out (above) and a violet wave running from it
-            FxLayersC.wave(ctx, at.clone().add(0, 0.1, 0), 0.4, 3.2, 5, LILAC, VOID, 1.4f);
+            slamFx(fx, pal, VfxWorld.v(at));
         });
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // the look (pure: drawn into the world, or recorded by the preview)
+    // ------------------------------------------------------------------------------------------
+
+    /** 추락: weights of violet streaming down off an airborne enemy's feet. */
+    static void weightFx(Sink s, Palette p, V feet) {
+        for (int k = 0; k < 3; k++) {
+            V o = feet.add(new V(Math.cos(k * 2.1), 0, Math.sin(k * 2.1)), 0.3);
+            s.trail(o, o.up(-1.4), k == 0 ? p.core() : p.body(), 6);
+        }
+    }
+
+    /** The sphere is born: everything round it drawn in, a flash, a thin ring snapping shut. */
+    static void castFx(Sink s, Palette p, V at) {
+        s.spawn(Vfx.Kind.FLASH, at, 1, 0, 0, p.body());
+        Vfx.gather(s, at, p, 1.6, 3);
+        s.spawn(Vfx.Kind.REVERSE_PORTAL, at, 12, 0.3, 0.05, 0);
+    }
+
+    /** A tick of the sphere in flight: a tilted accretion disc of motes, streams falling in from round it, a black heart. */
+    static void orbFx(Sink s, Palette p, V at, double pullR, int i) {
+        double a = i * 0.45;
+        for (int k = 0; k < 6; k++) {
+            double b = a + k * Math.PI / 3;
+            V d = new V(Math.cos(b), Math.sin(b) * 0.3, Math.sin(b));
+            s.dust(at.add(d, 1.0), k % 3 == 0 ? p.core() : p.body(), p.edge(), 0.9f);
+        }
+        for (int k = 0; k < 4; k++) {
+            V d = V.random();
+            s.trail(at.add(d, pullR * 0.7), at.add(d, 0.15), k == 0 ? p.core() : p.body(), 5);
+        }
+        s.dust(at, p.edge(), p.edge(), 2.2f);
+        s.dust(at.add(V.random(), 0.25), p.body(), p.edge(), 1.1f);
+    }
+
+    /** The end: the sphere falls in on itself, then bursts out (2 ticks later, with the damage). */
+    static void collapseFx(Sink s, Palette p, V at, double r) {
+        Vfx.gather(s, at, p, 1.2, 2);
+        s.later(2, () -> {
+            Vfx.explosion(s, at, p, Math.max(1.2, r * 0.6));
+            Vfx.pulse(s, at, V.UP, p, r + 0.6, 4);
+        });
+    }
+
+    /** Gravity lets go under the circle: a column of violet falling upward, everything on the floor rising out of it. */
+    static void liftFx(Sink s, Palette p, V c, double r, int up) {
+        s.spawn(Vfx.Kind.FLASH, c.up(0.5), 1, 0, 0, p.body());
+        Vfx.pulse(s, c.up(0.15), V.UP, p, r, 4);
+        Vfx.pillar(s, c, p, r * 0.75, 6, 4);
+        for (int k = 0; k < Math.min(up, 30); k += 3) {
+            int kk = k;
+            s.later(k + 2, () -> {
+                for (int i = 0; i < 6; i++) {
+                    V d = V.random().flat().norm();
+                    V from = c.add(d, r * Math.sqrt((i + 1) / 6.0)).up(0.1);
+                    s.trail(from, from.up(3 + kk * 0.05), i % 2 == 0 ? p.core() : p.body(), 10);
+                }
+            });
+        }
+    }
+
+    /** Slammed: a violet streak dragged behind the falling body. */
+    static void dropFx(Sink s, Palette p, V mid) {
+        s.trail(mid.up(1.2), mid, p.core(), 2);
+        s.dust(mid.up(0.6), p.body(), p.edge(), 1.3f);
+        s.dust(mid.up(1.2), p.body(), p.edge(), 0.9f);
+    }
+
+    /** The crater: a hard flash, a wave racing out over the floor, a burst up off the body. */
+    static void slamFx(Sink s, Palette p, V feet) {
+        Vfx.shockwave(s, feet, p, 3.2, 6);
+        s.later(1, () -> Vfx.strike(s, feet.up(0.6), feet.up(3), p, 1.4));
     }
 }

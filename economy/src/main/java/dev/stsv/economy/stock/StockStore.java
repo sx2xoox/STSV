@@ -30,6 +30,10 @@ public final class StockStore {
         /** today's limit already announced: +1 upper, -1 lower */
         public int limitShown;
         public long boughtToday;
+        /** momentum: the daily drift the price runs with now (StockEngine) */
+        public double trend;
+        /** shares bought and sold today, and yesterday (거래량) */
+        public long traded, tradedPrev;
 
         Co(String id) {
             this.id = id;
@@ -67,7 +71,12 @@ public final class StockStore {
 
     public record Candle(long t, double open, double high, double low, double close) {}
 
-    public record News(long at, String company, String line) {}
+    /** A news line, the price right after it and the move it made (%): the news list shows how the price went since. */
+    public record News(long at, String company, String line, double price, double pct) {
+        public News(long at, String company, String line) {
+            this(at, company, line, 0, 0);
+        }
+    }
 
     /** Investment record of a week: value of holdings when it started, money in and out since, money put in. */
     public static final class Week {
@@ -106,7 +115,13 @@ public final class StockStore {
                 "CREATE TABLE IF NOT EXISTS eco_stock_activity (day INT NOT NULL, industry VARCHAR(32) NOT NULL, value DOUBLE NOT NULL, "
                         + "PRIMARY KEY (day, industry))",
                 "CREATE TABLE IF NOT EXISTS eco_stock_week (player CHAR(36) NOT NULL PRIMARY KEY, week INT NOT NULL, start_value DOUBLE NOT NULL, "
-                        + "flow DOUBLE NOT NULL, invested DOUBLE NOT NULL)")));
+                        + "flow DOUBLE NOT NULL, invested DOUBLE NOT NULL)"),
+                // v2: momentum and 거래량 of a company, the price a news left (to show the reaction since); old rows start at 0
+                List.of("ALTER TABLE eco_stock_co ADD COLUMN trend DOUBLE NOT NULL DEFAULT 0",
+                        "ALTER TABLE eco_stock_co ADD COLUMN traded BIGINT NOT NULL DEFAULT 0",
+                        "ALTER TABLE eco_stock_co ADD COLUMN traded_prev BIGINT NOT NULL DEFAULT 0",
+                        "ALTER TABLE eco_stock_news ADD COLUMN price DOUBLE NOT NULL DEFAULT 0",
+                        "ALTER TABLE eco_stock_news ADD COLUMN pct DOUBLE NOT NULL DEFAULT 0")));
         companies.clear();
         holds.clear();
         tenMinute.clear();
@@ -115,7 +130,7 @@ public final class StockStore {
         news.clear();
         weeks.clear();
         for (Co c : db.sync(x -> Db.query(x, "SELECT id, name, industry, risk, shares, start, base, price, prev_close, day_high, day_low, volatility, "
-                + "sensitivity, dividend, halted, delisted, listed, overrides, limit_shown FROM eco_stock_co", rs -> {
+                + "sensitivity, dividend, halted, delisted, listed, overrides, limit_shown, trend, traded, traded_prev FROM eco_stock_co", rs -> {
             Co c2 = new Co(rs.getString(1));
             c2.name = rs.getString(2);
             c2.industry = rs.getString(3);
@@ -135,6 +150,9 @@ public final class StockStore {
             c2.listed = rs.getInt(17) != 0;
             c2.overrides = rs.getString(18);
             c2.limitShown = rs.getInt(19);
+            c2.trend = rs.getDouble(20);
+            c2.traded = rs.getLong(21);
+            c2.tradedPrev = rs.getLong(22);
             return c2;
         }))) {
             companies.put(c.id, c);
@@ -159,8 +177,8 @@ public final class StockStore {
             };
             kind.computeIfAbsent((String) r[0], k -> new ArrayList<>()).add((Candle) r[2]);
         }
-        news.addAll(db.sync(x -> Db.query(x, "SELECT at, company, line FROM eco_stock_news ORDER BY at DESC LIMIT 50",
-                rs -> new News(rs.getLong(1), rs.getString(2), rs.getString(3)))).reversed());
+        news.addAll(db.sync(x -> Db.query(x, "SELECT at, company, line, price, pct FROM eco_stock_news ORDER BY at DESC LIMIT 50",
+                rs -> new News(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getDouble(4), rs.getDouble(5)))).reversed());
         for (Week w : db.sync(x -> Db.query(x, "SELECT player, week, start_value, flow, invested FROM eco_stock_week", rs -> {
             Week w2 = new Week(UUID.fromString(rs.getString(1)));
             w2.week = rs.getInt(2);
@@ -189,9 +207,11 @@ public final class StockStore {
 
     public void save(Co c) {
         db.execute(db.upsert("eco_stock_co", List.of("id"), List.of("name", "industry", "risk", "shares", "start", "base", "price", "prev_close",
-                        "day_high", "day_low", "volatility", "sensitivity", "dividend", "halted", "delisted", "listed", "overrides", "limit_shown")),
+                        "day_high", "day_low", "volatility", "sensitivity", "dividend", "halted", "delisted", "listed", "overrides", "limit_shown",
+                        "trend", "traded", "traded_prev")),
                 c.id, c.name, c.industry, c.risk, c.shares, c.start, c.base, c.price, c.prevClose, c.dayHigh, c.dayLow, c.volatility,
-                c.sensitivity, c.dividend, c.halted ? 1 : 0, c.delisted ? 1 : 0, c.listed ? 1 : 0, c.overrides, c.limitShown);
+                c.sensitivity, c.dividend, c.halted ? 1 : 0, c.delisted ? 1 : 0, c.listed ? 1 : 0, c.overrides, c.limitShown,
+                c.trend, c.traded, c.tradedPrev);
     }
 
     // ------------------------------------------------------------------------------------------ holdings
@@ -285,9 +305,14 @@ public final class StockStore {
     }
 
     public void addNews(long at, String company, String line) {
-        news.add(new News(at, company, line));
+        addNews(at, company, line, 0, 0);
+    }
+
+    /** A news line with the price it left and its move (%). */
+    public void addNews(long at, String company, String line, double price, double pct) {
+        news.add(new News(at, company, line, price, pct));
         while (news.size() > 50) news.removeFirst();
-        db.execute("INSERT INTO eco_stock_news (at, company, line) VALUES (?, ?, ?)", at, company, line);
+        db.execute("INSERT INTO eco_stock_news (at, company, line, price, pct) VALUES (?, ?, ?, ?, ?)", at, company, line, price, pct);
     }
 
     // ------------------------------------------------------------------------------------------ activity

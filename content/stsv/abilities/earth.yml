@@ -2,6 +2,7 @@
 # 문서: docs/admin/능력자_대전_능력_만들기.md · 코드: dev.stsv.core.minigame.ability.abilities.Earth
 name: 대지술사
 color: "#a0784a"
+palette: ["#ffe2a8", "#c98a46", "#2e1d10"]   # 효과의 밝은 심 · 몸 색 · 어두운 테
 group: 제어·지형
 difficulty: 2
 weapon:

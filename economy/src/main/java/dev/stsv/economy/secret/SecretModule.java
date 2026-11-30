@@ -43,6 +43,7 @@ public final class SecretModule extends EcoModule {
     private Haunt haunt;
     private Monument monument;
     private Rumors rumors;
+    private final Notebook notebook = new Notebook(this);
     private java.util.Set<String> secretItems = java.util.Set.of();
     private String noListing = "";
     private long testDay = 60_000L;
@@ -184,6 +185,11 @@ public final class SecretModule extends EcoModule {
         if (monument != null) monument.build();
     }
 
+    /** 수첩 (/수첩): what this player solved and where they are in it. */
+    public Notebook notebook() {
+        return notebook;
+    }
+
     public Memory memory() {
         return memory;
     }
@@ -291,6 +297,11 @@ public final class SecretModule extends EcoModule {
         return sequelRound;
     }
 
+    /** The one reward of every 후속 임무: common.yml {@code sequel.reward} (null when the file has none). */
+    ConfigurationSection sequelReward() {
+        return sequelCommon == null ? null : sequelCommon.getConfigurationSection("reward");
+    }
+
     /** A common line (common.yml sequel.&lt;key&gt;) with a Java default. */
     String sequelLine(String key, String def) {
         return sequelCommon == null ? def : sequelCommon.getString(key, def);
@@ -357,6 +368,7 @@ public final class SecretModule extends EcoModule {
         rewards(p, s.cfg.getConfigurationSection("rewards"), test);
         stage(s, u, s.stages() + 1);
         set(s, u, "done", System.currentTimeMillis());
+        notebook.tip(p);
         if (test) {
             p.sendMessage(Text.msg("<yellow>[테스트] " + s.name() + " 완료 (서버는 닫히지 않고 공지도 없음, 돈은 안 줌)"));
             return;

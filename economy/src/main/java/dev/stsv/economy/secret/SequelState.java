@@ -87,6 +87,20 @@ public final class SequelState {
         return test ? testWeek(nowMs, testWeekMs) : week(nowMs, zone);
     }
 
+    /**
+     * When this week ends (ms): the next Monday 00:00 in the zone (Korean time for the module), or the end of a tester's
+     * short week. A going mission expires then.
+     */
+    public static long weekEnds(long nowMs, ZoneId zone, boolean test, long testWeekMs) {
+        if (test) {
+            long w = Math.max(1L, testWeekMs);
+            return (Math.floorDiv(nowMs, w) + 1) * w;
+        }
+        LocalDate d = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate();
+        LocalDate monday = d.with(java.time.temporal.TemporalAdjusters.next(java.time.DayOfWeek.MONDAY));
+        return monday.atStartOfDay(zone).toInstant().toEpochMilli();
+    }
+
     // ---- what is saved
 
     public static State state(Store s) {

@@ -326,6 +326,9 @@ final class Commands {
         }));
         eco.command("의뢰", new Simple(player((p, a) -> eco.requests().open(p)), null));
         eco.command("미션", new Simple(player((p, a) -> eco.missions().open(p)), null));
+        eco.command("수첩", new Simple(player((p, a) -> {
+            if (eco.secrets() != null) eco.secrets().notebook().open(p);
+        }), null));
         eco.command("도장", new Simple(player((p, a) -> {
             if (a.length > 0 && a[0].equals("가게")) eco.stamps().openShop(p);
             else eco.stamps().open(p);

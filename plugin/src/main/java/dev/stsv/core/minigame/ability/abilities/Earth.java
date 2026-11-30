@@ -6,6 +6,11 @@ import dev.stsv.core.minigame.ability.kit.Fx;
 import dev.stsv.core.minigame.ability.kit.Hit;
 import dev.stsv.core.minigame.ability.kit.Result;
 import dev.stsv.core.minigame.ability.kit.Shape;
+import dev.stsv.core.minigame.ability.kit.Vfx;
+import dev.stsv.core.minigame.ability.kit.Vfx.Palette;
+import dev.stsv.core.minigame.ability.kit.Vfx.Sink;
+import dev.stsv.core.minigame.ability.kit.Vfx.V;
+import dev.stsv.core.minigame.ability.kit.VfxWorld;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -46,8 +51,6 @@ public final class Earth extends Ability {
     private static final int EARTH = 0xA0784A, STONE = 0x8A8580, AMBER = 0xFFB54A, DARK = 0x3B2A1C;
     private static final NamespacedKey ROOTED = new NamespacedKey("stsv", "ability_earth_rooted");
 
-    private final FxLayersC.Sky sky = new FxLayersC.Sky();
-
     @Override
     public void start() {
         AttributeInstance a = ctx.player().getAttribute(Attribute.KNOCKBACK_RESISTANCE);
@@ -60,7 +63,6 @@ public final class Earth extends Ability {
     public void end() {
         AttributeInstance a = ctx.player().getAttribute(Attribute.KNOCKBACK_RESISTANCE);
         if (a != null) a.removeModifier(ROOTED);
-        sky.clear();
     }
 
     /** 뿌리내림 shown: grit of the floor settling round their feet, an earth-brown ring that the ground holds them by. */
@@ -70,8 +72,7 @@ public final class Earth extends Ability {
         Player me = ctx.player();
         Location feet = me.getLocation();
         if (Gravity.airborne(me)) return;
-        FxLayersC.fadeRing(feet.clone().add(0, 0.06, 0), 0.55, 8, EARTH, DARK, 0.7f, now * 0.1);
-        FxLayersC.pillar(feet.clone().add(0, 0.05, 0), FxLayersC.floor(feet, Material.COARSE_DIRT), 1, 0.3);
+        rootedFx(new VfxWorld(ctx), ctx.spec().palette(), VfxWorld.v(feet), now * 0.1);
     }
 
     @Override
@@ -80,7 +81,8 @@ public final class Earth extends Ability {
         // feet dug in: grit kicked up round them
         Location at = ctx.player().getLocation().add(0, 0.1, 0);
         debris(at, groundOf(at), 6, 0.35);
-        FxLayersC.fadeRing(at, 0.8, 10, AMBER, DARK, 0.8f, 0);
+        Palette pal = ctx.spec().palette();
+        Vfx.ring(new VfxWorld(ctx), VfxWorld.v(at), V.UP, 0.8, 10, pal.core(), pal.edge(), 0.8f, 0);
     }
 
     // ------------------------------------------------------------------------------------------
@@ -138,17 +140,13 @@ public final class Earth extends Ability {
         int over = p.ticks("rise_seconds");
         double half = p.num("rise_width") / 2;
         Set<UUID> hit = new HashSet<>();
-        // the punch into the ground
+        Sink fx = VfxWorld.active(ctx);
+        Palette pal = ctx.spec().palette();
         Fx.sound(start, Sound.ITEM_MACE_SMASH_GROUND, 1f, 0.7f);
         Fx.sound(start, Sound.ENTITY_IRON_GOLEM_ATTACK, 1f, 0.5f);
         Fx.sound(start, "earth.punch", 1.3f, 0.8f);
-        Fx.shockwave(start.clone().add(0, 0.05, 0), 1.2, EARTH);
-        debris(start.clone().add(dir).add(0, 0.2, 0), groundOf(start), 14, 0.4);
-        // the fist's mark: a star of cracks glowing amber where it went in, a ring of grit spreading, chunks thrown
-        Location dent = start.clone().add(dir.clone().multiply(0.9));
-        FxLayersC.decal(ctx, dent, "ability_fx_crack", Material.COARSE_DIRT, 2.2f, start.getYaw(), 2, 30, 12);
-        FxLayersC.wave(ctx, dent.clone().add(0, 0.1, 0), 0.3, 2.0, 4, EARTH, DARK, 1.1f);
-        FxLayersC.chunks(ctx, dent, FxLayersC.floor(dent, Material.COARSE_DIRT), 2, 0.8, 0.3f);
+        V feet = VfxWorld.v(start), along = VfxWorld.v(dir);
+        punchFx(fx, pal, feet, along);
         Location[] last = {start};
         for (int step = 0; step < steps; step++) {
             // one spike after another, spread over the rise time
@@ -159,21 +157,19 @@ public final class Earth extends Ability {
                 want.setY(last[0].getY());
                 Location ground = ctx.standAt(want);
                 if (ground == null || Math.abs(ground.getY() - last[0].getY()) > 1.5 || !ctx.host().inArena(ground)) {
-                    if (last[0] != null) debris(last[0].clone().add(dir).add(0, 0.6, 0), Material.COBBLESTONE, 10, 0.3);
+                    if (last[0] != null) fx.crumbs(VfxWorld.v(last[0]).add(along, 1).up(0.3), 10, 0.3, pal.edge());
                     last[0] = null;
                     return;
                 }
                 last[0] = ground;
                 spike(ground, i);
-                if (i % 4 == 2) FxLayersC.decal(ctx, ground, "ability_fx_crack", Material.COARSE_DIRT, 1.5f, i * 47f, 2, 36, 12);
+                riseFx(fx, pal, VfxWorld.v(ground), along, i);
                 for (LivingEntity t : ctx.enemiesIn(Shape.circle(half + 0.35), ground)) {
                     if (!hit.add(t.getUniqueId())) continue;
                     ctx.damage(t, p.num("rise_damage"), Hit.Kind.ACTIVE);
                     ctx.knockUp(t, p.num("rise_lift"), p.ticks("rise_knockup"));
                     Fx.sound(t.getLocation(), Sound.ENTITY_PLAYER_ATTACK_KNOCKBACK, 1f, 0.6f);
-                    Fx.particle(Ctx.middle(t), Particle.CRIT, 10, 0.3, 0.3);
-                    Fx.particle(Ctx.middle(t), Particle.FLASH, 1, 0, 0, AMBER);
-                    FxLayersC.fade(Ctx.middle(t), AMBER, DARK, 1.2f, 8, 0.35);
+                    Vfx.strike(fx, VfxWorld.v(Ctx.middle(t)), VfxWorld.v(ground).up(-0.5), pal, 1);
                     if (t instanceof Player tp) Fx.shake(tp);
                 }
             });
@@ -199,11 +195,6 @@ public final class Earth extends Ability {
         if (i % 2 == 0) Fx.sound(at, Sound.BLOCK_ROOTED_DIRT_BREAK, 0.8f, 0.7f);
         if (i % 2 == 0) Fx.sound(at, "earth.rise", 0.9f, 0.9f + r.nextFloat() * 0.25f);
         debris(at.clone().add(0, 0.3, 0), data.getMaterial(), 8, 0.35);
-        Fx.particle(at.clone().add(0, 0.2, 0), Particle.DUST_PLUME, 3, 0.3, 0.03);
-        FxLayersC.crumble(at.clone().add(0, 0.15, 0), data, 4, 0.4);
-        if (i % 3 == 1) FxLayersC.chunks(ctx, at, data, 1, 0.7, 0.28f);
-        // embers in the split: amber motes rising from its foot while it stands
-        ctx.repeat(4, 4, (task, k) -> FxLayersC.fade(at.clone().add(0, 0.2 + k * 0.15, 0), AMBER, DARK, 0.7f, 1, 0.3));
     }
 
     // ------------------------------------------------------------------------------------------
@@ -231,8 +222,9 @@ public final class Earth extends Ability {
         Fx.sound(c, Sound.ITEM_MACE_SMASH_GROUND_HEAVY, 1.2f, 0.6f);
         if (last) Fx.sound(c, Sound.ENTITY_WARDEN_SONIC_BOOM, 0.6f, 0.5f);
         Fx.shakeAround(c, r + 6, ctx.others());
-        // each heave in two layers: a wave of grit running out to the edge, chunks of the floor jumping
-        FxLayersC.wave(ctx, c.clone().add(0, 0.12, 0), 0.5, r, 4, AMBER, DARK, 1.4f);
+        Sink fx = VfxWorld.ult(ctx);
+        Palette pal = ctx.spec().palette();
+        quakeFx(fx, pal, VfxWorld.v(c), r, last);
         // chunks of the ground jump and fall back
         for (int k = 0; k < (last ? 12 : 8); k++) {
             double a = rnd.nextDouble(Math.PI * 2), d = 1 + rnd.nextDouble(r - 1);
@@ -242,6 +234,7 @@ public final class Earth extends Ability {
         java.util.List<LivingEntity> caught = ctx.enemiesIn(Shape.circle(r), c);
         for (LivingEntity t : caught) {
             debris(t.getLocation().add(0, 0.2, 0), groundOf(t.getLocation()), 14, 0.4);
+            if (last) fx.later(1, () -> Vfx.strike(fx, VfxWorld.v(Ctx.middle(t)), VfxWorld.v(t.getLocation()).up(-0.6), pal, 1.6));
             if (t instanceof Player tp) tp.playSound(tp, Sound.BLOCK_DEEPSLATE_BREAK, 1f, 0.5f);
             if (!last) {
                 // the ground closes on their feet: a rock prison for a moment
@@ -270,6 +263,57 @@ public final class Earth extends Ability {
         ctx.later(1, () -> move(d, new Vector3f(mid).add(0, up, 0), 5));
         ctx.later(7, () -> move(d, new Vector3f(mid).add(0, -s * 0.4f, 0), 6));
         ctx.later(13, () -> debris(at.clone().add(0, 0.2, 0), m, 6, 0.25));
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // the look (pure: drawn into the world, or recorded by the preview)
+    // ------------------------------------------------------------------------------------------
+
+    /** 뿌리내림: grit settling round the feet, drawn in to them (a cue that they are rooted, not a decal). */
+    static void rootedFx(Sink s, Palette p, V feet, double phase) {
+        for (int i = 0; i < 4; i++) {
+            double a = phase + i * Math.PI / 2;
+            V d = new V(Math.cos(a), 0, Math.sin(a));
+            s.trail(feet.add(d, 0.6).up(0.55), feet.add(d, 0.4).up(0.05), i % 2 == 0 ? p.body() : p.edge(), 7);
+        }
+        s.crumbs(feet.up(0.05), 2, 0.3, p.edge());
+    }
+
+    /** The fist into the ground: an amber flash, a shock along the floor, the fissure opening ahead. */
+    static void punchFx(Sink s, Palette p, V feet, V dir) {
+        V dent = feet.add(dir, 0.9);
+        s.spawn(Vfx.Kind.FLASH, dent.up(0.3), 1, 0, 0, p.core());
+        Vfx.shockwave(s, dent, p, 2.4, 5);
+        s.spawn(Vfx.Kind.DUST_PLUME, dent.up(0.2), 6, 0.4, 0.05, 0);
+        for (int i = 0; i < 8; i++) s.trail(dent.up(0.1), dent.add(dir, 1.2 + i * 0.5).up(0.08), i % 2 == 0 ? p.core() : p.body(), 3 + i / 2);
+    }
+
+    /** One spike breaking the floor: grit and amber sparks thrown up, the split glowing at its foot a moment. */
+    static void riseFx(Sink s, Palette p, V ground, V dir, int i) {
+        s.crumbs(ground.up(0.15), 8, 0.4, p.edge());
+        s.spawn(Vfx.Kind.DUST_PLUME, ground.up(0.2), 2, 0.3, 0.04, 0);
+        for (int k = 0; k < 6; k++) {
+            V d = V.random().flat().mul(0.45);
+            s.trail(ground.add(d).up(0.2), ground.add(d, 1.6).up(1.2 + 0.25 * (k % 3) + (i % 3) * 0.2), k % 3 == 0 ? p.core() : p.body(), 4 + k % 3);
+        }
+        V side = new V(-dir.z(), 0, dir.x());
+        for (int k = -1; k <= 1; k++) s.dust(ground.add(dir, -0.5).add(side, 0.3 * k).up(0.05), p.core(), p.edge(), 1.3f);
+    }
+
+    /** A heave of the quake: the floor's wave rolling out to the edge, the middle cracking open (the second throws stone up). */
+    static void quakeFx(Sink s, Palette p, V c, double r, boolean last) {
+        Vfx.shockwave(s, c, p, r, 8);
+        s.spawn(Vfx.Kind.FLASH, c.up(0.4), 1, 0, 0, p.core());
+        s.crumbs(c.up(0.1), 16, r * 0.25, p.edge());
+        if (!last) return;
+        s.later(2, () -> {
+            for (int k = 0; k < 14; k++) {
+                V d = V.random().flat().norm();
+                V from = c.add(d, r * (0.25 + 0.06 * k)).up(0.1);
+                s.trail(from, from.up(1.8 + (k % 4) * 0.5).add(d, 0.4), k % 3 == 0 ? p.core() : p.body(), 5);
+            }
+            s.spawn(Vfx.Kind.DUST_PLUME, c.up(0.3), 10, r * 0.35, 0.06, 0);
+        });
     }
 
     // ------------------------------------------------------------------------------------------

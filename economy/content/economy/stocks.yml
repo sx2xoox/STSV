@@ -1,40 +1,54 @@
 # 주식 /주식. 가상 회사 42개 (산업 6개 × 7개). 주가는 10분마다 움직임:
-#   회사 고유의 흔들림(volatility) + 산업 지수(서버 활동·사건, sensitivity 배) + 제자리로 돌아가는 힘 + 가끔 회사 뉴스
-# 하루 변동은 전날 종가(05시) 기준 ±limit. 닿으면 서버 공지 (상한가·하한가).
+#   회사 고유의 흔들림(volatility, 가끔 3배로 튐) + 시장 전체·산업의 공통 움직임(swing × sensitivity 배)
+#   + 추세(며칠씩 이어지는 상승·하락 흐름, 뉴스가 밀어 줌) + 기준 가치로 돌아가는 힘 + 회사 뉴스·실적 발표
+#   + 기준 가치보다 너무 오르면 거품 붕괴, 너무 내리면 반등
+# 하루 변동은 전날 종가(05시) 기준 ±limit. 닿으면 서버 공지 (상한가·하한가). 처음 값의 floor ~ ceiling 배 밖으로는 못 나감.
 # 조작 방지: 서버 활동은 매일 05시에 하루치를 한 번만 반영하고, 그 산업 주식을 가진 사람의 활동은 빼고 셈.
 #   최근 7일 평균보다 얼마나 많았나로만 보고, 산업 지수는 하루 activity-cap 까지만 움직임.
 # 이름·회사·성격은 여기서 고치고 /관리자 리로드. 관리자가 명령어로 바꾼 값(가격, 상장, 성격)은 저장소에 남아 이 파일보다 우선합니다.
+# 수치를 바꾸면 StockSimulationTest 가 7일·60일 모의 시장을 돌려 하루 변동, 급등락 빈도, 기대 수익을 보여 줍니다.
 
 settings:
   tick-minutes: 10        # 주가가 움직이는 간격
-  limit: 0.20             # 하루 상하한가 ±20%
+  limit: 0.30             # 하루 상하한가 ±30%
+  floor: 0.05             # 처음 값의 5% 밑으로는 안 내려감 (0원이 되지 않음)
+  ceiling: 20             # 처음 값의 20배 위로는 안 오름
   holding-cap: 0.30       # 한 사람이 회사 하나의 발행 주식 중 가질 수 있는 몫
   fee: 0.01               # 사고팔 때 수수료 1% (첫 매수는 무료)
   sell-wait-minutes: 10   # 산 주식은 10분 뒤부터 팔 수 있음
-  news-per-day: 5         # 하루 평균 회사 뉴스 수 (±5~10%)
+  news-per-day: 8         # 하루 평균 회사 뉴스 수 (크기는 아래 risk 의 news, 작은 회사일수록 자주)
+  news-follow: 0.7        # 뉴스 뒤 그 방향으로 흐름이 이어질 확률 (나머지는 재료 소멸로 되돌림)
+  news-base-share: 0.7    # 뉴스로 움직인 몫 중 기준 가치에 남는 몫
+  market-volatility: 0.0009    # 시장 전체가 함께 움직이는 크기 (10분마다, 하루 약 ±1%)
+  industry-volatility: 0.0011  # 산업이 함께 움직이는 크기 (산업 swing × 회사 sensitivity 배)
+  trend-days: 2           # 추세가 이어지는 평균 날수
+  bubble: 0.35            # 기준 가치보다 약 42% 넘게 오르면(또는 그만큼 내리면) 붕괴·반등이 생기기 시작
   activity-cap: 0.03      # 서버 활동으로 산업 지수가 하루 움직이는 최대치
   activity-scale: 0.03    # 평소(7일 평균)의 2배 활동 = +3%
-  reversion-days: 3       # 주가가 기준 가치로 반쯤 돌아오는 데 걸리는 날
+  reversion-days: 10      # 주가가 기준 가치로 반쯤 돌아오는 데 걸리는 날
   base-reversion-days: 30 # 기준 가치가 처음 값으로 반쯤 돌아오는 데 걸리는 날
   dividend-share: 0.15    # 매주(월요일 05시) 지난주 사라진 돈(세금·수수료 등)의 15%를 배당으로 나눔
   min-invested: 1000      # 주간 주식왕 집계: 그 주에 이만큼 이상 투자한 사람만
-  alerts: [0.10, 0.20]    # 내 주식이 산 값보다 ±10%, ±20% 움직이면 알림 (/주식 알림 으로 끄고 켬)
-  event-shock: 0.02       # 사건이 산업 지수를 움직이는 크기 (품귀 +, 폭락 -: 그 하역장 분류를 만드는 직업 산업, 풍년·광산 호황 +)
-  earnings-days: 8        # 실적 발표: 이 날수마다 한 번 (산업 하나, 회사마다 ±5~15%). 예전엔 사건 줄에서 약 8~9일에 한 번. 0 = 끔
+  alerts: [0.10, 0.20, 0.30, 0.50]    # 내 주식이 산 값보다 ±10%, ±20%, ±30%, ±50% 움직이면 알림 (/주식 알림 으로 끄고 켬)
+  event-shock: 0.03       # 사건이 산업 지수를 움직이는 크기 (품귀 +, 폭락 -: 그 하역장 분류를 만드는 직업 산업, 풍년·광산 호황 +)
+  earnings-days: 8        # 실적 발표: 이 날수마다 한 번 (산업 하나, 회사마다 뉴스보다 조금 크게). 0 = 끔
 
-# risk: 1 = 대형 안정주, 2 = 보통, 3 = 소형 급등락주 (volatility·shares·dividend 기본값)
+# risk: 1 = 대형 안정주, 2 = 보통, 3 = 소형 급등락주
+#   volatility 10분 흔들림 · shares 발행량 · dividend 배당 몫 · trend 추세 세기(하루 표류의 폭)
+#   news 뉴스 하나의 크기 [최소, 최대]% · big 뉴스가 대형(상·하한가 근처)일 확률 · per 적정 PER · news-weight 뉴스에 나오는 빈도
 risk:
-  1: { volatility: 0.0017, shares: 10000, dividend: 1.0 }
-  2: { volatility: 0.0040, shares: 5000, dividend: 0.5 }
-  3: { volatility: 0.0085, shares: 2000, dividend: 0.0 }
+  1: { volatility: 0.0022, shares: 10000, dividend: 1.0, trend: 0.015, news: [3, 8], big: 0.02, per: 8, news-weight: 0.6 }
+  2: { volatility: 0.0038, shares: 5000, dividend: 0.5, trend: 0.03, news: [5, 12], big: 0.05, per: 12, news-weight: 1.0 }
+  3: { volatility: 0.0060, shares: 2000, dividend: 0.0, trend: 0.05, news: [8, 20], big: 0.10, per: 20, news-weight: 1.6 }
 
+# swing: 산업 전체가 함께 출렁이는 정도 (제약·바이오 크게, 식품 작게)
 industries:
-  mining:      { name: "광업", job: miner, icon: economy:ruby, color: "#9fb4c8" }
-  agriculture: { name: "농업", job: farmer, icon: economy:rice, color: "#8bc34a" }
-  fisheries:   { name: "수산", job: fisher, icon: economy:fish_meat, color: "#4fc3f7" }
-  steel:       { name: "철강", job: blacksmith, icon: economy:steel_ingot, color: "#ff8a65" }
-  food:        { name: "식품", job: cook, icon: economy:kimchi, color: "#ffb74d" }
-  pharma:      { name: "제약", job: alchemist, icon: economy:pearl_perfume, color: "#ba68c8" }
+  mining:      { name: "광업", job: miner, icon: economy:ruby, color: "#9fb4c8", swing: 1.3 }
+  agriculture: { name: "농업", job: farmer, icon: economy:rice, color: "#8bc34a", swing: 0.8 }
+  fisheries:   { name: "수산", job: fisher, icon: economy:fish_meat, color: "#4fc3f7", swing: 1.0 }
+  steel:       { name: "철강", job: blacksmith, icon: economy:steel_ingot, color: "#ff8a65", swing: 1.0 }
+  food:        { name: "식품", job: cook, icon: economy:kimchi, color: "#ffb74d", swing: 0.7 }
+  pharma:      { name: "제약", job: alchemist, icon: economy:pearl_perfume, color: "#ba68c8", swing: 1.6 }
 
 # price = 시작가(=기준 가치), sensitivity = 산업 지수를 따라가는 배수
 companies:

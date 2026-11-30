@@ -375,6 +375,25 @@ public final class SecretAgent implements Listener {
         return eco.kv().has(key(u, "agent"));
     }
 
+    /**
+     * The 수첩 (/수첩): this agent's 비밀 의뢰 this week. state: "none" (not this week yet), "live" (he rides now; stop = where
+     * to), "done" (reward = what it paid) or "failed" (it was this week and is over without a payment).
+     */
+    public record Weekly(boolean agent, String state, String stop, String reward) {}
+
+    public Weekly weekly(UUID u) {
+        if (!agent(u)) return new Weekly(false, "none", "", "");
+        String week = week(LocalDate.now(KST));
+        Job j = jobs.get(u);
+        if (j != null && j.mission == WEEKLY) {
+            BusStop to = j.target == null ? null : bus.stopMap().get(j.target);
+            return new Weekly(true, "live", to == null ? "" : to.name(), "");
+        }
+        if (!week.equals(eco.kv().get(key(u, "week"), ""))) return new Weekly(true, "none", "", "");
+        if (week.equals(eco.kv().get(key(u, "weekly-done"), ""))) return new Weekly(true, "done", "", eco.kv().get(key(u, "weekly-reward"), ""));
+        return new Weekly(true, "failed", "", "");
+    }
+
     private BusSpec.Type type() {
         return bus.spec().types().get(cfg.type());
     }
@@ -820,6 +839,8 @@ public final class SecretAgent implements Listener {
             long reward = cfg.weeklyRewardMin() + (long) (roll() * Math.max(0, cfg.weeklyRewardMax() - cfg.weeklyRewardMin()));
             reward = Math.round(reward / 1000.0) * 1000;
             core.economy().deposit(p.getUniqueId(), reward, "bus_secret");
+            eco.kv().set(key(p.getUniqueId(), "weekly-done"), week(LocalDate.now(KST)));   // for the 수첩
+            eco.kv().set(key(p.getUniqueId(), "weekly-reward"), String.format("%,d G", reward));
             speak(p, j.rider.m, cfg.line("success", roll()));
             p.sendMessage(Lang.mm("bus.secret-weekly-done", "g", BusModule.g(reward)));
             p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.6f, 0.7f);
@@ -1292,6 +1313,7 @@ public final class SecretAgent implements Listener {
         } else if (!agent(u)) {
             eco.kv().set(key(u, "agent"), String.valueOf(System.currentTimeMillis()));
             rewards(p);
+            if (eco.secrets() != null && eco.secrets().notebook() != null) eco.secrets().notebook().tip(p);
             p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.9f, 0.6f);
             Bukkit.broadcast(Lang.msg("bus.secret-final-all"));
             if (!eco.kv().has("bus.secret.first")) {
