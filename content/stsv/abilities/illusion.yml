@@ -8,6 +8,7 @@ weapon:
   name: 환영 지팡이
   model: ability_weapon_illusion
   attack: bolt
+  fx: spirit           # 기본 공격의 모습 (BasicFx)
   damage: 2.6
   interval: 10
   range: 14

@@ -1,12 +1,14 @@
 # 불사조 (능력자 대전). 코드: dev.stsv.core.minigame.ability.abilities.Phoenix
 name: 불사조
 color: "#ff8a65"
+palette: ["#fff4c4", "#ff8a4f", "#8a1408"]   # 효과의 밝은 심 · 몸 색 · 어두운 테
 group: 화려함
 difficulty: 2
 weapon:
   name: 불새 깃 창
   model: ability_weapon_phoenix
   attack: melee
+  fx: thrust           # 기본 공격의 모습 (BasicFx)
   damage: 4.2
   speed: 1.15
   reach: 3.6

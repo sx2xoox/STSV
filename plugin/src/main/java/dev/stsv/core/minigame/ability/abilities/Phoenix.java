@@ -118,7 +118,6 @@ public final class Phoenix extends Ability {
         Player me = ctx.player();
         Location eye = me.getEyeLocation().add(0, -0.3, 0);
         Location tip = eye.clone().add(eye.getDirection().multiply(3.4));
-        Fx.line(eye.clone().add(eye.getDirection().multiply(0.8)), tip, 0.35, FLAME, 0.9f);
         // the thrust's heat: a flare at the point, a wisp of it fading coral to ash
         Fx.particle(tip, Particle.SMALL_FLAME, 3, 0.05, 0.03);
         ToolsE.fade(eye.clone().add(eye.getDirection().multiply(2.2)), HEART, ASH, 0.8f, 3, 0.15);

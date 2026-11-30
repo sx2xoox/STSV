@@ -2,12 +2,14 @@
 # 문서: docs/admin/능력자_대전_능력_만들기.md · 코드: dev.stsv.core.minigame.ability.abilities.Pyromancer
 name: 화염술사
 color: "#ff7a2f"
+palette: ["#fff4b8", "#ff7a2f", "#5c1606"]   # 효과의 밝은 심 · 몸 색 · 어두운 테
 group: 단순
 difficulty: 1
 weapon:
   name: 화염 지팡이
   model: ability_weapon_pyro
   attack: bolt
+  fx: flame            # 기본 공격의 모습 (BasicFx)
   damage: 3
   interval: 12
   range: 16

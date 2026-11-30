@@ -7,6 +7,7 @@ weapon:
   name: 쌍거울 검
   model: ability_weapon_clone
   attack: melee
+  fx: slash            # 기본 공격의 모습 (BasicFx)
   damage: 3.5
   speed: 1.4
   reach: 3

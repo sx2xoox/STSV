@@ -14,7 +14,7 @@ import java.util.Map;
  * number and every word is here, so the owner can tune and reword without a build. See docs/admin/능력자_대전_능력_만들기.md.
  */
 public record AbilitySpec(String id, String name, String color, String group, int difficulty, Weapon weapon, Skill passive,
-                          Skill active, Skill ultimate, Params params) {
+                          Skill active, Skill ultimate, Params params, Vfx.Palette palette) {
 
     /** A skill: its name, its text (MiniMessage, {param} numbers), and for the active its cooldown in seconds. */
     public record Skill(String name, String text, double cooldown) {}
@@ -30,10 +30,11 @@ public record AbilitySpec(String id, String name, String color, String group, in
     /**
      * The weapon. model: the item model (stsv:&lt;model&gt;); damage: per hit; speed: MELEE attacks a second at full
      * charge; reach: MELEE blocks; interval: BOLT ticks between bolts; range: BOLT blocks; boltSpeed: BOLT blocks a tick.
-     * text: one line about how it fights (lore).
+     * text: one line about how it fights (lore). fx: how its basic attack looks ({@link BasicFx}: slash, thrust, smash,
+     * fist for melee; a bolt's look for a staff), slash or orb when the file names none.
      */
     public record Weapon(String name, String model, Attack attack, double damage, double speed, double reach, int interval, double range,
-                         double boltSpeed, String text) {
+                         double boltSpeed, String text, BasicFx.Style fx) {
 
         /** Damage a second at the weapon's best rhythm (the plan keeps these close: docs/plans/능력자_대전_기획안.md §4). */
         public double dps() {
@@ -62,9 +63,11 @@ public record AbilitySpec(String id, String name, String color, String group, in
             throw new IllegalArgumentException(id + ": weapon.attack 은 melee 또는 bolt");
         }
         Weapon weapon = new Weapon(req(w, "name", id), req(w, "model", id), attack, w.getDouble("damage", 4), w.getDouble("speed", 1.2),
-                w.getDouble("reach", 3), w.getInt("interval", 12), w.getDouble("range", 14), w.getDouble("bolt-speed", 1.4), w.getString("text", ""));
+                w.getDouble("reach", 3), w.getInt("interval", 12), w.getDouble("range", 14), w.getDouble("bolt-speed", 1.4), w.getString("text", ""),
+                BasicFx.Style.parse(w.getString("fx"), attack == Attack.MELEE, id));
         AbilitySpec spec = new AbilitySpec(id, name, color, y.getString("group", ""), Math.clamp(y.getInt("difficulty", 1), 1, 3), weapon,
-                skill(y, "passive", id, false), skill(y, "active", id, true), skill(y, "ultimate", id, false), params);
+                skill(y, "passive", id, false), skill(y, "active", id, true), skill(y, "ultimate", id, false), params,
+                Vfx.Palette.parse(y.getStringList("palette"), color, id));
         spec.lore();   // every {param} the texts name must be there
         return spec;
     }

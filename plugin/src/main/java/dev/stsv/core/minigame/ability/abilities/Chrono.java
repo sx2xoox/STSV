@@ -78,14 +78,9 @@ public final class Chrono extends Ability {
     @Override
     public void swing() {
         Player me = ctx.player();
-        Fx.slash(me, GOLD, 2.0, true);
         Fx.soundVaried(me.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 0.5f, 0.9f);
         Fx.sound(me.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.25f, 1.8f);
         Fx.sound(me.getLocation(), "chrono.tick", 0.45f, 1.1f);
-        // the blade's sweep leaves its own afterimage a tick later, fading gold to sand
-        ctx.later(2, () -> {
-            if (me.isValid()) Fx.slash(me, SAND, 2.1, true);
-        });
     }
 
     @Override

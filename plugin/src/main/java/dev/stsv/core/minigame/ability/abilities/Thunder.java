@@ -89,8 +89,7 @@ public final class Thunder extends Ability {
         Player me = ctx.player();
         Location eye = me.getEyeLocation().add(0, -0.3, 0);
         Vector f = eye.getDirection();
-        // a thrust, not an arc: a straight streak out to the spear's reach, sparks at its point
-        Fx.line(eye.clone().add(f.clone().multiply(0.8)), eye.clone().add(f.clone().multiply(3.4)), 0.3, VOLT, 0.8f);
+        // sparks at the spear's point and a crackle along it (the thrust itself is BasicFx's)
         Fx.particle(eye.clone().add(f.clone().multiply(3.4)), Particle.ELECTRIC_SPARK, 4, 0.08, 0.15);
         ToolsA.fade(eye.clone().add(f.clone().multiply(2.2)), CORE, VOLT, 0.7f, 3, 0.25);
         Fx.soundVaried(me.getLocation(), Sound.ITEM_TRIDENT_THROW, 0.35f, 1.5f);

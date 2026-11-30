@@ -81,6 +81,7 @@ public final class Fx {
         if (type == Color.class) w.spawnParticle(p, at, count, spread, spread, spread, speed, Color.fromRGB(rgb & 0xFFFFFF));
         else if (type == Particle.DustOptions.class) w.spawnParticle(p, at, count, spread, spread, spread, speed, dust(rgb, 1.2f));
         else if (type == Void.class) w.spawnParticle(p, at, count, spread, spread, spread, speed);
+        else if (type == Float.class) w.spawnParticle(p, at, count, spread, spread, spread, speed, 1f);
     }
 
     public static void particle(Location at, Particle p, int count, double spread, double speed) {

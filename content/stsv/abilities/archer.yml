@@ -8,6 +8,7 @@ weapon:
   name: 사냥꾼의 활
   model: ability_weapon_archer
   attack: bolt
+  fx: arrow            # 기본 공격의 모습 (BasicFx)
   damage: 4.5
   interval: 18
   range: 32

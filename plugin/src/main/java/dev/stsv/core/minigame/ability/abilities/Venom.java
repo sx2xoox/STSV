@@ -60,7 +60,7 @@ public final class Venom extends Ability {
     }
 
     private final Map<UUID, Dose> doses = new HashMap<>();
-    private boolean gone, left;
+    private boolean gone;
 
     @Override
     public void end() {
@@ -125,11 +125,6 @@ public final class Venom extends Ability {
     @Override
     public void swing() {
         Player me = ctx.player();
-        left = !left;
-        Fx.slash(me, left ? VENOM : BILE, 1.5, false);
-        ctx.later(1, () -> {
-            if (me.isValid()) Fx.slash(me, DARK, 1.3, false);
-        });
         Fx.soundVaried(me.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 0.35f, 1.9f);
         Fx.soundVaried(me.getLocation(), Sound.ITEM_TRIDENT_THROW, 0.15f, 2f);
     }

@@ -8,6 +8,7 @@ weapon:
   name: 수호자의 철퇴
   model: ability_weapon_guardian
   attack: melee
+  fx: smash            # 기본 공격의 모습 (BasicFx)
   damage: 5.6
   speed: 0.88
   reach: 3

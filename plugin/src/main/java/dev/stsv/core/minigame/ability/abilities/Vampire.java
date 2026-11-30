@@ -56,11 +56,6 @@ public final class Vampire extends Ability {
     @Override
     public void swing() {
         Player me = ctx.player();
-        Fx.slash(me, BLOOD, 1.7, false);
-        // the thrust's after-image: a thin crimson line fading to black where the point went
-        Location eye = me.getEyeLocation().add(0, -0.35, 0);
-        Vector f = eye.getDirection();
-        MindCues.fadeLine(eye.clone().add(f.clone().multiply(0.7)), eye.clone().add(f.clone().multiply(2.9)), 0.25, BRIGHT, DARK, 0.6f);
         Fx.soundVaried(me.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 0.4f, 1.6f);
         Fx.sound(me.getLocation(), Sound.ITEM_TRIDENT_THROW, 0.2f, 1.9f);
     }

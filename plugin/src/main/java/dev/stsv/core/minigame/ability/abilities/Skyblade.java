@@ -50,11 +50,6 @@ public final class Skyblade extends Ability {
     @Override
     public void swing() {
         Player me = ctx.player();
-        Fx.slash(me, SKY, 2.2, false);
-        // the blade's afterimage: the same arc a beat later, paler and a little longer
-        ctx.later(1, () -> {
-            if (me.isValid()) Fx.slash(me, WHITE, 2.5, false);
-        });
         Fx.soundVaried(me.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 0.45f, 1.45f);
         Fx.sound(me.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.3f, 1.9f);
     }

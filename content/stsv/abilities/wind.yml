@@ -8,6 +8,7 @@ weapon:
   name: 회오리 부채
   model: ability_weapon_wind
   attack: bolt
+  fx: gust             # 기본 공격의 모습 (BasicFx)
   damage: 2.6
   interval: 10
   range: 12

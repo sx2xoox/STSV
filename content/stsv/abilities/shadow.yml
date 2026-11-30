@@ -2,12 +2,14 @@
 # 문서: docs/admin/능력자_대전_능력_만들기.md · 코드: dev.stsv.core.minigame.ability.abilities.Shadow
 name: 그림자
 color: "#5b4b8a"
+palette: ["#e2d6ff", "#7a5cd6", "#140b2b"]   # 효과의 밝은 심 · 몸 색 · 어두운 테
 group: 이동
 difficulty: 3
 weapon:
   name: 그림자 낫
   model: ability_weapon_shadow
   attack: melee
+  fx: slash            # 기본 공격의 모습 (BasicFx)
   damage: 4.6
   speed: 1.05
   reach: 3.5

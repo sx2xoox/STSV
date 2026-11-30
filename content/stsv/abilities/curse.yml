@@ -1,12 +1,14 @@
 # 저주술사 (능력자 대전). 코드: dev.stsv.core.minigame.ability.abilities.Curse
 name: 저주술사
 color: "#8e24aa"
+palette: ["#f4d4ff", "#b23fd6", "#2a0638"]   # 효과의 밝은 심 · 몸 색 · 어두운 테
 group: 상황·심리전
 difficulty: 3
 weapon:
   name: 저주 인형 바늘
   model: ability_weapon_curse
   attack: melee
+  fx: thrust           # 기본 공격의 모습 (BasicFx)
   damage: 3
   speed: 1.6
   reach: 2.8

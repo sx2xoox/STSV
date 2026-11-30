@@ -8,6 +8,7 @@ weapon:
   name: 독침 단검
   model: ability_weapon_venom
   attack: melee
+  fx: slash            # 기본 공격의 모습 (BasicFx)
   damage: 2.8
   speed: 1.8
   reach: 2.7

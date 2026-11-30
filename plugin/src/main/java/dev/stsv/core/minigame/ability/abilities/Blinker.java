@@ -57,7 +57,6 @@ public final class Blinker extends Ability {
     @Override
     public void swing() {
         Player me = ctx.player();
-        Fx.slash(me, RIFT, 1.6, false);
         Location eye = me.getEyeLocation();
         ToolsB.fade(eye.clone().add(eye.getDirection().multiply(1.4)).add(0, -0.35, 0), EDGE, RIFT, 0.8f, 3, 0.12);
         Fx.soundVaried(me.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 0.45f, 1.7f);

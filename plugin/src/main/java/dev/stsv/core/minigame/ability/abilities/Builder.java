@@ -183,8 +183,6 @@ public final class Builder extends Ability {
     @Override
     public void swing() {
         Player me = ctx.player();
-        Fx.slash(me, OAK, 1.9, false);
-        Fx.slash(me, IRON, 1.6, false);
         Fx.soundVaried(me.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 0.45f, 0.95f);
     }
 

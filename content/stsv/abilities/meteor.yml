@@ -1,12 +1,14 @@
 # 유성술사 (능력자 대전). 코드: dev.stsv.core.minigame.ability.abilities.Meteor
 name: 유성술사
 color: "#ff6f91"
+palette: ["#fff0f6", "#ff6f91", "#2a1a4a"]   # 효과의 밝은 심 · 몸 색 · 어두운 테
 group: 화려함
 difficulty: 2
 weapon:
   name: 별빛 지팡이
   model: ability_weapon_meteor
   attack: bolt
+  fx: star             # 기본 공격의 모습 (BasicFx)
   damage: 3
   interval: 12
   range: 18

@@ -79,7 +79,6 @@ public final class Bomber extends Ability {
     public void swing() {
         Fx.sound(ctx.player().getLocation(), "bomber.fuse", 0.2f, 1.4f);
         Player me = ctx.player();
-        Fx.slash(me, POWDER, 2.2, true);
         Fx.soundVaried(me.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 0.5f, 0.65f);
         Fx.particle(me.getEyeLocation().add(0, 0.6, 0), Particle.SMALL_FLAME, 2, 0.1, 0.01);
     }

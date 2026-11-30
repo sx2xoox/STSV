@@ -8,6 +8,7 @@ weapon:
   name: 택배 상자 망치
   model: ability_weapon_courier
   attack: melee
+  fx: smash            # 기본 공격의 모습 (BasicFx)
   damage: 5.2
   speed: 0.95
   reach: 3

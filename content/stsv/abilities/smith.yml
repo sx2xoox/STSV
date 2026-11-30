@@ -8,6 +8,7 @@ weapon:
   name: 대장 망치
   model: ability_weapon_smith
   attack: melee
+  fx: smash            # 기본 공격의 모습 (BasicFx)
   damage: 6.5
   speed: 0.75
   reach: 3.3

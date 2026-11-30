@@ -42,7 +42,7 @@ public final class Projectile {
     private double bounceKeep = 0.6;
     private Function<Location, Display> look;
     private Display display;
-    private Consumer<Location> trail, onBlock, onEnd;
+    private Consumer<Location> trail, onBlock, onEnd, baseTrail, baseEnd;
     private BiConsumer<LivingEntity, Location> onHit;
     private final Set<java.util.UUID> hitAlready = new HashSet<>();
     private Scheduler.Task task;
@@ -114,6 +114,16 @@ public final class Projectile {
         return this;
     }
 
+    /**
+     * The look every bolt of a weapon has under its own (the basic attack's, {@link BasicFx}): drawn every tick before
+     * trail, run at the end before onEnd. An ability's trail and onEnd add to it; they do not replace it.
+     */
+    public Projectile under(Consumer<Location> trail, Consumer<Location> end) {
+        this.baseTrail = trail;
+        this.baseEnd = end;
+        return this;
+    }
+
     public Projectile onHit(BiConsumer<LivingEntity, Location> onHit) {
         this.onHit = onHit;
         return this;
@@ -164,6 +174,7 @@ public final class Projectile {
         if (ended) return;
         ended = true;
         if (display != null && display.isValid()) display.remove();
+        if (baseEnd != null && !quiet) baseEnd.accept(at);
         if (onEnd != null && !quiet) onEnd.accept(at);
     }
 
@@ -277,6 +288,7 @@ public final class Projectile {
             to.setYaw(at.getYaw() + angle);
             display.teleport(to);
         }
+        if (baseTrail != null) baseTrail.accept(at);
         if (trail != null) trail.accept(at);
     }
 }

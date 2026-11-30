@@ -1,12 +1,14 @@
 # 흡혈귀 (능력자 대전). 코드: dev.stsv.core.minigame.ability.abilities.Vampire
 name: 흡혈귀
 color: "#b71c1c"
+palette: ["#ffd6d6", "#e3203a", "#3d0610"]   # 효과의 밝은 심 · 몸 색 · 어두운 테
 group: 상황·심리전
 difficulty: 2
 weapon:
   name: 핏빛 세검
   model: ability_weapon_vampire
   attack: melee
+  fx: thrust           # 기본 공격의 모습 (BasicFx)
   damage: 3.6
   speed: 1.4
   reach: 3.1

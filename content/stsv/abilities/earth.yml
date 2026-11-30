@@ -8,6 +8,7 @@ weapon:
   name: 바위 주먹 장갑
   model: ability_weapon_earth
   attack: melee
+  fx: fist             # 기본 공격의 모습 (BasicFx)
   damage: 5.4
   speed: 0.92
   reach: 2.8

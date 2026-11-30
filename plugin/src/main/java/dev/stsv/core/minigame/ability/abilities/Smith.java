@@ -70,11 +70,6 @@ public final class Smith extends Ability {
     @Override
     public void swing() {
         Player me = ctx.player();
-        Fx.slash(me, COPPER, 2.4, true);
-        // the weight of it: a ghost of the swing a tick behind, darker
-        ctx.later(1, () -> {
-            if (me.isValid()) Fx.slash(me, IRON, 2.2, true);
-        });
         Fx.soundVaried(me.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 0.5f, 0.55f);
         Fx.soundVaried(me.getLocation(), Sound.ENTITY_IRON_GOLEM_ATTACK, 0.4f, 0.8f);
     }

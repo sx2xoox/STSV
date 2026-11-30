@@ -8,6 +8,7 @@ weapon:
   name: 카드 부채
   model: ability_weapon_gambler
   attack: bolt
+  fx: card             # 기본 공격의 모습 (BasicFx)
   damage: 2.4
   interval: 9
   range: 14

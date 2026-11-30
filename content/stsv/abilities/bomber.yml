@@ -8,6 +8,7 @@ weapon:
   name: 화약 망치
   model: ability_weapon_bomber
   attack: melee
+  fx: smash            # 기본 공격의 모습 (BasicFx)
   damage: 5.5
   speed: 0.9
   reach: 3.2

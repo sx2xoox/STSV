@@ -126,8 +126,6 @@ public final class Shadow extends Ability {
     @Override
     public void swing() {
         Player me = ctx.player();
-        Fx.slash(me, DUSK, 2.6, true);
-        Fx.slash(me, INK, 2.2, true);
         Location eye = me.getEyeLocation();
         ToolsB.fade(eye.clone().add(eye.getDirection().multiply(2.0)).add(0, -0.4, 0), DUSK, INK, 1.1f, 4, 0.3);
         Fx.soundVaried(me.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 0.55f, 0.55f);

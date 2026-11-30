@@ -38,10 +38,6 @@ public final class Cloner extends Ability {
     @Override
     public void swing() {
         Player me = ctx.player();
-        Fx.slash(me, GLASS, 1.8, false);
-        ctx.later(2, () -> {
-            if (me.isValid()) Fx.slash(me, SILVER, 1.6, false);     // the twin edge's echo
-        });
         Fx.soundVaried(me.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 0.4f, 1.4f);
         clones.removeIf(c -> !c.alive());
         for (Clone c : clones) c.entity().swingMainHand();

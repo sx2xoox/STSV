@@ -24,6 +24,8 @@ final class Fighter {
     AbilitySpec spec;
     Ability ability;
     Ctx ctx;
+    /** the basic attack's look (its combo); made for spec when first needed */
+    dev.stsv.core.minigame.ability.kit.BasicFx basic;
     UltGauge gauge;
     long cooldownUntil;
     int rerolls;

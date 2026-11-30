@@ -7,6 +7,7 @@ weapon:
   name: 하늘 장검
   model: ability_weapon_skyblade
   attack: melee
+  fx: slash            # 기본 공격의 모습 (BasicFx)
   damage: 3.8
   speed: 1.3
   reach: 3.3

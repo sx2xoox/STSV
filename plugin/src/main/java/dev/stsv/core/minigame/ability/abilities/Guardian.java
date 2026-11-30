@@ -134,13 +134,8 @@ public final class Guardian extends Ability implements Blocking {
     @Override
     public void swing() {
         Player me = ctx.player();
-        Fx.slash(me, STEEL, 2.2, false);
         Fx.soundVaried(me.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 0.5f, 0.55f);
         Fx.soundVaried(me.getLocation(), Sound.ITEM_MACE_SMASH_AIR, 0.35f, 0.8f);
-        // the mace's heavy arc: steel turning to blue as it falls, a glint where it ends
-        ctx.later(1, () -> {
-            if (me.isValid()) Fx.slash(me, BLUE, 2.0, false);
-        });
         Location end = me.getEyeLocation().add(me.getEyeLocation().getDirection().multiply(2.0)).add(0, -0.6, 0);
         ctx.later(2, () -> FxLayersC.fade(end, LIGHT, STEEL, 0.6f, 3, 0.2));
     }

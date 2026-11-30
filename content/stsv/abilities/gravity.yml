@@ -2,12 +2,14 @@
 # 문서: docs/admin/능력자_대전_능력_만들기.md · 코드: dev.stsv.core.minigame.ability.abilities.Gravity
 name: 중력술사
 color: "#7e57c2"
+palette: ["#f3e6ff", "#9a6bff", "#1b0b38"]   # 효과의 밝은 심 · 몸 색 · 어두운 테
 group: 제어·지형
 difficulty: 3
 weapon:
   name: 중력 구체 지팡이
   model: ability_weapon_gravity
   attack: bolt
+  fx: void             # 기본 공격의 모습 (BasicFx)
   damage: 3
   interval: 12
   range: 15

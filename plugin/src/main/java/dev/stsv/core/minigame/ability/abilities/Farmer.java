@@ -98,7 +98,6 @@ public final class Farmer extends Ability {
     @Override
     public void swing() {
         Player me = ctx.player();
-        Fx.slash(me, LEAF, 2.7, true);
         Fx.soundVaried(me.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 0.6f, 0.75f);
         Fx.soundVaried(me.getLocation(), Sound.BLOCK_GRASS_BREAK, 0.5f, 0.8f);
         Location front = me.getEyeLocation().add(me.getEyeLocation().getDirection().multiply(1.8)).add(0, -0.4, 0);

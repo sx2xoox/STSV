@@ -5,6 +5,7 @@ import dev.stsv.core.minigame.ReturnPoint;
 import dev.stsv.core.minigame.ability.kit.Abilities;
 import dev.stsv.core.minigame.ability.kit.Ability;
 import dev.stsv.core.minigame.ability.kit.AbilitySpec;
+import dev.stsv.core.minigame.ability.kit.BasicFx;
 import dev.stsv.core.minigame.ability.kit.Ctx;
 import dev.stsv.core.minigame.ability.kit.Decoys;
 import dev.stsv.core.minigame.ability.kit.Fx;
@@ -17,6 +18,7 @@ import dev.stsv.core.minigame.ability.kit.Scheduler;
 import dev.stsv.core.minigame.ability.kit.Status;
 import dev.stsv.core.minigame.ability.kit.TempBlocks;
 import dev.stsv.core.minigame.ability.kit.UltGauge;
+import dev.stsv.core.minigame.ability.kit.VfxWorld;
 import dev.stsv.core.util.Lang;
 import dev.stsv.core.util.Text;
 import net.kyori.adventure.bossbar.BossBar;
@@ -764,20 +766,48 @@ final class Match implements Host {
         if (f == null || !f.alive || f.spec == null || !fighting() || f.ability == null) return;
         if (!status.canAct(p)) return;
         if (now - f.lastRightClick <= 2) return;      // the swing a right click on a block sends
+        AbilitySpec.Weapon w = f.spec.weapon();
+        double charge = charge(f);
         f.lastSwing = now;
         Ability a = f.ability;
+        if (w.attack() == AbilitySpec.Attack.MELEE) guard(f, "basicFx", () -> basicFx(f).swing(new VfxWorld(f.ctx), pose(p), charge, now));
         guard(f, "swing", a::swing);
-        AbilitySpec.Weapon w = f.spec.weapon();
         if (w.attack() != AbilitySpec.Attack.BOLT || now - f.lastBolt < w.interval()) return;
         f.lastBolt = now;
         Location eye = p.getEyeLocation();
         Projectile shot = f.ctx.projectile(eye.clone().add(eye.getDirection().multiply(0.4)).add(0, -0.15, 0), eye.getDirection())
                 .speed(w.boltSpeed()).range(w.range()).radius(0.35)
                 .onHit((t, at) -> damage(p, t, w.damage(), Hit.Kind.BASIC, w.name(), true));
-        int rgb = f.ctx.rgb();
-        shot.trail(at -> Fx.dust(at, rgb, 1.0f, 2, 0.04));
+        // the weapon's own look under the ability's (BasicFx): its flare now, its head and trail as it flies, its end
+        guard(f, "basicFx", () -> {
+            VfxWorld sink = new VfxWorld(f.ctx);
+            BasicFx.Shot look = basicFx(f).shot(sink, pose(p));
+            shot.under(at -> look.fly(sink, VfxWorld.v(at), VfxWorld.v(at.getDirection())),
+                    at -> look.end(sink, VfxWorld.v(at), VfxWorld.v(at.getDirection())));
+        });
         guard(f, "bolt", () -> a.bolt(shot));
         shot.launch();
+    }
+
+    /** How charged the weapon was at this swing (0..1): ticks since the last swing against its attacks a second. */
+    private double charge(Fighter f) {
+        return Math.min(1, (now - f.lastSwing) * f.spec.weapon().speed() / 20.0);
+    }
+
+    private BasicFx basicFx(Fighter f) {
+        if (f.basic == null || f.basic.style() != f.spec.weapon().fx() || !f.basic.palette().equals(f.spec.palette())) f.basic = new BasicFx(f.spec);
+        return f.basic;
+    }
+
+    private static BasicFx.Pose pose(Player p) {
+        Location eye = p.getEyeLocation();
+        return new BasicFx.Pose(VfxWorld.v(eye), VfxWorld.v(eye.getDirection()), p.getLocation().getY());
+    }
+
+    /** A landed basic hit's look on the victim (the burst, the slash mark, the sound). */
+    private void basicHit(Fighter af, Player by, LivingEntity victim, boolean projectile) {
+        if (af.ctx == null || af.spec == null) return;
+        guard(af, "basicFx", () -> basicFx(af).hit(new VfxWorld(af.ctx), pose(by), VfxWorld.v(Ctx.middle(victim)), charge(af), now, projectile));
     }
 
     /** A right click with the weapon. */
@@ -961,6 +991,7 @@ final class Match implements Host {
         }
         if (by instanceof Player bp && landed > 0 && anyCtx() != null) Fx.number(af != null && af.ctx != null ? af.ctx : anyCtx(), Ctx.middle(victim).add(0, 0.5, 0), landed,
                 kind == Hit.Kind.BASIC ? 0xFFFFFF : af != null && af.ctx != null ? af.ctx.rgb() : 0xFFFFFF, landed >= 6, viewersOf(bp));
+        if (kind == Hit.Kind.BASIC && by instanceof Player bp && af != null && landed > 0) basicHit(af, bp, victim, projectile);
         if (dummy) {
             dummyHit.put(victim.getUniqueId(), now);
             if (finalDamage >= health) {

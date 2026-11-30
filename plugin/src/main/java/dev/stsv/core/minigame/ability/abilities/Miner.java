@@ -138,7 +138,6 @@ public final class Miner extends Ability {
     @Override
     public void swing() {
         Player me = ctx.player();
-        Fx.slash(me, DUST, 2.3, false);
         Fx.soundVaried(me.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 0.5f, 0.6f);
         Fx.soundVaried(me.getLocation(), Sound.ITEM_MACE_SMASH_AIR, 0.3f, 1.1f);
         // the pick's point drawn down through the air: a short streak of lamp light, sparks off its tip

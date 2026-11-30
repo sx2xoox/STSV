@@ -1,12 +1,14 @@
 # 용소환사 (능력자 대전). 코드: dev.stsv.core.minigame.ability.abilities.Dragon
 name: 용소환사
 color: "#43a047"
+palette: ["#eaffb8", "#4cc24f", "#163d12"]   # 효과의 밝은 심 · 몸 색 · 어두운 테
 group: 화려함
 difficulty: 3
 weapon:
   name: 용뼈 홀
   model: ability_weapon_dragon
   attack: bolt
+  fx: dragon           # 기본 공격의 모습 (BasicFx)
   damage: 3.2
   interval: 13
   range: 15

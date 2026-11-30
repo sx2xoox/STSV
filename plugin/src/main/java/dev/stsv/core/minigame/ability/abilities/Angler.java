@@ -129,7 +129,6 @@ public final class Angler extends Ability {
     @Override
     public void swing() {
         Player me = ctx.player();
-        Fx.slash(me, SEA, 2.2, false);
         // the thrust's wake: a spray of water off the harpoon's point
         Location tip = me.getEyeLocation().add(me.getEyeLocation().getDirection().multiply(2.4)).add(0, -0.3, 0);
         ToolsB.fade(tip, FOAM, SEA, 0.9f, 4, 0.12);

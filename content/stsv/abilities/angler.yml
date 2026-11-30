@@ -8,6 +8,7 @@ weapon:
   name: 작살 낚싯대
   model: ability_weapon_angler
   attack: melee
+  fx: thrust           # 기본 공격의 모습 (BasicFx)
   damage: 3.8
   speed: 1.3
   reach: 3.4

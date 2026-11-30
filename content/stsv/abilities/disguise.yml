@@ -1,12 +1,14 @@
 # 변장술사 (능력자 대전). 코드: dev.stsv.core.minigame.ability.abilities.Disguise
 name: 변장술사
 color: "#bdbdbd"
+palette: ["#ffffff", "#c9c9c9", "#2e2e33"]   # 효과의 밝은 심 · 몸 색 · 어두운 테
 group: 상황·심리전
 difficulty: 3
 weapon:
   name: 가면 지팡이
   model: ability_weapon_disguise
   attack: bolt
+  fx: mask             # 기본 공격의 모습 (BasicFx)
   damage: 2.5
   interval: 10
   range: 13

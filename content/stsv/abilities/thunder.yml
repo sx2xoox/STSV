@@ -2,12 +2,14 @@
 # 문서: docs/admin/능력자_대전_능력_만들기.md · 코드: dev.stsv.core.minigame.ability.abilities.Thunder
 name: 뇌전술사
 color: "#f4f06b"
+palette: ["#ffffff", "#f7f36b", "#3b5bd9"]   # 효과의 밝은 심 · 몸 색 · 어두운 테
 group: 단순
 difficulty: 2
 weapon:
   name: 뇌신의 창
   model: ability_weapon_thunder
   attack: melee
+  fx: thrust           # 기본 공격의 모습 (BasicFx)
   damage: 4
   speed: 1.2
   reach: 3.6

@@ -120,8 +120,6 @@ public final class Courier extends Ability {
     @Override
     public void swing() {
         Player me = ctx.player();
-        Fx.slash(me, KRAFT, 2.0, true);
-        Fx.slash(me, TAPE, 1.7, false);
         Fx.soundVaried(me.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 0.5f, 0.65f);
         Fx.soundVaried(me.getLocation(), Sound.ITEM_BUNDLE_INSERT, 0.4f, 0.7f);
     }

@@ -57,7 +57,6 @@ public final class Mirror extends Ability {
     @Override
     public void swing() {
         Player me = ctx.player();
-        Fx.slash(me, SILVER, 1.9, true);
         Fx.soundVaried(me.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 0.5f, 1.25f);
     }
 

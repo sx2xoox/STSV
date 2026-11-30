@@ -17,7 +17,6 @@ import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
-import org.bukkit.util.Vector;
 
 import java.util.HashMap;
 import java.util.List;
@@ -98,11 +97,6 @@ public final class Curse extends Ability {
     @Override
     public void swing() {
         Player me = ctx.player();
-        Fx.slash(me, VIOLET, 1.5, false);
-        // the thrust: a thin violet line straight out from the hand, fading to the whisper's green
-        Location eye = me.getEyeLocation().add(0, -0.35, 0);
-        Vector f = eye.getDirection();
-        MindCues.fadeLine(eye.clone().add(f.clone().multiply(0.6)), eye.clone().add(f.clone().multiply(2.6)), 0.22, VIOLET, WHISPER, 0.6f);
         Fx.soundVaried(me.getLocation(), Sound.ENTITY_PLAYER_ATTACK_WEAK, 0.5f, 1.6f);
     }
 
