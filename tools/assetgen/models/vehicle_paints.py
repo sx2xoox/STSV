@@ -27,6 +27,7 @@ from models import vehicles_premium as P
 from models import karts as KARTS
 from models import vehicles_donation_sushi_carnival as SC
 from models import vehicles_racer_coupe as RC
+from models import vehicles_truck5 as T5
 
 # paint id -> the ramp it is drawn in (ids, names and prices: content/stsv/vehicle_tuning.yml)
 PAINTS = {"white": "car_white", "pearl": "pearl", "silver": "steel", "black": "iron", "red": "tomato", "wine": "wine",
@@ -80,6 +81,9 @@ BODIES = {
     "kart_drifter": ("grape", _args(KARTS.drifter)),
     "kart_buffalo": ("corn", _args(KARTS.buffalo)),
     "kart_tub": ("car_white", _args(KARTS.tub)),
+    # 5세대 트럭 헤드 (models/vehicles_truck5.py): the chassis and its cab in the paint (their own colour is a ramp of
+    # their own, so every paint is offered)
+    **{f"truck5_{b}": (T5.HEAD[b]["own"], _args(T5.head_kit, brand=b)) for b in T5.BRANDS},
 }
 # bodies offered in a few paints only (the race's colour pick), not in all of PAINTS
 KART_PAINTS = ("red", "orange", "yellow", "green", "blue", "purple", "pink", "white", "black")
@@ -128,7 +132,7 @@ def _all():
         for paint in paints_of(body):
             # the names are known without drawing: the body, and a kit's parts as the stock kit names them
             base = f"{body}_p_{paint}"
-            names = [base] + [base + n[len(body):] for n in {**V.ALL, **SC.ALL, **RC.ALL} if n.startswith(body + "_") and n[len(body) + 1:] in PARTS.get(body, ())]
+            names = [base] + [base + n[len(body):] for n in {**V.ALL, **SC.ALL, **RC.ALL, **T5.ALL} if n.startswith(body + "_") and n[len(body) + 1:] in PARTS.get(body, ())]
             for n in names:
                 out[n] = _one(body, paint, n)
     for stock in WHEEL_SIZES:
@@ -146,7 +150,8 @@ def _all():
 # (the sedan's mascot is bright metal in every paint: the stock one is shown)
 PARTS = {"hyper_car": ("door_l", "door_r", "wing"), "grand_sedan": ("door_fl", "door_fr", "door_rl", "door_rr"),
          "luxury_suv": ("door_fl", "door_fr", "door_rl", "door_rr"),
-         "sushi_carnival": SC.PARTS, "racer_coupe": RC.PARTS}
+         "sushi_carnival": SC.PARTS, "racer_coupe": RC.PARTS,
+         **{f"truck5_{b}": T5.PARTS for b in T5.BRANDS}}
 
 # ------------------------------------------------------------------------------------------------
 # Lights: the headlamps in another colour, and a glow on the ground under the car
