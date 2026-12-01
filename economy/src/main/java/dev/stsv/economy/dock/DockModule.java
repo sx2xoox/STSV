@@ -1275,6 +1275,11 @@ public final class DockModule extends EcoModule {
         return t.world((b.minX() + b.maxX() + 1) / 2.0 - 0.5, 0, (b.minZ() + b.maxZ() + 1) / 2.0 - 0.5);
     }
 
+    /** The middle of a terminal's bay (world x, y, z): where its loads are measured from. */
+    public static double[] bayCentre(Dock t) {
+        return bay(t);
+    }
+
     /** The straight way from a terminal's bay to a dock's zone (blocks; infinite in another world). */
     public static double straight(Dock terminal, Dock dock) {
         if (!terminal.world().equals(dock.world())) return Double.POSITIVE_INFINITY;
@@ -1305,7 +1310,9 @@ public final class DockModule extends EcoModule {
             }
         }
         if (best == null) {
-            HudModule.flash(p, Lang.mm("terminal.bay-nothing"));
+            // nothing of theirs in the bay: the 화물 창고 (위탁 운송 · 서버 화물 board), else how to inspect
+            if (eco.consign() != null) eco.consign().openBoard(p);
+            else HudModule.flash(p, Lang.mm("terminal.bay-nothing"));
             return;
         }
         if (sealed.containsKey(best.id())) sealedMenu(p, best, sealed.get(best.id()));
@@ -1366,7 +1373,14 @@ public final class DockModule extends EcoModule {
         }
     }
 
-    static final int I_DOCKS = 27, I_LIST = 27;
+    static final int I_DOCKS = 27, I_LIST = 27, I_FREIGHT = 51;
+
+    /** The 화물 창고 button (위탁 운송 · 서버 화물: /화물). */
+    private static ItemStack freightButton() {
+        ItemStack b = pane(Material.BARREL, Lang.raw("terminal.freight"));
+        b.editMeta(m -> m.lore(Lang.items("terminal.freight-lore")));
+        return b;
+    }
 
     void inspect(Player p, Dock t, Hauled h) {
         if (!mayUse(p, h)) {
@@ -1375,6 +1389,11 @@ public final class DockModule extends EcoModule {
         }
         if (h.moving()) {
             HudModule.flash(p, Lang.mm("terminal.moving"));
+            return;
+        }
+        Component held = hook.hold(h.id());   // 위탁 짐 · 화물 상자 still to come out of it: never sealed with the rest
+        if (held != null) {
+            HudModule.flash(p, held);
             return;
         }
         List<DockGoods.Slot> bed = bed(h);
@@ -1439,6 +1458,7 @@ public final class DockModule extends EcoModule {
         inv.setItem(INFO, info);
         inv.setItem(CANCEL, pane(Material.BARRIER, Lang.raw("dock.cancel")));
         inv.setItem(BED, pane(Material.CHEST, Lang.raw("terminal.open-bed")));
+        if (eco.consign() != null) inv.setItem(I_FREIGHT, freightButton());
         boolean ok = in.chosen != null && !in.plan.empty();
         if (ok) {
             Offer o = in.chosen;
@@ -1525,7 +1545,7 @@ public final class DockModule extends EcoModule {
         }
     }
 
-    static final int S_INFO = 11, S_DRIVER = 13, S_CANCEL = 15;
+    static final int S_INFO = 11, S_DRIVER = 13, S_CANCEL = 15, S_FREIGHT = 22;
 
     private void sealedMenu(Player p, Hauled h, CargoTrip t) {
         SealedView v = new SealedView(t, h.id());
@@ -1540,6 +1560,7 @@ public final class DockModule extends EcoModule {
                 Lang.item("dock.info-driven", "driven", Math.round(t.driven(h.trip().odometer())), "needed", Math.round(t.needed())))));
         inv.setItem(S_INFO, info);
         inv.setItem(S_CANCEL, cancelButton(false));
+        if (eco.consign() != null) inv.setItem(S_FREIGHT, freightButton());
         // 기사 사무소: a load sealed here, standing in the bay, can be handed to a driver (README "기사")
         if (eco.drivers() != null && h.id() > 0 && t.owner().equals(p.getUniqueId())) {
             ItemStack driver = pane(Material.LEAD, Lang.raw("terminal.driver"));
@@ -1590,8 +1611,17 @@ public final class DockModule extends EcoModule {
                     p.closeInventory();
                     Bukkit.getScheduler().runTask(eco, () -> seal(p, in));
                 }
+                case I_FREIGHT -> {
+                    if (eco.consign() == null) return;
+                    p.closeInventory();
+                    Bukkit.getScheduler().runTask(eco, () -> eco.consign().openBoard(p));
+                }
                 default -> { }
             }
+        } else if (holder instanceof SealedView && e.getSlot() == S_FREIGHT) {
+            if (eco.consign() == null) return;
+            p.closeInventory();
+            Bukkit.getScheduler().runTask(eco, () -> eco.consign().openBoard(p));
         } else if (holder instanceof SealedView v && e.getSlot() == S_DRIVER) {
             if (eco.drivers() == null || v.vehicle <= 0) return;
             p.closeInventory();

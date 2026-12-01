@@ -28,8 +28,9 @@ import java.util.UUID;
  */
 public final class DigestModule extends EcoModule {
 
-    public static final String LAND = "land", AUCTION = "auction", REQUEST = "request", RANK = "rank", STOCK = "stock", DRIVER = "driver";
-    private static final Set<String> KINDS = Set.of(LAND, AUCTION, REQUEST, RANK, STOCK, DRIVER);
+    public static final String LAND = "land", AUCTION = "auction", REQUEST = "request", RANK = "rank", STOCK = "stock", DRIVER = "driver",
+            CONSIGN = "consign";
+    private static final Set<String> KINDS = Set.of(LAND, AUCTION, REQUEST, RANK, STOCK, DRIVER, CONSIGN);
     /** Lines shown at most; the rest is counted. */
     public static final int MAX_LINES = 8;
     /** Ticks after joining: after the join messages, the mailbox line and the land notice. */

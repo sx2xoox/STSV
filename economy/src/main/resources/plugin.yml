@@ -46,6 +46,10 @@ commands:
     description: 기사 (고용 · 교육 · 배차 · 운송 중)
     aliases: [driver]
     permission: stsv.economy.play
+  화물:
+    description: 화물 게시판 (위탁 운송 · 서버 화물) · /화물 맡기기 = 터미널 화물 창고에 짐 맡기기
+    aliases: [freight, consign]
+    permission: stsv.economy.play
   버스:
     description: 마을버스 손님 목록 · 정류장 · 이벤트
     aliases: [bus]

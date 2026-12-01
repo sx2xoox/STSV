@@ -90,6 +90,7 @@ public final class EcoPlugin extends JavaPlugin {
     private dev.stsv.economy.hwatu.HwatuModule hwatu;
     private dev.stsv.economy.store.StoreModule store;
     private dev.stsv.economy.driver.DriverModule drivers;
+    private dev.stsv.economy.consign.ConsignModule consign;
 
     public static EcoPlugin get() {
         return instance;
@@ -146,6 +147,7 @@ public final class EcoPlugin extends JavaPlugin {
         add(people = new dev.stsv.economy.people.PeopleModule(this));   // after the bus: its people are the bus's passengers
         add(store = new dev.stsv.economy.store.StoreModule(this));   // after the bus and the people: its customers are theirs
         add(drivers = new dev.stsv.economy.driver.DriverModule(this));   // after the docks and the bus: it sells at the docks, its faces are the bus's
+        add(consign = new dev.stsv.economy.consign.ConsignModule(this));   // after the docks, the calendar and the drivers: 위탁 운송 · 서버 화물
         add(guide = new dev.stsv.economy.guide.GuideModule(this));   // after everything it teaches (it reads them all)
         add(secrets = new dev.stsv.economy.secret.SecretModule(this));   // after what the secrets hide in (stocks, mail, machines, guide)
         add(hwatu = new dev.stsv.economy.hwatu.HwatuModule(this));   // before the ranking: chips are part of net worth
@@ -297,6 +299,8 @@ public final class EcoPlugin extends JavaPlugin {
     public dev.stsv.economy.store.StoreModule store() { return store; }
     /** 기사 (null before it started) */
     public dev.stsv.economy.driver.DriverModule drivers() { return drivers; }
+    /** 위탁 운송 · 서버 화물 (null before it started) */
+    public dev.stsv.economy.consign.ConsignModule consign() { return consign; }
     public RequestModule requests() { return requests; }
     public dev.stsv.economy.stamp.StampModule stamps() { return stamps; }
     public dev.stsv.economy.mission.MissionModule missions() { return missions; }

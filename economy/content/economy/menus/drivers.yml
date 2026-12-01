@@ -1,4 +1,4 @@
-# /기사: 내 기사 목록 (기사 한 명에 한 칸, 클릭 = 그 기사 화면). 위 = 고용 공고, 아래 = 운송 중 · 숙소 늘리기 · 배차
+# /기사: 내 기사 목록 (기사 한 명에 한 칸, 클릭 = 그 기사 화면). 위 = 화물 게시판(/화물) · 고용 공고, 아래 = 운송 중 · 숙소 늘리기 · 배차
 # 배경은 인물 도감과 같음 (economy:gui/people). 자리표시자: {have} 기사 수 · {all} 숙소 칸
 drivers:
   title: "<#f0e2b0>기사 <#b9a6d6>· {have}/{all}"
@@ -14,7 +14,7 @@ drivers:
   list: L
   buttons:
     I:
-      action: ""
+      action: "command:화물"
       icon: stsv:gui/info
       material: BOOK
       name: "<white>내 기사 {have}/{all}"
@@ -22,6 +22,7 @@ drivers:
         - "<gray>터미널에서 봉인한 4세대 차를 맡기면"
         - "<gray>하역장에 팔고 돈은 계좌로, 빈 차는 주차장으로"
         - "<yellow>기사 클릭: 교육 · 연수 · 재교육 · 해고"
+        - "<gold>클릭: 화물 게시판 <dark_gray>(위탁 운송 · 서버 화물, /화물)"
     S:
       action: "driver:hire"
       icon: economy:gui/coins

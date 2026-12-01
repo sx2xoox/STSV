@@ -430,11 +430,8 @@ public final class ConsignModule extends EcoModule {
         if (pending.contains(c.vehicle) || eco.docks().sealingNow(c.vehicle) || carried(c.vehicle, c.trip)) return false;
         List<ItemStack> goods = Arrays.asList(stacks(c.items));
         int[] missing = new int[1];
-        if (c.vehicle > 0 && !core.vehicles().rewriteBed(c.vehicle, -1, bed -> takeOut(bed, goods, missing))) {
-            boolean hasBed = core.vehicles().hauled(c.vehicle) != null || core.vehicles().isAway(c.vehicle);
-            if (hasBed) return false;
-            return false;   // its bed is not in reach now (not shown, not away): later (the bed stays shut meanwhile)
-        }
+        // its bed not in reach now (neither shown nor away): later, the bed staying shut meanwhile (TripHook#hold)
+        if (c.vehicle > 0 && !core.vehicles().rewriteBed(c.vehicle, -1, bed -> takeOut(bed, goods, missing))) return false;
         if (missing[0] > 0) eco.getLogger().warning("[위탁] #" + c.id + ": 짐칸에서 " + missing[0] + "개를 찾지 못함 (#" + c.vehicle + ")");
         UUID carrier = c.carrier;
         c.carrier = null;
@@ -499,12 +496,11 @@ public final class ConsignModule extends EcoModule {
             switch (c.status) {
                 case OPEN -> {
                     if (now - c.created < spec.openMillis()) continue;
-                    store.close(c.id, Consignment.Status.RETURNED).thenAccept(ok -> sync(() -> {
-                        if (Boolean.TRUE.equals(ok) && c.status == Consignment.Status.OPEN) giveBack(c, "consign.returned-late");
-                    }));
-                    c.status = Consignment.Status.RETURNED;   // not taken meanwhile (put back below if the database said no)
-                    store.get(c.id).thenAccept(fresh -> sync(() -> {
-                        if (fresh != null && fresh.status == Consignment.Status.OPEN && c.status == Consignment.Status.RETURNED) c.status = Consignment.Status.OPEN;
+                    c.status = Consignment.Status.RETURNED;   // nobody takes it meanwhile
+                    store.close(c.id, Consignment.Status.RETURNED).whenComplete((ok, err) -> sync(() -> {
+                        c.status = Consignment.Status.OPEN;
+                        if (Boolean.TRUE.equals(ok)) giveBack(c, "consign.returned-late");
+                        else if (err == null) consigns.remove(c.id);   // not OPEN in the database any more: read again at next start
                     }));
                 }
                 case TAKEN -> late(c.vehicle, c.trip, c.takenAt, () -> rescue(c));
@@ -585,11 +581,12 @@ public final class ConsignModule extends EcoModule {
      * stacks, whose load (if sealed already) goes to this dock (null: any) from that terminal: the nearest to them. A
      * message key in why[0] when there is none.
      */
-    private Pick pick(Player p, double weight, int stacks, String dock, String[] why) {
+    private Pick pick(Player p, double weight, int stacks, String dock, String terminalOnly, String[] why) {
         why[0] = "consign.why-no-vehicle";
         Pick best = null;
         double bestD = Double.MAX_VALUE;
         for (Dock t : eco.docks().terminals()) {
+            if (terminalOnly != null && !t.name().equalsIgnoreCase(terminalOnly)) continue;
             World w = Bukkit.getWorld(t.world());
             if (w == null) continue;
             double[] c = DockModule.bayCentre(t);
@@ -684,7 +681,7 @@ public final class ConsignModule extends EcoModule {
         double weight = 0;
         for (ItemStack it : goods) weight += core.vehicles().weightOf(it);
         String[] why = new String[1];
-        Pick pick = pick(p, weight, goods.size(), c.dock, why);
+        Pick pick = pick(p, weight, goods.size(), c.dock, null, why);
         if (pick == null) {
             refuse(p, why[0]);
             return;
@@ -745,12 +742,9 @@ public final class ConsignModule extends EcoModule {
         }
         double weight = spec.crateWeight() * spec.crates();
         String[] why = new String[1];
-        Pick pick = pick(p, weight, 1, f.dock, why);
-        if (pick != null && !pick.terminal().name().equalsIgnoreCase(f.terminal)) {
-            pick = null;
-            why[0] = "consign.why-freight-terminal";
-        }
+        Pick pick = pick(p, weight, 1, f.dock, f.terminal, why);
         if (pick == null) {
+            if ("consign.why-no-vehicle".equals(why[0])) why[0] = "consign.why-freight-terminal";
             refuse(p, why[0], "terminal", f.terminal);
             return;
         }
@@ -1070,8 +1064,7 @@ public final class ConsignModule extends EcoModule {
             } else if (e.getSlot() == G_CONFIRM) confirm(p, d);
             return;
         }
-        if (e.getClick() == ClickType.DOUBLE_CLICK || e.getClick() == ClickType.NUMBER_KEY && e.getClickedInventory() == e.getView().getTopInventory()
-                && e.getSlot() >= G_GOODS) {
+        if (e.getClick() == ClickType.DOUBLE_CLICK) {   // would gather like stacks from the chest's buttons row too
             e.setCancelled(true);
             return;
         }
@@ -1416,7 +1409,13 @@ public final class ConsignModule extends EcoModule {
         } else {
             dropConsign.add(c.id);
             if (carried(c.vehicle, c.trip) && !core.vehicles().isAway(c.vehicle)) eco.docks().voidSealed(c.vehicle, c.trip, "consign.voided-admin", "관리자");
-            else if (!carried(c.vehicle, c.trip)) rescue(c);
+            else if (!carried(c.vehicle, c.trip) && !rescue(c) && !pending.contains(c.vehicle)) {
+                // its bed is out of reach (the vehicle neither shown nor away): back to the owner all the same, said so
+                eco.getLogger().warning("[위탁] #" + c.id + " 관리자 강제 반환: 짐칸(#" + c.vehicle + ")에서 꺼내지 못함");
+                s.sendMessage(Lang.msg("consign.admin-forced", "id", id, "vehicle", c.vehicle));
+                dropConsign.remove(c.id);
+                giveBack(c, "consign.returned-admin");
+            }
         }
         s.sendMessage(Lang.msg("consign.admin-dropped", "id", id));
     }
