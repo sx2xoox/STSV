@@ -82,12 +82,19 @@
 | tank_round · tank_iso | 1 + 탱크 1 + 6 = **8** |
 | 헤드 + 트레일러 최대 | **17** |
 
-## 면 수 (lod.seen_faces 어림, 팩의 FaceReducer 는 이보다 적게)
+## 면 수 (팩 FaceReducer 뒤, `truck5_assets.py` 와 같은 모델 · 2026-12-01 디테일 보강 후)
 
-모든 모델이 300 이하 (아이템에 안 묶인 모델의 OTHER 예산 안) → 연결 전에도 RenderBudgetTest 통과, RenderBudget 수정 필요 없음.
-헤드 몸체 205 – 222 (VEHICLE 600) · 캡 154 – 231 · 트레일러 몸체 159 – 268 (VEHICLE_TRAILER 400) · 방수포 33 · 날개 15 ·
-탱크 55 – 80 · wheel_truck5 56 · wheel_truck5_dual 46 (VEHICLE_WHEEL 80) · truck5_beacon 16.
-움직이는 부품 (cab · wing · tank · tarp) 을 movers 로 두면 지금 RenderBudget.categories 는 movers 를 세지 않아 OTHER (300) — 모두 그 안.
+| 모델 | 면 | 예산 |
+|---|---|---|
+| 헤드 몸체 (차대) hangang · baekdu · eunha · taeyang · baram | 314 · 338 · 322 · 435 · 319 | VEHICLE 600 |
+| 캡 (semi.cab) hangang · baekdu · eunha · taeyang · baram | 179 · 209 · 201 · 162 · 158 | VEHICLE_PART 240 |
+| 몸체 + 캡 | 493 · 547 · 523 · 597 · 477 | 600 |
+| 트레일러 몸체 cargo_flat · container · cold_box · cold_wing · vault_armor · vault_cash · tank_round · tank_iso | 314 · 358 · 274 · 299 · 373 · 300 · 239 · 388 | VEHICLE_TRAILER 400 |
+| 부품 tarp · wing_l/r · tank_round_tank · tank_iso_tank · truck5_beacon | 33 · 15 · 81 · 55 · 17 | VEHICLE_PART 240 |
+| wheel_truck5 · wheel_truck5_dual | 36 · 36 | VEHICLE_WHEEL 80 |
+
+빛나는 모델 (PackPipelineTest GLOWING): 다섯 캡 (LED 주간등 · 지붕 표시등), 트레일러 8종 (옆 표시등), truck5_beacon.
+태양의 보닛 · 그릴 · 펜더 · 전조등과 모든 헤드의 발판은 차대(몸체) 에 있음 (캡과 같이 흔들리지 않음). 위치 · 크기 · 피벗 수치는 그대로.
 
 ## 아이콘 (textures/<id>.png)
 

@@ -39,8 +39,15 @@ about 6 blocks long, a trailer 11, more than a model may hold at 2. The head's o
 the middle of its footprint on the ground (its kingpin and axles are given from there: docs/admin/truck5_models.md,
 trailers' overhang). Parts are drawn in their body's space (a Kit, models/vehicles_premium.py).
 
-Detail is painted (decals), not modelled (docs/ART_STYLE.md, 렌더 예산): every model stays within 300 faces (the
-budget of a model no item names yet), the heads' chassis + cab within a vehicle body's 600, a trailer within 400.
+Style: like the donation cars (vehicles_donation_*.py), 16 px a block, a few big clean boxes, the edges that should
+read round turned 45 degrees (the cabs' front corners, the roofs' edges), the paint big and plain (bands, shut lines,
+the cold trailers' icy graphics), and real 3D only where it should stand out: grilles with their bars, lamps in
+housings with lenses and LED strips, mirrors, visors, marker lamps, ladders, steps, tanks, the fifth wheel, the
+trailers' rods, castings, rails, crank, spare wheel and toolbox. Thin plates (lenses, trim) show only the face that is
+seen (one_face). Budgets as wired (content/stsv/items/vehicles_truck5.yml, RenderBudget): a head's chassis within 600
+faces (and chassis + cab within 600), its cab (a part) within 240, a trailer body within 400, its parts within 240,
+the wheels within 80. The cabs' LED running lights and roof markers and the trailers' side markers glow (always on).
+What does not sway with the cab stands on the chassis: the steps, and 태양's whole bonnet (_nose).
 
 Paints (models/vehicle_paints.py): the heads take their body colour as an argument (colour=, name=), so the tuning
 shop's paints redraw them; the trailers keep their colours (냉장 white, 금고 dark grey, 위험물 orange placards).
@@ -347,7 +354,7 @@ EMBLEMS = {
     "baekdu": [".......", "...+...", "..+#+..", "..###..", ".#####.", "#######", "......."],    # a mountain, snow on top
     "eunha": ["...#...", "...#...", "..#+#..", "##+++##", "..#+#..", "...#...", "...#..."],     # a four-point star
     "taeyang": ["#..#..#", ".#.#.#.", "..###..", "###+###", "..###..", ".#.#.#.", "#..#..#"],   # a sun with rays
-    "baram": [".......", "#..#..#", ".#..#..", "..#..#.", ".#..#..", "#..#..#", "......."],     # three chevrons
+    "baram": [".......", "#.....#", "+#...#+", ".+#.#+.", "..+#+..", "...#...", "......."],     # a bold chevron
 }
 
 
@@ -1172,13 +1179,13 @@ def _cab_hangang(m, B, col, body):
     gp = P("rubber", 1, decal=grille)
     m.box("grille", (-12.5, 12, cf - 0.75), (12.5, 19, cf), gp, faces=only(gp, "north", "up", "down", "east", "west"))
     for s in (1, -1):
-        lamp_box(m, "lamp_housing", *sx(s, 13, 19.5), 9.5, 16, cf)
-        xa, xb = sx(s, 13.5, 16)
-        lens(m, "headlamp", xa, xb, 10.5, 14, cf - 1.5, "head")
-        xa, xb = sx(s, 16.5, 19)
-        lens(m, "headlamp", xa, xb, 10.5, 14, cf - 1.5, "head")
-        xa, xb = sx(s, 13.5, 19)
-        lens(m, "drl", xa, xb, 14.5, 15.5, cf - 1.5, "drl")
+        lamp_box(m, "lamp_housing", *sx(s, 12.75, 19.75), 9, 17, cf)
+        xa, xb = sx(s, 13.25, 16.25)
+        lens(m, "headlamp", xa, xb, 10, 14.5, cf - 1.5, "head")
+        xa, xb = sx(s, 16.5, 19.25)
+        lens(m, "headlamp", xa, xb, 10, 14.5, cf - 1.5, "head")
+        xa, xb = sx(s, 13.25, 19.25)
+        lens(m, "drl", xa, xb, 15, 16.25, cf - 1.5, "drl")
         lens(m, "repeater", s * HW, s * HW, 15, 16.5, (cf + 3, cf + 5), "amber", face="east" if s > 0 else "west")
     emblem(m, "hangang", -3.5, 21.5, cf - 0.75, ("car_white", 3), ("sapphire", 1.8))
     interior(m, B, HW - 1, cf + 1, zw - 3)
@@ -1318,6 +1325,8 @@ def _cab_eunha(m, B, col, body):
                 return ("t5_navy", lerp(y, cy, 14, 1.4, 2.4))
             if fy == belt - 1:
                 return ("blade", 3.2)
+            if 20 <= fy <= 27 and ax >= 11.5:
+                return ("rubber", 1.0 if fy > 20 else 0.6)                    # the dark band the eyes sit in
         if c.face in ("east", "west"):
             if fy < 15:
                 return ("t5_navy", lerp(y, cy, 15, 1.4, 2.4))
@@ -1390,8 +1399,8 @@ def _cab_eunha(m, B, col, body):
             hb = P("rubber", 1, decal=lambda c: ("rubber", 0.8))
             m.box("eye", (xa, y0, cf - 0.75), (xb, y0 + 2, cf), hb, faces=only(hb, "north", "up"))
             lens(m, "drl", xa, xb, y0 + 1.25, y0 + 2, cf - 0.75, "drl")
-        xa, xb = sx(s, 12.5, 17)
-        lens(m, "headlamp", xa, xb, 20.5, 22.5, cf, "head")
+        xa, xb = sx(s, 12, 17.5)
+        lens(m, "headlamp", xa, xb, 20.5, 23, cf, "head")
     interior(m, B, HW - 1, cf + 4, zw - 3)
     mirrors(m, HW, belt + 3, cf + 5, h=11, ramp="t5_navy", arm=P("t5_navy", 2))
     for s in (1, -1):
@@ -1445,8 +1454,18 @@ def _nose(m, B, col):
         return ("blade", 2.6)
     gp = P("blade", 2, rim=0.6, decal=grille)
     m.box("grille", (-11, 14, HOOD0 - 1.5), (11, HT + 1.5, HOOD0), gp)
-    emblem(m, "taeyang", -3.5, HT + 9, HOOD0 - 0.5, ("rubber", 1), ("gold", 2.4), size=7)
-    m.box("emblem_post", (-0.5, HT + 1.5, HOOD0 - 0.5), (0.5, HT + 2, HOOD0 + 0.5), CHROME)
+    # the sun: a gold medallion with rays standing on the grille (cut out of a plate: only the sun shows)
+    def sun(c):
+        x, y = c.p[0], c.p[1] - (HT + 5.5)
+        r = math.hypot(x, y)
+        if r < 1.7:
+            return raw("gold", 3 if (x - y) < 0 else 2)
+        a = math.atan2(y, x)
+        if r < 3.2 and (a * 8 / (2 * math.pi) + 0.25) % 1.0 < 0.5:
+            return raw("gold", 2)
+        return ("raw", CLEAR)
+    sp = Paint("gold", 2, noise=0, light=False, decal=sun)
+    m.box("sun", (-3.5, HT + 2, HOOD0 - 0.75), (3.5, HT + 9, HOOD0 - 0.5), sp, faces=only(sp, "north", "south"))
 
     for s in (1, -1):
         def fender(c):
@@ -1462,14 +1481,14 @@ def _nose(m, B, col):
         m.box("fender", (*sx(s, 11, HW - 1)[:1], 18, fa + 9), (sx(s, 11, HW - 1)[1], 26, TY["HOOD1"] + 2), fp)
         # the headlamp: a chrome pod on a stem, a big round lens in a chrome ring, an amber marker on the fender
         pod = P("blade", 2, rim=0.6, decal=lambda c: ("blade", 3.4 if c.face == "up" else 2.6))
-        m.box("lamp_pod", (*sx(s, 12.5, 18.5)[:1], 26.5, fa - 9), (sx(s, 12.5, 18.5)[1], 32.5, fa - 6), pod)
+        m.box("lamp_pod", (*sx(s, 13, 18)[:1], 27, fa - 8.5), (sx(s, 13, 18)[1], 32, fa - 6), pod)
         xa, xb = sx(s, 13, 18)
-        lens(m, "headlamp", xa, xb, 27, 32, fa - 9, "round")
+        lens(m, "headlamp", xa, xb, 27, 32, fa - 8.5, "round")
         m.box("lamp_stem", (*sx(s, 14.5, 16.5)[:1], 26, fa - 7), (sx(s, 14.5, 16.5)[1], 26.5, fa - 6), CHROME)
         xa, xb = sx(s, 17, 19)
         lens(m, "fender_marker", xa, xb, 24, 25.5, fa - 12, "amber")
         # a chrome air cleaner drum on the cowl's side
-        cyl(m, "air_cleaner", (s * 14.5, -27), 5, 26, 36, P("blade", 3, rim=0.4, decal=lambda c: ("blade", 3.6 if c.face == "up" else 2.8 if math.floor(c.p[1]) % 3 else 2.0)), axis="y")
+        cyl(m, "air_cleaner", (s * 14.5, -27), 4, 27, 34, P("blade", 3, rim=0.4, decal=lambda c: ("blade", 3.6 if c.face == "up" else 2.8 if math.floor(c.p[1]) % 3 else 2.0)), axis="y")
     steps(m, TY["HOOD1"] + 2, TY["HOOD1"] + 10, ys=(8, 12.5), x_in=TY["CW"] - 4)
 
 
@@ -2372,7 +2391,26 @@ def _x_cold_wing(kit):
 
 
 def _x_vault_armor(kit):
-    rear_rods(kit.body, (-16, -11, 11, 16), DECK1 + 3, DECK1 + 37, TRL - 1, ramp="steel")
+    m = kit.body
+    rear_rods(m, (-16, -11, 11, 16), DECK1 + 3, DECK1 + 37, TRL - 1, ramp="steel")
+    # armour ribs up each side (a pixel proud, riveted), a rubbing strake along the foot, hazard chevrons on the back
+    Y0, Y1 = DECK1, DECK1 + 40
+    rib = P("t5_armor", 2, rim=0.7, decal=lambda c: ("t5_armor", 3.0) if math.floor(c.p[1]) % 4 == 0 and c.face in ("east", "west")
+            else ("t5_armor", 2.4 if c.face in ("east", "west", "up") else 1.8))
+    for s in (1, -1):
+        for zz in (-50, -10, 30):
+            m.box("armour_rib", (*sx(s, HW, HW + 1)[:1], Y0 + 2, zz), (sx(s, HW, HW + 1)[1], Y1 - 2, zz + 2.5), rib)
+        strake = P("rubber", 1, rim=0.5, decal=lambda c: ("rubber", 2.2 if c.face == "up" else 1.4))
+        m.box("strake", (*sx(s, HW, HW + 1)[:1], Y0 + 5, -TRL + 7), (sx(s, HW, HW + 1)[1], Y0 + 7, -51), strake)
+        m.box("strake", (*sx(s, HW, HW + 1)[:1], Y0 + 5, -47.5), (sx(s, HW, HW + 1)[1], Y0 + 7, -11), strake)
+        m.box("strake", (*sx(s, HW, HW + 1)[:1], Y0 + 5, -7.5), (sx(s, HW, HW + 1)[1], Y0 + 7, 29), strake)
+        m.box("strake", (*sx(s, HW, HW + 1)[:1], Y0 + 5, 32.5), (sx(s, HW, HW + 1)[1], Y0 + 7, TRL - 4), strake)
+
+    def chevrons(c):
+        x, y, z = c.p
+        k = math.floor((x + (y - Y0)) / 3)
+        return ("hazard", 2.6) if k % 2 else ("rubber", 0.8)
+    one_face(m, "chevrons", (-19, Y0 + 1, TRL - 0.75), (19, Y0 + 4, TRL - 0.5), P("hazard", 2, decal=chevrons), "south")
 
 
 def _x_vault_cash(kit):

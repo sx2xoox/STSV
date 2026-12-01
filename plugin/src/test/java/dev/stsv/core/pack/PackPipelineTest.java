@@ -38,7 +38,11 @@ class PackPipelineTest {
     }
 
     private static final Set<String> GLOWING = Set.of("test_machine", "test_greatsword", "test_slash",
-            "truck5_beacon", "truck5_taeyang_cab",              // 5세대 트럭: the vault trailer's beacon, the 태양 cab's marker lamps
+            // 5세대 트럭 (models/vehicles_truck5.py): the vault trailers' beacon; the cabs' LED running lights and amber roof
+            // markers; every trailer's amber side marker lamps (always on, like a real trailer's)
+            "truck5_beacon", "truck5_hangang_cab", "truck5_baekdu_cab", "truck5_eunha_cab", "truck5_taeyang_cab", "truck5_baram_cab",
+            "truck5_box_cargo_flat", "truck5_box_cargo_container", "truck5_box_cold_box", "truck5_box_cold_wing",
+            "truck5_box_vault_armor", "truck5_box_vault_cash", "truck5_box_tank_round", "truck5_box_tank_iso",
             "halo", "crown", "wizard_hat", "butterfly_wings",   // cosmetics: the halo, gems, stars, wing spots
             "mole", "gumiho", "phoenix",                        // pets: the helmet lamp, fox-fire tails, flame tips
             "star_ring", "shoulder_dragon", "jetpack",          // cosmetics A: the stars, the dragon's ember, the rocket flames
