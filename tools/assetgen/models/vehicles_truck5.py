@@ -79,6 +79,7 @@ _ramp("t5_tarp", 200, 0.050, 0.46, 0.22, 4, False)      # the tarp: blue-grey ca
 _ramp("t5_placard", 55, 0.170, 0.68, 0.16, 3, True)     # the dangerous-goods diamond's orange
 _ramp("t5_beacon", 70, 0.170, 0.76, 0.24, 3, True)      # the beacon's amber
 _ramp("t5_led", 215, 0.050, 0.92, 0.10, 3, True)        # cool white LEDs
+_ramp("t5_ice", 222, 0.070, 0.80, 0.22, 4, False)       # the cold trailers' icy blue graphics
 
 SCALE = 4.0
 
@@ -1948,7 +1949,12 @@ def _reefer_wall(c, Y0, Y1, z0, z1):
             if math.floor(z + TRL) % 24 == 10 and fy == Y0 + 1:
                 return ("lamp", 3.6)
             return ("blade", 2.2)
-        if fy == Y0 + 4:
+        # an icy blue wave along the foot of each side, rising towards the back, a blue line over it
+        t = smooth((z - z0) / (z1 - z0))
+        edge = Y0 + 6 + 9 * t
+        if y < edge:
+            return ("t5_ice", 2.6 if y > edge - 2 else 2.0)
+        if y < edge + 1:
             return ("sapphire", 2.2)
         if math.floor(z - z0) % 24 == 0:
             return ("t5_reefer", 1.8)
@@ -2053,8 +2059,11 @@ def _load_cold_wing(kit):
                     return ("rubber", 1.0)                                     # the seal along the wing's foot
                 if fy <= Y0 + 8:
                     return ("blade", 2.6 if fy == Y0 + 8 else 1.8)             # its bottom rail
-                if fy == Y0 + 10:
-                    return ("sapphire", 2.2)                                   # a blue pin line
+                if Y0 + 9 <= fy <= Y0 + 11:
+                    return ("t5_navy", 2.4 if fy == Y0 + 11 else 1.8)          # a navy band along the foot
+                t = (z - Z0) / (Z1 - Z0)
+                if fy > Y0 + 11 and y < Y0 + 12 + 18 * t * t:
+                    return ("t5_ice", 2.6)                                     # an icy wedge sweeping up to the back
                 if math.floor(z - Z0) % 28 == 0:
                     return ("t5_reefer", 1.8)
                 return ("t5_reefer", lerp(y, Y0, Y1, 2.0, 3.0))
