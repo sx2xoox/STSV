@@ -365,6 +365,18 @@ b48edc51da269f9103d11d0af8439312ae6819a4 economy/assets/economy/textures/entity/
 dc025e00be4fb9f82dde0268942bf1e80bee6041 economy/assets/economy/textures/entity/bus/dogwalker_3.png
 2f35e34d8a62b790f2b04238eb84730280490c47 economy/assets/economy/textures/entity/bus/dogwalker_s1.png
 99588c496be17fbf4a94222a2a42d9f0ae2385c5 economy/assets/economy/textures/entity/bus/dogwalker_s1.png
+62f56be69f0ce789853728defd0d21032db5b7d9 economy/assets/economy/textures/entity/bus/driver_cold_1.png
+5f338c4400426b90e1936937c7b4c430864f4ebd economy/assets/economy/textures/entity/bus/driver_grandpa_1.png
+b289c1d896071fed12f84b7d1000491b199298c6 economy/assets/economy/textures/entity/bus/driver_guard_1.png
+ddd8f041a22548990ce85739d0a13236b336910e economy/assets/economy/textures/entity/bus/driver_hazmat_1.png
+ce61eb60b2d34f6a9f4ae53030c59d34078c380d economy/assets/economy/textures/entity/bus/driver_racer_1.png
+a04e80ab229548b1e172ccb03324f90907847132 economy/assets/economy/textures/entity/bus/driver_trucker_1.png
+aefc227174f30941886e8446a6c4eeddd3226d23 economy/assets/economy/textures/entity/bus/driver_trucker_2.png
+4b73156a6608998230a82e7c3c5abd686736cdee economy/assets/economy/textures/entity/bus/driver_trucker_3.png
+b662973c7b059b9e575dc0d5adfbab1a2a033d30 economy/assets/economy/textures/entity/bus/driver_trucker_4.png
+070768147e32baabefb15fd76c25120296bdbc29 economy/assets/economy/textures/entity/bus/driver_veteran_1.png
+1583acb99a3707f22b92d9da2da20d764d3a0afe economy/assets/economy/textures/entity/bus/driver_young_1.png
+003f579ccec838a001542b3b95bc11694784c61f economy/assets/economy/textures/entity/bus/driver_young_2.png
 a2f99ff28e83ed3e3d5db17a9482d9372892caa2 economy/assets/economy/textures/entity/bus/drunk_1.png
 e33abb3331587585d0dc44705c73917cdb02992b economy/assets/economy/textures/entity/bus/drunk_2.png
 4282976cac5b495000e2cf09923a2fb0b33f7ca2 economy/assets/economy/textures/entity/bus/drunk_3.png
@@ -989,6 +1001,7 @@ f15215cd8a3211f0ea3cf28dddebe6e28a2a34eb economy/bus.yml
 f33c39b79f3dcf76c6623c8c580ef6933e3f0a0b economy/bus.yml
 f81a55ae862cd76c0c0d1f9c0be248acf6766040 economy/bus.yml
 02792cc0bc3af586d18d015edd01bf52b929fc17 economy/bus_scenes.yml
+bcdb980abe142452f5de467a8212bc96dfa63e93 economy/consign.yml
 8d93e15f9b539d2460209c983e7da12811e399dd economy/crop-blocks.yml
 c838f00f3a85ea081b0bd52deca3e5f44d7467f1 economy/crop-blocks.yml
 258c154bf988f0599a64c21761af35c35dd2e952 economy/crops/crops.yml
@@ -998,6 +1011,8 @@ c838f00f3a85ea081b0bd52deca3e5f44d7467f1 economy/crop-blocks.yml
 88ef03303ff504a7f02273485ff55e13fe721c5c economy/crops/crops.yml
 8cc2d53ba14fe7e7d77bb23479ab474d94e46ff8 economy/crops/crops.yml
 f37b2389599e39d255f363edf659df5a2c749c24 economy/crops/crops.yml
+12fa6065ca21a028860be9e151945ae06361e8f7 economy/drivers.yml
+bfb53f7cb3233dad5227f7d9725fcbc8a072d6b9 economy/drivers.yml
 379a2320c087123e4a8e9d02166c7084398e28c9 economy/events.yml
 71abc9cc9bd950374d4520bbc337237fc6851aad economy/events.yml
 76b354cfc8cf0a3ece3813f365300c0ad7ccad34 economy/events.yml
@@ -1062,9 +1077,11 @@ e6841f190a18475a112f7bf7efd6df9e017854ad economy/items/bus.yml
 5ddb6a316f5ebf330293a14453c5e98a240ca617 economy/items/crops.yml
 606de3b448f1a27ce84ca288118a805ca34c6226 economy/items/crops.yml
 ecc2163f4e4fe293972072dc3480313c9aca2049 economy/items/crops.yml
+802cebbcae10e45d9acc2317fabd1b6ec12a02d2 economy/items/drivers.yml
 11cfcccf963aa026f874900ef948543b214cf75d economy/items/fish.yml
 40576d08539a05dad2644eda8457b1784d9c5305 economy/items/fish.yml
 ebab05590b97010c6c68269cd99d669155026338 economy/items/fish.yml
+b738f86a0e1eaa2e47f8121340a724f99f3b1c42 economy/items/freight.yml
 0bc5cb6f17257ebbd1d703f4ba87ca29d7f506a1 economy/items/gamble.yml
 71c274ed5ae363975dedd602abda55e40b071c70 economy/items/gamble.yml
 9236136c724d7ca25d4a287c785edbf050ee3a2a economy/items/gamble.yml
@@ -1196,6 +1213,9 @@ ec79c963203836ba4113e8ebd5ca161bbc6932c1 economy/menus/bus_nav.yml
 915b836fccc6ea5b3d2aec9fa4095926b1116413 economy/menus/codex.yml
 a7c439e48cc41260eb075935595ff01f23197a3d economy/menus/codex.yml
 c754ca9440445007d8ffdf32670ac2f355da4519 economy/menus/codex.yml
+15baf8220f3eb826b48678f3ca220120a2863056 economy/menus/drivers.yml
+21bf8e26201b9813e56effae6a336ba2a5ab0b55 economy/menus/drivers.yml
+9edf5317dd7f2a84f8fc864b3132f7d3c12d299e economy/menus/freight.yml
 cc8e522007ac86902685d630b9cf88849d572f31 economy/menus/guide.yml
 047f4b387dbfa41d15112c4116149ca42d3e8c60 economy/menus/hub.yml
 0d095d7dd105e9d7eed4e6473a968a74c3a6afda economy/menus/hub.yml
@@ -2651,6 +2671,7 @@ a7a1db1bde18bbe5fc53ff5c7dc64dccad57ce61 economy/textures/dried_fish_stirfry.png
 1b8038e2da7ffaed9db225fd4f4443a9193f4e00 economy/textures/dried_pollack.png
 7e8a7b91e5a2a0fef3c4146dd22e88fba7ef88fc economy/textures/dried_pollack.png
 7592b97d035b25cfc6350dcd2f2e5d0490434bbe economy/textures/dried_zucchini.png
+9d2ad9bacee9f5f6652252a3eeb0f9ff0cffb6d5 economy/textures/driver_manual.png
 43fb1bb205d650a4860d94c01054335797d1e2fb economy/textures/eel.png
 4d4e54a670debcb5fc45520c3a4d1ea47a779b65 economy/textures/eel.png
 757343b2c749dd62c8a07a46387a7f90263beb7c economy/textures/eel.png
@@ -2694,6 +2715,7 @@ d7547f4d86180f4cb9dddffaae8a269e5398042b economy/textures/flour.png
 5e9152dd91e477f9088bef1971d0965949aa4f0a economy/textures/flower_tea.png
 d6e69fe777240fa83233f03e3179854d75354687 economy/textures/flower_tea.png
 df5650085b73c1736a0416c98d40acf6c2a85901 economy/textures/flying_fish.png
+b01f4a8f52e696149cdf957fe8c1d07c2d630845 economy/textures/freight_crate.png
 e040d39989a8e7c70b0498c8e35d94aec42c3afb economy/textures/gamasot.png
 f7bdb1c95d59ef89cfb699bc4b939fc7861ea23f economy/textures/gamasot.png
 651f4dac400638d3dcf6245656d1b8399a75f38c economy/textures/gamja_jorim.png
@@ -3322,5 +3344,3 @@ d0c9b12037ae38a665675f16f7ca07ca5716eda3 economy/trade.yml
 29a09fd0739fce2641e0de9cfcb91d7cc1484342 economy/weights.yml
 77e5e817bc6376f4228b5fbfb7b56e82e6ac7e60 economy/weights.yml
 ef55663029060f245c43998d567e6de09599efe1 economy/weights.yml
-21bf8e26201b9813e56effae6a336ba2a5ab0b55 economy/menus/drivers.yml
-12fa6065ca21a028860be9e151945ae06361e8f7 economy/drivers.yml
