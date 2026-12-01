@@ -83,7 +83,9 @@ public final class DriverModule extends EcoModule {
     /** runs with a step on its way (the vehicle coming back): the tick leaves them alone */
     private final Set<Long> stepping = new HashSet<>();
     /** drivers and vehicles of a dispatch on its way (the run being stored, the vehicle sent away) */
-    private final Set<Long> pendingDrivers = new HashSet<>(), pendingVehicles = new HashSet<>();
+    private final Set<Long> pendingDrivers = new HashSet<>();
+    /** by vehicle: the run being stored for it (whose it is, its generation: it takes a slot already) */
+    private final Map<Long, DriverRun> pendingVehicles = new HashMap<>();
     /** owners hiring now (the driver being stored) */
     private final Set<UUID> hiring = new HashSet<>();
     /** the runs seen driving the 국도 where someone is near (README "기사") */
@@ -124,6 +126,9 @@ public final class DriverModule extends EcoModule {
             }
         }
         every(400L, this::tick);   // every 20 s
+        // the semi trucks (5th-generation slots) of whoever has a run out or is here, counted before they ask
+        for (DriverRun r : runs.values()) fifthGeneration(r.owner());
+        for (Player p : Bukkit.getOnlinePlayers()) fifthGeneration(p.getUniqueId());
         scenes = new DriverScenes(this, eco);
         riders = new DriverRiders(this, eco);
         coDrivers = new CoDrivers(this, eco);
@@ -147,6 +152,7 @@ public final class DriverModule extends EcoModule {
             drivers.clear();
             dorms.clear();
             runs.clear();
+            fifthSeen.clear();
             store.reset();
         });
         eco.getLogger().info("기사 " + drivers.size() + "명, 운송 중 " + runs.size() + "건");
@@ -386,8 +392,9 @@ public final class DriverModule extends EcoModule {
         return null;
     }
 
-    /** 해고: gone, half the 교본 spent on it back in the mailbox. */
+    /** 해고: gone, half the 교본 spent on it back (the inventory, the mailbox when it is full). */
     String fire(Player p, Driver d) {
+        if (coDrivers != null && coDrivers.seated(d.id)) return "driver.fire-co";
         if (occupied(d)) return "driver.fire-busy";
         drivers.remove(d.id);
         store.delete(d.id);
@@ -430,26 +437,70 @@ public final class DriverModule extends EcoModule {
         return s;
     }
 
-    /** each owner's semi trucks counted (README "5세대 대형 트럭"): {how many, when counted} */
+    /** each owner's semi trucks counted (README "5세대 대형 트럭"): {how many (-1: not counted yet), when asked} */
     private final Map<UUID, long[]> semis = new HashMap<>();
+    /** owners seen with a 5th-generation vehicle that is no semi truck (탑차 · 트랙터: nothing lists them), since the start */
+    private final Set<UUID> fifthSeen = new HashSet<>();
 
     /**
-     * How many 5th-generation semi trucks an owner has (their 5th-generation dispatch slots, at most the spec's): the last
-     * count, counted again in the background when it is older than half a minute (the first ask answers 0).
+     * How many 5th-generation semi trucks an owner has: the last count, counted again in the background when it is older
+     * than half a minute. Asked for at login and for whoever has a run out at the start, so it is there when a screen
+     * opens; 0 until the first count is back.
      */
     int fifthGeneration(UUID owner) {
+        return Math.max(0, semiCount(owner));
+    }
+
+    /** The same, -1 while the first count is not back yet. */
+    private int semiCount(UUID owner) {
         long[] c = semis.get(owner);
         if ((c == null || now() - c[1] > 30_000) && core.vehicles() != null) {
-            semis.put(owner, new long[]{c == null ? 0 : c[0], now()});
+            semis.put(owner, new long[]{c == null ? -1 : c[0], now()});
             core.vehicles().semisOf(owner).thenAccept(ids -> sync(() -> semis.put(owner, new long[]{ids.size(), now()})));
         }
-        return c == null ? 0 : (int) c[0];
+        return c == null ? -1 : (int) c[0];
     }
 
     /** An owner's semi trucks changed (bought, given): counted again. */
     public void semisChanged(UUID owner) {
-        semis.remove(owner);
+        long[] c = semis.remove(owner);
+        if (c != null && c[0] >= 0) semis.put(owner, new long[]{c[0], 0});   // the old count until the new one is back
         fifthGeneration(owner);
+    }
+
+    /** An owner was seen with a vehicle of this generation (a sealed load listed, a run sent). */
+    private void fifthSeen(UUID owner, int generation) {
+        if (generation >= 5) fifthSeen.add(owner);
+    }
+
+    /** Whether an owner has a 5th-generation vehicle as far as known: a semi truck, a run out with one, one seen sealed. */
+    private boolean hasFifth(UUID owner) {
+        if (fifthGeneration(owner) > 0 || fifthSeen.contains(owner)) return true;
+        for (DriverRun r : runs.values()) if (r.owner().equals(owner) && r.generation() >= 5) return true;
+        return false;
+    }
+
+    /**
+     * An owner's slots for runs of this generation's group. The semi trucks not counted yet (the moment after a login):
+     * the most the spec gives, never a "no slot" that is not true.
+     */
+    int slotsOf(UUID owner, int generation) {
+        int n = semiCount(owner);
+        return spec.slots(DriverSpec.slotGroup(generation), n < 0 ? Integer.MAX_VALUE : n);
+    }
+
+    /** An owner's runs out or leaving now with vehicles of this generation's group. */
+    int slotsUsed(UUID owner, int generation) {
+        int group = DriverSpec.slotGroup(generation), used = 0;
+        for (DriverRun r : runs.values()) if (r.owner().equals(owner) && DriverSpec.slotGroup(r.generation()) == group) used++;
+        for (DriverRun r : pendingVehicles.values()) if (r.owner().equals(owner) && DriverSpec.slotGroup(r.generation()) == group) used++;
+        return used;
+    }
+
+    /** How many more runs an owner may send now, over the generations they can use (배차 화면 "더 보낼 수 있는 차"). */
+    int freeSlots(UUID owner) {
+        int n = semiCount(owner);
+        return spec.freeSlots(hasFifth(owner), n < 0 ? Integer.MAX_VALUE : n, slotsUsed(owner, 4), slotsUsed(owner, 5));
     }
 
     /** A driver's grade id, its care (as it works) and traits, for a contract (계약: A · S only). */
@@ -457,35 +508,42 @@ public final class DriverModule extends EcoModule {
 
     /** Whether an owner has a free slot for a run with a vehicle of this generation. */
     boolean freeSlot(UUID owner, int generation) {
-        boolean fifth = generation >= 5;
-        int used = 0;
-        for (DriverRun r : runs.values()) if (r.owner().equals(owner) && (r.generation() >= 5) == fifth) used++;
-        for (long v : pendingVehicles) {
-            Hauled h = core.vehicles().hauled(v);
-            if (h != null && h.owner().equals(owner)) used++;
-        }
-        return used < spec.slots(fifth ? 5 : 4, fifthGeneration(owner));
+        return slotsUsed(owner, generation) < slotsOf(owner, generation);
     }
 
-    /** Why this vehicle may not go with this driver now (a message key), or null. */
+    /** A refusal in words: its message, with the numbers the ones about slots show. */
+    String whyText(Player p, Hauled h, String why) {
+        VehicleSpec vs = h == null ? null : drivable(h.item());
+        int gen = vs == null ? 4 : vs.generation();
+        return Lang.raw(why, "used", slotsUsed(p.getUniqueId(), gen), "all", slotsOf(p.getUniqueId(), gen));
+    }
+
+    /** Why this vehicle may not go with this driver now (a message key), or null. No driver given: the vehicle alone. */
     String refusal(Player p, Hauled h, Driver d) {
+        String why = vehicleRefusal(p, h);
+        if (why != null || d == null) return why;
+        return crewRefusal(p, h, drivable(h.item()), d);
+    }
+
+    /** Why this vehicle may not go with any driver now (a message key), or null. */
+    private String vehicleRefusal(Player p, Hauled h) {
         if (h == null) return "driver.why-gone";
         if (!h.owner().equals(p.getUniqueId())) return "driver.why-not-yours";
-        VehicleSpec vs = drivable(h.item());
-        if (vs == null) return "driver.why-generation";
-        if (pendingVehicles.contains(h.id()) || core.vehicles().isAway(h.id())) return "driver.busy";
-        String why = eco.docks().driverRefusal(h);
-        if (why != null) return why;
-        if (d == null) return null;
+        if (drivable(h.item()) == null) return "driver.why-generation";
+        if (pendingVehicles.containsKey(h.id()) || core.vehicles().isAway(h.id())) return "driver.busy";
+        return eco.docks().driverRefusal(h);
+    }
+
+    /** Why this driver may not take a vehicle that may go (vs: its spec) now (a message key), or null. */
+    private String crewRefusal(Player p, Hauled h, VehicleSpec vs, Driver d) {
         if (!d.owner.equals(p.getUniqueId())) return "driver.why-not-yours";
         if (d.busy() || pendingDrivers.contains(d.id)) return "driver.why-driver-busy";
         if (coDrivers != null && coDrivers.seated(d.id)) return "driver.why-co-seated";
         if (!freeSlot(p.getUniqueId(), vs.generation())) return "driver.why-no-slot";
         // 계약: only A · S drivers take a load with a contract on it
-        CargoTrip ct = eco.docks().trip(h.id());
-        if (ct != null && eco.contracts() != null && !eco.contracts().driverMay(ct.id(), d.grade)) return "driver.why-contract-grade";
-        // 위탁 운송: [수동] goods only by hand, [자동] ones only with a driver whose share meets their owner's minimum
         CargoTrip t = eco.docks().trip(h.id());
+        if (t != null && eco.contracts() != null && !eco.contracts().driverMay(t.id(), d.grade)) return "driver.why-contract-grade";
+        // 위탁 운송: [수동] goods only by hand, [자동] ones only with a driver whose share meets their owner's minimum
         if (t != null && eco.consign() != null) {
             String no = eco.consign().driverRefusal(t, spec.ratio(vs.generation(), grade(d), stats(d)[1], d.edu));
             if (no != null) return no;
@@ -516,13 +574,16 @@ public final class DriverModule extends EcoModule {
         return out;
     }
 
-    /** The generation an owner's drivers are reckoned with on the boards: 5 with a 5th-generation vehicle, else 4. */
+    /**
+     * The generation an owner's drivers are reckoned with on the boards and the cards: the highest the spec has with a
+     * 5th-generation vehicle (a semi truck, or one seen sealed or on a run), else 4.
+     */
     public int generationOf(UUID owner) {
-        return fifthGeneration(owner) > 0 ? 5 : 4;
+        return hasFifth(owner) && spec.drives(5) ? 5 : 4;
     }
 
-    /** What a run would be like: its share, its length (ms, before luck), what the owner would get. */
-    record Estimate(double ratio, double time, long millis, long pay) {}
+    /** What a run would be like: its share, its length (ms, before luck), what the owner would get, what selling it oneself pays. */
+    record Estimate(double ratio, double time, long millis, long pay, long total) {}
 
     Estimate estimate(Hauled h, Driver d) {
         CargoTrip t = eco.docks().trip(h.id());
@@ -533,8 +594,8 @@ public final class DriverModule extends EcoModule {
         double ratio = spec.ratio(vs.generation(), g, st[1], d.edu);
         double time = spec.timeMultiplier(vs.generation(), g, st[0], d.edu, d.traits, t.straight(), night(t.terminal()), false);
         long ms = DriverSpec.runMillis(spec.roundTripMillis(t.straight(), vs.speed()), time);
-        long pay = DriverSpec.share(dockPay(t), spec.payFactor(ratio, d.traits, false));
-        return new Estimate(ratio, time, ms, pay);
+        long total = dockPay(t);
+        return new Estimate(ratio, time, ms, DriverSpec.share(total, spec.payFactor(ratio, d.traits, false)), total);
     }
 
     /** What driving it there yourself pays (the promise x the dock's road, no 장신구). */
@@ -555,7 +616,7 @@ public final class DriverModule extends EcoModule {
         Hauled h = core.vehicles() == null ? null : core.vehicles().hauled(vehicle);
         String why = d == null ? "driver.why-no-driver" : refusal(p, h, d);
         if (why != null) {
-            p.sendMessage(Lang.msg(why));
+            p.sendMessage(Text.msg(whyText(p, h, why)));
             p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.5f, 1.2f);
             return;
         }
@@ -571,7 +632,8 @@ public final class DriverModule extends EcoModule {
         DriverRun draft = new DriverRun(0, p.getUniqueId(), d.id, vehicle, h.item(), vs.generation(), "dock", term == null ? t.terminal() : term.name(),
                 t.dock(), t.id(), t.straight(), now, DriverRun.sellAt(now, eta), eta, ratio, time, DriverRun.Status.RUNNING, 0, 0);
         pendingDrivers.add(d.id);
-        pendingVehicles.add(vehicle);
+        pendingVehicles.put(vehicle, draft);
+        fifthSeen(p.getUniqueId(), vs.generation());
         String vehicleName = h.name();
         store.start(draft).whenComplete((run, err) -> sync(() -> {
             if (err != null || run == null) {
@@ -663,7 +725,7 @@ public final class DriverModule extends EcoModule {
         }
         if (books > 0) giveBooks(r.owner(), books);
         eco.digest().tell(r.owner(), DIGEST, Lang.raw(lucky ? "driver.sold-lucky" : "driver.sold", "name", who, "dock", s.dock(),
-                "amount", EconomyModule.format(s.paid()), "books", books));
+                "amount", EconomyModule.format(s.paid())) + (books > 0 ? Lang.raw("driver.sold-books", "books", books) : ""));
     }
 
     /** Nothing sold: the trip void where it can be, the vehicle back with its load, the owner told. */
@@ -846,9 +908,12 @@ public final class DriverModule extends EcoModule {
         if (coDrivers != null && coDrivers.seated(d.id)) return Lang.raw("driver.state-co");
         DriverRun r = runs.get(d.run);
         if (r == null) return pendingDrivers.contains(d.id) ? Lang.raw("driver.state-leaving") : Lang.raw("driver.state-idle");
-        return r.status() == DriverRun.Status.RUNNING
-                ? Lang.raw("driver.state-out", "dock", r.dock(), "left", minutes(r.sell() - now()))
-                : Lang.raw("driver.state-back", "terminal", r.terminal(), "left", minutes(r.eta() - now()));
+        if (waitingBay.containsKey(r.id())) return Lang.raw("driver.state-bay", "terminal", r.terminal());
+        boolean out = r.status() == DriverRun.Status.RUNNING;
+        long left = (out ? r.sell() : r.eta()) - now();
+        if (left <= 0) return Lang.raw(out ? "driver.state-out-soon" : "driver.state-back-soon", "dock", r.dock(), "terminal", r.terminal());
+        return out ? Lang.raw("driver.state-out", "dock", r.dock(), "left", minutes(left))
+                : Lang.raw("driver.state-back", "terminal", r.terminal(), "left", minutes(left));
     }
 
     /** A head with a driver's face (its skin: a texture key, " slim" after it for the slim model); none: a plain head. */
@@ -867,20 +932,42 @@ public final class DriverModule extends EcoModule {
         return it;
     }
 
-    /** A driver as a card: name in its grade's colour, the three stats as bars, traits, level and education, what it is doing. */
+    /** One decimal at most: "1.7", "2". */
+    static String one(double v) {
+        return DriverSpec.Trait.number(Math.round(v * 10) / 10.0);
+    }
+
+    /** "직접 팔 때의 44.8% 받음 · 시간은 1.7배": a driver with the highest generation its owner has. */
+    private Component shareLine(Driver d) {
+        DriverSpec.Grade g = grade(d);
+        double[] st = stats(d);
+        int gen = generationOf(d.owner);
+        double time = Math.max(spec.timeFloor(), spec.baseTime(gen, g, st[0], d.edu) * (1 - spec.effect(d.traits, "time")));
+        return Lang.item("driver.card-share", "pct", pct(spec.ratio(gen, g, st[1], d.edu)), "times", one(time));
+    }
+
     ItemStack card(Driver d) {
+        return card(d, null);
+    }
+
+    /**
+     * A driver as a card: name in its grade's colour, the three stats as bars, traits, level and education, what it would
+     * make of this load (배차: the vehicle picked) or its share with the owner's vehicles, what it is doing.
+     */
+    ItemStack card(Driver d, Hauled load) {
         DriverSpec.Grade g = grade(d);
         double[] st = stats(d);
         int lv = level(d);
         ItemStack it = head(d.skin());
         List<Component> lore = new ArrayList<>();
-        lore.add(Lang.item("driver.card-stat", "stat", Lang.raw("driver.stat-driving"), "bar", bar(st[0]), "v", two(st[0])));
-        lore.add(Lang.item("driver.card-stat", "stat", Lang.raw("driver.stat-care"), "bar", bar(st[1]), "v", two(st[1])));
-        lore.add(Lang.item("driver.card-stat", "stat", Lang.raw("driver.stat-luck"), "bar", bar(st[2]), "v", two(st[2])));
+        lore.add(Lang.item("driver.card-stat", "stat", Lang.raw("driver.card-driving"), "bar", bar(st[0]), "v", two(st[0])));
+        lore.add(Lang.item("driver.card-stat", "stat", Lang.raw("driver.card-care"), "bar", bar(st[1]), "v", two(st[1])));
+        lore.add(Lang.item("driver.card-stat", "stat", Lang.raw("driver.card-luck"), "bar", bar(st[2]), "v", two(st[2])));
         lore.add(Lang.item("driver.card-traits", "traits", traitWords(d)));
         lore.add(Lang.item("driver.card-level", "level", lv, "edu", d.edu, "cap", spec.eduCap(lv)));
-        lore.add(Lang.item("driver.card-share", "ratio", pct(spec.ratio(4, g, st[1], d.edu)),
-                "time", String.format(Locale.ROOT, "%.2f", Math.max(spec.timeFloor(), spec.baseTime(4, g, st[0], d.edu) * (1 - spec.effect(d.traits, "time"))))));
+        Estimate e = load == null ? null : estimate(load, d);
+        if (e != null) lore.add(Lang.item("driver.card-estimate", "amount", EconomyModule.format(e.pay()), "time", minutes(e.millis())));
+        else lore.add(shareLine(d));
         lore.add(Text.item(status(d)));
         it.editMeta(m -> {
             m.itemName(Lang.item("driver.card-name", "color", g.color(), "grade", g.name(), "name", d.name));
@@ -956,6 +1043,8 @@ public final class DriverModule extends EcoModule {
                 out.add(c);
             }
             shown = ids;
+            // nobody yet: a note in the first cell (a click on it does nothing: `shown` is empty)
+            if (out.isEmpty()) out.add(pane(Material.PAPER, Lang.raw("driver.list-empty")));
             return out;
         }
 
@@ -997,7 +1086,9 @@ public final class DriverModule extends EcoModule {
                     lore.add(Lang.item("driver.hire-price", "price", EconomyModule.format(spec.hirePrice())));
                     lore.add(Lang.item("driver.hire-odds"));
                     lore.add(Lang.item("driver.hire-room", "have", of(u).size(), "all", dorm(u)));
+                    lore.add(Lang.item("driver.hire-slots", "four", spec.slots(4, 0), "max", spec.slots(5, Integer.MAX_VALUE)));
                     if (armed.on("driver:hire", now())) lore.add(Lang.item("driver.confirm"));
+                    if (of(u).isEmpty()) base.editMeta(m -> m.setEnchantmentGlintOverride(true));   // where to start
                 }
                 case "driver:dorm" -> {
                     int now = dorm(u);
@@ -1024,7 +1115,11 @@ public final class DriverModule extends EcoModule {
             Player p = v.player();
             switch (action) {
                 case "driver:runs" -> {
-                    showRuns(p);
+                    // (the lines go to the chat: never behind the open menu)
+                    Bukkit.getScheduler().runTask(eco, () -> {
+                        p.closeInventory();
+                        showRuns(p);
+                    });
                     return;
                 }
                 case "driver:dispatch" -> {
@@ -1139,6 +1234,7 @@ public final class DriverModule extends EcoModule {
     @EventHandler
     public void onJoin(org.bukkit.event.player.PlayerJoinEvent e) {
         if (riders != null) riders.join(e.getPlayer());
+        fifthGeneration(e.getPlayer().getUniqueId());   // their semi trucks counted before they open a screen
     }
 
     public void showRuns(Player p) {
@@ -1182,7 +1278,8 @@ public final class DriverModule extends EcoModule {
         @Override
         public Map<String, String> placeholders(MenuView v) {
             Driver d = driver(v.player());
-            return Map.of("name", d == null ? "-" : d.name, "charm", Lang.raw(useCharm ? "driver.charm-on" : "driver.charm-off"));
+            return Map.of("name", d == null ? "-" : d.name, "charm", Lang.raw(!useCharm ? "driver.charm-off"
+                    : charms(v.player()) > 0 ? "driver.charm-on" : "driver.charm-on-none"));
         }
 
         @Override
@@ -1199,15 +1296,19 @@ public final class DriverModule extends EcoModule {
                 case "driver:edu" -> {
                     if (d.edu >= spec.steps().size()) lore.add(Lang.item("driver.edu-max-lore"));
                     else {
-                        int to = d.edu + 1;
+                        int to = d.edu + 1, gen = generationOf(d.owner);
                         double[] st = stats(d);
-                        lore.add(Lang.item("driver.edu-line", "to", to, "now", pct(spec.ratio(5, g, st[1], d.edu)), "next", pct(spec.ratio(5, g, st[1], to))));
+                        // what one more step is worth with the owner's own vehicles: of a load that sells for 100,000
+                        lore.add(Lang.item("driver.edu-line", "to", to,
+                                "now", EconomyModule.format(DriverSpec.share(100_000, spec.payFactor(gen, g, st[1], d.edu, d.traits, false))),
+                                "next", EconomyModule.format(DriverSpec.share(100_000, spec.payFactor(gen, g, st[1], to, d.traits, false)))));
+                        double faster = spec.eduTimeCut(gen, g, st[0], d.edu, to);
+                        if (faster >= 0.0005) lore.add(Lang.item("driver.edu-time", "pct", one(faster * 100)));
                         lore.add(Lang.item("driver.cost-line", "cost", EconomyModule.format(spec.eduCost(g, to)), "books", spec.eduBooks(to),
                                 "have", books(p)));
                         lore.add(Lang.item("driver.chance-line", "chance", Math.round(spec.eduChance(to) * 100),
                                 "drop", Lang.raw(to >= spec.dropFrom() ? "driver.drop-yes" : "driver.drop-no")));
-                        int cap = spec.eduCap(level(d));
-                        if (to > cap) lore.add(Lang.item("driver.edu-cap", "cap", cap));
+                        if (to > spec.eduCap(level(d))) lore.add(Lang.item("driver.edu-cap", "need", spec.levelForEdu(to), "level", level(d)));
                     }
                 }
                 case "driver:retrain" -> {
@@ -1221,10 +1322,15 @@ public final class DriverModule extends EcoModule {
                 }
                 case "driver:charm" -> lore.add(Lang.item("driver.charm-line", "have", charms(p)));
                 case "driver:fire" -> {
-                    lore.add(Lang.item("driver.fire-line", "books", (int) Math.floor(d.books * spec.fireRefund())));
-                    if (d.busy()) lore.add(Lang.item("driver.fire-busy-lore"));
+                    int back = (int) Math.floor(d.books * spec.fireRefund());
+                    if (back > 0) lore.add(Lang.item("driver.fire-line", "books", back));
+                    if (coDrivers.seated(d.id)) lore.add(Lang.item("driver.fire-co"));
+                    else if (occupied(d)) lore.add(Lang.item("driver.fire-busy-lore"));
                 }
-                case "driver:dispatch" -> lore.addAll(Lang.items("driver.dispatch-lore"));
+                case "driver:dispatch" -> {
+                    lore.addAll(Lang.items("driver.dispatch-lore"));
+                    if (d.busy() || pendingDrivers.contains(d.id)) lore.add(Lang.item("driver.dispatch-busy-lore"));
+                }
                 case "driver:codrive" -> {
                     if (coDrivers.seated(d.id)) lore.add(Lang.item("driver.co-off-lore"));
                     else {
@@ -1240,20 +1346,16 @@ public final class DriverModule extends EcoModule {
                             int lv = level(d);
                             lore.add(Lang.item("driver.xp-line", "level", lv, "max", spec.maxLevel()));
                             if (lv < spec.maxLevel()) lore.add(Lang.item("driver.xp-next", "xp", Math.round(d.xp), "next", Math.round(spec.xpFor(lv + 1))));
-                            lore.add(Lang.item("driver.xp-cap", "cap", spec.eduCap(lv)));
-                            // (받는 돈 · 시간 per generation: here since the 조수석 button took its cell)
-                            double[] st = stats(d);
-                            for (int gen : spec.vehicles().keySet()) {
-                                double time = Math.max(spec.timeFloor(), spec.baseTime(gen, g, st[0], d.edu) * (1 - spec.effect(d.traits, "time")));
-                                lore.add(Lang.item("driver.share-line", "gen", gen, "ratio", pct(spec.ratio(gen, g, st[1], d.edu)),
-                                        "time", String.format(Locale.ROOT, "%.2f", time)));
-                            }
-                            lore.add(Lang.item("driver.share-note"));
+                            int[] next = spec.nextCap(lv);
+                            if (next == null) lore.add(Lang.item("driver.xp-cap-last", "cap", spec.eduCap(lv)));
+                            else lore.add(Lang.item("driver.xp-cap", "cap", spec.eduCap(lv), "next", next[0], "nextCap", next[1]));
+                            // (받는 돈 · 시간 with the owner's vehicles: here since the 조수석 button took its cell)
+                            lore.add(shareLine(d));
                         }
                         case 'q' -> {
                             for (DriverSpec.Pick pick : d.traits) {
                                 DriverSpec.Trait t = spec.traits().get(pick.id());
-                                lore.add(Lang.item("driver.trait-line", "name", traitName(pick), "desc", t == null ? "" : t.desc()));
+                                lore.add(Lang.item("driver.trait-line", "name", traitName(pick), "desc", t == null ? "" : t.describe(pick.weak())));
                             }
                             if (d.traits.isEmpty()) lore.add(Lang.item("driver.trait-none"));
                         }
@@ -1265,8 +1367,7 @@ public final class DriverModule extends EcoModule {
                 default -> {
                     if (a.startsWith("driver:refine:")) {
                         String stat = a.substring("driver:refine:".length());
-                        lore.add(Lang.item("driver.refine-line", "stat", statName(stat), "v", two(d.stat(stat)),
-                                "lo", two(g.lo()), "hi", two(g.hi())));
+                        lore.add(Lang.item("driver.refine-line", "v", two(d.stat(stat)), "lo", two(g.lo()), "hi", two(g.hi())));
                         lore.add(Lang.item("driver.refine-left", "left", Math.max(0, spec.refines() - d.refines), "all", spec.refines()));
                         if (d.refines < spec.refines()) lore.add(Lang.item("driver.cost-line", "cost", EconomyModule.format(spec.refineCost(g)),
                                 "books", spec.refineBooks(d.refines), "have", books(p)));
@@ -1322,6 +1423,16 @@ public final class DriverModule extends EcoModule {
                 default -> { }
             }
             if (!action.equals("driver:edu") && !action.equals("driver:retrain") && !action.equals("driver:fire") && !action.startsWith("driver:refine:")) return;
+            // what cannot be done is said at the first click: nothing to confirm
+            String never = null;
+            if (action.equals("driver:edu") && d.edu < spec.steps().size() && d.edu + 1 > spec.eduCap(level(d))) never = "driver.edu-level";
+            else if (action.equals("driver:fire") && coDrivers.seated(d.id)) never = "driver.fire-co";
+            else if (action.equals("driver:fire") && occupied(d)) never = "driver.fire-busy";
+            if (never != null) {
+                p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.5f, 1.2f);
+                v.fail(Lang.mm(never, "need", spec.levelForEdu(d.edu + 1), "level", level(d)));
+                return;
+            }
             if (!armed.click(action, now())) {
                 p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.4f);
                 v.refresh();
@@ -1341,7 +1452,7 @@ public final class DriverModule extends EcoModule {
             if (no != null) {
                 p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.5f, 1.2f);
                 v.refresh();
-                v.fail(Lang.mm(no));
+                v.fail(Lang.mm(no, "need", spec.levelForEdu(Math.min(d.edu + 1, spec.steps().size())), "level", level(d)));
                 return;
             }
             v.refresh();
@@ -1356,12 +1467,14 @@ public final class DriverModule extends EcoModule {
     // 배차 (the terminal's 기사 사무소, /기사 배차)
     // ------------------------------------------------------------------------------------------
 
-    static final int D_VEHICLES = 0, D_DRIVERS = 18, D_INFO = 45, D_TOGETHER = 47, D_CONFIRM = 49, D_CANCEL = 53;
+    static final int D_VEHICLES = 0, D_DRIVERS = 18, D_INFO = 45, D_TOGETHER = 47, D_CONFIRM = 49, D_BACK = 52, D_CANCEL = 53;
 
     /** The dispatch screen: the owner's sealed loads standing in a terminal's bay (top), their drivers (middle), confirm. */
     final class Dispatch implements InventoryHolder {
         final List<Long> vehicles = new ArrayList<>(), crew = new ArrayList<>();
         long vehicle, driver;
+        /** the driver was picked by hand (or asked for): kept whichever vehicle is picked next, busy or not (the screen says why not) */
+        boolean chosen;
         /** 같이 타기: the owner rides along in the passenger seat from the terminal */
         boolean together;
         Inventory inventory;
@@ -1384,29 +1497,64 @@ public final class DriverModule extends EcoModule {
         for (Driver d : of(p.getUniqueId())) s.crew.add(d.id);
         s.vehicle = vehicle > 0 ? vehicle : s.vehicles.size() == 1 ? s.vehicles.getFirst() : 0;
         Driver want = driver > 0 ? drivers.get(driver) : null;
-        if (want != null && !want.busy()) s.driver = driver;
-        else if (s.driver == 0) {   // the idle driver with the best share
-            Driver best = null;
-            for (long id : s.crew) {
-                Driver d = drivers.get(id);
-                if (d == null || occupied(d)) continue;
-                if (best == null || spec.ratio(4, grade(d), stats(d)[1], d.edu) > spec.ratio(4, grade(best), stats(best)[1], best.edu)) best = d;
-            }
-            if (best != null) s.driver = best.id;
-        }
+        if (want != null && want.owner.equals(p.getUniqueId())) {
+            s.driver = driver;
+            s.chosen = true;
+        } else autoPick(s, p);
         s.inventory = Bukkit.createInventory(s, 54, Lang.mm("driver.dispatch-title"));
         drawDispatch(s, p);
         p.openInventory(s.inventory);
         p.playSound(p.getLocation(), Sound.BLOCK_BARREL_OPEN, 0.6f, 1.1f);
     }
 
+    /**
+     * Picks the driver for the screen: of those who may take the picked vehicle now, the one who would bring the most for
+     * it (the sooner back of two the same). No vehicle picked, or one that cannot go at all: the idle driver with the best
+     * share. Nobody: none.
+     */
+    private void autoPick(Dispatch s, Player p) {
+        Hauled h = s.vehicle > 0 ? core.vehicles().hauled(s.vehicle) : null;
+        VehicleSpec vs = h == null ? null : drivable(h.item());
+        boolean real = h != null && vehicleRefusal(p, h) == null;
+        int gen = vs != null ? vs.generation() : generationOf(p.getUniqueId());
+        Driver best = null;
+        double bestPay = -1, bestTime = 0;
+        for (long id : s.crew) {
+            Driver d = drivers.get(id);
+            if (d == null || occupied(d)) continue;
+            double pay, time = 0;
+            if (real) {
+                if (crewRefusal(p, h, vs, d) != null) continue;
+                Estimate e = estimate(h, d);
+                pay = e == null ? 0 : e.pay();
+                time = e == null ? 0 : e.millis();
+            } else pay = spec.payFactor(gen, grade(d), stats(d)[1], d.edu, d.traits, false);
+            if (best == null || pay > bestPay || (pay == bestPay && time < bestTime)) {
+                best = d;
+                bestPay = pay;
+                bestTime = time;
+            }
+        }
+        s.driver = best == null ? 0 : best.id;
+    }
+
     private static ItemStack pane(Material m, String name) {
-        ItemStack s = new ItemStack(m);
+        return named(new ItemStack(m), name);
+    }
+
+    private static ItemStack named(ItemStack s, String name) {
         s.editMeta(meta -> {
             meta.itemName(Text.item(name));
             meta.setMaxStackSize(1);
         });
         return s;
+    }
+
+    /** Whether the player stands too far from this load to be picked up by its car as it leaves (같이 타기). */
+    private static boolean tooFarToRide(Player p, Hauled h) {
+        if (h == null || h.world() == null) return false;
+        double[] c = h.centre();
+        return !p.getWorld().equals(h.world()) || p.getLocation().distance(new Location(h.world(), c[0], c[1], c[2])) > DriverRiders.PICKUP;
     }
 
     private void drawDispatch(Dispatch s, Player p) {
@@ -1419,55 +1567,75 @@ public final class DriverModule extends EcoModule {
             Hauled h = core.vehicles().hauled(id);
             CargoTrip t = eco.docks().trip(id);
             boolean on = id == s.vehicle;
-            ItemStack icon = pane(on ? Material.CHEST_MINECART : Material.MINECART,
+            VehicleSpec vs = h == null ? null : drivable(h.item());
+            if (vs != null && p.getUniqueId().equals(h.owner())) fifthSeen(p.getUniqueId(), vs.generation());
+            // the vehicle's own item as its icon (the picked one glints)
+            ItemStack icon = named(h == null ? new ItemStack(Material.MINECART) : Items.create(h.item(), 1).orElseGet(() -> new ItemStack(Material.MINECART)),
                     Lang.raw(on ? "driver.vehicle-on" : "driver.vehicle", "vehicle", h == null ? "#" + id : h.name()));
             List<Component> lore = new ArrayList<>();
             if (t != null) {
-                lore.add(Lang.item("driver.vehicle-trip", "terminal", t.terminal(), "dock", t.dock(), "far", Math.round(t.straight())));
+                lore.add(Lang.item("driver.vehicle-trip", "terminal", t.terminal(), "dock", t.dock(), "far", String.format("%,d", Math.round(t.straight()))));
                 lore.add(Lang.item("driver.vehicle-total", "total", EconomyModule.format(dockPay(t))));
             }
-            String why = refusal(p, h, null);
-            if (why != null) lore.add(Lang.item("driver.vehicle-no", "why", Lang.raw(why)));
+            String why = vehicleRefusal(p, h);
+            if (why != null) lore.add(Lang.item("driver.vehicle-no", "why", whyText(p, h, why)));
             icon.editMeta(m -> {
                 m.lore(lore);
                 if (on) m.setEnchantmentGlintOverride(true);
             });
             inv.setItem(D_VEHICLES + i, icon);
         }
-        if (s.crew.isEmpty()) inv.setItem(22, pane(Material.BARRIER, Lang.raw("driver.dispatch-no-driver")));
-        for (int i = 0; i < Math.min(18, s.crew.size()); i++) {
-            Driver d = drivers.get(s.crew.get(i));
-            if (d == null) continue;
-            ItemStack c = card(d);
-            if (d.id == s.driver) c.editMeta(m -> m.setEnchantmentGlintOverride(true));
-            inv.setItem(D_DRIVERS + i, c);
-        }
         Hauled h = s.vehicle > 0 ? core.vehicles().hauled(s.vehicle) : null;
         Driver d = s.driver > 0 ? drivers.get(s.driver) : null;
+        VehicleSpec picked = h == null ? null : drivable(h.item());
+        String vehicleNo = h == null ? "driver.why-pick-vehicle" : vehicleRefusal(p, h);
+        if (s.crew.isEmpty()) inv.setItem(22, pane(Material.BARRIER, Lang.raw("driver.dispatch-no-driver")));
+        for (int i = 0; i < Math.min(18, s.crew.size()); i++) {
+            Driver c = drivers.get(s.crew.get(i));
+            if (c == null) continue;
+            // what each would make of the picked load, and why this one cannot take it
+            ItemStack card = card(c, h);
+            String no = vehicleNo == null ? crewRefusal(p, h, picked, c) : null;
+            boolean on = c.id == s.driver;
+            if (no != null || on) card.editMeta(m -> {
+                if (no != null) {
+                    List<Component> lore = m.lore() == null ? new ArrayList<>() : new ArrayList<>(m.lore());
+                    lore.add(Lang.item("driver.vehicle-no", "why", whyText(p, h, no)));
+                    m.lore(lore);
+                }
+                if (on) m.setEnchantmentGlintOverride(true);
+            });
+            inv.setItem(D_DRIVERS + i, card);
+        }
         ItemStack info = pane(Material.WRITABLE_BOOK, Lang.raw("driver.dispatch-info"));
-        List<Component> infoLore = new ArrayList<>(Lang.items("driver.dispatch-info-lore",
-                "slots", spec.slots(4, 0) - (int) runs.values().stream().filter(r -> r.owner().equals(p.getUniqueId()) && r.generation() < 5).count()));
+        List<Component> infoLore = new ArrayList<>(Lang.items("driver.dispatch-info-lore", "free", freeSlots(p.getUniqueId())));
         info.editMeta(m -> m.lore(infoLore));
         inv.setItem(D_INFO, info);
+        inv.setItem(D_BACK, pane(Material.ARROW, Lang.raw("driver.dispatch-back")));
         inv.setItem(D_CANCEL, pane(Material.BARRIER, Lang.raw("driver.dispatch-cancel")));
+        // 같이 타기: only from the terminal (the car picks them up as it leaves)
+        boolean far = tooFarToRide(p, h);
+        if (far) s.together = false;
         ItemStack together = pane(s.together ? Material.SADDLE : Material.LEATHER, Lang.raw(s.together ? "driver.together-on" : "driver.together-off"));
         together.editMeta(m -> {
-            m.lore(Lang.items("driver.together-lore"));
+            List<Component> lore = new ArrayList<>(Lang.items("driver.together-lore"));
+            if (far) lore.add(Lang.item("driver.together-far"));
+            m.lore(lore);
             if (s.together) m.setEnchantmentGlintOverride(true);
         });
         inv.setItem(D_TOGETHER, together);
-        String why = h == null ? "driver.why-pick-vehicle" : d == null ? "driver.why-pick-driver" : refusal(p, h, d);
+        String why = vehicleNo != null ? vehicleNo : d == null ? "driver.why-pick-driver" : crewRefusal(p, h, picked, d);
         if (why == null) {
             Estimate e = estimate(h, d);
             ItemStack ok = pane(Material.EMERALD_BLOCK, Lang.raw("driver.dispatch-confirm", "name", d.name));
             if (e != null) ok.editMeta(m -> m.lore(List.of(
-                    Lang.item("driver.estimate-pay", "amount", EconomyModule.format(e.pay()), "ratio", pct(e.ratio())),
+                    Lang.item("driver.estimate-pay", "amount", EconomyModule.format(e.pay()), "total", EconomyModule.format(e.total())),
                     Lang.item("driver.estimate-time", "time", minutes(e.millis()), "sell", minutes(e.millis() / 2)),
                     Lang.item("driver.estimate-note"))));
             inv.setItem(D_CONFIRM, ok);
         } else {
             ItemStack no = pane(Material.GRAY_DYE, Lang.raw("driver.dispatch-cannot"));
-            no.editMeta(m -> m.lore(List.of(Lang.item("driver.vehicle-no", "why", Lang.raw(why)))));
+            no.editMeta(m -> m.lore(List.of(Lang.item("driver.vehicle-no", "why", whyText(p, h, why)))));
             inv.setItem(D_CONFIRM, no);
         }
     }
@@ -1480,12 +1648,23 @@ public final class DriverModule extends EcoModule {
         int slot = e.getSlot();
         if (slot >= D_VEHICLES && slot < D_VEHICLES + s.vehicles.size() && slot < D_DRIVERS) {
             s.vehicle = s.vehicles.get(slot - D_VEHICLES);
+            if (!s.chosen) autoPick(s, p);   // the best driver for this one
         } else if (slot >= D_DRIVERS && slot < D_DRIVERS + Math.min(18, s.crew.size())) {
             s.driver = s.crew.get(slot - D_DRIVERS);
+            s.chosen = true;
         } else if (slot == D_CANCEL) {
             p.closeInventory();
             return;
+        } else if (slot == D_BACK) {
+            Bukkit.getScheduler().runTask(eco, () -> open(p));
+            return;
         } else if (slot == D_TOGETHER) {
+            Hauled h = s.vehicle > 0 ? core.vehicles().hauled(s.vehicle) : null;
+            if (!s.together && tooFarToRide(p, h)) {
+                p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.5f, 1.2f);
+                drawDispatch(s, p);
+                return;
+            }
             s.together = !s.together;
         } else if (slot == D_CONFIRM) {
             if (s.vehicle <= 0 || s.driver <= 0) return;
@@ -1510,7 +1689,7 @@ public final class DriverModule extends EcoModule {
 
     private void admin() {
         STSVPlugin.get().admin().add(EcoPlugin.ADMIN_OWNER, "기사", "지급 <플레이어> <등급> | 목록 <플레이어> | 운송 <플레이어> | 끝내기 <운송번호> | 교본 <플레이어> <개수>",
-                "기사: 등급(C·B·A·S)의 기사 주기 (숙소 무시) / 그 사람의 기사 / 운송 중 · 최근 운송 / 운송을 지금 끝내기 (팔고 바로 돌아옴) / 운전 교본 주기 (우편함)",
+                "기사: 등급(C·B·A·S)의 기사 주기 (숙소 무시) / 그 사람의 기사 / 운송 중 · 최근 운송 / 운송을 지금 끝내기 (팔고 바로 돌아옴) / 운전 교본 주기",
                 this::command,
                 (s, a) -> a.length == 1 ? List.of("지급", "목록", "운송", "끝내기", "교본")
                         : a.length == 2 && !a[0].equals("끝내기") ? Players.complete(s, a[1])

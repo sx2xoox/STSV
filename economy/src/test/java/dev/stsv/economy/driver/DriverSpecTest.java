@@ -236,14 +236,95 @@ class DriverSpecTest {
         DriverSpec s = spec();
         assertEquals(1, s.slots(4, 0), "one 4th-generation run at a time");
         assertEquals(1, s.slots(4, 5));
-        assertEquals(0, s.slots(5, 0), "5th generation: one per such vehicle owned");
+        // 5th generation: one per semi truck owned, never under one (탑차 · 트랙터 are 5th generation without being semi trucks)
+        assertEquals(1, s.slots(5, 0), "no semi truck: a 탑차 can still go");
+        assertEquals(1, s.slots(5, 1));
         assertEquals(2, s.slots(5, 2));
         assertEquals(3, s.slots(5, 7), "at most three");
+        assertEquals(3, s.slots(5, Integer.MAX_VALUE), "not counted yet: the most");
+        assertEquals(1, s.slots(5, -1));
+        assertEquals(0, s.slots(3, 2), "no such generation");
+        assertEquals(4, DriverSpec.slotGroup(4));
+        assertEquals(5, DriverSpec.slotGroup(5));
+        assertEquals(5, DriverSpec.slotGroup(6));
+        // what the dispatch screen says may still go: the 4th slot, and the 5th's only with a 5th-generation vehicle
+        assertEquals(1, s.freeSlots(false, 0, 0, 0));
+        assertEquals(0, s.freeSlots(false, 0, 1, 0));
+        assertEquals(2, s.freeSlots(true, 0, 0, 0), "a 탑차 and a 1-ton truck");
+        assertEquals(1, s.freeSlots(true, 0, 0, 1));
+        assertEquals(4, s.freeSlots(true, 3, 0, 0));
+        assertEquals(1, s.freeSlots(true, 3, 1, 2));
+        assertEquals(0, s.freeSlots(true, 2, 1, 5), "never under none");
         assertTrue(s.night(18_000));
         assertTrue(s.night(13_000));
         assertFalse(s.night(23_000));
         assertFalse(s.night(6_000));
         assertTrue(s.night(18_000 + 24_000 * 5));
+    }
+
+    /** A trait's words carry its numbers, a weak one (an A's second) its halved ones. */
+    @Test
+    void traitWordsShowTheNumbersAWeakOneHalved() {
+        DriverSpec s = spec();
+        assertEquals("운송 시간 −8%", s.traits().get("racer").describe(false));
+        assertEquals("운송 시간 −4%", s.traits().get("racer").describe(true));
+        assertEquals("먼 하역장 시간 −7.5%", s.traits().get("longhaul").describe(true));
+        assertEquals("밤에 출발하면 시간 −20%", s.traits().get("owl").describe(false));
+        assertEquals("받는 돈 +3%", s.traits().get("haggler").describe(true));
+        assertEquals("경력 +30% · 교본 +50%", s.traits().get("diligent").describe(false));
+        assertEquals("경력 +15% · 교본 +25%", s.traits().get("diligent").describe(true));
+        assertEquals("운 +0.2", s.traits().get("lucky").describe(false));
+        assertEquals("운 +0.1", s.traits().get("lucky").describe(true));
+        assertEquals("능력치 셋 모두 +0.05", s.traits().get("veteran").describe(true));
+        // the words say what the numbers do
+        for (DriverSpec.Trait t : s.traits().values()) {
+            for (boolean weak : new boolean[]{false, true}) {
+                assertFalse(t.describe(weak).contains("{"), t.id() + ": " + t.describe(weak));
+                assertFalse(t.describe(weak).isBlank(), t.id());
+            }
+            int i = 0;
+            for (double v : t.effects().values()) assertEquals(v, t.shown().get(i++), 1e-9, t.id());
+        }
+        // the contract traits' numbers are the contracts' (contracts.yml driver.cold-cut · hazard-cut)
+        YamlConfiguration contracts = YamlConfiguration.loadConfiguration(Path.of("content/economy/contracts.yml").toFile());
+        assertEquals(contracts.getDouble("driver.cold-cut"), s.traits().get("cold").shown().getFirst(), 1e-9);
+        assertEquals(contracts.getDouble("driver.hazard-cut"), s.traits().get("hazard").shown().getFirst(), 1e-9);
+        assertEquals("계약 짐 신선도가 50% 덜 떨어짐", s.traits().get("cold").describe(false));
+        assertEquals("계약 짐 신선도가 25% 덜 떨어짐", s.traits().get("cold").describe(true));
+        assertEquals("계약 짐 안정 손실이 30% 줄어듦", s.traits().get("hazard").describe(true));
+        // a weak 금고 전문 does not pass the checkpoints on a run (only beside its owner): its own words
+        assertEquals("계약 검문을 알아서 통과", s.traits().get("vault").describe(false));
+        assertFalse(s.traits().get("vault").describe(true).equals(s.traits().get("vault").describe(false)));
+        // a desc without placeholders is shown as it is, weak or not
+        DriverSpec.Trait plain = new DriverSpec.Trait("x", "x", 1, true, "운송 시간 −8%", "", List.of(0.08), java.util.Map.of("time", 0.08));
+        assertEquals("운송 시간 −8%", plain.describe(true));
+        assertEquals("8", DriverSpec.Trait.number(8.000000001));
+        assertEquals("7.5", DriverSpec.Trait.number(7.5));
+        assertEquals("0.05", DriverSpec.Trait.number(0.05));
+    }
+
+    /** The education button: which level opens a step, what comes next, how much sooner a run is back. */
+    @Test
+    void educationCapsAndTime() {
+        DriverSpec s = spec();
+        assertEquals(1, s.levelForEdu(1));
+        assertEquals(1, s.levelForEdu(3));
+        assertEquals(10, s.levelForEdu(4));
+        assertEquals(10, s.levelForEdu(6));
+        assertEquals(20, s.levelForEdu(7));
+        assertEquals(20, s.levelForEdu(10));
+        assertEquals(0, s.levelForEdu(11));
+        assertEquals(List.of(10, 6), java.util.Arrays.stream(s.nextCap(1)).boxed().toList());
+        assertEquals(List.of(10, 6), java.util.Arrays.stream(s.nextCap(9)).boxed().toList());
+        assertEquals(List.of(20, 10), java.util.Arrays.stream(s.nextCap(10)).boxed().toList());
+        assertEquals(null, s.nextCap(20));
+        assertEquals(null, s.nextCap(30));
+        DriverSpec.Grade c = s.grades().get("C"), top = s.grades().get("S");
+        // C: 2% of the uneducated time a step, so the first step is 2% and later ones a little more of what is left
+        assertEquals(0.02, s.eduTimeCut(4, c, 0.16, 0, 1), 1e-9);
+        assertEquals(1 - (1 - 0.04) / (1 - 0.02), s.eduTimeCut(4, c, 0.16, 1, 2), 1e-9);
+        assertEquals(1 - 0.60 / 0.64, s.eduTimeCut(5, top, 1.0, 9, 10), 1e-9, "S: 4% a step");
+        assertEquals(0, s.eduTimeCut(5, top, 1.0, 10, 10), 1e-9);
     }
 
     /** Drivers wear only the 12 driver skins: a trait picks the face first, else one of the plain ones; every skin is in the pack. */

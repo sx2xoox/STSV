@@ -1,4 +1,5 @@
 # /기사: 내 기사 목록 (기사 한 명에 한 칸, 클릭 = 그 기사 화면). 위 = 화물 게시판(/화물) · 고용 공고, 아래 = 운송 중 · 숙소 늘리기 · 배차
+# 기사가 없으면 목록 첫 칸에 안내 한 줄, 고용 공고가 반짝임. 운송 중 = 창을 닫고 채팅에 목록
 # 배경은 인물 도감과 같음 (economy:gui/people). 자리표시자: {have} 기사 수 · {all} 숙소 칸
 # 조수석에 태우기: 내 차 운전석에 앉은 채 기사를 우클릭 (/기사 조수석 으로 열면 좌클릭도), 이미 타 있는 기사를 우클릭 = 내리기
 drivers:
@@ -16,14 +17,11 @@ drivers:
   buttons:
     I:
       action: "command:화물"
-      icon: stsv:gui/info
-      material: BOOK
-      name: "<white>내 기사 {have}/{all}"
+      icon: economy:gui/checklist
+      material: CHEST
+      name: "<gold>화물 게시판"
       lore:
-        - "<gray>터미널에서 봉인한 4세대 차를 맡기면"
-        - "<gray>하역장에 팔고 돈은 계좌로, 빈 차는 주차장으로"
-        - "<yellow>기사 클릭: 교육 · 연수 · 재교육 · 해고"
-        - "<gold>클릭: 화물 게시판 <dark_gray>(위탁 운송 · 서버 화물, /화물)"
+        - "<gray>남의 짐을 날라 주고 운송료 받기"
     S:
       action: "driver:hire"
       icon: economy:gui/coins
@@ -75,17 +73,17 @@ driver:
       action: "driver:refine:driving"
       icon: economy:gui/acc_refine
       material: GRINDSTONE
-      name: "<aqua>연수 · 운전"
+      name: "<aqua>연수 · 운전 (운송 시간)"
     c:
       action: "driver:refine:care"
       icon: economy:gui/acc_refine
       material: GRINDSTONE
-      name: "<aqua>연수 · 꼼꼼함"
+      name: "<aqua>연수 · 꼼꼼함 (받는 돈)"
     d:
       action: "driver:refine:luck"
       icon: economy:gui/acc_refine
       material: GRINDSTONE
-      name: "<aqua>연수 · 운"
+      name: "<aqua>연수 · 운 (웃돈 · 교본)"
     e:
       action: "driver:retrain"
       icon: economy:gui/acc_reroll

@@ -361,11 +361,11 @@ class ContractTest {
         assertEquals(0.85 + 0.13 * 0.5, ContractMath.driverNumber(d, "hazard", 0.5, false), 1e-9);
         assertTrue(ContractMath.driverNumber(d, "hazard", 1.5, false) <= 1, "never over 100%");
         assertEquals(1 - 0.12 * 0.5, ContractMath.cut(0.88, 0.5), 1e-9, "냉장 전문 halves the loss");
-        // the 5th-generation dispatch slots: one per semi truck owned (three at most) besides the 4th generation's one
+        // the 5th-generation dispatch slots: one per semi truck owned (at least one: a 탑차 has no semi; three at most)
         List<String> problems = new ArrayList<>();
         DriverSpec ds = DriverSpec.parse(YamlConfiguration.loadConfiguration(PACK.resolve("drivers.yml").toFile()), problems);
         assertEquals(1, ds.slots(4, 3));
-        assertEquals(0, ds.slots(5, 0));
+        assertEquals(1, ds.slots(5, 0));
         assertEquals(1, ds.slots(5, 1));
         assertEquals(3, ds.slots(5, 3));
         assertEquals(3, ds.slots(5, 9), "the most a player owns is three");

@@ -36,7 +36,7 @@ import java.util.concurrent.ThreadLocalRandom;
 final class DriverRiders {
 
     /** How near the car a dispatched "같이 타기" rider must be when it is made (blocks), and how long it waits for them (ms). */
-    private static final double PICKUP = 32;
+    static final double PICKUP = 32;
     private static final long PICKUP_WAIT = 120_000;
 
     private final DriverModule module;

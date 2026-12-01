@@ -42,6 +42,8 @@ public final class TruckModule extends EcoModule {
 
     /** the trailer groups' words: truck.group-general · -cold · -vault · -hazard */
     static final String GROUP = "truck.group-";
+    /** a trailer group's bare name in a contract's texts ("냉장") */
+    static final String TRAILER = "truck.trailer-";
 
     private ContractSpec.Trucks spec;
     /** installs going on, by player: the vehicle, the kind going on, whether a kit was taken (else the reshape's price) */

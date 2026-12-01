@@ -1201,7 +1201,7 @@ public final class ContractModule extends EcoModule {
     }
 
     static String trailerWords(String kind) {
-        return Lang.raw("truck.trailer-" + kind);
+        return Lang.raw(TruckModule.TRAILER + kind);
     }
 
     private String wantedWords(Contract c) {

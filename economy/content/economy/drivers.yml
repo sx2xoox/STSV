@@ -21,7 +21,7 @@ grades:
 # 차 세대마다 받는 돈 · 걸리는 시간 (직접 몰았을 때 대비)
 #   받는 비율 = base + care × 꼼꼼함 + edu × (등급 ratio-step × 교육 단계)      (상한 없음)
 #   시간 배수 = (time − drive × 운전) × (1 − 등급 time-step × 교육 단계) × 특성 · 운   (아래 time-floor 밑으로는 안 감)
-#   slots = 이 세대 차를 동시에 맡길 수 있는 칸 (5세대: 가진 탑차 수만큼, 이 값까지)
+#   slots = 이 세대 차를 동시에 맡길 수 있는 칸 (5세대: 가진 대형 트럭 수만큼, 적어도 1 · 많아야 이 값. 탑차 · 트랙터도 이 칸을 씀)
 vehicles:
   4: { base: 0.40, care: 0.30, edu: 0.5, time: 1.8, drive: 0.7, slots: 1 }
   5: { base: 0.55, care: 0.40, edu: 1.0, time: 1.4, drive: 0.6, slots: 3 }
@@ -75,25 +75,27 @@ refine:
 retrain:
   cost: 240000
   step: 0.15
-# 해고하면 교육 · 연수에 쓴 교본의 이만큼을 돌려받음 (우편함)
+# 해고하면 교육 · 연수에 쓴 교본의 이만큼을 돌려받음 (가방에, 자리가 없으면 우편함)
 fire-refund: 0.5
 
 # 특성. weight = 뽑힐 비율, active: false = 아직 효과 없음 (뽑히지 않음)
 #   효과 (분수): time = 모든 운송 시간 −, time-long = 장거리(long-haul 넘는 곳) 시간 −, time-night = 밤 출발 시간 −,
 #   pay = 받는 돈 +, xp = 경력 +, books = 교본 +, luck = 운 +, stats = 능력치 셋 모두 +. 같은 효과가 겹치면 큰 쪽 하나
-#   cold · vault · hazard 는 계약 운송(특수 탑차)에서 쓰임: 지금은 기사에게만 남음
+#   cold · vault · hazard 는 계약 운송(특수 탑차)에서 쓰임 (숫자는 contracts.yml driver.cold-cut · hazard-cut)
+#   desc 의 {v} {v2} = 효과 숫자를 % 로 (effects 순서대로, 8 = 8%), {n} {n2} = 그대로 (0.2). 약한 특성은 절반으로 보임
+#   desc-values = 효과가 다른 파일에 있을 때 보여 줄 숫자 (그 파일과 같게), weak-desc = 약한 특성일 때 따로 보여 줄 말
 traits:
-  cold:     { name: "냉장 전문", weight: 10, desc: "계약: 신선 감소 −50%" }
-  vault:    { name: "금고 전문", weight: 10, desc: "계약: 검문을 알아서 통과" }
-  hazard:   { name: "위험물 전문", weight: 10, desc: "계약: 안정 손실 −60%" }
-  racer:    { name: "레이서", weight: 10, desc: "운송 시간 −8%", effects: { time: 0.08 } }
-  longhaul: { name: "장거리", weight: 10, desc: "먼 하역장 시간 −15%", effects: { time-long: 0.15 } }
-  owl:      { name: "올빼미", weight: 10, desc: "밤에 출발하면 시간 −20%", effects: { time-night: 0.20 } }
-  haggler:  { name: "흥정꾼", weight: 4, desc: "받는 돈 +6%", effects: { pay: 0.06 } }
-  diligent: { name: "성실", weight: 10, desc: "경력 +30% · 교본 +50%", effects: { xp: 0.30, books: 0.50 } }
-  lucky:    { name: "행운아", weight: 4, desc: "운 +0.2", effects: { luck: 0.20 } }
-  veteran:  { name: "베테랑", weight: 1.5, desc: "능력치 셋 모두 +0.1", effects: { stats: 0.10 } }
-  buddy:    { name: "말동무", weight: 1.5, desc: "조수석에서 가끔 동네 이야기" }
+  cold:     { name: "냉장 전문", weight: 10, desc: "계약 짐 신선도가 {v}% 덜 떨어짐", desc-values: [0.5] }
+  vault:    { name: "금고 전문", weight: 10, desc: "계약 검문을 알아서 통과", weak-desc: "옆자리에 태우면 계약 검문 통과" }
+  hazard:   { name: "위험물 전문", weight: 10, desc: "계약 짐 안정 손실이 {v}% 줄어듦", desc-values: [0.6] }
+  racer:    { name: "레이서", weight: 10, desc: "운송 시간 −{v}%", effects: { time: 0.08 } }
+  longhaul: { name: "장거리", weight: 10, desc: "먼 하역장 시간 −{v}%", effects: { time-long: 0.15 } }
+  owl:      { name: "올빼미", weight: 10, desc: "밤에 출발하면 시간 −{v}%", effects: { time-night: 0.20 } }
+  haggler:  { name: "흥정꾼", weight: 4, desc: "받는 돈 +{v}%", effects: { pay: 0.06 } }
+  diligent: { name: "성실", weight: 10, desc: "경력 +{v}% · 교본 +{v2}%", effects: { xp: 0.30, books: 0.50 } }
+  lucky:    { name: "행운아", weight: 4, desc: "운 +{n}", effects: { luck: 0.20 } }
+  veteran:  { name: "베테랑", weight: 1.5, desc: "능력치 셋 모두 +{n}", effects: { stats: 0.10 } }
+  buddy:    { name: "말동무", weight: 1.5, desc: "옆자리에서 가끔 동네 이야기" }
   sailor:   { name: "바다 사나이", weight: 4, active: false, desc: "(아직 효과 없음)" }
   merchant: { name: "장사꾼", weight: 4, active: false, desc: "(아직 효과 없음)" }
 
@@ -123,7 +125,7 @@ face-traits:
 random-faces: [trucker_1, trucker_2, trucker_3, trucker_4, young_1, young_2, veteran_1]
 surnames: ["김", "이", "박", "최", "정", "강", "조", "윤", "장", "임", "한", "오", "서", "신", "권", "황", "안", "송", "류", "홍", "문", "양", "손", "배", "백", "허", "남", "구", "방", "민"]
 
-# 동승 (/기사 동승 · 배차 화면 "같이 타기"): 운송 중인 내 차 조수석에 타고 따라가기. 내가 운전하지는 않음 (웅크리면 내림)
+# 동승 (/기사 같이타기 = /기사 동승 · 배차 화면 "같이 타기"): 운송 중인 내 차 조수석에 타고 따라가기. 내가 운전하지는 않음 (웅크리면 내림)
 #   share 이상 같이 타면 그 운송 경력 × (1 + xp) (성실과 따로 곱함). board-range = /기사 동승 이 되는 거리 (블록),
 #   offer-range = 차가 지나갈 때 "타기" 줄이 뜨는 거리, offer-again-seconds = 같은 운송에서 그 줄이 다시 뜨기까지
 #   line-minutes = 기사가 한마디 하는 간격 (분, 사이에서 무작위)

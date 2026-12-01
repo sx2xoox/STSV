@@ -167,6 +167,12 @@ public record DriverSpec(long hirePrice, int dormBase, int dormMax, long dormPri
         return (v.time() - v.drive() * driving) * (1 - g.timeStep() * edu);
     }
 
+    /** How much of its time a run loses going from one education step to another (0.03 = 3% shorter), the floor minded. */
+    public double eduTimeCut(int generation, Grade g, double driving, int from, int to) {
+        double now = Math.max(timeFloor, baseTime(generation, g, driving, from)), next = Math.max(timeFloor, baseTime(generation, g, driving, to));
+        return now <= 0 ? 0 : Math.max(0, 1 - next / now);
+    }
+
     /**
      * The time multiplier of one run: {@link #baseTime}, less the largest of the time effects that apply (레이서 always,
      * 장거리 past {@link #longHaul}, 올빼미 at night, an early arrival by luck), never under {@link #timeFloor}.
