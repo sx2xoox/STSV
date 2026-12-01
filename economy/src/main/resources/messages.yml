@@ -1752,7 +1752,7 @@ contract:
   cp-left: "<red>검사 도중에 떠났어요. <gray>보안 −{pct}%"
   off-road: "<red>국도에서 너무 멀리 벗어났어요. <gray>보안 −{pct}%"
   officer: "<#5ab0ff>검문 경관"
-  done: "<green>{kind} 계약 성공! <gray>{bar} · 웃돈 <gold>+{amount}"
+  done: "<green>{kind} 계약 성공! <gray>{bar} · 계약가 <gold>{total}</gold> <dark_gray>(하역장 값 {value} + 계약 웃돈 +{amount}, 하역장 값은 판매 금액에 함께 들어감)"
   done-missed: "<gold>{kind} 계약 목표({target})를 못 채웠어요. <gray>보통 하역장 값으로 팔았어요."
   done-failed: "<red>{kind} 계약 실패. <gray>{bar} · 계약 물건은 상점 값의 절반 (−{amount})"
   done-late: "<red>{kind} 계약 기한이 지나 보통 하역장 값으로 팔았어요."

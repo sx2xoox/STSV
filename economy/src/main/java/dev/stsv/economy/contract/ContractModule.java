@@ -567,13 +567,13 @@ public final class ContractModule extends EcoModule {
         // escorts: the server pays each a share of the contract price (a few a day each)
         if (s.outcome() == ContractMath.Outcome.DONE && !late) payEscorts(c, escorts, s.pay());
         if ("vault".equals(c.kind)) streak(c, s.outcome() == ContractMath.Outcome.DONE && !late && cond >= 1 - 1e-9);
-        tell(c, s, late, cond, delta);
+        tell(c, s, late, cond, delta, Math.round(value));
         eco.getLogger().info("[계약] #" + c.id + " " + status + ": " + c.kind + " 값 " + Math.round(value) + " / 목표 " + c.target + ", 숫자 "
                 + pct(cond) + ", 배수 " + String.format(Locale.ROOT, "%.3f", factor) + ", 웃돈 " + delta + (escorts.isEmpty() ? "" : ", 호송 " + escorts.size()));
         return delta < 0 ? -delta : 0;
     }
 
-    private void tell(Contract c, ContractMath.Settle s, boolean late, double cond, long delta) {
+    private void tell(Contract c, ContractMath.Settle s, boolean late, double cond, long delta, long value) {
         if (c.taker == null) return;
         String key = late ? "contract.done-late" : switch (s.outcome()) {
             case DONE -> "contract.done";
@@ -581,7 +581,7 @@ public final class ContractModule extends EcoModule {
             case FAILED -> "contract.done-failed";
         };
         String text = Lang.raw(key, "kind", className(c.kind), "bar", CargoMeter.bar(c.kind, cond), "amount", EconomyModule.format(Math.abs(delta)),
-                "target", man(c.target));
+                "target", man(c.target), "value", EconomyModule.format(value), "total", EconomyModule.format(value + Math.max(0, delta)));
         Player p = Bukkit.getPlayer(c.taker);
         if (p != null) p.sendMessage(Text.msg(text));
         else eco.digest().tell(c.taker, "contract", text);
