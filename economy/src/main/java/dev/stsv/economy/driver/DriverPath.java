@@ -22,7 +22,10 @@ public record DriverPath(double[] xs, double[] ys, double[] zs, double[] at, dou
         List<double[]> pts = new ArrayList<>();
         // off the road (the bay, the dock's yard, a straight way) the height is the ground there, read when shown: never a
         // straight line between two heights, which would float over (or sink into) the land between
-        pts.add(new double[]{start[0], Double.NaN, start[2], 0});
+        boolean onRoad = road != null && !road.isEmpty();
+        // with a road the ends keep their own heights (the bay's floor, the dock's yard: under a roof the ground would be the
+        // roof); with none, the straight way's heights are the land's, read when shown
+        pts.add(new double[]{start[0], onRoad ? start[1] : Double.NaN, start[2], 0});
         if (road != null && !road.isEmpty()) {
             // join the road where it passes nearest the start and leave it where it passes nearest the end (a road built
             // from an older origin, or one that goes on past this dock, is not driven past its useful stretch)
@@ -35,7 +38,7 @@ public record DriverPath(double[] xs, double[] ys, double[] zs, double[] at, dou
                 if (k == to) break;
             }
         }
-        pts.add(new double[]{end[0], Double.NaN, end[2], 0});
+        pts.add(new double[]{end[0], onRoad ? end[1] : Double.NaN, end[2], 0});
         List<double[]> kept = new ArrayList<>();
         for (double[] p : pts) {
             if (!kept.isEmpty() && Math.hypot(p[0] - kept.getLast()[0], p[2] - kept.getLast()[2]) < 0.5) continue;

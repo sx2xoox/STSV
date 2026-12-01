@@ -396,26 +396,42 @@ final class DriverScenes {
         if (start == null) return null;
         double[] end = dock.centre();
         end = new double[]{end[0], end[1] + 1, end[2]};
-        RoadNetwork.Road best = null;
-        double bestD = Double.MAX_VALUE;
+        // the way over the whole road network (a dock on a branch: along the trunk to the fork, then the branch), the same
+        // graph the bus navigates by; a dock whose own road starts at a fork would otherwise be reached straight over the land
+        List<double[]> way = null;
+        double[] ys = null;
         if (eco.roads() != null) {
-            for (RoadNetwork.Road road : eco.roads().builtRoads(dock.world())) {
-                if (!road.dock().equalsIgnoreCase(dock.name()) || road.points().isEmpty()) continue;
-                double[] a = road.points().getFirst();
-                double dd = Math.hypot(a[0] - start[0], a[1] - start[2]);
-                if (dd < bestD) {
-                    bestD = dd;
-                    best = road;
+            List<RoadNetwork.Road> roads = eco.roads().builtRoads(dock.world());
+            if (!roads.isEmpty()) {
+                dev.stsv.economy.bus.BusRoutes g = new dev.stsv.economy.bus.BusRoutes(roads);
+                int from = nearestNode(g, start[0], start[2]), to = nearestNode(g, end[0], end[2]);
+                int[] nodes = from < 0 || to < 0 ? new int[0] : g.tree(from).path(to);
+                if (nodes.length >= 2) {
+                    way = new java.util.ArrayList<>(nodes.length);
+                    ys = new double[nodes.length];
+                    for (int i = 0; i < nodes.length; i++) {
+                        way.add(g.xz(nodes[i]));
+                        ys[i] = RoadSection.top(g.half(nodes[i]));
+                    }
                 }
             }
         }
-        double[] ys = null;
-        if (best != null && best.halves() != null) {
-            ys = new double[best.halves().length];
-            for (int i = 0; i < ys.length; i++) ys[i] = RoadSection.top(best.halves()[i]);
-        }
-        p = DriverPath.of(start, best == null ? null : best.points(), ys, end);
+        p = DriverPath.of(start, way, ys, end);
         return p;
+    }
+
+    private static int nearestNode(dev.stsv.economy.bus.BusRoutes g, double x, double z) {
+        int best = -1;
+        double bd = Double.MAX_VALUE;
+        for (int k = 0; k < g.nodes(); k++) {
+            double[] p = g.xz(k);
+            double d = (p[0] - x) * (p[0] - x) + (p[1] - z) * (p[1] - z);
+            if (d < bd) {
+                bd = d;
+                best = k;
+            }
+        }
+        return best;
     }
 
     /** How far a run has come and its whole way (blocks): out to the dock, then back. */
