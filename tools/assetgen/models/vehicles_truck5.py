@@ -1754,11 +1754,14 @@ def _tank_shape(t, z0, z1, cy, r, paint, cap_paint, name="tank"):
     """A horizontal round tank along z from a few stepped boxes (round enough at this size), centre height cy,
     radius r, dished ends."""
     rings = ((1.0, 0.45), (0.92, 0.72), (0.74, 0.92), (0.45, 1.0))
-    for hx, hy in rings:
-        t.box(name, (-r * hx, cy - r * hy, z0), (r * hx, cy + r * hy, z1), paint)
-    for hx, hy in rings[1:3]:
-        t.box(name + "_end", (-r * hx * 0.85, cy - r * hy * 0.85, z0 - 2), (r * hx * 0.85, cy + r * hy * 0.85, z0), cap_paint)
-        t.box(name + "_end", (-r * hx * 0.85, cy - r * hy * 0.85, z1), (r * hx * 0.85, cy + r * hy * 0.85, z1 + 2), cap_paint)
+    # each ring a little shorter than the one before (no two end faces in one plane; the ends read dished)
+    for k, (hx, hy) in enumerate(rings):
+        d = 0.5 * k
+        t.box(name, (-r * hx, cy - r * hy, z0 + d), (r * hx, cy + r * hy, z1 - d), paint)
+    for k, (hx, hy) in enumerate(rings[1:3]):
+        e = 1.5 + k
+        t.box(name + "_end", (-r * hx * 0.85, cy - r * hy * 0.85, z0 - e), (r * hx * 0.85, cy + r * hy * 0.85, z0 + 2 + k), cap_paint)
+        t.box(name + "_end", (-r * hx * 0.85, cy - r * hy * 0.85, z1 - 2 - k), (r * hx * 0.85, cy + r * hy * 0.85, z1 + e), cap_paint)
 
 
 def placard(m, at, face):
@@ -1840,7 +1843,7 @@ def _load_tank_round(kit):
             return raw("blade", 3.0)
         return raw("blade", 3.4) if math.floor(y) % 4 == 0 else ("raw", CLEAR)
     m.box("ladder", (6, DECK1, TRL - 6), (12, cy + r + 2, TRL - 5.5), Paint("blade", 2, noise=0, light=False, decal=ladder))
-    m.box("valves", (-8, DECK0 - 5, -6), (8, DECK0, 8), P("iron", 2, rim=0.6, decal=lambda c: ("hazard", 1.6) if c.face in ("east", "west") and math.floor(c.p[2]) % 5 == 0 else ("iron", 2.2)))
+    m.box("valves", (-3.5, DECK0 - 5, -6), (3.5, DECK0 - 1, 8), P("iron", 2, rim=0.6, decal=lambda c: ("hazard", 1.6) if c.face in ("east", "west") and math.floor(c.p[2]) % 5 == 0 else ("iron", 2.2)))
 
 
 def _load_tank_iso(kit):
