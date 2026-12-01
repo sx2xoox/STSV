@@ -10,6 +10,16 @@ textures, so nothing is uploaded to Mojang.
 
 Also NPCs drawn the same way that are not passengers (NPCS: 현장 소장 site_boss of the 도박장, 딜러 dealer of its 별관's baccarat table,
 본사 점검원 hq_inspector of the 편의점 and one more of the 편의점's, STORE_NPCS), written to the same folder.
+And the 기사 one hires for the truck (DRIVER_NPCS, build_drivers(), ids driver_*; no logos, lettering or real company
+colours), written to the same folder too: driver_trucker_1 중년 트럭 기사 (orange safety vest, navy cap, short beard),
+driver_trucker_2 목에 수건 두른 아저씨 (running shirt, open check shirt), driver_trucker_3 선글라스 기사 (leather jacket,
+mirrored shades), driver_trucker_4 작업복 아줌마 기사 (slim), driver_young_1 젊은 신입 기사 (light blue work suit, cap),
+driver_young_2 젊은 여성 기사 (slim; yellow windbreaker, ponytail), driver_veteran_1 백발 베테랑 (leather vest, old cap),
+driver_racer_1 은퇴한 경주 선수 (red and white racing suit), driver_guard_1 현금 수송 경비 (body armour, radio),
+driver_cold_1 냉동 창고 작업복 (white padded suit, fur hat, scarf), driver_hazmat_1 위험물 운송 (orange coverall, reflective
+bands, white hard hat), driver_grandpa_1 말동무 할아버지 (중절모, grey vest, check shirt, a big laugh).
+
+    python3 economy_bus_skins.py --sheet drivers.png --types 'driver_*'   # NPC ids (and globs) work in --types too
 
 A texture at assets/economy/textures/entity/bus/<id>.png is the key "economy:entity/bus/<id>"
 (ResolvableProfile.skinPatch().body(key), with .model(SLIM) for the slim ones: see SLIM / main()).
@@ -5463,6 +5473,499 @@ def build_npcs():
     return out
 
 
+# ---------------------------------------------------------------------------------------------
+# 기사 (DRIVER_NPCS): the truck drivers one hires, drawn the same way; no logos, no lettering, no real company colours
+# ---------------------------------------------------------------------------------------------
+
+def stubble(col):
+    """a short beard (짧은 수염): a sprinkle round the chin and the jaw, the mouth kept clear"""
+    B = C(col)
+
+    def f(fc, x, y, w, h):
+        if fc == "front":
+            if y == 7 and 1 <= x <= 6:
+                return B
+            if y == 6 and x in (0, 1, 6, 7) and (x + y) % 2 == 0:
+                return B
+            if y == 5 and x in (0, 7):
+                return B
+            return None
+        if fc in SIDES and fwd(fc, x, 8) <= 1 and y >= 6:
+            return B
+        if fc == "bottom" and y >= 5:
+            return B
+        return None
+    return lambda s: s.paint("head", f)
+
+
+def wrinkles(skin, k=0.86, smile_lines=True):
+    """age (subtle): two short lines on the forehead, a crow's foot at each eye's outer corner, smile lines"""
+    W = shade(C(skin), k)
+    px = {(2, 2), (5, 2), (0, 4), (7, 4)}
+    if smile_lines:
+        px |= {(2, 6), (5, 6)}
+    return lambda s: s.paint("head", lambda fc, x, y, w, h: W if fc == "front" and (x, y) in px else None)
+
+
+def mirror_shades(top, low, frame, shine="f4fcff"):
+    """mirrored aviators (outer layer): 2 x 2 lenses, the sky in the top row and the road in the bottom one, a shine
+    in each top outer corner, a thin bridge and temples"""
+    T, L, F, S = C(top), C(low), C(frame), C(shine)
+
+    def f(fc, x, y, w, h):
+        if fc == "front":
+            if y in (3, 4) and x in (1, 2, 5, 6):
+                if y == 3 and x in (1, 5):
+                    return S
+                return T if y == 3 else L
+            if y == 3 and x in (0, 3, 4, 7):
+                return F
+            return None
+        if fc in SIDES and y == 3 and fwd(fc, x, 8) <= 4:
+            return F
+        return None
+    return lambda s: s.paint("head", f, layer=1)
+
+
+def fedora(col, band):
+    """a 중절모 (outer layer): the crown with a pinched dent down the top, row 0, a band in row 1, the brim in row 2
+    all round, snapped down a touch at the front"""
+    K, B = C(col), C(band)
+
+    def f(fc, x, y, w, h):
+        if fc == "bottom":
+            return None
+        if fc == "top":
+            return shade(K, 0.82) if x in (3, 4) and 1 <= y <= 6 else K   # the dent
+        if y == 0:
+            return K
+        if y == 1:
+            return B
+        if y == 2:
+            return shade(K, 0.88) if fc == "front" else shade(K, 1.1)
+        return None
+    return lambda s: s.paint("head", f, layer=1)
+
+
+def ushanka(fur, crown):
+    """a fur hat with ear flaps (털모자, outer layer): a cloth crown on top, a fur band round rows 0-2, the flaps down
+    the sides over the ears to row 6"""
+    Fu, K = C(fur), C(crown)
+
+    def f(fc, x, y, w, h):
+        if fc == "bottom":
+            return None
+        if fc == "top":
+            return K if 1 <= x <= 6 and 1 <= y <= 6 else Fu
+        fur = shade(Fu, 1.08) if (x + y) % 3 == 0 else Fu
+        if y <= 2:
+            return fur
+        if fc in SIDES and 2 <= fwd(fc, x, 8) <= 6 and y <= 6:
+            return fur if y < 6 else shade(Fu, 0.9)
+        return None
+    return lambda s: s.paint("head", f, layer=1)
+
+
+def scarf(col, stripe=None):
+    """a thick scarf (목도리): round the neck over the body's top row and the head's bottom, one end hanging down the
+    chest on the wearer's left"""
+    K = C(col)
+    S = C(stripe) if stripe else shade(K, 0.82)
+
+    def bf(fc, x, y, w, h):
+        if fc == "top":
+            return K if y in (0, 1, 2, 3) else None
+        if fc in ("front", "back", "left", "right") and y <= 1:
+            return K if y == 0 else shade(K, 0.9)
+        if fc == "front" and x in (5, 6) and y <= 6:
+            return S if y in (3, 5) else K
+        return None
+
+    def hf(fc, x, y, w, h):
+        if fc in SIDES and y == 7 and fwd(fc, x, 8) <= 5:
+            return K
+        if fc == "back" and y == 7:
+            return K
+        return None
+
+    def apply(s):
+        s.paint("body", bf, 1)
+        s.paint("head", hf, 1)
+    return apply
+
+
+def body_armor(s, col, strap, pouch):
+    """a plain plate carrier (outer layer, no lettering): front and back panels to row 9, shoulder straps, side
+    straps, a row of pouches across the belly, webbing lines"""
+    V, S, P = C(col), C(strap), C(pouch)
+
+    def f(fc, x, y, w, h):
+        if fc == "bottom":
+            return None
+        if fc == "top":
+            return S if x in (1, 2, 5, 6) else None
+        if fc in ("front", "back"):
+            if y == 0:
+                return S if x in (1, 2, 5, 6) else None
+            if y > 9:
+                return None
+            if fc == "front" and 6 <= y <= 8 and x in (1, 2, 5, 6):
+                return shade(P, 0.85) if y == 6 else P          # the pouches
+            if y in (3, 5) and 1 <= x <= 6:
+                return shade(V, 0.82)                           # the webbing
+            return V
+        if fc in SIDES and 4 <= y <= 9:
+            return S if y in (5, 8) else None
+        return None
+    s.paint("body", f, 1)
+
+
+def radio(body_col="1e2024", screen="7fe0a0"):
+    """a radio (무전기) clipped high on the wearer's left chest (outer layer): the box, a stubby antenna up to the
+    shoulder, a green light"""
+    Bd = C(body_col)
+
+    def f(fc, x, y, w, h):
+        if fc == "front":
+            if x == 6 and y == 0:
+                return shade(Bd, 1.4)                           # the antenna
+            if x in (5, 6) and 1 <= y <= 4:
+                if (x, y) == (5, 2):
+                    return C(screen)
+                return Bd
+        return None
+    return lambda s: s.paint("body", f, 1)
+
+
+def coverall_bands(s, strip, body_rows=(6, 9), arm_rows=(4, 7), leg_rows=(6,)):
+    """reflective bands (반사띠) round a coverall: the body, both arms and both legs (inner layer)"""
+    S = C(strip)
+    s.paint("body", lambda fc, x, y, w, h: S if fc not in ("top", "bottom") and y in body_rows else None)
+    for a in ("rarm", "larm"):
+        s.paint(a, lambda fc, x, y, w, h: S if fc not in ("top", "bottom") and y in arm_rows else None)
+    for lg in ("rleg", "lleg"):
+        s.paint(lg, lambda fc, x, y, w, h: S if fc not in ("top", "bottom") and y in leg_rows else None)
+
+
+def sneakers(s, col, sole):
+    """sneakers: the shoe in rows 10-11, a white sole edge in row 11, laces on the front"""
+    for lg in ("rleg", "lleg"):
+        s.paint(lg, lambda fc, x, y, w, h: (C(sole) if fc == "bottom" or y == 11 else C(col))
+                if fc == "bottom" or (fc != "top" and y >= 10) else None)
+        s.paint(lg, lambda fc, x, y, w, h: shade(C(col), 1.25) if fc == "front" and y == 10 and x in (1, 2) else None)
+
+
+def zip_line(col, rows=(1, 11), x_at=4):
+    """a zip down the front of the body (inner layer)"""
+    Z = C(col)
+    return lambda s: s.paint("body", lambda fc, x, y, w, h: Z if fc == "front" and x == x_at and rows[0] <= y <= rows[1] else None)
+
+
+def driver_trucker_1():
+    """중년 트럭 기사: a fluorescent orange safety vest over a grey tee, a navy cap, a short beard, jeans, work boots"""
+    s, sk = Skin(), "d09a72"
+    head(s, sk, "2a2420", "short", brows="2a2420", mouth="8a4a3e", extra=[stubble("5a4a40"), cap("26305a")])
+    tee = "8a8e94"
+    body(s, lambda fc, x, y, w, h: C(sk) if fc == "front" and y == 0 and x in (3, 4) else C(tee))
+    arms(s, tee, sk, sleeve=4)
+    legs(s, "3c5a86", "5a3e26", shoe_rows=2)
+    for lg in ("rleg", "lleg"):
+        s.paint(lg, lambda fc, x, y, w, h: shade(C("3c5a86"), 1.18) if fc == "front" and x == 1 and 2 <= y <= 8 else None)   # faded denim
+    hivis(s, "ff7414", "e8eef0")
+    boots(s, "5a3e26", rows=2, top="7a5a3a")
+    return s
+
+
+def driver_trucker_2():
+    """목에 수건 두른 아저씨: tanned, short black hair, a white running shirt under an open check shirt with the sleeves
+    rolled, a towel round the neck, grey work trousers"""
+    s, sk = Skin(), "a8693e"
+    head(s, sk, "141414", "short", brows="141414", mouth="6a3430", pupils="side")
+    body(s, lambda fc, x, y, w, h: C(sk) if fc == "front" and y <= 1 and 2 <= x <= 5 else C("f2f2ec"))
+    pl = plaid("3a6a9a", "d8dce0", "1e3450")
+    pattern_jacket(s, pl, open_rows=12, open_cols=(2, 5))
+    s.paint("body", lambda fc, x, y, w, h: shade(pl(x, y), 0.8) if fc == "front" and x in (1, 6) else None, 1)   # the open edges
+    for a in ("rarm", "larm"):
+        s.paint(a, lambda fc, x, y, w, h: C(sk) if fc == "bottom" or y >= 6 else (shade(pl(x, y), 0.85) if y == 5 else pl(x, y)))
+    neck_towel("f2dc7a", "d84a3a")(s)
+    legs(s, "6a6e72", "3a2e26", shoe_rows=1)
+    for lg in ("rleg", "lleg"):
+        s.paint(lg, lambda fc, x, y, w, h: shade(C("6a6e72"), 0.86) if fc in SIDES and 4 <= y <= 6 and 1 <= x <= 2 else None)   # side pockets
+    return s
+
+
+def driver_trucker_3():
+    """선글라스 기사: slicked-back hair, mirrored sunglasses (outer layer), a black leather jacket over a white tee,
+    dark jeans, black boots"""
+    s, sk = Skin(), "dca880"
+    head(s, sk, "1a1614", "slick", mouth="8a4a40", extra=[mirror_shades("4aa8e0", "2a3a72", "a0a4aa")])
+    s.paint("head", lambda fc, x, y, w, h: shade(C("1a1614"), 1.5) if fc in ("top", "back") and x % 3 == 1 and y <= 4 else None)   # comb lines
+    body(s, lambda fc, x, y, w, h: C(sk) if fc == "front" and y == 0 and x in (3, 4) else C("f0eee8"))
+    L = C("2a2220")
+
+    def leather(fc, x, y, w, h):
+        if fc == "front":
+            if 3 <= x <= 4 and y < 12:
+                return None
+            if x in (2, 5) and y <= 3:
+                return shade(L, 1.35)                        # the collar
+            if x in (2, 5):
+                return shade(L, 1.2)                         # the zip edges
+            if (x, y) in ((0, 6), (7, 6), (1, 6), (6, 6)):
+                return shade(L, 1.3)                         # pocket zips
+        if fc == "top":
+            return L
+        if y == 11:
+            return shade(L, 0.85)
+        return shade(L, 1.15) if (x + y) % 6 == 0 else L       # a soft sheen
+    s.paint("body", leather, 1)
+    arms(s, "2a2220", sk, sleeve=10, cuff="3a3230")
+    for a in ("rarm", "larm"):
+        s.paint(a, lambda fc, x, y, w, h: shade(L, 1.25) if fc not in ("top", "bottom") and y in (3, 7) and x == 1 else None)
+    legs(s, "2a3448", "16161a", shoe_rows=2)
+    return s
+
+
+def driver_trucker_4():
+    """작업복 아줌마 기사 (slim): permed hair tied up, a navy work jumper zipped up with a collar, navy trousers,
+    work gloves"""
+    s, sk = Skin(slim=True), "e0a882"
+    hr = "3a2a24"
+    head(s, sk, hr, "perm", brows="3a2a24", mouth="b0584f", extra=[bun(hr, "c03a4a"), lips("b0584f")])
+    N = C("2a3a66")
+
+    def jumper(fc, x, y, w, h):
+        if fc == "front":
+            if y == 0 and 2 <= x <= 5:
+                return shade(N, 1.25)                        # the collar
+            if x == 4 and y >= 1:
+                return shade(N, 0.72)                        # the zip
+            if (x, y) in ((1, 3), (2, 3)):
+                return shade(N, 0.82)                        # a chest pocket
+            if y == 10:
+                return shade(N, 0.8)                         # the elastic hem
+        return N
+    body(s, jumper)
+    arms(s, "2a3a66", sk, sleeve=10, cuff="1e2a4a")
+    legs(s, "26304e", "2a2a2e", shoe_rows=1)
+    gloves(s, "e8e4d8", cuff="c8c0ac")
+    for a in ("rarm", "larm"):
+        s.paint(a, lambda fc, x, y, w, h: C("3a6ad8") if fc == "back" and y == 11 else None)   # the coated palms
+    return s
+
+
+def driver_young_1():
+    """젊은 신입 기사: a clean face, a cap worn forwards, a light blue work suit (top and trousers), black work shoes"""
+    s, sk = Skin(), "f0c8a4"
+    head(s, sk, "2a2220", "short", mouth="b06a5a", extra=[cap("2f5a96")])
+    B = C("8cc4e8")
+
+    def top(fc, x, y, w, h):
+        if fc == "front":
+            if y == 0 and 2 <= x <= 5:
+                return C("f4f4f0") if x in (3, 4) else shade(B, 0.82)   # a white tee at the collar
+            if x == 4 and y >= 1:
+                return shade(B, 0.78)                        # the zip
+            if (x, y) in ((1, 3), (2, 3), (5, 3), (6, 3)):
+                return shade(B, 0.84)                        # chest pockets
+            if y == 10:
+                return C("3a3a40")                           # the belt
+        return C("3a3a40") if y == 10 and fc not in ("top", "bottom") else B
+    body(s, top)
+    arms(s, "8cc4e8", sk, sleeve=10, cuff="6aa4cc")
+    legs(s, "8cc4e8", "1e1e22", shoe_rows=2)
+    for lg in ("rleg", "lleg"):
+        s.paint(lg, lambda fc, x, y, w, h: shade(B, 0.84) if fc in SIDES and 4 <= y <= 6 and 1 <= x <= 2 else None)   # cargo pockets
+    return s
+
+
+def driver_young_2():
+    """젊은 여성 기사 (slim): a yellow windbreaker, a ponytail, black leggings, sneakers"""
+    s, sk = Skin(slim=True), "f2cba8"
+    hr = "3a2620"
+    head(s, sk, hr, "part", brows="3a2620", mouth="c0605a", extra=[ponytail(hr, "e84a5a", length=4)])
+    Y = C("f2d23a")
+
+    def jacket_(fc, x, y, w, h):
+        if fc == "front":
+            if y == 0 and 2 <= x <= 5:
+                return shade(Y, 0.86)                        # the stand collar
+            if x == 4 and y >= 1:
+                return C("5a5a60")                           # the zip
+            if (x, y) in ((1, 7), (6, 7)):
+                return shade(Y, 0.8)                         # pocket zips
+            if y == 11:
+                return shade(Y, 0.84)
+        if fc not in ("top", "bottom") and y == 4:
+            return C("2a2a30")                               # a contrast piping across the chest
+        return Y
+    body(s, jacket_)
+    arms(s, "f2d23a", sk, sleeve=10, cuff="2a2a30")
+    legs(s, "1e1e22", "f4f4f0", shoe_rows=2)
+    sneakers(s, "f4f4f0", "c8c8cc")
+    for lg in ("rleg", "lleg"):
+        s.paint(lg, lambda fc, x, y, w, h: C("e84a5a") if fc in SIDES and y == 10 and 1 <= x <= 2 else None)   # a stripe on the shoe
+    return s
+
+
+def driver_veteran_1():
+    """백발 베테랑: white hair, wrinkles, a brown leather vest over a beige work shirt, an old faded cap, khaki
+    trousers, worn boots"""
+    s, sk = Skin(), "c88e66"
+    head(s, sk, "eeeae4", "short", brows="f2efe8", mouth="7a4038", extra=[wrinkles(sk), cap("7a7458", "5a5440")])
+    s.paint("head", lambda fc, x, y, w, h: C("958e70") if fc in ("front", "top") and (x, y) in ((5, 0), (2, 1), (6, 3)) else None, 1)   # worn, faded spots
+    s.paint("head", lambda fc, x, y, w, h: C("eeeae4") if fc == "front" and x in (0, 7) and y in (2, 3) else None)   # white sideburns
+    shirt = "d8ccb0"
+    body(s, lambda fc, x, y, w, h: C(sk) if fc == "front" and y == 0 and x in (3, 4) else
+         (shade(C(shirt), 0.85) if fc == "front" and x == 4 and y >= 1 else C(shirt)))
+    vest(s, "6a3e22", "5a3420", open_cols=(3, 4))
+    s.paint("body", lambda fc, x, y, w, h: shade(C("6a3e22"), 1.2) if fc == "front" and x in (2, 5) and y <= 2 else None, 1)   # the collar
+    arms(s, shirt, sk, sleeve=8)
+    legs(s, "7a7058", "4a3020", shoe_rows=2)
+    boots(s, "4a3020", rows=2, top="5e4030")
+    return s
+
+
+def driver_racer_1():
+    """은퇴한 경주 선수: a red and white racing suit (no sponsor marks), a short sporty cut, racing gloves and shoes"""
+    s, sk = Skin(), "dca07a"
+    head(s, sk, "2a2220", "buzz", brows="2a2220", mouth="8a4a40", extra=[smile("8a4a40")])
+    R, W, K = C("d22a2a"), C("f4f4f0"), C("1e1e22")
+
+    def suit(fc, x, y, w, h):
+        if fc == "front":
+            if y == 0 and 2 <= x <= 5:
+                return K                                     # the mandarin collar
+            if x == 4 and 1 <= y <= 9:
+                return shade(R, 0.7)                         # the zip
+            if x in (0, 7):
+                return W                                     # the white side panels
+            if y == 10:
+                return K                                     # the belt
+        if fc == "back":
+            if x in (2, 5) and y <= 9:
+                return W                                     # two plain white stripes
+            if y == 10:
+                return K
+        if fc in SIDES:
+            return W if y < 10 else (K if y == 10 else R)
+        return R
+    body(s, suit)
+    for a in ("rarm", "larm"):
+        s.paint(a, lambda fc, x, y, w, h: W if fc in ("top",) else
+                (C(sk) if fc == "bottom" else (W if y <= 2 else (W if y == 8 else R))))
+    gloves(s, "1e1e22", cuff="d22a2a")
+    for lg in ("rleg", "lleg"):
+        def lf(fc, x, y, w, h, lg=lg):
+            outer = "right" if lg == "rleg" else "left"
+            if fc == "bottom":
+                return shade(K, 0.8)
+            if y >= 11 and fc != "top":
+                return K
+            if fc == outer or (fc in ("front", "back") and y in (5,)):
+                return W
+            return R
+        s.paint(lg, lf)
+    return s
+
+
+def driver_guard_1():
+    """현금 수송 경비: a dark grey uniform, a plain body armour vest (no lettering), a cap, a radio and an earpiece"""
+    s, sk = Skin(), "d4a07a"
+    head(s, sk, "1e1a18", "buzz", brows="1e1a18", mouth="7a3e36", extra=[cap("26282e", "16181c"), earpiece()])
+    G = C("50555c")
+    body(s, lambda fc, x, y, w, h: (C("d8dce0") if fc == "front" and y == 0 and x in (3, 4) else
+                                    (C("16181c") if y == 10 and fc not in ("top", "bottom") else G)))
+    arms(s, "50555c", sk, sleeve=10, cuff="44484e")
+    legs(s, "50555c", "121216", shoe_rows=2)
+    for lg in ("rleg", "lleg"):
+        s.paint(lg, lambda fc, x, y, w, h: shade(G, 0.82) if fc in SIDES and x == 1 and y < 10 else None)   # a seam stripe
+    body_armor(s, "24262a", "30333a", "34373e")
+    radio()(s)
+    s.paint("body", lambda fc, x, y, w, h: C("c8a83a") if fc == "front" and (x, y) == (7, 10) else None)   # the belt's buckle side
+    return s
+
+
+def driver_cold_1():
+    """냉동 창고 작업복: a thick white padded work suit, a fur hat with ear flaps, a scarf, rosy cheeks, thick gloves"""
+    s, sk = Skin(), "eab894"
+    head(s, sk, "3a2a22", "short", mouth="a8584f", blush="e89a8a")
+    ushanka("a89478", "5a6a7a")(s)
+    Wt = "eef1f4"
+    body(s, padded(Wt))
+    for a in ("rarm", "larm"):
+        s.paint(a, lambda fc, x, y, w, h: C(sk) if fc == "bottom" else
+                (shade(C(Wt), 0.84) if y % 3 == 2 else C(Wt)) if fc != "top" else C(Wt))
+    gloves(s, "3a4a6a", cuff="2a3650")
+    for lg in ("rleg", "lleg"):
+        s.paint(lg, lambda fc, x, y, w, h: shade(C(Wt), 0.84) if fc not in ("top", "bottom") and y % 3 == 2 else C(Wt))
+    boots(s, "2a2e36", rows=3, top="3a404a")
+    scarf("2f6aa8", "e8eef4")(s)
+    return s
+
+
+def driver_hazmat_1():
+    """위험물 운송: an orange flame-resistant coverall with reflective bands, a white hard hat, gloves, black boots"""
+    s, sk = Skin(), "d8a078"
+    head(s, sk, "2a2220", "short", brows="2a2220", mouth="8a4a3e", extra=[hard_hat("f4f4f0")])
+    O = C("e8701a")
+
+    def suit(fc, x, y, w, h):
+        if fc == "front":
+            if y == 0 and 2 <= x <= 5:
+                return shade(O, 0.8)                         # the collar
+            if x == 4 and y >= 1:
+                return shade(O, 0.75)                        # the zip flap
+            if (x, y) in ((1, 2), (2, 2)):
+                return shade(O, 0.84)                        # a chest pocket
+        return O
+    body(s, suit)
+    arms(s, "e8701a", sk, sleeve=10)
+    legs(s, "e8701a", "16161a", shoe_rows=3)
+    coverall_bands(s, "d8dee4", body_rows=(6, 9), arm_rows=(4, 7), leg_rows=(5,))
+    gloves(s, "3a3a40", cuff="2a2a2e")
+    return s
+
+
+def driver_grandpa_1():
+    """말동무 할아버지: a felt 중절모, a grey knit vest over a check shirt, a big happy smile, wrinkles, brown trousers"""
+    s, sk = Skin(), "d6a07a"
+    head(s, sk, "aaa69e", "short", brows="c8c4bc", mouth="7a3a34", extra=[wrinkles(sk, smile_lines=False), happy_eyes("3a2a22")])
+    s.paint("head", lambda fc, x, y, w, h: (C("7a3a34") if (x, y) in ((2, 5), (5, 5)) else
+                                            (C("fafafa") if (x, y) in ((3, 6), (4, 6)) else
+                                             (C("7a3a34") if (x, y) in ((2, 6), (5, 6)) else None)))
+            if fc == "front" else None)   # a wide open laugh: the corners up, the teeth showing
+    fedora("6a5a4a", "2a2220")(s)
+    pl = plaid("7a9ac8", "e8eef4", "3a5a8a")
+    body(s, lambda fc, x, y, w, h: pl(x, y))
+    vest(s, "8a8c90", "8a8c90", open_cols=(3, 4))
+    s.paint("body", lambda fc, x, y, w, h: shade(C("8a8c90"), 0.88 if (x + y) % 2 else 1.04) if fc == "front" and x in (2, 5) else None, 1)   # knit ribs at the edge
+    for a in ("rarm", "larm"):
+        s.paint(a, lambda fc, x, y, w, h: C(sk) if fc == "bottom" or y >= 10 else pl(x, y))
+    legs(s, "6a4e36", "3a2418", shoe_rows=1)
+    for lg in ("rleg", "lleg"):
+        s.paint(lg, lambda fc, x, y, w, h: shade(C("6a4e36"), 0.86) if fc == "front" and x == 1 and y < 11 else None)   # the crease
+    return s
+
+
+# the 기사 one hires for the truck (economy drivers): id -> fn
+DRIVER_NPCS = {
+    "driver_trucker_1": driver_trucker_1, "driver_trucker_2": driver_trucker_2, "driver_trucker_3": driver_trucker_3,
+    "driver_trucker_4": driver_trucker_4, "driver_young_1": driver_young_1, "driver_young_2": driver_young_2,
+    "driver_veteran_1": driver_veteran_1, "driver_racer_1": driver_racer_1, "driver_guard_1": driver_guard_1,
+    "driver_cold_1": driver_cold_1, "driver_hazmat_1": driver_hazmat_1, "driver_grandpa_1": driver_grandpa_1,
+}
+
+
+def build_drivers():
+    """id -> (skin image, slim) of the 기사 (DRIVER_NPCS)"""
+    out = {}
+    for nid, fn in DRIVER_NPCS.items():
+        s = fn()
+        out[nid] = (s.finish(), s.slim)
+    return out
+
+
 def build():
     """id -> (skin image, slim)"""
     out = {}
@@ -5639,15 +6142,33 @@ def flat(im, slim, back=False):
     return out
 
 
-def sheet(skins, path, types=None):
+def sheet(skins, path, types=None, npcs=None, npc_cols=4):
+    """passenger types one row each; with --types, NPC ids (or globs such as driver_*) among npcs after them,
+    npc_cols to a row"""
+    from fnmatch import fnmatch
     from PIL import ImageDraw, ImageFont
     font = ImageFont.truetype(str(HERE / "fonts" / "Sunflower-Medium.ttf"), 18)
     small = ImageFont.truetype(str(HERE / "fonts" / "Sunflower-Medium.ttf"), 14)
     cw, ch = 64 * 2 + 16 + 40 + 24, 128 + 52
+    npc_keys = [k for k in (npcs or {}) if types is not None and any(fnmatch(k, t) for t in types)]
     types = [t for t in TYPES if types is None or t[0] in types]
-    W, H = 150 + cw * max(looks(t[0]) for t in types), ch * len(types) + 10
+    npc_rows = (len(npc_keys) + npc_cols - 1) // npc_cols
+    W = 150 + cw * max([looks(t[0]) for t in types] + ([npc_cols] if npc_keys else [1]))
+    H = ch * (len(types) + npc_rows) + 10
     img = Image.new("RGBA", (W, H), (58, 62, 70, 255))
     d = ImageDraw.Draw(img)
+    for k, key in enumerate(npc_keys):
+        im, slim = npcs[key]
+        x, y = 150 + (k % npc_cols) * cw, 10 + (len(types) + k // npc_cols) * ch
+        if k % npc_cols == 0:
+            d.text((12, y + 60), "NPC", font=font, fill="white")
+        d.rectangle((x - 6, y - 4, x + cw - 14, y + ch - 10), fill=(72, 77, 86, 255))
+        d.text((x, y), f"{key}  {'slim' if slim else 'wide'}", font=small, fill=(220, 220, 220))
+        fr, bk = flat(im, slim), flat(im, slim, back=True)
+        img.alpha_composite(fr.resize((64, 128), Image.NEAREST), (x, y + 20))
+        img.alpha_composite(bk.resize((64, 128), Image.NEAREST), (x + 72, y + 20))
+        img.alpha_composite(fr, (x + 146, y + 60))
+        img.alpha_composite(fr.resize((8, 16), Image.BOX), (x + 150, y + 100))
     for r, (tid, name, _) in enumerate(types):
         y = 10 + r * ch
         d.text((12, y + 60), name, font=font, fill="white")
@@ -5690,20 +6211,21 @@ def shiny_sheet(skins, shinies, path, cols=6):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--sheet", help="also write a preview sheet here")
-    ap.add_argument("--types", help="only these types on the sheet (comma separated ids)")
+    ap.add_argument("--types", help="only these types on the sheet (comma separated ids; NPC ids too, with * globs: driver_*)")
     ap.add_argument("--shiny-sheet", help="also write the 별난 손님 preview sheet here")
     args = ap.parse_args()
     skins = build()
     shinies = build_shiny()
     OUT.mkdir(parents=True, exist_ok=True)
-    for key, (im, slim) in {**skins, **shinies, **build_npcs()}.items():
+    npcs = {**build_npcs(), **build_drivers()}
+    for key, (im, slim) in {**skins, **shinies, **npcs}.items():
         im.save(OUT / f"{key}.png")
         print(f"economy:entity/bus/{key}  {'slim' if slim else 'wide'}")
     SILHOUETTE.parent.mkdir(parents=True, exist_ok=True)
     silhouette().finish().save(SILHOUETTE)
     print("economy:entity/people/unknown  wide")
     if args.sheet:
-        sheet(skins, args.sheet, args.types.split(",") if args.types else None)
+        sheet(skins, args.sheet, args.types.split(",") if args.types else None, npcs)
     if args.shiny_sheet:
         shiny_sheet(skins, shinies, args.shiny_sheet)
 
