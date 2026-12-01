@@ -24,10 +24,25 @@ def git(*args):
 
 lines = set()
 commits = git("log", "--format=%H", "--", SRC).decode().split()
+# every (blob, path) once: the trees listed with their blob ids, the blobs read in one go (a commit a process was slow)
+seen = {}
 for commit in commits:
-    for path in git("ls-tree", "-r", "--name-only", commit, "--", SRC).decode().splitlines():
-        data = git("show", f"{commit}:{path}")
-        lines.add(f"{hashlib.sha1(data).hexdigest()} {path.removeprefix(SRC.rstrip('/') + '/')}")
+    for row in git("ls-tree", "-r", commit, "--", SRC).decode().splitlines():
+        meta, path = row.split("\t", 1)
+        mode, kind, blob = meta.split()
+        if kind == "blob":
+            seen.setdefault(blob, set()).add(path)
+blobs = sorted(seen)
+out = subprocess.run(["git", "cat-file", "--batch"], cwd=REPO, input="\n".join(blobs).encode() + b"\n", capture_output=True, check=True).stdout
+at = 0
+for blob in blobs:
+    end = out.index(b"\n", at)
+    size = int(out[at:end].split()[2])
+    data = out[end + 1:end + 1 + size]
+    at = end + 1 + size + 1
+    digest = hashlib.sha1(data).hexdigest()
+    for path in seen[blob]:
+        lines.add(f"{digest} {path.removeprefix(SRC.rstrip('/') + '/')}")
 OUT.parent.mkdir(parents=True, exist_ok=True)
 OUT.write_text("\n".join(sorted(lines, key=lambda l: (l.split(' ', 1)[1], l))) + ("\n" if lines else ""))
 print(f"{len(lines)} file versions from {len(commits)} commits -> {OUT.relative_to(REPO)}")

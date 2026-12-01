@@ -44,11 +44,17 @@ def leaves(doc):
 
 lines = set()
 commits = git("log", "--format=%H", "--", SRC).decode().split()
+loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+done = set()
 for commit in commits:
     try:
-        doc = yaml.safe_load(git("show", f"{commit}:{SRC}").decode("utf-8"))
+        blob = git("rev-parse", f"{commit}:{SRC}").decode().strip()
     except subprocess.CalledProcessError:
         continue
+    if blob in done:   # (the same file as in another commit)
+        continue
+    done.add(blob)
+    doc = yaml.load(git("cat-file", "blob", blob).decode("utf-8"), Loader=loader)
     for key, value in leaves(doc or {}).items():
         lines.add(hashlib.sha1(f"{key}\0{value}".encode("utf-8")).hexdigest())
 OUT.write_text("\n".join(sorted(lines)) + "\n")
