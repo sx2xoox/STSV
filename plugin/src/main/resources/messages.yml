@@ -862,6 +862,8 @@ vehicle:
   admin-swept: "<green>정리 끝: 찾은 아이템 {found}개 · 어디에도 없어서 목록에서 숨긴 탈것 <white>{vehicles}</white>대, 지게 <white>{jige}</white>개 <gray>(지우지는 않음: 다시 나타나면 목록에 나오고 그대로 쓸 수 있어요)"
   where-owed: "<gold>받을 예정 <gray>(우편함, 또는 빈칸이 있을 때 접속하면)"
   where-gone: "<dark_gray>아이템 (사라진 것으로 보임)"
+  where-away: "<aqua>기사가 운전 중"
+  admin-away: "<red>탈것 #{id}은(는) 기사가 몰고 나가 있어요. <gray>(/관리자 기사 운송 · 끝내기)"
   where-stored: "<yellow>아이템 <gray>(상자·바닥·우편함 등)"
   where-mine: "<yellow>아이템 <gray>(내 인벤토리)"
   where-held: "<yellow>아이템 <gray>({player}님이 가지고 있음)"

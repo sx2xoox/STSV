@@ -3286,6 +3286,7 @@ public final class VehicleModule implements StsvModule, Listener {
                     + (live.containsKey(r.id()) ? Lang.raw("vehicle.admin-shown") : "");
             case OWED -> Lang.raw(viewer != null ? "vehicle.where-owed" : "vehicle.admin-owed");
             case GONE -> Lang.raw("vehicle.where-gone");
+            case AWAY -> Lang.raw("vehicle.where-away");
             case ITEM -> heldWhere(r.holder(), viewer);
         };
     }

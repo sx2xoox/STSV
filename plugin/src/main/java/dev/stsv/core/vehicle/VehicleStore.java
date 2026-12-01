@@ -44,7 +44,12 @@ public final class VehicleStore {
         /** an item handed over later (mailbox, next join) */
         OWED,
         /** an item that seems lost (not listed; it still works if it turns up) */
-        GONE;
+        GONE,
+        /**
+         * out on a job without its owner (the economy server's 기사): not shown, not an item, its bed kept on the row;
+         * back in the world ({@link #back}) where the job ends
+         */
+        AWAY;
 
         String db() {
             return name().toLowerCase(java.util.Locale.ROOT);
@@ -223,8 +228,8 @@ public final class VehicleStore {
      * its old item stops working), owed to its owner. true = done.
      */
     public CompletableFuture<Boolean> reissue(long id, long newToken, long now) {
-        return db.async(c -> Db.update(c, "UPDATE stsv_vehicle SET state = ?, token = ?, holder = NULL, updated = ? WHERE id = ? AND state <> ?",
-                State.OWED.db(), newToken, now, id, State.WORLD.db()) == 1);
+        return db.async(c -> Db.update(c, "UPDATE stsv_vehicle SET state = ?, token = ?, holder = NULL, updated = ? WHERE id = ? AND state <> ? AND state <> ?",
+                State.OWED.db(), newToken, now, id, State.WORLD.db(), State.AWAY.db()) == 1);
     }
 
     /**
@@ -344,6 +349,27 @@ public final class VehicleStore {
             }
             return out;
         });
+    }
+
+    /**
+     * A vehicle in the world sent away on a job (기사): it stops being shown and stays where it was saved until
+     * {@link #back}. Only from WORLD; true = done (once).
+     */
+    public CompletableFuture<Boolean> away(long id, long now) {
+        return db.async(c -> Db.update(c, "UPDATE stsv_vehicle SET state = ?, updated = ? WHERE id = ? AND state = ?",
+                State.AWAY.db(), now, id, State.WORLD.db()) == 1);
+    }
+
+    /** A vehicle back from a job, placed in the world here. Only from AWAY; true = done (once). */
+    public CompletableFuture<Boolean> back(long id, Pos pos, long now) {
+        return db.async(c -> Db.update(c, "UPDATE stsv_vehicle SET state = ?, world = ?, world_name = ?, x = ?, y = ?, z = ?, yaw = ?, updated = ? "
+                        + "WHERE id = ? AND state = ?", State.WORLD.db(), pos.world().toString(), cut64(pos.worldName()), pos.x(), pos.y(), pos.z(),
+                (double) pos.yaw(), now, id, State.AWAY.db()) == 1);
+    }
+
+    /** Every vehicle away on a job (loaded at start). */
+    public List<Row> awayRows() {
+        return db.sync(c -> Db.query(c, "SELECT " + COLS + " FROM stsv_vehicle WHERE state = ? ORDER BY id", VehicleStore::row, State.AWAY.db()));
     }
 
     public CompletableFuture<Boolean> delete(long id) {
