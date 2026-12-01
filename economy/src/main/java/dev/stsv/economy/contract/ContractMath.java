@@ -176,7 +176,7 @@ public final class ContractMath {
      * half a block past it, at most box-side off the lane's line.
      */
     public static boolean inBox(ContractSpec.Security s, double along, double side, double stopAt) {
-        return along >= stopAt - s.boxLength() && along <= stopAt + 0.5 && Math.abs(side) <= s.boxSide();
+        return along >= stopAt - s.boxLength() && along <= stopAt + s.boxAhead() && Math.abs(side) <= s.boxSide();
     }
 
     // ------------------------------------------------------------------------------------------

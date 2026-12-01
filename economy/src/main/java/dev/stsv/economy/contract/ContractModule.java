@@ -642,7 +642,7 @@ public final class ContractModule extends EcoModule {
     private final class Run {
         final CargoMeter meter;
         DriverLane lane;
-        double roadFrom, roadTo, along = Double.NaN;
+        double roadFrom, roadTo, along = Double.NaN, side;
         boolean offRoad;
         /** the checkpoint being done: its index (-1: none), its phase and since when (ms) */
         int cp = -1;
@@ -767,10 +767,20 @@ public final class ContractModule extends EcoModule {
             case DOOR -> Lang.raw("contract.bar-door");
             case OPEN -> Lang.raw("contract.bar-open");
             case CLOSE -> Lang.raw("contract.bar-close");
-            default -> next < 0 ? "" : Double.isNaN(r.along) ? Lang.raw("contract.bar-next-far")
-                    : Lang.raw("contract.bar-next", "far", Math.max(0, Math.round(cps.get(next).along() - r.along)));
+            default -> next < 0 ? "" : Double.isNaN(r.along) ? Lang.raw("contract.bar-next-far") : nextHint(cps.get(next), r);
         };
         return "<white>" + b + " <gray>" + what;
+    }
+
+    /** What the next checkpoint wants, said plainly as it comes up: how far, then where to stop, then why a stop doesn't count. */
+    private String nextHint(Contract.Checkpoint cp, Run r) {
+        ContractSpec.Security s = spec.security();
+        double ahead = cp.along() - r.along;
+        if (ahead > 40) return Lang.raw("contract.bar-next", "far", Math.round(ahead));
+        if (r.along > cp.along() + s.boxAhead()) return Lang.raw("contract.bar-back");          // over the line: back up a little
+        if (r.side > s.boxSide()) return Lang.raw("contract.bar-lane");                         // beside the lane: into it
+        if (ahead > s.boxLength()) return Lang.raw("contract.bar-near", "far", Math.round(ahead - s.boxLength() / 2));
+        return Lang.raw("contract.bar-stop");                                                    // in the box: stop
     }
 
     /** A vault run: off the road, the checkpoints, the escorts. */
@@ -783,6 +793,7 @@ public final class ContractModule extends EcoModule {
         r.along = r.lane.nearest(m.x(), m.z(), r.along);
         double[] on = r.lane.point(r.along);
         double side = Math.hypot(m.x() - on[0], m.z() - on[1]);
+        r.side = side;
         Player taker = c.taker == null ? null : Bukkit.getPlayer(c.taker);
         if (!r.offRoad && side > s.offRoadBlocks()) {
             r.offRoad = true;
@@ -805,7 +816,7 @@ public final class ContractModule extends EcoModule {
         long now = now();
         switch (r.phase) {
             case NONE -> {
-                if (r.along > cp.along() + 5) {   // driven past without stopping
+                if (r.along > cp.along() + s.skipAfter()) {   // driven well past without stopping (a short overrun can still back up)
                     cps.set(i, cp.with(Contract.Cp.SKIPPED));
                     r.meter.hit(s.skip());
                     if (taker != null) taker.sendMessage(Lang.msg("contract.cp-skipped", "pct", Math.round(s.skip() * 100)));

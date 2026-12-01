@@ -320,10 +320,12 @@ class ContractTest {
         assertFalse(java.util.Arrays.equals(ContractMath.place(s, 1, 3, 0, 2000), ContractMath.place(s, 2, 3, 0, 2000)), "another contract, other places");
         // the stop box: up to 5 before the line, half a block past it, 2.5 to the side
         assertTrue(ContractMath.inBox(s, 98, 1, 100));
-        assertTrue(ContractMath.inBox(s, 100.4, -2, 100));
-        assertFalse(ContractMath.inBox(s, 101, 0, 100), "over the line");
-        assertFalse(ContractMath.inBox(s, 94, 0, 100), "short of it");
-        assertFalse(ContractMath.inBox(s, 99, 3, 100), "out of the lane");
+        assertTrue(ContractMath.inBox(s, 102.5, -4, 100), "a little over the line still counts");
+        assertTrue(ContractMath.inBox(s, 93, 3, 100), "anywhere on the road just before the line");
+        assertFalse(ContractMath.inBox(s, 104, 0, 100), "well over the line");
+        assertFalse(ContractMath.inBox(s, 90, 0, 100), "short of it");
+        assertFalse(ContractMath.inBox(s, 99, 5, 100), "off the road");
+        assertTrue(s.skipAfter() > s.boxAhead() + 5, "a short overrun can back up before it counts as skipped");
     }
 
     // ------------------------------------------------------------------------------------------

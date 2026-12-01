@@ -121,14 +121,12 @@ TRAILERS = ("cargo_flat", "cargo_container", "cold_box", "cold_wing", "vault_arm
 
 
 # ================================================================================================
-# 32 px a block (like the showcase car): every truck5 model is drawn in real 16 px units here, but its boxes are laid
-# down at twice those numbers and shrunk twice as much (a body: BModel scale 8, still shown at body-scale 4; a wheel:
-# scale 2, shown at 1), so a texel is 1/32 block. The decals still see real units (c.p in 16 px, half pixels between);
-# FINE_UV holds the fine texel's (u, v, nu, nv) for decals that draw by texel. Faces cost the same: only the pictures
-# are finer.
+# Texel density: 16 px a block, like the donation cars (vehicles_donation_*.py): clean, readable at game distance.
+# Fine is a BModel whose box() takes real 16 px units and lays them down at K times (K = 1: as drawn; the hook is kept
+# so a texture density change stays one number). A see-through plane is kept a quarter pixel thin about its middle.
 # ================================================================================================
 
-K = 2
+K = 1
 FINE_UV = [0, 0, 1, 1]
 _WRAPPED = {}
 
@@ -166,13 +164,25 @@ class Fine(BModel):
             if 0 < to[q] - frm[q] <= 0.5 + 1e-9:
                 mid = (to[q] + frm[q]) / 2
                 frm[q], to[q] = mid - 0.125, mid + 0.125
+        # only a thin plate (a lens, a trim strip, a pane) may leave faces out: its edges and back are slivers or lie
+        # on the surface it is laid on (marked open, like a glass pane's inner face); a solid box keeps every face
+        # (the pack drops the ones nobody sees)
+        thin = min(to[q] - frm[q] for q in range(3)) <= 0.3
+        dropped = []
+        if faces and not thin:
+            faces = None
+        elif faces:
+            dropped = [f for f, q in faces.items() if q is None]
         frm = tuple(v * K for v in frm)
         to = tuple(v * K for v in to)
         if rotation:
             rotation = (rotation[0], rotation[1], tuple(v * K for v in rotation[2]))
         if faces:
             faces = {f: _fine_paint(q) for f, q in faces.items()}
-        return super().box(name, frm, to, _fine_paint(paint), faces=faces, rotation=rotation, **kw)
+        out = super().box(name, frm, to, _fine_paint(paint), faces=faces, rotation=rotation, **kw)
+        if dropped:
+            self.elements[-1].setdefault("open", set()).update(dropped)
+        return out
 
     def real(self, q):
         """A model point -> real drawn px."""
@@ -263,13 +273,8 @@ def _truck_tyre(c, w2, rim_ramp, dual):
             return ("blade", 4.0 if shine > 0.2 else 3.2)                                # the hub cap's dome
         if r < 1.5:
             return ("blacksteel", 2.0)                                                   # the cap's rim
-        # ten nuts: a lit half and a shadowed half each
-        for k in range(10):
-            ang = k * math.pi / 5
-            ny, nz = 2.35 * math.cos(ang), 2.35 * math.sin(ang)
-            d = math.hypot(y - ny, z - nz)
-            if d < 0.55:
-                return ("blade", 4.2 if (y - ny) - 0.6 * (z - nz) > 0 else 3.0)
+        if 1.8 <= r < 3.0 and (a * 5 / (2 * math.pi)) % 1.0 < 0.5:
+            return ("blade", 4.0 if (y - 0.6 * z) > 0 else 3.0)                          # the nuts round the hub
         if 1.5 <= r < 3.1:
             return (rim_ramp, 3.0 if shine > 0 else 2.4)                                 # the hub's flat
         if dual and 3.6 < r < 4.6 and (a * 8 / (2 * math.pi)) % 1.0 < 0.4:
@@ -377,7 +382,7 @@ def head_kit(brand, colour=None, name=None):
     name = name or f"truck5_{brand}"
     kit = FineKit(name, ("cab",), scale=SCALE)
     _chassis(kit.body, B, col)
-    CABS[brand](kit["cab"], B, col)
+    CABS[brand](kit["cab"], B, col, kit.body)
     kit.body.display = _held_display(kit.body)
     for ctx in ("thirdperson_righthand", "firstperson_righthand", "firstperson_lefthand", "ground", "gui"):
         kit.body.display[ctx] = dict(kit.body.display[ctx])
@@ -410,13 +415,9 @@ def _chassis(m, B, col):
                 return ("iron", 3.0)
             if y < 10.5:
                 return ("iron", 0.9)
-            k = (z - z0) % 6
-            bolt = k < 0.5 or 1.5 <= k < 2.0
-            if bolt and (11.0 <= y < 11.5 or 12.5 <= y < 13.0):
-                return ("blade", 2.4)
-            if bolt and (10.5 <= y < 11.0 or 12.0 <= y < 12.5):
-                return ("iron", 0.6)
-            return ("iron", 1.3 if h3(math.floor(z * 2), math.floor(y * 2), 3, 17) < 0.06 else 1.7)
+            if math.floor(z - z0) % 6 == 0 and math.floor(y) in (11, 12):
+                return ("blade", 2.2)                                    # bolts
+            return ("iron", 1.7)
         return ("iron", 2.6 if c.face == "up" else 0.8)
     for s in (1, -1):
         m.box("rail", (*sx(s, 5, 8.5)[:1], 10, z0), (sx(s, 5, 8.5)[1], 14, z1), P("iron", 2, rim=0.5, decal=rail))
@@ -436,7 +437,7 @@ def _chassis(m, B, col):
         def spring(c):
             y = c.p[1]
             if c.face in ("east", "west"):
-                return ("blacksteel", 2.6 if (y * 2) % 2 < 0.5 else 1.4)   # the leaves
+                return ("blacksteel", 2.6 if math.floor(y) % 2 == 0 else 1.4)   # the leaves
             return ("blacksteel", 2.4)
         m.box("spring", (*sx(s, 9.5, 12)[:1], 9, fa - 9), (sx(s, 9.5, 12)[1], 10.5, fa + 9), P("blacksteel", 2, decal=spring))
         m.box("knuckle", (*sx(s, 14, 15.5)[:1], 5.5, fa - 1), (sx(s, 14, 15.5)[1], 10.5, fa + 1), P("iron", 2, rim=0.5))
@@ -448,7 +449,7 @@ def _chassis(m, B, col):
         x, y, z = c.p
         if c.face in ("north", "south"):
             r = math.hypot(x, y - 7.5)
-            if 2.0 < r < 2.5 and (math.atan2(y - 7.5, x) * 12 / (2 * math.pi)) % 1 < 0.5:
+            if 1.8 < r < 2.8 and (math.atan2(y - 7.5, x) * 8 / (2 * math.pi)) % 1 < 0.5:
                 return ("blade", 2.2)
             return ("blacksteel", 2.4 if y > 7.5 else 1.6)
         return ("blacksteel", 2.6 if c.face == "up" else 1.8)
@@ -474,17 +475,16 @@ def _chassis(m, B, col):
                 if 9.5 <= y < 10.5:
                     return ("blade", 3.6)                                # the strap's buckle
                 return ("rubber", 1.4 if y > 6.5 else 0.8)
-            if y >= 13:
-                return (tank_ramp, 3.6)                                  # the round shoulder, lit
-            if y >= 12:
-                return (tank_ramp, 3.0)
-            if y < 6.5:
-                return (tank_ramp, 1.0)
-            if 9.0 <= y < 9.5:
-                return (tank_ramp, 3.2)                                  # a pressed rib along it, catching the light
-            if 8.5 <= y < 9.0:
+            fy = math.floor(y)
+            if fy >= 12:
+                return (tank_ramp, 3.4)                                  # the round shoulder, lit
+            if fy <= 6:
+                return (tank_ramp, 1.2)
+            if fy == 9:
+                return (tank_ramp, 3.0)                                  # a pressed rib along it, catching the light
+            if fy == 8:
                 return (tank_ramp, 1.6)
-            return (tank_ramp, 2.0 + (y - 6.5) * 0.12)
+            return (tank_ramp, 2.2)
         if c.face == "up":
             if strap:
                 return ("rubber", 1.6)
@@ -507,7 +507,7 @@ def _chassis(m, B, col):
                 return ("blade", 3.0)                                    # latches
             return ("iron", 1.8)
         if c.face == "up":
-            return ("iron", 2.8 if (z * 2) % 2 < 1 else 2.2)            # ribs on the lid
+            return ("iron", 2.8 if math.floor(z) % 2 else 2.2)          # ribs on the lid
         return ("iron", 2.0)
     m.box("battery_box", (9, 7, t0), (HW - 2, 13, t0 + 7), P("iron", 2, rim=0.5, decal=battery))
 
@@ -515,7 +515,7 @@ def _chassis(m, B, col):
         x, y, z = c.p
         if c.face in ("north", "south"):
             return ("steel", 3.0)
-        if abs(z - (t0 + 10)) < 0.5 or abs(z - (t1 + 4)) < 0.5:
+        if math.floor(z) in (t0 + 10, t1 + 3):
             return ("rubber", 1.2)                                       # the tank's bands
         return ("steel", 3.8 if y > 9.5 else 3.0 if y > 8 else 2.2)
     for xc in (11.5, 16):
@@ -525,9 +525,8 @@ def _chassis(m, B, col):
     def deck(c):
         x, z = c.p[0], c.p[2]
         if c.face == "up":
-            u, v = (x * 2 + z * 2) % 4, (x * 2 - z * 2) % 4
-            if u < 1 and v < 2:
-                return ("blade", 3.2)                                    # the raised diamonds
+            if (math.floor(x) + math.floor(z)) % 4 == 0 and math.floor(x) % 2 == 0:
+                return ("blade", 3.0)                                    # the raised diamonds
             return ("steel", 2.6)
         return ("steel", 2)
     d0, d1 = cb + 1, fw - 13
@@ -544,7 +543,7 @@ def _chassis(m, B, col):
     def guard(c):
         x, y, z = c.p
         if c.face == "up":
-            return (guard_ramp, 2.2 if (z * 2) % 6 < 5 else 1.6)          # pressed ribs across
+            return (guard_ramp, 2.2)
         if c.face in ("east", "west"):
             if abs(z - (r1 + r2) / 2) < 1:
                 return ("signal_red", 2.0)                               # a reflector
@@ -563,7 +562,7 @@ def _chassis(m, B, col):
             if c.face in ("north", "south"):
                 if y < 4.5:
                     return ("rubber", 0.6)
-                return ("rubber", 1.6 if (x * 2) % 2 < 0.5 else 1.0)    # anti-spray ribs
+                return ("rubber", 1.6 if math.floor(x) % 2 else 1.0)    # anti-spray ribs
             return ("rubber", 1.3)
         m.box("mudflap", (*sx(s, 9.5, HW - 0.5)[:1], 3, r2 + 9.25), (sx(s, 9.5, HW - 0.5)[1], 15.5, r2 + 10), P("rubber", 1, decal=flap))
 
@@ -613,12 +612,11 @@ def _lines(m, x0, x1, y0, y1, z):
             if y > y0 + 13 and abs(dx) < 0.5:
                 return raw(ramp, 2 + hi)                                 # the line straight up to the bar
             dy = y - (y0 + 1.5)
-            if 0 < dy < 11.5 and abs(dx) < 2.75:
-                # a coil: each turn a lit front stroke and a darker back one, half a pixel apart
-                t = (dy - 0.25 * dx) % 1.5
-                if t < 0.5:
+            if 0 < dy < 11.5 and abs(dx) < 2.6:
+                # a coil: a turn every two pixels, lit on its left
+                if math.floor(dy) % 2 == 0:
                     return raw(ramp, 3 + hi if dx < 0 else 2 + hi)
-                if abs(abs(dx) - 2.5) < 0.25:
+                if abs(dx) > 1.6:
                     return raw(ramp, 1 + hi)
         return ("raw", CLEAR)
     m.box("lines", (x0, y0, z), (x1, y1, z + 0.25), Paint("iron", 2, noise=0, light=False, decal=decal))
@@ -642,10 +640,9 @@ def _fifth_wheel(m, fw):
                 return ("blacksteel", 3.0)                               # the throat's bevelled lip
             if r > 10.5:
                 return ("blacksteel", 1.4)
-            if 7.5 < r < 8.25 or 4.5 < r < 5.0:
-                return ("blacksteel", 1.0)                               # grease grooves
-            g = h3(math.floor(x * 2), 1, math.floor(z * 2), 91)
-            return ("blacksteel", 2.8 if g < 0.12 else 2.1 if r > 7 else 1.7)   # the greased top, worn bright
+            if 7.3 < r < 8.3:
+                return ("blacksteel", 1.0)                               # a grease groove
+            return ("blacksteel", 2.3 if r > 8.3 else 1.8)
         if c.face in ("east", "west"):
             return ("blacksteel", 2.0 if y > 18.25 else 1.4)
         return ("blacksteel", 1.4)
@@ -777,9 +774,6 @@ def _exhausts(m, B, col):
         cyl(m, "stack", (16.5, cb + 3), 3, 14, B["roof"] + 3, P("blacksteel", 2, rim=0.3), axis="y")
         m.box("stack_shield", (17.5, 30, cb + 1.5), (18.5, 44, cb + 4.5), P("blade", 2, decal=lambda c: ("blade", 3.2 if math.floor(c.p[1]) % 3 else 1.6)))
         m.box("stack_cap", (15, B["roof"] + 3, cb + 1.5), (18, B["roof"] + 3.5, cb + 4.5), DARKSTEEL, rotation=("x", -22.5, (16.5, B["roof"] + 3, cb + 1.5)))
-    elif brand == "hangang":
-        # a silencer box under the right side
-        m.box("silencer", (9.5, 4.5, B["fa"] + 12), (HW - 3, 6.5, B["fa"] + 22), P("steel", 2, rim=0.4, decal=lambda c: ("steel", 2.4 if c.face != "up" else 3)))
 
 
 def _skirts(m, B, col):
@@ -819,10 +813,22 @@ def _fairings(m, B, col):
 
 
 # --- the cab: shared pieces ----------------------------------------------------------------------------------
+#
+# Like the donation cars (vehicles_donation_*.py): a few big clean boxes, every edge that should read round a flat
+# panel turned 45 degrees (the cab's front corners, the roof's edges), the detail painted big and plain on them (bands,
+# shut lines, handles), and only what should stand out real 3D: lamps in their housings, the grille's frame and bars,
+# mirrors on their arms, visors, handles, ladders, marker lamps. Thin plates show only the face that is seen
+# (one_face): a lamp lens or a trim strip costs one face of the cab's budget (VEHICLE_PART 240).
+
+FACES6 = ("north", "south", "east", "west", "up", "down")
+
+
+def only(paint, *keep):
+    return {f: (paint if f in keep else None) for f in FACES6}
+
 
 def body_paint(col, B, extra=None, a=1.3, b=2.7):
-    """The cab's paint: lit up its height (a soft sheen just under the roof line), a highlight along the top edges;
-    extra(c) may paint over it (bands, seams, lamps...)."""
+    """The cab's paint: lit up its height, flat tops; extra(c) may paint over it (bands, seams, lamps...)."""
     y0, y1 = B["cy"], B["roof"]
 
     def decal(c):
@@ -845,17 +851,15 @@ def body_paint(col, B, extra=None, a=1.3, b=2.7):
     return P(col, 2, grad=0, rim=0.6, decal=decal)
 
 
-def window_decal(frame, z0, z1, y0, y1, cut=None, streak=17, door=None):
+def window_decal(frame, z0, z1, y0, y1, cut=None, streak=17):
     """A side window plane (x faces): the frame colour where `cut(y, z)` says it is outside the glass, a dark seal,
-    a tinted sun strip, a reflection streak now and then, the rest clear (the riders show)."""
+    a tinted sun strip, a reflection streak, the rest clear (the riders show)."""
     def decal(c):
         x, y, z = c.p
         k = cut(y, z) if cut else None
         if k == "air":
             return ("raw", CLEAR)
-        if c.face not in ("east", "west"):
-            return raw(*frame)
-        if k:
+        if c.face not in ("east", "west") or k:
             return raw(*frame)
         if z < z0 + 1 or z > z1 - 1 or y < y0 + 1 or y > y1 - 1:
             return raw("rubber", 1)
@@ -872,10 +876,8 @@ def window_decal(frame, z0, z1, y0, y1, cut=None, streak=17, door=None):
 
 def screen(m, x0, x1, y0, y1, z, tilt=0, frame=("rubber", 1), sun=3, name="windscreen", split=False):
     """The windscreen: a see-through plane, its foot at (y0, z), leaning back by `tilt` degrees (22.5 steps), a seal
-    round it, wipers parked along the foot, a tinted sun strip, reflection streaks."""
-    h = y1 - y0
-    if tilt:
-        h = (y1 - y0) / math.cos(math.radians(tilt))
+    round it, wipers parked along the foot, a tinted sun strip, two reflection streaks; clear from inside."""
+    h = (y1 - y0) / math.cos(math.radians(tilt)) if tilt else y1 - y0
 
     def decal(c):
         u, v, nu, nv = c.u, c.v, c.nu, c.nv
@@ -884,31 +886,118 @@ def screen(m, x0, x1, y0, y1, z, tilt=0, frame=("rubber", 1), sun=3, name="winds
         if u in (0, nu - 1) or v in (0, nv - 1):
             return raw(*frame)
         if split and abs(u - nu / 2) < 1:
-            return raw(*frame)                                     # the middle post
+            return raw(*frame)
         if v <= sun:
             return raw("tint", 2 if v < sun else 3)
         if v == nv - 2 and (2 <= u < nu // 2 - 2 or nu // 2 + 2 <= u < nu - 3):
-            return raw("rubber", 0)                                # the wipers
+            return raw("rubber", 0)                                    # the wipers
         if c.face == "south":
-            return ("raw", CLEAR)                                  # from inside: clear
-        d = u + v - round(nu * 0.25)
+            return ("raw", CLEAR)
+        d = u + v - round(nu * 0.3)
         if d in (0, 1) and v < nv - 2:
-            return raw("glass", 3)
-        if d in (5,) and v < nv - 2:
             return raw("glass", 2)
-        d2 = u + v - round(nu * 0.7)
-        if d2 == 0 and v < nv - 2:
-            return raw("glass", 3)
         return ("raw", CLEAR)
-    m.box(name, (x0, y0, z), (x1, y0 + h, z + 0.5), Paint("glass", 2, noise=0, light=False, decal=decal),
+    gp = Paint("glass", 2, noise=0, light=False, decal=decal)
+    m.box(name, (x0, y0, z), (x1, y0 + h, z + 0.25), gp, faces=only(gp, "north", "south"),
           rotation=("x", tilt, (0, y0, z)) if tilt else None)
 
 
-def interior(m, B, x_half, dash_z, seat_z, col_trim="rubber"):
-    """What shows through the glass: the dash, the steering wheel on the left, two seats, the bunk curtain."""
+def corner(m, name, s, x_in, z_front, y0, y1, paint, cut=2):
+    """A front corner rounded off: a plate turned 45 degrees from (s * x_in, z_front) back to (s * (x_in + cut),
+    z_front + cut), only its outer face (side s: +1 right, -1 left)."""
+    L = cut * math.sqrt(2)
+    if s > 0:
+        m.box(name, (x_in, y0, z_front), (x_in + L, y1, z_front + 0.25), paint, faces=only(paint, "north"),
+              rotation=("y", -45, (x_in, y0, z_front)))
+    else:
+        m.box(name, (-x_in - L, y0, z_front), (-x_in, y1, z_front + 0.25), paint, faces=only(paint, "north"),
+              rotation=("y", 45, (-x_in, y0, z_front)))
+
+
+def roof_edges(m, x_half, y_top, z_front, z_back, paint, cut=1.5, front=True):
+    """The roof's edges rounded off: 45 degree plates along the front and both sides (outer faces only)."""
+    L = cut * math.sqrt(2)
+    if front:
+        m.box("roof_edge", (-x_half + cut, y_top - cut, z_front), (x_half - cut, y_top - cut + L, z_front + 0.25), paint,
+              faces=only(paint, "north"), rotation=("x", 45, (0, y_top - cut, z_front)))
+    m.box("roof_edge", (x_half - 0.25, y_top - cut, z_front + cut), (x_half, y_top - cut + L, z_back), paint,
+          faces=only(paint, "east"), rotation=("z", 45, (x_half, y_top - cut, 0)))
+    m.box("roof_edge", (-x_half, y_top - cut, z_front + cut), (-x_half + 0.25, y_top - cut + L, z_back), paint,
+          faces=only(paint, "west"), rotation=("z", -45, (-x_half, y_top - cut, 0)))
+
+
+def lamp_paint(kind):
+    """Lens paints: a headlamp (bright, a reflector ring), an amber indicator, a glowing LED running light (DRL),
+    an amber marker (glows), red."""
+    if kind == "head":
+        def d(c):
+            x, y = c.p[0], c.p[1]
+            cx, cy = (c.lo[0] + c.hi[0]) / 2, (c.lo[1] + c.hi[1]) / 2
+            r = max(abs(x - cx) / max(0.5, (c.hi[0] - c.lo[0]) / 2), abs(y - cy) / max(0.5, (c.hi[1] - c.lo[1]) / 2))
+            if r < 0.45:
+                return ("lamp", 3.6)
+            if r < 0.8:
+                return ("steel", 4.4) if y > cy else ("steel", 3.4)
+            return ("rubber", 1.2)
+        return P("car_white", 3, light=False, decal=d)
+    if kind == "round":
+        def d(c):
+            x, y = c.p[0], c.p[1]
+            cx, cy = (c.lo[0] + c.hi[0]) / 2, (c.lo[1] + c.hi[1]) / 2
+            r = math.hypot(x - cx, y - cy) / ((c.hi[0] - c.lo[0]) / 2)
+            if r > 1.0:
+                return ("blade", 2.6)                                         # the chrome pod round the ring
+            if r > 0.8:
+                return ("blade", 3.8)                                         # the chrome ring
+            if r < 0.4:
+                return ("lamp", 3.6)
+            return ("steel", 4.2 if y > cy else 3.2)
+        return P("car_white", 3, light=False, decal=d)
+    if kind == "amber":
+        return P("lamp", 2, light=False, decal=lambda c: ("lamp", 3.0 if c.p[1] > (c.lo[1] + c.hi[1]) / 2 else 2.2))
+    if kind == "drl":
+        return P("t5_led", 2, light=False, glow=True, decal=lambda c: ("t5_led", 2.4))
+    if kind == "marker":
+        return P("lamp", 3, light=False, glow=True, decal=lambda c: ("lamp", 3.2))
+    if kind == "white":
+        return P("car_white", 3, light=False, decal=lambda c: ("car_white", 3.0))
+    if kind == "red":
+        return P("signal_red", 1, light=False, glow=False, decal=lambda c: ("signal_red", 1.6))
+    raise ValueError(kind)
+
+
+def lens(m, name, x0, x1, y0, y1, z, kind, face="north"):
+    """A lamp lens: a plate a quarter pixel proud of the face at z, only its front face."""
+    p = lamp_paint(kind)
+    if face == "north":
+        one_face(m, name, (x0, y0, z - 0.25), (x1, y1, z), p, "north")
+    elif face == "south":
+        one_face(m, name, (x0, y0, z), (x1, y1, z + 0.25), p, "south")
+    elif face == "east":
+        one_face(m, name, (x0, y0, z[0]), (x0 + 0.25, y1, z[1]), p, "east")
+    else:
+        one_face(m, name, (x0 - 0.25, y0, z[0]), (x0, y1, z[1]), p, "west")
+
+
+def lamp_box(m, name, x0, x1, y0, y1, z, depth=1.5, ramp="rubber"):
+    """A lamp housing standing out of the face at z (front face, top and the outer side seen)."""
+    hp = P(ramp, 1, rim=0.6, decal=lambda c: (ramp, 2.2 if c.face == "up" else 1.2))
+    m.box(name, (x0, y0, z - depth), (x1, y1, z), hp, faces=only(hp, "north", "up", "east", "west", "down"))
+
+
+def interior(m, B, x_half, dash_z, seat_z):
+    """What shows through the glass: the dash with its gauges, the steering wheel on the left, two seats."""
     belt, seat = B["belt"], B["seat"]
-    m.box("dash", (-x_half, belt - 4, dash_z), (x_half, belt + 1.5, dash_z + 5), P("rubber", 2, rim=0.4,
-          decal=lambda c: ("tint", 2.6) if c.face == "up" and abs(c.p[0] + 9) < 3 else None))
+
+    def dash(c):
+        x, y, z = c.p
+        if c.face == "up" and abs(x + 9) < 3:
+            return ("tint", 2.6)                                           # the gauges' hood
+        if c.face == "south" and abs(x + 9) < 3 and y > belt - 1:
+            return ("t5_led", 1.4)
+        return ("rubber", 2)
+    dp = P("rubber", 2, rim=0.4, decal=dash)
+    m.box("dash", (-x_half, belt - 4, dash_z), (x_half, belt + 1.5, dash_z + 5), dp, faces=only(dp, "up", "south"))
 
     def wheel(c):
         u, v = c.u, c.v
@@ -919,51 +1008,70 @@ def interior(m, B, x_half, dash_z, seat_z, col_trim="rubber"):
         if v in (2, 3) and u in (2, 3):
             return raw("blade", 2)
         return ("raw", CLEAR)
-    m.box("steering", (-12, belt + 1, dash_z + 5), (-6, belt + 1.5, dash_z + 11), Paint("rubber", 1, noise=0, light=False, decal=wheel),
+    wp = Paint("rubber", 1, noise=0, light=False, decal=wheel)
+    m.box("steering", (-12, belt + 1, dash_z + 5), (-6, belt + 1.25, dash_z + 11), wp, faces=only(wp, "up", "down"),
           rotation=("x", -22.5, (0, belt + 1, dash_z + 8)))
-    seatp = dict(bolster=("rubber", 2), insert=("leather", 1), stitch=("leather", 3))
+    seatp = dict(bolster=("rubber", 2), insert=("blacksteel", 1.6), stitch=("blacksteel", 3))
     for s in (1, -1):
-        lo, hi = (min(3.5 * s, 14 * s), seat - 2, seat_z), (max(3.5 * s, 14 * s), seat + 13, seat_z + 3)
-        m.box("seat", lo, hi, P("rubber", 2, decal=upholstery(lo=lo, hi=hi, **seatp)))
+        lo, hi = (min(3.5 * s, 13.5 * s), seat - 2, seat_z), (max(3.5 * s, 13.5 * s), seat + 13, seat_z + 3)
+        sp = P("rubber", 2, decal=upholstery(lo=lo, hi=hi, **seatp))
+        m.box("seat", lo, hi, sp, faces=only(sp, "north", "up", "east", "west"))
 
 
-def mirrors(m, x, y, z, s_arm=4.5, h=11, ramp="rubber", arm=CHROME):
-    """A big truck mirror each side on two arms from the A pillar: a tall main glass, a wide-angle one under it."""
-    def glass(c):
+def mirrors(m, x, y, z, s_arm=4.5, h=11, ramp="rubber", arm=CHROME, wide=True):
+    """A big truck mirror each side on two arms from the cab: the tall main glass and, under it on the same arm, a
+    small wide-angle one (wide)."""
+    def head(c):
         if c.face == "south":
             if c.u in (0, c.nu - 1) or c.v in (0, c.nv - 1):
                 return (ramp, 1)
             return ("glass", 3 if c.v in (2, 3) else 2)
         return (ramp, 1.6 if c.face != "up" else 2.4)
+    hp = P(ramp, 1, rim=0.6, decal=head)
     for s in (1, -1):
-        m.box("mirror_arm", (*sx(s, x, x + s_arm)[:1], y + h - 2, z), (sx(s, x, x + s_arm)[1], y + h - 1, z + 1), arm)
-        m.box("mirror_arm", (*sx(s, x, x + s_arm)[:1], y + 1, z), (sx(s, x, x + s_arm)[1], y + 2, z + 1), arm)
-        m.box("mirror", (*sx(s, x + s_arm - 0.5, x + s_arm + 1.5)[:1], y, z - 1), (sx(s, x + s_arm - 0.5, x + s_arm + 1.5)[1], y + h, z + 1.5),
-              P(ramp, 1, decal=glass))
+        for yy in (y + h - 2, y + 1):
+            m.box("mirror_arm", (*sx(s, x, x + s_arm)[:1], yy, z), (sx(s, x, x + s_arm)[1], yy + 1, z + 1), arm,
+                  faces=only(arm, "up", "north", "down", "south"))
+        xa, xb = sx(s, x + s_arm - 0.5, x + s_arm + 1.5)
+        main_y0 = y + (4 if wide else 0)
+        m.box("mirror", (xa, main_y0, z - 1), (xb, y + h, z + 1.5), hp, faces=only(hp, "north", "south", "up", "east" if s > 0 else "west"))
+        if wide:
+            m.box("mirror_wide", (xa, y, z - 1), (xb, y + 3.5, z + 1.5), hp, faces=only(hp, "north", "south", "down", "east" if s > 0 else "west"))
 
 
-def steps(m, B, z0, z1, ys=(5, 11), x_in=14, col=None):
-    """The entry steps under each door: two treads in a black frame."""
+def grab(m, s, x, y0, y1, z):
+    """A chrome grab handle on the cab's side beside the door (two faces: out and front)."""
+    m.box("grab", (*sx(s, x, x + 0.75)[:1], y0, z), (sx(s, x, x + 0.75)[1], y1, z + 0.75), CHROME,
+          faces=only(CHROME, "east" if s > 0 else "west", "north", "up"))
+
+
+def steps(m, z0, z1, ys=(4.5, 10), x_in=14):
+    """The entry steps under each door (on the chassis: they do not sway with the cab): treads in a black frame."""
     for s in (1, -1):
         def d(c):
             if c.face == "up":
                 return ("blade", 3.2) if math.floor(c.p[2]) % 2 else ("steel", 2.4)
             return ("rubber", 1.4)
         for y in ys:
-            m.box("step", (*sx(s, x_in, HW - 0.5)[:1], y, z0), (sx(s, x_in, HW - 0.5)[1], y + 1.5, z1), P("rubber", 1, decal=d))
+            sp = P("rubber", 1, decal=d)
+            m.box("step", (*sx(s, x_in, HW - 0.5)[:1], y, z0), (sx(s, x_in, HW - 0.5)[1], y + 1.5, z1), sp,
+                  faces=only(sp, "up", "east" if s > 0 else "west", "north", "south"))
+        m.box("step_hanger", (*sx(s, x_in - 1, x_in)[:1], ys[0] + 0.5, z0 + 1), (sx(s, x_in - 1, x_in)[1], ys[-1] + 0.75, z1 - 1), P("rubber", 1))
 
 
-def lower_cab(m, B, paint, x_core=15, slot=10, arch_top=18.5, y1=None):
-    """The cab below the belt (a cab-over): a core between the front wheels, the outer slabs cut round the front
-    wheel's arch."""
+def lower_cab(m, B, paint, x_core=15, slot=10, arch_top=18.5, y1=None, cut=2, corner_paint=None):
+    """The cab below the belt (a cab-over): a band across the front, a core between the front wheels, the outer slabs
+    cut round the front wheel's arch, the front corners rounded off (cut)."""
     cf, cb, cy, fa = B["cf"], B["cb"], B["cy"], B["fa"]
     y1 = y1 or B["belt"]
-    m.box("cab_core", (-x_core, cy, cf), (x_core, y1, cb), paint)
+    m.box("cab_front", (-HW + cut, cy, cf), (HW - cut, y1, cf + cut), paint)
+    m.box("cab_core", (-x_core, cy, cf + cut), (x_core, y1, cb), paint)
     for s in (1, -1):
         xa, xb = sx(s, x_core, HW)
-        m.box("cab_side", (xa, cy, cf), (xb, y1, fa - slot), paint)
+        m.box("cab_side", (xa, cy, cf + cut), (xb, y1, fa - slot), paint)
         m.box("cab_side", (xa, arch_top, fa - slot), (xb, y1, fa + slot), paint)
         m.box("cab_side", (xa, cy, fa + slot), (xb, y1, cb), paint)
+        corner(m, "cab_corner", s, HW - cut, cf, cy, y1, corner_paint or paint, cut)
 
 
 def arch_trim(c, B, slot=10, arch_top=18.5):
@@ -980,11 +1088,44 @@ def arch_trim(c, B, slot=10, arch_top=18.5):
     return None
 
 
+def door_paint(c, col, B, z0, z1, handle_z, handle_y, seam=0.6):
+    """The door on the cab's sides: shut lines at z0 and z1 and along its foot, the handle (a dark recess, a bright
+    pull), or None."""
+    x, y, z = c.p
+    if c.face not in ("east", "west"):
+        return None
+    fz, fy = math.floor(z), math.floor(y)
+    if fy >= B["cy"] + 2 and fy < B["belt"] and fz in (z0, z1):
+        return (col, seam)
+    if fz == handle_z and fy == handle_y:
+        return ("rubber", 1.0)
+    if fz == handle_z + 1 and fy == handle_y:
+        return ("blade", 3.4)
+    return None
+
+
+def upper_cab(m, B, col, paint, zw, top, frame, cut=2, glass_from=None):
+    """The cab above the belt for an upright screen: the door glass each side, the solid sleeper behind it, the A
+    pillars rounded off, the screen between them, the header and the roof with rounded edges."""
+    cf, cb, belt, roof = B["cf"], B["cb"], B["belt"], B["roof"]
+    g0 = glass_from or cf + cut
+    for s in (1, -1):
+        xa, xb = sx(s, HW - 0.25, HW)
+        wp = window_decal(frame, g0, zw, belt, top)
+        m.box("side_window", (xa, belt, g0), (xb, top, zw), wp, faces=only(wp, "east", "west"))
+        corner(m, "a_pillar", s, HW - cut, cf, belt, top, paint, cut)
+    m.box("cab_upper", (-HW, belt, zw), (HW, top, cb), paint)
+    screen(m, -HW + cut, HW - cut, belt, top, cf)
+
+
 # --- 한강모터스: the flat-faced city cab-over --------------------------------------------------------------------
 
-def _cab_hangang(m, B, col):
+def _cab_hangang(m, B, col, body):
+    """Crisp and practical: a flat white face, a broad blue band round the cab under the windows, square headlamps
+    in black housings with an LED strip over them, a slatted black grille between, three amber roof markers, a
+    black sun visor, a tall split mirror each side, a grab handle by each door."""
     cf, cb, cy, belt, roof, fa = B["cf"], B["cb"], B["cy"], B["belt"], B["roof"], B["fa"]
-    band = ("sapphire", 2.2)
+    zw = cb - 12
 
     def extra(c):
         x, y, z = c.p
@@ -992,78 +1133,69 @@ def _cab_hangang(m, B, col):
         t = arch_trim(c, B)
         if t:
             return t
-        if c.face == "north":
-            if 13 <= fy <= 18 and ax < 13:
-                if fy in (13, 18) or ax >= 12:
-                    return ("rubber", 2.2)                                    # the grille's frame
-                return ("rubber", 0.4) if fy % 2 else ("steel", 1.6)          # slats
-            if 10 <= fy <= 15 and 13.5 <= ax < 19.5:
-                # two square headlamps each side in a black housing
-                if 14.5 <= ax < 16.5 and 11 <= fy <= 14:
-                    return ("lamp", 3.6 if fy >= 13 else 2.8)
-                if 17 <= ax < 19 and 11 <= fy <= 14:
-                    return ("lamp", 3.2 if fy >= 13 else 2.6)
-                if fy == 10 and 14.5 <= ax < 19:
-                    return ("lamp", 2.0) if ax > 17 else ("rubber", 1)
-                return ("rubber", 1)
+        d = door_paint(c, col, B, cf + 3, zw - 1, zw - 5, belt - 4)
+        if d:
+            return d
+        if c.face in ("north", "east", "west"):
             if 22 <= fy <= 25:
-                return ("sapphire", 2.6 if fy == 25 else 2.0)                 # the blue band across the face
+                return ("sapphire", 2.7 if fy == 25 else 2.1)                 # the blue band round the cab
             if fy == 21:
-                return ("sapphire", 3.2)
-            if 28 <= fy <= 30 and ax < 15 and math.floor(x) % 2 == 0:
-                return (col, 1.0)                                             # the vent slots under the screen
-        if c.face in ("east", "west"):
-            if 22 <= fy <= 25:
-                return ("sapphire", 2.6 if fy == 25 else 2.0)                 # the band runs along the side
-            if fy == 21:
-                return ("sapphire", 3.2)
-            if math.floor(z) in (cf + 2, cb - 3) and fy > cy + 2:
-                return (col, 0.6)                                             # the door seams
-            if math.floor(z) == cb - 7 and fy == 28:
-                return ("rubber", 1)                                          # the handle
-            if fy == 16 and cf + 1 <= z < cf + 3:
-                return ("lamp", 2.4)                                          # side repeater
+                return ("sapphire", 1.2)
+            if c.face == "north" and 28 <= fy <= 30 and ax < 14 and math.floor(x) % 2 == 0:
+                return (col, 1.0)                                             # vent slots under the screen
         return None
     paint = body_paint(col, B, extra)
     lower_cab(m, B, paint)
+    upper_cab(m, B, col, paint, zw, roof - 3.5, (col, 2.6))
 
-    # the upper cab: the door glass, a solid panel behind it, the roof with its marker lamps
-    zw = cb - 12
-    for s in (1, -1):
-        xa, xb = sx(s, HW - 0.5, HW)
-        m.box("side_window", (xa, belt, cf + 1.5), (xb, roof - 2, zw), window_decal((col, 2.6), cf + 2, zw, belt, roof - 2,
-              cut=lambda y, z: "frame" if z < cf + 2.5 else None))
-    m.box("cab_upper", (-HW, belt, zw), (HW, roof - 2, cb), paint)
-    screen(m, -HW + 1, HW - 1, belt, roof - 2.5, cf, split=False)
-    for s in (1, -1):
-        m.box("a_pillar", (*sx(s, HW - 1.5, HW)[:1], belt, cf), (sx(s, HW - 1.5, HW)[1], roof - 2, cf + 1.5), paint)
+    # the roof: a flat white lid with rounded edges, three amber markers on its front, a hatch
+    rp = P(col, 2, rim=0.7, decal=lambda c: (col, 2.1 if math.floor(c.p[2]) % 6 else 1.7) if c.face == "up" else (col, 2.5))
+    m.box("roof", (-HW + 1.5, roof - 2, cf + 1.5), (HW - 1.5, roof, cb), rp)
+    m.box("roof_rim", (-HW, roof - 3.5, cf), (HW, roof - 2, cb), body_paint(col, B, extra))
+    roof_edges(m, HW, roof, cf, cb, rp)
+    for x in (-7, -1, 5):
+        lens(m, "roof_marker", x, x + 2, roof - 1.4, roof - 0.4, cf + 1.4, "marker")
+    m.box("roof_hatch", (-6, roof, cf + 10), (6, roof + 1, cf + 20), P(col, 2, rim=0.6), faces=only(P(col, 2), "up", "north", "east", "west", "south"))
+    vp = P("rubber", 2, rim=0.5)
+    m.box("sunvisor", (-HW + 1, roof - 4.5, cf - 2), (HW - 1, roof - 3.5, cf), vp, faces=only(vp, "north", "up", "down"))
 
-    def roof_d(c):
+    # the face: a black slatted grille panel between square headlamp housings, an LED strip over each, the emblem
+    def grille(c):
         x, y, z = c.p
-        if c.face == "north" and abs(x) < 12 and math.floor(x) % 6 in (0, 1):
-            return ("lamp", 3.4)                                              # three marker lamps
-        if c.face == "up":
-            return (col, 2.1 if math.floor(z) % 6 else 1.7)                   # ribs
-        return (col, 2.6)
-    m.box("roof", (-HW, roof - 2, cf), (HW, roof, cb), P(col, 2, rim=0.7, decal=roof_d))
-    m.box("roof_hatch", (-6, roof, cf + 10), (6, roof + 1, cf + 20), P(col, 2, rim=0.6))
-
-    m.box("grille_recess", (-12.5, 13, cf - 0.5), (12.5, 19, cf), P("rubber", 1, decal=lambda c: extra(c) or ("rubber", 1)))
+        fy = math.floor(y)
+        if c.face == "north":
+            if abs(x) >= 12 or fy in (12, 18):
+                return ("steel", 2.6)                                         # its frame
+            return ("rubber", 0.4) if fy % 2 else ("steel", 1.6)             # slats
+        return ("rubber", 1.2)
+    gp = P("rubber", 1, decal=grille)
+    m.box("grille", (-12.5, 12, cf - 0.75), (12.5, 19, cf), gp, faces=only(gp, "north", "up", "down", "east", "west"))
     for s in (1, -1):
-        m.box("lamp_housing", (*sx(s, 14, 19.5)[:1], 10, cf - 1), (sx(s, 14, 19.5)[1], 15.5, cf), P("rubber", 1, decal=lambda c: extra(c) if c.face == "north" else ("rubber", 1.4)))
-    emblem(m, "hangang", -3.5, 21.5, cf - 0.5, ("car_white", 3), ("sapphire", 1.8))
-    interior(m, B, HW - 1, cf + 1, cb - 15)
-    mirrors(m, HW, belt + 3, cf + 2)
-    steps(m, B, fa + 11, fa + 17, ys=(4.5, 10))
-    m.box("sunvisor", (-HW + 1, roof - 3, cf - 1.5), (HW - 1, roof - 2, cf), P("rubber", 1))
+        lamp_box(m, "lamp_housing", *sx(s, 13, 19.5), 9.5, 16, cf)
+        xa, xb = sx(s, 13.5, 16)
+        lens(m, "headlamp", xa, xb, 10.5, 14, cf - 1.5, "head")
+        xa, xb = sx(s, 16.5, 19)
+        lens(m, "headlamp", xa, xb, 10.5, 14, cf - 1.5, "head")
+        xa, xb = sx(s, 13.5, 19)
+        lens(m, "drl", xa, xb, 14.5, 15.5, cf - 1.5, "drl")
+        lens(m, "repeater", s * HW, s * HW, 15, 16.5, (cf + 3, cf + 5), "amber", face="east" if s > 0 else "west")
+    emblem(m, "hangang", -3.5, 21.5, cf - 0.75, ("car_white", 3), ("sapphire", 1.8))
+    interior(m, B, HW - 1, cf + 1, zw - 3)
+    mirrors(m, HW, belt + 2, cf + 3, h=13)
+    for s in (1, -1):
+        grab(m, s, HW, 16, belt - 2, zw + 1)
+    steps(body, fa + 10.25, fa + 16.5)
 
 
 # --- 백두중공업: the tall heavy-duty cab -------------------------------------------------------------------------
 
-def _cab_baekdu(m, B, col):
+def _cab_baekdu(m, B, col, body):
+    """Heavy duty: a tall deep-red cab, a huge upright chrome grille (a deep frame, black bars, three chrome cross
+    bars), tall headlamp clusters each side with LED strips, a heavy black visor with amber markers, a roof bar of four
+    work lamps, a chrome ladder up each side behind the door, grab handles, chrome trim lines."""
     cf, cb, cy, belt, roof, fa = B["cf"], B["cb"], B["cy"], B["belt"], B["roof"], B["fa"]
-    GW = 12                         # the grille's half width
-    G0, G1 = 13, belt + 2           # its foot and top
+    GW, G0, G1 = 12, 13, belt + 2
+    zw = cb - 16
 
     def extra(c):
         x, y, z = c.p
@@ -1071,81 +1203,71 @@ def _cab_baekdu(m, B, col):
         t = arch_trim(c, B)
         if t:
             return t
-        if c.face == "north":
-            if 26 <= fy <= 33 and GW + 1 <= ax < 19.5:
-                # tall rectangular headlamps either side of the grille
-                if GW + 2 <= ax < 18.5 and 27 <= fy <= 32:
-                    if fy >= 31:
-                        return ("t5_led", 1.6)                                # a white running light along the top
-                    return ("lamp", 3.6 if (ax < 15.5 and fy >= 28) else 2.6)
-                return ("rubber", 1)
-            if 22 <= fy <= 24 and GW + 2 <= ax < 18.5:
-                return ("lamp", 2.4) if ax > 16.5 else ("rubber", 1.2)        # amber indicators
-            if fy == belt - 1:
-                return ("blade", 3)                                           # a chrome strip under the screen
+        d = door_paint(c, col, B, cf + 3, zw - 1, zw - 5, belt - 5)
+        if d:
+            return d
         if c.face in ("east", "west"):
-            if fy == belt - 1 or fy == 15:
-                return ("blade", 2.6)                                         # chrome trim lines
-            if math.floor(z) in (cf + 2, cb - 14) and fy > cy + 2:
-                return (col, 0.6)                                             # the door seams
-            if math.floor(z) == cb - 18 and fy == belt - 5:
-                return ("rubber", 1)
+            if fy in (belt - 1, 15):
+                return ("blade", 2.8)                                         # chrome trim lines
             if 18 <= fy < belt - 2 and cb - 12 < z < cb - 2:
-                # a slatted air intake on the side behind the door
-                return ("rubber", 0.6) if fy % 2 else (col, 1.0)
+                return ("rubber", 0.6) if fy % 2 else (col, 1.0)             # the air intake behind the door
+        if c.face == "north" and fy == belt - 1:
+            return ("blade", 3)
         return None
     paint = body_paint(col, B, extra, a=1.0, b=2.6)
     lower_cab(m, B, paint)
+    upper_cab(m, B, col, paint, zw, roof - 3, (col, 2.4))
 
-    zw = cb - 16
-    for s in (1, -1):
-        xa, xb = sx(s, HW - 0.5, HW)
-        m.box("side_window", (xa, belt, cf + 1.5), (xb, roof - 3, zw), window_decal((col, 2.4), cf + 2, zw, belt, roof - 3,
-              cut=lambda y, z: "frame" if z < cf + 2.5 else None))
-    m.box("cab_upper", (-HW, belt, zw), (HW, roof - 3, cb), paint)
-    screen(m, -HW + 1, HW - 1, belt + 1, roof - 4, cf, split=True)
-    for s in (1, -1):
-        m.box("a_pillar", (*sx(s, HW - 1.5, HW)[:1], belt, cf), (sx(s, HW - 1.5, HW)[1], roof - 3, cf + 1.5), paint)
-    m.box("screen_sill", (-HW + 1, belt, cf), (HW - 1, belt + 1, cf + 1.5), paint)
-
-    # the raised roof: a step up behind a sun visor
     def roof_d(c):
         x, y, z = c.p
         if c.face == "up":
             return (col, 2.1 if math.floor(z) % 5 else 1.7)
-        return (col, lerp(y, roof - 3, roof, 2.2, 2.7))
-    m.box("roof", (-HW, roof - 3, cf), (HW, roof, cb), P(col, 2, rim=0.7, decal=roof_d))
-    m.box("roof_top", (-HW + 2, roof, cf + 6), (HW - 2, roof + 2, cb - 1), P(col, 2, rim=0.7, decal=roof_d))
-    m.box("sunvisor", (-HW + 0.5, roof - 4, cf - 3), (HW - 0.5, roof - 3, cf + 1), P("blacksteel", 2, rim=0.5))
+        return (col, 2.4)
+    rp = P(col, 2, rim=0.7, decal=roof_d)
+    m.box("roof", (-HW + 1.5, roof - 3, cf + 1.5), (HW - 1.5, roof, cb), rp)
+    roof_edges(m, HW, roof, cf, cb, rp)
+    m.box("roof_top", (-HW + 3, roof, cf + 7), (HW - 3, roof + 2, cb - 1), rp, faces=only(rp, "up", "north", "east", "west"))
+    vp = P("blacksteel", 2, rim=0.5)
+    m.box("sunvisor", (-HW + 0.5, roof - 4, cf - 3), (HW - 0.5, roof - 2.5, cf + 1.5), vp, faces=only(vp, "north", "up", "down", "east", "west"))
+    for x in (-10, -5, 0, 5, 10):
+        lens(m, "visor_marker", x - 1, x + 1, roof - 3.75, roof - 2.75, cf - 3, "marker")
 
-    # the work lamps: a black bar across the roof's front on two posts, four square lamps
+    # the work lamps: a black bar on two posts, four square lamps
     def lamp_bar(c):
         x, y, z = c.p
         if c.face == "north":
             k = (x + 14) % 7
             if 1 <= k < 6 and 1 <= y - (roof + 3) < 4:
-                return ("lamp", 3.8 if 2 <= k < 5 and y - (roof + 3) >= 2 else 3.0)
+                return ("car_white", 3.4) if 2 <= k < 5 and y - (roof + 3) >= 2 else ("steel", 3.4)
             return ("blacksteel", 1.2)
         return ("blacksteel", 2.6 if c.face == "up" else 1.6)
-    m.box("work_lamps", (-14, roof + 3, cf + 3), (14, roof + 8, cf + 6), P("blacksteel", 2, rim=0.5, decal=lamp_bar))
+    bp = P("blacksteel", 2, rim=0.5, decal=lamp_bar)
+    m.box("work_lamps", (-14, roof + 3, cf + 3), (14, roof + 8, cf + 6), bp, faces=only(bp, "north", "up", "east", "west", "south"))
     for s in (1, -1):
-        m.box("lamp_post", (*sx(s, 12, 13.5)[:1], roof, cf + 4), (sx(s, 12, 13.5)[1], roof + 3, cf + 5.5), DARKSTEEL)
+        m.box("lamp_post", (*sx(s, 12, 13.5)[:1], roof, cf + 4), (sx(s, 12, 13.5)[1], roof + 3, cf + 5.5), DARKSTEEL,
+              faces=only(DARKSTEEL, "north", "east", "west", "south"))
 
-    # the huge vertical grille: a chrome frame, tall black bars, the emblem on a chrome bar across its top
+    # the huge grille: a deep chrome frame, black upright bars behind three chrome cross bars, the emblem on the top one
     def grille(c):
         x, y, z = c.p
         ax, fy = abs(x), math.floor(y)
         if c.face == "north":
-            if ax >= GW - 1.2 or fy <= G0 or fy >= G1 - 1:
+            if ax >= GW - 1.5 or fy <= G0 or fy >= G1 - 1:
                 return ("blade", 3.4 if fy >= G1 - 1 or x < 0 else 2.6)
-            if G1 - 6 <= fy < G1 - 3:
-                return ("blade", 3.0)                                          # the bar the emblem sits on
-            return ("rubber", 0.3) if math.floor(x) % 2 else ("blacksteel", 2.4 if fy > 20 else 1.8)
-        return ("blade", 2.4)
-    m.box("grille", (-GW, G0, cf - 1.5), (GW, G1, cf), P("blade", 2, rim=0.5, decal=grille))
-    emblem(m, "baekdu", -3.5, G1 - 2, cf - 1.5, ("rubber", 1), ("car_white", 2.4))
+            return ("rubber", 0.3) if math.floor(x) % 2 else ("blacksteel", 2.0)
+        return ("blade", 2.6 if c.face == "up" else 2.0)
+    gp = P("blade", 2, rim=0.5, decal=grille)
+    m.box("grille", (-GW, G0, cf - 1.5), (GW, G1, cf), gp, faces=only(gp, "north", "up", "down", "east", "west"))
+    bar = P("blade", 3, rim=0.6, decal=lambda c: ("blade", 3.6 if c.face == "up" else 3.0))
+    for y in (17, 23, 29):
+        m.box("grille_bar", (-GW + 1.5, y, cf - 2.25), (GW - 1.5, y + 1, cf - 1.5), bar, faces=only(bar, "north", "up", "down"))
+    emblem(m, "baekdu", -3.5, G1 - 2.5, cf - 2.25, ("rubber", 1), ("car_white", 2.4))
     for s in (1, -1):
-        m.box("lamp_housing", (*sx(s, GW + 1, 19.5)[:1], 26, cf - 1), (sx(s, GW + 1, 19.5)[1], 34, cf), P("rubber", 1, decal=lambda c: extra(c) if c.face == "north" else ("rubber", 1.4)))
+        lamp_box(m, "lamp_housing", *sx(s, GW + 0.5, 19.5), 24, 34, cf)
+        xa, xb = sx(s, GW + 1.5, 18.5)
+        lens(m, "headlamp", xa, xb, 27, 31, cf - 1.5, "head")
+        lens(m, "drl", xa, xb, 31.5, 33, cf - 1.5, "drl")
+        lens(m, "indicator", xa, xb, 25, 26.5, cf - 1.5, "amber")
 
     # the ladder up each side behind the door (rungs cut out of a thin plane), grab handles beside the door
     for s in (1, -1):
@@ -1154,25 +1276,32 @@ def _cab_baekdu(m, B, col):
             if c.face not in ("east", "west"):
                 return raw("blade", 2.6)
             zz = z - (cb - 8)
-            if zz < 0.8 or zz > 4.2:
-                return raw("blade", 3.2 if zz < 0.8 else 2.2)                 # the stiles
+            if zz < 1 or zz > 4:
+                return raw("blade", 3.2 if zz < 1 else 2.2)                 # the stiles
             if math.floor(y) % 5 == 0:
-                return raw("blade", 3.4)                                       # rungs
+                return raw("blade", 3.4)                                    # rungs
             return ("raw", CLEAR)
-        m.box("ladder", (*sx(s, HW + 0.25, HW + 0.75)[:1], cy + 2, cb - 8), (sx(s, HW + 0.25, HW + 0.75)[1], roof + 1, cb - 3), Paint("blade", 2, noise=0, light=False, decal=ladder))
-        m.box("grab", (*sx(s, HW, HW + 0.75)[:1], 18, cf + 3), (sx(s, HW, HW + 0.75)[1], belt + 6, cf + 4), CHROME)
-    interior(m, B, HW - 1, cf + 1, cb - 19)
-    mirrors(m, HW, belt + 4, cf + 2, h=13)
-    steps(m, B, fa + 11, fa + 17, ys=(3.5, 7.5))
+        lp = Paint("blade", 2, noise=0, light=False, decal=ladder)
+        m.box("ladder", (*sx(s, HW + 0.5, HW + 0.75)[:1], cy + 2, cb - 8), (sx(s, HW + 0.5, HW + 0.75)[1], roof + 1, cb - 3), lp,
+              faces=only(lp, "east", "west"))
+        grab(m, s, HW, 18, belt + 6, cf + 6)
+    interior(m, B, HW - 1, cf + 1, zw - 3)
+    mirrors(m, HW, belt + 4, cf + 3, h=14)
+    steps(body, fa + 10.25, fa + 16.5, ys=(3.5, 7.5))
 
 
-# --- 은하트럭: the sleek high roof -------------------------------------------------------------------------------
+# --- 은하트럭: the sleek aero high roof --------------------------------------------------------------------------
 
-def _cab_eunha(m, B, col):
+def _cab_eunha(m, B, col, body):
+    """Aero premium: silver over navy, the front corners rounded off wide, the screen raked back 22.5 degrees, thin
+    glowing LED eyes sweeping up into the corners, a navy grille of slim slats in a silver frame, the high roof
+    rounded off, a navy deflector over it with side extenders, a chrome line along the belt."""
     cf, cb, cy, belt, roof, fa = B["cf"], B["cb"], B["cy"], B["belt"], B["roof"], B["fa"]
     T = math.tan(math.radians(22.5))
-    top = roof - 6                                  # the screen's top (the high roof rises over it)
-    zt = cf + 1 + (top - belt) * T                  # where the raked screen meets the roof
+    top = roof - 6
+    zt = cf + 1 + (top - belt) * T
+    zw = cb - 16
+    CUT = 3
 
     def extra(c):
         x, y, z = c.p
@@ -1180,38 +1309,27 @@ def _cab_eunha(m, B, col):
         t = arch_trim(c, B)
         if t:
             return t
+        d = door_paint(c, col, B, cf + 4, zw - 1, zw - 5, belt - 4)
+        if d:
+            return d
         if c.face == "north":
-            # the thin LED eyes: a black slit sweeping up to the corners, a cool white line along its top
-            if 13 <= ax < 20 and 24 <= y < 28:
-                ey = 24 + (ax - 13) * 0.35
-                if ey <= y < ey + 2.2:
-                    return ("t5_led", 2.2) if y >= ey + 1.2 else ("rubber", 0.4)
-            if ax < 12 and 14 <= fy <= 24:
-                # a dark grille of thin horizontal slats with a silver frame line
-                if ax >= 11 or fy in (14, 24):
-                    return (col, 3.2)
-                return ("t5_navy", 0.8) if fy % 3 else ("t5_navy", 2.2)
             if fy < 14:
-                return ("t5_navy", lerp(y, cy, 14, 1.4, 2.4))                  # navy lower face
+                return ("t5_navy", lerp(y, cy, 14, 1.4, 2.4))
+            if fy == belt - 1:
+                return ("blade", 3.2)
         if c.face in ("east", "west"):
             if fy < 15:
-                return ("t5_navy", lerp(y, cy, 15, 1.4, 2.4))                  # navy lower side
+                return ("t5_navy", lerp(y, cy, 15, 1.4, 2.4))
             if fy == 15:
-                return (col, 3.4)                                              # a bright line over it
-            if math.floor(z) in (cf + 3, cb - 14) and fy > cy + 2:
-                return (col, 0.8)                                              # door seams
-            if math.floor(z) == cb - 18 and fy == belt - 4:
-                return ("rubber", 1)
-            if fy == 18 and cf + 1 <= z < cf + 4:
-                return ("t5_led", 1.4)
+                return (col, 3.4)
+            if fy == belt - 1:
+                return ("blade", 3.2)                                         # the chrome belt line
         return None
     paint = body_paint(col, B, extra, a=1.6, b=2.9)
-    lower_cab(m, B, paint)
+    lower_cab(m, B, paint, cut=CUT)
 
-    # the upper cab: the raked screen, door glass cut to its line, the high roof stepping round
-    zw = cb - 16
     for s in (1, -1):
-        xa, xb = sx(s, HW - 0.5, HW)
+        xa, xb = sx(s, HW - 0.25, HW)
 
         def cut(y, z):
             if z < cf + 1 + (y - belt) * T - 0.2:
@@ -1219,55 +1337,79 @@ def _cab_eunha(m, B, col):
             if z < cf + 2.2 + (y - belt) * T:
                 return "frame"
             return None
-        m.box("side_window", (xa, belt, cf + 0.5), (xb, top, zw), window_decal((col, 2.6), cf, zw, belt, top, cut=cut))
+        wp = window_decal((col, 2.6), cf, zw, belt, top, cut=cut)
+        m.box("side_window", (xa, belt, cf + 0.5), (xb, top, zw), wp, faces=only(wp, "east", "west"))
     m.box("cab_upper", (-HW, belt, zw), (HW, top, cb), paint)
-    screen(m, -HW + 1, HW - 1, belt, top, cf + 1, tilt=22.5)
-    m.box("screen_sill", (-HW + 0.5, belt - 0.5, cf), (HW - 0.5, belt + 0.5, cf + 2.5), paint)
+    screen(m, -HW + 1.5, HW - 1.5, belt, top, cf + 1, tilt=22.5)
+    m.box("screen_sill", (-HW + CUT, belt - 0.5, cf), (HW - CUT, belt + 0.5, cf + 2.5), paint, faces=only(paint, "up", "north"))
 
     def roof_d(c):
-        x, y, z = c.p
         if c.face == "up":
-            return (col, 2.1 if abs(x) < HW - 3 else 2.4)
-        if c.face == "north":
-            return (col, lerp(y, top, roof, 2.0, 2.7))
-        return (col, lerp(y, top, roof, 2.2, 2.8))
+            return (col, 2.1)
+        return (col, lerp(c.p[1], top, roof, 2.2, 2.8))
     rp = P(col, 2, grad=0, rim=0.8, decal=roof_d)
-    m.box("roof", (-HW, top, zt - 1), (HW, top + 2, cb), rp)                       # the screen's header
-    m.box("roof", (-HW + 1, top + 2, zt + 1), (HW - 1, roof - 1, cb), rp)          # the high roof, rounded in
-    m.box("roof", (-HW + 3, roof - 1, zt + 3), (HW - 3, roof, cb), rp)
+    m.box("roof", (-HW, top, zt - 1), (HW, top + 2, cb), rp)
+    m.box("roof", (-HW + 2, top + 2, zt + 1), (HW - 2, roof, cb), rp)
+    roof_edges(m, HW, top + 2 + 2, zt - 1, cb, rp, cut=2, front=True)
 
-    # the air deflector: a navy plane rising from the roof's front to above the trailer's front, side extenders
     def defl(c):
-        x, y, z = c.p
+        x = c.p[0]
         if c.face == "up":
-            return ("t5_navy", 2.6 if abs(x) < HW - 4 else 3.0)
+            return ("t5_navy", 2.4 if abs(x) < HW - 5 else 2.8)
         return ("t5_navy", 1.6)
+    dp = P("t5_navy", 2, rim=0.6, decal=defl)
     L = (cb - (zt + 4)) / math.cos(math.radians(22.5))
-    m.box("deflector", (-HW + 3, roof - 0.5, zt + 4), (HW - 3, roof + 0.5, zt + 4 + L), P("t5_navy", 2, rim=0.6, decal=defl),
+    m.box("deflector", (-HW + 3, roof - 0.5, zt + 4), (HW - 3, roof + 0.5, zt + 4 + L), dp, faces=only(dp, "up", "north", "east", "west"),
           rotation=("x", -22.5, (0, roof - 0.5, zt + 4)))
     hgt = (cb - (zt + 4)) * T
     for s in (1, -1):
-        m.box("deflector_side", (*sx(s, HW - 3, HW - 2.5)[:1], roof - 1, cb - 12), (sx(s, HW - 3, HW - 2.5)[1], roof + hgt, cb - 0.5),
-              P("t5_navy", 2, decal=lambda c: ("t5_navy", 1.8)))
-        # side extenders: thin navy planes off the cab's back corners
-        m.box("extender", (*sx(s, HW - 1, HW - 0.5)[:1], belt - 6, cb), (sx(s, HW - 1, HW - 0.5)[1], top + 2, cb + 6),
-              P("t5_navy", 2, decal=lambda c: ("t5_navy", 2.4 if c.face in ("east", "west") else 1.6)))
+        sp = P("t5_navy", 2, decal=lambda c: ("t5_navy", 1.8))
+        m.box("deflector_side", (*sx(s, HW - 3, HW - 2.75)[:1], roof - 1, cb - 12), (sx(s, HW - 3, HW - 2.75)[1], roof + hgt, cb - 0.5),
+              sp, faces=only(sp, "east", "west"))
+        ep = P("t5_navy", 2, decal=lambda c: ("t5_navy", 2.4 if c.face in ("east", "west") else 1.6))
+        m.box("extender", (*sx(s, HW - 1, HW - 0.75)[:1], belt - 6, cb), (sx(s, HW - 1, HW - 0.75)[1], top + 2, cb + 6), ep,
+              faces=only(ep, "east", "west"))
 
-    m.box("grille_face", (-12, 14, cf - 0.5), (12, 25, cf), P(col, 2, decal=lambda c: extra(c) or (col, 2.4)))
+    # the face: a navy grille of slim slats in a silver frame; the LED eyes: a black slit sweeping up to each corner
+    def grille(c):
+        x, y, z = c.p
+        fy = math.floor(y)
+        if c.face == "north":
+            if abs(x) >= 11 or fy in (14, 24):
+                return (col, 3.2)
+            return ("t5_navy", 0.8) if fy % 3 else ("t5_navy", 2.4)
+        return (col, 2.4)
+    gp = P(col, 2, decal=grille)
+    m.box("grille", (-11.5, 14, cf - 0.75), (11.5, 25, cf), gp, faces=only(gp, "north", "up", "down", "east", "west"))
     emblem(m, "eunha", -3.5, 31, cf - 0.5, (col, 3.2), ("t5_navy", 1.6))
-    interior(m, B, HW - 1, cf + 4, cb - 19)
+    for s in (1, -1):
+        # the eye: three steps rising towards the corner, a glowing line along their tops
+        for k, (x0, x1, y0) in enumerate(((12, 15, 23.5), (15, 17, 24.5), (17, 19, 25.5))):
+            xa, xb = sx(s, x0, x1)
+            hb = P("rubber", 1, decal=lambda c: ("rubber", 0.8))
+            m.box("eye", (xa, y0, cf - 0.75), (xb, y0 + 2, cf), hb, faces=only(hb, "north", "up"))
+            lens(m, "drl", xa, xb, y0 + 1.25, y0 + 2, cf - 0.75, "drl")
+        xa, xb = sx(s, 12.5, 17)
+        lens(m, "headlamp", xa, xb, 20.5, 22.5, cf, "head")
+    interior(m, B, HW - 1, cf + 4, zw - 3)
     mirrors(m, HW, belt + 3, cf + 5, h=11, ramp="t5_navy", arm=P("t5_navy", 2))
-    steps(m, B, fa + 11, fa + 17, ys=(4.5, 10))
+    for s in (1, -1):
+        grab(m, s, HW, 16, belt - 2, zw + 1)
+    steps(body, fa + 10.25, fa + 16.5)
 
 
-# --- 태양자동차: the long-bonnet classic -------------------------------------------------------------------------
+# --- 태양자동차: the classic chrome long-nose ---------------------------------------------------------------------
+# The bonnet, grille, fenders, headlamps and the steps stand on the chassis (they do not sway with the cab): _nose().
 
-def _cab_taeyang(m, B, col):
-    cf, cb, cy, belt, roof, fa = B["cf"], B["cb"], B["cy"], B["belt"], B["roof"], B["fa"]
-    HOOD0, HOOD1 = cf + 1, -24             # the bonnet from the grille to the cab
-    HT = 35                                # the bonnet's top
-    CW = 18.5                              # the cab's half width (narrower than the fenders)
-    C0 = HOOD1                             # the cab's front
+TY = dict(HOOD0=-54, HOOD1=-24, HT=35, CW=18.5)
+
+
+def _nose(m, B, col):
+    """태양's long bonnet on the chassis: the bonnet rounded off along its top edges, louvres down its sides and a
+    chrome strip along it, the tall chrome grille (a polished frame, upright bars) with the sun emblem standing on
+    it, flared front fenders, big round headlamps in chrome pods on stems, amber markers, air cleaners."""
+    fa = B["fa"]
+    HOOD0, HOOD1, HT = TY["HOOD0"] + 0.0, TY["HOOD1"], TY["HT"]
 
     def hood(c):
         x, y, z = c.p
@@ -1275,36 +1417,36 @@ def _cab_taeyang(m, B, col):
         if c.face == "up":
             if ax < 0.75:
                 return (col, 1.4)                                              # the centre seam
-            if 3 <= ax < 5:
-                return (col, 2.6)                                              # a reflection band
-            return (col, 2.0)
+            return (col, 2.6 if 3 <= ax < 5 else 2.0)
         if c.face in ("east", "west"):
             if 25 <= fy <= 31 and HOOD0 + 6 < z < HOOD0 + 18 and math.floor(z) % 2 == 0:
                 return ("blade", 2.0)                                          # louvres
             if fy == 24:
-                return ("blade", 3.2)                                          # a chrome line along
+                return ("blade", 3.2)
             return (col, lerp(y, 18, HT, 1.4, 2.7))
         return (col, 2.2)
     hp = P(col, 2, grad=0, rim=0.7, decal=hood)
     m.box("hood", (-11, 18, HOOD0), (11, HT, HOOD1), hp)
-    m.box("hood_top", (-9, HT, HOOD0 + 1), (9, HT + 1.5, HOOD1), hp)
+    m.box("hood_top", (-9, HT, HOOD0 + 1), (9, HT + 2, HOOD1), hp)
+    L = 2 * math.sqrt(2)
+    m.box("hood_edge", (9, HT, HOOD0 + 1), (9 + L, HT + 0.25, HOOD1), hp, faces=only(hp, "up"), rotation=("z", 45, (9, HT + 0.25, 0)))
+    m.box("hood_edge", (-9 - L, HT, HOOD0 + 1), (-9, HT + 0.25, HOOD1), hp, faces=only(hp, "up"), rotation=("z", -45, (-9, HT + 0.25, 0)))
 
-    # the tall chrome grille: a polished frame, vertical bars, the sun emblem on its top
     def grille(c):
         x, y, z = c.p
         ax, fy = abs(x), math.floor(y)
         if c.face == "north":
-            if ax >= 10 or fy <= 15 or fy >= HT:
+            if ax >= 9.5 or fy <= 15 or fy >= HT:
                 return ("blade", 3.6 if fy >= HT or x < 0 else 2.8)
             return ("blade", 3.4 if x < 0 else 3.0) if math.floor(x) % 2 == 0 else ("rubber", 0.6)
         if c.face == "up":
             return ("blade", 3.8)
         return ("blade", 2.6)
-    m.box("grille", (-11, 15, cf), (11, HT + 1.5, cf + 1.5), P("blade", 2, rim=0.6, decal=grille))
-    emblem(m, "taeyang", -3.5, HT + 7, cf + 1, ("rubber", 1), ("gold", 2.4), size=7)
-    m.box("emblem_post", (-0.5, HT + 1, cf + 1), (0.5, HT + 2, cf + 2), CHROME)
+    gp = P("blade", 2, rim=0.6, decal=grille)
+    m.box("grille", (-11, 14, HOOD0 - 1.5), (11, HT + 1.5, HOOD0), gp)
+    emblem(m, "taeyang", -3.5, HT + 9, HOOD0 - 0.5, ("rubber", 1), ("gold", 2.4), size=7)
+    m.box("emblem_post", (-0.5, HT + 1.5, HOOD0 - 0.5), (0.5, HT + 2, HOOD0 + 0.5), CHROME)
 
-    # front fenders over the wheels, round headlamps in chrome pods on them
     for s in (1, -1):
         def fender(c):
             x, y, z = c.p
@@ -1314,80 +1456,93 @@ def _cab_taeyang(m, B, col):
                 return ("rubber", 0)
             return (col, lerp(y, 12, 26, 1.4, 2.5))
         fp = P(col, 2, grad=0, rim=0.7, decal=fender)
-        xa, xb = sx(s, 11, HW)
-        m.box("fender", (xa, 24, fa - 10), (xb, 26, fa + 9), fp)
-        m.box("fender", (*sx(s, 11, HW - 1)[:1], 13, fa - 12), (sx(s, 11, HW - 1)[1], 26, fa - 10), fp)
-        m.box("fender", (*sx(s, 11, HW - 1)[:1], 18, fa + 9), (sx(s, 11, HW - 1)[1], 26, C0 + 2), fp)
-
-        def pod(c):
-            x, y, z = c.p
-            if c.face == "north":
-                r = math.hypot(abs(x) - 15.5, y - 29.5)
-                if r < 2.4:
-                    return ("lamp", 4 if (r < 1.1 and y > 29) else 3.2)
-                if r < 3.0:
-                    return ("blade", 3.6)
-                return ("blade", 2.6)
-            return ("blade", 3.2 if c.face == "up" else 2.4)
-        m.box("lamp_pod", (*sx(s, 12.5, 18.5)[:1], 26.5, fa - 9), (sx(s, 12.5, 18.5)[1], 32.5, fa - 6), P("blade", 2, rim=0.6, decal=pod))
+        m.box("fender", (*sx(s, 11, HW)[:1], 24, fa - 10), (sx(s, 11, HW)[1], 26, fa + 9), fp)
+        m.box("fender", (*sx(s, 11, HW - 1)[:1], 17, fa - 12), (sx(s, 11, HW - 1)[1], 26, fa - 10), fp)
+        m.box("fender", (*sx(s, 11, HW - 1)[:1], 18, fa + 9), (sx(s, 11, HW - 1)[1], 26, TY["HOOD1"] + 2), fp)
+        # the headlamp: a chrome pod on a stem, a big round lens in a chrome ring, an amber marker on the fender
+        pod = P("blade", 2, rim=0.6, decal=lambda c: ("blade", 3.4 if c.face == "up" else 2.6))
+        m.box("lamp_pod", (*sx(s, 12.5, 18.5)[:1], 26.5, fa - 9), (sx(s, 12.5, 18.5)[1], 32.5, fa - 6), pod)
+        xa, xb = sx(s, 13, 18)
+        lens(m, "headlamp", xa, xb, 27, 32, fa - 9, "round")
         m.box("lamp_stem", (*sx(s, 14.5, 16.5)[:1], 26, fa - 7), (sx(s, 14.5, 16.5)[1], 26.5, fa - 6), CHROME)
-        # an amber marker on the fender's front
-        m.box("marker", (*sx(s, 17, 19)[:1], 26, fa - 11), (sx(s, 17, 19)[1], 27, fa - 9.5), P("lamp", 3, light=False, glow=True))
+        xa, xb = sx(s, 17, 19)
+        lens(m, "fender_marker", xa, xb, 24, 25.5, fa - 12, "amber")
+        # a chrome air cleaner drum on the cowl's side
+        cyl(m, "air_cleaner", (s * 14.5, -27), 5, 26, 36, P("blade", 3, rim=0.4, decal=lambda c: ("blade", 3.6 if c.face == "up" else 2.8 if math.floor(c.p[1]) % 3 else 2.0)), axis="y")
+    steps(m, TY["HOOD1"] + 2, TY["HOOD1"] + 10, ys=(8, 12.5), x_in=TY["CW"] - 4)
 
-    # the cab with its sleeper: square, a two-pane flat screen, a chrome visor, cab lamps over it
+
+def _cab_taeyang(m, B, col, body):
+    """The classic long-nose's cab (the bonnet is on the chassis: _nose): square, a flat two-pane screen under a
+    chrome visor, a row of five amber marker lamps on the roof's front, two chrome air horns on the roof, chrome
+    trim, the twin chrome stacks behind its corners."""
+    cy, belt, roof, cb = B["cy"], B["belt"], B["roof"], B["cb"]
+    HT, CW, C0 = TY["HT"], TY["CW"], TY["HOOD1"]
+    _nose(body, B, col)
+
     def extra(c):
         x, y, z = c.p
-        ax, fy = abs(x), math.floor(y)
+        fy = math.floor(y)
         if c.face in ("east", "west"):
             if fy == belt - 2:
-                return ("blade", 3.0)                                          # chrome trim
+                return ("blade", 3.0)
             if math.floor(z) in (C0 + 2, C0 + 16) and fy > cy + 1:
-                return (col, 0.6)                                              # the door
+                return (col, 0.6)
             if math.floor(z) == C0 + 13 and fy == belt - 5:
                 return ("blade", 3)
             if z > C0 + 18 and 26 <= fy <= 31 and math.floor(z) % 3 == 0:
-                return (col, 1.2)                                              # the sleeper's vents
+                return (col, 1.2)
         return None
-    paint = body_paint(col, B, extra, a=1.4, b=2.8)
+    paint = body_paint(col, B, extra, a=1.4, b=2.5)
     m.box("cab_lower", (-CW, cy, C0), (CW, belt, cb), paint)
     zw = C0 + 15
     for s in (1, -1):
-        xa, xb = sx(s, CW - 0.5, CW)
-        m.box("side_window", (xa, belt, C0 + 1.5), (xb, roof - 2, zw), window_decal((col, 2.6), C0 + 2, zw, belt, roof - 2,
-              cut=lambda y, z: "frame" if z < C0 + 2.5 else None))
-    m.box("cab_upper", (-CW, belt, zw), (CW, roof - 2, cb), paint)
-    screen(m, -CW + 1, CW - 1, belt, roof - 3, C0, split=True)
-    for s in (1, -1):
-        m.box("a_pillar", (*sx(s, CW - 1.5, CW)[:1], belt, C0), (sx(s, CW - 1.5, CW)[1], roof - 2, C0 + 1.5), paint)
-    m.box("cowl", (-CW, HT, C0 - 1), (CW, belt, C0), paint)
+        xa, xb = sx(s, CW - 0.25, CW)
+        wp = window_decal((col, 2.6), C0 + 2, zw, belt, roof - 3, cut=lambda y, z: "frame" if z < C0 + 2.5 else None)
+        m.box("side_window", (xa, belt, C0 + 1.5), (xb, roof - 3, zw), wp, faces=only(wp, "east", "west"))
+        m.box("a_pillar", (*sx(s, CW - 1.5, CW)[:1], belt, C0), (sx(s, CW - 1.5, CW)[1], roof - 3, C0 + 1.5), paint)
+    m.box("cab_upper", (-CW, belt, zw), (CW, roof - 3, cb), paint)
+    screen(m, -CW + 1.5, CW - 1.5, belt, roof - 3, C0, split=True)
 
-    def roof_d(c):
-        x, y, z = c.p
-        if c.face == "north" and math.floor(y) == roof - 1 and abs(x) < 10 and math.floor(x + 10) % 5 in (1, 2):
-            return ("lamp", 3.6)                                               # cab marker lamps
-        return (col, 2.0 if c.face == "up" else 2.4)
-    m.box("roof", (-CW, roof - 2, C0), (CW, roof, cb), P(col, 2, rim=0.7, decal=roof_d))
-    m.box("visor", (-CW, roof - 3, C0 - 4), (CW, roof - 2, C0), P("blade", 2, rim=0.5, decal=lambda c: ("blade", 3.4 if c.face == "up" else 2.2)),
-          rotation=("x", -22.5, (0, roof - 2, C0)))
+    rp = P(col, 2, rim=0.7, decal=lambda c: (col, 2.0 if c.face == "up" else 2.4))
+    m.box("roof", (-CW + 1.5, roof - 2, C0 + 1.5), (CW - 1.5, roof, cb), rp)
+    m.box("roof_rim", (-CW, roof - 3, C0), (CW, roof - 2, cb), paint, faces=only(paint, "north", "east", "west", "south", "up"))
+    roof_edges(m, CW, roof, C0, cb, rp)
+    for x in (-10, -5, 0, 5, 10):
+        lens(m, "roof_marker", x - 1, x + 1, roof - 1.3, roof - 0.3, C0 + 1.4, "marker")
+    vp = P("blade", 2, rim=0.5, decal=lambda c: ("blade", 3.4 if c.face == "up" else 2.2))
+    m.box("visor", (-CW, roof - 3.5, C0 - 4), (CW, roof - 2.75, C0), vp, faces=only(vp, "up", "down", "north"),
+          rotation=("x", -22.5, (0, roof - 2.75, C0)))
+    # two air horns on the roof, chrome trumpets pointing forward
+    hornp = P("blade", 3, rim=0.5, decal=lambda c: ("rubber", 0.6) if c.face == "north" else ("blade", 3.4 if c.face == "up" else 2.6))
+    for x in (-6, 4):
+        m.box("air_horn", (x, roof, C0 + 4), (x + 2, roof + 2, C0 + 12), hornp, faces=only(hornp, "north", "up", "east", "west"))
+        m.box("air_horn", (x - 0.5, roof - 0.5, C0 + 3), (x + 2.5, roof + 2.5, C0 + 4), hornp, faces=only(hornp, "north", "up", "east", "west"))
 
-    # twin vertical stacks behind the cab's corners: chrome pipes, a slotted heat shield, a slanted cut tip
     for s in (1, -1):
-        cyl(m, "stack", (s * (CW - 1.5), cb + 2.5), 3, 16, roof + 12, P("blade", 3, rim=0.3, decal=lambda c: ("blade", 3.6 if c.p[0] * 1 < 0 or c.face == "up" else 2.8)), axis="y")
+        cyl(m, "stack", (s * (CW - 1.5), cb + 2.5), 3, 16, roof + 12,
+            P("blade", 3, rim=0.3, decal=lambda c: ("blade", 3.6 if c.p[0] < 0 or c.face == "up" else 2.8)), axis="y")
 
         def shield(c):
             return ("blade", 3.0) if math.floor(c.p[1]) % 2 else ("rubber", 0.6)
-        m.box("stack_shield", (*sx(s, CW - 3.5, CW + 0.5)[:1], roof - 12, cb + 4), (sx(s, CW - 3.5, CW + 0.5)[1], roof - 1, cb + 4.5), P("blade", 2, decal=shield))
+        sp = P("blade", 2, decal=shield)
+        m.box("stack_shield", (*sx(s, CW - 3.5, CW + 0.5)[:1], roof - 12, cb + 4), (sx(s, CW - 3.5, CW + 0.5)[1], roof - 1, cb + 4.25), sp,
+              faces=only(sp, "south", "north"))
         m.box("stack_bracket", (*sx(s, CW - 2.5, CW - 0.5)[:1], roof - 6, cb - 0.5), (sx(s, CW - 2.5, CW - 0.5)[1], roof - 5, cb + 1.5), CHROME)
+        grab(m, s, CW, 20, belt + 4, C0 + 1)
     interior(m, B, CW - 1, C0 + 1, C0 + 12)
-    mirrors(m, CW, belt + 3, C0 + 2)
-    steps(m, B, C0 + 2, C0 + 10, ys=(8.5, 12.5), x_in=CW - 4)
+    mirrors(m, CW, belt + 3, C0 + 2, h=13)
 
 
 # --- 바람기계: the low sporty wedge ------------------------------------------------------------------------------
 
-def _cab_baram(m, B, col):
+def _cab_baram(m, B, col, body):
+    """Sporty and low: green over black, the screen raked at 45 degrees, wide rounded corners, slim glowing LED slits
+    over a black mesh grille with a green lip, a black sweep rising along each side, a black roof with a green
+    spoiler, small aero mirrors."""
     cf, cb, cy, belt, roof, fa = B["cf"], B["cb"], B["cy"], B["belt"], B["roof"], B["fa"]
-    zt = cf + 1 + (roof - 2 - belt)          # where the 45 degree screen meets the roof
+    zt = cf + 1 + (roof - 2 - belt)
+    CUT = 3
 
     def extra(c):
         x, y, z = c.p
@@ -1395,14 +1550,12 @@ def _cab_baram(m, B, col):
         t = arch_trim(c, B)
         if t:
             return t
+        d = door_paint(c, col, B, cf + 4, cb - 13, cb - 17, belt - 4)
+        if d:
+            return d
         if c.face == "north":
             if fy < 14:
-                return ("rubber", lerp(y, cy, 14, 1.2, 2.2))                   # black lower face
-            # slim LED lamps: a sharp slit at the corners, a green-black grille between
-            if 16 <= fy <= 18 and 12 <= ax < 20:
-                return ("t5_led", 2.2) if fy == 18 or ax > 17 else ("rubber", 0.4)
-            if 14 <= fy <= 20 and ax < 11:
-                return ("rubber", 0.4) if (math.floor(x) + fy) % 2 else ("rubber", 1.8)   # mesh
+                return ("rubber", lerp(y, cy, 14, 1.2, 2.2))
             if fy == belt - 1:
                 return ("rubber", 1.6)
         if c.face in ("east", "west"):
@@ -1410,20 +1563,14 @@ def _cab_baram(m, B, col):
                 return ("rubber", lerp(y, cy, 14, 1.2, 2.2))
             if fy == 14:
                 return ("t5_led", 0.6)
-            # a black sweep rising from the front wheel to the back
             if y < 14 + (z - (fa + 10)) * 0.35 and z > fa + 10:
-                return ("rubber", 1.8)
-            if math.floor(z) in (cf + 3, cb - 3) and fy > cy + 2:
-                return (col, 0.6)
-            if math.floor(z) == cb - 7 and fy == belt - 4:
-                return ("rubber", 1)
+                return ("rubber", 1.8)                                         # the black sweep rising to the back
         return None
     paint = body_paint(col, B, extra, a=1.5, b=2.9)
-    lower_cab(m, B, paint)
+    lower_cab(m, B, paint, cut=CUT)
 
-    # the 45 degree screen, the door glass cut to its line, a short black roof with a spoiler
     for s in (1, -1):
-        xa, xb = sx(s, HW - 0.5, HW)
+        xa, xb = sx(s, HW - 0.25, HW)
 
         def cut(y, z):
             if z < cf + 1 + (y - belt) - 0.2:
@@ -1431,22 +1578,11 @@ def _cab_baram(m, B, col):
             if z < cf + 2.4 + (y - belt):
                 return "frame"
             return None
-        m.box("side_window", (xa, belt, cf + 0.5), (xb, roof - 2, cb - 12), window_decal(("rubber", 2), cf, cb - 12, belt, roof - 2, cut=cut, streak=13))
-    screen(m, -HW + 1, HW - 1, belt, roof - 2, cf + 1, tilt=45, frame=("rubber", 2), sun=2)
-    m.box("screen_sill", (-HW + 0.5, belt - 0.5, cf), (HW - 0.5, belt + 0.5, cf + 2.5), paint)
+        wp = window_decal(("rubber", 2), cf, cb - 12, belt, roof - 2, cut=cut, streak=13)
+        m.box("side_window", (xa, belt, cf + 0.5), (xb, roof - 2, cb - 12), wp, faces=only(wp, "east", "west"))
+    screen(m, -HW + 1.5, HW - 1.5, belt, roof - 2, cf + 1, tilt=45, frame=("rubber", 2), sun=2)
+    m.box("screen_sill", (-HW + CUT, belt - 0.5, cf), (HW - CUT, belt + 0.5, cf + 2.5), paint, faces=only(paint, "up", "north"))
 
-    def roof_d(c):
-        x, y, z = c.p
-        if c.face == "up":
-            return ("rubber", 2.8 if abs(x) < HW - 2 else 3.2)
-        return ("rubber", 2.2)
-    m.box("roof", (-HW, roof - 2, zt - 1), (HW, roof, cb), P("rubber", 2, rim=0.8, decal=roof_d))
-    # a roof spoiler: a green blade rising towards the back, on two black fins
-    m.box("spoiler", (-HW + 2, roof + 2.5, cb - 12), (HW - 2, roof + 3.5, cb), P(col, 2, rim=0.7, decal=lambda c: (col, 2.1 if c.face == "up" else 1.6)),
-          rotation=("x", -22.5, (0, roof + 2.5, cb)))
-    for s in (1, -1):
-        m.box("spoiler_fin", (*sx(s, HW - 4, HW - 3)[:1], roof, cb - 10), (sx(s, HW - 4, HW - 3)[1], roof + 4, cb), P("rubber", 2))
-    # the rear quarter behind the door glass: green up to a black band under the roof (the sleeper)
     def quarter(c):
         x, y, z = c.p
         if c.face in ("east", "west", "south") and y > roof - 7:
@@ -1455,13 +1591,40 @@ def _cab_baram(m, B, col):
             return (col, 0.8)
         return None
     m.box("cab_upper", (-HW, belt, cb - 12), (HW, roof - 2, cb), body_paint(col, B, lambda c: quarter(c) or extra(c), a=1.5, b=2.9))
-    m.box("grille_face", (-11, 14, cf - 0.5), (11, 21, cf), P("rubber", 1, decal=lambda c: extra(c) or ("rubber", 1)))
+
+    rp = P("rubber", 2, rim=0.8, decal=lambda c: ("rubber", 2.6 if c.face == "up" else 2.2))
+    m.box("roof", (-HW + 1.5, roof - 2, zt - 1), (HW - 1.5, roof, cb), rp)
+    roof_edges(m, HW, roof, zt - 1, cb, rp, front=False)
+    m.box("roof_lip", (-HW + 1.5, roof - 2.75, zt - 1.75), (HW - 1.5, roof - 2, zt - 1), rp, faces=only(rp, "north", "down"))
+    spp = P(col, 2, rim=0.7, decal=lambda c: (col, 2.1 if c.face == "up" else 1.6))
+    m.box("spoiler", (-HW + 2, roof + 2.5, cb - 12), (HW - 2, roof + 3.5, cb), spp, faces=only(spp, "up", "north", "south", "down"),
+          rotation=("x", -22.5, (0, roof + 2.5, cb)))
     for s in (1, -1):
-        m.box("lamp_slit", (*sx(s, 12, 20)[:1], 16, cf - 0.5), (sx(s, 12, 20)[1], 19, cf), P("rubber", 1, decal=lambda c: extra(c) or ("rubber", 1)))
-    emblem(m, "baram", -3.5, 28, cf - 0.5, (col, 2.6), ("rubber", 0.6))
-    interior(m, B, HW - 1, cf + 3, cb - 16)
-    mirrors(m, HW, belt + 2, cf + 4, h=9, ramp=col, arm=P("rubber", 2))
-    steps(m, B, fa + 11, fa + 17, ys=(4,))
+        fp = P("rubber", 2)
+        m.box("spoiler_fin", (*sx(s, HW - 4, HW - 3)[:1], roof, cb - 10), (sx(s, HW - 4, HW - 3)[1], roof + 4, cb), fp,
+              faces=only(fp, "east", "west", "north"))
+
+    # the face: a black mesh grille with a green lip under it, slim glowing slits at the corners, the emblem
+    def grille(c):
+        x, y, z = c.p
+        fy = math.floor(y)
+        if c.face == "north":
+            if fy == 14:
+                return (col, 2.6)                                              # the green lip
+            return ("rubber", 0.4) if fy % 2 else ("rubber", 1.8)
+        return ("rubber", 1.2)
+    gp = P("rubber", 1, decal=grille)
+    m.box("grille", (-11, 14, cf - 0.75), (11, 21, cf), gp, faces=only(gp, "north", "up", "east", "west", "down"))
+    for s in (1, -1):
+        hb = P("rubber", 1, decal=lambda c: ("rubber", 0.8))
+        xa, xb = sx(s, 12, HW - CUT + 0.5)
+        m.box("lamp_slit", (xa, 16, cf - 0.75), (xb, 19, cf), hb, faces=only(hb, "north", "up", "down"))
+        lens(m, "drl", xa, xb, 18, 19, cf - 0.75, "drl")
+        lens(m, "headlamp", *sx(s, 13, 16.5), 16.25, 17.75, cf - 0.75, "head")
+    emblem(m, "baram", -3.5, 28, cf - 0.5, ("rubber", 1.2), (col, 3.0))
+    interior(m, B, HW - 1, cf + 3.5, cb - 16)
+    mirrors(m, HW, belt + 2, cf + 4, h=9, ramp=col, arm=P("rubber", 2), wide=False)
+    steps(body, fa + 10.25, fa + 16.5, ys=(4,))
 
 
 CABS = {"hangang": _cab_hangang, "baekdu": _cab_baekdu, "eunha": _cab_eunha, "taeyang": _cab_taeyang, "baram": _cab_baram}
@@ -1478,6 +1641,7 @@ def trailer_kit(kind):
     skeletal = kind in ("cargo_container", "tank_iso")
     _frame(m, skeletal=skeletal)
     LOADS[kind](kit)
+    EXTRAS.get(kind, lambda k: None)(kit)
     m.display = _held_display(m)
     for ctx in ("thirdperson_righthand", "firstperson_righthand", "firstperson_lefthand", "ground", "gui"):
         m.display[ctx] = dict(m.display[ctx])
@@ -1561,7 +1725,11 @@ def _frame(m, skeletal=False):
         m.box("leg_inner", (*sx(s, 13, 15)[:1], 1, LEGS_Z - 1), (sx(s, 13, 15)[1], 4, LEGS_Z + 1), P("steel", 3))
         m.box("leg_foot", (*sx(s, 11.5, 16.5)[:1], 0, LEGS_Z - 2.5), (sx(s, 11.5, 16.5)[1], 1, LEGS_Z + 2.5), IRON)
     m.box("leg_brace", (-12.5, 10, LEGS_Z - 0.5), (12.5, 11, LEGS_Z + 0.5), IRON)
-    m.box("leg_crank", (-18.5, 12, LEGS_Z - 0.5), (-15.5, 13, LEGS_Z + 0.5), P("blacksteel", 2))
+    # the landing gear's crank: a shaft out of the left leg's gearbox, a crank arm hanging down, its handle
+    m.box("leg_gearbox", (-16.5, 14, LEGS_Z - 2), (-12, 17.5, LEGS_Z + 2), P("iron", 2, rim=0.5))
+    m.box("leg_crank", (-19, 15.25, LEGS_Z - 0.5), (-16.5, 16.25, LEGS_Z + 0.5), P("blacksteel", 2))
+    m.box("leg_crank_arm", (-20, 9.5, LEGS_Z - 0.5), (-19, 16.25, LEGS_Z + 0.5), P("blacksteel", 2, rim=0.5))
+    m.box("leg_crank_grip", (-20, 9.5, LEGS_Z + 0.5), (-19, 10.5, LEGS_Z + 3), P("rubber", 1, rim=0.5))
 
     # the three axles with their hangers, a mudguard over them each side, a flap behind
     for a in T_AXLES:
@@ -1621,6 +1789,54 @@ def _frame(m, skeletal=False):
     m.box("underrun", (-17, 4, TRL - 1), (17, 7.5, TRL + 0.5), P("iron", 2, decal=underrun))
     for s in (1, -1):
         m.box("underrun_post", (*sx(s, 9, 11)[:1], 7.5, TRL - 3), (sx(s, 9, 11)[1], 13, TRL - 1), IRON)
+
+    # the rear lamps as lenses on the light bar (tail, indicator, reversing), side marker lamps along both sides (amber,
+    # glowing: always on, like a real trailer's), the plate lamp
+    for s in (1, -1):
+        lens(m, "tail_lamp", *sx(s, 11, 13.5), 12.5, 14.5, TRL, "red", face="south")
+        lens(m, "indicator", *sx(s, 13.5, 16), 12.5, 14.5, TRL, "amber", face="south")
+        lens(m, "reverse_lamp", *sx(s, 16, 18.5), 12.5, 14.5, TRL, "white", face="south")
+        for k in range(7):
+            z = -TRL + 10 + k * 24
+            lens(m, "side_marker", s * HW, s * HW, DECK0 + 1, DECK0 + 2, (z, z + 1), "marker", face="east" if s > 0 else "west")
+
+    # a spare wheel lying in its cradle under the frame, a toolbox on the left behind the landing legs
+    def spare(c):
+        x, y, z = c.p
+        r = math.hypot(x, z + 16)
+        if c.face in ("up", "down"):
+            if r > 5.2:
+                return ("rubber", 1.4)
+            if r > 4.4:
+                return ("steel", 3.4)
+            return ("steel", 2.4 if r > 1.5 else 3.6)
+        return ("rubber", 2.0 if math.floor(math.atan2(z + 16, x) * 6) % 2 else 1.2)
+    sp = P("rubber", 1, rim=0.3, decal=spare)
+    m.box("spare_wheel", (-6.5, 7, -19.5), (6.5, 10, -12.5), sp)           # a round wheel at this size: two boxes
+    m.box("spare_wheel", (-3.5, 7, -22.5), (3.5, 10, -19.5), sp)
+    m.box("spare_wheel", (-3.5, 7, -12.5), (3.5, 10, -9.5), sp)
+    for zz in (-21, -11):
+        m.box("spare_cradle", (-7.5, 6, zz), (7.5, 7, zz + 1), IRON)
+
+    def toolbox(c):
+        x, y, z = c.p
+        if c.face == "west":
+            if math.floor(y) == 17:
+                return ("blade", 3.0)                                            # the lid's lip
+            if math.floor(y) == 15 and math.floor(z) in (-33, -29):
+                return ("rubber", 0.8)                                           # latches
+            return ("blade", 2.4)
+        return ("blade", 2.8 if c.face == "up" else 2.0)
+    m.box("toolbox", (-19.25, 12, -34), (-13, 18, -27), P("blade", 2, rim=0.6, decal=toolbox))
+
+
+def rear_rods(m, xs, y0, y1, z, ramp="blade"):
+    """Locking rods down a box's rear doors (they stand out of the doors at z), each with its handle and keepers."""
+    rp = P(ramp, 2, rim=0.6, decal=lambda c: (ramp, 3.2 if c.face in ("west", "up") else 2.4))
+    for x in xs:
+        m.box("lock_rod", (x - 0.375, y0, z), (x + 0.375, y1, z + 0.75), rp)
+        hx = x + (1.5 if x < 0 else -1.5)
+        m.box("rod_handle", (min(x, hx) - 0.375, (y0 + y1) / 2 - 0.5, z + 0.75), (max(x, hx) + 0.375, (y0 + y1) / 2 + 0.5, z + 1.25), rp)
 
 
 # --- the loads ---------------------------------------------------------------------------------------------
@@ -2085,7 +2301,8 @@ def _load_tank_iso(kit):
             if abs(u - v) < 0.05 or abs(u + v - 1) < 0.05:
                 return raw("blacksteel", 2.6)
             return ("raw", CLEAR)
-        m.box("iso_brace", (-HW + 3, Y0 + 3, zz + 1.25), (HW - 3, Y1 - 3, zz + 1.75), Paint("blacksteel", 2, noise=0, light=False, decal=brace))
+        bp = Paint("blacksteel", 2, noise=0, light=False, decal=brace)
+        m.box("iso_brace", (-HW + 3, Y0 + 3, zz + 1.25), (HW - 3, Y1 - 3, zz + 1.75), bp, faces=only(bp, "north", "south"))
 
     def shell(c):
         x, y, z = c.p
@@ -2106,6 +2323,94 @@ def _load_tank_iso(kit):
     for s, face in ((1, "east"), (-1, "west")):
         placard(m, (s * HW, Y0 + 9, 0), face)
     placard(m, (0, Y0 + 9, Z1 + 0.5), "south")
+
+
+# --- the loads' hardware: what stands out of their walls (locking rods, castings, rails, steps) --------------------
+
+def _castings(m, x_half, y0, y1, z0, z1):
+    """ISO corner castings at the eight corners of a box (they stand a quarter pixel proud of it)."""
+    cp = P("iron", 2, rim=0.6, decal=lambda c: ("rubber", 0.8) if abs(c.p[1] - (y0 + 1)) < 0.6 or abs(c.p[1] - (y1 - 1)) < 0.6 else ("iron", 2.2))
+    for sxx in (1, -1):
+        for zz, zs in ((z0, 1), (z1, -1)):
+            for yy, ys in ((y0, 1), (y1, -1)):
+                xa, xb = sx(sxx, x_half - 2.25, x_half + 0.25)
+                za, zb = sorted((zz - 0.25 * zs, zz + 2.25 * zs))
+                ya, yb = sorted((yy - 0.25 * ys, yy + 2 * ys))
+                m.box("casting", (xa, ya, za), (xb, yb, zb), cp)
+
+
+def _x_container(kit):
+    m = kit.body
+    Y0, Y1 = DECK1 + 1, DECK1 + 1 + 42
+    _castings(m, HW - 0.25, Y0, Y1, -TRL + 0.5, TRL - 0.5)
+    rear_rods(m, (-15, -5, 5, 15), Y0 + 3, Y1 - 4, TRL - 0.5)
+
+
+def _x_cold_box(kit):
+    m = kit.body
+    rear_rods(m, (-15, -5, 5, 15), DECK1 + 3, DECK1 + 39, TRL)
+
+    def cover(c):
+        x, y, z = c.p
+        if 37 <= y < 55 and -15.5 < x < -1.5:
+            return ("steel", 1.2) if math.floor(x) % 2 else ("steel", 3.0)       # the condenser's fins
+        return ("steel", 2.6)
+    one_face(m, "reefer_grille", (-16, 36, -TRL - 0.25), (-1, 56, -TRL), P("steel", 2, decal=cover), "north")
+
+
+def _x_cold_wing(kit):
+    rear_rods(kit.body, (-15, -5, 5, 15), DECK1 + 3, DECK1 + 39, TRL)
+
+
+def _x_vault_armor(kit):
+    rear_rods(kit.body, (-16, -11, 11, 16), DECK1 + 3, DECK1 + 37, TRL - 1, ramp="steel")
+
+
+def _x_vault_cash(kit):
+    m = kit.body
+    rear_rods(m, (-14, -6, 6, 14), DECK1 + 3, DECK1 + 31, TRL - 1, ramp="steel")
+    sp = P("blade", 2, rim=0.6, decal=lambda c: ("blade", 3.2) if c.face == "up" and math.floor(c.p[2]) % 2 else ("steel", 2.6))
+    m.box("rear_step", (-6, 15.5, TRL - 1), (6, 17, TRL + 1.5), sp)
+
+
+def _x_tank_round(kit):
+    t = kit["tank"]
+    T = TANK_ROUND
+    y0 = T["cy"] + T["r"] + 2.5
+
+    def rail(c):
+        x, y, z = c.p
+        if c.face not in ("east", "west"):
+            return raw("hazard", 3)
+        if y > y0 + 2.5:
+            return raw("hazard", 3 if y > y0 + 3 else 2)                        # the hand rail, yellow
+        if math.floor(z) % 12 in (0, 1):
+            return raw("hazard", 2)                                              # its posts
+        return ("raw", CLEAR)
+    for s in (1, -1):
+        rp = Paint("hazard", 2, noise=0, light=False, decal=rail)
+        t.box("hand_rail", (*sx(s, 5.25, 5.5)[:1], y0, T["z0"] + 12), (sx(s, 5.25, 5.5)[1], y0 + 3.5, T["z1"] - 12), rp,
+              faces=only(rp, "east", "west"))
+
+
+def _x_tank_iso(kit):
+    m = kit.body
+    Y0, Y1 = DECK1 + 1, DECK1 + 42
+    _castings(m, HW, Y0, Y1, -TRL + 1, TRL - 1)
+
+    def ladder(c):
+        x, y, z = c.p
+        if c.face not in ("north", "south"):
+            return raw("blade", 2.4)
+        if x < 9.75 or x > 12.25:
+            return raw("blade", 3.0)
+        return raw("blade", 3.4) if math.floor(y) % 4 == 0 else ("raw", CLEAR)
+    lp = Paint("blade", 2, noise=0, light=False, decal=ladder)
+    m.box("ladder", (9, Y0 + 3, TRL - 0.75), (13, Y1 - 3, TRL - 0.5), lp, faces=only(lp, "north", "south"))
+
+
+EXTRAS = {"cargo_container": _x_container, "cold_box": _x_cold_box, "cold_wing": _x_cold_wing, "vault_armor": _x_vault_armor,
+          "vault_cash": _x_vault_cash, "tank_round": _x_tank_round, "tank_iso": _x_tank_iso}
 
 
 LOADS = {"cargo_flat": _load_cargo_flat, "cargo_container": _load_cargo_container, "cold_box": _load_cold_box,

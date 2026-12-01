@@ -53,7 +53,8 @@ public record ContractSpec(Map<String, GoodsClass> classes, Map<String, Board> b
     public record Stable(double brakeDrop, double brake, double bump, double fallBlocks, double fall, double speeding, double speed, int cooldown) {}
 
     public record Security(int min, int max, int night, double from, double to, double walkSeconds, double inspectChance, double doorSeconds,
-                           double skip, double leave, double offRoad, double offRoadBlocks, double boxLength, double boxSide, double show, String skin) {}
+                           double skip, double leave, double offRoad, double offRoadBlocks, double boxLength, double boxSide, double show, String skin,
+                           double boxAhead, double skipAfter) {}
 
     public record Metal(double min, double max, double start, double step, List<String> industries) {}
 
@@ -133,8 +134,9 @@ public record ContractSpec(Map<String, GoodsClass> classes, Map<String, Board> b
         List<Double> box = se == null ? List.of() : se.getDoubleList("box");
         Security security = new Security(cp.size() == 2 ? cp.get(0) : 2, cp.size() == 2 ? cp.get(1) : 4, se == null ? 1 : se.getInt("night", 1),
                 d(se, "from", 0.15), d(se, "to", 0.85), d(se, "walk-seconds", 6), d(se, "inspect-chance", 1 / 3.0), d(se, "door-seconds", 8),
-                d(se, "skip", 0.2), d(se, "leave", 0.1), d(se, "off-road", 0.1), d(se, "off-road-blocks", 300), box.size() == 2 ? box.get(0) : 5,
-                box.size() == 2 ? box.get(1) : 2.5, d(se, "show", 64), se == null ? null : se.getString("skin"));
+                d(se, "skip", 0.2), d(se, "leave", 0.1), d(se, "off-road", 0.1), d(se, "off-road-blocks", 300), box.size() >= 2 ? box.get(0) : 8,
+                box.size() == 3 ? box.get(2) : box.size() == 2 ? box.get(1) : 4.5, d(se, "show", 64), se == null ? null : se.getString("skin"),
+                box.size() == 3 ? box.get(1) : 3, d(se, "skip-after", 12));
         if (security.min() < 1 || security.max() < security.min()) problems.add("security.checkpoints 는 [최소, 최대] (1 이상)");
         ConfigurationSection me = c.getConfigurationSection("metal");
         Metal metal = new Metal(d(me, "min", 0.85), d(me, "max", 1.30), d(me, "start", 1.0), d(me, "step", 0.08),

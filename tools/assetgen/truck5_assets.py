@@ -262,6 +262,7 @@ def preview(outdir):
     t, e = combo("eunha", "tank_iso", (8000, 0, 8000), -20)
     rows.append(("은하트럭 + ISO 탱크, -20° 꺾임", t, e, (8000, 30, 8060), 130))
     sheet(rows, outdir / "truck5_details.png", work, "꺾임 · 움직이는 부분", cw=480, ch=300)
+    closeups(outdir / "truck5_heads_close.png", work)
     icon_sheet(outdir / "truck5_icons.png")
 
 
@@ -287,6 +288,33 @@ def icon_sheet(out):
     print(f"sheet   {out}")
 
 
+def closeups(out, work):
+    """Each head large from its 3/4 front (left), with a player for scale: one sheet."""
+    player, _ = _ref()
+    tex = dict(player["textures"])
+    els, views = [], []
+    cw, ch = 800, 560
+    for i, b in enumerate(T5.BRANDS):
+        ox = (i * 2000, 0, i * 2000)
+        t, e = head(b, ox, steer=12)
+        tex.update(t)
+        els += e
+        els += _xf(player["elements"], lambda p, ox=ox: [p[0] + ox[0] - 40, p[1], p[2] + ox[2] + 30])
+        views.append({"x": (i % 2) * cw, "y": (i // 2) * ch, "w": cw, "h": ch, "az": -32, "el": 14, "k": 3.7, "radius": 60,
+                      "fov": 24, "far": 9000, "center": [ox[0] - 2, 32, ox[2] - 6]})
+    # the sixth cell: the 태양 from its rear right (the stacks, the chassis, the fifth wheel)
+    views.append({"x": cw, "y": 2 * ch, "w": cw, "h": ch, "az": 140, "el": 22, "k": 3.7, "radius": 60, "fov": 24, "far": 9000,
+                  "center": [3 * 2000, 28, 3 * 2000 + 10]})
+    im = render({"textures": tex, "elements": els, "grid": False, "size": [2 * cw, 3 * ch], "views": views}, out, work)
+    d = ImageDraw.Draw(im)
+    font = ImageFont.truetype(FONT, 22)
+    for i, b in enumerate(T5.BRANDS):
+        d.text(((i % 2) * cw + 12, (i // 2) * ch + 10), KO[b] + " · 앞 왼쪽 3/4", font=font, fill=(240, 236, 226))
+    d.text((cw + 12, 2 * ch + 10), "태양자동차 · 뒤 오른쪽 3/4", font=font, fill=(240, 236, 226))
+    im.save(out)
+    print(f"sheet   {out}")
+
+
 def close(name, out, work, kind="head", views=None):
     """One head or trailer large from four sides (for working on a model)."""
     if kind == "head":
@@ -300,7 +328,7 @@ def close(name, out, work, kind="head", views=None):
         t, e = combo(b, kd, (0, 0, 0), 0)
         c, r = (0, 34, 60), 130
     views = views or [(-35, 16), (145, 20), (-90, 2), (30, 40)]
-    vs = [{"x": (i % 2) * 800, "y": (i // 2) * 500, "w": 800, "h": 500, "az": az, "el": el, "k": 3.0, "radius": r, "fov": 24,
+    vs = [{"x": (i % 2) * 800, "y": (i // 2) * 500, "w": 800, "h": 500, "az": az, "el": el, "k": 4.2, "radius": r, "fov": 24,
            "far": 9000, "center": list(c)} for i, (az, el) in enumerate(views)]
     render({"textures": t, "elements": e, "grid": False, "size": [1600, 1000], "views": vs}, Path(out), work)
     print(f"close   {out}")
@@ -317,6 +345,8 @@ if __name__ == "__main__":
             close(tuple(what.split("+")), out, out.parent / "t5work", "combo")
         else:
             close(what, out, out.parent / "t5work", "head" if what in T5.BRANDS else "trailer")
+    elif args[:1] == ["--closeups"]:
+        closeups(Path(args[1]), Path(args[1]).parent / "t5work")
     elif args[:1] == ["--icons"]:
         icon_sheet(Path(args[1]))
     elif args[:1] == ["--preview-only"]:
