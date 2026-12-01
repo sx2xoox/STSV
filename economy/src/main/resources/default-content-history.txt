@@ -332,6 +332,8 @@ ab29e5b0d5e482959612657a72406b08c9d9ad8a economy/assets/economy/textures/entity/
 6de6dcda769dd0aa689db538e16e9c8fd739c530 economy/assets/economy/textures/entity/bus/chicken_3.png
 9d7d12dadf32b31bdccface3d360b54974d70e2c economy/assets/economy/textures/entity/bus/chicken_s1.png
 be91a2d93e7a09f3eba1dbd44eaf738ad0630481 economy/assets/economy/textures/entity/bus/chicken_s1.png
+77ddf3eefba242c331e1344f7c730b4117785835 economy/assets/economy/textures/entity/bus/clerk_dock.png
+388d74ce276cd07d6c454750c49b60cee29a7291 economy/assets/economy/textures/entity/bus/clerk_terminal.png
 67c9d0a0a556a57415306383e5ae99140a825f75 economy/assets/economy/textures/entity/bus/complainer_1.png
 193fac54df3b5ff2acc74a1fcbf320e27de9339a economy/assets/economy/textures/entity/bus/complainer_2.png
 9c3bb3bd0a7f63b390f60b2117e8ee08ce465430 economy/assets/economy/textures/entity/bus/complainer_3.png
@@ -1017,6 +1019,7 @@ f37b2389599e39d255f363edf659df5a2c749c24 economy/crops/crops.yml
 12fa6065ca21a028860be9e151945ae06361e8f7 economy/drivers.yml
 87fa630b8d6cefd3204ddc37327ca4d9a2131a52 economy/drivers.yml
 bfb53f7cb3233dad5227f7d9725fcbc8a072d6b9 economy/drivers.yml
+d716e757053dd42614402571c8d9a6d23cf46b09 economy/drivers.yml
 379a2320c087123e4a8e9d02166c7084398e28c9 economy/events.yml
 71abc9cc9bd950374d4520bbc337237fc6851aad economy/events.yml
 76b354cfc8cf0a3ece3813f365300c0ad7ccad34 economy/events.yml
@@ -1218,10 +1221,12 @@ ec79c963203836ba4113e8ebd5ca161bbc6932c1 economy/menus/bus_nav.yml
 a7c439e48cc41260eb075935595ff01f23197a3d economy/menus/codex.yml
 c754ca9440445007d8ffdf32670ac2f355da4519 economy/menus/codex.yml
 0572baf4423bf1f8dc89a18df8c5e6e14edda450 economy/menus/drivers.yml
+0ea19c9768f6be7a5802012acf37d06b6578d864 economy/menus/drivers.yml
 15baf8220f3eb826b48678f3ca220120a2863056 economy/menus/drivers.yml
 21bf8e26201b9813e56effae6a336ba2a5ab0b55 economy/menus/drivers.yml
 d86e41d786461d375fe6ebea4e8adab2fcd69807 economy/menus/drivers.yml
 9edf5317dd7f2a84f8fc864b3132f7d3c12d299e economy/menus/freight.yml
+c8dce0037d74f7206967e026a94cd998129aca05 economy/menus/freight.yml
 cc8e522007ac86902685d630b9cf88849d572f31 economy/menus/guide.yml
 047f4b387dbfa41d15112c4116149ca42d3e8c60 economy/menus/hub.yml
 0d095d7dd105e9d7eed4e6473a968a74c3a6afda economy/menus/hub.yml
