@@ -205,17 +205,15 @@ public final class DriverModule extends EcoModule {
     Driver draw(UUID owner, String gradeId) {
         ThreadLocalRandom r = ThreadLocalRandom.current();
         DriverSpec.Grade g = gradeId != null && spec.grades().containsKey(gradeId) ? spec.grades().get(gradeId) : spec.draw(r.nextDouble());
-        String type = spec.people().get(r.nextInt(spec.people().size()));
-        String typeName = "기사", skin = null;
-        var bus = eco.bus() == null || eco.bus().spec() == null ? null : eco.bus().spec().types().get(type);
-        if (bus != null) {
-            typeName = bus.name();
-            if (!bus.skins().isEmpty()) skin = bus.skins().get(r.nextInt(bus.skins().size()));
-        }
+        List<DriverSpec.Pick> traits = spec.drawTraits(g, r);
+        // the face by a trait first (금고 전문 → 경비원 ...), else one of the plain ones; never a bus passenger's
+        DriverSpec.Face face = spec.face(traits, r.nextDouble());
         String surname = spec.surnames().get(r.nextInt(spec.surnames().size()));
-        return new Driver(0, owner, typeName + " " + surname + "씨", type, skin, g.id(), g.roll(r.nextDouble()), g.roll(r.nextDouble()),
-                g.roll(r.nextDouble()), spec.drawTraits(g, r), 0, 0, 0, 0, 0, now(), 0);
+        return new Driver(0, owner, (face == null ? "기사" : face.label()) + " " + surname + "씨", face == null ? "driver" : face.id(),
+                face == null ? null : face.skin(), g.id(), g.roll(r.nextDouble()), g.roll(r.nextDouble()), g.roll(r.nextDouble()), traits, 0, 0, 0, 0, 0,
+                now(), 0);
     }
+
 
     /** 고용 공고: null = hired (the result comes in a message), else why not (a message key). */
     private String hire(Player p, MenuView v) {

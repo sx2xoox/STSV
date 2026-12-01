@@ -136,14 +136,8 @@ final class DriverScenes {
         Location seat = core().vehicles().ghostSeat(s.ghost, 0);
         if (seat == null) return;
         if (s.guest == null || !s.guest.isValid()) {
-            if (eco.bus() == null || eco.bus().spec() == null) return;
-            var type = eco.bus().spec().types().get(d.type());
-            if (type == null) return;
             Location at = walking ? beside(r, seat, m) : seat;
-            s.guest = eco.bus().spawnGuest(at, type, d.skin(), false, x -> {
-                x.customName(Text.mm(label));
-                x.setCustomNameVisible(true);
-            });
+            s.guest = mannequin(at, d.skin(), label);
             s.label = label;
             s.seated = false;
         }
@@ -160,6 +154,34 @@ final class DriverScenes {
         } else if (!s.seated) {
             s.seated = core().vehicles().seatInGhost(s.ghost, s.guest);
         }
+    }
+
+    /**
+     * The driver as a mannequin of their face (drivers.yml faces: " slim" after the key = the slim model): not saved,
+     * not hurt, not pushed, silent; their name above.
+     */
+    private Mannequin mannequin(Location at, String skin, String label) {
+        return at.getWorld().spawn(at, Mannequin.class, x -> {
+            x.setPersistent(false);
+            x.setInvulnerable(true);
+            x.setGravity(false);
+            x.setSilent(true);
+            x.setImmovable(true);
+            x.setCollidable(false);
+            x.setRemoveWhenFarAway(false);
+            x.customName(Text.mm(label));
+            x.setCustomNameVisible(true);
+            if (skin == null) return;
+            boolean slim = skin.endsWith(" slim");
+            String key = slim ? skin.substring(0, skin.length() - 5).trim() : skin.trim();
+            try {
+                x.setProfile(io.papermc.paper.datacomponent.item.ResolvableProfile.resolvableProfile().name("stsv_driver")
+                        .skinPatch(sp -> sp.body(net.kyori.adventure.key.Key.key(key))
+                                .model(slim ? org.bukkit.profile.PlayerTextures.SkinModel.SLIM : org.bukkit.profile.PlayerTextures.SkinModel.CLASSIC)).build());
+            } catch (RuntimeException e) {
+                eco.getLogger().warning("[drivers.yml] 스킨 키가 잘못됨: " + skin);
+            }
+        });
     }
 
     /** Where the driver walks while departing: from a few blocks out to beside the driver's door. */

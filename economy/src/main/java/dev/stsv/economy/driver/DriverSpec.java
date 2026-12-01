@@ -21,7 +21,8 @@ public record DriverSpec(long hirePrice, int dormBase, int dormMax, long dormPri
                          double timeFloor, double handlingMinutes, double longHaul, int nightFrom, int nightTo, Luck luck, int maxLevel,
                          double curve, double xpBase, double xpPer1000, String book, String charm, int dropFrom, List<Step> steps,
                          NavigableMap<Integer, Integer> levelCaps, int refines, long refineCost, List<Integer> refineBooks, long retrainCost,
-                         double retrainStep, double fireRefund, Map<String, Trait> traits, List<String> people, List<String> surnames) {
+                         double retrainStep, double fireRefund, Map<String, Trait> traits, Map<String, Face> faces, Map<String, String> faceTraits,
+                         List<String> randomFaces, List<String> surnames) {
 
     /** The three abilities, as stored and named. */
     public static final List<String> STATS = List.of("driving", "care", "luck");
@@ -60,6 +61,22 @@ public record DriverSpec(long hirePrice, int dormBase, int dormMax, long dormPri
     }
 
     public record Step(long cost, int books, double chance) {}
+
+    /** A driver's face: its skin (a texture key, " slim" after it for the slim model) and the word before its surname. */
+    public record Face(String id, String skin, String label) {}
+
+    /**
+     * The face for a new driver with these traits: the first of face-traits (in its order) whose trait it has, else one of
+     * random-faces (u in [0, 1)). null when there are no faces.
+     */
+    public Face face(List<Pick> picks, double u) {
+        for (Map.Entry<String, String> e : faceTraits.entrySet()) {
+            if (picks.stream().anyMatch(p -> p.id().equals(e.getKey())) && faces.containsKey(e.getValue())) return faces.get(e.getValue());
+        }
+        if (randomFaces.isEmpty()) return faces.isEmpty() ? null : faces.values().iterator().next();
+        String id = randomFaces.get(Math.min(randomFaces.size() - 1, (int) Math.floor(Math.clamp(u, 0, 0.999999) * randomFaces.size())));
+        return faces.get(id);
+    }
 
     /** A trait: its effects (time, time-long, time-night, pay, xp, books, luck, stats) as fractions; inactive ones are never drawn. */
     public record Trait(String id, String name, double weight, boolean active, String desc, Map<String, Double> effects) {}
@@ -350,8 +367,31 @@ public record DriverSpec(long hirePrice, int dormBase, int dormMax, long dormPri
         List<Double> pc = l == null ? List.of() : l.getDoubleList("pay-chance"), ec = l == null ? List.of() : l.getDoubleList("early-chance");
         Luck luck = new Luck(pc.size() > 0 ? pc.get(0) : 0.05, pc.size() > 1 ? pc.get(1) : 0.15, l == null ? 0.05 : l.getDouble("pay", 0.05),
                 ec.size() > 0 ? ec.get(0) : 0.03, ec.size() > 1 ? ec.get(1) : 0.12, l == null ? 0.2 : l.getDouble("early", 0.2));
-        List<String> people = c.getStringList("people"), surnames = c.getStringList("surnames");
-        if (people.isEmpty()) problems.add("people 이 비어 있음");
+        List<String> surnames = c.getStringList("surnames");
+        Map<String, Face> faces = new LinkedHashMap<>();
+        ConfigurationSection fs = c.getConfigurationSection("faces");
+        if (fs != null) for (String id : fs.getKeys(false)) {
+            ConfigurationSection f = fs.getConfigurationSection(id);
+            if (f == null || f.getString("skin") == null) {
+                problems.add("faces." + id + ": skin 이 없음");
+                continue;
+            }
+            faces.put(id, new Face(id, f.getString("skin"), f.getString("label", "기사")));
+        }
+        if (faces.isEmpty()) problems.add("faces 가 비어 있음");
+        Map<String, String> faceTraits = new LinkedHashMap<>();
+        ConfigurationSection ft = c.getConfigurationSection("face-traits");
+        if (ft != null) for (String k : ft.getKeys(false)) {
+            String f = ft.getString(k);
+            if (!faces.containsKey(f)) problems.add("face-traits." + k + ": 없는 얼굴 " + f);
+            else faceTraits.put(k, f);
+        }
+        List<String> randomFaces = new ArrayList<>();
+        for (String f : c.getStringList("random-faces")) {
+            if (faces.containsKey(f)) randomFaces.add(f);
+            else problems.add("random-faces: 없는 얼굴 " + f);
+        }
+        if (randomFaces.isEmpty()) problems.add("random-faces 가 비어 있음");
         if (surnames.isEmpty()) problems.add("surnames 가 비어 있음");
         return new DriverSpec(c.getLong("hire.price", 150000), c.getInt("dorm.base", 3), c.getInt("dorm.max", 8), c.getLong("dorm.price", 500000),
                 grades, vehicles, c.getDouble("time-floor", 0.4), c.getDouble("handling-minutes", 3), c.getDouble("long-haul", 8000),
@@ -360,7 +400,7 @@ public record DriverSpec(long hirePrice, int dormBase, int dormMax, long dormPri
                 c.getString("education.item", "economy:driver_manual"), c.getString("education.charm", "economy:guard_charm"),
                 c.getInt("education.drop-from", 6), List.copyOf(steps), caps, c.getInt("refine.times", 3), c.getLong("refine.cost", 240000),
                 c.getIntegerList("refine.books"), c.getLong("retrain.cost", 240000), c.getDouble("retrain.step", 0.15),
-                c.getDouble("fire-refund", 0.5), traits, List.copyOf(people), List.copyOf(surnames));
+                c.getDouble("fire-refund", 0.5), traits, Map.copyOf(faces), faceTraits, List.copyOf(randomFaces), List.copyOf(surnames));
     }
 
     private static double d(Object o) {

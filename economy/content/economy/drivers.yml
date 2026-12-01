@@ -97,6 +97,28 @@ traits:
   sailor:   { name: "바다 사나이", weight: 4, active: false, desc: "(아직 효과 없음)" }
   merchant: { name: "장사꾼", weight: 4, active: false, desc: "(아직 효과 없음)" }
 
-# 기사 얼굴 · 이름: 버스 손님 종류 (bus.yml types) 중 하나의 이름과 스킨, 성은 아래에서
-people: [resident, student, grandma, office, tourist, farmer, hiker, fisher, courier, market, uncle, univ, worker, rider, mailman, nurse, camper, traveler]
+# 기사 얼굴 · 이름 (기사 전용 스킨 12개, 버스 손님 스킨은 안 씀). 이름 = "<label> <성>씨" (성은 아래 surnames에서)
+# skin 뒤 " slim" = 팔 가는 모델. 고용 때 특성이 face-traits 에 있으면 (위에서부터 먼저 맞는 것) 그 얼굴, 아니면 random-faces 중 하나.
+# 이미 고용한 기사는 원래 얼굴 그대로
+faces:
+  trucker_1: { skin: "economy:entity/bus/driver_trucker_1", label: "트럭 기사" }
+  trucker_2: { skin: "economy:entity/bus/driver_trucker_2", label: "트럭 기사" }
+  trucker_3: { skin: "economy:entity/bus/driver_trucker_3", label: "트럭 기사" }
+  trucker_4: { skin: "economy:entity/bus/driver_trucker_4 slim", label: "트럭 기사" }
+  young_1: { skin: "economy:entity/bus/driver_young_1", label: "신입 기사" }
+  young_2: { skin: "economy:entity/bus/driver_young_2 slim", label: "신입 기사" }
+  veteran_1: { skin: "economy:entity/bus/driver_veteran_1", label: "베테랑" }
+  racer_1: { skin: "economy:entity/bus/driver_racer_1", label: "레이서" }
+  guard_1: { skin: "economy:entity/bus/driver_guard_1", label: "경비원" }
+  cold_1: { skin: "economy:entity/bus/driver_cold_1", label: "냉동창고 출신" }
+  hazmat_1: { skin: "economy:entity/bus/driver_hazmat_1", label: "위험물 기사" }
+  grandpa_1: { skin: "economy:entity/bus/driver_grandpa_1 slim", label: "할아버지" }
+face-traits:
+  vault: guard_1
+  cold: cold_1
+  hazard: hazmat_1
+  racer: racer_1
+  buddy: grandpa_1
+  veteran: veteran_1
+random-faces: [trucker_1, trucker_2, trucker_3, trucker_4, young_1, young_2, veteran_1]
 surnames: ["김", "이", "박", "최", "정", "강", "조", "윤", "장", "임", "한", "오", "서", "신", "권", "황", "안", "송", "류", "홍", "문", "양", "손", "배", "백", "허", "남", "구", "방", "민"]

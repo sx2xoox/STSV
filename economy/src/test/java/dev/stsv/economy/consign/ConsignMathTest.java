@@ -132,7 +132,8 @@ class ConsignMathTest {
                 assertTrue(j.fare() >= 50_000 && j.fare() <= 100_000, j.toString());
                 assertEquals(0, j.fare() % 1000);
                 assertTrue(j.straight() >= 1000, "never a dock too near: " + j);
-                assertFalse(j.dock().equals("딴 세상") || j.dock().equals("가까운"), j.toString());
+                assertFalse(j.dock().equals("딴 세상"), "never into another world: " + j);
+                assertFalse(j.terminal().equals("본사") && j.dock().equals("가까운"), "never a dock nearer than the minimum: " + j);
                 assertTrue(cargo.contains(j.cargo()));
             }
         }

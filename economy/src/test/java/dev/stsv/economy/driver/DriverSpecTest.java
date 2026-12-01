@@ -245,4 +245,31 @@ class DriverSpecTest {
         assertFalse(s.night(6_000));
         assertTrue(s.night(18_000 + 24_000 * 5));
     }
+
+    /** Drivers wear only the 12 driver skins: a trait picks the face first, else one of the plain ones; every skin is in the pack. */
+    @Test
+    void facesAreTheDriverSkinsPickedByTrait() {
+        DriverSpec s = spec();
+        assertEquals(12, s.faces().size());
+        for (DriverSpec.Face f : s.faces().values()) {
+            String key = f.skin().endsWith(" slim") ? f.skin().substring(0, f.skin().length() - 5) : f.skin();
+            assertTrue(key.startsWith("economy:entity/bus/driver_"), f.skin());
+            assertTrue(java.nio.file.Files.exists(Path.of("content/economy/assets/economy/textures/" + key.substring("economy:".length()) + ".png")), key);
+        }
+        assertTrue(s.faces().get("trucker_4").skin().endsWith(" slim"));
+        assertTrue(s.faces().get("young_2").skin().endsWith(" slim"));
+        assertTrue(s.faces().get("grandpa_1").skin().endsWith(" slim"));
+        assertEquals("guard_1", s.face(List.of(DriverSpec.Pick.of("vault")), 0.5).id());
+        assertEquals("cold_1", s.face(List.of(DriverSpec.Pick.of("diligent"), DriverSpec.Pick.of("~cold")), 0.5).id());
+        assertEquals("hazmat_1", s.face(List.of(DriverSpec.Pick.of("hazard")), 0.5).id());
+        assertEquals("racer_1", s.face(List.of(DriverSpec.Pick.of("racer")), 0.5).id());
+        assertEquals("grandpa_1", s.face(List.of(DriverSpec.Pick.of("buddy")), 0.5).id());
+        assertEquals("veteran_1", s.face(List.of(DriverSpec.Pick.of("veteran")), 0.5).id());
+        // two such traits: the first in face-traits' order (금고 전문 before 레이서)
+        assertEquals("guard_1", s.face(List.of(DriverSpec.Pick.of("racer"), DriverSpec.Pick.of("vault")), 0.5).id());
+        java.util.Set<String> plain = new java.util.HashSet<>();
+        for (int i = 0; i < 100; i++) plain.add(s.face(List.of(DriverSpec.Pick.of("owl")), i / 100.0).id());
+        assertEquals(java.util.Set.of("trucker_1", "trucker_2", "trucker_3", "trucker_4", "young_1", "young_2", "veteran_1"), plain);
+        assertEquals("레이서", s.faces().get("racer_1").label());
+    }
 }
