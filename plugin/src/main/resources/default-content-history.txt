@@ -1188,6 +1188,7 @@ ee2750021dc6562c585e1931cbaaac5a24e1b991 stsv/items/vehicles.yml
 f3ea0325242e88dbac93e562e7c4b55f84d23025 stsv/items/vehicles.yml
 fa538eef23b9996dfebebe3190633bc0e3bf780c stsv/items/vehicles.yml
 febb6ad5cfd844af78304e044d7e312455ab8d67 stsv/items/vehicles.yml
+07e7927a3786394c217b3bd8fc4d09b22f5ee75c stsv/items/vehicles_farm.yml
 180a047622ee19c1ca239dc0f22954ea805984e9 stsv/items/vehicles_farm.yml
 3871e82101a34b9d30b7c2d11f12a618922bc661 stsv/items/vehicles_farm.yml
 69ef2d4622a3a2731d4dc24da18afd312e7b7341 stsv/items/vehicles_farm.yml
