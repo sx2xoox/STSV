@@ -681,10 +681,10 @@ public final class DockModule extends EcoModule {
         if (ok) {
             // what it pays: the value sealed at inspection (the dock's ratio then), whatever its price is now
             // (with the road's and the seller's 장신구 extra on top: the same sum confirm() pays)
-            Payday pd = payday(p.getUniqueId(), d.name(), trip.total());
+            Payday pd = payday(p.getUniqueId(), h.id(), d.name(), trip.total());
             ItemStack confirm = pane(Material.EMERALD_BLOCK, Lang.raw("dock.confirm", "total", EconomyModule.format(pd.total())));
             List<Component> lore = new ArrayList<>();
-            if (pd.extra()) lore.add(dev.stsv.core.util.Text.item(Lang.raw("dock.confirm-parts", "parts", breakdown(pd))));
+            if (pd.extra()) lore.add(dev.stsv.core.util.Text.item(Lang.raw("dock.confirm-parts", "parts", breakdown(pd, haggled(p.getUniqueId(), h.id())))));
             lore.add(Lang.item("dock.confirm-to", "owner", h.ownerName()));
             confirm.editMeta(m -> m.lore(lore));
             inv.setItem(CONFIRM, confirm);
@@ -775,7 +775,8 @@ public final class DockModule extends EcoModule {
         }
         // what was taken is what was sealed (the version matched): pay the owner what it was worth at inspection
         UUID owner = h.owner();
-        Payday pd = payday(p.getUniqueId(), s.dock.name(), trip.total());
+        Payday pd = payday(p.getUniqueId(), h.id(), s.dock.name(), trip.total());
+        boolean haggled = haggled(p.getUniqueId(), h.id());
         long paid = pd.total();
         if (eco.accessories() != null) eco.accessories().activity(p.getUniqueId(), "dock", paid);
         CargoTrip done = trip.end(CargoTrip.Status.DONE, now());
@@ -796,7 +797,9 @@ public final class DockModule extends EcoModule {
         eco.getLogger().info("[하역장] " + s.dock.name() + ": " + p.getName() + " 님이 " + h.name() + " #" + Math.abs(h.id()) + " (주인 "
                 + h.ownerName() + ") 의 짐을 " + paid + " G 에 팜 (거리 " + Math.round(straight) + ", 주행 " + Math.round(odometer) + "): " + items);
         p.sendMessage(Lang.msg("dock.sold", "kinds", plan.lines().size(), "amount", EconomyModule.format(paid), "owner", h.ownerName()));
-        if (pd.extra()) p.sendMessage(Lang.mm("dock.sold-breakdown", "parts", breakdown(pd)));
+        if (pd.extra()) p.sendMessage(Lang.mm("dock.sold-breakdown", "parts", breakdown(pd, haggled)));
+        // 조수석: the driver beside the seller (the owner) gets its share of a run's 경력 for this trip
+        if (eco.drivers() != null && h.id() > 0 && p.getUniqueId().equals(owner)) eco.drivers().coSold(h.id(), p.getUniqueId(), straight);
         payday(p, s.dock.name(), plan.lines().size(), paid);
         Player o = Bukkit.getPlayer(owner);
         if (o != null && !o.equals(p)) o.sendMessage(Lang.msg("dock.sold-owner", "player", p.getName(), "dock", s.dock.name(),
@@ -807,10 +810,25 @@ public final class DockModule extends EcoModule {
      * What a sale pays: the promise (the value sealed), × the dock's road (README "국도", 성격 · "하역장":
      * roads.characters.&lt;id&gt;.dock-pay, default 1), then × the seller's 장신구 하역 웃돈 (usually the owner, who drove it here).
      */
-    private Payday payday(UUID seller, String dock, long promised) {
+    private Payday payday(UUID seller, long vehicle, String dock, long promised) {
         double road = eco.roads() != null ? dev.stsv.economy.road.RoadRewards.dock(eco.roads().characterOf(dock)) : 1;
-        double bonus = eco.accessories() != null ? eco.accessories().value(seller, "dock_bonus") : 0;
-        return Payday.of(promised, road, bonus);
+        // the seller's 장신구 하역 웃돈, or 흥정꾼 in the 조수석 of their own vehicle: the same effect, the larger one only
+        return Payday.of(promised, road, dev.stsv.economy.driver.DriverRide.larger(accessoryBonus(seller), haggle(seller, vehicle)));
+    }
+
+    private double accessoryBonus(UUID seller) {
+        return eco.accessories() != null ? eco.accessories().value(seller, "dock_bonus") : 0;
+    }
+
+    /** 흥정꾼 beside the seller in their own vehicle (or just got out of it to sell), 0 = none. */
+    private double haggle(UUID seller, long vehicle) {
+        return eco.drivers() != null && vehicle > 0 ? eco.drivers().coPay(vehicle, seller) : 0;
+    }
+
+    /** Whether the bonus on this sale is 흥정꾼's (larger than the 장신구's), for the breakdown's word. */
+    private boolean haggled(UUID seller, long vehicle) {
+        double h = haggle(seller, vehicle);
+        return h > 0 && h > accessoryBonus(seller);
     }
 
     // ------------------------------------------------------------------------------------------
@@ -1053,9 +1071,14 @@ public final class DockModule extends EcoModule {
 
     /** "약속 120,000 + 국도 +10% (+12,000) + 장신구 +5% (+6,600) = 138,600 G" */
     static String breakdown(Payday pd) {
+        return breakdown(pd, false);
+    }
+
+    /** The same, the bonus named 흥정꾼 when it is the 조수석's. */
+    static String breakdown(Payday pd, boolean haggled) {
         StringBuilder b = new StringBuilder(Lang.raw("dock.part-promised", "g", String.format("%,d", pd.promised())));
         if (pd.road() != 0) b.append(Lang.raw("dock.part-road", "pct", Payday.percent(pd.roadRate()), "g", Payday.signed(pd.road())));
-        if (pd.bonus() != 0) b.append(Lang.raw("dock.part-bonus", "pct", Payday.percent(pd.bonusRate()), "g", Payday.signed(pd.bonus())));
+        if (pd.bonus() != 0) b.append(Lang.raw(haggled ? "dock.part-haggle" : "dock.part-bonus", "pct", Payday.percent(pd.bonusRate()), "g", Payday.signed(pd.bonus())));
         b.append(Lang.raw("dock.part-total", "g", String.format("%,d", pd.total())));
         return b.toString();
     }

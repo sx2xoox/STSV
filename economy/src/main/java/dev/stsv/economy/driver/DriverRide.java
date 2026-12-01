@@ -65,8 +65,9 @@ public record DriverRide(double rideShare, double rideXp, double boardRange, dou
     public static int pick(int count, int last, double u) {
         if (count <= 0) return -1;
         if (count == 1) return 0;
+        if (last < 0 || last >= count) return Math.min(count - 1, (int) Math.floor(Math.clamp(u, 0, 0.999999) * count));
         int i = Math.min(count - 2, (int) Math.floor(Math.clamp(u, 0, 0.999999) * (count - 1)));
-        return last >= 0 && i >= last ? i + 1 : i;
+        return i >= last ? i + 1 : i;
     }
 
     public static DriverRide parse(ConfigurationSection c, List<String> problems) {
