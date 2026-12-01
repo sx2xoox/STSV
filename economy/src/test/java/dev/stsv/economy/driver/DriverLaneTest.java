@@ -46,7 +46,8 @@ class DriverLaneTest {
             for (double s = 0; s + DriverLane.STEP <= lane.length; s += DriverLane.STEP)
                 most = Math.max(most, yawStep(lane.yaw(s), lane.yaw(s + DriverLane.STEP)));
             assertTrue(most < 10, "no jerk of the nose round the corner: at most " + most + " degrees a half block");
-            assertEquals(90, yawStep(lane.yaw(35), lane.yaw(lane.length - 35)), 1, "but it does turn the corner");
+            // (wide in, wide out: the turn begins well before the corner; the ends lie straight along the roads)
+            assertEquals(90, yawStep(lane.yaw(2), lane.yaw(lane.length - 2)), 2, "but it does turn the corner");
             // its curvature: a right turn going out (south from east), a left one coming back
             double k = lane.curvature(lane.nearest(60, 0, Double.NaN));
             assertTrue(back ? k > 0.05 : k < -0.05, "turning " + (back ? "left" : "right") + ": " + k);
@@ -64,9 +65,9 @@ class DriverLaneTest {
         DriverLane out = DriverLane.of(p, false), back = DriverLane.of(p, true);
         // heading east the right is south (+z); heading west it is north
         double[] o = out.point(out.nearest(50, 10, Double.NaN)), b = back.point(back.nearest(50, 10, Double.NaN));
-        assertEquals(10 + DriverLane.LANE, o[1], 1e-3, "out: in the lane right of the centre line");
-        assertEquals(10 - DriverLane.LANE, b[1], 1e-3, "back: in the other lane");
-        assertEquals(2 * DriverLane.LANE, o[1] - b[1], 1e-3);
+        assertEquals(10 + DriverLane.LANE, o[1], 0.15, "out: in the lane right of the centre line");
+        assertEquals(10 - DriverLane.LANE, b[1], 0.15, "back: in the other lane");
+        assertEquals(2 * DriverLane.LANE, o[1] - b[1], 0.3);
         // off the road (the bay, the dock's yard) it drives the middle, and moves over gently
         assertEquals(10, out.point(0)[1], 1e-9);
         double most = 0;
@@ -123,10 +124,12 @@ class DriverLaneTest {
     @Test
     void itSlowsForTheBend() {
         DriverLane lane = DriverLane.of(corner(), false);
-        DriverLane.Profile pace = lane.profile(30, 3, 0, 0);
+        DriverLane.Profile pace = lane.profile(40, 3, Math.toRadians(38), 0);   // (a semi: it turns 38 degrees a second)
         double bend = lane.nearest(60, 0, Double.NaN);
-        double inBend = pace.speedAt(bend), before = pace.speedAt(bend - 25), after = pace.speedAt(bend + 25);
-        assertTrue(inBend < before * 0.8 && inBend < after * 0.8, before + " -> " + inBend + " -> " + after);
+        double inBend = Double.MAX_VALUE;
+        for (double d = -8; d <= 8; d += 0.5) inBend = Math.min(inBend, pace.speedAt(bend + d));   // (its tightest: about the corner)
+        double before = pace.speedAt(bend - 45), after = pace.speedAt(bend + 45);
+        assertTrue(inBend < before * 0.9 && inBend < after * 0.9, before + " -> " + inBend + " -> " + after);
         double k = Math.abs(lane.curvature(bend));
         assertTrue(inBend <= Math.sqrt(DriverLane.LATERAL / k) * 1.05, "v <= sqrt(a r)");
     }

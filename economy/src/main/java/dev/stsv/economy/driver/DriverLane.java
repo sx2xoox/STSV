@@ -23,6 +23,8 @@ public final class DriverLane {
     static final double BLEND = 8;
     /** How much the centre line is smoothed (a gaussian, blocks): a bend turning at a point is driven as a curve. */
     static final double SMOOTH = 3;
+    /** How far either side of the centre line the vehicle's middle may run (the edge line at 2.5, less half a car). */
+    static final double ROOM = 1.6;
     /** And the lane's line once moved over. */
     static final double SMOOTH_LANE = 2;
 
@@ -64,10 +66,102 @@ public final class DriverLane {
             ox[i] = sx[i] - dz * off;
             oz[i] = sz[i] + dx * off;
         }
-        // its points evened out along it again (the inside of a bend bunches them) and smoothed once more: the inside lane
-        // of a bend no tighter than a car turns
-        DriverLane even = resample(ox, oz, y, on);
-        return resample(smooth(even.xs, SMOOTH_LANE / STEP), smooth(even.zs, SMOOTH_LANE / STEP), even.hint, even.road);
+        // round a bend it does not keep to its lane: it uses the whole paved road (ROOM either side of the centre line), wide
+        // in, the inside at the bend, wide out, as a person drives an empty road: the line bent least (FAIR)
+        double[][] c = fair(ox, oz, x, z, w);
+        double[] cx = c[0], cz = c[1];
+        // its points evened out along it again (the inside of a bend bunches them) and smoothed once more
+        DriverLane even = resample(cx, cz, y, on);
+        double[] fx = smooth(even.xs, SMOOTH_LANE / STEP), fz = smooth(even.zs, SMOOTH_LANE / STEP);
+        return resample(fx, fz, even.hint, even.road);
+    }
+
+    /** Every how many points the line is bent least (coarse: a bend's swing takes few rounds), and how many rounds. */
+    static final int FAIR_EVERY = 8, FAIR_ROUNDS = 6000;
+    /** How strongly the line is drawn back to its lane (a share a round). */
+    static final double KEEP_RIGHT = 0.0005;
+
+    /**
+     * The line (x, z every STEP) made to bend as little as it can (its fourth differences eased away, a thin rod's shape)
+     * while staying within ROOM × w of the road's centre line (rx, rz as laid); where w is 0 (the yards) it stays put.
+     */
+    static double[][] fair(double[] x, double[] z, double[] rx, double[] rz, double[] w) {
+        // coarse first (a bend's whole swing), then finer (the inside of the bend, a point at its tightest)
+        double[][] c = fair(x, z, x, z, rx, rz, w, FAIR_EVERY, FAIR_ROUNDS);
+        return fair(c[0], c[1], x, z, rx, rz, w, 2, FAIR_ROUNDS / 3);
+    }
+
+    private static double[][] fair(double[] x, double[] z, double[] lxs, double[] lzs, double[] rx, double[] rz, double[] w, int every, int rounds) {
+        int n = x.length;
+        int m = (n - 1) / every + 1;
+        if (m < 5) return new double[][]{x, z};
+        int[] idx = new int[m];
+        for (int i = 0; i < m; i++) idx[i] = Math.min(n - 1, i * every);
+        idx[m - 1] = n - 1;
+        double[] cx = new double[m], cz = new double[m], room = new double[m], lx = new double[m], lz = new double[m];
+        for (int i = 0; i < m; i++) {
+            cx[i] = x[idx[i]];
+            cz[i] = z[idx[i]];
+            lx[i] = lxs[idx[i]];
+            lz[i] = lzs[idx[i]];
+            room[i] = (ROOM - 0.4) * w[idx[i]];   // (the smoothing after cuts in a little more)
+        }
+        double[] nx = new double[m], nz = new double[m];
+        // (the rod's stiffness grows as the fourth power of how close its points are: the pull back to the lane with it)
+        double keep = KEEP_RIGHT * Math.pow((double) every / FAIR_EVERY, 4);
+        for (int round = 0; round < rounds; round++) {
+            for (int i = 0; i < m; i++) {
+                nx[i] = cx[i];
+                nz[i] = cz[i];
+                if (i < 2 || i > m - 3 || room[i] <= 1e-6) continue;
+                // (and drawn back to its lane a little: on a long straight it keeps right)
+                nx[i] += -0.1 * (cx[i - 2] - 4 * cx[i - 1] + 6 * cx[i] - 4 * cx[i + 1] + cx[i + 2]) + keep * (lx[i] - cx[i]);
+                nz[i] += -0.1 * (cz[i - 2] - 4 * cz[i - 1] + 6 * cz[i] - 4 * cz[i + 1] + cz[i + 2]) + keep * (lz[i] - cz[i]);
+            }
+            double[] t = cx;
+            cx = nx;
+            nx = t;
+            t = cz;
+            cz = nz;
+            nz = t;
+            if (round % 10 == 9 || round == rounds - 1) {
+                for (int i = 0; i < m; i++) {
+                    double[] q = hold(cx[i], cz[i], rx, rz, idx[i], room[i]);
+                    cx[i] = q[0];
+                    cz[i] = q[1];
+                }
+            }
+        }
+        // back to every STEP (straight between the coarse points; smoothed after)
+        double[] ox = new double[n], oz = new double[n];
+        for (int k = 0; k < m - 1; k++) {
+            int a = idx[k], b = idx[k + 1];
+            for (int i = a; i <= b; i++) {
+                double f = b == a ? 0 : (double) (i - a) / (b - a);
+                ox[i] = cx[k] + (cx[k + 1] - cx[k]) * f;
+                oz[i] = cz[k] + (cz[k + 1] - cz[k]) * f;
+            }
+        }
+        return new double[][]{ox, oz};
+    }
+
+    /** (x, z) pulled back to within room of the centre line (rx, rz) near point near, if it is further. */
+    static double[] hold(double x, double z, double[] rx, double[] rz, int near, double room) {
+        int n = rx.length;
+        double best = Double.MAX_VALUE, bx = x, bz = z;
+        for (int j = Math.max(0, near - 36); j < Math.min(n - 1, near + 36); j++) {
+            double ax = rx[j], az = rz[j], dx = rx[j + 1] - ax, dz = rz[j + 1] - az, l2 = dx * dx + dz * dz;
+            double f = l2 < 1e-12 ? 0 : Math.clamp(((x - ax) * dx + (z - az) * dz) / l2, 0, 1);
+            double px = ax + dx * f, pz = az + dz * f, d = Math.hypot(x - px, z - pz);
+            if (d < best) {
+                best = d;
+                bx = px;
+                bz = pz;
+            }
+        }
+        if (best <= room) return new double[]{x, z};
+        double k = best < 1e-9 ? 0 : room / best;
+        return new double[]{bx + (x - bx) * k, bz + (z - bz) * k};
     }
 
     /** How far over into its lane the vehicle is at r blocks along the path (0 off the road, 1 on it, eased between). */
@@ -213,7 +307,7 @@ public final class DriverLane {
     /** Slowing down (blocks/s²): for a bend, the dock, the bay. */
     static final double BRAKE = 1.6;
     /** Round a bend no faster than this sideways (blocks/s²): v ≤ √(a·r). */
-    static final double LATERAL = 2.0;
+    static final double LATERAL = 3.5;
     /** In the bay and the dock's yard (off the road) no faster than this (blocks/s). */
     static final double YARD = 4;
     /** How much the cruise wanders (each way, a share of it), and over how far (blocks). */
