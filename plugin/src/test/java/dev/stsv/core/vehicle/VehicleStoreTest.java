@@ -357,4 +357,29 @@ class VehicleStoreTest {
             old.close();
         }
     }
+
+    @Test
+    void aVehicleAwayOnAJobIsNeitherPlacedNorAnItemUntilItIsBack() {
+        VehicleStore.Row a = store.create("stsv:light_truck", owner, "Owner", at(10, 10, 0), 111, 1000).join();
+        assertTrue(store.away(a.id(), 2000).join());
+        assertFalse(store.away(a.id(), 2001).join(), "once");
+        assertEquals(VehicleStore.State.AWAY, store.get(a.id()).join().state());
+        assertTrue(store.placed().isEmpty(), "not shown at start");
+        assertEquals(List.of(a.id()), store.awayRows().stream().map(VehicleStore.Row::id).toList());
+        // away: not picked up, not given, not moved, not reissued by an admin
+        assertFalse(store.takeIn(a.id(), 222, false, 2100).join());
+        assertEquals(VehicleStore.Transfer.STALE, store.transfer(a.id(), owner, buyer, "Buyer", 2100).join());
+        assertFalse(store.reissue(a.id(), 333, 2100).join());
+        store.cargo(a.id(), new byte[]{1, 2, 3}, 2200).join();
+        // back at another place, its bed as it was left
+        assertTrue(store.back(a.id(), at(-50, 20, 180), 3000).join());
+        assertFalse(store.back(a.id(), at(0, 0, 0), 3001).join(), "once");
+        VehicleStore.Row b = store.get(a.id()).join();
+        assertEquals(VehicleStore.State.WORLD, b.state());
+        assertEquals(-50, b.pos().x(), 1e-9);
+        assertEquals(180f, b.pos().yaw(), 1e-6);
+        assertArrayEquals(new byte[]{1, 2, 3}, b.cargo());
+        assertEquals(111, b.token(), "its token stays");
+        assertTrue(store.awayRows().isEmpty());
+    }
 }
