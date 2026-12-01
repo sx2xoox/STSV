@@ -501,7 +501,7 @@ public final class VehicleModule implements StsvModule, Listener {
         List<Hauled> out = new ArrayList<>();
         double r2 = radius * radius;
         for (LiveVehicle v : live.values()) {
-            if (v.spec.cargo() == null || !v.world.equals(at.getWorld()) || busy.contains(v.id)) continue;
+            if (v.spec.cargo() == null || v.driven || !v.world.equals(at.getWorld()) || busy.contains(v.id)) continue;
             // by where its units stand first: only those near are made into a Hauled (its bed copied, weighed)
             if (near(v.st, v.train == null ? null : v.train.units, at.getX(), at.getZ(), r2)) out.add(hauled(v));
         }
@@ -1337,7 +1337,7 @@ public final class VehicleModule implements StsvModule, Listener {
         }
         if (s.cargo() != null && !s.cargo().stages().isEmpty())
             v.load = display(v, model(stageModel(v)), load(v, v.tiltShown));
-        for (int i = 0; i < s.squares(); i++) {
+        for (int i = 0; !v.driven && i < s.squares(); i++) {   // (a driven look-alike has none: nothing to click)
             double[] c = VehiclePhysics.world(v.st.x, v.st.y, v.st.z, v.st.yaw, new VehicleSpec.Vec(0, 0, s.squareOffset(i)));
             v.hits.add(v.world.spawn(new Location(v.world, c[0], c[1], c[2]), Interaction.class, h -> {
                 h.setPersistent(false);
@@ -1627,6 +1627,10 @@ public final class VehicleModule implements StsvModule, Listener {
         Player driver = v.spec.pulled() ? null : v.rider(0);
         Player puller = puller(v);
         DriveInput in = driver != null && !v.frozen ? DriveInput.of(driver.getCurrentInput()) : DriveInput.NONE;
+        // a driven look-alike (spawnDriven): its autopilot's controls (an analog steer: the turn scaled; a throttle: the
+        // acceleration scaled), as a player's keys would be
+        Autopilot pilot = driver == null && !v.frozen && v.driven ? v.autopilot : null;
+        if (pilot != null) in = pilot.input(v.st.speed);
         WorldTerrain terrain = new WorldTerrain(v.world);
         // 특별 탈것: turning their own way, bouncing, an ollie, the hover height (the physics gets the keys left over)
         boolean wasOnGround = v.st.onGround;
@@ -1635,7 +1639,7 @@ public final class VehicleModule implements StsvModule, Listener {
         // has settled (left alone, not moving), then now and then (BoatMotion#steps)
         boolean active = driver != null || puller != null || v.st.speed != 0 || !v.st.onGround || v.st.steer != 0 || v.lean != 0
                 || (v.spec.floats() && BoatMotion.steps(driver != null, v.st.speed, v.st.steer, v.boatStill, ticks, v.id))
-                || funView.active(v) || (v.train != null && v.train.unsettled());
+                || funView.active(v) || (v.train != null && v.train.unsettled()) || (pilot != null && pilot.throttle() > 0);
         if (!active && !v.spec.floats() && (ticks + v.id) % 10 == 0 && !VehiclePhysics.supported(v.st, v.spec, terrain)) {
             v.st.onGround = false;   // the ground under it went: it falls
             active = true;
@@ -1672,7 +1676,12 @@ public final class VehicleModule implements StsvModule, Listener {
                 boolean race = v.temporary && !v.rental;
                 double own = v.temporary ? 0 : driverBonus(driver, "speed");
                 double bonus = race ? v.boost : roadBonus(v) * (1 + own), bonusCap = race ? cap * Math.max(1, v.boost) : cap * (1 + own);
-                if (!funView.step(v, in, terrain, Math.min(cap, VehicleTools.speedCap(v)), bonus, feltLoad[0], feltLoad[1]))
+                if (pilot != null) {
+                    double wheels = v.st.steer;
+                    VehiclePhysics.step(v.st, in, v.spec, terrain, Math.min(cap, VehicleTools.speedCap(v)), pilot.turnScale(), bonus,
+                            bonusCap, feltLoad[0], feltLoad[1] * pilot.accelScale());
+                    v.st.steer = pilot.wheels(wheels);   // the front wheels drawn at the analog angle (not full lock)
+                } else if (!funView.step(v, in, terrain, Math.min(cap, VehicleTools.speedCap(v)), bonus, feltLoad[0], feltLoad[1]))
                     VehiclePhysics.step(v.st, in, v.spec, terrain, Math.min(cap, VehicleTools.speedCap(v)), 1f, bonus,
                             bonusCap, feltLoad[0], feltLoad[1]);
             }
@@ -3829,6 +3838,105 @@ public final class VehicleModule implements StsvModule, Listener {
         return driver.equals(v.rider(0));
     }
 
+    /**
+     * An autopilot's controls for a driven look-alike ({@link #spawnDriven}) this tick. throttle 0 .. 1: W held, the
+     * vehicle's acceleration times that (0: no W); brake: S held (it brakes; it never reverses unless reverse); steer
+     * -1 .. 1 (+ = left, as A): the turn the keys would make times |steer|; reverse: S held to back up (a stuck turn).
+     */
+    public record Autopilot(double throttle, boolean brake, double steer, boolean reverse) {
+
+        public static final Autopilot STOP = new Autopilot(0, true, 0, false);
+
+        public Autopilot {
+            throttle = Double.isFinite(throttle) ? Math.clamp(throttle, 0, 1) : 0;
+            steer = Double.isFinite(steer) ? Math.clamp(steer, -1, 1) : 0;
+        }
+
+        /** The keys it holds going at this speed (braking stops at a standstill: S held then would back it up). */
+        public DriveInput input(double speed) {
+            boolean fwd = throttle > 0 && !reverse, back = reverse || (brake && throttle <= 0 && speed > 0);
+            return new DriveInput(fwd, back, steer > 1e-3, steer < -1e-3, false, false);
+        }
+
+        float turnScale() {
+            return (float) Math.abs(steer);
+        }
+
+        double accelScale() {
+            return reverse ? 1 : Math.max(0.05, throttle);
+        }
+
+        /** The front wheels' angle after one tick (degrees, + = left), turning towards this steer. */
+        double wheels(double now) {
+            double target = steer * VehiclePhysics.MAX_STEER;
+            return now > target ? Math.max(target, now - VehiclePhysics.STEER_SPEED) : Math.min(target, now + VehiclePhysics.STEER_SPEED);
+        }
+    }
+
+    /**
+     * A temporary vehicle of this item that drives by itself (the economy's 기사 seen on the 국도): the same physics as a
+     * player's (steps, slopes, gravity, its springs, its wheels), but no click boxes (nothing to click, board or pick
+     * up), never saved; loaded: its bed drawn full; in the look of vehicle lookOf (0: stock). Its chunk must be loaded (never loads one). It stands still until
+     * {@link #pilot} gives it controls. Its id (below 0), or 0.
+     */
+    public long spawnDriven(String itemKey, Location at, boolean loaded, long lookOf) {
+        CustomItem item = plugin.content().item(itemKey).filter(CustomItem::isVehicle).orElse(null);
+        if (item == null || at == null || at.getWorld() == null) return 0;
+        World w = at.getWorld();
+        if (!areaLoaded(w, at.getX(), at.getZ(), item.vehicle(), true)) return 0;
+        VehiclePhysics.State st = new VehiclePhysics.State(at.getX(), at.getY(), at.getZ(), VehiclePhysics.wrap(at.getYaw()));
+        st.onGround = false;   // it settles onto the ground under it
+        long id = nextTemporary--;
+        LiveVehicle v = new LiveVehicle(id, item, new UUID(0, 0), "", w, st);
+        v.temporary = true;
+        v.driven = true;
+        if (lookOf > 0) v.custom = tuner.lookOf(lookOf, item);   // its paint, wheels, underglow (VehicleTuner#adopt keeps them)
+        VehicleSpec.Cargo c = item.vehicle().cargo();
+        if (loaded && c != null) v.stage = c.stages().size();
+        live.put(id, v);
+        spawnParts(v);
+        return id;
+    }
+
+    /** A driven look-alike's controls from now on (null: none, it coasts to a stop). */
+    public void pilot(long id, Autopilot a) {
+        LiveVehicle v = live.get(id);
+        if (v != null && v.driven) v.autopilot = a;
+    }
+
+    /** A driven look-alike's bed drawn full (loaded) or empty. */
+    public void loadDriven(long id, boolean loaded) {
+        LiveVehicle v = live.get(id);
+        VehicleSpec.Cargo c = v == null || !v.driven ? null : v.spec.cargo();
+        if (c == null) return;
+        int stage = loaded ? c.stages().size() : 0;
+        if (v.stage == stage) return;
+        v.stage = stage;
+        if (v.load != null) v.load.setItemStack(model(stageModel(v)));
+    }
+
+    /** Sits a guest (a mannequin, never a player) at the wheel of a driven look-alike; false when it could not. */
+    public boolean seatAtWheel(long id, Entity guest) {
+        LiveVehicle v = live.get(id);
+        if (v == null || !v.driven || guest == null || guest instanceof Player || !guest.isValid() || v.seats.length == 0) return false;
+        if (guest.equals(v.occupant(0))) return true;
+        if (v.seats[0] != null) leave(v, 0);
+        if (guest.isInsideVehicle()) guest.leaveVehicle();
+        guest.teleport(seatLocation(v, 0));
+        seatingGuest.add(guest.getUniqueId());
+        try {
+            return mount(v, 0, guest);
+        } finally {
+            seatingGuest.remove(guest.getUniqueId());
+        }
+    }
+
+    /** Where a seat of a temporary vehicle is now (the driver's: 0), or null. */
+    public Location temporarySeat(long id, int seat) {
+        LiveVehicle v = live.get(id);
+        return v == null || !v.temporary || seat < 0 || seat >= v.seats.length ? null : seatLocation(v, seat);
+    }
+
     /** Takes a temporary vehicle away (its riders step out beside it first). */
     public void removeTemporary(long id) {
         LiveVehicle v = live.get(id);
@@ -4064,7 +4172,7 @@ public final class VehicleModule implements StsvModule, Listener {
     public boolean occupied(World w, double x, double z, double radius) {
         double r2 = radius * radius;
         for (LiveVehicle v : live.values()) {
-            if (!v.world.equals(w)) continue;
+            if (!v.world.equals(w) || v.driven) continue;   // (a driven look-alike: a vehicle away, passing)
             double dx = v.st.x - x, dz = v.st.z - z;
             if (dx * dx + dz * dz <= r2) return true;
         }

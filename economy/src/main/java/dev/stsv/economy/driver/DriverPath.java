@@ -8,20 +8,21 @@ import java.util.List;
  * bay, along the built road to its dock (or straight there when there is none), to the dock's zone. Points with their
  * height when known (a road's surface; NaN: the ground there, read when shown), the way gone to each. Pure (unit-tested).
  */
-public record DriverPath(double[] xs, double[] ys, double[] zs, double[] at, double length) {
+public record DriverPath(double[] xs, double[] ys, double[] zs, double[] at, double length, double roadFrom, double roadTo) {
 
     /** A place on the way: where, which way it faces (yaw, Minecraft degrees), how far along (blocks). */
     public record Pose(double x, double y, double z, float yaw, double done) {}
 
     /**
      * The way from start {x, y, z} to end {x, y, z}: through these road points {x, z} with their surface heights (NaN:
-     * unknown) when given (from the one nearest the start), else straight. Points closer than half a block are merged.
+     * unknown) when given (from the one nearest the start), else straight. Points closer than half a block are merged. roadFrom, roadTo: how far
+     * along the road is joined and left (NaN: no road).
      */
     public static DriverPath of(double[] start, List<double[]> road, double[] roadY, double[] end) {
         List<double[]> pts = new ArrayList<>();
         // off the road (the bay, the dock's yard, a straight way) the height is the ground there, read when shown: never a
         // straight line between two heights, which would float over (or sink into) the land between
-        pts.add(new double[]{start[0], Double.NaN, start[2]});
+        pts.add(new double[]{start[0], Double.NaN, start[2], 0});
         if (road != null && !road.isEmpty()) {
             // join the road where it passes nearest the start and leave it where it passes nearest the end (a road built
             // from an older origin, or one that goes on past this dock, is not driven past its useful stretch)
@@ -30,11 +31,11 @@ public record DriverPath(double[] xs, double[] ys, double[] zs, double[] at, dou
             for (int k = from; ; k += step) {
                 double[] p = road.get(k);
                 double y = roadY == null || k >= roadY.length ? Double.NaN : roadY[k];
-                pts.add(new double[]{p[0], y, p[1]});
+                pts.add(new double[]{p[0], y, p[1], 1});   // (1: on the road)
                 if (k == to) break;
             }
         }
-        pts.add(new double[]{end[0], Double.NaN, end[2]});
+        pts.add(new double[]{end[0], Double.NaN, end[2], 0});
         List<double[]> kept = new ArrayList<>();
         for (double[] p : pts) {
             if (!kept.isEmpty() && Math.hypot(p[0] - kept.getLast()[0], p[2] - kept.getLast()[2]) < 0.5) continue;
@@ -43,13 +44,18 @@ public record DriverPath(double[] xs, double[] ys, double[] zs, double[] at, dou
         if (kept.size() == 1) kept.add(kept.getFirst().clone());
         int n = kept.size();
         double[] xs = new double[n], ys = new double[n], zs = new double[n], at = new double[n];
+        double roadFrom = Double.NaN, roadTo = Double.NaN;
         for (int i = 0; i < n; i++) {
             xs[i] = kept.get(i)[0];
             ys[i] = kept.get(i)[1];
             zs[i] = kept.get(i)[2];
             if (i > 0) at[i] = at[i - 1] + Math.hypot(xs[i] - xs[i - 1], zs[i] - zs[i - 1]);
+            if (kept.get(i)[3] > 0) {
+                if (Double.isNaN(roadFrom)) roadFrom = at[i];
+                roadTo = at[i];
+            }
         }
-        return new DriverPath(xs, ys, zs, at, at[n - 1]);
+        return new DriverPath(xs, ys, zs, at, at[n - 1], roadFrom, roadTo);
     }
 
     private static int nearest(List<double[]> road, double[] at) {

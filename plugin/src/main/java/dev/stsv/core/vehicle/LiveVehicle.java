@@ -137,6 +137,13 @@ final class LiveVehicle {
     boolean rental;
     boolean frozen;
     double boost = 1;
+    /**
+     * A temporary vehicle another plugin drives by itself (VehicleModule#spawnDriven: the economy's 기사 on the 국도): no
+     * click boxes (nothing to click, board or pick up), a guest (a mannequin) at its wheel, its controls set each tick
+     * ({@link #autopilot}: null = none, it coasts to a stop).
+     */
+    boolean driven;
+    VehicleModule.Autopilot autopilot;
     long savedAt;
 
     LiveVehicle(long id, CustomItem item, UUID owner, String ownerName, World world, VehiclePhysics.State st) {
