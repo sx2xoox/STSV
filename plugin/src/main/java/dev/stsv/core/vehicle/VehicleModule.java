@@ -170,6 +170,11 @@ public final class VehicleModule implements StsvModule, Listener {
     /** the bed of a vehicle hidden by this run, as it was (decoded): shown again from its row, it is not decoded again */
     private record ParkedLoad(VehicleStore.Row row, ItemStack[] cargo) {}
     private final Map<Long, ParkedLoad> parkedLoads = new HashMap<>();
+    /**
+     * vehicles away on a job (VehicleStore AWAY: the economy server's 기사 drives them): their row and bed (decoded), by id.
+     * Never shown, picked up, recalled, given or deleted meanwhile; back in the world with {@link #returnFromAway}.
+     */
+    private final Map<Long, ParkedLoad> away = new HashMap<>();
     /** moves on whenever what stacks weigh may have changed (the hook set, weights.yml read again): beds are weighed again */
     private long weightEpoch;
     private final Map<Long, LiveVehicle> live = new HashMap<>();
@@ -238,6 +243,8 @@ public final class VehicleModule implements StsvModule, Listener {
         jigeStore.init();
         ledger = new VehicleLedger(plugin, store, jigeStore);
         for (VehicleStore.Row r : store.placed()) if (r.pos() != null) parked.put(r.id(), r);
+        away.clear();
+        for (VehicleStore.Row r : store.awayRows()) away.put(r.id(), new ParkedLoad(r, decode(r.cargo())));
         trains = new TrainStore(plugin.db());
         trains.init();
         trainSaved.putAll(trains.all());
@@ -2763,6 +2770,10 @@ public final class VehicleModule implements StsvModule, Listener {
             if (by != null) by.sendMessage(Lang.msg("vehicle.admin-busy", "id", id));
             return;
         }
+        if (away.containsKey(id)) {
+            if (by != null) by.sendMessage(Lang.msg("vehicle.admin-away", "id", id));
+            return;
+        }
         LiveVehicle v = live.get(id);
         if (v != null) {
             syncCargo(v);
@@ -3328,6 +3339,10 @@ public final class VehicleModule implements StsvModule, Listener {
             s.sendMessage(Lang.msg("vehicle.admin-busy", "id", id));
             return;
         }
+        if (away.containsKey(id)) {
+            s.sendMessage(Lang.msg("vehicle.admin-away", "id", id));
+            return;
+        }
         LiveVehicle v = live.get(id);
         if (v != null) {
             syncCargo(v);
@@ -3370,6 +3385,7 @@ public final class VehicleModule implements StsvModule, Listener {
             ParkedLoad kept = parkedLoads.get(r.id());
             VehicleLedger.collect(kept != null ? kept.cargo() : decode(r.cargo()), beds);
         }
+        for (ParkedLoad a : away.values()) VehicleLedger.collect(a.cargo(), beds);   // out on a job: its bed is still somewhere
         JigeModule j = jige;
         if (j != null) j.collectLoads(beds);
         ledger.sweep(beds).whenComplete((done, err) -> Bukkit.getScheduler().runTask(plugin, () -> {
@@ -3880,5 +3896,165 @@ public final class VehicleModule implements StsvModule, Listener {
         v.st.z += dz;
         move(v);
         return true;
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // Away on a job (the economy server's 기사: someone else drives it, nobody sees it meanwhile)
+    // ------------------------------------------------------------------------------------------
+
+    /** A vehicle's spec by its item key (null: no such vehicle item). */
+    public VehicleSpec specOf(String itemKey) {
+        return plugin.content().item(itemKey).filter(CustomItem::isVehicle).map(CustomItem::vehicle).orElse(null);
+    }
+
+    /** A vehicle item's 세대 ({@link VehicleSpec#generation}: 0 = none, or not a vehicle). */
+    public int generation(String itemKey) {
+        VehicleSpec s = specOf(itemKey);
+        return s == null ? 0 : s.generation();
+    }
+
+    /** Is this vehicle away on a job ({@link #sendAway})? */
+    public boolean isAway(long id) {
+        return away.containsKey(id);
+    }
+
+    /**
+     * Sends a vehicle standing in the world away on a job: it stops being shown and stays out of the world (VehicleStore
+     * AWAY, kept over a restart) with its bed until {@link #returnFromAway}. Meanwhile it cannot be picked up, recalled,
+     * given or deleted. Only one standing still with nobody aboard, pulling it or in its bed, and no database step on its
+     * way. false = refused now (done is not called); true = on its way, done tells (on the main thread) whether it went.
+     */
+    public boolean sendAway(long id, java.util.function.Consumer<Boolean> done) {
+        if (id <= 0 || busy.contains(id) || away.containsKey(id)) return false;
+        LiveVehicle v = live.get(id);
+        if (v != null) {
+            if (v.temporary || v.st.speed != 0 || v.puller != null || v.hasRiders() || v.cargoViewer != null) return false;
+            syncCargo(v);
+            despawn(v, true);   // saved where it stands, its bed with it: into parked, as a hidden vehicle
+        }
+        VehicleStore.Row row = parked.remove(id);
+        if (row == null) return false;
+        ParkedLoad kept = parkedLoads.remove(id);
+        ItemStack[] cargo = kept != null && kept.row() == row ? kept.cargo() : decode(row.cargo());
+        busy.add(id);
+        store.away(id, System.currentTimeMillis()).whenComplete((ok, err) -> Bukkit.getScheduler().runTask(plugin, () -> {
+            busy.remove(id);
+            if (err != null || !Boolean.TRUE.equals(ok)) {
+                parked.put(id, row);   // still in the world: shown again
+                parkedLoads.put(id, new ParkedLoad(row, cargo));
+                spawnSoon = true;
+                if (done != null) done.accept(false);
+                return;
+            }
+            away.put(id, new ParkedLoad(new VehicleStore.Row(row.id(), row.item(), row.owner(), row.ownerName(), VehicleStore.State.AWAY, row.token(),
+                    row.pos(), row.cargo(), row.created(), System.currentTimeMillis(), row.holder()), cargo));
+            plugin.getLogger().info("[탈것] #" + id + " (" + row.item() + ", 주인 " + row.ownerName() + ") 운송 나감");
+            if (done != null) done.accept(true);
+        }));
+        return true;
+    }
+
+    /** An away vehicle's bed (copies, by slot; empty slots null), or null when it is not away. */
+    public ItemStack[] awayContents(long id) {
+        ParkedLoad a = away.get(id);
+        if (a == null) return null;
+        ItemStack[] c = a.cargo() == null ? new ItemStack[0] : a.cargo();
+        ItemStack[] out = new ItemStack[c.length];
+        for (int i = 0; i < c.length; i++) out[i] = c[i] == null || c[i].isEmpty() ? null : c[i].clone();
+        return out;
+    }
+
+    /** An away vehicle's row as it was sent (item, owner, where it stood), or null. */
+    public VehicleStore.Row awayRow(long id) {
+        ParkedLoad a = away.get(id);
+        return a == null ? null : a.row();
+    }
+
+    /** The ids of every vehicle away now. */
+    public java.util.Set<Long> awayIds() {
+        return java.util.Set.copyOf(away.keySet());
+    }
+
+    /**
+     * Takes things out of an away vehicle's bed (a sale its driver made): the slots `take` picks. The bed is stored before
+     * this returns the stacks taken (what was sold is out of the bed in the database before it is paid). null = not away.
+     */
+    public List<ItemStack> unloadAway(long id, java.util.function.IntPredicate take) {
+        ParkedLoad a = away.get(id);
+        if (a == null || busy.contains(id)) return null;
+        ItemStack[] cargo = a.cargo() == null ? new ItemStack[0] : a.cargo();
+        List<ItemStack> out = new ArrayList<>();
+        for (int i = 0; i < cargo.length; i++) {
+            if (cargo[i] == null || cargo[i].isEmpty() || !take.test(i)) continue;
+            out.add(cargo[i]);
+            cargo[i] = null;
+        }
+        if (!out.isEmpty()) {
+            long now = System.currentTimeMillis();
+            byte[] bytes = encode(cargo);
+            VehicleStore.Row r = a.row();
+            away.put(id, new ParkedLoad(new VehicleStore.Row(r.id(), r.item(), r.owner(), r.ownerName(), r.state(), r.token(), r.pos(), bytes,
+                    r.created(), now, r.holder()), cargo));
+            store.cargo(id, bytes, now);
+        }
+        return out;
+    }
+
+    /**
+     * Brings an away vehicle back into the world here, standing straight, facing yaw, its bed as it is now; its trip starts
+     * again there. false = not away (or busy, or no world); true = on its way, done tells (on the main thread) whether it is
+     * back. It is shown as soon as its chunk is loaded.
+     */
+    public boolean returnFromAway(long id, Location at, float yaw, java.util.function.Consumer<Boolean> done) {
+        ParkedLoad a = away.get(id);
+        if (a == null || busy.contains(id) || at == null || at.getWorld() == null) return false;
+        World w = at.getWorld();
+        VehicleStore.Pos pos = new VehicleStore.Pos(w.getUID(), w.getName(), at.getX(), at.getY(), at.getZ(), yaw);
+        busy.add(id);
+        store.back(id, pos, System.currentTimeMillis()).whenComplete((ok, err) -> Bukkit.getScheduler().runTask(plugin, () -> {
+            busy.remove(id);
+            if (err != null || !Boolean.TRUE.equals(ok)) {
+                if (done != null) done.accept(false);
+                return;
+            }
+            ParkedLoad now = away.remove(id);
+            if (now == null) now = a;
+            long t = System.currentTimeMillis();
+            VehicleStore.Row r = now.row();
+            VehicleStore.Row back = new VehicleStore.Row(r.id(), r.item(), r.owner(), r.ownerName(), VehicleStore.State.WORLD, r.token(), pos, r.cargo(),
+                    r.created(), t, r.holder());
+            if (trainSaved.remove(id) != null) trains.delete(id);   // its towed units stand straight behind it at the new place
+            parked.put(id, back);
+            if (now.cargo() != null) parkedLoads.put(id, new ParkedLoad(back, now.cargo()));
+            VehicleTrip trip = trips.get(id);
+            if (trip != null) {
+                trip.reset(w.getName(), pos.x(), pos.z(), t);
+                saveTrip(id);
+            }
+            spawnSoon = true;
+            plugin.getLogger().info("[탈것] #" + id + " (" + r.item() + ", 주인 " + r.ownerName() + ") 운송에서 돌아옴: " + w.getName() + " "
+                    + Math.round(pos.x()) + " " + Math.round(pos.y()) + " " + Math.round(pos.z()));
+            if (done != null) done.accept(true);
+        }));
+        return true;
+    }
+
+    /**
+     * Whether a vehicle stands with its centre within radius (x, z) of a place: shown or not (a chunk not loaded), not
+     * counting those away. For finding a free parking space.
+     */
+    public boolean occupied(World w, double x, double z, double radius) {
+        double r2 = radius * radius;
+        for (LiveVehicle v : live.values()) {
+            if (!v.world.equals(w)) continue;
+            double dx = v.st.x - x, dz = v.st.z - z;
+            if (dx * dx + dz * dz <= r2) return true;
+        }
+        for (VehicleStore.Row r : parked.values()) {
+            if (r.pos() == null || !r.pos().world().equals(w.getUID())) continue;
+            double dx = r.pos().x() - x, dz = r.pos().z() - z;
+            if (dx * dx + dz * dz <= r2) return true;
+        }
+        return false;
     }
 }
