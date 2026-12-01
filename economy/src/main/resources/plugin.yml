@@ -42,6 +42,10 @@ commands:
     description: 장신구 칸·공방·효과
     aliases: [accessory]
     permission: stsv.economy.play
+  기사:
+    description: 기사 (고용 · 교육 · 배차 · 운송 중)
+    aliases: [driver]
+    permission: stsv.economy.play
   버스:
     description: 마을버스 손님 목록 · 정류장 · 이벤트
     aliases: [bus]

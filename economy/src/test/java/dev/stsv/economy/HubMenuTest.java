@@ -36,7 +36,8 @@ class HubMenuTest {
     // 기본템: once an account. 장신구 · 가방 · 원격기계: opened by the accessory itself (right-click) for now; the hub card comes with its 한옥 picture.
     // 버스: read while driving the 마을버스 (its passengers, the stops), not opened from the hub
     // 수첩: the hidden secrets' notebook — told only to someone who solved one (a hub button would point everyone at them)
-    private static final Set<String> ONCE = Set.of("기본템", "장신구", "가방", "원격기계", "버스", "수첩");
+    // 기사: opened at the terminal's counter (기사에게 맡기기) and by /기사 for now; the hub card comes with its picture
+    private static final Set<String> ONCE = Set.of("기본템", "장신구", "가방", "원격기계", "버스", "수첩", "기사");
 
     private static Set<String> commands(YamlConfiguration pluginYml, boolean aliases) {
         Set<String> out = new HashSet<>();

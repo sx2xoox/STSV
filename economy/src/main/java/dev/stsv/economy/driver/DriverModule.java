@@ -1,0 +1,1266 @@
+package dev.stsv.economy.driver;
+
+import dev.stsv.core.STSVPlugin;
+import dev.stsv.core.economy.EconomyModule;
+import dev.stsv.core.gui.menu.MenuHandler;
+import dev.stsv.core.gui.menu.MenuSpec;
+import dev.stsv.core.gui.menu.MenuView;
+import dev.stsv.core.nickname.Names;
+import dev.stsv.core.util.Lang;
+import dev.stsv.core.util.Text;
+import dev.stsv.core.vehicle.Hauled;
+import dev.stsv.core.vehicle.VehicleSpec;
+import dev.stsv.core.vehicle.VehicleStore;
+import dev.stsv.economy.EcoModule;
+import dev.stsv.economy.EcoPlugin;
+import dev.stsv.economy.dock.CargoTrip;
+import dev.stsv.economy.dock.Dock;
+import dev.stsv.economy.dock.DockModule;
+import dev.stsv.economy.util.Items;
+import dev.stsv.economy.util.Players;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.ItemStack;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+
+/**
+ * 기사 (/기사, README "기사"; docs/plans/5세대_최종안.md 1장): hired neighbourhood people who drive an owner's sealed 4th-generation
+ * vehicle from its terminal to its dock, sell the load there and bring the empty vehicle back to the terminal's car park.
+ *
+ * <ul>
+ *   <li><b>Hire</b> (고용 공고): a driver of a random grade (C 78% · B 18% · A 3.6% · S 0.4%), three stats rolled in its
+ *       range, its traits, a face and name from the bus's passengers. The dorm holds 3 (up to 8, bought).</li>
+ *   <li><b>Grow</b>: 교육 (+1 ~ +10, the accessory workshop's way: money + 운전 교본, a chance, a fall from +6 the 보호 부적
+ *       stops), 연수 (one stat rolled again, the higher kept), 재교육 (a trait drawn again), levels by runs (Lv1 +3, Lv10
+ *       +6, Lv20 +10).</li>
+ *   <li><b>Runs</b>: a sealed load in its terminal's bay is handed over (기사 사무소: the terminal's counter, or /기사 배차);
+ *       the vehicle goes away (VehicleModule#sendAway), sells at half its time (DockModule#settleAway: the owner gets the
+ *       driver's share of what driving it there would pay), and is back in the terminal's car park at the end. By the
+ *       clock: a run goes on while its owner is away and over a restart.</li>
+ * </ul>
+ */
+public final class DriverModule extends EcoModule {
+
+    public static final String MENU = "economy:drivers", DETAIL = "economy:driver";
+    /** Where messages about runs go when the owner is away (자리 비운 사이). */
+    public static final String DIGEST = "driver";
+    /** The ledger reasons. */
+    static final String HIRE = "driver_hire", EDU = "driver_edu", REFINE = "driver_refine", RETRAIN = "driver_retrain", DORM = "driver_dorm",
+            DOCK = "driver_dock";
+
+    private DriverSpec spec;
+    private DriverStore store;
+    private final Map<Long, Driver> drivers = new LinkedHashMap<>();
+    private final Map<UUID, Integer> dorms = new HashMap<>();
+    /** the runs out now (RUNNING, ARRIVED), by id */
+    private final Map<Long, DriverRun> runs = new LinkedHashMap<>();
+    /** runs with a step on its way (the vehicle coming back): the tick leaves them alone */
+    private final Set<Long> stepping = new HashSet<>();
+    /** drivers and vehicles of a dispatch on its way (the run being stored, the vehicle sent away) */
+    private final Set<Long> pendingDrivers = new HashSet<>(), pendingVehicles = new HashSet<>();
+    /** owners hiring now (the driver being stored) */
+    private final Set<UUID> hiring = new HashSet<>();
+
+    public DriverModule(EcoPlugin eco) {
+        super(eco);
+    }
+
+    @Override
+    public String id() {
+        return "economy-driver";
+    }
+
+    @Override
+    protected void start() {
+        load();
+        store = new DriverStore(core.db());
+        store.init();
+        for (Driver d : store.all()) drivers.put(d.id, d);
+        dorms.putAll(store.dorms());
+        for (DriverRun r : store.open()) runs.put(r.id(), r);
+        // a driver is on the run it says only while that run is out (a crash between the two writes)
+        Map<Long, Long> onRun = new HashMap<>();
+        for (DriverRun r : runs.values()) onRun.put(r.driver(), r.id());
+        for (Driver d : drivers.values()) {
+            long want = onRun.getOrDefault(d.id, 0L);
+            if (d.run != want) {
+                d.run = want;
+                store.save(d);
+            }
+        }
+        every(400L, this::tick);   // every 20 s
+        admin();
+        eco.onReset(() -> {
+            // the vehicles out on a run come back to their terminals with their loads first (never left away)
+            for (DriverRun r : runs.values()) {
+                Location at = core.vehicles() == null ? null : parking(r);
+                if (at != null) core.vehicles().returnFromAway(r.vehicle(), at, at.getYaw(), null);
+            }
+            drivers.clear();
+            dorms.clear();
+            runs.clear();
+            store.reset();
+        });
+        eco.getLogger().info("기사 " + drivers.size() + "명, 운송 중 " + runs.size() + "건");
+    }
+
+    @Override
+    public void reload() {
+        load();
+    }
+
+    private void load() {
+        List<String> problems = new ArrayList<>();
+        spec = DriverSpec.parse(eco.data("drivers.yml"), problems);
+        problems.forEach(p -> eco.getLogger().warning("[drivers.yml] " + p));
+    }
+
+    public DriverSpec spec() {
+        return spec;
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // Reading
+    // ------------------------------------------------------------------------------------------
+
+    /** An owner's drivers, oldest first. */
+    public List<Driver> of(UUID owner) {
+        List<Driver> out = new ArrayList<>();
+        for (Driver d : drivers.values()) if (d.owner.equals(owner)) out.add(d);
+        return out;
+    }
+
+    /** How many drivers an owner may keep. */
+    public int dorm(UUID owner) {
+        return Math.min(spec.dormMax(), dorms.getOrDefault(owner, spec.dormBase()));
+    }
+
+    /** An owner's runs out now, soonest first. */
+    public List<DriverRun> runsOf(UUID owner) {
+        List<DriverRun> out = new ArrayList<>();
+        for (DriverRun r : runs.values()) if (r.owner().equals(owner)) out.add(r);
+        out.sort(Comparator.comparingLong(DriverRun::nextAt));
+        return out;
+    }
+
+    private DriverSpec.Grade grade(Driver d) {
+        DriverSpec.Grade g = spec.grades().get(d.grade);
+        return g != null ? g : spec.grades().values().iterator().next();
+    }
+
+    /** A driver's stats as they work (traits added, at most 1): driving, care, luck. */
+    double[] stats(Driver d) {
+        return spec.effective(d.driving, d.care, d.luck, d.traits);
+    }
+
+    private int level(Driver d) {
+        return spec.levelFor(d.xp);
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // Hiring
+    // ------------------------------------------------------------------------------------------
+
+    /** A new driver drawn (not stored): grade by the hire weights (or the one given), stats, traits, a face and a name. */
+    Driver draw(UUID owner, String gradeId) {
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        DriverSpec.Grade g = gradeId != null && spec.grades().containsKey(gradeId) ? spec.grades().get(gradeId) : spec.draw(r.nextDouble());
+        String type = spec.people().get(r.nextInt(spec.people().size()));
+        String typeName = "기사", skin = null;
+        var bus = eco.bus() == null || eco.bus().spec() == null ? null : eco.bus().spec().types().get(type);
+        if (bus != null) {
+            typeName = bus.name();
+            if (!bus.skins().isEmpty()) skin = bus.skins().get(r.nextInt(bus.skins().size()));
+        }
+        String surname = spec.surnames().get(r.nextInt(spec.surnames().size()));
+        return new Driver(0, owner, typeName + " " + surname + "씨", type, skin, g.id(), g.roll(r.nextDouble()), g.roll(r.nextDouble()),
+                g.roll(r.nextDouble()), spec.drawTraits(g, r), 0, 0, 0, 0, 0, now(), 0);
+    }
+
+    /** 고용 공고: null = hired (the result comes in a message), else why not (a message key). */
+    private String hire(Player p, MenuView v) {
+        UUID u = p.getUniqueId();
+        if (hiring.contains(u)) return "driver.busy";
+        if (of(u).size() >= dorm(u)) return "driver.dorm-full";
+        if (!core.economy().withdraw(u, spec.hirePrice(), HIRE)) return "driver.no-money";
+        Driver d = draw(u, null);
+        hiring.add(u);
+        store.add(d).whenComplete((saved, err) -> sync(() -> {
+            hiring.remove(u);
+            if (err != null || saved == null) {
+                core.economy().deposit(u, spec.hirePrice(), HIRE + "_refund");
+                eco.getLogger().log(java.util.logging.Level.WARNING, "[기사] 고용 저장 실패", err);
+                if (p.isOnline()) p.sendMessage(Lang.msg("driver.error"));
+                return;
+            }
+            drivers.put(saved.id, saved);
+            hired(p, saved);
+            if (v != null && p.isOnline() && p.getOpenInventory().getTopInventory().getHolder() == v) v.refresh();
+        }));
+        return null;
+    }
+
+    private void hired(Player p, Driver d) {
+        DriverSpec.Grade g = grade(d);
+        eco.getLogger().info("[기사] " + p.getName() + " 님이 " + g.name() + "급 " + d.name + " 고용 (" + d.traitCodes() + ")");
+        if (!p.isOnline()) return;
+        p.sendMessage(Lang.msg("driver.hired", "color", g.color(), "grade", g.name(), "name", d.name, "traits", traitWords(d)));
+        p.playSound(p.getLocation(), g.announce() ? Sound.UI_TOAST_CHALLENGE_COMPLETE : Sound.ENTITY_VILLAGER_YES, 0.7f, 1.2f);
+        if (g.announce()) Bukkit.broadcast(Lang.msg("driver.announce", "player", Names.mini(p), "color", g.color(), "grade", g.name(), "name", d.name));
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // Growing: 교육 · 연수 · 재교육 · 해고 · 숙소
+    // ------------------------------------------------------------------------------------------
+
+    private int books(Player p) {
+        return Items.count(p.getInventory(), it -> spec.book().equals(Items.key(it)));
+    }
+
+    private int charms(Player p) {
+        return Items.count(p.getInventory(), it -> spec.charm().equals(Items.key(it)));
+    }
+
+    /** 교육 one step: null = done (the outcome in `out`), else why not. */
+    String educate(Player p, Driver d, boolean useCharm, String[] out) {
+        if (d.edu >= spec.steps().size()) return "driver.edu-max";
+        int to = d.edu + 1;
+        if (to > spec.eduCap(level(d))) return "driver.edu-level";
+        DriverSpec.Grade g = grade(d);
+        long cost = spec.eduCost(g, to);
+        int need = spec.eduBooks(to);
+        if (books(p) < need) return "driver.no-books";
+        if (!core.economy().withdraw(p.getUniqueId(), cost, EDU)) return "driver.no-money";
+        Items.remove(p.getInventory(), it -> spec.book().equals(Items.key(it)), need);
+        d.books += need;
+        if (ThreadLocalRandom.current().nextDouble() < spec.eduChance(to)) {
+            d.edu = to;
+            out[0] = Lang.raw("driver.edu-ok", "to", to);
+            p.playSound(p.getLocation(), Sound.BLOCK_ANVIL_USE, 0.7f, 1.4f);
+            if (to >= spec.steps().size()) Bukkit.broadcast(Lang.msg("driver.announce-max", "player", Names.mini(p), "name", d.name));
+        } else {
+            String r = "driver.edu-fail";
+            if (to >= spec.dropFrom()) {
+                if (useCharm && charms(p) > 0) {
+                    Items.remove(p.getInventory(), it -> spec.charm().equals(Items.key(it)), 1);
+                    r = "driver.edu-charmed";
+                } else {
+                    d.edu = Math.max(0, d.edu - 1);
+                    r = "driver.edu-dropped";
+                }
+            }
+            out[0] = Lang.raw(r, "to", to, "now", d.edu);
+            p.playSound(p.getLocation(), Sound.BLOCK_ANVIL_LAND, 0.6f, 0.8f);
+        }
+        store.save(d);
+        return null;
+    }
+
+    /** 연수: one stat rolled again in its grade's range, the higher kept. */
+    String refine(Player p, Driver d, String stat, String[] out) {
+        if (!DriverSpec.STATS.contains(stat)) return "driver.error";
+        if (d.refines >= spec.refines()) return "driver.refine-none";
+        DriverSpec.Grade g = grade(d);
+        int need = spec.refineBooks(d.refines);
+        if (books(p) < need) return "driver.no-books";
+        if (!core.economy().withdraw(p.getUniqueId(), spec.refineCost(g), REFINE)) return "driver.no-money";
+        Items.remove(p.getInventory(), it -> spec.book().equals(Items.key(it)), need);
+        d.books += need;
+        double before = d.stat(stat), roll = g.roll(ThreadLocalRandom.current().nextDouble());
+        d.stat(stat, Math.max(before, roll));
+        d.refines++;
+        store.save(d);
+        out[0] = Lang.raw(roll > before ? "driver.refined-up" : "driver.refined-same", "stat", statName(stat),
+                "before", two(before), "after", two(d.stat(stat)));
+        p.playSound(p.getLocation(), Sound.BLOCK_GRINDSTONE_USE, 0.7f, 1.2f);
+        return null;
+    }
+
+    /** 재교육: the trait at `pick` drawn again (a weak one stays weak), never one the driver has. */
+    String retrain(Player p, Driver d, int pick, String[] out) {
+        if (d.traits.isEmpty()) return "driver.retrain-none";
+        int i = Math.floorMod(pick, d.traits.size());
+        DriverSpec.Pick old = d.traits.get(i);
+        List<DriverSpec.Pick> others = new ArrayList<>(d.traits);
+        others.remove(i);
+        others.add(old);   // never the same one again
+        String id = spec.drawTrait(others, ThreadLocalRandom.current());
+        if (id == null) return "driver.retrain-none";
+        if (!core.economy().withdraw(p.getUniqueId(), spec.retrainCost(grade(d), d.retrains), RETRAIN)) return "driver.no-money";
+        d.traits.set(i, new DriverSpec.Pick(id, old.weak()));
+        d.retrains++;
+        store.save(d);
+        out[0] = Lang.raw("driver.retrained", "before", traitName(old), "after", traitName(d.traits.get(i)));
+        p.playSound(p.getLocation(), Sound.ITEM_BOOK_PAGE_TURN, 0.8f, 1.2f);
+        return null;
+    }
+
+    /** 해고: gone, half the 교본 spent on it back in the mailbox. */
+    String fire(Player p, Driver d) {
+        if (d.busy() || pendingDrivers.contains(d.id)) return "driver.fire-busy";
+        drivers.remove(d.id);
+        store.delete(d.id);
+        int back = (int) Math.floor(d.books * spec.fireRefund());
+        if (back > 0) giveBooks(d.owner, back);
+        eco.getLogger().info("[기사] " + p.getName() + " 님이 " + d.name + " (" + d.grade + ", +" + d.edu + ") 해고, 교본 " + back + "권 돌려줌");
+        p.sendMessage(Lang.msg(back > 0 ? "driver.fired-books" : "driver.fired", "name", d.name, "books", back));
+        return null;
+    }
+
+    /** 숙소 늘리기: one more slot. */
+    private String growDorm(Player p) {
+        UUID u = p.getUniqueId();
+        int now = dorm(u);
+        if (now >= spec.dormMax()) return "driver.dorm-max";
+        if (!core.economy().withdraw(u, spec.dormPrice(), DORM)) return "driver.no-money";
+        dorms.put(u, now + 1);
+        store.dorm(u, now + 1);
+        p.sendMessage(Lang.msg("driver.dorm-grown", "slots", now + 1));
+        p.playSound(p.getLocation(), Sound.BLOCK_WOOD_PLACE, 0.8f, 1.0f);
+        return null;
+    }
+
+    private void giveBooks(UUID owner, int n) {
+        while (n > 0) {
+            int part = Math.min(64, n);
+            n -= part;
+            Items.create(spec.book(), part).ifPresent(it -> eco.mail().deliver(owner, it, "driver"));
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // Dispatch
+    // ------------------------------------------------------------------------------------------
+
+    /** A vehicle a driver may take: a land vehicle with a bed of a generation the spec has (4; 5 later). */
+    private VehicleSpec drivable(String item) {
+        VehicleSpec s = core.vehicles() == null ? null : core.vehicles().specOf(item);
+        if (s == null || s.water() != null || s.cargo() == null || !spec.drives(s.generation())) return null;
+        return s;
+    }
+
+    /** How many 5th-generation vehicles an owner has (their dispatch slots). Part 2 (특수 탑차) counts them; none yet. */
+    int fifthGeneration(UUID owner) {
+        return 0;
+    }
+
+    /** Whether an owner has a free slot for a run with a vehicle of this generation. */
+    boolean freeSlot(UUID owner, int generation) {
+        boolean fifth = generation >= 5;
+        int used = 0;
+        for (DriverRun r : runs.values()) if (r.owner().equals(owner) && (r.generation() >= 5) == fifth) used++;
+        for (long v : pendingVehicles) {
+            Hauled h = core.vehicles().hauled(v);
+            if (h != null && h.owner().equals(owner)) used++;
+        }
+        return used < spec.slots(fifth ? 5 : 4, fifthGeneration(owner));
+    }
+
+    /** Why this vehicle may not go with this driver now (a message key), or null. */
+    String refusal(Player p, Hauled h, Driver d) {
+        if (h == null) return "driver.why-gone";
+        if (!h.owner().equals(p.getUniqueId())) return "driver.why-not-yours";
+        VehicleSpec vs = drivable(h.item());
+        if (vs == null) return "driver.why-generation";
+        if (pendingVehicles.contains(h.id()) || core.vehicles().isAway(h.id())) return "driver.busy";
+        String why = eco.docks().driverRefusal(h);
+        if (why != null) return why;
+        if (d == null) return null;
+        if (!d.owner.equals(p.getUniqueId())) return "driver.why-not-yours";
+        if (d.busy() || pendingDrivers.contains(d.id)) return "driver.why-driver-busy";
+        if (!freeSlot(p.getUniqueId(), vs.generation())) return "driver.why-no-slot";
+        return null;
+    }
+
+    /** What a run would be like: its share, its length (ms, before luck), what the owner would get. */
+    record Estimate(double ratio, double time, long millis, long pay) {}
+
+    Estimate estimate(Hauled h, Driver d) {
+        CargoTrip t = eco.docks().trip(h.id());
+        VehicleSpec vs = drivable(h.item());
+        if (t == null || vs == null) return null;
+        DriverSpec.Grade g = grade(d);
+        double[] st = stats(d);
+        double ratio = spec.ratio(vs.generation(), g, st[1], d.edu);
+        double time = spec.timeMultiplier(vs.generation(), g, st[0], d.edu, d.traits, t.straight(), night(t.terminal()), false);
+        long ms = DriverSpec.runMillis(spec.roundTripMillis(t.straight(), vs.speed()), time);
+        long pay = DriverSpec.share(dockPay(t), spec.payFactor(ratio, d.traits, false));
+        return new Estimate(ratio, time, ms, pay);
+    }
+
+    /** What driving it there yourself pays (the promise x the dock's road, no 장신구). */
+    private long dockPay(CargoTrip t) {
+        double road = eco.roads() != null ? dev.stsv.economy.road.RoadRewards.dock(eco.roads().characterOf(t.dock())) : 1;
+        return Math.round(t.total() * road);
+    }
+
+    private boolean night(String terminal) {
+        Dock t = eco.docks().terminal(terminal);
+        World w = t == null ? null : Bukkit.getWorld(t.world());
+        return w != null && spec.night(w.getTime());
+    }
+
+    /** Hands a sealed load to a driver: checked, the run stored, then the vehicle sent away. */
+    void dispatch(Player p, long vehicle, long driverId) {
+        Driver d = drivers.get(driverId);
+        Hauled h = core.vehicles() == null ? null : core.vehicles().hauled(vehicle);
+        String why = d == null ? "driver.why-no-driver" : refusal(p, h, d);
+        if (why != null) {
+            p.sendMessage(Lang.msg(why));
+            p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.5f, 1.2f);
+            return;
+        }
+        CargoTrip t = eco.docks().trip(vehicle);
+        Dock term = eco.docks().terminal(t.terminal());
+        VehicleSpec vs = drivable(h.item());
+        DriverSpec.Grade g = grade(d);
+        double[] st = stats(d);
+        boolean early = ThreadLocalRandom.current().nextDouble() < spec.luck().earlyChance(st[2]);
+        double ratio = spec.ratio(vs.generation(), g, st[1], d.edu);
+        double time = spec.timeMultiplier(vs.generation(), g, st[0], d.edu, d.traits, t.straight(), night(t.terminal()), early);
+        long now = now(), eta = now + DriverSpec.runMillis(spec.roundTripMillis(t.straight(), vs.speed()), time);
+        DriverRun draft = new DriverRun(0, p.getUniqueId(), d.id, vehicle, h.item(), vs.generation(), "dock", term == null ? t.terminal() : term.name(),
+                t.dock(), t.id(), t.straight(), now, DriverRun.sellAt(now, eta), eta, ratio, time, DriverRun.Status.RUNNING, 0, 0);
+        pendingDrivers.add(d.id);
+        pendingVehicles.add(vehicle);
+        String vehicleName = h.name();
+        store.start(draft).whenComplete((run, err) -> sync(() -> {
+            if (err != null || run == null) {
+                pendingDrivers.remove(d.id);
+                pendingVehicles.remove(vehicle);
+                eco.getLogger().log(java.util.logging.Level.WARNING, "[기사] 운송 저장 실패", err);
+                if (p.isOnline()) p.sendMessage(Lang.msg("driver.error"));
+                return;
+            }
+            // checked again: the load may have changed or moved while the run was stored
+            Hauled again = core.vehicles().hauled(vehicle);
+            String no = again == null ? "driver.why-gone" : eco.docks().driverRefusal(again);
+            boolean sent = no == null && core.vehicles().sendAway(vehicle, ok -> {
+                pendingDrivers.remove(d.id);
+                pendingVehicles.remove(vehicle);
+                if (!Boolean.TRUE.equals(ok)) {
+                    store.update(run.ended(DriverRun.Status.FAILED));
+                    if (p.isOnline()) p.sendMessage(Lang.msg("driver.dispatch-failed"));
+                    return;
+                }
+                runs.put(run.id(), run);
+                d.run = run.id();
+                store.save(d);
+                eco.getLogger().info("[기사] " + p.getName() + ": " + d.name + " 이(가) " + vehicleName + " #" + vehicle + " 을(를) 몰고 "
+                        + run.terminal() + " → " + run.dock() + " (운송 #" + run.id() + ", 비율 " + pct(run.ratio()) + ", 시간 ×"
+                        + String.format(Locale.ROOT, "%.2f", run.time()) + ", " + minutes(run.eta() - run.started()) + ")");
+                if (p.isOnline()) {
+                    p.sendMessage(Lang.msg("driver.dispatched", "name", d.name, "dock", run.dock(), "time", minutes(run.eta() - run.started()),
+                            "sell", minutes(run.sell() - run.started())));
+                    if (early) p.sendMessage(Lang.msg("driver.early"));
+                    p.playSound(p.getLocation(), Sound.BLOCK_IRON_DOOR_CLOSE, 0.7f, 1.2f);
+                }
+            });
+            if (!sent) {
+                pendingDrivers.remove(d.id);
+                pendingVehicles.remove(vehicle);
+                store.update(run.ended(DriverRun.Status.FAILED));
+                if (p.isOnline()) p.sendMessage(Lang.msg(no != null ? no : "driver.dispatch-failed"));
+            }
+        }));
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // The runs, by the clock
+    // ------------------------------------------------------------------------------------------
+
+    private void tick() {
+        if (core.vehicles() == null) return;
+        long now = now();
+        for (DriverRun r : List.copyOf(runs.values())) {
+            if (stepping.contains(r.id())) continue;
+            if (!core.vehicles().isAway(r.vehicle())) {
+                // never left (a crash between storing the run and sending the vehicle) or put back by hand: the run is over
+                end(r, r.status() == DriverRun.Status.ARRIVED ? DriverRun.Status.RETURNED : DriverRun.Status.FAILED);
+                continue;
+            }
+            if (r.status() == DriverRun.Status.RUNNING && now >= r.sell()) sell(r);
+            else if (r.status() == DriverRun.Status.ARRIVED && now >= r.eta()) bringBack(r, false);
+        }
+    }
+
+    /** Half way: the load sold at the dock, the owner paid, the driver's experience and 교본. */
+    private void sell(DriverRun r) {
+        Driver d = drivers.get(r.driver());
+        List<DriverSpec.Pick> picks = d == null ? List.of() : d.traits;
+        double luck = d == null ? 0 : stats(d)[2];
+        ThreadLocalRandom rnd = ThreadLocalRandom.current();
+        boolean lucky = rnd.nextDouble() < spec.luck().payChance(luck);
+        double factor = spec.payFactor(r.ratio(), picks, lucky);
+        String who = d == null ? "기사" : d.name;
+        DockModule.Settled s = eco.docks().settleAway(r.vehicle(), r.trip(), pay -> DriverSpec.share(pay, factor), DOCK, "기사 " + who);
+        if (s.outcome() != DockModule.Settle.SOLD) {
+            fail(r, s.outcome());
+            return;
+        }
+        int books = spec.books(luck, picks, rnd.nextDouble(), rnd.nextDouble(), rnd.nextDouble());
+        DriverRun sold = r.sold(s.paid(), books);
+        runs.put(r.id(), sold);
+        store.update(sold);
+        if (d != null) {
+            int before = level(d);
+            d.xp += spec.xpFor(r.straight(), picks);
+            store.save(d);
+            int after = level(d);
+            if (after > before) eco.digest().tell(r.owner(), DIGEST, Lang.raw("driver.level-up", "name", d.name, "level", after,
+                    "cap", spec.eduCap(after)));
+        }
+        if (books > 0) giveBooks(r.owner(), books);
+        eco.digest().tell(r.owner(), DIGEST, Lang.raw(lucky ? "driver.sold-lucky" : "driver.sold", "name", who, "dock", s.dock(),
+                "amount", EconomyModule.format(s.paid()), "books", books));
+    }
+
+    /** Nothing sold: the trip void where it can be, the vehicle back with its load, the owner told. */
+    private void fail(DriverRun r, DockModule.Settle why) {
+        Driver d = drivers.get(r.driver());
+        String who = d == null ? "기사" : d.name;
+        eco.getLogger().warning("[기사] 운송 #" + r.id() + " (" + who + ", #" + r.vehicle() + " → " + r.dock() + ") 팔지 못함: " + why);
+        if (why == DockModule.Settle.NO_DOCK || why == DockModule.Settle.CHANGED) {
+            eco.docks().voidSealed(r.vehicle(), r.trip(), "driver.voided", "기사 운송 실패: " + why);
+        }
+        eco.digest().tell(r.owner(), DIGEST, Lang.raw(why == DockModule.Settle.NO_DOCK ? "driver.failed-dock" : "driver.failed",
+                "name", who, "dock", r.dock()));
+        if (core.vehicles().isAway(r.vehicle())) bringBack(r, true);
+        else end(r, DriverRun.Status.FAILED);
+    }
+
+    /** The end: the vehicle back in the terminal's car park (failed: the run marked FAILED). Tried again later if it cannot yet. */
+    private void bringBack(DriverRun r, boolean failed) {
+        Location at = parking(r);
+        if (at == null) return;   // its world is not loaded: the next look
+        stepping.add(r.id());
+        boolean started = core.vehicles().returnFromAway(r.vehicle(), at, at.getYaw(), ok -> {
+            stepping.remove(r.id());
+            if (!Boolean.TRUE.equals(ok)) {
+                eco.getLogger().warning("[기사] 운송 #" + r.id() + ": #" + r.vehicle() + " 을(를) 주차장에 세우지 못함 (다시 해 봄)");
+                return;
+            }
+            end(r, failed ? DriverRun.Status.FAILED : DriverRun.Status.RETURNED);
+            Driver d = drivers.get(r.driver());
+            if (!failed) eco.digest().tell(r.owner(), DIGEST, Lang.raw("driver.back", "name", d == null ? "기사" : d.name, "terminal", r.terminal()));
+        });
+        if (!started) {
+            stepping.remove(r.id());
+            if (!core.vehicles().isAway(r.vehicle())) end(r, failed ? DriverRun.Status.FAILED : DriverRun.Status.RETURNED);
+        }
+    }
+
+    /** A run over: stored, its driver free. */
+    private void end(DriverRun r, DriverRun.Status s) {
+        DriverRun done = (runs.containsKey(r.id()) ? runs.get(r.id()) : r).ended(s);
+        runs.remove(r.id());
+        store.update(done);
+        Driver d = drivers.get(r.driver());
+        if (d != null && d.run == r.id()) {
+            d.run = 0;
+            store.save(d);
+        }
+        eco.getLogger().info("[기사] 운송 #" + r.id() + " 끝: " + s + " (" + done.paid() + " G, 교본 " + done.books() + ")");
+    }
+
+    /**
+     * Where a vehicle back from a run stands: the first free bay of its terminal's car park (the painted bays, nose in), the
+     * first bay when all are taken; its terminal gone: where it was sent from. null while that world is not loaded.
+     */
+    private Location parking(DriverRun r) {
+        Dock t = eco.docks().terminal(r.terminal());
+        World w = t == null ? null : Bukkit.getWorld(t.world());
+        if (t != null && w != null) {
+            List<double[]> bays = parkingBays(t);
+            double[] pick = bays.getFirst();
+            for (double[] b : bays) {
+                if (!core.vehicles().occupied(w, b[0], b[2], 2.0)) {
+                    pick = b;
+                    break;
+                }
+            }
+            return new Location(w, pick[0], pick[1], pick[2], Dock.yaw(t.facing()), 0);
+        }
+        VehicleStore.Row row = core.vehicles().awayRow(r.vehicle());
+        if (row == null || row.pos() == null) return null;
+        World from = Bukkit.getWorld(row.pos().world());
+        return from == null ? null : new Location(from, row.pos().x(), row.pos().y(), row.pos().z(), row.pos().yaw(), 0);
+    }
+
+    /** The car park's bays of a terminal (world x, y, z of each centre), left to right: between its painted lines. */
+    static List<double[]> parkingBays(Dock t) {
+        List<double[]> out = new ArrayList<>();
+        for (int x = -10; x <= 10; x += 4) out.add(t.world(x, 0, 23));
+        return out;
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // Text
+    // ------------------------------------------------------------------------------------------
+
+    static String statName(String stat) {
+        return switch (stat) {
+            case "driving" -> Lang.raw("driver.stat-driving");
+            case "care" -> Lang.raw("driver.stat-care");
+            default -> Lang.raw("driver.stat-luck");
+        };
+    }
+
+    static String two(double v) {
+        return String.format(Locale.ROOT, "%.2f", v);
+    }
+
+    static String pct(double v) {
+        return Math.round(v * 1000) / 10.0 + "%";
+    }
+
+    /** "12분", "1시간 5분" (at least 1분). */
+    static String minutes(long ms) {
+        long m = Math.max(1, Math.round(ms / 60000.0));
+        return m >= 60 ? m / 60 + "시간" + (m % 60 == 0 ? "" : " " + m % 60 + "분") : m + "분";
+    }
+
+    /** "■■■■■□□□□□ 0.52". */
+    static String bar(double v) {
+        int n = (int) Math.round(Math.clamp(v, 0, 1) * 10);
+        return "■".repeat(n) + "□".repeat(10 - n);
+    }
+
+    private String traitName(DriverSpec.Pick p) {
+        DriverSpec.Trait t = spec.traits().get(p.id());
+        String name = t == null ? p.id() : t.name();
+        return p.weak() ? Lang.raw("driver.trait-weak", "name", name) : name;
+    }
+
+    String traitWords(Driver d) {
+        if (d.traits.isEmpty()) return "-";
+        List<String> out = new ArrayList<>();
+        for (DriverSpec.Pick p : d.traits) out.add(traitName(p));
+        return String.join(" · ", out);
+    }
+
+    private String status(Driver d) {
+        DriverRun r = runs.get(d.run);
+        if (r == null) return pendingDrivers.contains(d.id) ? Lang.raw("driver.state-leaving") : Lang.raw("driver.state-idle");
+        return r.status() == DriverRun.Status.RUNNING
+                ? Lang.raw("driver.state-out", "dock", r.dock(), "left", minutes(r.sell() - now()))
+                : Lang.raw("driver.state-back", "terminal", r.terminal(), "left", minutes(r.eta() - now()));
+    }
+
+    /** A driver as a card: name in its grade's colour, the three stats as bars, traits, level and education, what it is doing. */
+    ItemStack card(Driver d) {
+        DriverSpec.Grade g = grade(d);
+        double[] st = stats(d);
+        int lv = level(d);
+        ItemStack it = new ItemStack(Material.PLAYER_HEAD);
+        List<Component> lore = new ArrayList<>();
+        lore.add(Lang.item("driver.card-stat", "stat", Lang.raw("driver.stat-driving"), "bar", bar(st[0]), "v", two(st[0])));
+        lore.add(Lang.item("driver.card-stat", "stat", Lang.raw("driver.stat-care"), "bar", bar(st[1]), "v", two(st[1])));
+        lore.add(Lang.item("driver.card-stat", "stat", Lang.raw("driver.stat-luck"), "bar", bar(st[2]), "v", two(st[2])));
+        lore.add(Lang.item("driver.card-traits", "traits", traitWords(d)));
+        lore.add(Lang.item("driver.card-level", "level", lv, "edu", d.edu, "cap", spec.eduCap(lv)));
+        lore.add(Lang.item("driver.card-share", "ratio", pct(spec.ratio(4, g, st[1], d.edu)),
+                "time", String.format(Locale.ROOT, "%.2f", Math.max(spec.timeFloor(), spec.baseTime(4, g, st[0], d.edu) * (1 - spec.effect(d.traits, "time"))))));
+        lore.add(Text.item(status(d)));
+        it.editMeta(m -> {
+            m.itemName(Lang.item("driver.card-name", "color", g.color(), "grade", g.name(), "name", d.name));
+            m.lore(lore);
+            m.setMaxStackSize(1);
+        });
+        return it;
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // /기사: the list
+    // ------------------------------------------------------------------------------------------
+
+    public void open(Player p) {
+        core.menus().open(p, MENU, new ListMenu());
+    }
+
+    /** Two clicks: the first only arms a button (for 5 s). */
+    private static final class Armed {
+        String action;
+        long at;
+
+        boolean on(String a, long now) {
+            return a.equals(action) && now - at < 5000;
+        }
+
+        /** true = the second click (go); false = armed now. */
+        boolean click(String a, long now) {
+            if (on(a, now)) {
+                action = null;
+                return true;
+            }
+            action = a;
+            at = now;
+            return false;
+        }
+    }
+
+    private final class ListMenu implements MenuHandler {
+        private final Armed armed = new Armed();
+        private List<Long> shown = List.of();
+
+        @Override
+        public Map<String, String> placeholders(MenuView v) {
+            UUID u = v.player().getUniqueId();
+            return Map.of("have", String.valueOf(of(u).size()), "all", String.valueOf(dorm(u)));
+        }
+
+        @Override
+        public List<ItemStack> list(MenuView v) {
+            List<Driver> mine = of(v.player().getUniqueId());
+            List<Long> ids = new ArrayList<>();
+            List<ItemStack> out = new ArrayList<>();
+            for (Driver d : mine) {
+                ids.add(d.id);
+                out.add(card(d));
+            }
+            shown = ids;
+            return out;
+        }
+
+        @Override
+        public void onListClick(MenuView v, int index, ClickType click) {
+            if (index < 0 || index >= shown.size()) return;
+            long id = shown.get(index);
+            Bukkit.getScheduler().runTask(eco, () -> openDriver(v.player(), id));
+        }
+
+        @Override
+        public ItemStack button(MenuView v, MenuSpec.Button b, ItemStack base) {
+            if (base == null) return null;
+            Player p = v.player();
+            UUID u = p.getUniqueId();
+            List<Component> lore = new ArrayList<>();
+            switch (b.action()) {
+                case "driver:hire" -> {
+                    lore.add(Lang.item("driver.hire-price", "price", EconomyModule.format(spec.hirePrice())));
+                    lore.add(Lang.item("driver.hire-odds"));
+                    lore.add(Lang.item("driver.hire-room", "have", of(u).size(), "all", dorm(u)));
+                    if (armed.on("driver:hire", now())) lore.add(Lang.item("driver.confirm"));
+                }
+                case "driver:dorm" -> {
+                    int now = dorm(u);
+                    if (now >= spec.dormMax()) lore.add(Lang.item("driver.dorm-max-lore", "all", now));
+                    else lore.add(Lang.item("driver.dorm-lore", "all", now, "price", EconomyModule.format(spec.dormPrice()), "max", spec.dormMax()));
+                    if (armed.on("driver:dorm", now())) lore.add(Lang.item("driver.confirm"));
+                }
+                case "driver:runs" -> {
+                    List<DriverRun> mine = runsOf(u);
+                    if (mine.isEmpty()) lore.add(Lang.item("driver.runs-none"));
+                    for (DriverRun r : mine) lore.add(Text.item(runLine(r)));
+                }
+                case "driver:dispatch" -> lore.addAll(Lang.items("driver.dispatch-lore"));
+                default -> {
+                    return base;
+                }
+            }
+            base.editMeta(m -> m.lore(lore));
+            return base;
+        }
+
+        @Override
+        public void onAction(MenuView v, String action, ClickType click) {
+            Player p = v.player();
+            switch (action) {
+                case "driver:runs" -> {
+                    showRuns(p);
+                    return;
+                }
+                case "driver:dispatch" -> {
+                    Bukkit.getScheduler().runTask(eco, () -> openDispatch(p, 0, 0));
+                    return;
+                }
+                case "driver:hire", "driver:dorm" -> {
+                    if (!armed.click(action, now())) {
+                        p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.4f);
+                        v.refresh();
+                        return;
+                    }
+                    String no = action.equals("driver:hire") ? hire(p, v) : growDorm(p);
+                    if (no != null) {
+                        p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.5f, 1.2f);
+                        v.refresh();
+                        v.fail(Lang.mm(no));
+                        return;
+                    }
+                    v.refresh();
+                }
+                default -> { }
+            }
+        }
+    }
+
+    private String runLine(DriverRun r) {
+        Driver d = drivers.get(r.driver());
+        String who = d == null ? "기사" : d.name;
+        return r.status() == DriverRun.Status.RUNNING
+                ? Lang.raw("driver.run-out", "name", who, "dock", r.dock(), "left", minutes(r.sell() - now()))
+                : Lang.raw("driver.run-back", "name", who, "terminal", r.terminal(), "left", minutes(r.eta() - now()),
+                "amount", EconomyModule.format(r.paid()));
+    }
+
+    public void showRuns(Player p) {
+        List<DriverRun> mine = runsOf(p.getUniqueId());
+        if (mine.isEmpty()) {
+            p.sendMessage(Lang.msg("driver.runs-none"));
+            return;
+        }
+        p.sendMessage(Lang.msg("driver.runs", "count", mine.size()));
+        for (DriverRun r : mine) p.sendMessage(Text.mm(runLine(r)));
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // One driver
+    // ------------------------------------------------------------------------------------------
+
+    void openDriver(Player p, long id) {
+        Driver d = drivers.get(id);
+        if (d == null || !d.owner.equals(p.getUniqueId())) {
+            open(p);
+            return;
+        }
+        core.menus().open(p, DETAIL, new DetailMenu(id));
+    }
+
+    private final class DetailMenu implements MenuHandler {
+        private final long id;
+        private final Armed armed = new Armed();
+        private boolean useCharm = true;
+        private int traitPick;
+
+        DetailMenu(long id) {
+            this.id = id;
+        }
+
+        private Driver driver(Player p) {
+            Driver d = drivers.get(id);
+            return d != null && d.owner.equals(p.getUniqueId()) ? d : null;
+        }
+
+        @Override
+        public Map<String, String> placeholders(MenuView v) {
+            Driver d = driver(v.player());
+            return Map.of("name", d == null ? "-" : d.name, "charm", Lang.raw(useCharm ? "driver.charm-on" : "driver.charm-off"));
+        }
+
+        @Override
+        public ItemStack button(MenuView v, MenuSpec.Button b, ItemStack base) {
+            if (base == null) return null;
+            Player p = v.player();
+            Driver d = driver(p);
+            if (d == null) return base;
+            DriverSpec.Grade g = grade(d);
+            List<Component> lore = new ArrayList<>();
+            String a = b.action();
+            if (b.key() == 'S') return card(d);
+            switch (a) {
+                case "driver:edu" -> {
+                    if (d.edu >= spec.steps().size()) lore.add(Lang.item("driver.edu-max-lore"));
+                    else {
+                        int to = d.edu + 1;
+                        double[] st = stats(d);
+                        lore.add(Lang.item("driver.edu-line", "to", to, "now", pct(spec.ratio(5, g, st[1], d.edu)), "next", pct(spec.ratio(5, g, st[1], to))));
+                        lore.add(Lang.item("driver.cost-line", "cost", EconomyModule.format(spec.eduCost(g, to)), "books", spec.eduBooks(to),
+                                "have", books(p)));
+                        lore.add(Lang.item("driver.chance-line", "chance", Math.round(spec.eduChance(to) * 100),
+                                "drop", Lang.raw(to >= spec.dropFrom() ? "driver.drop-yes" : "driver.drop-no")));
+                        int cap = spec.eduCap(level(d));
+                        if (to > cap) lore.add(Lang.item("driver.edu-cap", "cap", cap));
+                    }
+                }
+                case "driver:retrain" -> {
+                    if (d.traits.isEmpty()) lore.add(Lang.item("driver.retrain-none-lore"));
+                    else {
+                        DriverSpec.Pick pick = d.traits.get(Math.floorMod(traitPick, d.traits.size()));
+                        lore.add(Lang.item("driver.retrain-line", "trait", traitName(pick)));
+                        lore.add(Lang.item("driver.cost-line2", "cost", EconomyModule.format(spec.retrainCost(g, d.retrains))));
+                        if (d.traits.size() > 1) lore.add(Lang.item("driver.retrain-pick"));
+                    }
+                }
+                case "driver:charm" -> lore.add(Lang.item("driver.charm-line", "have", charms(p)));
+                case "driver:fire" -> {
+                    lore.add(Lang.item("driver.fire-line", "books", (int) Math.floor(d.books * spec.fireRefund())));
+                    if (d.busy()) lore.add(Lang.item("driver.fire-busy-lore"));
+                }
+                case "driver:dispatch" -> lore.addAll(Lang.items("driver.dispatch-lore"));
+                case "" -> {
+                    switch (b.key()) {
+                        case 'p' -> {
+                            int lv = level(d);
+                            lore.add(Lang.item("driver.xp-line", "level", lv, "max", spec.maxLevel()));
+                            if (lv < spec.maxLevel()) lore.add(Lang.item("driver.xp-next", "xp", Math.round(d.xp), "next", Math.round(spec.xpFor(lv + 1))));
+                            lore.add(Lang.item("driver.xp-cap", "cap", spec.eduCap(lv)));
+                        }
+                        case 'P' -> {
+                            double[] st = stats(d);
+                            for (int gen : spec.vehicles().keySet()) {
+                                double time = Math.max(spec.timeFloor(), spec.baseTime(gen, g, st[0], d.edu) * (1 - spec.effect(d.traits, "time")));
+                                lore.add(Lang.item("driver.share-line", "gen", gen, "ratio", pct(spec.ratio(gen, g, st[1], d.edu)),
+                                        "time", String.format(Locale.ROOT, "%.2f", time)));
+                            }
+                            lore.add(Lang.item("driver.share-note"));
+                        }
+                        case 'q' -> {
+                            for (DriverSpec.Pick pick : d.traits) {
+                                DriverSpec.Trait t = spec.traits().get(pick.id());
+                                lore.add(Lang.item("driver.trait-line", "name", traitName(pick), "desc", t == null ? "" : t.desc()));
+                            }
+                            if (d.traits.isEmpty()) lore.add(Lang.item("driver.trait-none"));
+                        }
+                        default -> {
+                            return base;
+                        }
+                    }
+                }
+                default -> {
+                    if (a.startsWith("driver:refine:")) {
+                        String stat = a.substring("driver:refine:".length());
+                        lore.add(Lang.item("driver.refine-line", "stat", statName(stat), "v", two(d.stat(stat)),
+                                "lo", two(g.lo()), "hi", two(g.hi())));
+                        lore.add(Lang.item("driver.refine-left", "left", Math.max(0, spec.refines() - d.refines), "all", spec.refines()));
+                        if (d.refines < spec.refines()) lore.add(Lang.item("driver.cost-line", "cost", EconomyModule.format(spec.refineCost(g)),
+                                "books", spec.refineBooks(d.refines), "have", books(p)));
+                    } else return base;
+                }
+            }
+            if (armed.on(a, now())) lore.add(Lang.item("driver.confirm"));
+            base.editMeta(m -> m.lore(lore));
+            return base;
+        }
+
+        @Override
+        public void onAction(MenuView v, String action, ClickType click) {
+            Player p = v.player();
+            Driver d = driver(p);
+            if (action.equals("driver:back") || d == null) {
+                Bukkit.getScheduler().runTask(eco, () -> open(p));
+                return;
+            }
+            switch (action) {
+                case "driver:charm" -> {
+                    useCharm = !useCharm;
+                    v.refresh();
+                    return;
+                }
+                case "driver:dispatch" -> {
+                    Bukkit.getScheduler().runTask(eco, () -> openDispatch(p, 0, id));
+                    return;
+                }
+                case "driver:retrain" -> {
+                    if (click.isRightClick() && d.traits.size() > 1) {
+                        traitPick = Math.floorMod(traitPick + 1, d.traits.size());
+                        v.refresh();
+                        return;
+                    }
+                }
+                default -> { }
+            }
+            if (!action.equals("driver:edu") && !action.equals("driver:retrain") && !action.equals("driver:fire") && !action.startsWith("driver:refine:")) return;
+            if (!armed.click(action, now())) {
+                p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.4f);
+                v.refresh();
+                return;
+            }
+            String[] out = new String[1];
+            String no;
+            if (action.equals("driver:edu")) no = educate(p, d, useCharm, out);
+            else if (action.equals("driver:retrain")) no = retrain(p, d, traitPick, out);
+            else if (action.equals("driver:fire")) {
+                no = fire(p, d);
+                if (no == null) {
+                    Bukkit.getScheduler().runTask(eco, () -> open(p));
+                    return;
+                }
+            } else no = refine(p, d, action.substring("driver:refine:".length()), out);
+            if (no != null) {
+                p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.5f, 1.2f);
+                v.refresh();
+                v.fail(Lang.mm(no));
+                return;
+            }
+            v.refresh();
+            if (out[0] != null) {
+                p.sendMessage(Lang.msg("driver.result", "name", d.name, "text", out[0]));
+                v.toast(true, Text.mm(out[0]));
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // 배차 (the terminal's 기사 사무소, /기사 배차)
+    // ------------------------------------------------------------------------------------------
+
+    static final int D_VEHICLES = 0, D_DRIVERS = 18, D_INFO = 45, D_CONFIRM = 49, D_CANCEL = 53;
+
+    /** The dispatch screen: the owner's sealed loads standing in a terminal's bay (top), their drivers (middle), confirm. */
+    final class Dispatch implements InventoryHolder {
+        final List<Long> vehicles = new ArrayList<>(), crew = new ArrayList<>();
+        long vehicle, driver;
+        Inventory inventory;
+
+        @Override
+        public @NotNull Inventory getInventory() {
+            return inventory;
+        }
+    }
+
+    /** Opens the dispatch screen, with this vehicle and driver picked when given (0 = none). */
+    public void openDispatch(Player p, long vehicle) {
+        openDispatch(p, vehicle, 0);
+    }
+
+    void openDispatch(Player p, long vehicle, long driver) {
+        Dispatch s = new Dispatch();
+        for (Hauled h : eco.docks().sealedInBays(p.getUniqueId())) if (s.vehicles.size() < 18) s.vehicles.add(h.id());
+        if (vehicle > 0 && !s.vehicles.contains(vehicle) && core.vehicles().hauled(vehicle) != null) s.vehicles.addFirst(vehicle);
+        for (Driver d : of(p.getUniqueId())) s.crew.add(d.id);
+        s.vehicle = vehicle > 0 ? vehicle : s.vehicles.size() == 1 ? s.vehicles.getFirst() : 0;
+        Driver want = driver > 0 ? drivers.get(driver) : null;
+        if (want != null && !want.busy()) s.driver = driver;
+        else if (s.driver == 0) {   // the idle driver with the best share
+            Driver best = null;
+            for (long id : s.crew) {
+                Driver d = drivers.get(id);
+                if (d == null || d.busy() || pendingDrivers.contains(id)) continue;
+                if (best == null || spec.ratio(4, grade(d), stats(d)[1], d.edu) > spec.ratio(4, grade(best), stats(best)[1], best.edu)) best = d;
+            }
+            if (best != null) s.driver = best.id;
+        }
+        s.inventory = Bukkit.createInventory(s, 54, Lang.mm("driver.dispatch-title"));
+        drawDispatch(s, p);
+        p.openInventory(s.inventory);
+        p.playSound(p.getLocation(), Sound.BLOCK_BARREL_OPEN, 0.6f, 1.1f);
+    }
+
+    private static ItemStack pane(Material m, String name) {
+        ItemStack s = new ItemStack(m);
+        s.editMeta(meta -> {
+            meta.itemName(Text.item(name));
+            meta.setMaxStackSize(1);
+        });
+        return s;
+    }
+
+    private void drawDispatch(Dispatch s, Player p) {
+        Inventory inv = s.inventory;
+        inv.clear();
+        for (int i = 36; i < 54; i++) inv.setItem(i, pane(Material.GRAY_STAINED_GLASS_PANE, " "));
+        if (s.vehicles.isEmpty()) inv.setItem(4, pane(Material.BARRIER, Lang.raw("driver.dispatch-no-vehicle")));
+        for (int i = 0; i < s.vehicles.size(); i++) {
+            long id = s.vehicles.get(i);
+            Hauled h = core.vehicles().hauled(id);
+            CargoTrip t = eco.docks().trip(id);
+            boolean on = id == s.vehicle;
+            ItemStack icon = pane(on ? Material.CHEST_MINECART : Material.MINECART,
+                    Lang.raw(on ? "driver.vehicle-on" : "driver.vehicle", "vehicle", h == null ? "#" + id : h.name()));
+            List<Component> lore = new ArrayList<>();
+            if (t != null) {
+                lore.add(Lang.item("driver.vehicle-trip", "terminal", t.terminal(), "dock", t.dock(), "far", Math.round(t.straight())));
+                lore.add(Lang.item("driver.vehicle-total", "total", EconomyModule.format(dockPay(t))));
+            }
+            String why = refusal(p, h, null);
+            if (why != null) lore.add(Lang.item("driver.vehicle-no", "why", Lang.raw(why)));
+            icon.editMeta(m -> {
+                m.lore(lore);
+                if (on) m.setEnchantmentGlintOverride(true);
+            });
+            inv.setItem(D_VEHICLES + i, icon);
+        }
+        if (s.crew.isEmpty()) inv.setItem(22, pane(Material.BARRIER, Lang.raw("driver.dispatch-no-driver")));
+        for (int i = 0; i < Math.min(18, s.crew.size()); i++) {
+            Driver d = drivers.get(s.crew.get(i));
+            if (d == null) continue;
+            ItemStack c = card(d);
+            if (d.id == s.driver) c.editMeta(m -> m.setEnchantmentGlintOverride(true));
+            inv.setItem(D_DRIVERS + i, c);
+        }
+        Hauled h = s.vehicle > 0 ? core.vehicles().hauled(s.vehicle) : null;
+        Driver d = s.driver > 0 ? drivers.get(s.driver) : null;
+        ItemStack info = pane(Material.WRITABLE_BOOK, Lang.raw("driver.dispatch-info"));
+        List<Component> infoLore = new ArrayList<>(Lang.items("driver.dispatch-info-lore",
+                "slots", spec.slots(4, 0) - (int) runs.values().stream().filter(r -> r.owner().equals(p.getUniqueId()) && r.generation() < 5).count()));
+        info.editMeta(m -> m.lore(infoLore));
+        inv.setItem(D_INFO, info);
+        inv.setItem(D_CANCEL, pane(Material.BARRIER, Lang.raw("driver.dispatch-cancel")));
+        String why = h == null ? "driver.why-pick-vehicle" : d == null ? "driver.why-pick-driver" : refusal(p, h, d);
+        if (why == null) {
+            Estimate e = estimate(h, d);
+            ItemStack ok = pane(Material.EMERALD_BLOCK, Lang.raw("driver.dispatch-confirm", "name", d.name));
+            if (e != null) ok.editMeta(m -> m.lore(List.of(
+                    Lang.item("driver.estimate-pay", "amount", EconomyModule.format(e.pay()), "ratio", pct(e.ratio())),
+                    Lang.item("driver.estimate-time", "time", minutes(e.millis()), "sell", minutes(e.millis() / 2)),
+                    Lang.item("driver.estimate-note"))));
+            inv.setItem(D_CONFIRM, ok);
+        } else {
+            ItemStack no = pane(Material.GRAY_DYE, Lang.raw("driver.dispatch-cannot"));
+            no.editMeta(m -> m.lore(List.of(Lang.item("driver.vehicle-no", "why", Lang.raw(why)))));
+            inv.setItem(D_CONFIRM, no);
+        }
+    }
+
+    @EventHandler
+    public void onDispatchClick(InventoryClickEvent e) {
+        if (!(e.getView().getTopInventory().getHolder(false) instanceof Dispatch s)) return;
+        e.setCancelled(true);
+        if (!(e.getWhoClicked() instanceof Player p) || e.getClickedInventory() != e.getView().getTopInventory()) return;
+        int slot = e.getSlot();
+        if (slot >= D_VEHICLES && slot < D_VEHICLES + s.vehicles.size() && slot < D_DRIVERS) {
+            s.vehicle = s.vehicles.get(slot - D_VEHICLES);
+        } else if (slot >= D_DRIVERS && slot < D_DRIVERS + Math.min(18, s.crew.size())) {
+            s.driver = s.crew.get(slot - D_DRIVERS);
+        } else if (slot == D_CANCEL) {
+            p.closeInventory();
+            return;
+        } else if (slot == D_CONFIRM) {
+            if (s.vehicle <= 0 || s.driver <= 0) return;
+            long v = s.vehicle, d = s.driver;
+            p.closeInventory();
+            Bukkit.getScheduler().runTask(eco, () -> dispatch(p, v, d));
+            return;
+        } else return;
+        p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.2f);
+        drawDispatch(s, p);
+    }
+
+    @EventHandler
+    public void onDispatchDrag(InventoryDragEvent e) {
+        if (e.getView().getTopInventory().getHolder(false) instanceof Dispatch) e.setCancelled(true);
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // /관리자 기사
+    // ------------------------------------------------------------------------------------------
+
+    private void admin() {
+        STSVPlugin.get().admin().add(EcoPlugin.ADMIN_OWNER, "기사", "지급 <플레이어> <등급> | 목록 <플레이어> | 운송 <플레이어> | 끝내기 <운송번호> | 교본 <플레이어> <개수>",
+                "기사: 등급(C·B·A·S)의 기사 주기 (숙소 무시) / 그 사람의 기사 / 운송 중 · 최근 운송 / 운송을 지금 끝내기 (팔고 바로 돌아옴) / 운전 교본 주기 (우편함)",
+                this::command,
+                (s, a) -> a.length == 1 ? List.of("지급", "목록", "운송", "끝내기", "교본")
+                        : a.length == 2 && !a[0].equals("끝내기") ? Players.complete(s, a[1])
+                        : a.length == 2 ? runs.keySet().stream().map(String::valueOf).toList()
+                        : a.length == 3 && a[0].equals("지급") ? new ArrayList<>(spec.grades().keySet())
+                        : a.length == 3 && a[0].equals("교본") ? List.of("10", "50", "100") : List.of());
+    }
+
+    private void command(CommandSender s, String[] a) {
+        String sub = a.length == 0 ? "" : a[0];
+        if (sub.equals("끝내기")) {
+            long id;
+            try {
+                id = a.length > 1 ? Long.parseLong(a[1]) : -1;
+            } catch (NumberFormatException e) {
+                id = -1;
+            }
+            DriverRun r = runs.get(id);
+            if (r == null) {
+                s.sendMessage(Lang.msg("driver.admin-no-run", "id", a.length > 1 ? a[1] : "?"));
+                return;
+            }
+            runs.put(id, r.dueNow(now()));
+            tick();
+            DriverRun after = runs.get(id);
+            if (after != null && after.status() == DriverRun.Status.ARRIVED && !stepping.contains(id)) tick();   // sold just now: back now too
+            s.sendMessage(Lang.msg("driver.admin-ended", "id", id));
+            return;
+        }
+        if (a.length < 2 || !List.of("지급", "목록", "운송", "교본").contains(sub)) {
+            s.sendMessage(Text.msg("<red>/관리자 기사 지급 <플레이어> <등급> | 목록 <플레이어> | 운송 <플레이어> | 끝내기 <운송번호> | 교본 <플레이어> <개수>"));
+            return;
+        }
+        Players.find(a[1], found -> {
+            if (found.isEmpty()) {
+                s.sendMessage(Lang.msg("driver.admin-no-player", "player", a[1]));
+                return;
+            }
+            UUID u = found.get();
+            switch (sub) {
+                case "지급" -> {
+                    String g = a.length > 2 ? a[2].toUpperCase(Locale.ROOT) : "";
+                    if (!spec.grades().containsKey(g)) {
+                        s.sendMessage(Lang.msg("driver.admin-grade", "grades", String.join(", ", spec.grades().keySet())));
+                        return;
+                    }
+                    Driver d = draw(u, g);
+                    store.add(d).whenComplete((saved, err) -> sync(() -> {
+                        if (err != null || saved == null) {
+                            s.sendMessage(Lang.msg("driver.error"));
+                            return;
+                        }
+                        drivers.put(saved.id, saved);
+                        s.sendMessage(Lang.msg("driver.admin-given", "player", Players.name(u), "grade", g, "name", saved.name,
+                                "traits", traitWords(saved)));
+                        eco.getLogger().info("[기사] " + s.getName() + " 님이 " + Players.accountName(u) + " 에게 " + g + "급 " + saved.name + " 지급");
+                        Player t = Bukkit.getPlayer(u);
+                        if (t != null) t.sendMessage(Lang.msg("driver.hired", "color", grade(saved).color(), "grade", g, "name", saved.name,
+                                "traits", traitWords(saved)));
+                    }));
+                }
+                case "목록" -> {
+                    List<Driver> list = of(u);
+                    s.sendMessage(Lang.msg("driver.admin-list", "player", Players.name(u), "count", list.size(), "all", dorm(u)));
+                    for (Driver d : list) {
+                        double[] st = stats(d);
+                        s.sendMessage(Lang.mm("driver.admin-line", "id", d.id, "grade", d.grade, "name", d.name, "driving", two(st[0]),
+                                "care", two(st[1]), "luck", two(st[2]), "traits", traitWords(d), "level", level(d), "edu", d.edu,
+                                "run", d.run == 0 ? "-" : "#" + d.run));
+                    }
+                }
+                case "운송" -> {
+                    List<DriverRun> open = runsOf(u);
+                    s.sendMessage(Lang.msg("driver.admin-runs", "player", Players.name(u), "count", open.size()));
+                    for (DriverRun r : open) s.sendMessage(Text.mm("<gray>#" + r.id() + " " + runLine(r)));
+                    store.latest(u, 10).thenAccept(rs -> sync(() -> {
+                        for (DriverRun r : rs) {
+                            if (r.status().open()) continue;
+                            s.sendMessage(Lang.mm("driver.admin-run-done", "id", r.id(), "status", r.status().name(), "dock", r.dock(),
+                                    "amount", EconomyModule.format(r.paid()), "books", r.books()));
+                        }
+                    }));
+                }
+                case "교본" -> {
+                    int n;
+                    try {
+                        n = a.length > 2 ? Integer.parseInt(a[2]) : 0;
+                    } catch (NumberFormatException e) {
+                        n = 0;
+                    }
+                    if (n <= 0 || n > 10000) {
+                        s.sendMessage(Text.msg("<red>/관리자 기사 교본 <플레이어> <개수 1~10000>"));
+                        return;
+                    }
+                    giveBooks(u, n);
+                    s.sendMessage(Lang.msg("driver.admin-books", "player", Players.name(u), "count", n));
+                }
+                default -> { }
+            }
+        });
+    }
+}

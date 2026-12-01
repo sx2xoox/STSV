@@ -1,0 +1,131 @@
+# /기사: 내 기사 목록 (기사 한 명에 한 칸, 클릭 = 그 기사 화면). 위 = 고용 공고, 아래 = 운송 중 · 숙소 늘리기 · 배차
+# 배경은 인물 도감과 같음 (economy:gui/people). 자리표시자: {have} 기사 수 · {all} 숙소 칸
+drivers:
+  title: "<#f0e2b0>기사 <#b9a6d6>· {have}/{all}"
+  rows: 6
+  background: economy:gui/people
+  layout:
+    - "I.......S"
+    - "LLLLLLLLL"
+    - "LLLLLLLLL"
+    - "LLLLLLLLL"
+    - "LLLLLLLLL"
+    - "M.X...R.Q"
+  list: L
+  buttons:
+    I:
+      action: ""
+      icon: stsv:gui/info
+      material: BOOK
+      name: "<white>내 기사 {have}/{all}"
+      lore:
+        - "<gray>터미널에서 봉인한 4세대 차를 맡기면"
+        - "<gray>하역장에 팔고 돈은 계좌로, 빈 차는 주차장으로"
+        - "<yellow>기사 클릭: 교육 · 연수 · 재교육 · 해고"
+    S:
+      action: "driver:hire"
+      icon: economy:gui/coins
+      material: EMERALD
+      name: "<gold>고용 공고"
+    M:
+      action: "driver:runs"
+      icon: economy:gui/flag
+      material: MAP
+      name: "<aqua>운송 중"
+    X:
+      action: close
+      icon: stsv:gui/exit
+      material: OAK_DOOR
+      name: "<red>닫기"
+    R:
+      action: "driver:dorm"
+      icon: stsv:gui/house
+      material: RED_BED
+      name: "<yellow>숙소 늘리기"
+    Q:
+      action: "driver:dispatch"
+      icon: economy:gui/confirm
+      material: LEAD
+      name: "<green>배차"
+
+# 기사 한 명: 위 = 기사, 가운데 = 교육 · 연수 셋 · 재교육, 그 아래 = 보호 부적 · 경력 · 운송 · 특성 · 해고. 버튼은 두 번 클릭해 확정
+# 배경은 경매 입찰과 같음 (economy:gui/auction_bid). 자리표시자: {name} 기사 이름 · {charm} 보호 부적 켜짐/꺼짐
+driver:
+  title: "<#f0e2b0>기사 <#b9a6d6>· {name}"
+  rows: 4
+  background: economy:gui/auction_bid
+  layout:
+    - "....S...."
+    - "..abcde.."
+    - "..mpPqT.."
+    - "B...C...X"
+  buttons:
+    S:
+      action: ""
+      material: PLAYER_HEAD
+      name: "<white>{name}"
+    a:
+      action: "driver:edu"
+      icon: economy:gui/acc_enhance
+      material: ANVIL
+      name: "<gold>교육"
+    b:
+      action: "driver:refine:driving"
+      icon: economy:gui/acc_refine
+      material: GRINDSTONE
+      name: "<aqua>연수 · 운전"
+    c:
+      action: "driver:refine:care"
+      icon: economy:gui/acc_refine
+      material: GRINDSTONE
+      name: "<aqua>연수 · 꼼꼼함"
+    d:
+      action: "driver:refine:luck"
+      icon: economy:gui/acc_refine
+      material: GRINDSTONE
+      name: "<aqua>연수 · 운"
+    e:
+      action: "driver:retrain"
+      icon: economy:gui/acc_reroll
+      material: WRITABLE_BOOK
+      name: "<light_purple>재교육 (특성 다시 뽑기)"
+    m:
+      action: "driver:charm"
+      icon: economy:gui/acc_charm
+      material: TOTEM_OF_UNDYING
+      name: "<white>보호 부적 쓰기: {charm}"
+    p:
+      action: ""
+      icon: economy:gui/book
+      material: EXPERIENCE_BOTTLE
+      name: "<white>경력"
+    P:
+      action: ""
+      icon: stsv:gui/info
+      material: COMPASS
+      name: "<white>받는 돈 · 시간"
+    q:
+      action: ""
+      icon: economy:gui/checklist
+      material: NAME_TAG
+      name: "<white>특성"
+    T:
+      action: "driver:fire"
+      icon: economy:gui/cancel
+      material: BARRIER
+      name: "<red>해고"
+    B:
+      action: "driver:back"
+      icon: economy:gui/back
+      material: ARROW
+      name: "<white>기사 목록"
+    C:
+      action: "driver:dispatch"
+      icon: economy:gui/confirm
+      material: LEAD
+      name: "<green>이 기사로 배차"
+    X:
+      action: close
+      icon: stsv:gui/exit
+      material: OAK_DOOR
+      name: "<red>닫기"

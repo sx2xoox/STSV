@@ -1,0 +1,102 @@
+# 기사 (/기사): 내 4세대 차를 대신 몰아 하역장에 팔고 옴. docs/plans/5세대_최종안.md 1장 · README "기사"
+# 숫자는 전부 여기서 바꿈 (/관리자 리로드). 비율·배수는 분수 (0.40 = 40%).
+
+# 고용 공고 한 장 · 숙소 (기사 수 상한)
+hire:
+  price: 150000
+dorm:
+  base: 3          # 처음 칸
+  max: 8           # 늘릴 수 있는 끝
+  price: 500000    # 한 칸 늘릴 때마다
+
+# 등급: weight = 고용 공고에서 나올 비율 (%), range = 능력치 셋을 따로 굴리는 범위
+#   ratio-step / time-step = 교육 한 단계마다 받는 비율 (+%p, 탑차 기준) · 시간 (-%)
+#   cost = 교육 · 연수 · 재교육 비용 배수 (A = 1), traits = 특성 수, weak = 그중 약한(절반 효과) 특성 수
+grades:
+  C: { name: "C", color: "#e8e8e8", weight: 78, range: [0.10, 0.22], ratio-step: 0.008, time-step: 0.02, cost: 0.3, traits: 1, weak: 0 }
+  B: { name: "B", color: "#5ab0ff", weight: 18, range: [0.20, 0.40], ratio-step: 0.012, time-step: 0.025, cost: 0.5, traits: 1, weak: 0 }
+  A: { name: "A", color: "#c58cff", weight: 3.6, range: [0.38, 0.65], ratio-step: 0.02, time-step: 0.03, cost: 1.0, traits: 2, weak: 1 }
+  S: { name: "S", color: "#ffd36b", weight: 0.4, range: [0.62, 1.00], ratio-step: 0.05, time-step: 0.04, cost: 1.5, traits: 2, weak: 0, announce: true }
+
+# 차 세대마다 받는 돈 · 걸리는 시간 (직접 몰았을 때 대비)
+#   받는 비율 = base + care × 꼼꼼함 + edu × (등급 ratio-step × 교육 단계)      (상한 없음)
+#   시간 배수 = (time − drive × 운전) × (1 − 등급 time-step × 교육 단계) × 특성 · 운   (아래 time-floor 밑으로는 안 감)
+#   slots = 이 세대 차를 동시에 맡길 수 있는 칸 (5세대: 가진 탑차 수만큼, 이 값까지)
+vehicles:
+  4: { base: 0.40, care: 0.30, edu: 0.5, time: 1.8, drive: 0.7, slots: 1 }
+  5: { base: 0.55, care: 0.40, edu: 1.0, time: 1.4, drive: 0.6, slots: 3 }
+time-floor: 0.4
+
+# 운송 한 번 (직접 몰 때의 왕복): 터미널 → 하역장 곧은 거리 × 2 ÷ 차 속도 (블록/초) + 짐 내리고 싣는 시간
+handling-minutes: 3
+# 장거리 특성이 듣는 곧은 거리 (블록), 올빼미가 듣는 밤 (터미널 월드 시각, 틱)
+long-haul: 8000
+night: [13000, 23000]
+
+# 운: 운송마다 이 확률로 웃돈 · 일찍 도착 (v = 운 0 ~ 1), 교본은 1개 + v 확률로 1개 + v/2 확률로 1개
+luck:
+  pay-chance: [0.05, 0.15]    # 5 + 15v %
+  pay: 0.05                   # 받는 돈 +5%
+  early-chance: [0.03, 0.12]  # 3 + 12v %
+  early: 0.20                 # 시간 -20%
+
+# 레벨: Lv n 누적 경력 = curve × (n-1)². 운송 한 번에 xp-base + 곧은 거리 1,000칸마다 xp-per-1000
+levels:
+  max: 30
+  curve: 10
+  xp-base: 10
+  xp-per-1000: 1
+
+# 교육 (+1 ~ +10): 값은 A 기준 (등급 cost 배수를 곱함), 교본은 등급과 상관없이. drop-from 단계부터 실패하면 한 단계 하락 (보호 부적이 막음)
+education:
+  item: economy:driver_manual
+  charm: economy:guard_charm
+  drop-from: 6
+  steps:
+    - { cost: 16320, books: 1, chance: 0.95 }
+    - { cost: 28800, books: 2, chance: 0.90 }
+    - { cost: 48000, books: 3, chance: 0.82 }
+    - { cost: 81600, books: 4, chance: 0.72 }
+    - { cost: 129600, books: 6, chance: 0.62 }
+    - { cost: 201600, books: 8, chance: 0.52 }
+    - { cost: 285600, books: 11, chance: 0.43 }
+    - { cost: 462000, books: 15, chance: 0.34 }
+    - { cost: 714000, books: 20, chance: 0.26 }
+    - { cost: 1134000, books: 27, chance: 0.19 }
+  # 레벨이 교육 상한을 풂: 이 레벨부터 이 단계까지
+  level-caps: { 1: 3, 10: 6, 20: 10 }
+
+# 연수: 능력치 하나를 등급 범위 안에서 다시 굴려 높은 쪽을 가짐 (기사마다 times 번). 값은 A 기준, books = 몇 번째 연수에 드는 교본
+refine:
+  times: 3
+  cost: 240000
+  books: [6, 15, 15]
+# 재교육: 특성 하나를 다시 뽑음 (약한 특성은 약한 채로). 값은 A 기준, 할 때마다 step 만큼 비싸짐 (누적)
+retrain:
+  cost: 240000
+  step: 0.15
+# 해고하면 교육 · 연수에 쓴 교본의 이만큼을 돌려받음 (우편함)
+fire-refund: 0.5
+
+# 특성. weight = 뽑힐 비율, active: false = 아직 효과 없음 (뽑히지 않음)
+#   효과 (분수): time = 모든 운송 시간 −, time-long = 장거리(long-haul 넘는 곳) 시간 −, time-night = 밤 출발 시간 −,
+#   pay = 받는 돈 +, xp = 경력 +, books = 교본 +, luck = 운 +, stats = 능력치 셋 모두 +. 같은 효과가 겹치면 큰 쪽 하나
+#   cold · vault · hazard 는 계약 운송(특수 탑차)에서 쓰임: 지금은 기사에게만 남음
+traits:
+  cold:     { name: "냉장 전문", weight: 10, desc: "계약: 신선 감소 −50%" }
+  vault:    { name: "금고 전문", weight: 10, desc: "계약: 검문을 알아서 통과" }
+  hazard:   { name: "위험물 전문", weight: 10, desc: "계약: 안정 손실 −60%" }
+  racer:    { name: "레이서", weight: 10, desc: "운송 시간 −8%", effects: { time: 0.08 } }
+  longhaul: { name: "장거리", weight: 10, desc: "먼 하역장 시간 −15%", effects: { time-long: 0.15 } }
+  owl:      { name: "올빼미", weight: 10, desc: "밤에 출발하면 시간 −20%", effects: { time-night: 0.20 } }
+  haggler:  { name: "흥정꾼", weight: 4, desc: "받는 돈 +6%", effects: { pay: 0.06 } }
+  diligent: { name: "성실", weight: 10, desc: "경력 +30% · 교본 +50%", effects: { xp: 0.30, books: 0.50 } }
+  lucky:    { name: "행운아", weight: 4, desc: "운 +0.2", effects: { luck: 0.20 } }
+  veteran:  { name: "베테랑", weight: 1.5, desc: "능력치 셋 모두 +0.1", effects: { stats: 0.10 } }
+  buddy:    { name: "말동무", weight: 1.5, desc: "조수석에서 동네 소식 한 줄씩" }
+  sailor:   { name: "바다 사나이", weight: 4, active: false, desc: "(아직 효과 없음)" }
+  merchant: { name: "장사꾼", weight: 4, active: false, desc: "(아직 효과 없음)" }
+
+# 기사 얼굴 · 이름: 버스 손님 종류 (bus.yml types) 중 하나의 이름과 스킨, 성은 아래에서
+people: [resident, student, grandma, office, tourist, farmer, hiker, fisher, courier, market, uncle, univ, worker, rider, mailman, nurse, camper, traveler]
+surnames: ["김", "이", "박", "최", "정", "강", "조", "윤", "장", "임", "한", "오", "서", "신", "권", "황", "안", "송", "류", "홍", "문", "양", "손", "배", "백", "허", "남", "구", "방", "민"]
