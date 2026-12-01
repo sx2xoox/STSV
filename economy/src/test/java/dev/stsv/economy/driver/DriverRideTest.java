@@ -117,7 +117,7 @@ class DriverRideTest {
     @Test
     void theMenusHaveTheButtons() {
         YamlConfiguration menus = YamlConfiguration.loadConfiguration(Path.of("content/economy/menus/drivers.yml").toFile());
-        for (String menu : List.of("drivers", "driver")) {
+        for (String menu : List.of("driver")) {
             ConfigurationSection b = menus.getConfigurationSection(menu + ".buttons");
             boolean found = false;
             for (String k : b.getKeys(false)) found |= "driver:codrive".equals(b.getString(k + ".action"));

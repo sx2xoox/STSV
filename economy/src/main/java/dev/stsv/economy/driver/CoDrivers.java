@@ -116,7 +116,14 @@ final class CoDrivers {
         for (String t : DriverRide.CO_TRAITS) {
             double v = r.coEffect(d.traits, t);
             if (v <= 0) continue;
-            out.add(Lang.raw("driver.co-eff-" + t, "pct", Math.round(v * 100)));
+            String key = switch (t) {
+                case "cold" -> "driver.co-eff-cold";
+                case "hazard" -> "driver.co-eff-hazard";
+                case "vault" -> "driver.co-eff-vault";
+                case "racer" -> "driver.co-eff-racer";
+                default -> "driver.co-eff-haggler";
+            };
+            out.add(Lang.raw(key, "pct", Math.round(v * 100)));
         }
         if (d.traits.stream().anyMatch(pk -> pk.id().equals("buddy"))) out.add(Lang.raw("driver.co-eff-buddy"));
         return String.join(" · ", out);

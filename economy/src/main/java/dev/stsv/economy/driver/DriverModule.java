@@ -924,9 +924,20 @@ public final class DriverModule extends EcoModule {
             List<Driver> mine = of(v.player().getUniqueId());
             List<Long> ids = new ArrayList<>();
             List<ItemStack> out = new ArrayList<>();
+            // at the wheel of a vehicle: a right-click seats a driver beside them (조수석) or lets the one there out
+            boolean driving = core.vehicles() != null && core.vehicles().drivenBy(v.player()) != null;
             for (Driver d : mine) {
                 ids.add(d.id);
-                out.add(card(d));
+                ItemStack c = card(d);
+                if (driving || picking()) {
+                    String hint = coDrivers.seated(d.id) ? "driver.co-card-off" : picking() ? "driver.co-card-pick" : "driver.co-card-hint";
+                    c.editMeta(m -> {
+                        List<Component> lore = m.lore() == null ? new ArrayList<>() : new ArrayList<>(m.lore());
+                        lore.add(Lang.item(hint));
+                        m.lore(lore);
+                    });
+                }
+                out.add(c);
             }
             shown = ids;
             return out;
@@ -936,9 +947,16 @@ public final class DriverModule extends EcoModule {
         public void onListClick(MenuView v, int index, ClickType click) {
             if (index < 0 || index >= shown.size()) return;
             long id = shown.get(index);
-            if (picking()) {
+            Player who = v.player();
+            if (coDrivers.seated(id) && (picking() || click.isRightClick())) {
                 picking = 0;
-                Player p = v.player();
+                coDrivers.leave(who.getUniqueId(), true);
+                v.refresh();
+                return;
+            }
+            if (picking() || (click.isRightClick() && core.vehicles() != null && core.vehicles().drivenBy(who) != null)) {
+                picking = 0;
+                Player p = who;
                 String no = seatCo(p, id);
                 if (no != null) {
                     p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.5f, 1.2f);
@@ -977,11 +995,6 @@ public final class DriverModule extends EcoModule {
                     for (DriverRun r : mine) lore.add(Text.item(runLine(r)));
                 }
                 case "driver:dispatch" -> lore.addAll(Lang.items("driver.dispatch-lore"));
-                case "driver:codrive" -> {
-                    Driver on = coDrivers.of(u);
-                    if (on != null) lore.add(Lang.item("driver.co-list-on", "name", on.name));
-                    else lore.addAll(Lang.items(picking() ? "driver.co-list-picking" : "driver.co-list-lore"));
-                }
                 default -> {
                     return base;
                 }
@@ -996,21 +1009,6 @@ public final class DriverModule extends EcoModule {
             switch (action) {
                 case "driver:runs" -> {
                     showRuns(p);
-                    return;
-                }
-                case "driver:codrive" -> {
-                    if (coDrivers.of(p.getUniqueId()) != null) {
-                        coDrivers.leave(p.getUniqueId(), true);
-                        picking = 0;
-                    } else if (core.vehicles() == null || core.vehicles().drivenBy(p) == null) {
-                        picking = 0;
-                        p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.5f, 1.2f);
-                        v.fail(Lang.mm("driver.co-not-driving"));
-                    } else {
-                        picking = picking() ? 0 : now();
-                        p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.4f);
-                    }
-                    v.refresh();
                     return;
                 }
                 case "driver:dispatch" -> {
@@ -1227,8 +1225,7 @@ public final class DriverModule extends EcoModule {
                             lore.add(Lang.item("driver.xp-line", "level", lv, "max", spec.maxLevel()));
                             if (lv < spec.maxLevel()) lore.add(Lang.item("driver.xp-next", "xp", Math.round(d.xp), "next", Math.round(spec.xpFor(lv + 1))));
                             lore.add(Lang.item("driver.xp-cap", "cap", spec.eduCap(lv)));
-                        }
-                        case 'P' -> {
+                            // (받는 돈 · 시간 per generation: here since the 조수석 button took its cell)
                             double[] st = stats(d);
                             for (int gen : spec.vehicles().keySet()) {
                                 double time = Math.max(spec.timeFloor(), spec.baseTime(gen, g, st[0], d.edu) * (1 - spec.effect(d.traits, "time")));

@@ -1,6 +1,6 @@
 # /기사: 내 기사 목록 (기사 한 명에 한 칸, 클릭 = 그 기사 화면). 위 = 화물 게시판(/화물) · 고용 공고, 아래 = 운송 중 · 숙소 늘리기 · 배차
 # 배경은 인물 도감과 같음 (economy:gui/people). 자리표시자: {have} 기사 수 · {all} 숙소 칸
-# 조수석에 태우기: 내 차 운전석에서 누른 뒤 기사를 클릭 (이미 타 있으면 클릭 = 내리기)
+# 조수석에 태우기: 내 차 운전석에 앉은 채 기사를 우클릭 (/기사 조수석 으로 열면 좌클릭도), 이미 타 있는 기사를 우클릭 = 내리기
 drivers:
   title: "<#f0e2b0>기사 <#b9a6d6>· {have}/{all}"
   rows: 6
@@ -11,7 +11,7 @@ drivers:
     - "LLLLLLLLL"
     - "LLLLLLLLL"
     - "LLLLLLLLL"
-    - "M.X.O.R.Q"
+    - "M.X...R.Q"
   list: L
   buttons:
     I:
@@ -49,13 +49,8 @@ drivers:
       icon: economy:gui/confirm
       material: LEAD
       name: "<green>배차"
-    O:
-      action: "driver:codrive"
-      icon: economy:gui/pick
-      material: SADDLE
-      name: "<aqua>조수석에 태우기"
 
-# 기사 한 명: 위 = 기사, 가운데 = 교육 · 연수 셋 · 재교육, 그 아래 = 보호 부적 · 경력 · 운송 · 특성 · 해고. 버튼은 두 번 클릭해 확정
+# 기사 한 명: 위 = 기사, 가운데 = 교육 · 연수 셋 · 재교육, 그 아래 = 보호 부적 · 경력과 받는 돈 · 조수석에 태우기 · 특성 · 해고. 버튼은 두 번 클릭해 확정
 # 배경은 경매 입찰과 같음 (economy:gui/auction_bid). 자리표시자: {name} 기사 이름 · {charm} 보호 부적 켜짐/꺼짐
 driver:
   title: "<#f0e2b0>기사 <#b9a6d6>· {name}"
@@ -64,8 +59,8 @@ driver:
   layout:
     - "....S...."
     - "..abcde.."
-    - "..mpPqT.."
-    - "B...C.O.X"
+    - "..mpOqT.."
+    - "B...C...X"
   buttons:
     S:
       action: ""
@@ -105,12 +100,7 @@ driver:
       action: ""
       icon: economy:gui/book
       material: EXPERIENCE_BOTTLE
-      name: "<white>경력"
-    P:
-      action: ""
-      icon: stsv:gui/info
-      material: COMPASS
-      name: "<white>받는 돈 · 시간"
+      name: "<white>경력 · 받는 돈"
     q:
       action: ""
       icon: economy:gui/checklist

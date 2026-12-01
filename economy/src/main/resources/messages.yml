@@ -1476,9 +1476,9 @@ driver:
   co-effects: "<gray>조수석 효과: <white>{effects}"
   co-off-lore: "<yellow>조수석에 타 있어요 · 클릭: 내리기"
   co-busy-lore: "<red>운송 중엔 못 해요"
-  co-list-on: "<gray>지금 조수석: <white>{name}</white> <yellow>· 클릭: 내리기"
-  co-list-lore: ["<gray>내 차 운전석에 앉아서 누른 뒤", "<gray>태울 기사를 클릭"]
-  co-list-picking: ["<green>이제 태울 기사를 클릭하세요", "<dark_gray>다시 누르면 취소"]
+  co-card-hint: "<aqua>우클릭: 조수석에 태우기"
+  co-card-pick: "<green>클릭: 조수석에 태우기"
+  co-card-off: "<yellow>조수석에 타 있어요 · 우클릭: 내리기"
   dispatch-lore: ["<gray>터미널에서 봉인한 4세대 차를", "<gray>기사에게 맡겨요"]
   dispatch-title: "<dark_gray>배차"
   dispatch-no-vehicle: "<gray>터미널 검사대에 봉인한 차가 없어요"
