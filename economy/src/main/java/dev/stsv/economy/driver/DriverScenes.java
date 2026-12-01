@@ -107,7 +107,12 @@ final class DriverScenes {
             remove(r.id());
             return;
         }
-        double y = Double.isNaN(pose.y()) ? ground(w, pose.x(), pose.z()) : pose.y();
+        double y = surface(w, pose.x(), pose.y(), pose.z());
+        if (Double.isNaN(y)) y = pose.y();
+        if (Double.isNaN(y)) {
+            remove(r.id());
+            return;
+        }
         boolean loadedNow = m.loaded();
         if (s != null && s.loaded != loadedNow) {   // sold: drawn again empty
             remove(r.id());
@@ -205,6 +210,32 @@ final class DriverScenes {
             if (dx * dx + dz * dz <= r2) return true;
         }
         return false;
+    }
+
+    /**
+     * Where the wheels stand at x, z: the road's surface when it is there (a solid block just under it, so tunnels and
+     * bridges keep their height), else the nearest standable top within a few blocks of it, else the ground (the highest
+     * block). NaN when the chunk is not loaded.
+     */
+    private static double surface(World w, double x, double hint, double z) {
+        int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
+        if (!w.isChunkLoaded(bx >> 4, bz >> 4)) return Double.NaN;
+        if (!Double.isNaN(hint)) {
+            int base = (int) Math.floor(hint + 1e-6);
+            for (int d = 0; d <= 3; d++) {
+                for (int sgn : d == 0 ? new int[]{1} : new int[]{1, -1}) {
+                    int y = base + sgn * d;
+                    if (standable(w, bx, y, bz)) return y + (d == 0 ? hint - base : 0);
+                }
+            }
+        }
+        return ground(w, x, z);
+    }
+
+    private static boolean standable(World w, int x, int y, int z) {
+        if (y <= w.getMinHeight() || y >= w.getMaxHeight()) return false;
+        org.bukkit.block.Block under = w.getBlockAt(x, y - 1, z), at = w.getBlockAt(x, y, z);
+        return under.getType().isSolid() && !at.getType().isSolid();
     }
 
     private static double ground(World w, double x, double z) {

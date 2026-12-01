@@ -19,17 +19,22 @@ public record DriverPath(double[] xs, double[] ys, double[] zs, double[] at, dou
      */
     public static DriverPath of(double[] start, List<double[]> road, double[] roadY, double[] end) {
         List<double[]> pts = new ArrayList<>();
-        pts.add(new double[]{start[0], start[1], start[2]});
+        // off the road (the bay, the dock's yard, a straight way) the height is the ground there, read when shown: never a
+        // straight line between two heights, which would float over (or sink into) the land between
+        pts.add(new double[]{start[0], Double.NaN, start[2]});
         if (road != null && !road.isEmpty()) {
-            boolean reverse = dist2(road.getLast(), start) < dist2(road.getFirst(), start);
-            for (int i = 0; i < road.size(); i++) {
-                int k = reverse ? road.size() - 1 - i : i;
+            // join the road where it passes nearest the start and leave it where it passes nearest the end (a road built
+            // from an older origin, or one that goes on past this dock, is not driven past its useful stretch)
+            int from = nearest(road, start), to = nearest(road, end);
+            int step = to >= from ? 1 : -1;
+            for (int k = from; ; k += step) {
                 double[] p = road.get(k);
                 double y = roadY == null || k >= roadY.length ? Double.NaN : roadY[k];
                 pts.add(new double[]{p[0], y, p[1]});
+                if (k == to) break;
             }
         }
-        pts.add(new double[]{end[0], end[1], end[2]});
+        pts.add(new double[]{end[0], Double.NaN, end[2]});
         List<double[]> kept = new ArrayList<>();
         for (double[] p : pts) {
             if (!kept.isEmpty() && Math.hypot(p[0] - kept.getLast()[0], p[2] - kept.getLast()[2]) < 0.5) continue;
@@ -45,6 +50,19 @@ public record DriverPath(double[] xs, double[] ys, double[] zs, double[] at, dou
             if (i > 0) at[i] = at[i - 1] + Math.hypot(xs[i] - xs[i - 1], zs[i] - zs[i - 1]);
         }
         return new DriverPath(xs, ys, zs, at, at[n - 1]);
+    }
+
+    private static int nearest(List<double[]> road, double[] at) {
+        int best = 0;
+        double bestD = Double.MAX_VALUE;
+        for (int i = 0; i < road.size(); i++) {
+            double d = dist2(road.get(i), at);
+            if (d < bestD) {
+                bestD = d;
+                best = i;
+            }
+        }
+        return best;
     }
 
     private static double dist2(double[] roadPoint, double[] start) {

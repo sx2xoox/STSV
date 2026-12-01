@@ -29,7 +29,16 @@ class DriverPathTest {
         assertEquals(64, mid.y(), 1e-9);
         assertEquals(90, mid.yaw(), 1e-3, "heading -x: yaw 90");
         assertEquals(-90, p.at(60, true).yaw(), 1e-3, "coming back: the other way");
-        assertTrue(Double.isNaN(p.at(5, false).y()) == false);
+        assertTrue(Double.isNaN(p.at(5, false).y()), "off the road: the ground's height, read when shown (never a floating line)");
+        // a road that runs on past both ends is joined and left where it passes nearest
+        List<double[]> longRoad = new ArrayList<>();
+        double[] ly = new double[401];
+        for (int i = 0; i <= 400; i++) {
+            longRoad.add(new double[]{i - 100, 10});
+            ly[i] = 64;
+        }
+        DriverPath joined = DriverPath.of(new double[]{100, 70, 0}, longRoad, ly, new double[]{0, 64, 20});
+        assertEquals(10 + 100 + 10, joined.length(), 1e-6, "not driven along the road's far stretches");
         // without a road: straight
         DriverPath straight = DriverPath.of(new double[]{0, 64, 0}, null, null, new double[]{0, 64, 300});
         assertEquals(300, straight.length(), 1e-9);
