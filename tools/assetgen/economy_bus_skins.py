@@ -21,6 +21,12 @@ bands, white hard hat), driver_grandpa_1 말동무 할아버지 (중절모, grey
 
     python3 economy_bus_skins.py --sheet drivers.png --types 'driver_*'   # NPC ids (and globs) work in --types too
 
+And the 화물 직원 at the two ends of a truck run (CLERK_NPCS, build_clerks(); same folder, no logos or lettering):
+clerk_terminal 출발 터미널 화물 검사 직원 (navy shirt, yellow-green safety vest, navy cap, ID card), clerk_dock 하역장 직원
+(yellow hard hat, orange work jacket with a dark yoke, cotton gloves, grey cargo trousers).
+
+    python3 economy_bus_skins.py --clerks docs/previews/clerk_skins.png   # only those two skins (+ their sheet), nothing else
+
 A texture at assets/economy/textures/entity/bus/<id>.png is the key "economy:entity/bus/<id>"
 (ResolvableProfile.skinPatch().body(key), with .model(SLIM) for the slim ones: see SLIM / main()).
 
@@ -5966,6 +5972,131 @@ def build_drivers():
     return out
 
 
+# ---------------------------------------------------------------------------------------------
+# 화물 직원 (CLERK_NPCS): the two people of a truck run's ends, drawn the same way; no logos, no lettering
+# ---------------------------------------------------------------------------------------------
+
+def clerk_terminal():
+    """출발 터미널 화물 검사 직원: a navy uniform shirt, a yellow-green safety vest with reflective bands, a navy cap, an
+    ID card on a cord, a pen in the vest's chest pocket, dark trousers, safety boots, a friendly smile"""
+    s, sk = Skin(), "eebe98"
+    head(s, sk, "3a2a20", "short", brows="6a4a38", mouth="a8584f",
+         extra=[smile("a8584f"), cap("22305e", "151d3c")])
+    N = C("2a3c78")
+
+    def shirt(fc, x, y, w, h):
+        if fc == "front" and y == 0:
+            return C(sk) if x in (3, 4) else (shade(N, 1.3) if x in (2, 5) else N)   # the open collar
+        if y == 11 and fc not in ("top", "bottom"):
+            return C("1a1c22")                               # the belt
+        return N
+    body(s, shirt)
+    arms(s, "2a3c78", sk, sleeve=10, cuff="1c2a58")
+    legs(s, "34373f", "1e1c1c", shoe_rows=2)
+    for lg in ("rleg", "lleg"):
+        s.paint(lg, lambda fc, x, y, w, h: shade(C("34373f"), 0.84) if fc == "front" and x == 1 and y < 10 else None)   # the crease
+    hivis(s, "c4ee30", "e6ecee")
+    V = C("c4ee30")
+
+    def kit(fc, x, y, w, h):
+        if fc != "front":
+            return None
+        if x in (1, 2) and y in (7, 8):
+            return shade(V, 0.8) if y == 7 else shade(V, 0.9)   # the chest pocket: its flap, its bag
+        if (x, y) == (2, 6):
+            return C("2456c8")                               # a pen clipped in it
+        if x == 5 and 1 <= y <= 5:
+            return C("22305e")                               # the card's cord
+        if x in (5, 6) and y in (6, 7):
+            return C("f7f7f2") if y == 6 else C("3a8ad8")    # the ID card: a white top, a blue foot
+        return None
+    s.paint("body", kit, 1)
+    s.paint("body", lambda fc, x, y, w, h: C("22305e") if fc == "back" and y == 0 and 2 <= x <= 5 else None, 1)   # the cord round the neck
+    boots(s, "24201e", rows=3, top="4a443e")
+    for lg in ("rleg", "lleg"):
+        s.paint(lg, lambda fc, x, y, w, h: C("3c3834") if fc == "front" and y == 11 and x in (1, 2) else None)   # the steel toe cap
+    return s
+
+
+def clerk_dock():
+    """하역장 직원 (the foreman who buys the cargo): a yellow hard hat, an orange work jacket with a dark yoke and
+    reflective bands, cotton work gloves, grey cargo trousers, brown boots, stubble, a sturdy look"""
+    s, sk = Skin(), "c08a5e"
+    head(s, sk, "241c18", "buzz", brows="241c18", mouth="74382e", pupils="in",
+         extra=[stubble("6a5446"), hard_hat("f6c41e")])
+    O, Y = C("ee7a1c"), C("3a3e48")
+
+    def top(fc, x, y, w, h):
+        if fc == "top":
+            return Y
+        if fc == "bottom":
+            return O
+        if y <= 2:
+            if fc == "front" and y == 0 and x in (3, 4):
+                return C(sk)
+            if fc == "front" and y <= 1 and x in (2, 5):
+                return shade(Y, 1.35)                        # the collar
+            return Y                                         # the yoke
+        if fc == "front" and x == 4:
+            return shade(O, 0.72)                            # the zip
+        if fc == "front" and 9 <= y <= 10 and x in (1, 2, 6):
+            return shade(O, 0.82) if y == 9 else shade(O, 0.92)   # the hand pockets
+        if y == 11:
+            return shade(O, 0.8)                             # the hem
+        return O
+    body(s, top)
+    for a in ("rarm", "larm"):
+        s.paint(a, lambda fc, x, y, w, h: C(sk) if fc == "bottom" else (Y if fc == "top" or y <= 2 else O))
+    coverall_bands(s, "e2e8ec", body_rows=(4, 7), arm_rows=(5, 8), leg_rows=())
+    gloves(s, "ece6d2", cuff="b4aa90")
+    G = "7e848c"
+    legs(s, G, "4e3420", shoe_rows=2)
+    cargo(s, G, "8c929a")
+    for lg in ("rleg", "lleg"):
+        s.paint(lg, lambda fc, x, y, w, h: shade(C(G), 0.85) if fc == "front" and y == 5 else None)   # the knee patch seam
+    boots(s, "4e3420", rows=3, top="6e4c2e")
+    return s
+
+
+# the 화물 직원: id -> fn
+CLERK_NPCS = {"clerk_terminal": clerk_terminal, "clerk_dock": clerk_dock}
+
+
+def build_clerks():
+    """id -> (skin image, slim) of the 화물 직원 (CLERK_NPCS)"""
+    out = {}
+    for nid, fn in CLERK_NPCS.items():
+        s = fn()
+        out[nid] = (s.finish(), s.slim)
+    return out
+
+
+def write_clerks(sheet_path=None):
+    """only the 화물 직원: their two skins, and a preview (front and back, 8x) if a path is given"""
+    built = build_clerks()
+    OUT.mkdir(parents=True, exist_ok=True)
+    for key, (im, slim) in built.items():
+        im.save(OUT / f"{key}.png")
+        print(f"economy:entity/bus/{key}  {'slim' if slim else 'wide'}")
+    if sheet_path:
+        from PIL import ImageDraw, ImageFont
+        small = ImageFont.truetype(str(HERE / "fonts" / "Sunflower-Medium.ttf"), 16)
+        cw, ch = 2 * 128 + 16 + 56, 256 + 44
+        img = Image.new("RGBA", (20 + cw * len(built), ch + 20), (58, 62, 70, 255))
+        d = ImageDraw.Draw(img)
+        for k, (key, (im, slim)) in enumerate(built.items()):
+            x, y = 16 + k * cw, 12
+            d.rectangle((x - 6, y - 4, x + cw - 14, y + ch - 4), fill=(72, 77, 86, 255))
+            d.text((x, y), f"{key}  {'slim' if slim else 'wide'}", font=small, fill=(220, 220, 220))
+            fr, bk = flat(im, slim), flat(im, slim, back=True)
+            img.alpha_composite(fr.resize((128, 256), Image.NEAREST), (x, y + 28))
+            img.alpha_composite(bk.resize((128, 256), Image.NEAREST), (x + 144, y + 28))
+            img.alpha_composite(fr, (x + 284, y + 120))      # about how big it is a few blocks away
+            img.alpha_composite(fr.resize((8, 16), Image.BOX), (x + 288, y + 170))
+        Path(sheet_path).parent.mkdir(parents=True, exist_ok=True)
+        img.save(sheet_path)
+
+
 def build():
     """id -> (skin image, slim)"""
     out = {}
@@ -6213,11 +6344,16 @@ def main():
     ap.add_argument("--sheet", help="also write a preview sheet here")
     ap.add_argument("--types", help="only these types on the sheet (comma separated ids; NPC ids too, with * globs: driver_*)")
     ap.add_argument("--shiny-sheet", help="also write the 별난 손님 preview sheet here")
+    ap.add_argument("--clerks", nargs="?", const="", metavar="SHEET",
+                    help="write only the 화물 직원 skins (clerk_*), and their preview sheet here if given, then stop")
     args = ap.parse_args()
+    if args.clerks is not None:
+        write_clerks(args.clerks or None)
+        return
     skins = build()
     shinies = build_shiny()
     OUT.mkdir(parents=True, exist_ok=True)
-    npcs = {**build_npcs(), **build_drivers()}
+    npcs = {**build_npcs(), **build_drivers(), **build_clerks()}
     for key, (im, slim) in {**skins, **shinies, **npcs}.items():
         im.save(OUT / f"{key}.png")
         print(f"economy:entity/bus/{key}  {'slim' if slim else 'wide'}")
