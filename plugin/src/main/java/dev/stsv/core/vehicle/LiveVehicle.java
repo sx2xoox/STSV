@@ -146,6 +146,8 @@ final class LiveVehicle {
      */
     boolean driven;
     VehicleModule.Autopilot autopilot;
+    /** the tick its front wheels were last turned hard (a launch assist: coming out of a bend, VehicleModule#launchFactor) */
+    long bentAt = Long.MIN_VALUE / 2;
     long savedAt;
 
     LiveVehicle(long id, CustomItem item, UUID owner, String ownerName, World world, VehiclePhysics.State st) {

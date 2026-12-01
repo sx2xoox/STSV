@@ -73,6 +73,8 @@ public final class DriverModule extends EcoModule {
             DOCK = "driver_dock";
 
     private DriverSpec spec;
+    /** drivers.yml ride-along (동승) · co-driver (조수석) */
+    private DriverRide ride;
     private DriverStore store;
     private final Map<Long, Driver> drivers = new LinkedHashMap<>();
     private final Map<UUID, Integer> dorms = new HashMap<>();
@@ -86,6 +88,11 @@ public final class DriverModule extends EcoModule {
     private final Set<UUID> hiring = new HashSet<>();
     /** the runs seen driving the 국도 where someone is near (README "기사") */
     private DriverScenes scenes;
+    /** 동승: players riding along in their runs' cars; 조수석: drivers beside their owners driving themselves */
+    private DriverRiders riders;
+    private CoDrivers coDrivers;
+    /** the HUD's status line: a rider's trip, the driver in the 조수석 */
+    private static final String HUD_LINE = "eco-driver";
     /** runs back with every car park bay taken: since when they wait for one (then the first bay all the same) */
     private final Map<Long, Long> waitingBay = new HashMap<>();
 
@@ -118,7 +125,18 @@ public final class DriverModule extends EcoModule {
         }
         every(400L, this::tick);   // every 20 s
         scenes = new DriverScenes(this, eco);
-        every(1L, () -> scenes.tick(runs.values(), now()));   // drawn only where someone is near
+        riders = new DriverRiders(this, eco);
+        coDrivers = new CoDrivers(this, eco);
+        every(1L, () -> {
+            long now = now();
+            scenes.tick(runs.values(), now);   // drawn only where someone is near
+            riders.tick(now);
+            coDrivers.tick(now);
+        });
+        if (core.hud() != null) core.hud().line(HUD_LINE, 40, p -> {
+            Component c = riders.bar(p);
+            return c != null ? c : coDrivers.bar(p);
+        });
         admin();
         eco.onReset(() -> {
             // the vehicles out on a run come back to their terminals with their loads first (never left away)
@@ -141,7 +159,9 @@ public final class DriverModule extends EcoModule {
 
     @Override
     protected void stop() {
-        if (scenes != null) scenes.removeAll();
+        if (core != null && core.hud() != null) core.hud().removeLine(HUD_LINE);
+        if (coDrivers != null) coDrivers.removeAll();
+        if (scenes != null) scenes.removeAll();   // (riders step out beside their cars)
     }
 
     /** A driver by id (null: gone). */
@@ -152,11 +172,44 @@ public final class DriverModule extends EcoModule {
     private void load() {
         List<String> problems = new ArrayList<>();
         spec = DriverSpec.parse(eco.data("drivers.yml"), problems);
+        ride = DriverRide.parse(eco.data("drivers.yml"), problems);
         problems.forEach(p -> eco.getLogger().warning("[drivers.yml] " + p));
     }
 
     public DriverSpec spec() {
         return spec;
+    }
+
+    DriverRide ride() {
+        return ride;
+    }
+
+    DriverScenes scenes() {
+        return scenes;
+    }
+
+    DriverRiders riders() {
+        return riders;
+    }
+
+    /** A run out now by id, or null. */
+    DriverRun run(long id) {
+        return runs.get(id);
+    }
+
+    /** The runs out now. */
+    List<DriverRun> openRuns() {
+        return List.copyOf(runs.values());
+    }
+
+    /** Whether a driver is being sent on a run right now (stored, not yet away). */
+    boolean pending(long driver) {
+        return pendingDrivers.contains(driver);
+    }
+
+    /** Busy for anything else: on a run, being sent, or in someone's 조수석. */
+    private boolean occupied(Driver d) {
+        return d.busy() || pendingDrivers.contains(d.id) || (coDrivers != null && coDrivers.seated(d.id));
     }
 
     // ------------------------------------------------------------------------------------------
@@ -335,7 +388,7 @@ public final class DriverModule extends EcoModule {
 
     /** 해고: gone, half the 교본 spent on it back in the mailbox. */
     String fire(Player p, Driver d) {
-        if (d.busy() || pendingDrivers.contains(d.id)) return "driver.fire-busy";
+        if (occupied(d)) return "driver.fire-busy";
         drivers.remove(d.id);
         store.delete(d.id);
         int back = (int) Math.floor(d.books * spec.fireRefund());
@@ -426,6 +479,7 @@ public final class DriverModule extends EcoModule {
         if (d == null) return null;
         if (!d.owner.equals(p.getUniqueId())) return "driver.why-not-yours";
         if (d.busy() || pendingDrivers.contains(d.id)) return "driver.why-driver-busy";
+        if (coDrivers != null && coDrivers.seated(d.id)) return "driver.why-co-seated";
         if (!freeSlot(p.getUniqueId(), vs.generation())) return "driver.why-no-slot";
         // 계약: only A · S drivers take a load with a contract on it
         CargoTrip ct = eco.docks().trip(h.id());
@@ -450,7 +504,7 @@ public final class DriverModule extends EcoModule {
         List<Offer> out = new ArrayList<>();
         if (!spec.drives(generation)) return out;
         for (Driver d : of(owner)) {
-            if (d.busy() || pendingDrivers.contains(d.id)) continue;
+            if (occupied(d)) continue;
             DriverSpec.Grade g = grade(d);
             double[] st = stats(d);
             double ratio = spec.ratio(generation, g, st[1], d.edu);
@@ -496,7 +550,7 @@ public final class DriverModule extends EcoModule {
     }
 
     /** Hands a sealed load to a driver: checked, the run stored, then the vehicle sent away. */
-    void dispatch(Player p, long vehicle, long driverId) {
+    void dispatch(Player p, long vehicle, long driverId, boolean together) {
         Driver d = drivers.get(driverId);
         Hauled h = core.vehicles() == null ? null : core.vehicles().hauled(vehicle);
         String why = d == null ? "driver.why-no-driver" : refusal(p, h, d);
@@ -550,6 +604,7 @@ public final class DriverModule extends EcoModule {
                             "sell", minutes(run.sell() - run.started())));
                     if (early) p.sendMessage(Lang.msg("driver.early"));
                     p.playSound(p.getLocation(), Sound.BLOCK_IRON_DOOR_CLOSE, 0.7f, 1.2f);
+                    if (together) riders.expect(p, run.id());   // 같이 타기: seated as the car is made at the terminal
                 }
             });
             if (!sent) {
@@ -649,10 +704,25 @@ public final class DriverModule extends EcoModule {
     /** A run over: stored, its driver free. */
     private void end(DriverRun r, DriverRun.Status s) {
         DriverRun done = (runs.containsKey(r.id()) ? runs.get(r.id()) : r).ended(s);
+        if (riders != null) riders.finish(done, s != DriverRun.Status.RETURNED);   // whoever rides along gets off first
         runs.remove(r.id());
         waitingBay.remove(r.id());
         store.update(done);
         Driver d = drivers.get(r.driver());
+        long ridden = riders == null ? 0 : riders.takeRidden(r.id());
+        if (d != null && s == DriverRun.Status.RETURNED && ride != null) {
+            // the owner rode along most of it: more 경력 (a source of its own: × on top of 성실's)
+            double more = ride.rideBonus(spec.xpFor(r.straight(), d.traits), ridden, r.eta() - r.started());
+            if (more > 0) {
+                int before = level(d);
+                d.xp += more;
+                store.save(d);
+                eco.digest().tell(r.owner(), DIGEST, Lang.raw("driver.ride-bonus", "name", d.name, "xp", Math.round(more)));
+                int after = level(d);
+                if (after > before) eco.digest().tell(r.owner(), DIGEST, Lang.raw("driver.level-up", "name", d.name, "level", after,
+                        "cap", spec.eduCap(after)));
+            }
+        }
         if (d != null && d.run == r.id()) {
             d.run = 0;
             store.save(d);
@@ -773,6 +843,7 @@ public final class DriverModule extends EcoModule {
     }
 
     private String status(Driver d) {
+        if (coDrivers != null && coDrivers.seated(d.id)) return Lang.raw("driver.state-co");
         DriverRun r = runs.get(d.run);
         if (r == null) return pendingDrivers.contains(d.id) ? Lang.raw("driver.state-leaving") : Lang.raw("driver.state-idle");
         return r.status() == DriverRun.Status.RUNNING
@@ -835,6 +906,12 @@ public final class DriverModule extends EcoModule {
     private final class ListMenu implements MenuHandler {
         private final Armed armed = new Armed();
         private List<Long> shown = List.of();
+        /** 조수석에 태우기: since when a click on a driver seats them (0: a click opens the driver) */
+        long picking;
+
+        private boolean picking() {
+            return picking > 0 && now() - picking < 15_000;
+        }
 
         @Override
         public Map<String, String> placeholders(MenuView v) {
@@ -859,6 +936,19 @@ public final class DriverModule extends EcoModule {
         public void onListClick(MenuView v, int index, ClickType click) {
             if (index < 0 || index >= shown.size()) return;
             long id = shown.get(index);
+            if (picking()) {
+                picking = 0;
+                Player p = v.player();
+                String no = seatCo(p, id);
+                if (no != null) {
+                    p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.5f, 1.2f);
+                    v.refresh();
+                    v.fail(Lang.mm(no));
+                    return;
+                }
+                Bukkit.getScheduler().runTask(eco, () -> p.closeInventory());
+                return;
+            }
             Bukkit.getScheduler().runTask(eco, () -> openDriver(v.player(), id));
         }
 
@@ -887,6 +977,11 @@ public final class DriverModule extends EcoModule {
                     for (DriverRun r : mine) lore.add(Text.item(runLine(r)));
                 }
                 case "driver:dispatch" -> lore.addAll(Lang.items("driver.dispatch-lore"));
+                case "driver:codrive" -> {
+                    Driver on = coDrivers.of(u);
+                    if (on != null) lore.add(Lang.item("driver.co-list-on", "name", on.name));
+                    else lore.addAll(Lang.items(picking() ? "driver.co-list-picking" : "driver.co-list-lore"));
+                }
                 default -> {
                     return base;
                 }
@@ -901,6 +996,21 @@ public final class DriverModule extends EcoModule {
             switch (action) {
                 case "driver:runs" -> {
                     showRuns(p);
+                    return;
+                }
+                case "driver:codrive" -> {
+                    if (coDrivers.of(p.getUniqueId()) != null) {
+                        coDrivers.leave(p.getUniqueId(), true);
+                        picking = 0;
+                    } else if (core.vehicles() == null || core.vehicles().drivenBy(p) == null) {
+                        picking = 0;
+                        p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.5f, 1.2f);
+                        v.fail(Lang.mm("driver.co-not-driving"));
+                    } else {
+                        picking = picking() ? 0 : now();
+                        p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.4f);
+                    }
+                    v.refresh();
                     return;
                 }
                 case "driver:dispatch" -> {
@@ -936,6 +1046,85 @@ public final class DriverModule extends EcoModule {
                 ? Lang.raw("driver.run-out", "name", who, "dock", r.dock(), "left", minutes(r.sell() - now()), "done", done, "all", all)
                 : Lang.raw(waitingBay.containsKey(r.id()) ? "driver.run-bay" : "driver.run-back", "name", who, "terminal", r.terminal(),
                 "left", minutes(r.eta() - now()), "amount", EconomyModule.format(r.paid()), "done", done, "all", all);
+    }
+
+    /** A rider's bar: "구사장 · 서해행 · 3,200 / 7,000칸 · 7분 남음" (back: "… · 터미널행 …"). */
+    String rideBar(DriverRun r) {
+        Driver d = drivers.get(r.driver());
+        String who = d == null ? "기사" : d.name;
+        double[] way = scenes == null ? null : scenes.progress(r, now());
+        String done = way == null ? "-" : String.format("%,d", Math.round(way[0] / 100) * 100), all = way == null ? "-" : String.format("%,d", Math.round(way[1] / 100) * 100);
+        return r.status() == DriverRun.Status.RUNNING
+                ? Lang.raw("driver.ride-bar", "name", who, "dock", r.dock(), "left", minutes(r.sell() - now()), "done", done, "all", all)
+                : Lang.raw("driver.ride-bar-back", "name", who, "terminal", r.terminal(), "left", minutes(Math.max(0, r.eta() - now())), "done", done, "all", all);
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // 동승 · 조수석 (README "기사")
+    // ------------------------------------------------------------------------------------------
+
+    /** /기사 동승: into the passenger seat of my running driver's car nearby. */
+    public void rideAlong(Player p) {
+        riders.board(p);
+    }
+
+    /** /기사 조수석: the driver beside me gets out, or the list to pick one (sitting at the wheel of my own vehicle). */
+    public void coDriverCommand(Player p) {
+        if (coDrivers.of(p.getUniqueId()) != null) {
+            coDrivers.leave(p.getUniqueId(), true);
+            return;
+        }
+        if (core.vehicles() == null || core.vehicles().drivenBy(p) == null) {
+            p.sendMessage(Lang.msg("driver.co-not-driving"));
+            return;
+        }
+        ListMenu m = new ListMenu();
+        m.picking = now();
+        core.menus().open(p, MENU, m);
+    }
+
+    private String seatCo(Player p, long driver) {
+        return coDrivers.seat(p, driver);
+    }
+
+    /** A contract load's loss cut from the 조수석 on this vehicle (cold: 냉장 전문, hazard: 위험물 전문); 0 = none. */
+    public double coCut(long vehicle, String kind) {
+        return coDrivers == null ? 0 : coDrivers.cut(vehicle, kind);
+    }
+
+    /** The 금고 전문 in this vehicle's 조수석 (they take the checkpoint's cargo check), or null. */
+    public String coInspector(long vehicle) {
+        return coDrivers == null ? null : coDrivers.inspector(vehicle);
+    }
+
+    /** 흥정꾼 in the 조수석: the share more the seller (its owner) gets at the dock for this vehicle's load; 0 = none. */
+    public double coPay(long vehicle, UUID seller) {
+        return coDrivers == null ? 0 : coDrivers.pay(vehicle, seller);
+    }
+
+    /** The owner sold this vehicle's load at a dock with a driver beside them: its share of a run's 경력. */
+    public void coSold(long vehicle, UUID seller, double straight) {
+        Driver d = coDrivers == null ? null : coDrivers.sold(vehicle, seller);
+        if (d == null || !drivers.containsKey(d.id)) return;
+        int before = level(d);
+        double xp = ride.coXp(spec, straight, d.traits);
+        d.xp += xp;
+        store.save(d);
+        Player p = Bukkit.getPlayer(seller);
+        if (p != null) p.sendMessage(Lang.msg("driver.co-xp", "name", d.name, "xp", Math.round(xp)));
+        int after = level(d);
+        if (after > before) eco.digest().tell(d.owner, DIGEST, Lang.raw("driver.level-up", "name", d.name, "level", after, "cap", spec.eduCap(after)));
+    }
+
+    @EventHandler
+    public void onQuit(org.bukkit.event.player.PlayerQuitEvent e) {
+        if (riders != null) riders.quit(e.getPlayer());
+        if (coDrivers != null) coDrivers.leave(e.getPlayer().getUniqueId(), false);
+    }
+
+    @EventHandler
+    public void onJoin(org.bukkit.event.player.PlayerJoinEvent e) {
+        if (riders != null) riders.join(e.getPlayer());
     }
 
     public void showRuns(Player p) {
@@ -1022,6 +1211,15 @@ public final class DriverModule extends EcoModule {
                     if (d.busy()) lore.add(Lang.item("driver.fire-busy-lore"));
                 }
                 case "driver:dispatch" -> lore.addAll(Lang.items("driver.dispatch-lore"));
+                case "driver:codrive" -> {
+                    if (coDrivers.seated(d.id)) lore.add(Lang.item("driver.co-off-lore"));
+                    else {
+                        String effects = coDrivers.effectWords(d);
+                        lore.add(Lang.item("driver.co-lore"));
+                        lore.add(Lang.item("driver.co-effects", "effects", effects.isEmpty() ? Lang.raw("driver.co-eff-none") : effects));
+                        if (d.busy()) lore.add(Lang.item("driver.co-busy-lore"));
+                    }
+                }
                 case "" -> {
                     switch (b.key()) {
                         case 'p' -> {
@@ -1085,6 +1283,22 @@ public final class DriverModule extends EcoModule {
                     Bukkit.getScheduler().runTask(eco, () -> openDispatch(p, 0, id));
                     return;
                 }
+                case "driver:codrive" -> {
+                    if (coDrivers.seated(d.id)) {
+                        coDrivers.leave(p.getUniqueId(), true);
+                        v.refresh();
+                        return;
+                    }
+                    String no = seatCo(p, d.id);
+                    if (no != null) {
+                        p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.5f, 1.2f);
+                        v.refresh();
+                        v.fail(Lang.mm(no));
+                        return;
+                    }
+                    Bukkit.getScheduler().runTask(eco, () -> p.closeInventory());
+                    return;
+                }
                 case "driver:retrain" -> {
                     if (click.isRightClick() && d.traits.size() > 1) {
                         traitPick = Math.floorMod(traitPick + 1, d.traits.size());
@@ -1129,12 +1343,14 @@ public final class DriverModule extends EcoModule {
     // 배차 (the terminal's 기사 사무소, /기사 배차)
     // ------------------------------------------------------------------------------------------
 
-    static final int D_VEHICLES = 0, D_DRIVERS = 18, D_INFO = 45, D_CONFIRM = 49, D_CANCEL = 53;
+    static final int D_VEHICLES = 0, D_DRIVERS = 18, D_INFO = 45, D_TOGETHER = 47, D_CONFIRM = 49, D_CANCEL = 53;
 
     /** The dispatch screen: the owner's sealed loads standing in a terminal's bay (top), their drivers (middle), confirm. */
     final class Dispatch implements InventoryHolder {
         final List<Long> vehicles = new ArrayList<>(), crew = new ArrayList<>();
         long vehicle, driver;
+        /** 같이 타기: the owner rides along in the passenger seat from the terminal */
+        boolean together;
         Inventory inventory;
 
         @Override
@@ -1160,7 +1376,7 @@ public final class DriverModule extends EcoModule {
             Driver best = null;
             for (long id : s.crew) {
                 Driver d = drivers.get(id);
-                if (d == null || d.busy() || pendingDrivers.contains(id)) continue;
+                if (d == null || occupied(d)) continue;
                 if (best == null || spec.ratio(4, grade(d), stats(d)[1], d.edu) > spec.ratio(4, grade(best), stats(best)[1], best.edu)) best = d;
             }
             if (best != null) s.driver = best.id;
@@ -1221,6 +1437,12 @@ public final class DriverModule extends EcoModule {
         info.editMeta(m -> m.lore(infoLore));
         inv.setItem(D_INFO, info);
         inv.setItem(D_CANCEL, pane(Material.BARRIER, Lang.raw("driver.dispatch-cancel")));
+        ItemStack together = pane(s.together ? Material.SADDLE : Material.LEATHER, Lang.raw(s.together ? "driver.together-on" : "driver.together-off"));
+        together.editMeta(m -> {
+            m.lore(Lang.items("driver.together-lore"));
+            if (s.together) m.setEnchantmentGlintOverride(true);
+        });
+        inv.setItem(D_TOGETHER, together);
         String why = h == null ? "driver.why-pick-vehicle" : d == null ? "driver.why-pick-driver" : refusal(p, h, d);
         if (why == null) {
             Estimate e = estimate(h, d);
@@ -1250,11 +1472,14 @@ public final class DriverModule extends EcoModule {
         } else if (slot == D_CANCEL) {
             p.closeInventory();
             return;
+        } else if (slot == D_TOGETHER) {
+            s.together = !s.together;
         } else if (slot == D_CONFIRM) {
             if (s.vehicle <= 0 || s.driver <= 0) return;
             long v = s.vehicle, d = s.driver;
+            boolean together = s.together;
             p.closeInventory();
-            Bukkit.getScheduler().runTask(eco, () -> dispatch(p, v, d));
+            Bukkit.getScheduler().runTask(eco, () -> dispatch(p, v, d, together));
             return;
         } else return;
         p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.2f);

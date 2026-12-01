@@ -231,8 +231,10 @@ final class Commands {
         eco.command("기사", new Simple(player((p, a) -> {
             if (a.length > 0 && a[0].equals("배차")) eco.drivers().openDispatch(p, 0);
             else if (a.length > 0 && a[0].equals("운송")) eco.drivers().showRuns(p);
+            else if (a.length > 0 && a[0].equals("동승")) eco.drivers().rideAlong(p);
+            else if (a.length > 0 && a[0].equals("조수석")) eco.drivers().coDriverCommand(p);
             else eco.drivers().open(p);
-        }), (s, a) -> a.length == 1 ? List.of("배차", "운송") : List.of()));
+        }), (s, a) -> a.length == 1 ? List.of("배차", "운송", "동승", "조수석") : List.of()));
         eco.command("화물", new Simple(player((p, a) -> {
             if (a.length > 0 && a[0].equals("맡기기")) eco.consign().openSetup(p);
             else eco.consign().openBoard(p);

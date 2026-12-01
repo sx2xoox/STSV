@@ -66,4 +66,32 @@ public final class VehicleSeats {
         out.add(new VehicleSpec.Vec(0, s.height(), 0));
         return out;
     }
+
+    /**
+     * Wider spots to step out to when none beside the seat is safe (a rider getting off a vehicle that drives by itself
+     * must never be put inside blocks or on top of a moving roof): whole-block centres on square rings from 2 to radius
+     * blocks around (x, z), at the vehicle's height and one up and one down, nearest first. World [x, y, z] each.
+     */
+    public static List<double[]> around(double x, double y, double z, int radius) {
+        List<double[]> out = new ArrayList<>();
+        int bx = (int) Math.floor(x), bz = (int) Math.floor(z), by = (int) Math.floor(y + 0.01);
+        for (int r = 2; r <= radius; r++) {
+            List<double[]> ring = new ArrayList<>();
+            for (int dx = -r; dx <= r; dx++) {
+                for (int dz = -r; dz <= r; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+                    for (int dy : new int[]{0, 1, -1}) ring.add(new double[]{bx + dx + 0.5, by + dy, bz + dz + 0.5});
+                }
+            }
+            ring.sort(java.util.Comparator.comparingDouble((double[] c) -> Math.hypot(c[0] - x, c[2] - z)).thenComparingDouble(c -> Math.abs(c[1] - by)));
+            out.addAll(ring);
+        }
+        return out;
+    }
+
+    /** The first of these spots that is safe (feet and head free, solid ground under), or null. */
+    public static double[] firstSafe(List<double[]> tries, java.util.function.Predicate<double[]> safe) {
+        for (double[] c : tries) if (safe.test(c)) return c;
+        return null;
+    }
 }

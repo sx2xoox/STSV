@@ -43,7 +43,7 @@ commands:
     aliases: [accessory]
     permission: stsv.economy.play
   기사:
-    description: 기사 (고용 · 교육 · 배차 · 운송 중)
+    description: 기사 (고용 · 교육 · 배차 · 운송 중 · 동승 · 조수석)
     aliases: [driver]
     permission: stsv.economy.play
   화물:

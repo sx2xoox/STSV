@@ -1674,6 +1674,11 @@ public final class VehicleModule implements StsvModule, Listener {
         if (active) {
             double x = v.st.x, y = v.st.y, z = v.st.z, steer = v.st.steer, roll = v.st.roll;
             double[] feltLoad = feel.factors(v, ticks, weightEpoch);   // the load and the slope: {top, accel}
+            Double assist = driver == null || v.temporary || launchAssist.isEmpty() ? null : launchAssist.get(v.id);
+            if (assist != null) {   // a 레이서 riding along: harder out of a standstill and out of bends (the top speed the same)
+                if (Math.abs(v.st.steer) > VehiclePhysics.MAX_STEER * 0.4) v.bentAt = ticks;
+                feltLoad = new double[]{feltLoad[0], feltLoad[1] * launchFactor(assist, v.st.speed, v.spec.speed(), ticks - v.bentAt)};
+            }
             float yaw = v.st.yaw;
             double[] trainWas = v.train == null ? null : trainPlace(v);
             if (puller != null) {
@@ -2216,7 +2221,8 @@ public final class VehicleModule implements StsvModule, Listener {
         Integer index = chair.getPersistentDataContainer().get(SEAT, PersistentDataType.INTEGER);
         if (id == null || index == null || ejecting.contains(chair.getUniqueId())) return;
         LiveVehicle v = live.get(id);
-        if (v != null && v.temporary && !v.rental && !e.getEntity().isDead() && e.isCancellable()) {
+        // (a driven look-alike's passenger seats: a player riding along with a 기사 gets off as from any car, by sneaking)
+        if (v != null && v.temporary && !v.rental && !(v.driven && index > 0) && !e.getEntity().isDead() && e.isCancellable()) {
             e.setCancelled(true);   // a race's kart: its driver stays in (they leave by the race's own way out)
             return;
         }
@@ -2253,6 +2259,11 @@ public final class VehicleModule implements StsvModule, Listener {
         }
         Location safe = safeExit(v, seat);
         if (safe != null) return safe;
+        if (v.driven) {
+            // a vehicle that drives on by itself: never on its roof (it drives off from under them): a safe spot further out
+            Location wide = safeNear(v.world, v.st.x, v.st.y, v.st.z, 5);
+            if (wide != null) return wide;
+        }
         double[] top = exitTries(v, seat).getLast();
         return new Location(v.world, top[0], top[1], top[2]);
     }
@@ -2306,6 +2317,31 @@ public final class VehicleModule implements StsvModule, Listener {
             }
         }
         return v.spec.floats() ? wetExit(v, tries) : null;
+    }
+
+    /**
+     * A safe spot to stand (feet and head free, solid ground that does not burn under) on square rings 2 .. radius blocks
+     * around (x, y, z), nearest first (VehicleSeats#around), in loaded chunks only; null when there is none.
+     */
+    public Location safeNear(World w, double x, double y, double z, int radius) {
+        if (w == null) return null;
+        double[] c = VehicleSeats.firstSafe(VehicleSeats.around(x, y, z, radius), t -> {
+            int bx = (int) Math.floor(t[0]), bz = (int) Math.floor(t[2]);
+            return w.isChunkLoaded(bx >> 4, bz >> 4) && t[1] > w.getMinHeight() && t[1] < w.getMaxHeight() - 1
+                    && safe(w.getBlockAt(bx, (int) t[1], bz));
+        });
+        if (c == null) return null;
+        Block feet = w.getBlockAt((int) Math.floor(c[0]), (int) c[1], (int) Math.floor(c[2]));
+        return new Location(w, c[0], feet.getY() + floorHeight(feet.getRelative(BlockFace.DOWN)), c[2]);
+    }
+
+    /** Whether someone can stand where this location's feet are (feet and head free, solid ground under); false in an unloaded chunk. */
+    public boolean safeAt(Location at) {
+        if (at == null || at.getWorld() == null) return false;
+        World w = at.getWorld();
+        int bx = at.getBlockX(), bz = at.getBlockZ();
+        if (!w.isChunkLoaded(bx >> 4, bz >> 4) || at.getY() <= w.getMinHeight() || at.getY() >= w.getMaxHeight() - 1) return false;
+        return safe(w.getBlockAt(bx, (int) Math.floor(at.getY() + 0.01), bz));
     }
 
     private static boolean safe(Block feet) {
@@ -3954,6 +3990,114 @@ public final class VehicleModule implements StsvModule, Listener {
         } finally {
             seatingGuest.remove(guest.getUniqueId());
         }
+    }
+
+    /**
+     * Seats a player in the first free passenger seat (1 and up) of a driven look-alike (the economy's 기사: its owner
+     * riding along). They ride as with a player at the wheel (the seat glides with the car, their camera their own) but
+     * steer nothing: only seat 0 drives, and that is the autopilot's. They get off by sneaking (beside the car, at a safe
+     * spot). Returns the seat, or -1 (gone, full, they could not sit).
+     */
+    public int seatRider(long id, Player p) {
+        LiveVehicle v = live.get(id);
+        if (v == null || !v.driven || p == null || !p.isOnline() || p.isDead() || !v.world.equals(p.getWorld())) return -1;
+        int now = v.seatOf(p);
+        if (now > 0) return now;
+        boolean[] taken = v.taken();
+        int seat = -1;
+        for (int i = 1; i < taken.length; i++) if (!taken[i]) {
+            seat = i;
+            break;
+        }
+        if (seat < 0) return -1;
+        if (p.isInsideVehicle()) p.leaveVehicle();
+        if (v.seats[seat] != null) leave(v, seat);   // an empty chair left over
+        p.teleport(seatLocation(v, seat));
+        if (!mount(v, seat, p)) return -1;
+        dress.door(v, seat, ticks);
+        return seat;
+    }
+
+    /** Takes a player riding along off a driven look-alike: they step out beside it (a safe spot). */
+    public void unseatRider(long id, Player p) {
+        LiveVehicle v = live.get(id);
+        int seat = v == null || p == null ? -1 : v.seatOf(p);
+        if (seat > 0) leave(v, seat);
+    }
+
+    /** The driven look-alike (spawnDriven) this player rides along in (a passenger seat), or 0. */
+    public long ridingDriven(Player p) {
+        Long id = p == null ? null : partOf(p.getVehicle());
+        LiveVehicle v = id == null ? null : live.get(id);
+        return v != null && v.driven && v.seatOf(p) > 0 ? v.id : 0;
+    }
+
+    /**
+     * Puts a driven look-alike somewhere else with whoever sits in it (its driver, a player riding along): they get off
+     * without stepping out, are moved to their seats' new places and sit down again. The chunk there must be loaded. false
+     * when it is gone.
+     */
+    public boolean relocateDriven(long id, double x, double y, double z, float yaw) {
+        LiveVehicle v = live.get(id);
+        if (v == null || !v.driven || !v.world.isChunkLoaded((int) Math.floor(x) >> 4, (int) Math.floor(z) >> 4)) return false;
+        Entity[] who = new Entity[v.seats.length];
+        for (int i = 0; i < v.seats.length; i++) {
+            LiveVehicle.Seat s = v.seats[i];
+            if (s == null) continue;
+            who[i] = v.occupant(i);
+            v.seats[i] = null;
+            ejecting.add(s.chair().getUniqueId());
+            s.chair().eject();
+            ejecting.remove(s.chair().getUniqueId());
+            s.chair().remove();
+            s.carrier().remove();
+        }
+        placeTemporary(id, x, y, z, yaw);
+        for (int i = 0; i < who.length; i++) {
+            Entity e = who[i];
+            if (e == null || !e.isValid() || (e instanceof Player p && (!p.isOnline() || p.isDead()))) continue;
+            e.teleport(seatLocation(v, i));
+            boolean guest = !(e instanceof Player);
+            if (guest) seatingGuest.add(e.getUniqueId());
+            try {
+                mount(v, i, e);
+            } finally {
+                if (guest) seatingGuest.remove(e.getUniqueId());
+            }
+        }
+        return true;
+    }
+
+    /** extra acceleration a vehicle gets at launch and out of bends while someone helps (the economy's 레이서 조수석), by id */
+    private final Map<Long, Double> launchAssist = new HashMap<>();
+
+    /**
+     * From now on this (real) vehicle accelerates (1 + extra) times as hard when pulling away and out of a bend
+     * ({@link #launchFactor}); its top speed stays. 0 takes it off. (The economy: a 레이서 기사 in the passenger seat.)
+     */
+    public void launchAssist(long id, double extra) {
+        if (extra > 0) launchAssist.put(id, Math.min(1, extra));
+        else launchAssist.remove(id);
+    }
+
+    /** Ticks after the wheels were last turned hard that a vehicle counts as coming out of a bend. */
+    static final int BEND_EXIT = 40;
+
+    /**
+     * The acceleration factor of a launch assist: 1 + extra while pulling away (under 40% of the top speed) or coming out
+     * of a bend (the wheels turned hard within {@link #BEND_EXIT} ticks, under 85% of the top speed); 1 otherwise, and
+     * never backing up.
+     */
+    static double launchFactor(double extra, double speed, double top, long sinceBend) {
+        if (extra <= 0 || speed < 0 || top <= 0) return 1;
+        if (speed < 0.4 * top) return 1 + extra;
+        if (sinceBend <= BEND_EXIT && speed < 0.85 * top) return 1 + extra;
+        return 1;
+    }
+
+    /** Whether the owner allowed this player to use their vehicles (/탈것 권한; not land trust, not admin). */
+    public boolean allowedBy(UUID owner, UUID player) {
+        return owner != null && player != null && (owner.equals(player) || granted(owner, player));
     }
 
     /** Where a seat of a temporary vehicle is now (the driver's: 0), or null. */

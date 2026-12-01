@@ -17,6 +17,8 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 
 import java.util.Collection;
 import java.util.HashMap;
@@ -48,6 +50,12 @@ final class DriverScenes {
     static final double UNSEEN = 24;
     /** Ticks pressing on without moving before it backs up a little (a kerb, a wall), and how many ticks it backs up. */
     private static final int STUCK = 30, BACK_UP = 18;
+    /**
+     * With someone riding along (동승) a car is never put elsewhere unseen; only as a last resort, with them: astray (stuck,
+     * off its lane, or far behind the clock: {@link #RIDER_BEHIND}) for this many ticks in a row while it keeps trying.
+     */
+    static final int RIDER_PATIENCE = 200;
+    static final double RIDER_BEHIND = ASTRAY * 3;
 
     private final DriverModule module;
     private final EcoPlugin eco;
@@ -73,6 +81,9 @@ final class DriverScenes {
         double along = Double.NaN, steer;
         float head = Float.NaN;
         int stuck, backing, tries;
+        /** ticks astray in a row with a rider aboard; a move with them on its way (the chunk there loading) */
+        int astray;
+        boolean carrying;
     }
 
     DriverScenes(DriverModule module, EcoPlugin eco) {
@@ -145,7 +156,9 @@ final class DriverScenes {
         }
         VehiclePhysics.State st = s == null ? null : core().vehicles().temporaryState(s.car);
         double x = st == null ? at[0] : st.x, z = st == null ? at[1] : st.z;
-        if (look) {
+        // (someone riding along: the car stays the whole trip; they are near by definition and chunks load around them)
+        boolean ridden = s != null && module.riders().riderIn(r.id(), s.car) != null;
+        if (look && !ridden) {
             if (!w.isChunkLoaded((int) Math.floor(x) >> 4, (int) Math.floor(z) >> 4) || !someoneNear(w, x, z, NEAR)) {
                 if (s != null) remove(r.id());
                 return;
@@ -221,8 +234,17 @@ final class DriverScenes {
         }
         core().vehicles().pilot(s.car, a);
         if (m.phase() == DriverPath.Phase.DEPART) return;
-        boolean astray = Math.abs(clock[0] - s.along) > ASTRAY || s.tries >= 4
-                || Math.hypot(lane.point(s.along)[0] - st.x, lane.point(s.along)[1] - st.z) > 12;
+        boolean offLane = Math.hypot(lane.point(s.along)[0] - st.x, lane.point(s.along)[1] - st.z) > 12;
+        Player rider = module.riders().riderIn(r.id(), s.car);
+        if (rider != null) {
+            // with a rider: the normal ways out first (backing up, trying again); a move with them only when that fails for long
+            boolean lost = s.tries >= 4 || offLane || clock[0] - s.along > RIDER_BEHIND;
+            s.astray = lost ? s.astray + 1 : 0;
+            if (s.astray >= RIDER_PATIENCE && !s.carrying) carry(r, s, w, lane, clock, rider);
+            return;
+        }
+        s.astray = 0;
+        boolean astray = Math.abs(clock[0] - s.along) > ASTRAY || s.tries >= 4 || offLane;
         if (!astray) return;
         double[] at = lane.point(clock[0]);
         if (someoneNear(w, st.x, st.z, UNSEEN) || someoneNear(w, at[0], at[1], UNSEEN)) return;   // never a jump anyone sees
@@ -238,6 +260,51 @@ final class DriverScenes {
         s.steer = 0;
     }
 
+    /**
+     * The last resort with someone riding along: the car (driver and rider in their seats) put where the clock has it, behind
+     * a short blindness (a fade), once the chunk there is loaded (they are going there anyway).
+     */
+    private void carry(DriverRun r, Scene s, World w, DriverLane lane, double[] clock, Player rider) {
+        double along = clock[0], speed = clock[1];
+        double[] at = lane.point(along);
+        double hint = lane.hint(along);
+        float yaw = lane.yaw(along);
+        long car = s.car;
+        s.carrying = true;
+        s.astray = 0;
+        rider.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 10, 0, false, false, false));
+        w.getChunkAtAsync((int) Math.floor(at[0]) >> 4, (int) Math.floor(at[1]) >> 4).whenComplete((c, err) -> Bukkit.getScheduler().runTask(eco, () -> {
+            s.carrying = false;
+            if (err != null || scenes.get(r.id()) != s || !core().vehicles().temporaryAlive(car)) return;
+            double y = surface(w, at[0], hint, at[1]);
+            if (Double.isNaN(y) || !core().vehicles().relocateDriven(car, at[0], y, at[1], yaw)) return;
+            VehiclePhysics.State st = core().vehicles().temporaryState(car);
+            if (st != null) st.speed = speed;
+            s.along = along;
+            s.tries = 0;
+            s.stuck = 0;
+            s.backing = 0;
+            s.steer = 0;
+            s.head = Float.NaN;
+            if (rider.isOnline()) rider.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 10, 0, false, false, false));
+            eco.getLogger().info("[기사] 운송 #" + r.id() + ": 막혀서 타고 있는 " + rider.getName() + " 님과 함께 옮김");
+        }));
+    }
+
+    /** The car of a run drawn now (its temporary vehicle's id, below 0), or 0. */
+    long car(long run) {
+        Scene s = scenes.get(run);
+        return s == null || core().vehicles() == null || !core().vehicles().temporaryAlive(s.car) ? 0 : s.car;
+    }
+
+    /** Where a run's car is now, or null. */
+    Location carAt(long run) {
+        Scene s = scenes.get(run);
+        VehiclePhysics.State st = s == null || core().vehicles() == null ? null : core().vehicles().temporaryState(s.car);
+        World w = st == null ? null : world(module.run(run));
+        return st == null || w == null ? null : new Location(w, st.x, st.y, st.z, st.yaw, 0);
+    }
+
     /** The driver: beside the door walking over while departing, then at the wheel, looking a little into the bends; its name above. */
     private void driver(DriverRun r, Scene s, DriverPath.Moment m, VehiclePhysics.State st) {
         Driver d = module.driverOf(r.driver());
@@ -249,7 +316,7 @@ final class DriverScenes {
         if (seat == null) return;
         if (s.guest == null || !s.guest.isValid()) {
             Location at = walking ? beside(r, seat, m) : seat;
-            s.guest = mannequin(at, d.skin(), label);
+            s.guest = mannequin(at, d.skin(), label, eco.getLogger());
             s.label = label;
             s.seated = false;
         }
@@ -282,7 +349,7 @@ final class DriverScenes {
      * The driver as a mannequin of their face (drivers.yml faces: " slim" after the key = the slim model): not saved,
      * not hurt, not pushed, silent; their name above.
      */
-    private Mannequin mannequin(Location at, String skin, String label) {
+    static Mannequin mannequin(Location at, String skin, String label, java.util.logging.Logger log) {
         return at.getWorld().spawn(at, Mannequin.class, x -> {
             x.setPersistent(false);
             x.setInvulnerable(true);
@@ -301,7 +368,7 @@ final class DriverScenes {
                         .skinPatch(sp -> sp.body(net.kyori.adventure.key.Key.key(key))
                                 .model(slim ? org.bukkit.profile.PlayerTextures.SkinModel.SLIM : org.bukkit.profile.PlayerTextures.SkinModel.CLASSIC)).build());
             } catch (RuntimeException e) {
-                eco.getLogger().warning("[drivers.yml] 스킨 키가 잘못됨: " + skin);
+                log.warning("[drivers.yml] 스킨 키가 잘못됨: " + skin);
             }
         });
     }
@@ -362,6 +429,7 @@ final class DriverScenes {
     }
 
     private World world(DriverRun r) {
+        if (r == null) return null;
         Dock t = eco.docks().terminal(r.terminal());
         if (t != null) return Bukkit.getWorld(t.world());
         Dock d = eco.docks().dock(r.dock());

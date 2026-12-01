@@ -633,6 +633,11 @@ public final class ContractModule extends EcoModule {
     // On its way (the taker driving it): the number, the checkpoints, escorts
     // ------------------------------------------------------------------------------------------
 
+    /** A loss cut from a driver in the taker's 조수석 (DriverModule#coCut), 0 = none. */
+    private double coCut(Contract c, String kind) {
+        return eco.drivers() == null ? 0 : eco.drivers().coCut(c.vehicle, kind);
+    }
+
     /** The live side of a contract on its way. */
     private final class Run {
         final CargoMeter meter;
@@ -643,6 +648,8 @@ public final class ContractModule extends EcoModule {
         int cp = -1;
         Phase phase = Phase.NONE;
         long phaseAt;
+        /** the cargo check being taken by the 금고 전문 in the 조수석 (the taker stays at the wheel) */
+        boolean byCo;
         /** escorts: samples taken while it was driven, and per player how many found them near */
         int samples;
         final Map<UUID, Integer> near = new HashMap<>();
@@ -716,12 +723,13 @@ public final class ContractModule extends EcoModule {
                         if (ticks % 20 == 0) {
                             double biome = m == null ? 1 : CargoMeter.biome(spec.fresh(), m.world().getBiome((int) Math.floor(m.x()), (int) Math.floor(m.y()),
                                     (int) Math.floor(m.z())).getKey().getKey());
-                            r.meter.fresh(spec.fresh(), 1, m != null && Math.abs(m.speed()) > 0.5, biome, 0);
+                            // (냉장 전문 in the taker's 조수석: a share off every loss)
+                            r.meter.fresh(spec.fresh(), 1, m != null && Math.abs(m.speed()) > 0.5, biome, coCut(c, "cold"));
                         }
                     }
                     case "hazard" -> {
                         if (m != null) {
-                            double lost = r.meter.stable(spec.stable(), m.speed(), m.bumped(), m.onGround(), m.y(), 0);
+                            double lost = r.meter.stable(spec.stable(), m.speed(), m.bumped(), m.onGround(), m.y(), coCut(c, "hazard"));
                             if (lost > 0 && m.driver() != null) {
                                 Player d = Bukkit.getPlayer(m.driver());
                                 if (d != null) d.playSound(d.getLocation(), Sound.BLOCK_BREWING_STAND_BREW, 0.7f, 0.6f);
@@ -815,7 +823,13 @@ public final class ContractModule extends EcoModule {
                         if (ticks % 20 == 0 && taker != null) HudModule.flash(taker, Lang.mm("contract.cp-again"));
                     } else left(c, r, cps, i, taker);
                 } else if (now - r.phaseAt >= s.walkSeconds() * 1000) {
-                    if (cp.inspect()) {
+                    String co = cp.inspect() && eco.drivers() != null ? eco.drivers().coInspector(c.vehicle) : null;
+                    if (co != null) {   // 금고 전문 beside them: the door opened and shut for them, they wait at the wheel
+                        r.phase = Phase.OPEN;
+                        r.phaseAt = now;
+                        r.byCo = true;
+                        if (taker != null) taker.sendMessage(Lang.msg("contract.cp-co-check", "name", co));
+                    } else if (cp.inspect()) {
                         r.phase = Phase.DOOR;
                         r.phaseAt = now;
                         if (taker != null) taker.sendMessage(Lang.msg("contract.cp-door"));
@@ -824,7 +838,9 @@ public final class ContractModule extends EcoModule {
             }
             case DOOR, OPEN, CLOSE -> {
                 if (!still && !inBox) left(c, r, cps, i, taker);
-                else if (r.phase == Phase.OPEN && now - r.phaseAt >= s.doorSeconds() * 1000) {
+                else if (r.byCo && r.phase == Phase.OPEN && now - r.phaseAt >= s.doorSeconds() * 1000) {
+                    passed(c, r, cps, i, taker, m);
+                } else if (r.phase == Phase.OPEN && now - r.phaseAt >= s.doorSeconds() * 1000) {
                     r.phase = Phase.CLOSE;
                     if (taker != null) taker.sendMessage(Lang.msg("contract.cp-close"));
                 }
@@ -836,6 +852,7 @@ public final class ContractModule extends EcoModule {
     }
 
     private void left(Contract c, Run r, List<Contract.Checkpoint> cps, int i, Player taker) {
+        r.byCo = false;
         cps.set(i, cps.get(i).with(Contract.Cp.LEFT));
         r.meter.hit(spec.security().leave());
         r.phase = Phase.NONE;
@@ -844,6 +861,7 @@ public final class ContractModule extends EcoModule {
     }
 
     private void passed(Contract c, Run r, List<Contract.Checkpoint> cps, int i, Player taker, VehicleModule.Motion m) {
+        r.byCo = false;
         cps.set(i, cps.get(i).with(Contract.Cp.PASSED));
         r.phase = Phase.NONE;
         r.cp = -1;

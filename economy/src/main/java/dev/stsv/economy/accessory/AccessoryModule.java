@@ -431,9 +431,11 @@ public final class AccessoryModule extends EcoModule {
             Integer last = lastWalk.put(p.getUniqueId(), walk);
             if (last != null) activity(p.getUniqueId(), "walk", Math.max(0, walk - last) / 100.0);
             // our vehicles are seats the player rides: the straight distance since the last look while riding
-            org.bukkit.Location now = p.getLocation(), before = p.isInsideVehicle() ? lastRide.get(p.getUniqueId()) : null;
+            // (riding along with a 기사: a passenger, not a driver: no drive)
+            boolean riding = p.isInsideVehicle() && (core.vehicles() == null || core.vehicles().ridingDriven(p) == 0);
+            org.bukkit.Location now = p.getLocation(), before = riding ? lastRide.get(p.getUniqueId()) : null;
             if (before != null && before.getWorld() == now.getWorld()) activity(p.getUniqueId(), "drive", Math.min(2000, before.distance(now)));
-            if (p.isInsideVehicle()) lastRide.put(p.getUniqueId(), now);
+            if (riding) lastRide.put(p.getUniqueId(), now);
             else lastRide.remove(p.getUniqueId());
         }
     }
