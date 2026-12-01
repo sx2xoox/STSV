@@ -3,6 +3,7 @@ package dev.stsv.economy.driver;
 import dev.stsv.core.STSVPlugin;
 import dev.stsv.core.util.Text;
 import dev.stsv.core.util.Lang;
+import dev.stsv.core.vehicle.VehicleModule;
 import dev.stsv.core.vehicle.VehiclePhysics;
 import dev.stsv.core.vehicle.VehicleSpec;
 import dev.stsv.core.vehicle.VehicleStore;
@@ -25,11 +26,16 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 기사 seen driving (README "기사", docs/plans/5세대_최종안.md 1.1): a run's vehicle, away from the world, is drawn along the
- * 국도 from its terminal to its dock and back, by the clock, but only where a player already has the chunk loaded and is
- * within {@link #NEAR} blocks (never loads a chunk; nothing is spawned when nobody is around). A copy that is only drawn
- * (VehicleModule#spawnGhost) with the driver (a mannequin of their face) at the wheel and their name above. The scenes: the
- * driver walks over and gets in at the terminal, the vehicle stands in the dock's zone a few seconds, it parks again.
+ * 기사 seen driving (README "기사", docs/plans/5세대_최종안.md 1.1): a run's vehicle, away from the world, is seen on the 국도
+ * from its terminal to its dock and back, but only where a player already has the chunk loaded and is within {@link #NEAR}
+ * blocks (never loads a chunk; nothing is spawned when nobody is around). A real copy of the vehicle that drives itself
+ * (VehicleModule#spawnDriven: the players' physics, so it climbs steps, slabs and slopes and never sinks into them, its
+ * springs, wheels and dust; nothing to click, board or pick up, never saved), in the vehicle's own look, with the driver
+ * (a mannequin of their face) at the wheel and their name above. {@link DriverPilot} drives it like a person along its
+ * right-hand lane ({@link DriverLane}), at the pace the clock asks ({@link DriverLane.Profile}): the clock decides where a
+ * run is; the vehicle keeps up with it. The scenes: the driver walks over and gets in at the terminal, the vehicle stands
+ * in the dock's zone a few seconds, it parks again. Fallen far behind (stuck, a chunk's edge) it is put where the clock
+ * has it, only while no player is near enough to see it jump.
  */
 final class DriverScenes {
 
@@ -37,19 +43,36 @@ final class DriverScenes {
     static final double NEAR = 96;
     /** How often runs nobody sees are looked at again (ticks). */
     private static final int LOOK = 10;
+    /** Further than this (blocks) from where the clock has it: put there (when nobody is within {@link #UNSEEN}). */
+    static final double ASTRAY = 40;
+    static final double UNSEEN = 24;
+    /** Ticks pressing on without moving before it backs up a little (a kerb, a wall), and how many ticks it backs up. */
+    private static final int STUCK = 30, BACK_UP = 18;
 
     private final DriverModule module;
     private final EcoPlugin eco;
-    private final Map<Long, DriverPath> paths = new HashMap<>();
+    private final Map<Long, Ways> ways = new HashMap<>();
     private final Map<Long, Scene> scenes = new HashMap<>();
     private long ticks;
 
+    /** A run's way (worked out once): the path, its two lanes, the pace along each (once its time is known). */
+    private static final class Ways {
+        DriverPath path;
+        DriverLane out, back;
+        DriverLane.Profile outPace, backPace;
+    }
+
     private static final class Scene {
-        long ghost;
+        long car;
         Mannequin guest;
         boolean seated;
         boolean loaded;
+        boolean back;
         String label;
+        /** where it is along its lane (blocks; NaN: not known yet), its wheel (-1 .. 1), the driver's head turned (degrees) */
+        double along = Double.NaN, steer;
+        float head = Float.NaN;
+        int stuck, backing, tries;
     }
 
     DriverScenes(DriverModule module, EcoPlugin eco) {
@@ -61,7 +84,7 @@ final class DriverScenes {
         return STSVPlugin.get();
     }
 
-    /** Every tick: the runs drawn move on; every {@link #LOOK} ticks, whether each run is to be drawn is looked at again. */
+    /** Every tick: the runs drawn drive on; every {@link #LOOK} ticks, whether each run is to be drawn is looked at again. */
     void tick(Collection<DriverRun> runs, long now) {
         ticks++;
         if (core().vehicles() == null) return;
@@ -78,67 +101,151 @@ final class DriverScenes {
             }
         }
         for (long id : List.copyOf(scenes.keySet())) if (!open.contains(id)) remove(id);
-        paths.keySet().retainAll(open);
+        ways.keySet().retainAll(open);
+    }
+
+    /** Where the clock has a run now on its lane: {blocks along, the pace there (blocks/s)}. */
+    private double[] clock(Ways ws, DriverRun r, DriverPath.Moment m, DriverLane lane, boolean back) {
+        return switch (m.phase()) {
+            case DEPART -> new double[]{0, 0};
+            case ARRIVE, PARK -> new double[]{lane.length, 0};
+            case OUT, BACK -> {
+                DriverLane.Profile pace = pace(ws, r, back, m.phaseLength() / 1000.0);
+                double sec = m.sinceStart() / 1000.0;
+                yield new double[]{pace.along(sec), pace.speed(sec)};
+            }
+        };
+    }
+
+    private DriverLane.Profile pace(Ways ws, DriverRun r, boolean back, double seconds) {
+        DriverLane.Profile p = back ? ws.backPace : ws.outPace;
+        if (p != null && Math.abs(p.seconds() - seconds) < 0.5) return p;
+        VehicleSpec spec = core().vehicles().specOf(r.item());
+        double turn = spec == null ? 0 : Math.toRadians(spec.turnRate()), top = spec == null ? 0 : spec.speed();
+        p = (back ? ws.back : ws.out).profile(seconds, r.id() * 31 + (back ? 7 : 0), turn, top);
+        if (back) ws.backPace = p;
+        else ws.outPace = p;
+        return p;
     }
 
     private void step(DriverRun r, Scene s, long now, boolean look) {
-        DriverPath path = path(r);
-        if (path == null) return;
+        Ways ws = ways(r);
+        if (ws == null) return;
         DriverPath.Moment m = DriverPath.moment(r.started(), r.sell(), r.eta(), now);
         World w = world(r);
         if (w == null) return;
         boolean back = m.phase() == DriverPath.Phase.BACK || m.phase() == DriverPath.Phase.PARK;
-        DriverPath.Pose pose = path.at(m.fraction() * path.length(), back && m.phase() == DriverPath.Phase.BACK);
-        if (m.phase() == DriverPath.Phase.PARK || m.phase() == DriverPath.Phase.DEPART) {
-            VehicleStore.Row row = core().vehicles().awayRow(r.vehicle());
-            float yaw = row != null && row.pos() != null ? row.pos().yaw() : pose.yaw();
-            pose = new DriverPath.Pose(pose.x(), pose.y(), pose.z(), yaw, pose.done());
+        DriverLane lane = back ? ws.back : ws.out;
+        double[] clock = clock(ws, r, m, lane, back);
+        double[] at = lane.point(clock[0]);
+        if (s != null && !core().vehicles().temporaryAlive(s.car)) {   // its chunk went, or it fell out of the world
+            remove(r.id());
+            s = null;
+            if (!look) return;
         }
-        int cx = (int) Math.floor(pose.x()) >> 4, cz = (int) Math.floor(pose.z()) >> 4;
-        boolean loadedChunk = w.isChunkLoaded(cx, cz);
+        VehiclePhysics.State st = s == null ? null : core().vehicles().temporaryState(s.car);
+        double x = st == null ? at[0] : st.x, z = st == null ? at[1] : st.z;
         if (look) {
-            boolean seen = loadedChunk && someoneNear(w, pose.x(), pose.z());
-            if (!seen) {
+            if (!w.isChunkLoaded((int) Math.floor(x) >> 4, (int) Math.floor(z) >> 4) || !someoneNear(w, x, z, NEAR)) {
                 if (s != null) remove(r.id());
                 return;
             }
         } else if (s == null) return;
-        if (!loadedChunk) {
-            remove(r.id());
-            return;
-        }
-        double y = surface(w, pose.x(), pose.y(), pose.z());
-        if (Double.isNaN(y)) y = pose.y();
-        if (Double.isNaN(y)) {
-            remove(r.id());
-            return;
-        }
         boolean loadedNow = m.loaded();
-        if (s != null && s.loaded != loadedNow) {   // sold: drawn again empty
-            remove(r.id());
-            s = null;
-        }
         if (s == null) {
-            s = new Scene();
-            s.loaded = loadedNow;
-            s.ghost = core().vehicles().spawnGhost(r.item(), new Location(w, pose.x(), y, pose.z(), pose.yaw(), 0), loadedNow);
-            if (s.ghost == 0) return;
-            scenes.put(r.id(), s);
-        } else if (!core().vehicles().moveGhost(s.ghost, pose.x(), y, pose.z(), pose.yaw(), 2)) {
-            remove(r.id());
-            return;
+            s = spawn(r, w, lane, clock, m, back, loadedNow);
+            if (s == null) return;
+            st = core().vehicles().temporaryState(s.car);
+            if (st == null) return;
         }
-        driver(r, s, m, w);
+        if (s.loaded != loadedNow) {   // sold: its bed empty now
+            core().vehicles().loadDriven(s.car, loadedNow);
+            s.loaded = loadedNow;
+        }
+        if (s.back != back) {   // turned for home: its other lane
+            s.back = back;
+            s.along = Double.NaN;
+            s.tries = 0;
+        }
+        drive(r, s, st, w, lane, clock, m);
+        driver(r, s, m, st);
     }
 
-    /** The driver: beside the door walking over while departing, then at the wheel; its name above. */
-    private void driver(DriverRun r, Scene s, DriverPath.Moment m, World w) {
+    /** The vehicle appears where the clock has it, going at the clock's pace; null when it cannot be made there. */
+    private Scene spawn(DriverRun r, World w, DriverLane lane, double[] clock, DriverPath.Moment m, boolean back, boolean loaded) {
+        double[] at = lane.point(clock[0]);
+        if (!w.isChunkLoaded((int) Math.floor(at[0]) >> 4, (int) Math.floor(at[1]) >> 4)) return null;
+        double y = surface(w, at[0], lane.hint(clock[0]), at[1]);
+        if (Double.isNaN(y)) return null;
+        float yaw = lane.yaw(clock[0]);
+        if (m.phase() == DriverPath.Phase.DEPART || m.phase() == DriverPath.Phase.PARK) {
+            VehicleStore.Row row = core().vehicles().awayRow(r.vehicle());
+            if (row != null && row.pos() != null) yaw = row.pos().yaw();   // as it stood in the bay
+        }
+        long car = core().vehicles().spawnDriven(r.item(), new Location(w, at[0], y, at[1], yaw, 0), loaded, r.vehicle());
+        if (car == 0) return null;
+        VehiclePhysics.State st = core().vehicles().temporaryState(car);
+        if (st != null) st.speed = clock[1];   // already on its way
+        Scene s = new Scene();
+        s.car = car;
+        s.loaded = loaded;
+        s.back = back;
+        s.along = clock[0];
+        scenes.put(r.id(), s);
+        return s;
+    }
+
+    /** One tick at the wheel: the pilot's controls; backing up when stuck; put where the clock has it when far astray, unseen. */
+    private void drive(DriverRun r, Scene s, VehiclePhysics.State st, World w, DriverLane lane, double[] clock, DriverPath.Moment m) {
+        VehicleSpec spec = core().vehicles().temporarySpec(s.car);
+        if (spec == null) return;
+        s.along = lane.nearest(st.x, st.z, s.along);
+        boolean waiting = m.phase() == DriverPath.Phase.DEPART && (!s.seated || m.sinceStart() < m.phaseLength() * 0.75);
+        VehicleModule.Autopilot a;
+        if (waiting) {
+            a = VehicleModule.Autopilot.STOP;   // the driver walks over, gets in, starts up
+        } else if (s.backing > 0) {
+            s.backing--;
+            a = DriverPilot.backUp(s.steer);
+        } else {
+            DriverPilot.Car car = new DriverPilot.Car(st.x, st.z, st.yaw, st.speed, spec.turnRate(), spec.turnSpeed());
+            a = DriverPilot.drive(lane, car, s.along, clock[0], clock[1], s.steer);
+            s.steer = a.steer();
+            if (a.throttle() > 0 && Math.abs(st.speed) < 0.2) s.stuck++;
+            else s.stuck = Math.max(0, s.stuck - 2);
+            if (s.stuck > STUCK) {   // against a kerb or a wall: back up a little, the wheel the other way, and try again
+                s.stuck = 0;
+                s.backing = BACK_UP;
+                s.tries++;
+            }
+        }
+        core().vehicles().pilot(s.car, a);
+        if (m.phase() == DriverPath.Phase.DEPART) return;
+        boolean astray = Math.abs(clock[0] - s.along) > ASTRAY || s.tries >= 4
+                || Math.hypot(lane.point(s.along)[0] - st.x, lane.point(s.along)[1] - st.z) > 12;
+        if (!astray) return;
+        double[] at = lane.point(clock[0]);
+        if (someoneNear(w, st.x, st.z, UNSEEN) || someoneNear(w, at[0], at[1], UNSEEN)) return;   // never a jump anyone sees
+        if (!w.isChunkLoaded((int) Math.floor(at[0]) >> 4, (int) Math.floor(at[1]) >> 4)) return;
+        double y = surface(w, at[0], lane.hint(clock[0]), at[1]);
+        if (Double.isNaN(y)) return;
+        core().vehicles().placeTemporary(s.car, at[0], y, at[1], lane.yaw(clock[0]));
+        st.speed = clock[1];
+        s.along = clock[0];
+        s.tries = 0;
+        s.stuck = 0;
+        s.backing = 0;
+        s.steer = 0;
+    }
+
+    /** The driver: beside the door walking over while departing, then at the wheel, looking a little into the bends; its name above. */
+    private void driver(DriverRun r, Scene s, DriverPath.Moment m, VehiclePhysics.State st) {
         Driver d = module.driverOf(r.driver());
         if (d == null) return;
         String label = Lang.raw("driver.scene-name", "name", d.name(), "dock", m.phase() == DriverPath.Phase.BACK || m.phase() == DriverPath.Phase.PARK
                 ? Lang.raw("driver.scene-home", "terminal", r.terminal()) : r.dock());
         boolean walking = m.phase() == DriverPath.Phase.DEPART && m.sinceStart() < m.phaseLength() * 0.6;
-        Location seat = core().vehicles().ghostSeat(s.ghost, 0);
+        Location seat = core().vehicles().temporarySeat(s.car, 0);
         if (seat == null) return;
         if (s.guest == null || !s.guest.isValid()) {
             Location at = walking ? beside(r, seat, m) : seat;
@@ -152,12 +259,22 @@ final class DriverScenes {
         }
         if (walking) {
             if (s.seated) {
-                core().vehicles().unseatGhost(s.ghost);
+                s.guest.leaveVehicle();
                 s.seated = false;
             }
             s.guest.teleport(beside(r, seat, m));
-        } else if (!s.seated) {
-            s.seated = core().vehicles().seatInGhost(s.ghost, s.guest);
+            return;
+        }
+        if (!s.seated || !s.guest.isInsideVehicle()) {
+            s.seated = core().vehicles().seatAtWheel(s.car, s.guest);
+            s.head = Float.NaN;
+        }
+        if (!s.seated) return;
+        // the head into the bend (A, + = left: a smaller yaw), the eyes a little down the road
+        float head = (float) (st.yaw - s.steer * 22);
+        if (Float.isNaN(s.head) || Math.abs(VehiclePhysics.wrap(head - s.head)) > 1.5f) {
+            s.guest.setRotation(head, 6);
+            s.head = head;
         }
     }
 
@@ -203,8 +320,8 @@ final class DriverScenes {
         return new Location(w, p[0], Double.isNaN(y) ? seat.getY() : y, p[2], face, 0);
     }
 
-    private boolean someoneNear(World w, double x, double z) {
-        double r2 = NEAR * NEAR;
+    private static boolean someoneNear(World w, double x, double z, double range) {
+        double r2 = range * range;
         for (Player p : w.getPlayers()) {
             double dx = p.getX() - x, dz = p.getZ() - z;
             if (dx * dx + dz * dz <= r2) return true;
@@ -251,10 +368,25 @@ final class DriverScenes {
         return d == null ? null : Bukkit.getWorld(d.world());
     }
 
-    /** The way of a run (worked out once): from where its vehicle stood, along the road built to its dock, to the dock's zone. */
+    /** The way of a run and its lanes (worked out once): from where its vehicle stood, along the road built to its dock, to the dock's zone. */
+    private Ways ways(DriverRun r) {
+        Ways ws = ways.get(r.id());
+        if (ws != null) return ws;
+        DriverPath p = path(r);
+        if (p == null) return null;
+        ws = new Ways();
+        ws.path = p;
+        ws.out = DriverLane.of(p, false);
+        ws.back = DriverLane.of(p, true);
+        ways.put(r.id(), ws);
+        return ws;
+    }
+
+    /** The way of a run: from where its vehicle stood, along the road built to its dock, to the dock's zone. */
     DriverPath path(DriverRun r) {
-        DriverPath p = paths.get(r.id());
-        if (p != null) return p;
+        Ways known = ways.get(r.id());
+        if (known != null) return known.path;
+        DriverPath p;
         Dock dock = eco.docks().dock(r.dock()), term = eco.docks().terminal(r.terminal());
         if (dock == null) return null;
         double[] start = null;
@@ -283,14 +415,14 @@ final class DriverScenes {
             for (int i = 0; i < ys.length; i++) ys[i] = RoadSection.top(best.halves()[i]);
         }
         p = DriverPath.of(start, best == null ? null : best.points(), ys, end);
-        paths.put(r.id(), p);
         return p;
     }
 
     /** How far a run has come and its whole way (blocks): out to the dock, then back. */
     double[] progress(DriverRun r, long now) {
-        DriverPath p = path(r);
-        if (p == null) return null;
+        Ways ws = ways(r);
+        if (ws == null) return null;
+        DriverPath p = ws.path;
         DriverPath.Moment m = DriverPath.moment(r.started(), r.sell(), r.eta(), now);
         double along = m.fraction() * p.length();
         boolean back = m.phase() == DriverPath.Phase.BACK || m.phase() == DriverPath.Phase.PARK;
@@ -300,7 +432,7 @@ final class DriverScenes {
     private void remove(long run) {
         Scene s = scenes.remove(run);
         if (s == null) return;
-        if (core().vehicles() != null && s.ghost != 0) core().vehicles().removeGhost(s.ghost);
+        if (core().vehicles() != null && s.car != 0) core().vehicles().removeTemporary(s.car);
         if (s.guest != null && s.guest.isValid()) s.guest.remove();
     }
 
