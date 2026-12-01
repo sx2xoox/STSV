@@ -71,7 +71,8 @@ class AchievementSpecTest {
         // nothing counts these since the boss system was removed: the achievements stay defined (currently unreachable)
         Set<String> uncounted = Set.of("boss_kills", "boss_damage");
         Set<String> providers = Set.of("stsv:achievements", "stsv:points", "stsv:titles", "stsv:cosmetics", "stsv:balance",
-                "economy:job_level", "economy:job_level_max", "economy:jobs_total", "economy:net_worth", "economy:land_chunks", "economy:fish_species", "economy:codex");
+                "economy:job_level", "economy:job_level_max", "economy:jobs_total", "economy:net_worth", "economy:land_chunks", "economy:fish_species", "economy:codex",
+                "economy:vault_streak");
         Set<String> titles = new HashSet<>(), items = new HashSet<>();
         for (var e : packs.entrySet()) {
             try (Stream<Path> f = Files.list(e.getValue().resolve("titles"))) {
