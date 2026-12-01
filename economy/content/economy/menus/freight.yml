@@ -10,7 +10,7 @@ freight:
     - "LLLLLLLLL"
     - "LLLLLLLLL"
     - "LLLLLLLLL"
-    - "P.X...D.N"
+    - "P.X.K.D.N"
   list: L
   buttons:
     I:
@@ -41,6 +41,12 @@ freight:
       icon: stsv:gui/exit
       material: OAK_DOOR
       name: "<red>닫기"
+    K:
+      action: "command:계약"
+      icon: economy:gui/checklist
+      material: WRITABLE_BOOK
+      name: "<aqua>계약 게시판"
+      lore: ["<gray>5세대 트럭으로 받는 특별 운송"]
     D:
       action: "command:기사"
       icon: economy:gui/flag

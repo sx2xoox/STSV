@@ -336,7 +336,9 @@ public final class ContractModule extends EcoModule {
         ItemStack it = pane(m, Lang.raw("contract.card", "kind", className(c.kind), "target", man(c.target), "dock", c.dock));
         List<Component> lore = new ArrayList<>();
         lore.add(Lang.item("contract.card-goal", "kind", className(c.kind), "target", man(c.target)));
-        lore.add(Lang.item("contract.card-price", "bonus", EconomyModule.format(bestBonus(c))));
+        long best = bestBonus(c);
+        lore.add(best > 0 ? Lang.item("contract.card-price", "bonus", EconomyModule.format(best)) : Lang.item("contract.card-price-none"));
+        lore.add(Lang.item("contract.card-risk", "pct", pct(spec.condition().poor())));
         lore.add(Lang.item("contract.card-time", "time", minutes(c.minutes * 60_000L)));
         lore.add(Lang.item("contract.card-trailer", "trailer", trailerWords(c.kind)));
         if (!c.wanted.isEmpty()) lore.add(Lang.item("contract.card-wanted", "goods", wantedWords(c), "pct", Math.round(spec.wantedBonus() * 100)));
@@ -415,8 +417,13 @@ public final class ContractModule extends EcoModule {
                 return;
             }
             Contract c = held(now.owner());
-            if (c == null || c.status != Contract.Status.TAKEN || !c.dock.equalsIgnoreCase(now.dock())) return;
+            if (c == null || c.status != Contract.Status.TAKEN) return;
             Player p = Bukkit.getPlayer(now.owner());
+            if (!c.dock.equalsIgnoreCase(now.dock())) {
+                // (only said to someone hauling with that contract's trailer: any other load is plainly not it)
+                if (p != null && spec.cls(c.kind).trailer().equals(trailerGroup(now.vehicle()))) p.sendMessage(Lang.msg("contract.other-dock", "dock", c.dock));
+                return;
+            }
             String want = spec.cls(c.kind).trailer();
             if (!want.equals(trailerGroup(now.vehicle()))) {
                 if (p != null) p.sendMessage(Lang.msg("contract.wrong-trailer", "trailer", trailerWords(c.kind)));
@@ -441,7 +448,7 @@ public final class ContractModule extends EcoModule {
             if (r != null) r.props.remove();
             c.status = Contract.Status.TAKEN;
             c.trip = c.vehicle = 0;
-            c.condition = 1;
+            c.condition = Math.min(1, r != null ? r.meter.value() : c.condition);
             c.driver = false;
             c.checkpoints = "";
             store.save(c);
@@ -568,8 +575,8 @@ public final class ContractModule extends EcoModule {
     private long bestBonus(Contract c) {
         var character = eco.roads() == null ? null : eco.roads().characterOf(c.dock);
         boolean hard = character != null && "hard".equals(character.id);
-        double factor = ContractMath.priceFactor(c.kind, spec, c.metal, hard, false, 0, false);
-        return Math.max(0, ContractMath.settle(spec, c.target, c.target, c.target, factor, 1.0).delta());
+        double factor = ContractMath.priceFactor(c.kind, spec, c.status == Contract.Status.RUNNING ? c.metal : metal, hard, false, 0, false);
+        return ContractMath.settle(spec, c.target, c.target, c.target, factor, 1.0).delta();
     }
 
     /** The contract's own card in the dock's sale menu: its goods against its target, its cargo, what it adds sold now. */
@@ -583,9 +590,9 @@ public final class ContractModule extends EcoModule {
         lore.add(Lang.item(value >= c.target ? "contract.sale-goods-ok" : "contract.sale-goods-short", "value", EconomyModule.format(value),
                 "target", EconomyModule.format(c.target)));
         lore.add(Lang.item("contract.sale-cargo", "bar", CargoMeter.bar(c.kind, condition(c))));
-        lore.add(Lang.item("contract.sale-left", "left", minutes(Math.max(0, c.deadline - now()))));
+        if (!late) lore.add(Lang.item("contract.sale-left", "left", minutes(Math.max(0, c.deadline - now()))));
         String key = late ? "contract.sale-late" : switch (s.outcome()) {
-            case DONE -> "contract.sale-bonus";
+            case DONE -> s.delta() < 0 ? "contract.sale-loss" : "contract.sale-bonus";
             case MISSED -> "contract.sale-missed";
             case FAILED -> "contract.sale-failed";
         };
@@ -641,7 +648,7 @@ public final class ContractModule extends EcoModule {
     private void tell(Contract c, ContractMath.Settle s, boolean late, double cond, long delta, long value) {
         if (c.taker == null) return;
         String key = late ? "contract.done-late" : switch (s.outcome()) {
-            case DONE -> "contract.done";
+            case DONE -> delta < 0 ? "contract.done-loss" : "contract.done";
             case MISSED -> "contract.done-missed";
             case FAILED -> "contract.done-failed";
         };
@@ -1194,16 +1201,7 @@ public final class ContractModule extends EcoModule {
     }
 
     static String trailerWords(String kind) {
-        return Lang.raw(GROUP + kind);
-    }
-
-    private String priceWords(Contract c) {
-        return switch (c.kind) {
-            case "vault" -> Lang.raw("contract.price-vault", "pct", pct(metal));
-            case "hazard" -> Lang.raw("contract.price-hazard", "pct", pct(spec.boards().get("hazard").price()),
-                    "hard", pct(spec.boards().get("hazard").price() * spec.boards().get("hazard").hardRoad()));
-            default -> Lang.raw("contract.price-plain", "pct", pct(spec.boards().get(c.kind).price()));
-        };
+        return Lang.raw("truck.trailer-" + kind);
     }
 
     private String wantedWords(Contract c) {

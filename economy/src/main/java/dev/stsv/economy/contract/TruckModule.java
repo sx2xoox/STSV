@@ -262,7 +262,7 @@ public final class TruckModule extends EcoModule {
         // the other shape of the kind it has: 20% of that kit, no kit needed
         String other = cur == null ? null : kinds.stream().filter(k -> k.group().equals(cur.group()) && !k.id().equals(now)).map(SemiSpec.Kind::id)
                 .findFirst().orElse(null);
-        if (other != null) {
+        if (other != null && reshapePrice(other) > 0) {
             SemiSpec.Kind o = kinds.stream().filter(k -> k.id().equals(other)).findFirst().orElseThrow();
             long price = reshapePrice(other);
             ItemStack b = pane(Material.ANVIL, Lang.raw("truck.reshape", "name", o.name()));
@@ -305,7 +305,7 @@ public final class TruckModule extends EcoModule {
         String why = serviceRefusal(p, s.vehicle, s.terminal);
         if (why == null && kind.equals(core.vehicles().trailerOf(s.vehicle))) why = "truck.why-same";
         if (why != null) {
-            p.sendMessage(Lang.msg(why));
+            p.sendMessage(Lang.msg("truck.cannot", "why", Lang.raw(why)));
             return;
         }
         String kit = "stsv:cargo_kit_" + kind;

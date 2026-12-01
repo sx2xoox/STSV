@@ -688,6 +688,7 @@ public final class DockModule extends EcoModule {
             ItemStack confirm = pane(Material.EMERALD_BLOCK, Lang.raw("dock.confirm", "total", EconomyModule.format(pd.total())));
             List<Component> lore = new ArrayList<>();
             if (pd.extra()) lore.add(dev.stsv.core.util.Text.item(Lang.raw("dock.confirm-parts", "parts", breakdown(pd, haggled(p.getUniqueId(), h.id())))));
+            if (hook.attached(trip)) lore.add(Lang.item("dock.confirm-mixed"));
             lore.add(Lang.item("dock.confirm-to", "owner", h.ownerName()));
             confirm.editMeta(m -> m.lore(lore));
             inv.setItem(CONFIRM, confirm);
@@ -799,14 +800,16 @@ public final class DockModule extends EcoModule {
         store.log(new DockStore.Sale(now(), s.dock.name(), h.id(), owner, p.getUniqueId(), items.toString(), paid, straight, odometer));
         eco.getLogger().info("[하역장] " + s.dock.name() + ": " + p.getName() + " 님이 " + h.name() + " #" + Math.abs(h.id()) + " (주인 "
                 + h.ownerName() + ") 의 짐을 " + paid + " G 에 팜 (거리 " + Math.round(straight) + ", 주행 " + Math.round(odometer) + "): " + items);
-        p.sendMessage(Lang.msg("dock.sold", "kinds", plan.lines().size(), "amount", EconomyModule.format(paid), "owner", h.ownerName()));
+        // (what is said is what the owner got: a consigned part, a failed contract's cut are not theirs)
+        p.sendMessage(Lang.msg("dock.sold", "kinds", plan.lines().size(), "amount", EconomyModule.format(own), "owner", h.ownerName()));
         if (pd.extra()) p.sendMessage(Lang.mm("dock.sold-breakdown", "parts", breakdown(pd, haggled)));
+        if (others > 0) p.sendMessage(Lang.msg("dock.sold-others", "paid", EconomyModule.format(paid), "others", EconomyModule.format(others)));
         // 조수석: the driver beside the seller (the owner) gets its share of a run's 경력 for this trip
         if (eco.drivers() != null && h.id() > 0 && p.getUniqueId().equals(owner)) eco.drivers().coSold(h.id(), p.getUniqueId(), straight);
-        payday(p, s.dock.name(), plan.lines().size(), paid);
+        payday(p, s.dock.name(), plan.lines().size(), own);
         Player o = Bukkit.getPlayer(owner);
         if (o != null && !o.equals(p)) o.sendMessage(Lang.msg("dock.sold-owner", "player", p.getName(), "dock", s.dock.name(),
-                "amount", EconomyModule.format(paid)));
+                "amount", EconomyModule.format(own)));
     }
 
     /**
@@ -1082,7 +1085,6 @@ public final class DockModule extends EcoModule {
         StringBuilder b = new StringBuilder(Lang.raw("dock.part-promised", "g", String.format("%,d", pd.promised())));
         if (pd.road() != 0) b.append(Lang.raw("dock.part-road", "pct", Payday.percent(pd.roadRate()), "g", Payday.signed(pd.road())));
         if (pd.bonus() != 0) b.append(Lang.raw(haggled ? "dock.part-haggle" : "dock.part-bonus", "pct", Payday.percent(pd.bonusRate()), "g", Payday.signed(pd.bonus())));
-        b.append(Lang.raw("dock.part-total", "g", String.format("%,d", pd.total())));
         return b.toString();
     }
 
