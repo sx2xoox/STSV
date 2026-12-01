@@ -84,6 +84,10 @@ public final class DriverModule extends EcoModule {
     private final Set<Long> pendingDrivers = new HashSet<>(), pendingVehicles = new HashSet<>();
     /** owners hiring now (the driver being stored) */
     private final Set<UUID> hiring = new HashSet<>();
+    /** the runs seen driving the 국도 where someone is near (README "기사") */
+    private DriverScenes scenes;
+    /** runs back with every car park bay taken: since when they wait for one (then the first bay all the same) */
+    private final Map<Long, Long> waitingBay = new HashMap<>();
 
     public DriverModule(EcoPlugin eco) {
         super(eco);
@@ -113,6 +117,8 @@ public final class DriverModule extends EcoModule {
             }
         }
         every(400L, this::tick);   // every 20 s
+        scenes = new DriverScenes(this, eco);
+        every(1L, () -> scenes.tick(runs.values(), now()));   // drawn only where someone is near
         admin();
         eco.onReset(() -> {
             // the vehicles out on a run come back to their terminals with their loads first (never left away)
@@ -131,6 +137,16 @@ public final class DriverModule extends EcoModule {
     @Override
     public void reload() {
         load();
+    }
+
+    @Override
+    protected void stop() {
+        if (scenes != null) scenes.removeAll();
+    }
+
+    /** A driver by id (null: gone). */
+    Driver driverOf(long id) {
+        return drivers.get(id);
     }
 
     private void load() {
@@ -393,7 +409,41 @@ public final class DriverModule extends EcoModule {
         if (!d.owner.equals(p.getUniqueId())) return "driver.why-not-yours";
         if (d.busy() || pendingDrivers.contains(d.id)) return "driver.why-driver-busy";
         if (!freeSlot(p.getUniqueId(), vs.generation())) return "driver.why-no-slot";
+        // 위탁 운송: [수동] goods only by hand, [자동] ones only with a driver whose share meets their owner's minimum
+        CargoTrip t = eco.docks().trip(h.id());
+        if (t != null && eco.consign() != null) {
+            String no = eco.consign().driverRefusal(t, spec.ratio(vs.generation(), grade(d), stats(d)[1], d.edu));
+            if (no != null) return no;
+        }
         return null;
+    }
+
+    /** What one of an owner's drivers would make of a haul (위탁 운송 board): its share, pay factor, time and whether idle. */
+    public record Offer(String name, String grade, String color, int edu, double ratio, double factor, long millis) {}
+
+    /**
+     * The owner's idle drivers, best share first, as they would haul something this far on a vehicle of this generation
+     * (speed: its top speed, blocks/s): their 받는 비율, pay factor (흥정꾼, no luck) and the run's length.
+     */
+    public List<Offer> offers(UUID owner, int generation, double straight, double speed) {
+        List<Offer> out = new ArrayList<>();
+        if (!spec.drives(generation)) return out;
+        for (Driver d : of(owner)) {
+            if (d.busy() || pendingDrivers.contains(d.id)) continue;
+            DriverSpec.Grade g = grade(d);
+            double[] st = stats(d);
+            double ratio = spec.ratio(generation, g, st[1], d.edu);
+            double time = spec.timeMultiplier(generation, g, st[0], d.edu, d.traits, straight, false, false);
+            out.add(new Offer(d.name, g.name(), g.color(), d.edu, ratio, spec.payFactor(ratio, d.traits, false),
+                    DriverSpec.runMillis(spec.roundTripMillis(straight, speed), time)));
+        }
+        out.sort(Comparator.comparingDouble(Offer::ratio).reversed());
+        return out;
+    }
+
+    /** The generation an owner's drivers are reckoned with on the boards: 5 with a 5th-generation vehicle, else 4. */
+    public int generationOf(UUID owner) {
+        return fifthGeneration(owner) > 0 ? 5 : 4;
     }
 
     /** What a run would be like: its share, its length (ms, before luck), what the owner would get. */
@@ -578,6 +628,7 @@ public final class DriverModule extends EcoModule {
     private void end(DriverRun r, DriverRun.Status s) {
         DriverRun done = (runs.containsKey(r.id()) ? runs.get(r.id()) : r).ended(s);
         runs.remove(r.id());
+        waitingBay.remove(r.id());
         store.update(done);
         Driver d = drivers.get(r.driver());
         if (d != null && d.run == r.id()) {
@@ -596,13 +647,21 @@ public final class DriverModule extends EcoModule {
         World w = t == null ? null : Bukkit.getWorld(t.world());
         if (t != null && w != null) {
             List<double[]> bays = parkingBays(t);
-            double[] pick = bays.getFirst();
+            double[] pick = null;
             for (double[] b : bays) {
                 if (!core.vehicles().occupied(w, b[0], b[2], 2.0)) {
                     pick = b;
                     break;
                 }
             }
+            if (pick == null) {
+                // every bay taken: wait for one (looked at again every 20 s), never parked on top of another vehicle; after
+                // a long wait the first bay all the same (a car park left full for good must not keep a run out forever)
+                long since = waitingBay.computeIfAbsent(r.id(), k -> now());
+                if (now() - since < BAY_WAIT) return null;
+                pick = bays.getFirst();
+            }
+            waitingBay.remove(r.id());
             return new Location(w, pick[0], pick[1], pick[2], Dock.yaw(t.facing()), 0);
         }
         VehicleStore.Row row = core.vehicles().awayRow(r.vehicle());
@@ -610,6 +669,9 @@ public final class DriverModule extends EcoModule {
         World from = Bukkit.getWorld(row.pos().world());
         return from == null ? null : new Location(from, row.pos().x(), row.pos().y(), row.pos().z(), row.pos().yaw(), 0);
     }
+
+    /** How long a run back waits for a free car park bay before taking the first one all the same (ms). */
+    static final long BAY_WAIT = 10 * 60_000L;
 
     /** The car park's bays of a terminal (world x, y, z of each centre), left to right: between its painted lines. */
     static List<double[]> parkingBays(Dock t) {
@@ -821,10 +883,12 @@ public final class DriverModule extends EcoModule {
     private String runLine(DriverRun r) {
         Driver d = drivers.get(r.driver());
         String who = d == null ? "기사" : d.name;
+        double[] way = scenes == null ? null : scenes.progress(r, now());
+        String done = way == null ? "-" : String.format("%,d", Math.round(way[0] / 100) * 100), all = way == null ? "-" : String.format("%,d", Math.round(way[1] / 100) * 100);
         return r.status() == DriverRun.Status.RUNNING
-                ? Lang.raw("driver.run-out", "name", who, "dock", r.dock(), "left", minutes(r.sell() - now()))
-                : Lang.raw("driver.run-back", "name", who, "terminal", r.terminal(), "left", minutes(r.eta() - now()),
-                "amount", EconomyModule.format(r.paid()));
+                ? Lang.raw("driver.run-out", "name", who, "dock", r.dock(), "left", minutes(r.sell() - now()), "done", done, "all", all)
+                : Lang.raw(waitingBay.containsKey(r.id()) ? "driver.run-bay" : "driver.run-back", "name", who, "terminal", r.terminal(),
+                "left", minutes(r.eta() - now()), "amount", EconomyModule.format(r.paid()), "done", done, "all", all);
     }
 
     public void showRuns(Player p) {

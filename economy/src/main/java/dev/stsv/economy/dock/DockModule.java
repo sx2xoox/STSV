@@ -95,6 +95,8 @@ public final class DockModule extends EcoModule {
     private final Map<String, Dock> tuningShops = new LinkedHashMap<>();
     private TripStore trips;
     private FishAuction auction;
+    /** 위탁 운송 · 서버 화물: what else a sealed trip carries (ConsignModule) */
+    private TripHook hook = TripHook.NONE;
     private final Map<Long, CargoTrip> sealed = new HashMap<>();
     /**
      * Loads being sealed now (their trip on its way into the database): locked as if sealed already (their bed does not
@@ -359,7 +361,8 @@ public final class DockModule extends EcoModule {
         String id = idOf(it);
         // a crate of catch (fish.yml net: the boats' nets) weighs what its sea says: a hold fills in about a trip
         dev.stsv.economy.fishing.NetSpec.Zone crate = eco.fishing() == null ? null : eco.fishing().net().ofItem(id);
-        double unit = crate != null ? crate.weight() : unitWeight.computeIfAbsent(id, weights::weight);
+        double freight = eco.consign() == null ? -1 : eco.consign().crateWeight(id);   // 서버 화물's 화물 상자
+        double unit = crate != null ? crate.weight() : freight >= 0 ? freight : unitWeight.computeIfAbsent(id, weights::weight);
         double inner = 0;
         Material type = it.getType();
         if ((Tag.SHULKER_BOXES.isTagged(type) || Tag.ITEMS_BUNDLES.isTagged(type)) && it.hasItemMeta()) {
@@ -554,6 +557,7 @@ public final class DockModule extends EcoModule {
         sealed.remove(t.vehicle());
         trips.end(v);
         eco.getLogger().info("[출발 터미널] 운송 #" + t.id() + " 무효 (" + why + "): " + t);
+        ended(v, CargoTrip.Status.VOID);
         if (tell != null) tell.sendMessage(Lang.msg(key, "dock", t.dock(), "terminal", t.terminal()));
         Player o = Bukkit.getPlayer(t.owner());
         if (o != null && o != tell) o.sendMessage(Lang.msg(key, "dock", t.dock(), "terminal", t.terminal()));
@@ -637,7 +641,7 @@ public final class DockModule extends EcoModule {
         Map<String, DockBoost.Hit> sealedHits = promised ? trip.hits() : Map.of();
         DockGoods.Plan plan = promised ? goods.plan(bed(h), trip.ratio(), id -> sealedHits.getOrDefault(id, DockBoost.Hit.NONE))
                 : goods.plan(bed(h), ratio(d), boostAt(d));
-        boolean ok = why == null && !plan.empty();
+        boolean ok = why == null && (!plan.empty() || trip != null && hook.attached(trip));
         Sale s = new Sale(d, h, plan, ok);
         Inventory inv = Bukkit.createInventory(s, 54, Lang.mm("dock.title"));
         s.inventory = inv;
@@ -662,6 +666,7 @@ public final class DockModule extends EcoModule {
                 Lang.item("dock.info-kept", "kept", plan.kept()),
                 Lang.item("dock.info-price", "price", priceWords(d))));
         if (trip != null) infoLore.add(Lang.item("dock.info-promised", "total", EconomyModule.format(trip.total())));
+        if (trip != null) infoLore.addAll(hook.lore(trip));
         List<Component> bands = bands(d);
         if (!bands.isEmpty()) {
             infoLore.addAll(bands);
@@ -754,7 +759,7 @@ public final class DockModule extends EcoModule {
         if (overloaded(p, h)) return;
         DockGoods.Plan plan = plan(h);
         CargoTrip trip = sealed.get(h.id());
-        if (plan.empty() || trip == null || !CargoTrip.manifest(plan.lines()).equals(trip.manifest())) {
+        if (trip == null || (plan.empty() && !hook.attached(trip)) || !CargoTrip.manifest(plan.lines()).equals(trip.manifest())) {
             p.sendMessage(Lang.msg("dock.changed"));
             return;
         }
@@ -778,7 +783,11 @@ public final class DockModule extends EcoModule {
             if (!items.isEmpty()) items.append(", ");
             items.append(l.id()).append(" x").append(l.count());
         }
-        if (paid > 0) core.economy().move(null, owner, paid, EconomyStore.Kind.FAUCET, "dock_sell", s.dock.name() + ": " + items);
+        // 위탁 운송 · 서버 화물: the consigned part goes to its owner (and the fee to the hauler) by the hook, the freight's fare too
+        long others = hook == TripHook.NONE ? 0 : Math.clamp(hook.sold(done, paid, Payday.of(trip.total(), roadOf(s.dock.name()), 0).total(),
+                x -> x, p.getName()), 0, paid);
+        long own = paid - others;
+        if (own > 0) core.economy().move(null, owner, own, EconomyStore.Kind.FAUCET, "dock_sell", s.dock.name() + ": " + items);
         if (paid > 0) core.profiles().add(p.getUniqueId(), "dock_sales", 1);   // missions: a sale at a dock (README "미션")
         store.log(new DockStore.Sale(now(), s.dock.name(), h.id(), owner, p.getUniqueId(), items.toString(), paid, straight, odometer));
         eco.getLogger().info("[하역장] " + s.dock.name() + ": " + p.getName() + " 님이 " + h.name() + " #" + Math.abs(h.id()) + " (주인 "
@@ -836,22 +845,138 @@ public final class DockModule extends EcoModule {
         ItemStack[] contents = core.vehicles().awayContents(vehicle);
         if (contents == null) return Settled.no(Settle.NOT_AWAY, t.dock());
         DockGoods.Plan plan = goods.plan(bed(contents));
-        if (plan.empty() || !CargoTrip.manifest(plan.lines()).equals(t.manifest())) return Settled.no(Settle.CHANGED, t.dock());
+        if ((plan.empty() && !hook.attached(t)) || !CargoTrip.manifest(plan.lines()).equals(t.manifest())) return Settled.no(Settle.CHANGED, t.dock());
         List<ItemStack> taken = core.vehicles().unloadAway(vehicle, plan.slots()::contains);
         if (taken == null) return Settled.no(Settle.NOT_AWAY, t.dock());
         double road = eco.roads() != null ? dev.stsv.economy.road.RoadRewards.dock(eco.roads().characterOf(d.name())) : 1;
         long dockPay = Payday.of(t.total(), road, 0).total();
-        long paid = Math.max(0, share.applyAsLong(dockPay));
+        long all = Math.max(0, share.applyAsLong(dockPay));
         CargoTrip done = t.end(CargoTrip.Status.DONE, now());
         sealed.remove(vehicle);
         trips.end(done);
         String items = CargoTrip.words(t.manifest());
         String note = d.name() + " (" + who + "): " + items;
+        // 위탁 운송 · 서버 화물: the consigned part (x the driver's share) to its owner and the fee, the fare, by the hook
+        long others = hook == TripHook.NONE ? 0 : Math.clamp(hook.sold(done, all, dockPay, share, who), 0, all);
+        long paid = all - others;
         if (paid > 0) core.economy().move(null, t.owner(), paid, EconomyStore.Kind.FAUCET, reason, note);
         store.log(new DockStore.Sale(now(), d.name(), vehicle, t.owner(), t.owner(), "[" + who + "] " + items, paid, t.straight(), t.straight()));
         eco.getLogger().info("[하역장] " + d.name() + ": " + who + " 가 #" + vehicle + " (주인 " + dev.stsv.economy.util.Players.accountName(t.owner())
                 + ") 의 짐을 " + paid + " G 에 팜 (직접 몰면 " + dockPay + " G): " + items);
         return new Settled(Settle.SOLD, dockPay, paid, items, plan.lines().size(), d.name());
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // 위탁 운송 · 서버 화물 (ConsignModule)
+    // ------------------------------------------------------------------------------------------
+
+    /** What else sealed trips carry (null: nothing). */
+    public void hook(TripHook h) {
+        hook = h == null ? TripHook.NONE : h;
+    }
+
+    private void ended(CargoTrip t, CargoTrip.Status how) {
+        try {
+            hook.ended(t, how);
+        } catch (RuntimeException ex) {
+            eco.getLogger().log(java.util.logging.Level.WARNING, "[출발 터미널] 운송 #" + t.id() + " 정리 실패", ex);
+        }
+    }
+
+    /** docks.min-distance: the nearest a dock may be to its terminal for a trip. */
+    public double minDistance() {
+        return rules.minDistance();
+    }
+
+    /** What a dock pays as a share of the base now (its own price, else the global one). */
+    public double priceRatio(Dock d) {
+        return ratio(d);
+    }
+
+    /** The dock's road multiplier (README "국도" 성격: dock-pay; 1 without roads). */
+    public double roadOf(String dock) {
+        return eco.roads() != null ? dev.stsv.economy.road.RoadRewards.dock(eco.roads().characterOf(dock)) : 1;
+    }
+
+    /**
+     * The dock a trip from this terminal goes to when the goods may go anywhere: the best paying in its world at least
+     * docks.min-distance away (the nearer of two that pay the same), or null.
+     */
+    public Dock bestDock(Dock terminal) {
+        Dock best = null;
+        double bestR = -1, bestFar = 0;
+        for (Dock d : docks.values()) {
+            double far = straight(terminal, d);
+            if (!Double.isFinite(far) || far < rules.minDistance()) continue;
+            double r = ratio(d) * roadOf(d.name());
+            if (best == null || r > bestR + 1e-9 || (Math.abs(r - bestR) <= 1e-9 && far < bestFar)) {
+                best = d;
+                bestR = r;
+                bestFar = far;
+            }
+        }
+        return best;
+    }
+
+    /** What these goods were promised at in a sealed trip (its ratio and events then): their part of its total. */
+    public long promised(CargoTrip t, ItemStack[] goods) {
+        Map<String, DockBoost.Hit> hits = t.hits();
+        double r = t.ratio() > 0 ? t.ratio() : rules.ratio();
+        return this.goods.plan(bed(goods), r, id -> hits.getOrDefault(id, DockBoost.Hit.NONE)).total();
+    }
+
+    /** What these goods are worth at the shop's base price (ratio 1), and the plan (which slots the docks buy). */
+    public DockGoods.Plan basePlan(ItemStack[] goods) {
+        return this.goods.plan(bed(goods), 1.0);
+    }
+
+    /** Whether a load is being sealed right now (its trip on its way into the database). */
+    public boolean sealingNow(long vehicle) {
+        return sealing.containsKey(vehicle);
+    }
+
+    /**
+     * Seals a vehicle standing in a terminal's bay for a dock now, its bed as it is (위탁 운송 · 서버 화물: done when the
+     * goods were put in). A load sealed already is sealed again with everything now in it: the old trip ends quietly
+     * (its things are carried on by the new one) and what it had keeps its promised ratio and events. Completes on the
+     * main thread with the new trip, or null when it could not be sealed (the old one is gone then too).
+     */
+    public java.util.concurrent.CompletableFuture<CargoTrip[]> sealNow(long vehicle, Dock terminal, Dock to) {
+        java.util.concurrent.CompletableFuture<CargoTrip[]> out = new java.util.concurrent.CompletableFuture<>();
+        Hauled h = core.vehicles() == null ? null : core.vehicles().hauled(vehicle);
+        if (h == null || sealing.containsKey(vehicle) || to == null || terminal == null) {
+            out.complete(null);
+            return out;
+        }
+        CargoTrip old = sealed.get(vehicle);
+        double r = old != null && old.ratio() > 0 ? old.ratio() : ratio(to);
+        Map<String, DockBoost.Hit> oldHits = old == null ? Map.of() : old.hits();
+        java.util.function.Function<String, DockBoost.Hit> now = boostAt(to);
+        DockGoods.Plan plan = goods.plan(bed(h), r, id -> oldHits.containsKey(id) ? oldHits.get(id) : now.apply(id));
+        Map<String, DockBoost.Hit> hits = new java.util.TreeMap<>();
+        for (DockGoods.Line l : plan.lines()) hits.put(l.id(), l.hit());
+        CargoTrip draft = new CargoTrip(0, vehicle, h.owner(), terminal.name(), to.name(), CargoTrip.manifest(plan.lines()), plan.total(),
+                h.trip().changed(), h.trip().odometer(), straight(terminal, to), now(), CargoTrip.Status.SEALED, 0, r, DockBoost.encode(hits));
+        if (old != null) {   // carried on by the new trip: ended quietly (no void, nothing taken back out)
+            sealed.remove(vehicle);
+            trips.end(old.end(CargoTrip.Status.CANCELLED, now()));
+        }
+        core.vehicles().closeLoad(vehicle);
+        Sealing on = new Sealing(draft);
+        sealing.put(vehicle, on);
+        trips.openAsync(draft).whenComplete((t, err) -> sync(() -> {
+            sealing.remove(vehicle, on);
+            if (err != null || t == null) {
+                eco.getLogger().log(java.util.logging.Level.WARNING, "[출발 터미널] 봉인 저장 실패: " + draft, err);
+                out.complete(null);
+                return;
+            }
+            sealed.put(vehicle, t);
+            eco.getLogger().info("[출발 터미널] " + terminal.name() + ": #" + vehicle + " (주인 " + h.ownerName() + ") " + to.name() + " 하역장으로 봉인"
+                    + (old != null ? " (운송 #" + old.id() + " 이어서)" : "") + " (" + t.total() + " G): " + CargoTrip.words(t.manifest()));
+            out.complete(new CargoTrip[]{old, t});
+        }));
+        return out;
     }
 
     /** A sealed trip called off without a sale (a driver could not sell it): void, its owner told why (a message key). */
@@ -1124,7 +1249,8 @@ public final class DockModule extends EcoModule {
     private Component seal(long id) {
         CargoTrip t = sealed.get(id);
         if (t == null && sealing.containsKey(id)) t = sealing.get(id).draft;
-        return t == null ? null : Lang.mm("terminal.sealed", "dock", t.dock(), "terminal", t.terminal());
+        if (t == null) return hook.hold(id);   // 위탁 짐 · 화물 상자 still to come out of it
+        return Lang.mm("terminal.sealed", "dock", t.dock(), "terminal", t.terminal());
     }
 
     /** The trip sealed for a load (by its id), or null. */
@@ -1493,6 +1619,7 @@ public final class DockModule extends EcoModule {
             sealed.remove(v.vehicle);
             trips.end(c);
             eco.getLogger().info("[출발 터미널] 운송 #" + t.id() + " 취소: " + p.getName());
+            ended(c, CargoTrip.Status.CANCELLED);
             p.sendMessage(Lang.msg("terminal.cancelled", "dock", t.dock()));
         }
     }

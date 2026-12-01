@@ -216,6 +216,8 @@ public final class VehicleModule implements StsvModule, Listener {
     final VehicleTuner tuner = new VehicleTuner(this);
     /** 시승 (the donation shop's car previews) */
     private final TestDrives testDrives = new TestDrives(this);
+    /** look-alike copies only drawn (the economy server's 기사 on the 국도): {@link #spawnGhost} */
+    private final VehicleGhosts ghosts = new VehicleGhosts(this);
     /** 특별 탈것: bouncing, hovering, bucking, ... (vehicles_fun.yml fun:) */
     final FunView funView = new FunView(this);
 
@@ -321,6 +323,7 @@ public final class VehicleModule implements StsvModule, Listener {
     @Override
     public void disable() {
         testDrives.disable();
+        ghosts.removeAll();
         for (LiveVehicle v : List.copyOf(live.values())) {
             release(v, null);
             despawn(v, true);
@@ -1236,6 +1239,18 @@ public final class VehicleModule implements StsvModule, Listener {
     /** Ticks the client glides a part to its new place over (vehicles.smoothing-ticks). */
     int smoothing() {
         return settings.smoothing();
+    }
+
+    double yawOffset() {
+        return settings.yawOffset();
+    }
+
+    float viewRange() {
+        return settings.viewRange();
+    }
+
+    boolean culling() {
+        return settings.culling();
     }
 
     Location at(LiveVehicle v) {
@@ -4056,5 +4071,100 @@ public final class VehicleModule implements StsvModule, Listener {
             if (dx * dx + dz * dz <= r2) return true;
         }
         return false;
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // A bed changed by a content plugin (the economy server's 위탁 운송 · 서버 화물)
+    // ------------------------------------------------------------------------------------------
+
+    /**
+     * Rewrites the bed of a vehicle that is shown or away: `edit` gets a copy of it (by slot, empty slots null) and gives
+     * back what it is to hold (the same length; null = leave it). A shown vehicle's open bed view is closed first, its
+     * load changed (its trip starts again there) and stored at once; an away one's is stored at once. Only when a shown
+     * bed is still at `version` (-1: any). false = not shown or away (or busy), not at that version, or nothing changed.
+     */
+    public boolean rewriteBed(long id, long version, java.util.function.UnaryOperator<ItemStack[]> edit) {
+        if (id <= 0 || busy.contains(id)) return false;
+        LiveVehicle v = live.get(id);
+        if (v != null) {
+            if (v.cargo == null || v.temporary) return false;
+            closeCargo(v);
+            if (version >= 0 && v.cargoVersion != version) return false;
+            ItemStack[] copy = new ItemStack[v.cargo.length];
+            for (int i = 0; i < copy.length; i++) copy[i] = v.cargo[i] == null || v.cargo[i].isEmpty() ? null : v.cargo[i].clone();
+            ItemStack[] out = edit.apply(copy);
+            if (out == null || out.length != v.cargo.length) return false;
+            for (int i = 0; i < out.length; i++) v.cargo[i] = out[i] == null || out[i].isEmpty() ? null : out[i];
+            cargoChanged(v, true);
+            flushCargo(v);
+            return true;
+        }
+        ParkedLoad a = away.get(id);
+        if (a == null) return false;
+        ItemStack[] cargo = a.cargo() == null ? new ItemStack[0] : a.cargo();
+        ItemStack[] copy = new ItemStack[cargo.length];
+        for (int i = 0; i < copy.length; i++) copy[i] = cargo[i] == null || cargo[i].isEmpty() ? null : cargo[i].clone();
+        ItemStack[] out = edit.apply(copy);
+        if (out == null || out.length != cargo.length) return false;
+        for (int i = 0; i < out.length; i++) if (out[i] != null && out[i].isEmpty()) out[i] = null;
+        long now = System.currentTimeMillis();
+        byte[] bytes = encode(out);
+        VehicleStore.Row r = a.row();
+        away.put(id, new ParkedLoad(new VehicleStore.Row(r.id(), r.item(), r.owner(), r.ownerName(), r.state(), r.token(), r.pos(), bytes,
+                r.created(), now, r.holder()), out));
+        store.cargo(id, bytes, now);
+        return true;
+    }
+
+    /** How many slots a shown vehicle's bed has (0: not shown, or no bed). */
+    public int bedSlots(long id) {
+        LiveVehicle v = live.get(id);
+        return v == null || v.cargo == null ? 0 : v.cargo.length;
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // Look-alikes only drawn (VehicleGhosts): a vehicle away on a job seen driving the 국도
+    // ------------------------------------------------------------------------------------------
+
+    /**
+     * A copy of this item's vehicle that is only drawn (its body, wheels and, loaded, its full load) at a place facing its
+     * yaw: nothing to ride, click, pick up or bump into, never saved. Its chunk must be loaded (never loads one). Its id
+     * (above 0), or 0 when it could not be made.
+     */
+    public long spawnGhost(String itemKey, Location at, boolean loaded) {
+        CustomItem item = plugin.content().item(itemKey).filter(CustomItem::isVehicle).orElse(null);
+        return item == null || at == null ? 0 : ghosts.spawn(item, at, loaded);
+    }
+
+    /**
+     * Moves a ghost to (x, y, z) facing yaw, gliding over ticks (its wheels turning, its driver with it). false = gone (its
+     * chunk unloaded: then it is removed).
+     */
+    public boolean moveGhost(long id, double x, double y, double z, float yaw, int ticks) {
+        return ghosts.move(id, x, y, z, yaw, ticks);
+    }
+
+    /** Where a ghost's seat is now (the driver's: 0), or null. */
+    public Location ghostSeat(long id, int seat) {
+        return ghosts.seat(id, seat);
+    }
+
+    /** Sits a guest (a mannequin, never a player) at a ghost's wheel; false when it could not. */
+    public boolean seatInGhost(long id, Entity guest) {
+        return ghosts.seat(id, guest);
+    }
+
+    /** Lets the guest at a ghost's wheel off where it is. */
+    public void unseatGhost(long id) {
+        ghosts.unseat(id);
+    }
+
+    public boolean ghostAlive(long id) {
+        return ghosts.alive(id);
+    }
+
+    /** Takes a ghost away (a guest at its wheel stays: it is the caller's to remove). */
+    public void removeGhost(long id) {
+        ghosts.remove(id);
     }
 }
