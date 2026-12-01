@@ -2,7 +2,7 @@
 
 기획: `docs/plans/5세대_최종안.md` 4.0 – 4.2. 그림: `tools/assetgen/models/vehicles_truck5.py`, 아이콘
 `tools/assetgen/vehicle_icons_truck5.py`, 이것만 쓰기 · 미리보기 `tools/assetgen/truck5_assets.py` (build.py 에도 등록됨).
-아이템 yml · Java 는 아직 없음: 아래 수치로 연결하면 됨.
+연결: `content/stsv/items/vehicles_truck5.yml` (`vehicle.semi`, 코어 `SemiSpec` · `SemiView` · `SemiSway`), 경제 `contract/TruckModule` · `ContractModule`.
 
 ## 좌표 약속
 

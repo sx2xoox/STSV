@@ -78,6 +78,8 @@ public final class ContractModule extends EcoModule {
     /** the live side of contracts on their way (RUNNING, carried by their taker), by contract id */
     private final Map<Long, Run> runs = new HashMap<>();
     private int today;
+    /** how many contracts each player took today (read once a day from the store, then counted here) */
+    private final Map<UUID, Integer> takenToday = new HashMap<>();
     private double metal = 1;
     private long ticks;
 
@@ -104,6 +106,7 @@ public final class ContractModule extends EcoModule {
         every(1L, this::tick);
         admin();
         eco.onReset(() -> {
+            takenToday.clear();
             for (Run r : runs.values()) r.props.remove();
             runs.clear();
             contracts.clear();
@@ -145,6 +148,7 @@ public final class ContractModule extends EcoModule {
 
     private void newDay(int day) {
         today = day;
+        takenToday.clear();
         // the price follows the mining and steel companies' mean price since the last day turn (at most a step a day)
         double index = industryIndex();
         double before = Double.parseDouble(eco.kv().get("contract.metal.index", "0"));
@@ -230,7 +234,8 @@ public final class ContractModule extends EcoModule {
         if (!c.open()) return "contract.why-gone";
         long holding = contracts.values().stream().filter(x -> x.held() && u.equals(x.taker)).count();
         if (holding >= spec.atOnce()) return "contract.why-one";
-        if (store.taken(u, today) >= spec.perDay()) return "contract.why-day";
+        if (takenToday(u) >= spec.perDay()) return "contract.why-day";
+        takenToday.merge(u, 1, Integer::sum);
         c.status = Contract.Status.TAKEN;
         c.taker = u;
         c.takerName = p.getName();
@@ -242,6 +247,10 @@ public final class ContractModule extends EcoModule {
         p.playSound(p.getLocation(), Sound.ITEM_BOOK_PAGE_TURN, 0.8f, 1.0f);
         eco.getLogger().info("[계약] " + p.getName() + " 님이 #" + c.id + " (" + c.kind + " " + c.target + " → " + c.dock + ") 받음");
         return null;
+    }
+
+    private int takenToday(UUID u) {
+        return takenToday.computeIfAbsent(u, k -> store.taken(k, today));
     }
 
     /** Gives a contract up: it is over (it still counts as one of the day's). */
@@ -299,7 +308,7 @@ public final class ContractModule extends EcoModule {
         }
         for (int i = B_LIST; i < 54; i++) inv.setItem(i, pane(Material.GRAY_STAINED_GLASS_PANE, " "));
         ItemStack info = pane(Material.GOLD_NUGGET, Lang.raw("contract.info-title"));
-        int done = store.taken(p.getUniqueId(), today);
+        int done = takenToday(p.getUniqueId());
         info.editMeta(m -> m.lore(List.of(Lang.item("contract.info-metal", "pct", pct(metal)), Lang.item("contract.info-day", "done", done, "max", spec.perDay()),
                 Lang.item("contract.info-how"))));
         inv.setItem(B_INFO, info);
