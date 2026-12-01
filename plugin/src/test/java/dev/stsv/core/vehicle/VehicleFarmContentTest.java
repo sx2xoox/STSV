@@ -74,7 +74,9 @@ class VehicleFarmContentTest {
                 assertEquals(2, t.unit().wheels().size(), "two wheels on one axle: it turns about it");
                 assertTrue(t.tongue() > t.unit().length() / 2, "the tongue reaches out past its front");
             }
-            assertTrue(s.train().jackknife() >= 35 && s.train().jackknife() <= 55, "a jack-knife limit");
+            assertTrue(s.train().jackknife() >= 35 && s.train().jackknife() <= 65, "a jack-knife limit");
+            assertTrue(s.train().reverseLimit() >= 30 && s.train().reverseLimit() < s.train().jackknife(), "backing up stops before it");
+            assertTrue(Math.abs(s.train().rearAxle()) < s.length() / 2, "it turns about a point on itself");
             assertTrue(s.pulled() == false && s.cargo() != null);
             assertEquals(1.0, s.stepHeight(), 1e-9, "one-block ledges, like the others");
             // every seat inside its unit

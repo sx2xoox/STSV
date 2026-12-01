@@ -94,9 +94,18 @@ public record VehicleSpec(
      * @param drift      it drifts ({@link Drift}), or null
      * @param dress      its moving parts and name plates ({@link Dress})
      * @param fun        what a 특별 탈것 does besides driving ({@link FunSpec}: bouncing, hovering, bucking ...), or null
+     * @param oriented   its collision footprint is one box turned with it (a train's towed unit: {@link VehiclePhysics#footprint}),
+     *                   not a row of axis-aligned squares
      */
-    public record Extras(double lean, List<Spinner> spinners, boolean allTerrain, boolean overCap, Drift drift, Dress dress, FunSpec fun) {
+    public record Extras(double lean, List<Spinner> spinners, boolean allTerrain, boolean overCap, Drift drift, Dress dress, FunSpec fun,
+                         boolean oriented) {
         public static final Extras NONE = new Extras(0, List.of(), false, false, null, Dress.NONE, null);
+        /** A towed unit's: nothing but the turned collision box. */
+        public static final Extras TOWED = new Extras(0, List.of(), false, false, null, Dress.NONE, null, true);
+
+        public Extras(double lean, List<Spinner> spinners, boolean allTerrain, boolean overCap, Drift drift, Dress dress, FunSpec fun) {
+            this(lean, spinners, allTerrain, overCap, drift, dress, fun, false);
+        }
 
         public Extras(double lean, List<Spinner> spinners, boolean allTerrain, boolean overCap, Drift drift, Dress dress) {
             this(lean, spinners, allTerrain, overCap, drift, dress, null);

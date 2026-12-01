@@ -56,11 +56,36 @@ final class TrainView {
     private double walked;
     /** the gait or a part changed since last drawn */
     private boolean animating = true;
+    /**
+     * Per towed unit, as drawn: its pitch (degrees, + = its front up: its tongue's end held at the hitch's height), how
+     * far it is drawn below where it is (a step up it took this tick shown over a few: {@link TrainPose#lag}), its height
+     * last tick, its wheels' roll as shown and the pose last sent (to send the wheels' only when it changed).
+     */
+    private final double[] pitch, lag, lastY, shownRoll, sentRoll, sentPitch, sentLag, rolled;
+    /** blocks rolled since the last creak, per towed unit */
+    private final double[] creak;
+    /** the driven unit's way last tick (-1, 0, 1: a coupling's clank when the slack is taken up), the tick of the last jolt */
+    private int way;
+    private long jolted = Long.MIN_VALUE / 2;
 
     TrainView(TrainSpec spec, List<VehiclePhysics.State> units) {
         this.spec = spec;
         this.units = units;
         this.spin = new double[spec.parts().size()];
+        int n = spec.trailers().size();
+        pitch = new double[n];
+        lag = new double[n];
+        lastY = new double[n];
+        shownRoll = new double[n];
+        sentRoll = new double[n];
+        sentPitch = new double[n];
+        sentLag = new double[n];
+        rolled = new double[n];
+        creak = new double[n];
+        for (int i = 0; i < n && i < units.size(); i++) {
+            lastY[i] = units.get(i).y;
+            shownRoll[i] = sentRoll[i] = rolled[i] = units.get(i).roll;
+        }
     }
 
     // ------------------------------------------------------------------------------------------
@@ -76,13 +101,16 @@ final class TrainView {
             VehicleSpec u = tr.unit();
             VehicleLight.Shown l = unitLight(i);
             l.jump(VehicleLight.sample(st.x, st.y, st.z, st.yaw, VehicleLight.probes(u), world));
-            bodies.add(display(v, st, s, model(tr.model()), scaled(tr.bodyScale()), u, l));
+            pose(v, i);
+            Location at = origin(v.world, st, tr, s);
+            bodies.add(display(v, at, s, model(tr.model()), body(i), u, l));
             List<ItemDisplay> ws = new ArrayList<>();
-            for (int w = 0; w < u.wheels().size(); w++) ws.add(display(v, st, s, model(u.wheelModel()), wheel(u, w, st.roll), u, l));
+            for (int w = 0; w < u.wheels().size(); w++) ws.add(display(v, at, s, model(u.wheelModel()), wheel(i, w), u, l));
             wheels.add(ws);
             NamespacedKey stage = stage(cargo, i + 1);
             loadShown.add(stage);
-            loads.add(tr.cargo() == null ? null : display(v, st, s, model(stage), part(tr.cargo().at()), u, l));
+            loads.add(tr.cargo() == null ? null : display(v, at, s, model(stage), load(i), u, l));
+            sent(i);
             List<Interaction> hs = new ArrayList<>();
             for (int q = 0; q < u.squares(); q++) {
                 double[] c = VehiclePhysics.world(st.x, st.y, st.z, st.yaw, new VehicleSpec.Vec(0, 0, u.squareOffset(q)));
@@ -100,10 +128,11 @@ final class TrainView {
         }
         TrainSpec.Animal a = spec.animal();
         if (a != null) {
-            for (TrainSpec.Leg l : a.legs()) legs.add(display(v, v.st, s, model(l.model()), leg(l, 0), v.spec, v.light));
-            if (a.head() != null) head = display(v, v.st, s, model(a.head()), headPose(0), v.spec, v.light);
+            for (TrainSpec.Leg l : a.legs()) legs.add(display(v, at(v.world, v.st, s), s, model(l.model()), leg(l, 0), v.spec, v.light));
+            if (a.head() != null) head = display(v, at(v.world, v.st, s), s, model(a.head()), headPose(0), v.spec, v.light);
         }
-        for (int i = 0; i < spec.parts().size(); i++) parts.add(display(v, v.st, s, model(spec.parts().get(i).model()), spun(i), v.spec, v.light));
+        for (int i = 0; i < spec.parts().size(); i++)
+            parts.add(display(v, at(v.world, v.st, s), s, model(spec.parts().get(i).model()), spun(i), v.spec, v.light));
         animating = true;
         for (Map.Entry<Integer, Integer> h : hidden.entrySet()) shown(h.getKey(), h.getValue(), cargo);
     }
@@ -170,9 +199,9 @@ final class TrainView {
         unitOf.clear();
     }
 
-    private ItemDisplay display(LiveVehicle v, VehiclePhysics.State st, VehicleModule.Settings s, ItemStack shown, Transformation t, VehicleSpec u,
+    private ItemDisplay display(LiveVehicle v, Location where, VehicleModule.Settings s, ItemStack shown, Transformation t, VehicleSpec u,
                                 VehicleLight.Shown light) {
-        return v.world.spawn(at(v.world, st, s), ItemDisplay.class, d -> {
+        return v.world.spawn(where, ItemDisplay.class, d -> {
             d.setPersistent(false);
             d.setItemStack(shown);
             d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
@@ -187,6 +216,88 @@ final class TrainView {
 
     private static Location at(World w, VehiclePhysics.State st, VehicleModule.Settings s) {
         return new Location(w, st.x, st.y, st.z, (float) (st.yaw + s.yawOffset()), 0);
+    }
+
+    /**
+     * Where a towed unit's entities stand: on its hitch (the end of its tongue, at its own ground height), facing its way.
+     * The client glides a display's place in a straight line and its turn about that place: standing on the joint, the
+     * joint glides the same way on both units and never opens up between ticks (from the unit's middle it swung wide).
+     */
+    private static Location origin(World w, VehiclePhysics.State st, TrainSpec.Trailer tr, VehicleModule.Settings s) {
+        double[] f = VehiclePhysics.forward(st.yaw);
+        return new Location(w, st.x + f[0] * tr.front(), st.y, st.z + f[1] * tr.front(), (float) (st.yaw + s.yawOffset()), 0);
+    }
+
+    /** A point of towed unit i (its own frame, from its centre) as drawn from its hitch: pitched about its axle, lowered by its lag. */
+    private Vector3f drawn(int i, VehicleSpec.Vec p, Quaternionf q) {
+        TrainSpec.Trailer tr = spec.trailers().get(i);
+        Vector3f pivot = local(new VehicleSpec.Vec(0, tr.unit().wheelRadius(), tr.axle() - tr.front()));
+        Vector3f at = local(new VehicleSpec.Vec(p.right(), p.up(), p.forward() - tr.front()));
+        return at.sub(pivot).rotate(q).add(pivot).add(0, (float) lag[i], 0);
+    }
+
+    /** Towed unit i's pitch as a display rotation (display +x rotation lowers the front). */
+    private Quaternionf pitched(int i) {
+        return new Quaternionf().rotateX((float) -Math.toRadians(pitch[i]));
+    }
+
+    private Transformation body(int i) {
+        TrainSpec.Trailer tr = spec.trailers().get(i);
+        Quaternionf q = pitched(i);
+        float sc = tr.bodyScale();
+        return new Transformation(drawn(i, new VehicleSpec.Vec(0, 0, tr.origin()), q), q, new Vector3f(sc, sc, sc), new Quaternionf());
+    }
+
+    private Transformation load(int i) {
+        Quaternionf q = pitched(i);
+        return new Transformation(drawn(i, spec.trailers().get(i).cargo().at(), q), q, new Vector3f(1, 1, 1), new Quaternionf());
+    }
+
+    private Transformation wheel(int i, int w) {
+        VehicleSpec u = spec.trailers().get(i).unit();
+        Quaternionf q = pitched(i);
+        return new Transformation(drawn(i, u.wheels().get(w).at(), q), q, new Vector3f(1, 1, 1), new Quaternionf().rotateX((float) shownRoll[i]));
+    }
+
+    /**
+     * Towed unit i's pose this tick ({@link TrainPose}): its step-up lag (eased), its wheels' roll as shown (at most
+     * {@link TrainPose#MAX_ROLL} a tick: a wheel turned half a turn or more between two updates seems to spin backwards),
+     * its pitch from the hitch's height.
+     */
+    private void pose(LiveVehicle v, int i) {
+        VehiclePhysics.State st = units.get(i);
+        TrainSpec.Trailer tr = spec.trailers().get(i);
+        double d = st.roll - rolled[i];
+        if (d > Math.PI * 2) d -= Math.PI * 4;
+        if (d < -Math.PI * 2) d += Math.PI * 4;
+        rolled[i] = st.roll;
+        shownRoll[i] = (shownRoll[i] + Math.clamp(d, -TrainPose.MAX_ROLL, TrainPose.MAX_ROLL)) % (Math.PI * 4);
+        double hy;
+        if (i == 0) {
+            hy = v.st.y + tr.hitch().up();
+        } else {
+            TrainSpec.Trailer ft = spec.trailers().get(i - 1);
+            hy = TrainPose.pitchedUp(units.get(i - 1).y + lag[i - 1], tr.hitch(), ft.axle(), ft.unit().wheelRadius(), pitch[i - 1]);
+        }
+        pitch[i] = TrainPose.pitch(hy, st.y + lag[i] + tr.hitch().up(), tr.tongue());
+    }
+
+    /** Once a tick: towed unit i's step-up lag after it rose (or fell) since last tick. */
+    private void ease(int i) {
+        double y = units.get(i).y;
+        lag[i] = TrainPose.lag(lag[i], y - lastY[i]);
+        lastY[i] = y;
+    }
+
+    private void sent(int i) {
+        sentRoll[i] = shownRoll[i];
+        sentPitch[i] = pitch[i];
+        sentLag[i] = lag[i];
+    }
+
+    /** Whether unit i is drawn other than last sent. */
+    private boolean changed(int i) {
+        return Math.abs(sentPitch[i] - pitch[i]) > 1e-3 || Math.abs(sentLag[i] - lag[i]) > 1e-4;
     }
 
     private static ItemStack model(NamespacedKey key) {
@@ -205,13 +316,6 @@ final class TrainView {
         return new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(scale, scale, scale), new Quaternionf());
     }
 
-    private static Transformation part(VehicleSpec.Vec at) {
-        return new Transformation(local(at), new Quaternionf(), new Vector3f(1, 1, 1), new Quaternionf());
-    }
-
-    private static Transformation wheel(VehicleSpec u, int i, double roll) {
-        return new Transformation(local(u.wheels().get(i).at()), new Quaternionf(), new Vector3f(1, 1, 1), new Quaternionf().rotateX((float) roll));
-    }
 
     /** A leg swung forward by the gait about its hip (display +x rotation swings the foot back). */
     private Transformation leg(TrainSpec.Leg l, double degrees) {
@@ -241,18 +345,15 @@ final class TrainView {
     void move(LiveVehicle v, VehicleModule.Settings s) {
         for (int i = 0; i < units.size() && i < bodies.size(); i++) {
             VehiclePhysics.State st = units.get(i);
-            VehicleSpec u = spec.trailers().get(i).unit();
-            Location at = at(v.world, st, s);
+            TrainSpec.Trailer tr = spec.trailers().get(i);
+            VehicleSpec u = tr.unit();
+            ease(i);
+            pose(v, i);
+            Location at = origin(v.world, st, tr, s);
             bodies.get(i).teleport(at);
             if (loads.get(i) != null) loads.get(i).teleport(at);
-            List<ItemDisplay> ws = wheels.get(i);
-            for (int w = 0; w < ws.size(); w++) {
-                ItemDisplay d = ws.get(w);
-                d.teleport(at);
-                d.setInterpolationDelay(0);
-                d.setInterpolationDuration(s.smoothing());
-                d.setTransformation(wheel(u, w, st.roll));
-            }
+            for (ItemDisplay d : wheels.get(i)) d.teleport(at);
+            redraw(i, s);
             List<Interaction> hs = hits.get(i);
             for (int q = 0; q < hs.size(); q++) {
                 double[] c = VehiclePhysics.world(st.x, st.y, st.z, st.yaw, new VehicleSpec.Vec(0, 0, u.squareOffset(q)));
@@ -263,7 +364,87 @@ final class TrainView {
         for (ItemDisplay l : legs) l.teleport(at);
         if (head != null) head.teleport(at);
         for (ItemDisplay p : parts) p.teleport(at);
+        movedNow = true;
     }
+
+    /** {@link #move} ran this tick (it eased the step-up lag already). */
+    private boolean movedNow;
+
+    /** Sends unit i's transformations that changed: the body and load with its pose, the wheels with it or their roll. */
+    private void redraw(int i, VehicleModule.Settings s) {
+        boolean posed = changed(i), rolledOn = Math.abs(sentRoll[i] - shownRoll[i]) > 1e-4;
+        if (!posed && !rolledOn) return;
+        if (posed) {
+            pose(bodies.get(i), body(i), s);
+            if (loads.get(i) != null) pose(loads.get(i), load(i), s);
+        }
+        List<ItemDisplay> ws = wheels.get(i);
+        for (int w = 0; w < ws.size(); w++) pose(ws.get(w), wheel(i, w), s);
+        sent(i);
+    }
+
+    /**
+     * Every tick, moved or not: a step up still being shown eases on (the train may have stopped on the step), and the
+     * train's sounds: a trailer's creak as it rolls, the couplings' clank as the slack is taken up, the jolt of backing
+     * up to the limit ({@link VehiclePhysics.State#jackknifed}).
+     */
+    void tick(LiveVehicle v, VehicleModule.Settings s, long ticks) {
+        boolean easing = false;
+        for (int i = 0; i < units.size() && !movedNow; i++) easing |= lag[i] != 0 || units.get(i).y != lastY[i];
+        if (easing) {
+            // (a unit's pitch hangs on the one in front: all of them, front to back)
+            for (int i = 0; i < units.size() && i < bodies.size(); i++) {
+                ease(i);
+                pose(v, i);
+                redraw(i, s);
+            }
+        }
+        movedNow = false;
+        // the couplings' slack taken up: starting off, or changing from forward to backing up
+        int now = v.st.speed > 0.3 ? 1 : v.st.speed < -0.3 ? -1 : 0;
+        if (now != 0 && now != way && !units.isEmpty()) {
+            double[] h = TrainPhysics.hitch(v.st, spec.trailers().getFirst());
+            v.world.playSound(new Location(v.world, h[0], h[1], h[2]), org.bukkit.Sound.BLOCK_CHAIN_STEP, SoundCategory.NEUTRAL, 0.45f,
+                    0.75f + 0.1f * (float) Math.random());
+        }
+        if (now != 0) way = now;
+        else if (v.st.speed == 0) way = 0;
+        if (v.st.jackknifed && ticks - jolted > JOLT_GAP) {
+            jolted = ticks;
+            double[] h = TrainPhysics.hitch(v.st, spec.trailers().getFirst());
+            Location at = new Location(v.world, h[0], h[1], h[2]);
+            v.world.playSound(at, org.bukkit.Sound.BLOCK_IRON_TRAPDOOR_CLOSE, SoundCategory.NEUTRAL, 0.6f, 0.6f);
+            v.world.playSound(at, org.bukkit.Sound.BLOCK_CHAIN_HIT, SoundCategory.NEUTRAL, 0.5f, 0.7f);
+        } else if (v.st.jackknifed) {
+            jolted = ticks;   // still held there (S held): one jolt, not one a tick
+        }
+        for (int i = 0; i < units.size(); i++) {
+            VehiclePhysics.State u = units.get(i);
+            if (!u.onGround) continue;
+            creak[i] += Math.abs(u.speed) * VehiclePhysics.DT;
+            if (creak[i] < CREAK_EVERY) continue;
+            creak[i] %= CREAK_EVERY;
+            v.world.playSound(new Location(v.world, u.x, u.y, u.z), org.bukkit.Sound.BLOCK_LADDER_STEP, SoundCategory.NEUTRAL, 0.18f,
+                    0.55f + 0.15f * (float) Math.random());
+        }
+    }
+
+    /**
+     * Whether a towed unit is still on its way somewhere with the driven unit standing: falling, just off the ground, a
+     * step up still being shown. The module keeps the train moving every tick until it has settled (it fell in stutters
+     * when only the driven unit was asked).
+     */
+    boolean unsettled() {
+        for (int i = 0; i < units.size(); i++) {
+            VehiclePhysics.State u = units.get(i);
+            if (!u.onGround || u.vy > 0 || u.vy < -VehiclePhysics.GRAVITY - 1e-9 || u.speed != 0 || lag[i] != 0) return true;
+        }
+        return false;
+    }
+
+    /** Blocks a towed unit rolls between creaks; ticks between two jolts of backing up to the limit. */
+    static final double CREAK_EVERY = 2.6;
+    static final int JOLT_GAP = 12;
 
     /**
      * The driven unit's moving parts this tick: it moved `along` blocks along its facing. The animal walks (legs, head,
@@ -382,8 +563,15 @@ final class TrainView {
 
     /** Where a seat is, facing its unit's way. */
     Location seat(LiveVehicle v, int seat) {
-        VehiclePhysics.State st = state(v, spec.seatUnit(seat));
-        double[] c = VehiclePhysics.world(st.x, st.y, st.z, st.yaw, v.spec.seats().get(seat));
+        int unit = spec.seatUnit(seat);
+        VehiclePhysics.State st = state(v, unit);
+        VehicleSpec.Vec at = v.spec.seats().get(seat);
+        double[] c = VehiclePhysics.world(st.x, st.y, st.z, st.yaw, at);
+        if (unit >= 1 && unit <= units.size()) {
+            // on a towed unit: lifted with its pitch about its axle and its step-up lag, as it is drawn
+            int i = unit - 1;
+            c[1] += lag[i] + (at.forward() - spec.trailers().get(i).axle()) * Math.sin(Math.toRadians(pitch[i]));
+        }
         return new Location(v.world, c[0], c[1], c[2], st.yaw, 0);
     }
 

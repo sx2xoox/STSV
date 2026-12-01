@@ -150,8 +150,10 @@ class TrainPhysicsTest {
         TrainSpec t = train(1.6).train();
         assertEquals(1f, TrainPhysics.turnScale(0, -3, t), 1e-6, "straight: full turn");
         assertEquals(1f, TrainPhysics.turnScale((float) (-CAP * 0.5), -3, t), 1e-6, "half way: full turn");
-        assertTrue(TrainPhysics.turnScale((float) (-CAP * 0.8), -3, t) < 1, "near the limit: slower");
-        assertEquals(0.5f, TrainPhysics.turnScale((float) (-CAP * 0.8), -3, t), 1e-4, "80 %: half (slowing from 60 %)");
+        assertEquals(1f, TrainPhysics.turnScale((float) (-CAP * 0.8), -3, t), 1e-6, "80 %: still full lock (the old limiter halved it here)");
+        assertTrue(TrainPhysics.turnScale((float) (-CAP + 1), -3, t) < 0.5, "a degree from the limit: eased in");
+        assertEquals((float) (TrainPhysics.CLOSE / 3), TrainPhysics.turnScale((float) (-CAP + 1), -3, t), 1e-4,
+                "the angle closes a share of the room left a tick");
         assertEquals(0f, TrainPhysics.turnScale((float) -CAP, -3, t), 1e-6, "at the limit: no further");
         assertEquals(1f, TrainPhysics.turnScale((float) -CAP, 3, t), 1e-6, "turning back straight is never slowed");
         assertEquals(1f, TrainPhysics.turnScale((float) -CAP, 0, t), 1e-6);
@@ -301,7 +303,7 @@ class TrainPhysicsTest {
                     if (ok) {
                         run = 0;
                     } else {
-                        held++;
+                        if (!head.jackknifed) held++;   // (backing up to the limit stops it on purpose)
                         if (++run == 40) {
                             assertTrue(canLeave(head, units, s, t), id + " wedged (seed " + seed + ", tick " + i + ", at " + head.x + " " + head.z + ")");
                             fwd = !fwd;          // a driver backs out

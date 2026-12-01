@@ -9,20 +9,25 @@ import java.util.List;
  *
  * <ul>
  *   <li><b>The driven unit</b> drives like any vehicle ({@link VehiclePhysics#step}: the driver's keys, gravity, steps,
- *       walls, hazards), its top speed lowered by the ground under the train ({@link #groundFactor}: farmland, mud...).</li>
+ *       walls, hazards), its top speed lowered by the ground under the train ({@link #groundFactor}: farmland, mud...,
+ *       and water, sticky blocks and rough ground under any unit). It turns about its rear axle
+ *       ({@link TrainSpec#rearAxle}, the bicycle model: {@link VehiclePhysics#trainTurn}) with its front wheels' angle as
+ *       they turn in, so the hitch behind it does not first swing the trailer (and whoever sits on it) the wrong way.</li>
  *   <li><b>Each towed unit</b> follows the hitch on the unit in front of it like the hand cart follows its puller
  *       ({@link CartPull#target}: it turns about its axle so its tongue points at the hitch, its axle a tongue's length
  *       behind it), with the same moves (gravity, a one-block step up, never into a block, not onto lava or into deep
  *       water). Reversing pushes it back the same way.</li>
  *   <li><b>Jack-knife limit</b>: driving never bends two units to more than {@link TrainSpec#jackknife} degrees: a
- *       towed unit is held at it about its hitch; steering that bends the train further turns slower from
- *       {@link TrainSpec#slowFrom} of the limit on and not at all at it ({@link #turnScale}). Only a block can push a
- *       unit further ({@link #OVER}).</li>
+ *       towed unit is held at it about its hitch; steering that would bend the train past it next tick is eased in so
+ *       it closes on the limit smoothly ({@link #turnScale}: by the angle the train would stand at, so full lock stays
+ *       full lock until close to it). Only a block can push a unit further ({@link #OVER}).</li>
+ *   <li><b>Backing up</b> past {@link TrainSpec#reverseLimit}: the train stops there with a jolt
+ *       ({@link VehiclePhysics.State#jackknifed}) instead of the trailer being dragged sideways at the limit.</li>
  *   <li><b>Pushed aside</b>: a towed unit that meets a block on its way swings about its hitch to the nearest place it
  *       fits ({@link #followOne}): it slides along a post or a wall's corner instead of holding the train.</li>
  *   <li><b>Stuck</b>: when a towed unit cannot get to its hitch even so (a gap too narrow, a ledge too high, lava
- *       ahead), the whole train stays where it was this tick and stops: no unit ever goes into a block and the
- *       train never comes apart.</li>
+ *       ahead), the train goes only as far as it can this tick (half, a quarter of the way: it slows against it) or
+ *       stays where it was and stops: no unit ever goes into a block and the train never comes apart.</li>
  * </ul>
  */
 public final class TrainPhysics {
@@ -49,6 +54,31 @@ public final class TrainPhysics {
         return VehiclePhysics.world(front.x, front.y, front.z, front.yaw, trailer.hitch());
     }
 
+    /** Where a towed unit's (effective) axle is in the world: {x, z}. */
+    public static double[] axle(VehiclePhysics.State st, TrainSpec.Trailer tr) {
+        double[] f = VehiclePhysics.forward(st.yaw);
+        return new double[]{st.x + f[0] * tr.axle(), st.z + f[1] * tr.axle()};
+    }
+
+    /** Where a towed unit wants to be (its state's place, {x, z, yaw}) for its hitch at (hx, hz), at most cap degrees off frontYaw. */
+    static double[] targetUnit(VehiclePhysics.State st, TrainSpec.Trailer tr, double hx, double hz, float frontYaw, double cap) {
+        double[] a = axle(st, tr);
+        double[] w = target(a[0], a[1], st.yaw, hx, hz, tr.tongue(), frontYaw, cap);
+        return at(tr, hx, hz, (float) w[2]);
+    }
+
+    /** A towed unit's place {x, z, yaw} facing yaw with its tongue's end on the hitch (hx, hz). */
+    static double[] at(TrainSpec.Trailer tr, double hx, double hz, float yaw) {
+        double[] f = VehiclePhysics.forward(yaw);
+        return new double[]{hx - f[0] * tr.front(), hz - f[1] * tr.front(), yaw};
+    }
+
+    /** How far (degrees) a towed unit would stand from the unit in front if it just followed its hitch (no limit). */
+    static float wanted(VehiclePhysics.State front, VehiclePhysics.State st, TrainSpec.Trailer tr) {
+        double[] h = hitch(front, tr), a = axle(st, tr);
+        return VehicleSeats.signed(front.yaw - (float) CartPull.target(a[0], a[1], st.yaw, h[0], h[2], tr.tongue())[2]);
+    }
+
     /** The angle between two units (degrees, -180 .. 180): + = the front one turned right of the one behind it. */
     public static float angle(VehiclePhysics.State front, VehiclePhysics.State back) {
         return VehicleSeats.signed(front.yaw - back.yaw);
@@ -71,14 +101,54 @@ public final class TrainPhysics {
     }
 
     /**
-     * How much of a turn the driven unit makes (0 .. 1): all of it, unless it bends the train further (yawDelta the same
-     * way as the angle to the first towed unit) past slowFrom of the limit; from there less and less, nothing at it.
+     * The share of the remaining room to the jack-knife limit the angle may close in one tick ({@link #turnScale}): it
+     * closes on the limit in smaller and smaller steps, never snapping onto it.
      */
+    public static final double CLOSE = 0.35;
+
+    /**
+     * How much of a turn the driven unit makes (0 .. 1), by the angle the train would stand at after it: now (angle),
+     * after the whole turn (full) and after no turn (none). All of it while that stays within slowFrom of the limit or
+     * does not bend the train further; past that the angle may grow by {@link #CLOSE} of the room left to the limit a
+     * tick, the turn cut to what fits that (nothing at the limit).
+     */
+    public static float turnScale(float angle, float full, float none, TrainSpec t) {
+        double a = Math.abs(full), n = Math.abs(none);
+        if (a <= n + 1e-6 || a <= t.slowFrom() * t.jackknife()) return 1f;
+        double room = Math.max(n, Math.abs(angle) + Math.max(0, t.jackknife() - Math.abs(angle)) * CLOSE);
+        if (a <= room) return 1f;
+        return (float) Math.clamp((room - n) / (a - n), 0, 1);
+    }
+
+    /** {@link #turnScale(float, float, float, TrainSpec)} not counting the trailer's own swing this tick: yawDelta is the turn. */
     public static float turnScale(float angle, float yawDelta, TrainSpec t) {
-        if (yawDelta == 0 || Math.signum(yawDelta) != Math.signum(angle)) return 1f;
-        double share = Math.abs(angle) / t.jackknife();
-        if (share <= t.slowFrom()) return 1f;
-        return (float) Math.clamp((1 - share) / (1 - t.slowFrom()), 0, 1);
+        return turnScale(angle, angle + yawDelta, angle, t);
+    }
+
+    /**
+     * How much of its turn (degrees, this tick) the driven unit makes: the angle to the first towed unit after the turn
+     * and the move, the towed unit following its hitch (ignoring blocks), with and without it ({@link #turnScale}).
+     */
+    public static float turnScale(VehiclePhysics.State head, VehiclePhysics.State first, VehicleSpec s, float turn) {
+        if (turn == 0) return 1f;
+        TrainSpec t = s.train();
+        TrainSpec.Trailer tr = t.trailers().getFirst();
+        float now = angle(head, first);
+        // a unit whose facing waits for room (it could not turn against a block) stands further round than its hitch
+        // says: that much more on whatever it is about to do
+        float lagging = VehicleSeats.signed(now - wanted(head, first, tr));
+        return turnScale(now, predict(head, first, tr, t.rearAxle(), turn) + lagging, predict(head, first, tr, t.rearAxle(), 0) + lagging, t);
+    }
+
+    /** The angle between the driven unit and the first towed unit after turning by turn about its rear axle and moving a tick. */
+    private static float predict(VehiclePhysics.State head, VehiclePhysics.State first, TrainSpec.Trailer tr, double rearAxle, float turn) {
+        VehiclePhysics.State h = copy(head);
+        float yaw = VehiclePhysics.wrap(h.yaw + turn);
+        double[] f0 = VehiclePhysics.forward(h.yaw), f1 = VehiclePhysics.forward(yaw);
+        h.x += (f0[0] - f1[0]) * rearAxle + f1[0] * h.speed * VehiclePhysics.DT;
+        h.z += (f0[1] - f1[1]) * rearAxle + f1[1] * h.speed * VehiclePhysics.DT;
+        h.yaw = yaw;
+        return wanted(h, first, tr);
     }
 
     /** The towed units laid out straight behind the driven one (a new train, or one whose saved layout does not fit). */
@@ -95,12 +165,30 @@ public final class TrainPhysics {
         return out;
     }
 
-    /** Puts a towed unit on the line from its hitch along its own yaw (keeps its y), a tongue behind the hitch. */
+    /**
+     * The angle (degrees) the first towed unit settles at when the driven unit's rear axle runs round a circle of radius
+     * r1 (the kinematic steady turn: asin(L / sqrt(r1^2 + c^2)) - atan(c / r1), c the hitch ahead of the rear axle, L the
+     * tongue); 180 when it has none (the tongue longer than the hitch's radius: it folds on until its limit). Backing up
+     * at full lock can straighten a train only from a smaller angle than this, so a reverse limit belongs below it.
+     */
+    public static double steadyAngle(TrainSpec t, double r1) {
+        TrainSpec.Trailer tr = t.trailers().getFirst();
+        double c = tr.hitch().forward() - t.rearAxle(), rk = Math.hypot(r1, c);
+        if (tr.tongue() >= rk) return 180;
+        return Math.toDegrees(Math.asin(tr.tongue() / rk) - Math.atan(c / r1));
+    }
+
+    /** The radius (blocks) the driven unit's rear axle runs round at full lock at low speed (at or below turn-speed). */
+    public static double tightest(VehicleSpec s) {
+        return s.turnSpeed() / Math.toRadians(s.turnRate());
+    }
+
+    /** Puts a towed unit on the line from its hitch along its own yaw (keeps its y), its axle a tongue behind the hitch. */
     public static void place(VehiclePhysics.State st, VehiclePhysics.State front, TrainSpec.Trailer tr) {
         double[] h = hitch(front, tr);
-        double[] f = VehiclePhysics.forward(st.yaw);
-        st.x = h[0] - f[0] * tr.tongue();
-        st.z = h[2] - f[1] * tr.tongue();
+        double[] p = at(tr, h[0], h[2], st.yaw);
+        st.x = p[0];
+        st.z = p[1];
     }
 
     /**
@@ -130,6 +218,20 @@ public final class TrainPhysics {
         TrainSpec t = s.train();
         double f = ground(head, s, t, g);
         for (int i = 0; i < units.size(); i++) f = Math.min(f, ground(units.get(i), t.trailers().get(i).unit(), t, g));
+        return f;
+    }
+
+    /**
+     * The top speed's share for what the towed units stand in (the driven unit's own is {@link VehiclePhysics#step}'s):
+     * water, sticky blocks, soul sand and rough ground slow a trailer as they slow any vehicle, unless the train is
+     * all-terrain (then only water and sticky blocks).
+     */
+    public static double towedSlowdown(VehicleSpec s, List<VehiclePhysics.State> units, VehiclePhysics.Terrain terrain) {
+        double f = 1;
+        for (int i = 0; i < units.size(); i++) {
+            VehiclePhysics.State u = units.get(i);
+            f = Math.min(f, VehiclePhysics.slowdown(u.x, u.y, u.z, u.yaw, s.train().trailers().get(i).unit(), terrain, s.extras().allTerrain()));
+        }
         return f;
     }
 
@@ -173,17 +275,63 @@ public final class TrainPhysics {
         before.add(copy(head));
         for (VehiclePhysics.State u : units) before.add(copy(u));
 
-        double ground = groundFactor(head, s, units, g);
-        float scale = units.isEmpty() ? 1f : turnScale(angle(head, units.getFirst()), VehiclePhysics.yawRate(head.speed, in.steer(), s), train);
+        double ground = Math.min(groundFactor(head, s, units, g), towedSlowdown(s, units, t));
+        float scale = 1f;
+        if (!units.isEmpty()) {
+            // (the turn is made at the speed it is about to have: from a standstill it still turns)
+            VehiclePhysics.State probe = copy(head);
+            probe.speed = VehiclePhysics.nextSpeed(head.speed, in.forward(), in.backward(), s, ground, cap, accelScale);
+            scale = turnScale(probe, units.getFirst(), s, VehiclePhysics.trainTurn(probe, in, s));
+        }
         VehiclePhysics.step(head, in, s, t, Math.min(s.speed(), cap) * ground, scale, bonus, cap * ground, topScale, accelScale);
-        if (follow(before.getFirst(), head, units, train, t)) return true;
+        head.jackknifed = false;
+        boolean back = reversing(before.getFirst(), head);
+        int r = follow(before.getFirst(), head, units, train, t, back);
+        if (r == OK) return true;
         double speed = head.speed;
+        VehiclePhysics.State full = copy(head);
+        if (r == BLOCKED) {
+            // a towed unit is against something: go as far as it lets the train (it slows against it, not dead at once)
+            for (double part : new double[]{0.5, 0.25}) {
+                VehiclePhysics.State h = between(before.getFirst(), full, part);
+                if (VehiclePhysics.collides(h.x, h.y, h.z, h.yaw, s, t)) continue;
+                for (int i = 0; i < units.size(); i++) set(units.get(i), before.get(i + 1));
+                if (follow(before.getFirst(), h, units, train, t, back) == OK) {
+                    set(head, h);
+                    head.speed = speed * part;
+                    if (Math.abs(head.speed) < 0.1) head.speed = 0;
+                    return true;
+                }
+            }
+        }
         set(head, before.getFirst());
+        head.steer = full.steer;   // the driver still turns the wheel (to back out of it)
         for (int i = 0; i < units.size(); i++) set(units.get(i), before.get(i + 1));
-        head.bumped = Math.abs(speed) > 2;
+        head.bumped = r == BLOCKED && Math.abs(speed) > 2;
+        head.jackknifed = r == JACKKNIFE;
         head.speed = 0;
         return false;
     }
+
+    /** Whether the driven unit went backwards this tick (from was to now, along its facing). */
+    private static boolean reversing(VehiclePhysics.State was, VehiclePhysics.State now) {
+        double[] f = VehiclePhysics.forward(was.yaw);
+        return now.speed < 0 || (now.x - was.x) * f[0] + (now.z - was.z) * f[1] < -1e-6;
+    }
+
+    /** The driven unit part of the way from a to b (its place and facing; the rest as at b). */
+    private static VehiclePhysics.State between(VehiclePhysics.State a, VehiclePhysics.State b, double part) {
+        VehiclePhysics.State h = copy(b);
+        h.x = a.x + (b.x - a.x) * part;
+        h.y = a.y + (b.y - a.y) * part;
+        h.z = a.z + (b.z - a.z) * part;
+        h.yaw = VehiclePhysics.wrap(a.yaw + (float) (VehicleSeats.signed(b.yaw - a.yaw) * part));
+        h.roll = a.roll + (b.roll - a.roll) * part;
+        return h;
+    }
+
+    /** {@link #follow} results. */
+    static final int OK = 0, BLOCKED = 1, JACKKNIFE = 2;
 
     /**
      * Every towed unit follows its hitch (front to back), was: the driven unit before it moved this tick. false = one
@@ -191,45 +339,82 @@ public final class TrainPhysics {
      */
     public static boolean follow(VehiclePhysics.State was, VehiclePhysics.State head, List<VehiclePhysics.State> units, TrainSpec t,
                                  VehiclePhysics.Terrain terrain) {
+        return follow(was, head, units, t, terrain, false) == OK;
+    }
+
+    /**
+     * {@link #follow}: {@link #OK}, {@link #BLOCKED} (a unit cannot get to its hitch) or, backing up (reversing),
+     * {@link #JACKKNIFE}: a unit would be pushed past {@link TrainSpec#reverseLimit} (further than it already was).
+     */
+    static int follow(VehiclePhysics.State was, VehiclePhysics.State head, List<VehiclePhysics.State> units, TrainSpec t,
+                      VehiclePhysics.Terrain terrain, boolean reversing) {
+        // the hitch did not move and every unit stands: nothing to follow (a train standing with its driver in it)
+        if (was.x == head.x && was.y == head.y && was.z == head.z && was.yaw == head.yaw && resting(units, t, terrain)) {
+            for (VehiclePhysics.State u : units) u.speed = 0;
+            return OK;
+        }
         // how far each unit was folded before this tick (by where it stood: its facing may have been waiting for room)
         double[] folded = new double[units.size()];
         boolean over = false;
         VehiclePhysics.State front = was;
         for (int i = 0; i < units.size(); i++) {
             VehiclePhysics.State u = units.get(i);
-            TrainSpec.Trailer tr = t.trailers().get(i);
-            double[] h = hitch(front, tr);
-            folded[i] = Math.abs(VehicleSeats.signed(front.yaw - (float) CartPull.target(u.x, u.z, u.yaw, h[0], h[2], tr.tongue())[2]));
+            folded[i] = Math.abs(wanted(front, u, t.trailers().get(i)));
             over |= folded[i] > t.jackknife() + 1e-3;
             front = copy(u);
         }
-        if (follow(head, units, t, terrain, folded, true)) return true;
+        int r = follow(head, units, t, terrain, folded, true, reversing);
+        if (r != BLOCKED) return r;
         // a unit coming back to the limit swings the hitch of the one behind it, which may have no room for that: then
         // no unit comes back this tick
-        return over && follow(head, units, t, terrain, folded, false);
+        return over ? follow(head, units, t, terrain, folded, false, reversing) : r;
+    }
+
+    /** Every towed unit on the ground, not falling, and something under it. */
+    private static boolean resting(List<VehiclePhysics.State> units, TrainSpec t, VehiclePhysics.Terrain terrain) {
+        for (int i = 0; i < units.size(); i++) {
+            VehiclePhysics.State u = units.get(i);
+            if (!u.onGround || u.vy < -VehiclePhysics.GRAVITY - 1e-9 || u.vy > 0) return false;
+            if (!VehiclePhysics.supported(u, t.trailers().get(i).unit(), terrain)) return false;
+        }
+        return true;
     }
 
     /** Front to back; when a unit fails, all are put back where they were. */
-    private static boolean follow(VehiclePhysics.State head, List<VehiclePhysics.State> units, TrainSpec t, VehiclePhysics.Terrain terrain,
-                                  double[] folded, boolean ease) {
+    private static int follow(VehiclePhysics.State head, List<VehiclePhysics.State> units, TrainSpec t, VehiclePhysics.Terrain terrain,
+                              double[] folded, boolean ease, boolean reversing) {
         List<VehiclePhysics.State> before = new ArrayList<>();
         for (VehiclePhysics.State u : units) before.add(copy(u));
         VehiclePhysics.State front = head;
+        int r = OK;
         for (int i = 0; i < units.size(); i++) {
-            if (!followOne(front, units.get(i), t.trailers().get(i), t.jackknife(), terrain, folded[i], ease)) {
-                for (int k = 0; k < units.size(); k++) set(units.get(k), before.get(k));
-                return false;
+            TrainSpec.Trailer tr = t.trailers().get(i);
+            VehiclePhysics.State u = units.get(i);
+            if (reversing) {
+                // backing up folds a train further on its own: at the limit it stops rather than drag the unit sideways
+                double want = Math.abs(wanted(front, u, tr));
+                if (want > t.reverseLimit() + 1e-3 && want > folded[i] + 1e-4) {
+                    r = JACKKNIFE;
+                    break;
+                }
             }
-            front = units.get(i);
+            double cap = reversing ? Math.max(t.reverseLimit(), Math.min(folded[i], t.jackknife())) : t.jackknife();
+            if (!followOne(front, u, tr, cap, terrain, folded[i], ease)) {
+                r = BLOCKED;
+                break;
+            }
+            front = u;
         }
-        return true;
+        if (r != OK) for (int k = 0; k < units.size(); k++) set(units.get(k), before.get(k));
+        return r;
     }
 
     /**
      * One towed unit after the unit in front of it moved: it goes where its hitch wants it ({@link #target}). When a
      * block is in the way there, the block pushes it aside: it swings about its hitch, a little at a time
-     * ({@link #DEFLECT_STEP} degrees, to either side, the nearest first, at most {@link #DEFLECT_MAX} a tick and never
-     * more than {@link #OVER} past the jack-knife limit), to the nearest place it fits. So a trailer that brushes a post or a wall's corner
+     * ({@link #DEFLECT_STEP} degrees, to either side, the nearest first, at most {@link #DEFLECT_MAX} a tick - only when
+     * nothing else gets it past, up to {@link #DEFLECT_HARD} - and never more than {@link #OVER} past the jack-knife
+     * limit), to the nearest place it fits. So a trailer that brushes a post or a wall's corner
      * slides along it instead of holding the train, and a train that was held can always back out. false = no place
      * within that swing (a gap too narrow for it, a wall straight ahead): the caller undoes the tick.
      */
@@ -240,18 +425,11 @@ public final class TrainPhysics {
         // held at the limit. A unit a block had pushed past it (folded: how far it was folded before this tick) is not
         // thrown back: it comes back EASE degrees a tick (ease), or stays as far out as it was
         double held = Math.max(cap, Math.min(folded, cap + OVER) - (ease ? EASE : 0));
-        if (reach(st, tr, target(st.x, st.z, st.yaw, h[0], h[2], tr.tongue(), front.yaw, held), t)) return true;
+        if (reach(st, tr, targetUnit(st, tr, h[0], h[2], front.yaw, held), t)) return true;
         // a block keeps it from the limit: just as its hitch pulls it, then swung aside from there
-        double[] want = target(st.x, st.z, st.yaw, h[0], h[2], tr.tongue(), front.yaw, cap + OVER);
+        double[] want = targetUnit(st, tr, h[0], h[2], front.yaw, cap + OVER);
         if (reach(st, tr, want, t)) return true;
-        for (float d = DEFLECT_STEP; d <= DEFLECT_MAX + 1e-3; d += DEFLECT_STEP) {
-            for (int side = -1; side <= 1; side += 2) {
-                float yaw = VehiclePhysics.wrap((float) want[2] + side * d);
-                if (Math.abs(VehicleSeats.signed(front.yaw - yaw)) > cap + OVER) continue;
-                double[] f = VehiclePhysics.forward(yaw);
-                if (reach(st, tr, new double[]{h[0] - f[0] * tr.tongue(), h[2] - f[1] * tr.tongue(), yaw}, t)) return true;
-            }
-        }
+        if (deflect(st, tr, front, h, want, cap, t, DEFLECT_STEP, DEFLECT_MAX)) return true;
         // squeezed between blocks, where it cannot swing at all: it goes where its hitch wants it facing as it does
         // (its way out of a gap it got into; it turns to its hitch again as soon as there is room)
         VehiclePhysics.State a = copy(st);
@@ -259,11 +437,30 @@ public final class TrainPhysics {
             set(st, a);
             return true;
         }
+        // not even that (its facing would lag too far): a harder push aside, rather than the train wedged for good
+        return deflect(st, tr, front, h, want, cap, t, DEFLECT_MAX + DEFLECT_STEP, DEFLECT_HARD);
+    }
+
+    /** Swung aside from want about the hitch h by from .. to degrees (the nearest first) to the first place it fits. */
+    private static boolean deflect(VehiclePhysics.State st, TrainSpec.Trailer tr, VehiclePhysics.State front, double[] h, double[] want, double cap,
+                                   VehiclePhysics.Terrain t, float from, float to) {
+        for (float d = from; d <= to + 1e-3; d += DEFLECT_STEP) {
+            for (int side = -1; side <= 1; side += 2) {
+                float yaw = VehiclePhysics.wrap((float) want[2] + side * d);
+                if (Math.abs(VehicleSeats.signed(front.yaw - yaw)) > cap + OVER) continue;
+                if (reach(st, tr, at(tr, h[0], h[2], yaw), t)) return true;
+            }
+        }
         return false;
     }
 
-    /** Degrees a towed unit swings about its hitch at a time, and at most in a tick, to get past a block. */
-    public static final float DEFLECT_STEP = 0.75f, DEFLECT_MAX = 12f;
+    /**
+     * Degrees a towed unit swings about its hitch at a time, and at most in a tick, to get past a block (the nearest
+     * first: a light brush swings it a little; more than a few degrees a tick read as a jump).
+     */
+    public static final float DEFLECT_STEP = 0.5f, DEFLECT_MAX = 3f;
+    /** The most a towed unit is swung aside in a tick when nothing gentler gets it past (else the train would wedge). */
+    public static final float DEFLECT_HARD = 12f;
 
     /**
      * Degrees past the jack-knife limit a block may push a towed unit (a train folded to its limit against a post

@@ -86,6 +86,11 @@ public final class VehiclePhysics {
         public double slip;
         /** hit something hard this tick (speed lost) */
         public boolean bumped;
+        /**
+         * a train's driven unit: backing up would have bent it past its limit this tick, so it stopped there (the
+         * "덜컥" of {@link TrainPhysics#step}) instead of the trailer being dragged sideways
+         */
+        public boolean jackknifed;
         /** ticks since it was last on the ground (0 = on it) */
         public int air;
 
@@ -146,6 +151,35 @@ public final class VehiclePhysics {
         return (float) (-steer * s.turnRate() * f * Math.signum(v) * DT);
     }
 
+    /**
+     * A train's driven unit's yaw change for one tick (degrees): the bicycle model, yaw rate = v / wheelbase * tan(front
+     * wheels' angle), with the angle steer (degrees, + = left, as {@link State#steer}: it turns in over a few ticks) and the
+     * wheelbase and full lock such that full lock at turn-speed turns at the vehicle's turn-rate; faster, the lock is
+     * eased off to keep that rate (as {@link #yawRate}: the same feel at speed).
+     */
+    public static float trainTurn(double v, double steer, VehicleSpec s) {
+        if (v == 0 || steer == 0) return 0f;
+        double f = Math.min(1, Math.abs(v) / s.turnSpeed());
+        return (float) (-(steer / MAX_STEER) * s.turnRate() * f * Math.signum(v) * DT);
+    }
+
+    /** The yaw change a train's driven unit is about to make this tick with these keys (before {@link #step}). */
+    public static float trainTurn(State st, DriveInput in, VehicleSpec s) {
+        return trainTurn(st.speed, nextSteer(st.steer, in.steer()), s);
+    }
+
+    /**
+     * Where a vehicle turning about the point axle blocks forward of its centre (its rear axle) stands turned to yaw: that
+     * point stays, its centre swings round it. When a block is in the way there: as {@link #turned}.
+     */
+    static double[] pivoted(State st, float yaw, double axle, VehicleSpec s, Terrain t) {
+        if (axle == 0) return turned(st, yaw, s, t);
+        double[] f0 = forward(st.yaw), f1 = forward(yaw);
+        double x = st.x + (f0[0] - f1[0]) * axle, z = st.z + (f0[1] - f1[1]) * axle;
+        if (!collides(x, st.y, z, yaw, s, t)) return new double[]{x, z};
+        return turned(st, yaw, s, t);
+    }
+
     /** The front wheels' angle after one tick, turning towards the steer input. */
     public static double nextSteer(double now, int steer) {
         return toward(now, steer * MAX_STEER, STEER_SPEED);
@@ -169,8 +203,13 @@ public final class VehiclePhysics {
         return new double[]{x + f[0] * p.forward() + rx * p.right(), y + p.up(), z + f[1] * p.forward() + rz * p.right()};
     }
 
-    /** The collision squares {minX, minY, minZ, maxX, maxY, maxZ} of a vehicle at (x, y, z) with this yaw. */
+    /**
+     * The collision squares {minX, minY, minZ, maxX, maxY, maxZ} of a vehicle at (x, y, z) with this yaw. A towed unit
+     * ({@link VehicleSpec.Extras#oriented}) has one box turned with it instead ({@link #oriented}): a row of axis-aligned
+     * squares is up to 41 % wider than the body on a diagonal, which held trailers on posts they visibly clear.
+     */
     public static List<double[]> footprint(double x, double y, double z, float yaw, VehicleSpec s) {
+        if (s.extras().oriented()) return List.of(oriented(x, y, z, yaw, s.length() / 2, s.squareSize() / 2, s.height()));
         double[] f = forward(yaw);
         double h = s.squareSize() / 2;
         List<double[]> out = new ArrayList<>();
@@ -198,6 +237,7 @@ public final class VehiclePhysics {
      */
     static boolean overlaps(double[] a, double[] b) {
         double e = EPS;
+        if (a.length > 6) return a[1] < b[4] - e && a[4] > b[1] + e && apart(a, b, 0, 0, -e) < 0;
         return a[0] < b[3] - e && a[3] > b[0] + e && a[1] < b[4] - e && a[4] > b[1] + e && a[2] < b[5] - e && a[5] > b[2] + e;
     }
 
@@ -244,8 +284,80 @@ public final class VehiclePhysics {
         return new double[]{dx, dy, dz};
     }
 
+    // ------------------------------------------------------------------------------------------
+    // A turned box (a towed unit's footprint): {minX, minY, minZ, maxX, maxY, maxZ, cx, cz, half length, half width, fx, fz}.
+    // The first six are its axis-aligned bounds, so everything that only asks where it is (obstacles, hazards, cells)
+    // treats it as any square; overlaps and clip test it by separating axes (the world's x and z, its length and width).
+    // ------------------------------------------------------------------------------------------
+
+    /** A box of half length hl and half width hw centred on (x, z), turned to yaw, from y up by height. */
+    static double[] oriented(double x, double y, double z, float yaw, double hl, double hw, double height) {
+        double[] f = forward(yaw);
+        double ex = Math.abs(f[0]) * hl + Math.abs(f[1]) * hw, ez = Math.abs(f[1]) * hl + Math.abs(f[0]) * hw;
+        return new double[]{x - ex, y, z - ez, x + ex, y + height, z + ez, x, z, hl, hw, f[0], f[1]};
+    }
+
+    /**
+     * How far apart a turned box b (moved by (mx, mz)) and a block box o are on the axis that separates them best
+     * (blocks; below 0 = they overlap there by that much), each box widened by grow.
+     */
+    private static double apart(double[] b, double[] o, double mx, double mz, double grow) {
+        double ocx = (o[0] + o[3]) / 2, ocz = (o[2] + o[5]) / 2, ohx = (o[3] - o[0]) / 2, ohz = (o[5] - o[2]) / 2;
+        double cx = b[6] + mx - ocx, cz = b[7] + mz - ocz;
+        double hl = b[8], hw = b[9], fx = b[10], fz = b[11];
+        double ex = Math.abs(fx) * hl + Math.abs(fz) * hw, ez = Math.abs(fz) * hl + Math.abs(fx) * hw;
+        double best = Math.abs(cx) - (ex + ohx + grow);
+        best = Math.max(best, Math.abs(cz) - (ez + ohz + grow));
+        best = Math.max(best, Math.abs(cx * fx + cz * fz) - (hl + ohx * Math.abs(fx) + ohz * Math.abs(fz) + grow));
+        best = Math.max(best, Math.abs(-cx * fz + cz * fx) - (hw + ohx * Math.abs(fz) + ohz * Math.abs(fx) + grow));
+        return best;
+    }
+
+    /** {@link #clip} for a turned box: the separating axes swept along the move (exact for a move along one world axis). */
+    private static double clipOriented(double[] b, double[] o, double d, int a) {
+        if (a == 1) {
+            if (apart(b, o, 0, 0, -EPS) >= 0) return d;   // not over it
+            if (d > 0 && o[1] >= b[4] - EPS) return Math.min(d, o[1] - b[4]);
+            if (d < 0 && o[4] <= b[1] + EPS) return Math.max(d, o[4] - b[1]);
+            return d;
+        }
+        if (!(b[1] < o[4] - EPS && b[4] > o[1] + EPS)) return d;   // above or below it
+        if (apart(b, o, 0, 0, -EPS) < 0) return d;                  // already in it: no wall to it (its way out)
+        double mx = a == 0 ? 1 : 0, mz = a == 2 ? 1 : 0;
+        double ocx = (o[0] + o[3]) / 2, ocz = (o[2] + o[5]) / 2, ohx = (o[3] - o[0]) / 2, ohz = (o[5] - o[2]) / 2;
+        double cx = b[6] - ocx, cz = b[7] - ocz;
+        double hl = b[8], hw = b[9], fx = b[10], fz = b[11];
+        double ex = Math.abs(fx) * hl + Math.abs(fz) * hw, ez = Math.abs(fz) * hl + Math.abs(fx) * hw;
+        // per axis n: the centres' distance c + s k along it, the reach r; they overlap where |c + s k| < r
+        double[][] axes = {
+                {cx, mx, ex + ohx},
+                {cz, mz, ez + ohz},
+                {cx * fx + cz * fz, mx * fx + mz * fz, hl + ohx * Math.abs(fx) + ohz * Math.abs(fz)},
+                {-cx * fz + cz * fx, -mx * fz + mz * fx, hw + ohx * Math.abs(fz) + ohz * Math.abs(fx)}};
+        double lo = -Double.MAX_VALUE, hi = Double.MAX_VALUE;
+        for (double[] n : axes) {
+            double c = n[0], k = n[1], r = n[2];
+            if (Math.abs(k) < 1e-12) {
+                if (Math.abs(c) >= r) return d;   // never meet on this axis
+                continue;
+            }
+            double s1 = (-r - c) / k, s2 = (r - c) / k;
+            lo = Math.max(lo, Math.min(s1, s2));
+            hi = Math.min(hi, Math.max(s1, s2));
+        }
+        if (lo >= hi) return d;
+        if (lo < 0 && hi > 0) {
+            // touching it now (within EPS): it may slide along it, not go into it
+            return apart(b, o, d * mx, d * mz, -EPS) < 0 ? 0 : d;
+        }
+        if (d > 0 && lo >= 0 && lo < d) return lo;
+        if (d < 0 && hi <= 0 && hi > d) return hi;
+        return d;
+    }
+
     /** How far box b may move along axis a (0 x, 1 y, 2 z) by d before hitting o. */
     static double clip(double[] b, double[] o, double d, int a) {
+        if (b.length > 6) return clipOriented(b, o, d, a);
         int p = (a + 1) % 3, q = (a + 2) % 3;
         // must overlap on the other two axes (touching does not count)
         if (!(b[p] < o[p + 3] - EPS && b[p + 3] > o[p] + EPS && b[q] < o[q + 3] - EPS && b[q + 3] > o[q] + EPS)) return d;
@@ -262,6 +374,10 @@ public final class VehiclePhysics {
             b[4] += dy;
             b[2] += dz;
             b[5] += dz;
+            if (b.length > 6) {
+                b[6] += dx;
+                b[7] += dz;
+            }
         }
     }
 
@@ -320,8 +436,12 @@ public final class VehiclePhysics {
      * 0.75 on sand, gravel, snow or mud, else 1. An all-terrain vehicle ignores soul sand and rough ground.
      */
     public static double slowdown(double x, double y, double z, float yaw, VehicleSpec s, Terrain t) {
+        return slowdown(x, y, z, yaw, s, t, s.extras().allTerrain());
+    }
+
+    /** {@link #slowdown} for a unit that is all-terrain or not as given (a towed unit: as the unit that tows it). */
+    public static double slowdown(double x, double y, double z, float yaw, VehicleSpec s, Terrain t, boolean allTerrain) {
         double f = 1;
-        boolean allTerrain = s.extras().allTerrain();
         double[] fw = forward(yaw);
         for (int i = 0; i < s.squares(); i++) {
             double o = s.squareOffset(i);
@@ -386,10 +506,14 @@ public final class VehiclePhysics {
         // than the car changes its way, so it slides with its nose turned in; let go, it grips again
         VehicleSpec.Drift drift = s.extras().drift();
         boolean drifting = drift != null && in.sprint() && in.steer() != 0 && st.onGround && st.speed >= drift.minSpeed();
-        float turn = yawRate(st.speed, in.steer(), s) * turnScale * (drifting ? (float) drift.turn() : 1f);
+        // a train's driven unit steers with its front wheels' angle as they turn (st.steer) about its rear axle, so its
+        // hitch, behind that, does not swing out the wrong way first (TrainPhysics)
+        boolean train = s.train() != null;
+        float turn = (train ? trainTurn(st.speed, nextSteer(st.steer, in.steer()), s) : yawRate(st.speed, in.steer(), s))
+                * turnScale * (drifting ? (float) drift.turn() : 1f);
         if (turn != 0) {
             float yaw = wrap(st.yaw + turn);
-            double[] at = turned(st, yaw, s, t);
+            double[] at = train ? pivoted(st, yaw, s.train().rearAxle(), s, t) : turned(st, yaw, s, t);
             if (at != null) {
                 st.x = at[0];
                 st.z = at[1];

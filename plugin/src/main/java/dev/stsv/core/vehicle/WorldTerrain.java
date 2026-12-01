@@ -15,6 +15,12 @@ import java.util.List;
 final class WorldTerrain implements VehiclePhysics.Terrain {
 
     private final World world;
+    /**
+     * The blocks' collision boxes asked for so far (this terrain lives for one vehicle's tick: a train asks the same
+     * blocks many times over while its units try their ways past something), by block.
+     */
+    private final java.util.Map<Long, double[][]> shapes = new java.util.HashMap<>();
+    private static final double[][] NO_BOXES = new double[0][];
 
     WorldTerrain(World world) {
         this.world = world;
@@ -34,14 +40,29 @@ final class WorldTerrain implements VehiclePhysics.Terrain {
                         continue;
                     }
                     if (y >= top) continue;
-                    Block b = world.getBlockAt(x, y, z);
-                    if (b.isPassable()) continue;
-                    for (BoundingBox bb : b.getCollisionShape().getBoundingBoxes()) {
-                        out.add(new double[]{x + bb.getMinX(), y + bb.getMinY(), z + bb.getMinZ(), x + bb.getMaxX(), y + bb.getMaxY(), z + bb.getMaxZ()});
-                    }
+                    for (double[] b : shape(x, y, z)) out.add(b.clone());
                 }
             }
         }
+    }
+
+    /** A loaded block's collision boxes in the world (cached for this tick). */
+    private double[][] shape(int x, int y, int z) {
+        long key = ((long) (x & 0x3FFFFFF) << 38) | ((long) (z & 0x3FFFFFF) << 12) | (y & 0xFFF);
+        double[][] got = shapes.get(key);
+        if (got != null) return got;
+        Block b = world.getBlockAt(x, y, z);
+        if (b.isPassable()) {
+            got = NO_BOXES;
+        } else {
+            java.util.Collection<BoundingBox> bbs = b.getCollisionShape().getBoundingBoxes();
+            got = new double[bbs.size()][];
+            int i = 0;
+            for (BoundingBox bb : bbs)
+                got[i++] = new double[]{x + bb.getMinX(), y + bb.getMinY(), z + bb.getMinZ(), x + bb.getMaxX(), y + bb.getMaxY(), z + bb.getMaxZ()};
+        }
+        shapes.put(key, got);
+        return got;
     }
 
     @Override

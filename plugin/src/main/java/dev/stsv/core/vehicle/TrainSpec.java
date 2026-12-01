@@ -20,14 +20,21 @@ import java.util.function.Predicate;
  * <pre>
  * train:
  *   jackknife: 55            # the largest angle between two units (degrees)
- *   slow-from: 0.6           # steering slows down from this share of it on (0.6 = from 33 degrees), to nothing at it
+ *   slow-from: 0.6           # steering that would bend it past this share of it is eased in so it closes on the limit
+ *   reverse-limit: 40        # backing up stops here (a jolt) instead of dragging the trailer sideways (default: jackknife;
+ *                            keep it below the full-lock steady angle, TrainPhysics#steadyAngle, so it can steer out)
+ *   rear-axle: -0.9          # where the driven unit turns (forward of its centre; default: its wheels that do not steer)
  *   ground: { farmland: 0.6, path: 0.9, dirt: 0.85, grass: 0.95 }   # top speed share on that ground (loose ground -
  *                            sand, gravel, snow, mud - is every vehicle's ROUGH: VehiclePhysics, all-terrain: true skips it)
  *   trailers:                # in order: the first hangs on the driven unit, every next one on the one before it
  *     - model: ox_cart_cart  # its body (.bbmodel), body-scale like the vehicle's
  *       hitch: [0, 1.0, 0.6] # where it hangs: a point on the unit in front of it ([right, up, forward], that unit's frame)
- *       tongue: 2.6          # from its axle (its centre, between its wheels) forward to that point (blocks)
+ *       # fifth-wheel: [0, 1.2, 0.3]   # instead of hitch: the same point, forward from that unit's rear axle (a semi's)
+ *       tongue: 2.6          # from its axle (the middle of its wheels) forward to that point (blocks, up to 12)
  *       size: [2.3, 1.5, 1.2]
+ *       # overhang: [8.5, 2]  # its body's front and rear ends from the point its model, wheels and load are given from
+ *                            (without: the box is centred there); wheels on more than one axle turn about their middle
+ *       step-height: 1.0     # its own (a semi's: 0.5 - 0.6)
  *       wheel: wheel_oxcart
  *       wheel-radius: 0.5625
  *       wheels: [ { at: [-0.8, 0.5625, 0] }, { at: [0.8, 0.5625, 0] } ]
@@ -50,9 +57,17 @@ import java.util.function.Predicate;
  * @param animal    the draft animal's moving parts, or null
  * @param parts     spinning parts of the driven unit
  * @param reach     how far from the driven unit's centre the whole train may reach (blocks; for chunk loading)
+ * @param rearAxle  where the driven unit turns: its rear axle, forward of its centre (blocks; {@link VehiclePhysics#trainTurn})
+ * @param reverseLimit backing up stops at this angle (degrees, at most jackknife)
  */
 public record TrainSpec(double jackknife, double slowFrom, List<Trailer> trailers, List<Integer> seatUnits, Map<Surface, Double> ground,
-                        Animal animal, List<Part> parts, double reach) {
+                        Animal animal, List<Part> parts, double reach, double rearAxle, double reverseLimit) {
+
+    /** The driven unit turning about its centre, backing up to the jack-knife limit (the layout before rear-axle). */
+    public TrainSpec(double jackknife, double slowFrom, List<Trailer> trailers, List<Integer> seatUnits, Map<Surface, Double> ground,
+                     Animal animal, List<Part> parts, double reach) {
+        this(jackknife, slowFrom, trailers, seatUnits, ground, animal, parts, reach, 0, jackknife);
+    }
 
     /** Kinds of ground the train cares about (see {@link TrainPhysics.Ground}). */
     public enum Surface { OTHER, FARMLAND, PATH, DIRT, GRASS }
@@ -63,10 +78,23 @@ public record TrainSpec(double jackknife, double slowFrom, List<Trailer> trailer
 
     /**
      * One towed unit. unit: its collision box and wheels as a vehicle of their own (no seats, never driven), used for its
-     * moves; its centre is its axle.
+     * moves; its state's place is the box's centre. axle: where it turns, its (effective) axle, forward of that centre
+     * (the mean of its wheels: one axle or a tandem's middle); the tongue reaches from there to its hitch. origin: where
+     * its model (and the config's wheels, load) are drawn from, forward of the centre. Both 0 for a unit whose box is
+     * centred on its one axle (every unit without {@code overhang:}).
      */
     public record Trailer(NamespacedKey model, float bodyScale, VehicleSpec.Vec hitch, double tongue, VehicleSpec unit,
-                          VehicleSpec.Cargo cargo) {}
+                          VehicleSpec.Cargo cargo, double axle, double origin) {
+
+        public Trailer(NamespacedKey model, float bodyScale, VehicleSpec.Vec hitch, double tongue, VehicleSpec unit, VehicleSpec.Cargo cargo) {
+            this(model, bodyScale, hitch, tongue, unit, cargo, 0, 0);
+        }
+
+        /** Forward of the box centre to the end of its tongue (its kingpin: where it hangs on the unit in front). */
+        public double front() {
+            return axle + tongue;
+        }
+    }
 
     /**
      * A draft animal's moving parts. Its legs swing back and forth by {@code swing} degrees as it walks (one full step
@@ -97,9 +125,19 @@ public record TrainSpec(double jackknife, double slowFrom, List<Trailer> trailer
         if (jack < 10 || jack > 89) throw new IllegalArgumentException("vehicle.train.jackknife 는 10 ~ 89 (도)");
         double slow = t.getDouble("slow-from", 0.6);
         if (slow < 0 || slow >= 1) throw new IllegalArgumentException("vehicle.train.slow-from 은 0 이상 1 미만");
+        double reverseLimit = t.getDouble("reverse-limit", jack);
+        if (reverseLimit < 10 || reverseLimit > jack) throw new IllegalArgumentException("vehicle.train.reverse-limit 는 10 ~ jackknife (도)");
+        // the driven unit turns about its rear axle (a car's back wheels; the tiller's hitch: it bends there). Default: its
+        // wheels that do not steer, else its centre
+        double rearAxle = t.contains("rear-axle") ? t.getDouble("rear-axle") : rearWheels(v);
+        double halfLength = v.getDoubleList("size").isEmpty() ? 4 : v.getDoubleList("size").getFirst() / 2;
+        if (Math.abs(rearAxle) > halfLength + 1e-9) throw new IllegalArgumentException("vehicle.train.rear-axle 는 끄는 쪽 안 (앞뒤 ±길이/2)");
         List<Trailer> trailers = new ArrayList<>();
         float scale = (float) v.getDouble("body-scale", 1);
-        for (Map<?, ?> m : t.getMapList("trailers")) trailers.add(trailer(section(m), scale, namespace, modelExists, trailers.size() + 1));
+        for (Map<?, ?> m : t.getMapList("trailers")) {
+            double frontAxle = trailers.isEmpty() ? rearAxle : trailers.getLast().axle();
+            trailers.add(trailer(section(m), scale, namespace, modelExists, trailers.size() + 1, frontAxle));
+        }
         if (trailers.isEmpty()) throw new IllegalArgumentException("vehicle.train.trailers 가 비어 있음");
         if (trailers.size() > 4) throw new IllegalArgumentException("vehicle.train.trailers 는 4개까지");
 
@@ -134,27 +172,75 @@ public record TrainSpec(double jackknife, double slowFrom, List<Trailer> trailer
 
         // the farthest a unit reaches behind the driven one: every hitch and tongue in a line, plus the last unit's half length
         double reach = 0;
-        for (Trailer tr : trailers) reach += Math.abs(tr.hitch().forward()) + tr.tongue();
+        for (Trailer tr : trailers) reach += Math.abs(tr.hitch().forward()) + tr.tongue() + Math.abs(tr.axle());
         Trailer last = trailers.getLast();
         reach += Math.hypot(last.unit().length(), last.unit().width()) / 2 + 1;
-        return new TrainSpec(jack, slow, List.copyOf(trailers), List.copyOf(seatUnits), Map.copyOf(ground), animal, List.copyOf(parts), reach);
+        return new TrainSpec(jack, slow, List.copyOf(trailers), List.copyOf(seatUnits), Map.copyOf(ground), animal, List.copyOf(parts), reach,
+                rearAxle, reverseLimit);
     }
 
-    private static Trailer trailer(ConfigurationSection s, float scale, String ns, Predicate<String> exists, int n) {
+    /** The middle of the driven unit's wheels that do not steer (forward of its centre); 0 when all steer or it has none. */
+    private static double rearWheels(ConfigurationSection v) {
+        double sum = 0;
+        int n = 0;
+        for (Map<?, ?> m : v.getMapList("wheels")) {
+            ConfigurationSection w = section(m);
+            if (w.getBoolean("steer")) continue;
+            List<Double> at = w.getDoubleList("at");
+            if (at.size() != 3) continue;
+            sum += at.get(2);
+            n++;
+        }
+        return n == 0 ? 0 : sum / n;
+    }
+
+    /** The longest tongue (blocks): a semi-trailer's kingpin is far ahead of its axles. */
+    public static final double MAX_TONGUE = 12;
+
+    /**
+     * frontAxle: the axle of the unit it hangs on, forward of that unit's centre (the driven unit's rear axle, a trailer's
+     * axle): {@code fifth-wheel:} is measured from there.
+     */
+    private static Trailer trailer(ConfigurationSection s, float scale, String ns, Predicate<String> exists, int n, double frontAxle) {
         String what = "vehicle.train.trailers[" + n + "]";
         NamespacedKey model = model(s.getString("model"), what + ".model", ns, exists);
-        VehicleSpec.Vec hitch = vec(s, "hitch", what + ".hitch");
+        VehicleSpec.Vec hitch;
+        if (s.contains("fifth-wheel")) {
+            if (s.contains("hitch")) throw new IllegalArgumentException(what + ": hitch 와 fifth-wheel 중 하나만");
+            VehicleSpec.Vec fw = vec(s, "fifth-wheel", what + ".fifth-wheel");
+            hitch = new VehicleSpec.Vec(fw.right(), fw.up(), fw.forward() + frontAxle);
+        } else {
+            hitch = vec(s, "hitch", what + ".hitch");
+        }
         double tongue = s.getDouble("tongue", 0);
-        if (tongue < 0.5 || tongue > 6) throw new IllegalArgumentException(what + ".tongue 는 0.5 ~ 6 (블록, 바퀴 축에서 연결점까지)");
-        if (hitch.forward() > 0 && n > 1) throw new IllegalArgumentException(what + ".hitch: 앞 트레일러의 뒤쪽 (forward < 0)");
+        if (tongue < 0.5 || tongue > MAX_TONGUE)
+            throw new IllegalArgumentException(what + ".tongue 는 0.5 ~ " + (int) MAX_TONGUE + " (블록, 바퀴 축에서 연결점까지)");
+        if (n > 1 && hitch.forward() - frontAxle > 1.5) throw new IllegalArgumentException(what + ".hitch: 앞 트레일러의 바퀴 축 근처나 그 뒤쪽");
         List<Double> size = s.getDoubleList("size");
         if (size.size() != 3 || size.stream().anyMatch(d -> d <= 0)) throw new IllegalArgumentException(what + ".size 는 [길이, 너비, 높이] (블록)");
+        // the body's ends from the point its model, wheels and load are given from (overhang: [front, rear]); without it
+        // the box is centred there
+        double length = size.get(0), origin = 0;
+        if (s.contains("overhang")) {
+            List<Double> o = s.getDoubleList("overhang");
+            if (o.size() != 2 || o.get(0) < 0 || o.get(1) < 0 || o.get(0) + o.get(1) <= 0.5)
+                throw new IllegalArgumentException(what + ".overhang 는 [앞, 뒤] (블록, 기준점에서 몸체 앞끝·뒤끝까지)");
+            length = o.get(0) + o.get(1);
+            origin = (o.get(1) - o.get(0)) / 2;   // the box's centre is (front - rear) / 2 ahead of the point
+        }
         double radius = s.getDouble("wheel-radius", 0);
         if (radius <= 0) throw new IllegalArgumentException(what + ".wheel-radius 는 0보다 커야 함");
         NamespacedKey wheel = model(s.getString("wheel"), what + ".wheel", ns, exists);
         List<VehicleSpec.Wheel> wheels = new ArrayList<>();
-        for (Map<?, ?> m : s.getMapList("wheels")) wheels.add(new VehicleSpec.Wheel(vec(section(m), "at", what + ".wheels.at"), false));
+        double axle = 0;
+        for (Map<?, ?> m : s.getMapList("wheels")) {
+            VehicleSpec.Vec at = vec(section(m), "at", what + ".wheels.at");
+            wheels.add(new VehicleSpec.Wheel(new VehicleSpec.Vec(at.right(), at.up(), at.forward() + origin), false));
+            axle += at.forward() + origin;
+        }
         if (wheels.isEmpty()) throw new IllegalArgumentException(what + ".wheels 가 비어 있음");
+        axle /= wheels.size();   // more than one axle: it turns about their middle
+        if (Math.abs(axle) > length / 2) throw new IllegalArgumentException(what + ".wheels: 바퀴 축이 몸체 밖");
         double step = s.getDouble("step-height", 1.0);
         if (step < 0 || step > 1.5) throw new IllegalArgumentException(what + ".step-height 는 0 ~ 1.5");
         VehicleSpec.Cargo cargo = null;
@@ -165,12 +251,14 @@ public record TrainSpec(double jackknife, double slowFrom, List<Trailer> trailer
                 throw new IllegalArgumentException(what + ".cargo.slots 는 45 의 배수, 45 ~ " + VehicleSpec.Cargo.PAGE * VehicleSpec.Cargo.MAX_PAGES);
             List<NamespacedKey> stages = new ArrayList<>();
             for (String st : c.getStringList("stages")) stages.add(model(st, what + ".cargo.stages", ns, exists));
-            cargo = new VehicleSpec.Cargo(slots / VehicleSpec.Cargo.PAGE, 0, vec(c, "at", what + ".cargo.at"), List.copyOf(stages));
+            VehicleSpec.Vec at = vec(c, "at", what + ".cargo.at");
+            cargo = new VehicleSpec.Cargo(slots / VehicleSpec.Cargo.PAGE, 0, new VehicleSpec.Vec(at.right(), at.up(), at.forward() + origin), List.copyOf(stages));
         }
-        // the unit as a vehicle of its own: rolls to a stop like a pulled cart, never driven
-        VehicleSpec unit = new VehicleSpec(scale, 1, 1, 1, 8, 8, 90, 1, step, size.get(0), size.get(1), size.get(2),
-                s.getDouble("click-height", Math.min(1.2, size.get(2))), wheel, radius, List.copyOf(wheels), List.of(), null, null, cargo, null, null);
-        return new Trailer(model, (float) s.getDouble("body-scale", scale), hitch, tongue, unit, cargo);
+        // the unit as a vehicle of its own: rolls to a stop like a pulled cart, never driven; its footprint one turned box
+        VehicleSpec unit = new VehicleSpec(scale, 1, 1, 1, 8, 8, 90, 1, step, length, size.get(1), size.get(2),
+                s.getDouble("click-height", Math.min(1.2, size.get(2))), wheel, radius, List.copyOf(wheels), List.of(), null, null, cargo, null, null,
+                VehicleSpec.Extras.TOWED);
+        return new Trailer(model, (float) s.getDouble("body-scale", scale), hitch, tongue, unit, cargo, axle, origin);
     }
 
     private static Animal animal(ConfigurationSection a, String ns, Predicate<String> exists) {

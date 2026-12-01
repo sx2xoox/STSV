@@ -1635,7 +1635,7 @@ public final class VehicleModule implements StsvModule, Listener {
         // has settled (left alone, not moving), then now and then (BoatMotion#steps)
         boolean active = driver != null || puller != null || v.st.speed != 0 || !v.st.onGround || v.st.steer != 0 || v.lean != 0
                 || (v.spec.floats() && BoatMotion.steps(driver != null, v.st.speed, v.st.steer, v.boatStill, ticks, v.id))
-                || funView.active(v);
+                || funView.active(v) || (v.train != null && v.train.unsettled());
         if (!active && !v.spec.floats() && (ticks + v.id) % 10 == 0 && !VehiclePhysics.supported(v.st, v.spec, terrain)) {
             v.st.onGround = false;   // the ground under it went: it falls
             active = true;
@@ -1730,7 +1730,10 @@ public final class VehicleModule implements StsvModule, Listener {
         }
         funView.after(v, driver, wasOnGround, turned, went, ticks);
         if (puller != null) pulled(v, puller);
-        if (v.train != null) v.train.animate(v, settings, along, driver != null, Math.min(v.spec.speed(), settings.maxSpeed()));
+        if (v.train != null) {
+            v.train.animate(v, settings, along, driver != null, Math.min(v.spec.speed(), settings.maxSpeed()));
+            v.train.tick(v, settings, ticks);
+        }
         if (v.tool != null) tools.tick(v, driver);
         if (v.spec.pulled() && tilt(v) != v.tiltShown) tiltTo(v, tilt(v));
         if (v.spec.floats()) boat(v, driver);
