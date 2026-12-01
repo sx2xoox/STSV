@@ -272,7 +272,7 @@ final class DriverScenes {
         if (!s.seated) return;
         // the head into the bend (A, + = left: a smaller yaw), the eyes a little down the road
         float head = (float) (st.yaw - s.steer * 22);
-        if (Float.isNaN(s.head) || Math.abs(VehiclePhysics.wrap(head - s.head)) > 1.5f) {
+        if (Float.isNaN(s.head) || Math.abs(Math.IEEEremainder(head - s.head, 360)) > 1.5) {
             s.guest.setRotation(head, 6);
             s.head = head;
         }

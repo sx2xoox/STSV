@@ -22,9 +22,9 @@ public final class DriverLane {
     /** Over how many blocks after joining the road (and before leaving it) the vehicle moves over into its lane. */
     static final double BLEND = 8;
     /** How much the centre line is smoothed (a gaussian, blocks): a bend turning at a point is driven as a curve. */
-    static final double SMOOTH = 1.5;
-    /** And the lane's line once moved over (a little more: no kink where it moves over). */
-    static final double SMOOTH_LANE = 1.0;
+    static final double SMOOTH = 3;
+    /** And the lane's line once moved over. */
+    static final double SMOOTH_LANE = 2;
 
     final double[] xs, zs, at, curve, hint, road;
     final double length;
@@ -64,9 +64,10 @@ public final class DriverLane {
             ox[i] = sx[i] - dz * off;
             oz[i] = sz[i] + dx * off;
         }
-        ox = smooth(ox, SMOOTH_LANE / STEP);
-        oz = smooth(oz, SMOOTH_LANE / STEP);
-        return resample(ox, oz, y, on);
+        // its points evened out along it again (the inside of a bend bunches them) and smoothed once more: the inside lane
+        // of a bend no tighter than a car turns
+        DriverLane even = resample(ox, oz, y, on);
+        return resample(smooth(even.xs, SMOOTH_LANE / STEP), smooth(even.zs, SMOOTH_LANE / STEP), even.hint, even.road);
     }
 
     /** How far over into its lane the vehicle is at r blocks along the path (0 off the road, 1 on it, eased between). */

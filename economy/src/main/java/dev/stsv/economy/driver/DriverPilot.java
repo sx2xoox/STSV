@@ -73,6 +73,7 @@ public final class DriverPilot {
         double dx = p[0] - car.x(), dz = p[1] - car.z();
         double fwd = dx * fx + dz * fz, right = dx * -fz + dz * fx;
         double alpha = Math.atan2(-right, fwd);   // + = the point is to the left
+        if (fwd <= 0) return alpha >= 0 ? 1 : -1;   // behind it (turning round in the dock's yard): full lock, a U-turn
         double dist = Math.max(1, Math.hypot(dx, dz));
         double v = Math.max(0.5, Math.abs(car.speed()));
         double wantRate = Math.toDegrees(2 * v * Math.sin(alpha) / dist);   // degrees/s
