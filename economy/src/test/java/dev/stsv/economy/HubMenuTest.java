@@ -37,7 +37,7 @@ class HubMenuTest {
     // 버스: read while driving the 마을버스 (its passengers, the stops), not opened from the hub
     // 수첩: the hidden secrets' notebook — told only to someone who solved one (a hub button would point everyone at them)
     // 기사: opened at the terminal's counter (기사에게 맡기기) and by /기사 for now; the hub card comes with its picture
-    private static final Set<String> ONCE = Set.of("기본템", "장신구", "가방", "원격기계", "버스", "수첩", "기사", "화물");   // 화물: reached from /기사 and the terminals 화물 창고
+    private static final Set<String> ONCE = Set.of("기본템", "장신구", "가방", "원격기계", "버스", "수첩", "기사", "화물", "계약");   // 화물: reached from /기사 and the terminals 화물 창고; 계약: the terminal-side board (/계약) until its hub card has a picture
 
     private static Set<String> commands(YamlConfiguration pluginYml, boolean aliases) {
         Set<String> out = new HashSet<>();

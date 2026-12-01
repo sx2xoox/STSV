@@ -40,6 +40,9 @@ import java.util.UUID;
  */
 public final class TruckModule extends EcoModule {
 
+    /** the trailer groups' words: truck.group-general · -cold · -vault · -hazard */
+    static final String GROUP = "truck.group-";
+
     private ContractSpec.Trucks spec;
     /** installs going on, by player: the vehicle, the kind going on, whether a kit was taken (else the reshape's price) */
     private final Map<UUID, Install> installs = new HashMap<>();
@@ -149,7 +152,7 @@ public final class TruckModule extends EcoModule {
             ItemStack icon = Items.create("stsv:cargo_kit_" + k.id(), 1).orElse(new ItemStack(Material.CHEST_MINECART));
             icon.editMeta(m -> {
                 m.itemName(dev.stsv.core.util.Text.item(Lang.raw("truck.choose-kind", "name", k.name())));
-                m.lore(List.of(Lang.item("truck.group-" + k.group()), Lang.item("truck.choose-lore", "price", EconomyModule.format(price))));
+                m.lore(List.of(Lang.item(GROUP + k.group()), Lang.item("truck.choose-lore", "price", EconomyModule.format(price))));
             });
             inv.setItem(9 + i, icon);
         }
@@ -250,7 +253,7 @@ public final class TruckModule extends EcoModule {
             boolean on = k.id().equals(now);
             icon.editMeta(m -> {
                 m.itemName(dev.stsv.core.util.Text.item(Lang.raw(on ? "truck.service-on" : "truck.service-kit", "name", k.name())));
-                m.lore(List.of(Lang.item("truck.group-" + k.group()), Lang.item(on ? "truck.service-on-lore" : have > 0 ? "truck.service-have"
+                m.lore(List.of(Lang.item(GROUP + k.group()), Lang.item(on ? "truck.service-on-lore" : have > 0 ? "truck.service-have"
                         : "truck.service-none", "count", have)));
                 if (on) m.setEnchantmentGlintOverride(true);
             });

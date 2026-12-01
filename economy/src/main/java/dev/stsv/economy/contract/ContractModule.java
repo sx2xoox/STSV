@@ -71,6 +71,8 @@ import java.util.function.LongUnaryOperator;
 public final class ContractModule extends EcoModule {
 
     static final String BONUS = "contract_bonus", ESCORT = "contract_escort";
+    /** message key prefixes completed at run time (contract.cp-state-wait ..., truck.group-cold ...) */
+    static final String CP_STATE = "contract.cp-state-", GROUP = TruckModule.GROUP;
 
     private ContractSpec spec;
     private ContractStore store;
@@ -456,7 +458,7 @@ public final class ContractModule extends EcoModule {
             if ("vault".equals(c.kind)) {
                 int i = 1;
                 for (Contract.Checkpoint cp : c.checkpoints()) out.add(Lang.item("contract.trip-cp", "n", i++, "along", Math.round(cp.along()),
-                        "state", Lang.raw("contract.cp-state-" + cp.state().name().toLowerCase(Locale.ROOT))));
+                        "state", Lang.raw(CP_STATE + cp.state().name().toLowerCase(Locale.ROOT))));
                 if (c.night) out.add(Lang.item("contract.trip-night", "pct", Math.round(spec.night().bonus() * 100)));
             }
             return out;
@@ -1098,7 +1100,7 @@ public final class ContractModule extends EcoModule {
     }
 
     static String trailerWords(String kind) {
-        return Lang.raw("truck.group-" + kind);
+        return Lang.raw(GROUP + kind);
     }
 
     private String priceWords(Contract c) {

@@ -37,7 +37,7 @@ truck5_hangang:
     coast: 1.6
     turn-rate: 46
     turn-speed: 3.5
-    step-height: 0.6         # 반 칸 턱까지 (온 칸은 못 넘음)
+    step-height: 1.0         # 국도의 연석 · 한 칸 턱 (다른 도로 탈것과 같음)
     size: [5.6, 2.6, 3.0]
     click-height: 2.2
     wheel: wheel_truck5
@@ -75,7 +75,7 @@ truck5_hangang:
           tongue: 7.5               # 3축 가운데 → 킹핀
           size: [11.0, 2.6, 3.0]
           overhang: [5.5, 5.5]
-          step-height: 0.5
+          step-height: 1.0          # 굽은 길 안쪽으로 파고들 때 연석을 넘음
           click-height: 2.6
           wheel: wheel_truck5_dual
           wheel-radius: 0.5
@@ -96,7 +96,7 @@ truck5_hangang:
           tongue: 7.5               # 3축 가운데 → 킹핀
           size: [11.0, 2.6, 3.0]
           overhang: [5.5, 5.5]
-          step-height: 0.5
+          step-height: 1.0          # 굽은 길 안쪽으로 파고들 때 연석을 넘음
           click-height: 2.6
           wheel: wheel_truck5_dual
           wheel-radius: 0.5
@@ -115,7 +115,7 @@ truck5_hangang:
           tongue: 7.5               # 3축 가운데 → 킹핀
           size: [11.0, 2.6, 3.0]
           overhang: [5.5, 5.5]
-          step-height: 0.5
+          step-height: 1.0          # 굽은 길 안쪽으로 파고들 때 연석을 넘음
           click-height: 2.6
           wheel: wheel_truck5_dual
           wheel-radius: 0.5
@@ -136,7 +136,7 @@ truck5_hangang:
           tongue: 7.5               # 3축 가운데 → 킹핀
           size: [11.0, 2.6, 3.0]
           overhang: [5.5, 5.5]
-          step-height: 0.5
+          step-height: 1.0          # 굽은 길 안쪽으로 파고들 때 연석을 넘음
           click-height: 2.6
           wheel: wheel_truck5_dual
           wheel-radius: 0.5
@@ -158,7 +158,7 @@ truck5_hangang:
           tongue: 7.5               # 3축 가운데 → 킹핀
           size: [11.0, 2.6, 3.0]
           overhang: [5.5, 5.5]
-          step-height: 0.5
+          step-height: 1.0          # 굽은 길 안쪽으로 파고들 때 연석을 넘음
           click-height: 2.6
           wheel: wheel_truck5_dual
           wheel-radius: 0.5
@@ -179,7 +179,7 @@ truck5_hangang:
           tongue: 7.5               # 3축 가운데 → 킹핀
           size: [11.0, 2.6, 3.0]
           overhang: [5.5, 5.5]
-          step-height: 0.5
+          step-height: 1.0          # 굽은 길 안쪽으로 파고들 때 연석을 넘음
           click-height: 2.6
           wheel: wheel_truck5_dual
           wheel-radius: 0.5
@@ -201,7 +201,7 @@ truck5_hangang:
           tongue: 7.5               # 3축 가운데 → 킹핀
           size: [11.0, 2.6, 3.0]
           overhang: [5.5, 5.5]
-          step-height: 0.5
+          step-height: 1.0          # 굽은 길 안쪽으로 파고들 때 연석을 넘음
           click-height: 2.6
           wheel: wheel_truck5_dual
           wheel-radius: 0.5
@@ -222,7 +222,7 @@ truck5_hangang:
           tongue: 7.5               # 3축 가운데 → 킹핀
           size: [11.0, 2.6, 3.0]
           overhang: [5.5, 5.5]
-          step-height: 0.5
+          step-height: 1.0          # 굽은 길 안쪽으로 파고들 때 연석을 넘음
           click-height: 2.6
           wheel: wheel_truck5_dual
           wheel-radius: 0.5
@@ -262,7 +262,7 @@ truck5_baekdu:
     coast: 1.6
     turn-rate: 36
     turn-speed: 3.5
-    step-height: 0.6         # 반 칸 턱까지 (온 칸은 못 넘음)
+    step-height: 1.0         # 국도의 연석 · 한 칸 턱 (다른 도로 탈것과 같음)
     size: [6.1, 2.6, 3.0]
     click-height: 2.2
     wheel: wheel_truck5
@@ -319,7 +319,7 @@ truck5_eunha:
     coast: 1.6
     turn-rate: 40
     turn-speed: 3.5
-    step-height: 0.6         # 반 칸 턱까지 (온 칸은 못 넘음)
+    step-height: 1.0         # 국도의 연석 · 한 칸 턱 (다른 도로 탈것과 같음)
     size: [6.0, 2.6, 3.0]
     click-height: 2.2
     wheel: wheel_truck5
@@ -376,7 +376,7 @@ truck5_taeyang:
     coast: 1.6
     turn-rate: 36
     turn-speed: 3.5
-    step-height: 0.6         # 반 칸 턱까지 (온 칸은 못 넘음)
+    step-height: 1.0         # 국도의 연석 · 한 칸 턱 (다른 도로 탈것과 같음)
     size: [6.5, 2.6, 3.0]
     click-height: 2.2
     wheel: wheel_truck5
@@ -433,7 +433,7 @@ truck5_baram:
     coast: 1.6
     turn-rate: 46
     turn-speed: 3.5
-    step-height: 0.6         # 반 칸 턱까지 (온 칸은 못 넘음)
+    step-height: 1.0         # 국도의 연석 · 한 칸 턱 (다른 도로 탈것과 같음)
     size: [6.0, 2.6, 3.0]
     click-height: 2.2
     wheel: wheel_truck5

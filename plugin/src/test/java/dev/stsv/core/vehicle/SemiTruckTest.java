@@ -56,7 +56,7 @@ class SemiTruckTest {
             assertEquals(w[0] / 2, s.reverseSpeed(), 1e-9, b + " backs up at half its speed");
             assertEquals(w[1], s.cargo().payload(), 1e-9, b + " payload");
             assertEquals(2, s.seats().size(), b + " two seats");
-            assertTrue(s.stepHeight() >= 0.5 && s.stepHeight() <= 0.6, b + " a semi's step");
+            assertEquals(1.0, s.stepHeight(), 1e-9, b + " climbs the roads' kerbs like every road vehicle");
             assertTrue(s.height() <= 3.0 + 1e-9, b + " under the roads' tunnels (RoadClearance.HEIGHT)");
             assertTrue(s.width() <= 2.7 && s.length() <= 8.5, b + " within the roads' widest and longest");
             TrainSpec t = s.train();
@@ -78,7 +78,7 @@ class SemiTruckTest {
                 assertEquals(-3.0, tr.axle(), 1e-9, "turns about its middle axle");
                 assertEquals(11, tr.unit().length(), 1e-9);
                 assertEquals(6, tr.unit().wheels().size(), "three axles");
-                assertEquals(0.5, tr.unit().stepHeight(), 1e-9);
+                assertEquals(1.0, tr.unit().stepHeight(), 1e-9, "its inner wheels ride over a bend's kerb");
                 assertEquals(540, tr.cargo().slots(), "a bed of 540 slots");
                 assertTrue(tr.unit().height() <= 3.0 + 1e-9);
                 assertTrue(SemiSpec.GROUPS.contains(k.group()));
