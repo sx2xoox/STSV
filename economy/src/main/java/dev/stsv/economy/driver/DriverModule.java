@@ -851,12 +851,28 @@ public final class DriverModule extends EcoModule {
                 : Lang.raw("driver.state-back", "terminal", r.terminal(), "left", minutes(r.eta() - now()));
     }
 
+    /** A head with a driver's face (its skin: a texture key, " slim" after it for the slim model); none: a plain head. */
+    static ItemStack head(String skin) {
+        ItemStack it = new ItemStack(Material.PLAYER_HEAD);
+        if (skin == null || skin.isBlank()) return it;
+        boolean slim = skin.endsWith(" slim");
+        String key = slim ? skin.substring(0, skin.length() - 5).trim() : skin.trim();
+        try {
+            it.setData(io.papermc.paper.datacomponent.DataComponentTypes.PROFILE, io.papermc.paper.datacomponent.item.ResolvableProfile
+                    .resolvableProfile().skinPatch(sp -> sp.body(net.kyori.adventure.key.Key.key(key))
+                            .model(slim ? org.bukkit.profile.PlayerTextures.SkinModel.SLIM : org.bukkit.profile.PlayerTextures.SkinModel.CLASSIC)).build());
+        } catch (RuntimeException e) {
+            // (a bad key in drivers.yml: DriverScenes warns when it is drawn)
+        }
+        return it;
+    }
+
     /** A driver as a card: name in its grade's colour, the three stats as bars, traits, level and education, what it is doing. */
     ItemStack card(Driver d) {
         DriverSpec.Grade g = grade(d);
         double[] st = stats(d);
         int lv = level(d);
-        ItemStack it = new ItemStack(Material.PLAYER_HEAD);
+        ItemStack it = head(d.skin());
         List<Component> lore = new ArrayList<>();
         lore.add(Lang.item("driver.card-stat", "stat", Lang.raw("driver.stat-driving"), "bar", bar(st[0]), "v", two(st[0])));
         lore.add(Lang.item("driver.card-stat", "stat", Lang.raw("driver.stat-care"), "bar", bar(st[1]), "v", two(st[1])));

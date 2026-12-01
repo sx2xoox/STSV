@@ -40,6 +40,16 @@ public interface TripHook {
         return List.of();
     }
 
+    /** 계약: a card of its own in the sale menu (apart from the dock's own lines) for what goes with the trip, or null. */
+    default org.bukkit.inventory.ItemStack card(CargoTrip t) {
+        return null;
+    }
+
+    /** Lines for the sale menu's info (the dock's own business: 위탁 짐 · 화물 상자); a hook with a {@link #card} has none. */
+    default List<Component> saleLore(CargoTrip t) {
+        return lore(t);
+    }
+
     /**
      * A load was sealed (now: its trip, stored); old: the trip it carries on (sealed again with more in it: 위탁 운송 ·
      * 서버 화물), else null. 계약: a contract of its owner's for its dock goes with it.
@@ -78,6 +88,19 @@ public interface TripHook {
             public List<Component> lore(CargoTrip t) {
                 List<Component> out = new java.util.ArrayList<>(a.lore(t));
                 out.addAll(b.lore(t));
+                return out;
+            }
+
+            @Override
+            public org.bukkit.inventory.ItemStack card(CargoTrip t) {
+                org.bukkit.inventory.ItemStack c = a.card(t);
+                return c != null ? c : b.card(t);
+            }
+
+            @Override
+            public List<Component> saleLore(CargoTrip t) {
+                List<Component> out = new java.util.ArrayList<>(a.saleLore(t));
+                out.addAll(b.saleLore(t));
                 return out;
             }
 

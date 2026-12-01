@@ -627,7 +627,7 @@ public final class DockModule extends EcoModule {
         }
     }
 
-    static final int LIST = 36, INFO = 45, CANCEL = 47, BED = 49, CONFIRM = 53;
+    static final int LIST = 36, INFO = 45, CANCEL = 47, BED = 49, CONTRACT = 51, CONFIRM = 53;
 
     void open(Player p, Dock d, Hauled h) {
         if (!mayUse(p, h)) {
@@ -668,7 +668,7 @@ public final class DockModule extends EcoModule {
                 Lang.item("dock.info-kept", "kept", plan.kept()),
                 Lang.item("dock.info-price", "price", priceWords(d))));
         if (trip != null) infoLore.add(Lang.item("dock.info-promised", "total", EconomyModule.format(trip.total())));
-        if (trip != null) infoLore.addAll(hook.lore(trip));
+        if (trip != null) infoLore.addAll(hook.saleLore(trip));
         List<Component> bands = bands(d);
         if (!bands.isEmpty()) {
             infoLore.addAll(bands);
@@ -678,6 +678,9 @@ public final class DockModule extends EcoModule {
         inv.setItem(INFO, info);
         inv.setItem(CANCEL, pane(Material.BARRIER, Lang.raw("dock.cancel")));
         inv.setItem(BED, pane(Material.CHEST, Lang.raw("dock.open-bed")));
+        // 계약: a card of its own (the dock's sale and the contract's extra never in one sum)
+        ItemStack contract = trip == null ? null : hook.card(trip);
+        if (contract != null) inv.setItem(CONTRACT, contract);
         if (ok) {
             // what it pays: the value sealed at inspection (the dock's ratio then), whatever its price is now
             // (with the road's and the seller's 장신구 extra on top: the same sum confirm() pays)

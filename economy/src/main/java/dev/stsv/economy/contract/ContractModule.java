@@ -312,7 +312,7 @@ public final class ContractModule extends EcoModule {
         ItemStack info = pane(Material.GOLD_NUGGET, Lang.raw("contract.info-title"));
         int done = takenToday(p.getUniqueId());
         info.editMeta(m -> m.lore(List.of(Lang.item("contract.info-metal", "pct", pct(metal)), Lang.item("contract.info-day", "done", done, "max", spec.perDay()),
-                Lang.item("contract.info-how"))));
+                Lang.item("contract.info-how"), Lang.item("contract.info-apart"))));
         inv.setItem(B_INFO, info);
         Contract mine = held(p.getUniqueId());
         if (mine != null) {
@@ -335,7 +335,8 @@ public final class ContractModule extends EcoModule {
         };
         ItemStack it = pane(m, Lang.raw("contract.card", "kind", className(c.kind), "target", man(c.target), "dock", c.dock));
         List<Component> lore = new ArrayList<>();
-        lore.add(Lang.item("contract.card-price", "price", priceWords(c)));
+        lore.add(Lang.item("contract.card-goal", "kind", className(c.kind), "target", man(c.target)));
+        lore.add(Lang.item("contract.card-price", "bonus", EconomyModule.format(bestBonus(c))));
         lore.add(Lang.item("contract.card-time", "time", minutes(c.minutes * 60_000L)));
         lore.add(Lang.item("contract.card-trailer", "trailer", trailerWords(c.kind)));
         if (!c.wanted.isEmpty()) lore.add(Lang.item("contract.card-wanted", "goods", wantedWords(c), "pct", Math.round(spec.wantedBonus() * 100)));
@@ -449,6 +450,17 @@ public final class ContractModule extends EcoModule {
         }
 
         @Override
+        public List<Component> saleLore(CargoTrip t) {
+            return List.of();   // (its own card)
+        }
+
+        @Override
+        public ItemStack card(CargoTrip t) {
+            Contract c = onTrip(t.id());
+            return c == null ? null : saleCard(c, t);
+        }
+
+        @Override
         public List<Component> lore(CargoTrip t) {
             Contract c = onTrip(t.id());
             if (c == null) return List.of();
@@ -528,6 +540,59 @@ public final class ContractModule extends EcoModule {
     double condition(Contract c) {
         Run r = runs.get(c.id);
         return r != null ? r.meter.value() : c.condition;
+    }
+
+    /** What a contract on a trip would come to sold now (no escorts counted): {its goods' dock value, the settlement}. */
+    private Object[] preview(Contract c, CargoTrip t) {
+        DockGoods goods = eco.docks().goods();
+        Map<String, DockBoost.Hit> hits = t.hits();
+        double ratio = t.ratio() > 0 ? t.ratio() : goods.ratio();
+        double value = 0, base = 0, wanted = 0;
+        for (Map.Entry<String, Integer> e : CargoTrip.lines(t.manifest()).entrySet()) {
+            if (!c.kind.equals(ContractMath.classOf(spec, goods, e.getKey()))) continue;
+            double v = goods.unit(e.getKey(), ratio) * hits.getOrDefault(e.getKey(), DockBoost.Hit.NONE).factor() * e.getValue();
+            value += v;
+            base += goods.unit(e.getKey(), 1.0) * e.getValue();
+            if (c.wanted.contains(e.getKey())) wanted += v;
+        }
+        var character = eco.roads() == null ? null : eco.roads().characterOf(c.dock);
+        boolean hard = character != null && "hard".equals(character.id);
+        double factor = ContractMath.priceFactor(c.kind, spec, c.metal, hard, c.night, 0, ContractMath.wantedMet(spec, c.target, Math.round(wanted)));
+        boolean late = now() > c.deadline;
+        ContractMath.Settle s = late ? new ContractMath.Settle(ContractMath.Outcome.MISSED, Math.round(value), 0, 0)
+                : ContractMath.settle(spec, c.target, Math.round(value), Math.round(base), factor, condition(c));
+        return new Object[]{Math.round(value), s, late};
+    }
+
+    /** The most a contract adds to the dock's price (its target filled, its cargo whole, nothing else counted). */
+    private long bestBonus(Contract c) {
+        var character = eco.roads() == null ? null : eco.roads().characterOf(c.dock);
+        boolean hard = character != null && "hard".equals(character.id);
+        double factor = ContractMath.priceFactor(c.kind, spec, c.metal, hard, false, 0, false);
+        return Math.max(0, ContractMath.settle(spec, c.target, c.target, c.target, factor, 1.0).delta());
+    }
+
+    /** The contract's own card in the dock's sale menu: its goods against its target, its cargo, what it adds sold now. */
+    private ItemStack saleCard(Contract c, CargoTrip t) {
+        Object[] pv = preview(c, t);
+        long value = (Long) pv[0];
+        ContractMath.Settle s = (ContractMath.Settle) pv[1];
+        boolean late = (Boolean) pv[2];
+        ItemStack it = pane(Material.WRITABLE_BOOK, Lang.raw("contract.sale-title", "kind", className(c.kind)));
+        List<Component> lore = new ArrayList<>();
+        lore.add(Lang.item(value >= c.target ? "contract.sale-goods-ok" : "contract.sale-goods-short", "value", EconomyModule.format(value),
+                "target", EconomyModule.format(c.target)));
+        lore.add(Lang.item("contract.sale-cargo", "bar", CargoMeter.bar(c.kind, condition(c))));
+        lore.add(Lang.item("contract.sale-left", "left", minutes(Math.max(0, c.deadline - now()))));
+        String key = late ? "contract.sale-late" : switch (s.outcome()) {
+            case DONE -> "contract.sale-bonus";
+            case MISSED -> "contract.sale-missed";
+            case FAILED -> "contract.sale-failed";
+        };
+        lore.add(Lang.item(key, "amount", EconomyModule.format(Math.abs(s.delta()))));
+        lore.add(Lang.item("contract.sale-apart"));
+        it.editMeta(m -> m.lore(lore));
+        return it;
     }
 
     /** A sale of a trip with a contract on it: the contract settled (its goods' bonus or cut), streaks, escorts. */
