@@ -120,6 +120,85 @@ LEGS_Z = -40
 TRAILERS = ("cargo_flat", "cargo_container", "cold_box", "cold_wing", "vault_armor", "vault_cash", "tank_round", "tank_iso")
 
 
+# ================================================================================================
+# 32 px a block (like the showcase car): every truck5 model is drawn in real 16 px units here, but its boxes are laid
+# down at twice those numbers and shrunk twice as much (a body: BModel scale 8, still shown at body-scale 4; a wheel:
+# scale 2, shown at 1), so a texel is 1/32 block. The decals still see real units (c.p in 16 px, half pixels between);
+# FINE_UV holds the fine texel's (u, v, nu, nv) for decals that draw by texel. Faces cost the same: only the pictures
+# are finer.
+# ================================================================================================
+
+K = 2
+FINE_UV = [0, 0, 1, 1]
+_WRAPPED = {}
+
+
+def _fine_paint(p):
+    if p is None or p.decal is None:
+        return p
+    key = id(p)
+    if key in _WRAPPED and _WRAPPED[key][0] is p:
+        return _WRAPPED[key][1]
+    dec = p.decal
+
+    def decal(c):
+        pp, lo, hi, u, v, nu, nv = c.p, c.lo, c.hi, c.u, c.v, c.nu, c.nv
+        FINE_UV[:] = [u, v, nu, nv]
+        c.p = (pp[0] / K, pp[1] / K, pp[2] / K)
+        c.lo, c.hi = [q / K for q in lo], [q / K for q in hi]
+        c.u, c.v, c.nu, c.nv = u // K, v // K, (nu + K - 1) // K, (nv + K - 1) // K
+        try:
+            return dec(c)
+        finally:
+            c.p, c.lo, c.hi, c.u, c.v, c.nu, c.nv = pp, lo, hi, u, v, nu, nv
+    q = p(decal=decal)
+    _WRAPPED[key] = (p, q)
+    return q
+
+
+class Fine(BModel):
+    """A BModel whose box() takes real 16 px units and lays them down at K times (see above)."""
+
+    def box(self, name, frm, to, paint, faces=None, rotation=None, **kw):
+        frm, to = list(frm), list(to)
+        for q in range(3):
+            # a see-through plane (0.5 px or thinner) stays one fine texel thin, about its middle
+            if 0 < to[q] - frm[q] <= 0.5 + 1e-9:
+                mid = (to[q] + frm[q]) / 2
+                frm[q], to[q] = mid - 0.125, mid + 0.125
+        frm = tuple(v * K for v in frm)
+        to = tuple(v * K for v in to)
+        if rotation:
+            rotation = (rotation[0], rotation[1], tuple(v * K for v in rotation[2]))
+        if faces:
+            faces = {f: _fine_paint(q) for f, q in faces.items()}
+        return super().box(name, frm, to, _fine_paint(paint), faces=faces, rotation=rotation, **kw)
+
+    def real(self, q):
+        """A model point -> real drawn px."""
+        return [v / K for v in self.to_drawn(q)]
+
+
+class FineKit(Kit):
+    """A Kit (models/vehicles_premium.py: the tuning shop knows it) of Fine models."""
+
+    def __init__(self, name, parts, scale=4.0):
+        self.body = Fine(name, shift=(8, 8, 8), scale=scale * K)
+        self.body.cabin = None
+        self.parts = {}
+        for part in parts:
+            m = Fine(f"{name}_{part}", shift=(8, 8, 8), scale=scale * K)
+            m.cabin = None
+            m.display = presets.furniture(gui_scale=0.4)
+            m.group(part)
+            self.parts[part] = m
+
+
+def one_face(m, name, frm, to, paint, face, **kw):
+    """A plate that shows only one face (a lens, a strip of trim, a lamp): one face of the budget."""
+    m.box(name, frm, to, paint, faces={f: (paint if f == face else None) for f in ("north", "south", "east", "west", "up", "down")}, **kw)
+
+
 def raw(ramp, step):
     """An exact (unlit) colour: a ramp step, rounded to a whole one."""
     return ("raw", ladder(ramp, int(math.floor(step + 0.5))))
@@ -162,54 +241,93 @@ def lit(ramp, a=1.4, b=2.6, y0=6, y1=60):
 # ================================================================================================
 
 def _truck_tyre(c, w2, rim_ramp, dual):
+    """A truck tyre and its steel wheel at 32 px: the sidewall's shoulder lit on the upper front, a bead, the rim's
+    bright lip, the deep dish (hand holes on a twin's outer wheel), ten hex nuts round the hub, the hub cap; on the
+    running face blocks of tread in two staggered rows with a groove between (the twins: two tyres, a dark gap)."""
     x, y, z = c.p
     r = math.hypot(y, z)
-    shine = y - 0.5 * z                       # light from above and the front
+    shine = (y - 0.6 * z) / max(r, 0.01)       # -1 .. 1: towards the light (above, in front)
     if c.face in ("east", "west"):
-        if r > 6.9:
-            return ("rubber", 1.5 if shine > 3 else 1.1 if shine > -3 else 0.7)      # the sidewall
-        if r > 6.3:
-            return ("rubber", 0.3)                                                   # the bead
-        if r > 5.6:
-            return (rim_ramp, 3.2 if shine > 0 else 2.2)                             # the rim's lip
-        if r < 1.4:
-            return ("blade", 3.6 if r < 0.7 else 2.8)                                # the hub
+        if r > 7.0:
+            return ("rubber", 1.9 if shine > 0.55 else 1.4 if shine > -0.2 else 0.9)    # the sidewall's shoulder
+        if r > 6.5:
+            return ("rubber", 1.2 if shine > 0.3 else 0.7)                               # the sidewall
+        if r > 6.0:
+            return ("rubber", 0.2)                                                       # the bead
+        if r > 5.5:
+            return (rim_ramp, 3.8 if shine > 0.3 else 2.8 if shine > -0.4 else 2.0)     # the rim's lip
+        if r > 5.0:
+            return (rim_ramp, 1.2)                                                       # its inner edge, shadowed
         a = math.atan2(z, y)
-        if 2.0 < r < 2.9 and (a * 10 / (2 * math.pi)) % 1.0 < 0.4:
-            return ("blade", 3.8)                                                    # ten wheel nuts
-        if dual and 3.6 < r < 4.6 and (a * 8 / (2 * math.pi)) % 1.0 < 0.35:
-            return ("iron", 0.6)                                                     # hand holes in the dish
-        if r > 4.6:
-            return (rim_ramp, 1.6 if shine > 0 else 1.1)                             # the dish, deep
-        return (rim_ramp, 2.6 if shine > 0 else 2.0)
-    k = math.floor((math.atan2(z, y) + math.pi) / (2 * math.pi) * 40)
-    if dual and abs(x) < 0.75:
-        return ("rubber", 0.0)                                                       # the gap between the twins
-    g = abs(x) % (w2 if not dual else w2 / 2)
-    if abs(g - (w2 / 2 if not dual else w2 / 4)) < 0.4:
-        return ("rubber", 0.5)                                                       # a groove round each tyre
-    return ("rubber", 2.0 if (k + (x > 0)) % 2 else 1.3)                             # tread blocks
+        if r < 0.9:
+            return ("blade", 4.0 if shine > 0.2 else 3.2)                                # the hub cap's dome
+        if r < 1.5:
+            return ("blacksteel", 2.0)                                                   # the cap's rim
+        # ten nuts: a lit half and a shadowed half each
+        for k in range(10):
+            ang = k * math.pi / 5
+            ny, nz = 2.35 * math.cos(ang), 2.35 * math.sin(ang)
+            d = math.hypot(y - ny, z - nz)
+            if d < 0.55:
+                return ("blade", 4.2 if (y - ny) - 0.6 * (z - nz) > 0 else 3.0)
+        if 1.5 <= r < 3.1:
+            return (rim_ramp, 3.0 if shine > 0 else 2.4)                                 # the hub's flat
+        if dual and 3.6 < r < 4.6 and (a * 8 / (2 * math.pi)) % 1.0 < 0.4:
+            return ("iron", 0.4)                                                         # hand holes in the dish
+        if 3.1 <= r < 3.5:
+            return (rim_ramp, 1.6)                                                       # the dish's step down
+        return (rim_ramp, 2.2 if shine > 0.2 else 1.6)                                   # the deep dish
+    if c.face in ("north", "south", "up", "down"):
+        k = math.floor((math.atan2(z, y) + math.pi) / (2 * math.pi) * 64)
+        if dual and abs(x) < 0.75:
+            return ("rubber", 0.0)                                                       # the gap between the twins
+        half = (w2 / 2) if not dual else (w2 / 4)
+        g = abs(x) % (w2 if not dual else w2 / 2)
+        if abs(g - half) < 0.25:
+            return ("rubber", 0.4)                                                       # the groove round each tyre
+        if abs(g - half) > half - 0.5:
+            return ("rubber", 1.4)                                                       # the shoulder blocks' edge
+        side = (g > half)
+        return ("rubber", 2.2 if (k + side) % 2 else 1.3)                                # staggered tread blocks
+    return ("rubber", 1)
 
 
 def wheel_truck5():
-    """The steering wheel: a block across, 5 px wide, a deep tyre, a silver steel disc with ten nuts round a domed
-    hub."""
-    m = BModel("wheel_truck5", shift=(8, 8, 8), floor=None)
+    """The steering wheel: a block across, 5 px wide, a deep tyre, a silver steel wheel with ten nuts round a domed
+    hub cap, which stands out on both sides."""
+    m = Fine("wheel_truck5", shift=(8, 8, 8), floor=None, scale=K)
     w2 = FW_W / 2
     cyl(m, "tyre", (0, 0), WD, -w2, w2, P("rubber", 1, rim=0.2, ao=0.2, decal=lambda c: _truck_tyre(c, FW_W, "steel", False)), axis="x")
-    hub = P("blade", 3, rim=0, ao=0, decal=lambda c: ("blade", 4 if (c.p[1] > 0 and c.p[2] < 0) else 3))
-    m.box("hub", (w2, -1.5, -1.5), (w2 + 1, 1.5, 1.5), hub)
-    m.box("hub", (-w2 - 1, -1.5, -1.5), (-w2, 1.5, 1.5), hub)
+
+    def hub(c):
+        y, z = c.p[1], c.p[2]
+        if c.face in ("east", "west"):
+            r = math.hypot(y, z)
+            return ("blade", 4.2 if r < 0.6 else 3.6 if (y - 0.6 * z) > 0 else 2.6)
+        return ("blade", 2.4)
+    hp = P("blade", 3, rim=0, ao=0, decal=hub)
+    m.box("hub", (w2, -1.25, -1.25), (w2 + 0.75, 1.25, 1.25), hp)
+    m.box("hub", (-w2 - 0.75, -1.25, -1.25), (-w2, 1.25, 1.25), hp)
     m.display = presets.furniture(gui_scale=0.5)
     return m
 
 
 def wheel_truck5_dual():
     """The twin wheel of the drive axles and the trailers: two tyres side by side (one model, a dark gap between
-    them), 11 px wide, the outer dish with hand holes."""
-    m = BModel("wheel_truck5_dual", shift=(8, 8, 8), floor=None)
+    them), 11 px wide, the outer dish with hand holes, the hub boss standing out."""
+    m = Fine("wheel_truck5_dual", shift=(8, 8, 8), floor=None, scale=K)
     w2 = RW_W / 2
     cyl(m, "tyre", (0, 0), WD, -w2, w2, P("rubber", 1, rim=0.2, ao=0.2, decal=lambda c: _truck_tyre(c, RW_W, "steel", True)), axis="x")
+
+    def hub(c):
+        y, z = c.p[1], c.p[2]
+        if c.face in ("east", "west"):
+            r = math.hypot(y, z)
+            return ("blade", 4.2 if r < 0.6 else 3.4 if (y - 0.6 * z) > 0 else 2.4)
+        return ("blade", 2.2)
+    hp = P("blade", 3, rim=0, ao=0, decal=hub)
+    m.box("hub", (w2, -1.25, -1.25), (w2 + 0.75, 1.25, 1.25), hp)
+    m.box("hub", (-w2 - 0.75, -1.25, -1.25), (-w2, 1.25, 1.25), hp)
     m.display = presets.furniture(gui_scale=0.5)
     return m
 
@@ -257,7 +375,7 @@ def head_kit(brand, colour=None, name=None):
     B["brand"] = brand
     col = colour or B["own"]
     name = name or f"truck5_{brand}"
-    kit = Kit(name, ("cab",), scale=SCALE)
+    kit = FineKit(name, ("cab",), scale=SCALE)
     _chassis(kit.body, B, col)
     CABS[brand](kit["cab"], B, col)
     kit.body.display = _held_display(kit.body)
@@ -282,116 +400,194 @@ def _chassis(m, B, col):
     brand = B["brand"]
     front, fa, (r1, r2), fw, end, cb = B["front"], B["fa"], B["ra"], B["fw"], B["end"], B["cb"]
     m.group("chassis")
+    z0, z1 = front + 7, end - 2
 
-    # the frame: two ladder rails, a lit top flange and a row of bolts
+    # the frame: two C-section rails, a lit top flange, the lower one in shadow, pairs of bolts along the web
     def rail(c):
         x, y, z = c.p
         if c.face in ("east", "west"):
-            if math.floor(y) == 13:
-                return ("iron", 2.8)
-            if math.floor(y) == 11 and math.floor(z) % 6 == 0:
-                return ("blade", 2.0)
-            return ("iron", 1.6)
-        return ("iron", 2.6 if c.face == "up" else 1.0)
+            if y > 13.5:
+                return ("iron", 3.0)
+            if y < 10.5:
+                return ("iron", 0.9)
+            k = (z - z0) % 6
+            bolt = k < 0.5 or 1.5 <= k < 2.0
+            if bolt and (11.0 <= y < 11.5 or 12.5 <= y < 13.0):
+                return ("blade", 2.4)
+            if bolt and (10.5 <= y < 11.0 or 12.0 <= y < 12.5):
+                return ("iron", 0.6)
+            return ("iron", 1.3 if h3(math.floor(z * 2), math.floor(y * 2), 3, 17) < 0.06 else 1.7)
+        return ("iron", 2.6 if c.face == "up" else 0.8)
     for s in (1, -1):
-        m.box("rail", (*sx(s, 5, 8.5)[:1], 10, front + 7), (sx(s, 5, 8.5)[1], 14, end - 2), P("iron", 2, rim=0.5, decal=rail))
-    # cross members (one under the cab, one at the fifth wheel)
-    m.box("cross", (-5, 10.5, cb + 2), (5, 13, cb + 4), IRON)
+        m.box("rail", (*sx(s, 5, 8.5)[:1], 10, z0), (sx(s, 5, 8.5)[1], 14, z1), P("iron", 2, rim=0.5, decal=rail))
+    for zc in (cb + 3, fa + 12):
+        if z0 + 2 < zc < fw - 13:
+            m.box("cross", (-5, 10.5, zc - 1), (5, 13, zc + 1), IRON)
 
-    # the front axle beam with its leaf springs, the steering box
-    m.box("front_axle", (-15, 6.5, fa - 1.5), (15, 9, fa + 1.5), DARKSTEEL)
+    # the front axle: an I-beam, the knuckles at its ends, leaf springs (their leaves lined), the drag link to the
+    # steering box on the left rail
+    def beam(c):
+        x, y, z = c.p
+        if c.face in ("north", "south") and 7.25 <= y < 8.25:
+            return ("blacksteel", 1.0)                                  # the I-beam's web, in shadow
+        return ("blacksteel", 2.6 if c.face == "up" else 1.8)
+    m.box("front_axle", (-14, 6.5, fa - 1.5), (14, 9, fa + 1.5), P("blacksteel", 2, rim=0.5, decal=beam))
     for s in (1, -1):
         def spring(c):
-            return ("blacksteel", 1.2) if c.face in ("east", "west") and math.floor(c.p[1] * 2) % 2 == 0 else ("blacksteel", 2.2)
-        m.box("spring", (*sx(s, 9, 12)[:1], 9, fa - 9), (sx(s, 9, 12)[1], 10.5, fa + 9), P("blacksteel", 2, decal=spring))
-    # the drive axles: a housing across, the differential's pumpkin in the middle
+            y = c.p[1]
+            if c.face in ("east", "west"):
+                return ("blacksteel", 2.6 if (y * 2) % 2 < 0.5 else 1.4)   # the leaves
+            return ("blacksteel", 2.4)
+        m.box("spring", (*sx(s, 9.5, 12)[:1], 9, fa - 9), (sx(s, 9.5, 12)[1], 10.5, fa + 9), P("blacksteel", 2, decal=spring))
+        m.box("knuckle", (*sx(s, 14, 15.5)[:1], 5.5, fa - 1), (sx(s, 14, 15.5)[1], 10.5, fa + 1), P("iron", 2, rim=0.5))
+    m.box("drag_link", (-12.75, 9.25, fa - 1), (-11.75, 10.25, fa + 9), P("iron", 2))
+    m.box("steering_box", (-9.5, 9, fa + 8), (-8.5, 13, fa + 12), P("blacksteel", 2, rim=0.5))
+
+    # the drive axles: the housing, the differential's pumpkin (a ring of bolts), trailing arms up to the rails
+    def diff(c):
+        x, y, z = c.p
+        if c.face in ("north", "south"):
+            r = math.hypot(x, y - 7.5)
+            if 2.0 < r < 2.5 and (math.atan2(y - 7.5, x) * 12 / (2 * math.pi)) % 1 < 0.5:
+                return ("blade", 2.2)
+            return ("blacksteel", 2.4 if y > 7.5 else 1.6)
+        return ("blacksteel", 2.6 if c.face == "up" else 1.8)
     for a in (r1, r2):
         m.box("drive_axle", (-9, 6.5, a - 1.5), (9, 9.5, a + 1.5), DARKSTEEL)
-        m.box("diff", (-3.5, 5, a - 3), (3.5, 10, a + 3), P("blacksteel", 2, rim=0.6))
+        m.box("diff", (-3.5, 4.5, a - 3), (3.5, 10.5, a + 3), P("blacksteel", 2, rim=0.6, decal=diff))
+        for s in (1, -1):
+            m.box("trailing_arm", (*sx(s, 5.5, 8)[:1], 7.5, a - 9), (sx(s, 5.5, 8)[1], 9.5, a - 1.5), P("iron", 2, rim=0.4))
 
     _bumper(m, B, col)
 
-    # fuel tank on the left, battery box and air tanks on the right (behind the cab's step)
+    # the left side: a D-shaped fuel tank on its straps with a tread step on top, the small AdBlue tank behind it
     t0, t1 = fa + 11, min(r1 - 11, cb + 14)
     if brand == "taeyang":
         t0, t1 = cb - 16, r1 - 11
+    tank_ramp = "blade" if brand in ("baekdu", "hangang", "taeyang") else "steel"
 
     def tank(c):
         x, y, z = c.p
+        strap = abs(z - (t0 + 3)) < 0.75 or abs(z - (t1 - 3)) < 0.75
         if c.face in ("east", "west"):
-            if abs(z - (t0 + 3)) < 0.6 or abs(z - (t1 - 3)) < 0.6:
-                return ("iron", 1.2)                               # the straps
-            fy = math.floor(y)
-            if fy >= 12:
-                return ("blade", 3.4)
-            if fy <= 6:
-                return ("blade", 1.4)
-            return ("blade", 2.6 if fy >= 9 else 2.0)              # a rounded tank: lit on top, dark below
+            if strap:
+                if 9.5 <= y < 10.5:
+                    return ("blade", 3.6)                                # the strap's buckle
+                return ("rubber", 1.4 if y > 6.5 else 0.8)
+            if y >= 13:
+                return (tank_ramp, 3.6)                                  # the round shoulder, lit
+            if y >= 12:
+                return (tank_ramp, 3.0)
+            if y < 6.5:
+                return (tank_ramp, 1.0)
+            if 9.0 <= y < 9.5:
+                return (tank_ramp, 3.2)                                  # a pressed rib along it, catching the light
+            if 8.5 <= y < 9.0:
+                return (tank_ramp, 1.6)
+            return (tank_ramp, 2.0 + (y - 6.5) * 0.12)
         if c.face == "up":
-            if abs(z - (t0 + 6)) < 1.2 and abs(x + 15) < 1.2:
-                return ("blacksteel", 3)                           # the filler cap
-            return ("blade", 3.2)
-        return ("blade", 2.2)
-    tank_ramp = "blade" if brand in ("baekdu", "hangang") else "steel"
+            if strap:
+                return ("rubber", 1.6)
+            if math.hypot(z - (t1 - 7), x + 15) < 1.4:
+                return ("blacksteel", 3.0) if math.hypot(z - (t1 - 7), x + 15) < 0.8 else ("blade", 3.6)   # the filler cap
+            return (tank_ramp, 3.4)
+        return (tank_ramp, 2.2)
     m.box("fuel_tank", (-HW + 1.5, 5.5, t0), (-9, 13.5, t1), P(tank_ramp, 2, rim=0.4, decal=tank))
+    if t1 + 7 < r1 - 9:
+        m.box("adblue_tank", (-HW + 3, 6.5, t1 + 1), (-10, 12.5, t1 + 6),
+              P("car_white", 2, rim=0.4, decal=lambda c: ("sapphire", 2.4) if c.face == "up" and abs(c.p[0] + 15) < 1.2 else ("car_white", 2.6 if c.face == "up" else 1.8)))
 
+    # the right side: the battery box (a ribbed lid, two latches) and two air tanks along it
     def battery(c):
         x, y, z = c.p
-        if c.face in ("east", "west") and math.floor(y) == 12:
-            return ("iron", 3)
-        return ("iron", 2.2 if c.face != "up" else 2.8)
+        if c.face in ("east", "west"):
+            if 12 <= y < 13:
+                return ("iron", 3.0 if y >= 12.5 else 2.4)              # the lid's lip
+            if 10.5 <= y < 11.5 and (abs(z - (t0 + 2)) < 0.75 or abs(z - (t0 + 5)) < 0.75):
+                return ("blade", 3.0)                                    # latches
+            return ("iron", 1.8)
+        if c.face == "up":
+            return ("iron", 2.8 if (z * 2) % 2 < 1 else 2.2)            # ribs on the lid
+        return ("iron", 2.0)
     m.box("battery_box", (9, 7, t0), (HW - 2, 13, t0 + 7), P("iron", 2, rim=0.5, decal=battery))
-    cyl(m, "air_tank", (11.5, t0 + 11.5), 5, 9, HW - 2.5, P("steel", 3, rim=0.3, decal=lambda c: ("steel", 3.4 if c.face == "up" or c.p[1] > 11 else 2.4)), axis="x")
 
-    # the deck plate behind the cab and the coupling lines hanging from their bracket
+    def air(c):
+        x, y, z = c.p
+        if c.face in ("north", "south"):
+            return ("steel", 3.0)
+        if abs(z - (t0 + 10)) < 0.5 or abs(z - (t1 + 4)) < 0.5:
+            return ("rubber", 1.2)                                       # the tank's bands
+        return ("steel", 3.8 if y > 9.5 else 3.0 if y > 8 else 2.2)
+    for xc in (11.5, 16):
+        cyl(m, "air_tank", (xc, 8.5), 4, t0 + 8, max(t0 + 16, t1 + 6), P("steel", 3, rim=0.3, decal=air), axis="z")
+
+    # the deck plate behind the cab (diamond tread), the post the lines hang from, the coiled lines
     def deck(c):
         x, z = c.p[0], c.p[2]
         if c.face == "up":
-            return ("blade", 2.6) if (math.floor(x) + math.floor(z)) % 3 == 0 else ("steel", 3.2)
+            u, v = (x * 2 + z * 2) % 4, (x * 2 - z * 2) % 4
+            if u < 1 and v < 2:
+                return ("blade", 3.2)                                    # the raised diamonds
+            return ("steel", 2.6)
         return ("steel", 2)
-    d0, d1 = cb + 1, fw - 10
+    d0, d1 = cb + 1, fw - 13
     if d1 > d0 + 2:
         m.box("catwalk", (-9, 14, d0), (9, 15, d1), P("steel", 3, rim=0.4, decal=deck))
-    _lines(m, -9, 9, 15, 30, cb + 2.5)
+    m.box("line_post", (-0.75, 15, cb + 2), (0.75, 31, cb + 3.5), P("blacksteel", 2, rim=0.5))
+    _lines(m, -9, 9, 15, 30.5, cb + 4)
 
     _fifth_wheel(m, fw)
 
-    # rear mudguards over the tandem (a top plate with a lip, a mudflap behind), the frame's end with its lamps
+    # rear mudguards: a top over the tandem, its ends falling away at 22.5 degrees, a mudflap behind
     guard_ramp = col if brand in ("eunha", "baram", "baekdu") else "blacksteel"
+
+    def guard(c):
+        x, y, z = c.p
+        if c.face == "up":
+            return (guard_ramp, 2.2 if (z * 2) % 6 < 5 else 1.6)          # pressed ribs across
+        if c.face in ("east", "west"):
+            if abs(z - (r1 + r2) / 2) < 1:
+                return ("signal_red", 2.0)                               # a reflector
+            return (guard_ramp, 1.4)
+        return (guard_ramp, 1.2)
+    gp = P(guard_ramp, 2, rim=0.5, decal=guard)
     for s in (1, -1):
-        def guard(c, s=s):
-            x, y, z = c.p
-            if c.face == "up":
-                return (guard_ramp, 2.0 if math.floor(z) % 8 else 1.6)
-            if c.face in ("east", "west") and math.floor(z) % 20 == 3:
-                return ("signal_red", 2.0)
-            return (guard_ramp, 1.6)
-        m.box("mudguard", (*sx(s, 9, HW)[:1], 17.5, r1 - 9), (sx(s, 9, HW)[1], 18.25, r2 + 10), P(guard_ramp, 2, rim=0.5, decal=guard))
-        m.box("mudguard_lip", (*sx(s, HW - 0.75, HW)[:1], 16, r1 - 9), (sx(s, HW - 0.75, HW)[1], 17.5, r2 + 10), P(guard_ramp, 2, rim=0.4, decal=guard))
+        xa, xb = sx(s, 9, HW)
+        m.box("mudguard", (xa, 17.5, r1 - 6), (xb, 18.25, r2 + 6), gp)
+        m.box("mudguard", (xa, 17.5, r1 - 12), (xb, 18.25, r1 - 6), gp, rotation=("x", -22.5, (0, 18.25, r1 - 6)))
+        m.box("mudguard", (xa, 17.5, r2 + 6), (xb, 18.25, r2 + 10), gp, rotation=("x", 22.5, (0, 18.25, r2 + 6)))
         m.box("guard_stay", (*sx(s, 8.5, 9.5)[:1], 13, (r1 + r2) / 2 - 1), (sx(s, 8.5, 9.5)[1], 17.5, (r1 + r2) / 2 + 1), IRON)
 
         def flap(c):
-            y = c.p[1]
-            return ("rubber", 0.5) if c.face == "south" and math.floor(y) in (4, 5) else ("rubber", 1.3)
-        m.box("mudflap", (*sx(s, 9, HW - 0.5)[:1], 3, r2 + 9.5), (sx(s, 9, HW - 0.5)[1], 17.5, r2 + 10.25), P("rubber", 1, decal=flap))
+            x, y, z = c.p
+            if c.face in ("north", "south"):
+                if y < 4.5:
+                    return ("rubber", 0.6)
+                return ("rubber", 1.6 if (x * 2) % 2 < 0.5 else 1.0)    # anti-spray ribs
+            return ("rubber", 1.3)
+        m.box("mudflap", (*sx(s, 9.5, HW - 0.5)[:1], 3, r2 + 9.25), (sx(s, 9.5, HW - 0.5)[1], 15.5, r2 + 10), P("rubber", 1, decal=flap))
 
+    # the frame's end: a bar with lamp clusters (tail, indicator, reverse in a black housing), the plate, a tow pin
     def rear(c):
         x, y, z = c.p
         ax = abs(x)
         if c.face == "south":
-            if 10 <= ax < 18 and y >= 9.5:
+            if 9.5 <= ax < 18.5 and 9.5 <= y < 12.5:
+                if ax < 9.75 or ax >= 18.25 or y < 9.75 or y >= 12.25:
+                    return ("rubber", 1.0)                               # the housing's rim
                 if ax < 12.5:
-                    return ("signal_red", 2.4 if y > 11 else 1.4)        # the tail lamp
+                    return ("signal_red", 3.0 if y > 11 else 2.0)
                 if ax < 15:
-                    return ("lamp", 3.4) if y > 11 else ("signal_red", 1.6)   # amber turn signal, a reflector
-                return ("car_white", 3.0)                                 # reversing lamp
+                    return ("lamp", 3.6) if y > 11 else ("lamp", 2.6)
+                return ("car_white", 3.2) if y > 11 else ("signal_red", 1.4)
             if ax < 4.5 and y >= 9:
                 got = plate(math.floor(x + 4.5), 12 - math.floor(y), 9, 3)
                 if got:
                     return got
             return ("iron", 1.4)
         return ("iron", 2.4 if c.face == "up" else 1.8)
-    m.box("rear_bar", (-18, 9, end - 2), (18, 13, end), P("iron", 2, rim=0.5, decal=rear))
+    m.box("rear_bar", (-18.5, 9, end - 2), (18.5, 13, end), P("iron", 2, rim=0.5, decal=rear))
+    m.box("tow_pin", (-1, 6.5, end - 3), (1, 9, end - 0.5), P("hazard", 1, rim=0.5))
 
     _exhausts(m, B, col)
     if brand == "baram":
@@ -401,55 +597,69 @@ def _chassis(m, B, col):
 
 
 def _lines(m, x0, x1, y0, y1, z):
-    """The air and electric lines to the trailer, coiled, on a thin plane behind the cab (red, blue, black)."""
+    """The air and electric lines to the trailer: red (supply), yellow (service) and the black electric one, coiled
+    like springs and hanging from a bar on the post, on a thin see-through plane behind the cab."""
+    lines = (("signal_red", -5.5), ("hazard", 0), ("rubber", 5.5))
+
     def decal(c):
         x, y = c.p[0], c.p[1]
         if c.nu <= 1 or c.nv <= 1:
             return ("raw", CLEAR)
-        for k, (ramp, cx) in enumerate((("signal_red", -5.5), ("sapphire", 0), ("rubber", 5.5))):
-            # a coil: rings 1 px apart hanging in a loop
-            dy = y - (y0 + 3)
-            if abs(x - cx) < 3 and 0 < dy < 12:
-                ring = (dy + 0.3 * (x - cx)) % 2.0
-                if ring < 0.9 and abs(x - cx) > 0.6 + 0.0 * k:
-                    return raw(ramp, 2 if ramp != "rubber" else 3)
-            if abs(x - cx) < 0.6 and y > y0 + 14:
-                return raw(ramp, 1.6 if ramp != "rubber" else 2.6)     # the line up to its bracket
-        if y > y1 - 1.5:
-            return raw("iron", 3)                                      # the bracket across
+        if y > y1 - 1.5 and abs(x) < 8:
+            return raw("blacksteel", 3 if y > y1 - 0.75 else 2)          # the bar across the post
+        for ramp, cx in lines:
+            dx = x - cx
+            hi = 2 if ramp == "rubber" else 0
+            if y > y0 + 13 and abs(dx) < 0.5:
+                return raw(ramp, 2 + hi)                                 # the line straight up to the bar
+            dy = y - (y0 + 1.5)
+            if 0 < dy < 11.5 and abs(dx) < 2.75:
+                # a coil: each turn a lit front stroke and a darker back one, half a pixel apart
+                t = (dy - 0.25 * dx) % 1.5
+                if t < 0.5:
+                    return raw(ramp, 3 + hi if dx < 0 else 2 + hi)
+                if abs(abs(dx) - 2.5) < 0.25:
+                    return raw(ramp, 1 + hi)
         return ("raw", CLEAR)
-    m.box("lines", (x0, y0, z), (x1, y1, z + 0.5), Paint("iron", 2, noise=0, light=False, decal=decal))
+    m.box("lines", (x0, y0, z), (x1, y1, z + 0.25), Paint("iron", 2, noise=0, light=False, decal=decal))
 
 
 def _fifth_wheel(m, fw):
     """The fifth wheel: a round greased plate on its mounting, a V throat open to the rear where the kingpin enters
-    (its hole at z = fw), two lead-in ramps falling behind it, the release handle on the left."""
+    (its hole at z = fw), the locking jaw in it, two lead-in ramps falling behind, the release handle on the left with
+    a red grip."""
     def plate_decal(c):
         x, y, z = c.p
         dz = z - fw
         if c.face == "up":
             r = math.hypot(x, dz + 2)
-            if abs(x) < 1.3 + max(0.0, dz) * 0.45 and dz > -1.2:
-                return ("rubber", 0.2)                                 # the throat
+            throat = abs(x) < 1.3 + max(0.0, dz) * 0.45 and dz > -1.2
+            if throat:
+                if math.hypot(x, dz) < 1.25:
+                    return ("blade", 2.4)                                # the jaw round the kingpin hole
+                return ("rubber", 0.2)
+            if abs(x) < 1.8 + max(0.0, dz) * 0.45 and dz > -1.7:
+                return ("blacksteel", 3.0)                               # the throat's bevelled lip
             if r > 10.5:
-                return ("blacksteel", 1.2)
-            g = h3(math.floor(x), 1, math.floor(z), 91)
-            return ("blacksteel", 2.6 if g < 0.15 else 2.0 if r > 7 else 1.6)   # the greased top, worn bright
+                return ("blacksteel", 1.4)
+            if 7.5 < r < 8.25 or 4.5 < r < 5.0:
+                return ("blacksteel", 1.0)                               # grease grooves
+            g = h3(math.floor(x * 2), 1, math.floor(z * 2), 91)
+            return ("blacksteel", 2.8 if g < 0.12 else 2.1 if r > 7 else 1.7)   # the greased top, worn bright
         if c.face in ("east", "west"):
-            return ("blacksteel", 1.8)
+            return ("blacksteel", 2.0 if y > 18.25 else 1.4)
         return ("blacksteel", 1.4)
     pp = P("blacksteel", 2, rim=0.6, decal=plate_decal)
-    # the round plate as a cross of two boxes (corners cut)
     m.box("fifth_wheel", (-11, 17, fw - 9), (11, FIFTH_Y, fw + 5), pp)
     m.box("fifth_wheel", (-7, 17, fw - 12), (7, FIFTH_Y, fw - 9), pp)
     m.box("fifth_wheel", (-7, 17, fw + 5), (7, FIFTH_Y, fw + 8), pp)
     m.box("fifth_mount", (-9, 14, fw - 8), (9, 17, fw + 4), IRON)
     for s in (1, -1):
         m.box("fifth_bracket", (*sx(s, 9, 11)[:1], 13, fw - 5), (sx(s, 9, 11)[1], 17.5, fw + 1), DARKSTEEL)
-        # the lead-in ramp: a plate falling 22.5 degrees behind the throat
         m.box("fifth_ramp", (*sx(s, 3, 10)[:1], 17.5, fw + 5), (sx(s, 3, 10)[1], 18.5, fw + 13), DARKSTEEL,
               rotation=("x", 22.5, (0, 18.5, fw + 5)))
-    m.box("fifth_handle", (-14, 16, fw - 3), (-11, 17, fw - 2), P("hazard", 1))
+    m.box("fifth_handle", (-15, 16, fw - 3), (-11, 17, fw - 2),
+          P("blacksteel", 2, decal=lambda c: ("signal_red", 2.4) if c.p[0] < -13.5 else ("blade", 2.6)))
 
 
 def _bumper(m, B, col):
@@ -1263,7 +1473,7 @@ CABS = {"hangang": _cab_hangang, "baekdu": _cab_baekdu, "eunha": _cab_eunha, "ta
 
 def trailer_kit(kind):
     parts = {"cargo_flat": ("tarp",), "cold_wing": ("wing_l", "wing_r"), "tank_round": ("tank",), "tank_iso": ("tank",)}.get(kind, ())
-    kit = Kit(f"truck5_box_{kind}", parts, scale=SCALE)
+    kit = FineKit(f"truck5_box_{kind}", parts, scale=SCALE)
     m = kit.body
     skeletal = kind in ("cargo_container", "tank_iso")
     _frame(m, skeletal=skeletal)
@@ -1909,7 +2119,7 @@ LOADS = {"cargo_flat": _load_cargo_flat, "cargo_container": _load_cargo_containe
 
 def truck5_beacon():
     """An amber rotating beacon: a black base, an amber dome with a bright reflector on one side (so the spin shows)."""
-    m = BModel("truck5_beacon", shift=(8, 8, 8), floor=None)
+    m = Fine("truck5_beacon", shift=(8, 8, 8), floor=None, scale=K)
     m.box("base", (-2.5, 0, -2.5), (2.5, 1.5, 2.5), P("rubber", 2, rim=0.5))
 
     def dome(c):
