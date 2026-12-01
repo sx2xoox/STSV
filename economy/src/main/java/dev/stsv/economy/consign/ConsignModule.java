@@ -250,7 +250,7 @@ public final class ConsignModule extends EcoModule {
     }
 
     /** A hash of a player's address now (never the address itself), or "". */
-    static String ipHash(Player p) {
+    public static String ipHash(Player p) {
         if (p == null || p.getAddress() == null || p.getAddress().getAddress() == null) return "";
         try {
             byte[] d = java.security.MessageDigest.getInstance("SHA-256")

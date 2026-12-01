@@ -59,9 +59,17 @@ import java.util.function.Predicate;
  * @param reach     how far from the driven unit's centre the whole train may reach (blocks; for chunk loading)
  * @param rearAxle  where the driven unit turns: its rear axle, forward of its centre (blocks; {@link VehiclePhysics#trainTurn})
  * @param reverseLimit backing up stops at this angle (degrees, at most jackknife)
+ * @param semi     a 5th-generation semi truck's trailer kinds ({@code vehicle.semi}, {@link SemiSpec}): its one trailer is
+ *                 the kind it has now ({@link #withKind}); null for every other train
  */
 public record TrainSpec(double jackknife, double slowFrom, List<Trailer> trailers, List<Integer> seatUnits, Map<Surface, Double> ground,
-                        Animal animal, List<Part> parts, double reach, double rearAxle, double reverseLimit) {
+                        Animal animal, List<Part> parts, double reach, double rearAxle, double reverseLimit, SemiSpec semi) {
+
+    /** Not a semi (every train but the 5th-generation trucks). */
+    public TrainSpec(double jackknife, double slowFrom, List<Trailer> trailers, List<Integer> seatUnits, Map<Surface, Double> ground,
+                     Animal animal, List<Part> parts, double reach, double rearAxle, double reverseLimit) {
+        this(jackknife, slowFrom, trailers, seatUnits, ground, animal, parts, reach, rearAxle, reverseLimit, null);
+    }
 
     /** The driven unit turning about its centre, backing up to the jack-knife limit (the layout before rear-axle). */
     public TrainSpec(double jackknife, double slowFrom, List<Trailer> trailers, List<Integer> seatUnits, Map<Surface, Double> ground,
@@ -134,9 +142,16 @@ public record TrainSpec(double jackknife, double slowFrom, List<Trailer> trailer
         if (Math.abs(rearAxle) > halfLength + 1e-9) throw new IllegalArgumentException("vehicle.train.rear-axle 는 끄는 쪽 안 (앞뒤 ±길이/2)");
         List<Trailer> trailers = new ArrayList<>();
         float scale = (float) v.getDouble("body-scale", 1);
+        SemiSpec semi = null;
+        if (v.isConfigurationSection("semi")) {
+            // a semi truck: its one trailer is whichever kind it has (SemiSpec), the default one to start with
+            if (!t.getMapList("trailers").isEmpty()) throw new IllegalArgumentException("vehicle.semi: 트레일러는 semi.trailers 에만 (train.trailers 는 비워 둠)");
+            semi = SemiSpec.parse(v.getConfigurationSection("semi"), scale, namespace, modelExists, rearAxle);
+            trailers.add(semi.current().trailer());
+        }
         for (Map<?, ?> m : t.getMapList("trailers")) {
             double frontAxle = trailers.isEmpty() ? rearAxle : trailers.getLast().axle();
-            trailers.add(trailer(section(m), scale, namespace, modelExists, trailers.size() + 1, frontAxle));
+            trailers.add(trailer(section(m), scale, namespace, modelExists, trailers.size() + 1, frontAxle, null));
         }
         if (trailers.isEmpty()) throw new IllegalArgumentException("vehicle.train.trailers 가 비어 있음");
         if (trailers.size() > 4) throw new IllegalArgumentException("vehicle.train.trailers 는 4개까지");
@@ -170,13 +185,28 @@ public record TrainSpec(double jackknife, double slowFrom, List<Trailer> trailer
         List<Part> parts = new ArrayList<>();
         for (Map<?, ?> m : t.getMapList("parts")) parts.add(part(section(m), namespace, modelExists));
 
-        // the farthest a unit reaches behind the driven one: every hitch and tongue in a line, plus the last unit's half length
+        double reach = reach(trailers);
+        if (semi != null) for (SemiSpec.Kind k : semi.kinds().values()) reach = Math.max(reach, reach(List.of(k.trailer())));
+        return new TrainSpec(jack, slow, List.copyOf(trailers), List.copyOf(seatUnits), Map.copyOf(ground), animal, List.copyOf(parts), reach,
+                rearAxle, reverseLimit, semi);
+    }
+
+    /** The farthest a unit reaches behind the driven one: every hitch and tongue in a line, plus the last unit's half length. */
+    static double reach(List<Trailer> trailers) {
         double reach = 0;
         for (Trailer tr : trailers) reach += Math.abs(tr.hitch().forward()) + tr.tongue() + Math.abs(tr.axle());
         Trailer last = trailers.getLast();
-        reach += Math.hypot(last.unit().length(), last.unit().width()) / 2 + 1;
-        return new TrainSpec(jack, slow, List.copyOf(trailers), List.copyOf(seatUnits), Map.copyOf(ground), animal, List.copyOf(parts), reach,
-                rearAxle, reverseLimit);
+        return reach + Math.hypot(last.unit().length(), last.unit().width()) / 2 + 1;
+    }
+
+    /**
+     * A semi truck with another kind of trailer on its fifth wheel (SemiSpec: one of its kinds); anything else, or a kind it
+     * does not know, as it is. Its reach stays the longest of its kinds' (the chunks it needs do not change with it).
+     */
+    public TrainSpec withKind(String kind) {
+        if (semi == null || kind == null || !semi.kinds().containsKey(kind) || kind.equals(semi.kind())) return this;
+        return new TrainSpec(jackknife, slowFrom, List.of(semi.kinds().get(kind).trailer()), seatUnits, ground, animal, parts, reach, rearAxle,
+                reverseLimit, semi.with(kind));
     }
 
     /** The middle of the driven unit's wheels that do not steer (forward of its centre); 0 when all steer or it has none. */
@@ -201,11 +231,13 @@ public record TrainSpec(double jackknife, double slowFrom, List<Trailer> trailer
      * frontAxle: the axle of the unit it hangs on, forward of that unit's centre (the driven unit's rear axle, a trailer's
      * axle): {@code fifth-wheel:} is measured from there.
      */
-    private static Trailer trailer(ConfigurationSection s, float scale, String ns, Predicate<String> exists, int n, double frontAxle) {
-        String what = "vehicle.train.trailers[" + n + "]";
+    static Trailer trailer(ConfigurationSection s, float scale, String ns, Predicate<String> exists, int n, double frontAxle, VehicleSpec.Vec fixed) {
+        String what = fixed != null ? "vehicle.semi.trailers." + s.getName() : "vehicle.train.trailers[" + n + "]";
         NamespacedKey model = model(s.getString("model"), what + ".model", ns, exists);
         VehicleSpec.Vec hitch;
-        if (s.contains("fifth-wheel")) {
+        if (fixed != null) {
+            hitch = fixed;   // a semi's kinds all hang on the head's fifth wheel (SemiSpec)
+        } else if (s.contains("fifth-wheel")) {
             if (s.contains("hitch")) throw new IllegalArgumentException(what + ": hitch 와 fifth-wheel 중 하나만");
             VehicleSpec.Vec fw = vec(s, "fifth-wheel", what + ".fifth-wheel");
             hitch = new VehicleSpec.Vec(fw.right(), fw.up(), fw.forward() + frontAxle);
@@ -415,6 +447,7 @@ public record TrainSpec(double jackknife, double slowFrom, List<Trailer> trailer
             out.add(t.unit().wheelModel());
             if (t.cargo() != null) out.addAll(t.cargo().stages());
         }
+        if (semi != null) for (NamespacedKey k : semi.models()) if (!out.contains(k)) out.add(k);
         if (animal != null) {
             for (Leg l : animal.legs()) out.add(l.model());
             if (animal.head() != null) out.add(animal.head());
@@ -425,7 +458,7 @@ public record TrainSpec(double jackknife, double slowFrom, List<Trailer> trailer
 
     // ------------------------------------------------------------------------------------------
 
-    private static NamespacedKey model(String name, String what, String namespace, Predicate<String> modelExists) {
+    static NamespacedKey model(String name, String what, String namespace, Predicate<String> modelExists) {
         if (name == null || name.isBlank()) throw new IllegalArgumentException(what + " 모델이 없음");
         if (name.contains(":")) {
             NamespacedKey k = NamespacedKey.fromString(name);
@@ -436,13 +469,13 @@ public record TrainSpec(double jackknife, double slowFrom, List<Trailer> trailer
         return new NamespacedKey(namespace, "model/" + name);
     }
 
-    private static VehicleSpec.Vec vec(ConfigurationSection s, String key, String what) {
+    static VehicleSpec.Vec vec(ConfigurationSection s, String key, String what) {
         List<Double> l = s.getDoubleList(key);
         if (l.size() != 3) throw new IllegalArgumentException(what + " 는 [오른쪽, 위, 앞] (블록)");
         return new VehicleSpec.Vec(l.get(0), l.get(1), l.get(2));
     }
 
-    private static ConfigurationSection section(Map<?, ?> map) {
+    static ConfigurationSection section(Map<?, ?> map) {
         return new YamlConfiguration().createSection("entry", map);
     }
 }

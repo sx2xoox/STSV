@@ -835,6 +835,10 @@ public final class ShopModule extends EcoModule implements DailyListener {
                 }
             } else if (g.isBundle()) {
                 buyBundle(p, g);
+            } else if (eco.trucks() != null && eco.trucks().sells(g.id())) {
+                // 5세대 대형 트럭: the head comes with a trailer of the buyer's choosing (a menu of its own)
+                eco.trucks().buy(p, g.id(), g.price());
+                return;
             } else {
                 int times = click.isShiftClick() && !category.single() ? 8 : 1;
                 for (int i = 0; i < times; i++) if (!buy(p, g.id(), g.amount(), g.price(), "shop_buy")) break;

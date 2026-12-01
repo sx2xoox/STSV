@@ -136,6 +136,12 @@ vehicles:
   light_truck:      { paints: all, underglows: all }
   cargo_van:        { paints: all, underglows: all }
   box_truck:        { paints: all, underglows: all }
+  # 5세대 대형 트럭: 헤드(몸체 · 캡)만 도색. 트레일러 색은 종류마다 고정 (냉장 흰색 · 금고 짙은 회색 · 위험물 주황 표지)
+  truck5_hangang:   { paints: all }
+  truck5_baekdu:    { paints: all }
+  truck5_eunha:     { paints: all }
+  truck5_taeyang:   { paints: all }
+  truck5_baram:     { paints: all }
   # 이벤트 차량: 전부
   sports_car: { paints: all, wheels: all, underglows: all, headlamps: all, skids: all, smokes: all, flames: all, crackles: all }
   tuner_car:  { paints: all, wheels: all, underglows: all, headlamps: all, skids: all, smokes: all, flames: all, crackles: all }

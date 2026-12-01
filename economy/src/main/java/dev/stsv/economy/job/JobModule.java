@@ -213,6 +213,16 @@ public final class JobModule extends EcoModule {
         return store.promoted(player, job);
     }
 
+    /** Whether a player has a promotion of this level or higher in any job (5세대 대형 트럭: Lv40 승급). */
+    public boolean promotedTo(UUID player, int level) {
+        List<JobSpec.Gate> gates = spec.promotion().gates();
+        for (String job : spec.jobs().keySet()) {
+            int n = Math.min(promoted(player, job), gates.size());
+            for (int i = 0; i < n; i++) if (gates.get(i).level() >= level) return true;
+        }
+        return false;
+    }
+
     /** Held at a gate: the level XP is full up to the next unpaid gate. */
     public boolean gated(UUID player, String job) {
         if (job == null) return false;

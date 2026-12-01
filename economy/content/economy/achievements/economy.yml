@@ -110,3 +110,31 @@ achievements:
     goal: 100
     unit: "청크"
     rewards: { gold: 100000, title: economy:lord }
+  # 5세대 금고 계약 (README "계약"): 보안 100% 로 납품한 금고 계약을 잇달아 (가장 긴 기록)
+  vault_10:
+    name: "현금 수송"
+    description: "금고 계약을 보안 100%로 10번 잇달아"
+    tier: hard
+    icon: minecraft:gold_ingot
+    value: economy:vault_streak
+    goal: 10
+    unit: "번"
+    rewards: { gold: 100000, title: economy:cash_courier }
+  vault_30:
+    name: "철통"
+    description: "금고 계약을 보안 100%로 30번 잇달아"
+    tier: very_hard
+    icon: minecraft:iron_door
+    value: economy:vault_streak
+    goal: 30
+    unit: "번"
+    rewards: { gold: 300000, title: economy:ironclad }
+  vault_100:
+    name: "금고지기"
+    description: "금고 계약을 보안 100%로 100번 잇달아"
+    tier: very_hard
+    icon: minecraft:gold_block
+    value: economy:vault_streak
+    goal: 100
+    unit: "번"
+    rewards: { gold: 1000000, title: economy:vault_keeper }

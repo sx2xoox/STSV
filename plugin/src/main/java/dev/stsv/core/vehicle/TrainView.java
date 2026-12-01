@@ -64,6 +64,16 @@ final class TrainView {
     private final double[] pitch, lag, lastY, shownRoll, sentRoll, sentPitch, sentLag, rolled;
     /** blocks rolled since the last creak, per towed unit */
     private final double[] creak;
+    /**
+     * A semi truck's trailer (SemiSpec): its body's sway as drawn (degrees: pitch + = its front down, roll + = to the left; set
+     * by {@link SemiView} every tick it moves), its moving parts' displays and their state (a wing's opening 0 .. 1, a beacon's
+     * turn, a tank's rock, a tarp's flutter, in degrees), and the sway last sent.
+     */
+    double swayPitch, swayRoll, wingOpen, beaconTurn, tankRock, tarpFlap;
+    private double sentSwayPitch, sentSwayRoll;
+    private final List<ItemDisplay> rig = new ArrayList<>();
+    private final List<SemiSpec.Part> rigParts;
+
     /** the driven unit's way last tick (-1, 0, 1: a coupling's clank when the slack is taken up), the tick of the last jolt */
     private int way;
     private long jolted = Long.MIN_VALUE / 2;
@@ -72,6 +82,7 @@ final class TrainView {
         this.spec = spec;
         this.units = units;
         this.spin = new double[spec.parts().size()];
+        this.rigParts = spec.semi() == null ? List.of() : spec.semi().current().parts().stream().filter(p -> p.model() != null).toList();
         int n = spec.trailers().size();
         pitch = new double[n];
         lag = new double[n];
@@ -110,6 +121,13 @@ final class TrainView {
             NamespacedKey stage = stage(cargo, i + 1);
             loadShown.add(stage);
             loads.add(tr.cargo() == null ? null : display(v, at, s, model(stage), load(i), u, l));
+            if (i == 0) {
+                for (int r = 0; r < rigParts.size(); r++) {
+                    ItemDisplay d = display(v, at, s, model(rigModel(v, r)), rigPose(r), u, l);
+                    if (rigParts.get(r).role() == SemiSpec.Role.BEACON) d.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));   // a lamp
+                    rig.add(d);
+                }
+            }
             sent(i);
             List<Interaction> hs = new ArrayList<>();
             for (int q = 0; q < u.squares(); q++) {
@@ -160,6 +178,7 @@ final class TrainView {
         if (i < 0 || i >= bodies.size()) return;
         TrainSpec.Trailer tr = spec.trailers().get(i);
         bodies.get(i).setItemStack((parts & BODY) != 0 ? ItemStack.empty() : model(tr.model()));
+        if (i == 0) for (int r = 0; r < rig.size(); r++) rig.get(r).setItemStack((parts & BODY) != 0 ? ItemStack.empty() : model(rigParts.get(r).model()));
         for (ItemDisplay w : wheels.get(i)) w.setItemStack((parts & WHEELS) != 0 ? ItemStack.empty() : model(tr.unit().wheelModel()));
         if (loads.get(i) != null) {
             NamespacedKey stage = (parts & LOAD) != 0 ? null : stage(cargo, unit);
@@ -171,6 +190,7 @@ final class TrainView {
     /** Every entity of the train. */
     List<Entity> entities() {
         List<Entity> out = new ArrayList<>(bodies);
+        out.addAll(rig);
         for (ItemDisplay l : loads) if (l != null) out.add(l);
         wheels.forEach(out::addAll);
         hits.forEach(out::addAll);
@@ -189,6 +209,7 @@ final class TrainView {
     void remove() {
         entities().forEach(Entity::remove);
         bodies.clear();
+        rig.clear();
         loads.clear();
         loadShown.clear();
         wheels.clear();
@@ -245,13 +266,77 @@ final class TrainView {
         TrainSpec.Trailer tr = spec.trailers().get(i);
         Quaternionf q = pitched(i);
         float sc = tr.bodyScale();
-        return new Transformation(drawn(i, new VehicleSpec.Vec(0, 0, tr.origin()), q), q, new Vector3f(sc, sc, sc), new Quaternionf());
+        return swayed(i, new Transformation(drawn(i, new VehicleSpec.Vec(0, 0, tr.origin()), q), q, new Vector3f(sc, sc, sc), new Quaternionf()));
     }
 
     private Transformation load(int i) {
         Quaternionf q = pitched(i);
-        return new Transformation(drawn(i, spec.trailers().get(i).cargo().at(), q), q, new Vector3f(1, 1, 1), new Quaternionf());
+        return swayed(i, new Transformation(drawn(i, spec.trailers().get(i).cargo().at(), q), q, new Vector3f(1, 1, 1), new Quaternionf()));
     }
+
+    /**
+     * A part of the semi's trailer (unit 0) as drawn on its swayed body: its body's transformation turned about its own pivot
+     * (a wing, a tank, a tarp: drawn at the body's size), or a lamp of its own size at its place spinning about y (a beacon).
+     */
+    private Transformation rigPose(int r) {
+        SemiSpec.Part p = rigParts.get(r);
+        Transformation b = body(0);
+        Vector3f pl = local(p.at());
+        if (p.role() == SemiSpec.Role.BEACON) {
+            // its own size: its (8, 8, 8) at the point on the body (the body's scale is in its translation only)
+            Vector3f at = new Vector3f(pl).rotate(b.getLeftRotation()).add(b.getTranslation());
+            return new Transformation(at, b.getLeftRotation(), new Vector3f(1, 1, 1), new Quaternionf().rotateY((float) Math.toRadians(beaconTurn)));
+        }
+        Quaternionf turn = new Quaternionf();
+        switch (p.role()) {
+            // a wing swings up and out about the roof ridge: the right one (display -x) the other way from the left
+            case WING -> turn.rotateZ((float) Math.toRadians(-p.side() * p.turn() * wingOpen));
+            case TANK -> turn.rotateX((float) Math.toRadians(tankRock));
+            case TARP -> turn.rotateX((float) Math.toRadians(tarpFlap));
+            default -> { }
+        }
+        // the part is drawn in the body's own coordinates: turned about its pivot there
+        Vector3f off = new Vector3f(pl).sub(new Vector3f(pl).rotate(turn)).rotate(b.getLeftRotation());
+        return new Transformation(new Vector3f(b.getTranslation()).add(off), new Quaternionf(b.getLeftRotation()).mul(turn), b.getScale(),
+                new Quaternionf());
+    }
+
+    /** The model a rig part shows (a trailer's colour is its kind's own: never painted). */
+    private NamespacedKey rigModel(LiveVehicle v, int r) {
+        return rigParts.get(r).model();
+    }
+
+    /** Sends the rig parts' poses again (they moved: a wing opening, a beacon turning, the body swaying). */
+    void rigMoved(VehicleModule.Settings s, int ticks) {
+        for (int r = 0; r < rig.size(); r++) {
+            ItemDisplay d = rig.get(r);
+            d.setInterpolationDelay(0);
+            d.setInterpolationDuration(ticks);
+            d.setTransformation(rigPose(r));
+        }
+    }
+
+    /** Whether the trailer has moving parts of this role. */
+    boolean hasRig(SemiSpec.Role role) {
+        for (SemiSpec.Part p : rigParts) if (p.role() == role) return true;
+        return false;
+    }
+
+    /**
+     * Unit i's transformation swayed on its springs (unit 0 of a semi only): turned about the middle of its deck over its axle
+     * by the sway's pitch and roll. Its wheels stay on the ground.
+     */
+    private Transformation swayed(int i, Transformation t) {
+        if (i != 0 || (swayPitch == 0 && swayRoll == 0)) return t;
+        TrainSpec.Trailer tr = spec.trailers().get(i);
+        Quaternionf q = new Quaternionf().rotateX((float) Math.toRadians(swayPitch)).rotateZ((float) -Math.toRadians(swayRoll));
+        Vector3f pivot = local(new VehicleSpec.Vec(0, DECK, tr.axle() - tr.front())).add(0, (float) lag[i], 0);
+        Vector3f at = new Vector3f(t.getTranslation()).sub(pivot).rotate(q).add(pivot);
+        return new Transformation(at, new Quaternionf(q).mul(t.getLeftRotation()), t.getScale(), t.getRightRotation());
+    }
+
+    /** Where a trailer's body sways about: its deck's height (blocks). */
+    static final double DECK = 1.4;
 
     private Transformation wheel(int i, int w) {
         VehicleSpec u = spec.trailers().get(i).unit();
@@ -293,11 +378,23 @@ final class TrainView {
         sentRoll[i] = shownRoll[i];
         sentPitch[i] = pitch[i];
         sentLag[i] = lag[i];
+        if (i == 0) {
+            sentSwayPitch = swayPitch;
+            sentSwayRoll = swayRoll;
+        }
+    }
+
+    /** The trailer's sway changed (SemiView): its body, load and parts drawn so now (when no move this tick drew them). */
+    void swayed(VehicleModule.Settings s) {
+        if (bodies.isEmpty() || !changed(0)) return;
+        redraw(0, s);
+        rigMoved(s, 2);
     }
 
     /** Whether unit i is drawn other than last sent. */
     private boolean changed(int i) {
-        return Math.abs(sentPitch[i] - pitch[i]) > 1e-3 || Math.abs(sentLag[i] - lag[i]) > 1e-4;
+        return Math.abs(sentPitch[i] - pitch[i]) > 1e-3 || Math.abs(sentLag[i] - lag[i]) > 1e-4
+                || (i == 0 && (Math.abs(sentSwayPitch - swayPitch) > 1e-3 || Math.abs(sentSwayRoll - swayRoll) > 1e-3));
     }
 
     private static ItemStack model(NamespacedKey key) {
@@ -351,6 +448,7 @@ final class TrainView {
             pose(v, i);
             Location at = origin(v.world, st, tr, s);
             bodies.get(i).teleport(at);
+            if (i == 0) for (ItemDisplay d : rig) d.teleport(at);
             if (loads.get(i) != null) loads.get(i).teleport(at);
             for (ItemDisplay d : wheels.get(i)) d.teleport(at);
             redraw(i, s);
@@ -377,6 +475,7 @@ final class TrainView {
         if (posed) {
             pose(bodies.get(i), body(i), s);
             if (loads.get(i) != null) pose(loads.get(i), load(i), s);
+            if (i == 0) for (int r = 0; r < rig.size(); r++) pose(rig.get(r), rigPose(r), s);
         }
         List<ItemDisplay> ws = wheels.get(i);
         for (int w = 0; w < ws.size(); w++) pose(ws.get(w), wheel(i, w), s);
@@ -499,6 +598,7 @@ final class TrainView {
             if (!changed) continue;
             org.bukkit.entity.Display.Brightness b = VehicleModule.brightness(l);
             bodies.get(i).setBrightness(b);
+            if (i == 0) for (int r = 0; r < rig.size(); r++) if (rigParts.get(r).role() != SemiSpec.Role.BEACON) rig.get(r).setBrightness(b);
             if (loads.get(i) != null) loads.get(i).setBrightness(b);
             for (ItemDisplay w : wheels.get(i)) w.setBrightness(b);
         }

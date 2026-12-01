@@ -95,8 +95,10 @@ public final class DockModule extends EcoModule {
     private final Map<String, Dock> tuningShops = new LinkedHashMap<>();
     private TripStore trips;
     private FishAuction auction;
-    /** 위탁 운송 · 서버 화물: what else a sealed trip carries (ConsignModule) */
-    private TripHook hook = TripHook.NONE;
+    /** 위탁 운송 · 서버 화물: what else a sealed trip carries (ConsignModule); 계약 (ContractModule); both together */
+    private TripHook hook = TripHook.NONE, consignHook = TripHook.NONE, contractHook = TripHook.NONE;
+    /** 5세대 대형 트럭: the 정비 칸 (an empty semi truck of theirs in a terminal's bay: TruckModule), or null */
+    private java.util.function.BiPredicate<Player, Hauled> service;
     private final Map<Long, CargoTrip> sealed = new HashMap<>();
     /**
      * Loads being sealed now (their trip on its way into the database): locked as if sealed already (their bed does not
@@ -766,6 +768,7 @@ public final class DockModule extends EcoModule {
         double straight = trip.straight(), odometer = trip.driven(h.trip().odometer());
         List<ItemStack> taken = h.id() < 0 ? jigeModule().unload(p, h.version(), plan.slots()::contains)
                 : core.vehicles().unload(h.id(), h.version(), plan.slots()::contains);
+        if (taken != null && h.id() > 0) core.vehicles().openWings(h.id(), 160);   // a wing body opens its sides while it unloads
         if (taken == null) {
             p.sendMessage(Lang.msg("dock.changed"));
             return;
@@ -872,7 +875,37 @@ public final class DockModule extends EcoModule {
 
     /** What else sealed trips carry (null: nothing). */
     public void hook(TripHook h) {
-        hook = h == null ? TripHook.NONE : h;
+        consignHook = h == null ? TripHook.NONE : h;
+        hook = TripHook.both(consignHook, contractHook);
+    }
+
+    /** 계약: what a contract does with a sealed trip (null: nothing). */
+    public void contractHook(TripHook h) {
+        contractHook = h == null ? TripHook.NONE : h;
+        hook = TripHook.both(consignHook, contractHook);
+    }
+
+    /** 5세대 대형 트럭: the terminal counter's 정비 칸 for an empty semi truck in the bay (true: it opened). null: none. */
+    public void service(java.util.function.BiPredicate<Player, Hauled> s) {
+        service = s;
+    }
+
+    /** What the hook says about a sealed trip (the 계약 board's and /기사's lines). */
+    public List<Component> tripLore(CargoTrip t) {
+        return t == null ? List.of() : hook.lore(t);
+    }
+
+    /** The sealed trip of a load now, or null. */
+    public CargoTrip sealedTrip(long vehicle) {
+        return sealed.get(vehicle);
+    }
+
+    private void sealedHook(CargoTrip old, CargoTrip t) {
+        try {
+            hook.sealed(old, t);
+        } catch (RuntimeException ex) {
+            eco.getLogger().log(java.util.logging.Level.WARNING, "[출발 터미널] 운송 #" + t.id() + " 봉인 알림 실패", ex);
+        }
     }
 
     private void ended(CargoTrip t, CargoTrip.Status how) {
@@ -972,6 +1005,7 @@ public final class DockModule extends EcoModule {
                 return;
             }
             sealed.put(vehicle, t);
+            sealedHook(old, t);
             eco.getLogger().info("[출발 터미널] " + terminal.name() + ": #" + vehicle + " (주인 " + h.ownerName() + ") " + to.name() + " 하역장으로 봉인"
                     + (old != null ? " (운송 #" + old.id() + " 이어서)" : "") + " (" + t.total() + " G): " + CargoTrip.words(t.manifest()));
             out.complete(new CargoTrip[]{old, t});
@@ -1309,6 +1343,13 @@ public final class DockModule extends EcoModule {
                 }
             }
         }
+        if (best == null && service != null && core.vehicles() != null) {
+            // 5세대 대형 트럭: an empty semi truck of theirs in the bay: the 정비 칸 (트레일러 키트)
+            for (Hauled h : core.vehicles().hauledNear(new Location(p.getWorld(), c[0], c[1], c[2]), 48)) {
+                if (h.id() <= 0 || terminalOf(h) != t || !empty(h) || !core.vehicles().mayUse(p, h.id()) || !core.vehicles().isSemi(h.item())) continue;
+                if (service.test(p, h)) return;
+            }
+        }
         if (best == null) {
             // nothing of theirs in the bay: the 화물 창고 (위탁 운송 · 서버 화물 board), else how to inspect
             if (eco.consign() != null) eco.consign().openBoard(p);
@@ -1513,6 +1554,7 @@ public final class DockModule extends EcoModule {
                 return;
             }
             sealed.put(id, t);
+            if (!on.broken) sealedHook(null, t);
             eco.getLogger().info("[출발 터미널] " + in.terminal.name() + ": " + p.getName() + " 님이 " + vehicleName + " #" + Math.abs(id) + " 검사, "
                     + to.name() + " 하역장으로 봉인 (" + t.total() + " G, 매입가 " + Dock.percent(t.ratio()) + "%): " + CargoTrip.words(t.manifest()));
             if (on.broken) {   // its 지게's wearer teleported while it was being stored
@@ -1558,6 +1600,12 @@ public final class DockModule extends EcoModule {
                 Lang.item("terminal.sealed-total", "total", EconomyModule.format(t.total())),
                 t.ratio() > 0 ? Lang.item("terminal.sealed-promise", "pct", Dock.percent(t.ratio())) : Lang.item("terminal.sealed-promise-old"),
                 Lang.item("dock.info-driven", "driven", Math.round(t.driven(h.trip().odometer())), "needed", Math.round(t.needed())))));
+        List<Component> extra = hook.lore(t);
+        if (!extra.isEmpty()) info.editMeta(m -> {
+            List<Component> lore = new ArrayList<>(m.lore());
+            lore.addAll(extra);
+            m.lore(lore);
+        });
         inv.setItem(S_INFO, info);
         inv.setItem(S_CANCEL, cancelButton(false));
         if (eco.consign() != null) inv.setItem(S_FREIGHT, freightButton());

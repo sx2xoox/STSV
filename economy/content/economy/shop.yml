@@ -583,7 +583,7 @@ buy:
       # ── 다음 쪽: 그림 그리기 (content/stsv/items/furniture_easel.yml; 캔버스·붓은 생활 용품) ──
       - { page: true }
       - { item: stsv:easel, price: 5000 }             # 이젤 (빈 캔버스를 올려 그림을 그림)
-  # 탈것 (+ 편의점 권리증): 리어카만 팖 (1세대, 끌고 다니는 짐칸 135칸). 다른 탈것(골프 카트·1톤 트럭·경찰차, 짐자전거·배달 오토바이·사륜 오토바이·소형 화물 밴·탑차)은 관리자만 지급
+  # 탈것 (+ 편의점 권리증): 리어카만 팖 (1세대, 끌고 다니는 짐칸 135칸). 다른 탈것(골프 카트·경찰차·사륜 오토바이·탑차)은 관리자만 지급
   vehicles:
     name: "탈것"
     icon: stsv:hand_cart
@@ -602,6 +602,20 @@ buy:
       - { item: stsv:cargo_van, price: 1700000 }     # 소형 화물 밴 (무게 600)
       - { item: stsv:light_truck, price: 2000000 }   # 1톤 트럭 (무게 1,000)
       - { item: stsv:combine, price: 2000000 }       # 소형 콤바인 + 짐칸 (무게 900, 수확기 · 파종기)
+      # 5세대 대형 트럭 (아무 직업 Lv40 승급 · 한 사람 3대까지, 사면 트레일러를 고름: contracts.yml trucks) + 트레일러 키트 (터미널 정비 칸)
+      - { item: stsv:truck5_hangang, price: 5500000 }   # 한강모터스 (9칸/초 · 적재 1,100 · 잘 돎)
+      - { item: stsv:truck5_baekdu, price: 6500000 }    # 백두중공업 (8.5 · 1,300 · 크게 돎)
+      - { item: stsv:truck5_eunha, price: 7000000 }     # 은하트럭 (9 · 1,250 · 보통)
+      - { item: stsv:truck5_taeyang, price: 6500000 }   # 태양자동차 (9.5 · 1,150 · 크게 돎)
+      - { item: stsv:truck5_baram, price: 6000000 }     # 바람기계 (9.5 · 1,050 · 잘 돎)
+      - { item: stsv:cargo_kit_cargo_flat, price: 500000 }        # 일반 카고 · 평판
+      - { item: stsv:cargo_kit_cargo_container, price: 500000 }   # 일반 카고 · 컨테이너
+      - { item: stsv:cargo_kit_cold_box, price: 1500000 }         # 냉장 · 냉동 박스
+      - { item: stsv:cargo_kit_cold_wing, price: 1500000 }        # 냉장 · 윙바디
+      - { item: stsv:cargo_kit_vault_armor, price: 1500000 }      # 금고 · 장갑 박스
+      - { item: stsv:cargo_kit_vault_cash, price: 1500000 }       # 금고 · 현금 수송
+      - { item: stsv:cargo_kit_tank_round, price: 1500000 }       # 위험물 · 원통 탱크
+      - { item: stsv:cargo_kit_tank_iso, price: 1500000 }         # 위험물 · ISO 탱크
       # 마을버스 (짐칸 없음: 정류장 손님 운송, README "마을버스")
       - { item: stsv:mini_bus, price: 500000 }       # 소형 버스 (10칸/초, 5인승: 손님 4)
       - { item: stsv:village_bus, price: 1500000 }   # 마을버스 (9칸/초, 9인승: 손님 8)

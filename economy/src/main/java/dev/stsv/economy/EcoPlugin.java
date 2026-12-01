@@ -91,6 +91,8 @@ public final class EcoPlugin extends JavaPlugin {
     private dev.stsv.economy.store.StoreModule store;
     private dev.stsv.economy.driver.DriverModule drivers;
     private dev.stsv.economy.consign.ConsignModule consign;
+    private dev.stsv.economy.contract.TruckModule trucks;
+    private dev.stsv.economy.contract.ContractModule contracts;
 
     public static EcoPlugin get() {
         return instance;
@@ -148,6 +150,8 @@ public final class EcoPlugin extends JavaPlugin {
         add(store = new dev.stsv.economy.store.StoreModule(this));   // after the bus and the people: its customers are theirs
         add(drivers = new dev.stsv.economy.driver.DriverModule(this));   // after the docks and the bus: it sells at the docks, its faces are the bus's
         add(consign = new dev.stsv.economy.consign.ConsignModule(this));   // after the docks, the calendar and the drivers: 위탁 운송 · 서버 화물
+        add(trucks = new dev.stsv.economy.contract.TruckModule(this));   // after the shop, the jobs and the docks: 5세대 대형 트럭 · 정비 칸
+        add(contracts = new dev.stsv.economy.contract.ContractModule(this));   // after the docks, consign, drivers, stocks, roads: 계약
         add(guide = new dev.stsv.economy.guide.GuideModule(this));   // after everything it teaches (it reads them all)
         add(secrets = new dev.stsv.economy.secret.SecretModule(this));   // after what the secrets hide in (stocks, mail, machines, guide)
         add(hwatu = new dev.stsv.economy.hwatu.HwatuModule(this));   // before the ranking: chips are part of net worth
@@ -193,6 +197,7 @@ public final class EcoPlugin extends JavaPlugin {
         a.provide("economy:land_chunks", (p, x) -> land.ownChunks(p.getUniqueId()));
         a.provide("economy:fish_species", (p, x) -> codex.fishSpecies(p.getUniqueId()));
         a.provide("economy:codex", (p, tab) -> codex.count(p.getUniqueId(), tab));
+        a.provide("economy:vault_streak", (p, x) -> contracts == null ? 0 : contracts.bestStreak(p.getUniqueId()));   // 금고 계약 무결 연속 (가장 긴)
     }
 
     private void add(StsvModule m) {
@@ -301,6 +306,10 @@ public final class EcoPlugin extends JavaPlugin {
     public dev.stsv.economy.driver.DriverModule drivers() { return drivers; }
     /** 위탁 운송 · 서버 화물 (null before it started) */
     public dev.stsv.economy.consign.ConsignModule consign() { return consign; }
+    /** 5세대 대형 트럭 (null before it started) */
+    public dev.stsv.economy.contract.TruckModule trucks() { return trucks; }
+    /** 계약 (null before it started) */
+    public dev.stsv.economy.contract.ContractModule contracts() { return contracts; }
     public RequestModule requests() { return requests; }
     public dev.stsv.economy.stamp.StampModule stamps() { return stamps; }
     public dev.stsv.economy.mission.MissionModule missions() { return missions; }

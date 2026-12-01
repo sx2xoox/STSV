@@ -149,6 +149,8 @@ public final class VehicleModule implements StsvModule, Listener {
      * The vehicle made from it takes that look as its own (stsv_vehicle_tuning) the first time it is placed.
      */
     static final NamespacedKey ITEM_TUNED = NamespacedKey.fromString("stsv:vehicle_tuned");
+    /** a new semi truck item's trailer kind (bindTrailer): the vehicle it becomes the first time it is placed has it on */
+    static final NamespacedKey ITEM_TRAILER = NamespacedKey.fromString("stsv:vehicle_trailer");
     private static final NamespacedKey BUTTON = NamespacedKey.fromString("stsv:vehicle_button");
     private static final String ADMIN_OWNER = "STSV";
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -164,6 +166,10 @@ public final class VehicleModule implements StsvModule, Listener {
     /** where the towed units of articulated vehicles stand (TrainStore), and those not shown now: id -> units */
     private TrainStore trains;
     private final Map<Long, List<VehiclePhysics.State>> trainSaved = new HashMap<>();
+    /** 5th-generation semi trucks: the trailer kind each has (TrailerStore; none = its item's default), their specs by kind */
+    private TrailerStore trailerStore;
+    private final Map<Long, String> trailers = new HashMap<>();
+    private final Map<String, VehicleSpec> semiSpecs = new HashMap<>();
     private Settings settings;
     /** vehicles in the world whose chunk is not loaded (shown when it loads) */
     private final Map<Long, VehicleStore.Row> parked = new HashMap<>();
@@ -250,6 +256,11 @@ public final class VehicleModule implements StsvModule, Listener {
         trains = new TrainStore(plugin.db());
         trains.init();
         trainSaved.putAll(trains.all());
+        trailerStore = new TrailerStore(plugin.db());
+        trailerStore.init();
+        trailers.clear();
+        trailers.putAll(trailerStore.all());
+        semiSpecs.clear();
         tripStore = new VehicleTripStore(plugin.db());
         tripStore.init();
         trips.putAll(tripStore.all());
@@ -295,6 +306,7 @@ public final class VehicleModule implements StsvModule, Listener {
         weightEpoch++;
         tools.load();
         // the item files may have changed: the shown vehicles take their new settings (parts again, riders stay)
+        semiSpecs.clear();
         for (LiveVehicle v : List.copyOf(live.values())) {
             Optional<CustomItem> item = plugin.content().item(v.item.key().asString()).filter(CustomItem::isVehicle);
             if (item.isEmpty()) continue;
@@ -308,7 +320,7 @@ public final class VehicleModule implements StsvModule, Listener {
                 v.seatSince = new long[v.seats.length];
             }
             if (v.puller != null && !v.item.vehicle().pulled()) release(v, null);
-            v.spec = v.item.vehicle();
+            v.spec = specFor(v.item, v.id);
             v.cargo = resized(cargo, v.spec);
             removeParts(v, false);
             v.train = v.spec.train() == null ? null
@@ -1110,6 +1122,7 @@ public final class VehicleModule implements StsvModule, Listener {
         UUID bound = boundOwner(hand);
         String boundName = boundOwnerName(hand);
         VehicleTuning.Custom tuned = id > 0 ? VehicleTuning.Custom.NONE : tunedLook(hand);   // a pre-tuned new item (bindTuned)
+        String trailerKind = id > 0 ? null : trailerOnItem(hand);   // a new semi truck with the trailer it was bought with (bindTrailer)
         // the item goes now (it is the vehicle); a fresh admin item in creative stays, like furniture
         ItemStack taken = hand.asOne();
         boolean consume = id > 0 || p.getGameMode() != GameMode.CREATIVE;
@@ -1145,6 +1158,10 @@ public final class VehicleModule implements StsvModule, Listener {
             }
             parked.put(row.id(), row);
             if (id <= 0) tuner.give(row.id(), item, tuned);   // before it is shown: it appears in the look it came in
+            if (trailerKind != null && item.vehicle().semi() != null && item.vehicle().semi().kinds().containsKey(trailerKind)) {
+                trailers.put(row.id(), trailerKind);
+                trailerStore.save(row.id(), trailerKind, System.currentTimeMillis());
+            }
             if (item.vehicle().train() != null) trainSaved.put(row.id(), units);
             // out of an item: whatever its bed holds starts its trip here (a load cannot skip the road in an item)
             VehicleTrip trip = VehicleTrip.start(w.getName(), st.x, st.z, System.currentTimeMillis());
@@ -1188,6 +1205,7 @@ public final class VehicleModule implements StsvModule, Listener {
         VehiclePhysics.State st = new VehiclePhysics.State(r.pos().x(), r.pos().y(), r.pos().z(), r.pos().yaw());
         st.onGround = true;
         LiveVehicle v = new LiveVehicle(r.id(), item.get(), r.owner(), r.ownerName(), w, st);
+        v.spec = specFor(item.get(), r.id());   // a semi truck: with the trailer it has on
         if (v.spec.train() != null) v.train = new TrainView(v.spec.train(), TrainPhysics.restore(st, v.spec.train(), trainSaved.remove(r.id())));
         weighed(v);
         ParkedLoad kept = parkedLoads.remove(r.id());
@@ -1359,6 +1377,7 @@ public final class VehicleModule implements StsvModule, Listener {
             });
         }
         if (v.train != null) v.train.spawn(v, settings, v.cargo);
+        SemiView.spawn(this, v);
         tools.spawned(v);
         funView.spawn(v, ticks);
         feel.spawn(v);
@@ -1504,6 +1523,7 @@ public final class VehicleModule implements StsvModule, Listener {
         if (v.load != null) v.load.remove();
         if (v.handle != null) v.handle.remove();
         if (v.train != null) v.train.remove();
+        SemiView.remove(v);
         tools.removed(v);
         funView.remove(v);
         feel.remove(v);
@@ -1619,7 +1639,7 @@ public final class VehicleModule implements StsvModule, Listener {
         if (v.body == null || !v.body.isValid() || v.hits.stream().anyMatch(h -> !h.isValid()) || v.wheels.stream().anyMatch(w -> !w.isValid())
                 || v.spinners.stream().anyMatch(w -> !w.isValid())
                 || (v.spec.pulled() && (v.handle == null || !v.handle.isValid())) || (v.train != null && v.train.broken())
-                || VehicleFeelView.broken(v) || VehicleDress.broken(v) || FunView.broken(v)) {
+                || VehicleFeelView.broken(v) || VehicleDress.broken(v) || FunView.broken(v) || SemiView.broken(v)) {
             removeParts(v, false);
             spawnParts(v);
         }
@@ -1753,6 +1773,7 @@ public final class VehicleModule implements StsvModule, Listener {
                 Math.min(v.spec.speed(), v.spec.cap(settings.maxSpeed())));
         engine(v, driver);
         dress.tick(v, in, Math.min(v.spec.speed(), v.spec.cap(settings.maxSpeed())), v.feel.engineRunning, ticks);
+        SemiView.tick(this, v, turned, v.feel.engineRunning, ticks);
         if (v.cargoViewer != null) watchCargo(v);
         if (v.dirty && (ticks - v.savedAt >= settings.saveTicks() || (v.st.speed == 0 && driver == null && v.puller == null))) save(v);
     }
@@ -1789,6 +1810,7 @@ public final class VehicleModule implements StsvModule, Listener {
         feel.teleport(v, at);
         dress.teleport(v, at);
         tuner.teleport(v, at);
+        SemiView.teleport(v, at);
         if (v.handle != null) {
             double[] h = CartPull.hitch(v.st, v.spec);
             v.handle.teleport(new Location(v.world, h[0], h[1], h[2]));
@@ -3784,6 +3806,7 @@ public final class VehicleModule implements StsvModule, Listener {
         v.temporary = true;
         v.custom = VehicleTuning.Custom.NONE.with(VehicleTuning.Kind.PAINT, paint).with(VehicleTuning.Kind.WHEEL, wheel)
                 .with(VehicleTuning.Kind.UNDERGLOW, underglow);   // what it cannot take is dropped when it appears (VehicleTuner#adopt)
+        if (v.spec.train() != null) v.train = new TrainView(v.spec.train(), TrainPhysics.straight(st, v.spec.train()));   // its trailers behind it
         live.put(id, v);
         spawnParts(v);
         if (driver != null && !seatTemporary(id, driver)) {
@@ -3891,6 +3914,8 @@ public final class VehicleModule implements StsvModule, Listener {
         v.temporary = true;
         v.driven = true;
         if (lookOf > 0) v.custom = tuner.lookOf(lookOf, item);   // its paint, wheels, underglow (VehicleTuner#adopt keeps them)
+        if (lookOf > 0) v.spec = specFor(item, lookOf);   // a semi truck: the trailer the vehicle it stands for has on
+        if (v.spec.train() != null) v.train = new TrainView(v.spec.train(), TrainPhysics.straight(st, v.spec.train()));   // its trailers behind it
         VehicleSpec.Cargo c = item.vehicle().cargo();
         if (loaded && c != null) v.stage = c.stages().size();
         live.put(id, v);
@@ -4029,6 +4054,162 @@ public final class VehicleModule implements StsvModule, Listener {
     // ------------------------------------------------------------------------------------------
 
     /** A vehicle's spec by its item key (null: no such vehicle item). */
+    // ------------------------------------------------------------------------------------------
+    // 5th-generation semi trucks (SemiSpec): the trailer each vehicle has on
+    // ------------------------------------------------------------------------------------------
+
+    /** The spec a vehicle of this item with this id is driven and drawn with: a semi truck with the trailer it has on. */
+    VehicleSpec specFor(CustomItem item, long id) {
+        VehicleSpec base = item.vehicle();
+        if (base.semi() == null) return base;
+        String kind = trailers.get(id);
+        if (kind == null || !base.semi().kinds().containsKey(kind)) return base;
+        return semiSpecs.computeIfAbsent(item.key().asString() + "#" + kind, k -> base.withTrailer(kind));
+    }
+
+    /** Is this item a semi truck (a head that takes the trailer kinds of {@code vehicle.semi})? */
+    public boolean isSemi(String itemKey) {
+        VehicleSpec s = specOf(itemKey);
+        return s != null && s.semi() != null;
+    }
+
+    /** A semi truck item's trailer kinds (in the file's order: id, name, group), the first its default; empty for others. */
+    public List<SemiSpec.Kind> trailerKinds(String itemKey) {
+        VehicleSpec s = specOf(itemKey);
+        return s == null || s.semi() == null ? List.of() : List.copyOf(s.semi().kinds().values());
+    }
+
+    /** A semi truck item's default trailer kind, or null. */
+    public String defaultTrailer(String itemKey) {
+        VehicleSpec s = specOf(itemKey);
+        return s == null || s.semi() == null ? null : s.semi().fallback();
+    }
+
+    /** The item of a vehicle the plugin knows now (shown, parked in a world, or away), or null. */
+    private String itemOf(long id) {
+        LiveVehicle v = live.get(id);
+        if (v != null) return v.item.key().asString();
+        VehicleStore.Row r = parked.get(id);
+        if (r != null) return r.item();
+        ParkedLoad a = away.get(id);
+        return a == null ? null : a.row().item();
+    }
+
+    /** The trailer kind a semi truck has on (its item's default without one set); null when it is no semi truck the plugin knows now. */
+    public String trailerOf(long id) {
+        String item = itemOf(id);
+        if (item == null || !isSemi(item)) return null;
+        String k = trailers.get(id);
+        return k != null && specOf(item).semi().kinds().containsKey(k) ? k : defaultTrailer(item);
+    }
+
+    /**
+     * Puts another kind of trailer on a semi truck (터미널 정비 칸): only one shown, standing still, nobody aboard or in its
+     * bed, the bed empty. It is drawn again at once with it. null = done, else why not: not-semi, unknown, not-shown,
+     * moving, busy, cargo, same.
+     */
+    public String setTrailer(long id, String kind) {
+        String item = itemOf(id);
+        if (item == null || !isSemi(item)) return "not-semi";
+        if (!specOf(item).semi().kinds().containsKey(kind)) return "unknown";
+        if (kind.equals(trailerOf(id))) return "same";
+        LiveVehicle v = live.get(id);
+        if (v == null || v.temporary || busy.contains(id) || away.containsKey(id)) return "not-shown";
+        if (Math.abs(v.st.speed) > 1e-6) return "moving";
+        if (v.hasRiders() || v.puller != null || v.cargoViewer != null) return "busy";
+        if (!v.cargoEmpty()) return "cargo";
+        trailers.put(id, kind);
+        trailerStore.save(id, kind, System.currentTimeMillis());
+        removeParts(v, false);
+        v.spec = specFor(v.item, id);
+        v.cargo = resized(v.cargo, v.spec);
+        v.train = new TrainView(v.spec.train(), TrainPhysics.straight(v.st, v.spec.train()));
+        trains.save(id, v.train.units, System.currentTimeMillis());
+        weighed(v);
+        v.stage = stageOf(v);
+        tools.attach(v);
+        spawnParts(v);
+        v.world.playSound(at(v), Sound.BLOCK_ANVIL_PLACE, SoundCategory.NEUTRAL, 0.6f, 0.8f);
+        return null;
+    }
+
+    /**
+     * Marks a new (not yet placed) semi truck item with the trailer it comes with: the vehicle it becomes the first time it
+     * is placed has it on. An item that already is a vehicle with a number, a kind its item does not take or anything else:
+     * left alone (false).
+     */
+    public boolean bindTrailer(ItemStack it, String kind) {
+        if (it == null || it.isEmpty() || idOf(it) > 0) return false;
+        CustomItem item = plugin.content().itemOf(it).filter(CustomItem::isVehicle).orElse(null);
+        if (item == null || item.vehicle().semi() == null || !item.vehicle().semi().kinds().containsKey(kind)) return false;
+        it.editMeta(m -> m.getPersistentDataContainer().set(ITEM_TRAILER, PersistentDataType.STRING, kind));
+        return true;
+    }
+
+    /** The trailer a not yet placed semi truck item comes with (bindTrailer), or null. */
+    public static String trailerOnItem(ItemStack it) {
+        if (it == null || it.isEmpty() || !it.hasItemMeta()) return null;
+        return it.getItemMeta().getPersistentDataContainer().get(ITEM_TRAILER, PersistentDataType.STRING);
+    }
+
+    /** The ids of an owner's semi trucks (in the world, items, away; not those that look lost). */
+    public java.util.concurrent.CompletableFuture<List<Long>> semisOf(UUID owner) {
+        return store.list(owner, 1000).thenApply(rows -> {
+            List<Long> out = new ArrayList<>();
+            for (VehicleStore.Row r : rows) {
+                VehicleSpec s = specOf(r.item());
+                if (s != null && s.semi() != null) out.add(r.id());
+            }
+            return out;
+        });
+    }
+
+    /** A wing body trailer opens its sides for this many ticks (a dock unloading it); false when it has none or is not shown. */
+    public boolean openWings(long id, int ticks) {
+        LiveVehicle v = live.get(id);
+        return v != null && SemiView.openWings(v, ticks);
+    }
+
+    /**
+     * How a shown vehicle moves now (for what watches a load on its way: the economy's 계약 짐): where it is, its speed
+     * (blocks/s, + forward), on the ground, bumped into something this tick, how fast it falls, who drives it (null: nobody).
+     */
+    public record Motion(World world, double x, double y, double z, float yaw, double speed, boolean onGround, boolean bumped, double vy,
+                         UUID driver, boolean riders) {}
+
+    /** A shown vehicle's motion now, or null (not shown, or a temporary one). */
+    public Motion motion(long id) {
+        LiveVehicle v = live.get(id);
+        if (v == null || v.temporary) return null;
+        Player d = v.spec.pulled() ? null : v.rider(0);
+        return new Motion(v.world, v.st.x, v.st.y, v.st.z, v.st.yaw, v.st.speed, v.st.onGround, v.st.bumped, v.st.vy,
+                d == null ? null : d.getUniqueId(), v.hasRiders());
+    }
+
+    /** The points of a shown vehicle's units (its own centre first, then its towed units'), or empty. */
+    public List<double[]> unitPoints(long id) {
+        LiveVehicle v = live.get(id);
+        if (v == null) return List.of();
+        List<double[]> out = new ArrayList<>();
+        out.add(new double[]{v.st.x, v.st.y, v.st.z, v.st.yaw});
+        if (v.train != null) for (VehiclePhysics.State u : v.train.units) out.add(new double[]{u.x, u.y, u.z, u.yaw});
+        return out;
+    }
+
+    /** The trailer's rear (world x, y, z) of a shown semi truck: where its doors are; null for anything else. */
+    public double[] trailerRear(long id) {
+        LiveVehicle v = live.get(id);
+        if (v == null || v.train == null || v.spec.semi() == null || v.train.units.isEmpty()) return null;
+        VehiclePhysics.State u = v.train.units.getFirst();
+        TrainSpec.Trailer tr = v.spec.train().trailers().getFirst();
+        return VehiclePhysics.world(u.x, u.y, u.z, u.yaw, new VehicleSpec.Vec(0, 1, -tr.unit().length() / 2 - 0.3));
+    }
+
+    /** The settings now (SemiView draws with them). */
+    Settings settingsNow() {
+        return settings;
+    }
+
     public VehicleSpec specOf(String itemKey) {
         return plugin.content().item(itemKey).filter(CustomItem::isVehicle).map(CustomItem::vehicle).orElse(null);
     }

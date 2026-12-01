@@ -39,4 +39,53 @@ public interface TripHook {
     default List<Component> lore(CargoTrip t) {
         return List.of();
     }
+
+    /**
+     * A load was sealed (now: its trip, stored); old: the trip it carries on (sealed again with more in it: 위탁 운송 ·
+     * 서버 화물), else null. 계약: a contract of its owner's for its dock goes with it.
+     */
+    default void sealed(CargoTrip old, CargoTrip now) {}
+
+    /** Both hooks: the first's answers, then the second's (what they take off a sale added up). */
+    static TripHook both(TripHook a, TripHook b) {
+        if (a == null || a == NONE) return b == null ? NONE : b;
+        if (b == null || b == NONE) return a;
+        return new TripHook() {
+            @Override
+            public boolean attached(CargoTrip t) {
+                return a.attached(t) || b.attached(t);
+            }
+
+            @Override
+            public long sold(CargoTrip t, long paid, long dockPay, LongUnaryOperator share, String who) {
+                long x = Math.max(0, a.sold(t, paid, dockPay, share, who));
+                return x + Math.max(0, b.sold(t, paid, dockPay, share, who));
+            }
+
+            @Override
+            public void ended(CargoTrip t, CargoTrip.Status how) {
+                a.ended(t, how);
+                b.ended(t, how);
+            }
+
+            @Override
+            public Component hold(long vehicle) {
+                Component h = a.hold(vehicle);
+                return h != null ? h : b.hold(vehicle);
+            }
+
+            @Override
+            public List<Component> lore(CargoTrip t) {
+                List<Component> out = new java.util.ArrayList<>(a.lore(t));
+                out.addAll(b.lore(t));
+                return out;
+            }
+
+            @Override
+            public void sealed(CargoTrip old, CargoTrip now) {
+                a.sealed(old, now);
+                b.sealed(old, now);
+            }
+        };
+    }
 }

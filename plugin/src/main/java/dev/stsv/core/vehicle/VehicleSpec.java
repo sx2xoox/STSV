@@ -576,6 +576,25 @@ public record VehicleSpec(
         return out;
     }
 
+    /** A 5th-generation semi truck's trailer kinds ({@link SemiSpec}), or null. */
+    public SemiSpec semi() {
+        return train == null ? null : train.semi();
+    }
+
+    /**
+     * A semi truck with this kind of trailer on (its bed that trailer's, its payload the head's: {@link TrainSpec#withKind});
+     * anything else, or a kind it does not know, as it is.
+     */
+    public VehicleSpec withTrailer(String kind) {
+        if (train == null || train.semi() == null) return this;
+        TrainSpec t = train.withKind(kind);
+        if (t == train) return this;
+        Cargo c = t.cargo();
+        if (c != null && cargo != null) c = c.withPayload(cargo.payload());
+        return new VehicleSpec(bodyScale, speed, reverseSpeed, acceleration, brake, coast, turnRate, turnSpeed, stepHeight, length, width, height,
+                clickHeight, wheelModel, wheelRadius, wheels, seats, lights, horn, c, engine, pull, extras, t, water, generation);
+    }
+
     /** How many collision squares cover the length, and how wide each is (blocks). */
     public int squares() {
         return Math.max(1, (int) Math.ceil(length / (width * SQUARE) - 1e-9));
