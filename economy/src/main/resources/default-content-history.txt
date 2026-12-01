@@ -1004,6 +1004,7 @@ f81a55ae862cd76c0c0d1f9c0be248acf6766040 economy/bus.yml
 02792cc0bc3af586d18d015edd01bf52b929fc17 economy/bus_scenes.yml
 bcdb980abe142452f5de467a8212bc96dfa63e93 economy/consign.yml
 31af5a472282b57fbb5b2552b8f4335ce038600b economy/contracts.yml
+5a60575902d19d49559902d5e30cf82432c04855 economy/contracts.yml
 8d93e15f9b539d2460209c983e7da12811e399dd economy/crop-blocks.yml
 c838f00f3a85ea081b0bd52deca3e5f44d7467f1 economy/crop-blocks.yml
 258c154bf988f0599a64c21761af35c35dd2e952 economy/crops/crops.yml
