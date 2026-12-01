@@ -270,18 +270,24 @@ public final class TrainPhysics {
     /** One tick with the train's feel ({@link VehicleFeel}: its load and the slope) on the driven unit's top speed and acceleration. */
     public static boolean step(VehiclePhysics.State head, List<VehiclePhysics.State> units, DriveInput in, VehicleSpec s,
                                VehiclePhysics.Terrain t, Ground g, double cap, double bonus, double topScale, double accelScale) {
+        return step(head, units, in, s, t, g, cap, bonus, topScale, accelScale, 1f);
+    }
+
+    /** One tick with the wheel turned only steer (0 .. 1) as much as the keys would (a 기사's analog wheel). */
+    public static boolean step(VehiclePhysics.State head, List<VehiclePhysics.State> units, DriveInput in, VehicleSpec s,
+                               VehiclePhysics.Terrain t, Ground g, double cap, double bonus, double topScale, double accelScale, float steer) {
         TrainSpec train = s.train();
         List<VehiclePhysics.State> before = new ArrayList<>();
         before.add(copy(head));
         for (VehiclePhysics.State u : units) before.add(copy(u));
 
         double ground = Math.min(groundFactor(head, s, units, g), towedSlowdown(s, units, t));
-        float scale = 1f;
+        float scale = steer;
         if (!units.isEmpty()) {
             // (the turn is made at the speed it is about to have: from a standstill it still turns)
             VehiclePhysics.State probe = copy(head);
             probe.speed = VehiclePhysics.nextSpeed(head.speed, in.forward(), in.backward(), s, ground, cap, accelScale);
-            scale = turnScale(probe, units.getFirst(), s, VehiclePhysics.trainTurn(probe, in, s));
+            scale = steer * turnScale(probe, units.getFirst(), s, VehiclePhysics.trainTurn(probe, in, s) * steer);
         }
         VehiclePhysics.step(head, in, s, t, Math.min(s.speed(), cap) * ground, scale, bonus, cap * ground, topScale, accelScale);
         head.jackknifed = false;

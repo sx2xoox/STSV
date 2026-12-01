@@ -14,7 +14,7 @@ public final class DriverPilot {
     /** How the wheel is turned at most a tick (a share of full lock): a person's hands, not a switch. */
     static final double STEER_STEP = 0.12;
     /** How much faster (blocks/s) a block behind the clock makes it go (and slower ahead), and at most. */
-    static final double CATCH_UP = 0.35, CATCH_MAX = 4;
+    static final double CATCH_UP = 0.5, CATCH_MAX = 7;
     /** Within this of the end (blocks) it has arrived: it stops. */
     static final double THERE = 0.6;
 
@@ -67,7 +67,7 @@ public final class DriverPilot {
      * turn of a circle through that point (pure pursuit), as a share of the turn it can make at this speed.
      */
     static double steering(DriverLane lane, Car car, double s) {
-        double ahead = Math.clamp(2.5 + 0.3 * Math.abs(car.speed()), 3, 8);
+        double ahead = Math.clamp(3 + 0.4 * Math.abs(car.speed()), 4, 11);   // further ahead: no weaving
         double[] p = lane.point(s + ahead);
         double r = Math.toRadians(car.yaw()), fx = -Math.sin(r), fz = Math.cos(r);
         double dx = p[0] - car.x(), dz = p[1] - car.z();

@@ -1689,8 +1689,14 @@ public final class VehicleModule implements StsvModule, Listener {
                 v.boatTurn = VehicleSeats.signed(v.st.yaw - yaw);
             } else if (v.train != null) {
                 // (a tool on: its working speed at most, VehicleTools#speedCap)
+                // (a 기사's truck: its analog wheel and pedal, as a single vehicle's below; the wheels held at full lock for the
+                // physics and the turn scaled, then drawn at the wheel's angle)
+                double wheels = v.st.steer;
+                if (pilot != null) v.st.steer = Math.signum(pilot.steer()) * VehiclePhysics.MAX_STEER;
                 TrainPhysics.step(v.st, v.train.units, in, v.spec, terrain, new WorldGround(v.world), Math.min(settings.maxSpeed(), VehicleTools.speedCap(v)),
-                        roadBonus(v) * (1 + driverBonus(driver, "speed")), feltLoad[0], feltLoad[1]);
+                        roadBonus(v) * (1 + driverBonus(driver, "speed")), feltLoad[0], feltLoad[1] * (pilot == null ? 1 : pilot.accelScale()),
+                        pilot == null ? 1f : pilot.turnScale());
+                if (pilot != null) v.st.steer = pilot.wheels(wheels);
             } else {
                 // (the sports car goes over the server's top speed: VehicleSpec#cap)
                 double cap = v.spec.cap(settings.maxSpeed());

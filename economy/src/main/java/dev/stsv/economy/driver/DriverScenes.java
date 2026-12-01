@@ -238,7 +238,8 @@ final class DriverScenes {
         Player rider = module.riders().riderIn(r.id(), s.car);
         if (rider != null) {
             // with a rider: the normal ways out first (backing up, trying again); a move with them only when that fails for long
-            boolean lost = s.tries >= 4 || offLane || clock[0] - s.along > RIDER_BEHIND;
+            // (behind the clock but on its way: it catches up; only behind and crawling counts)
+            boolean lost = s.tries >= 4 || offLane || (clock[0] - s.along > RIDER_BEHIND && Math.abs(st.speed) < 2);
             s.astray = lost ? s.astray + 1 : 0;
             if (s.astray >= RIDER_PATIENCE && !s.carrying) carry(r, s, w, lane, clock, rider);
             return;
