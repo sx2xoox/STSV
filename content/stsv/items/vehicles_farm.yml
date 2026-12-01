@@ -40,6 +40,7 @@ ox_cart:
   icon: ox_cart_icon
   max-stack: 1
   vehicle:
+    generation: 2            # 탈것 세대 (기사: 4세대 땅 탈것부터)
     payload: 400          # 적재 무게: 트레일러 짐칸 모두 합쳐서 (README '적재 무게')
     body-scale: 2
     speed: 4
@@ -108,6 +109,7 @@ power_tiller:
   icon: power_tiller_icon
   max-stack: 1
   vehicle:
+    generation: 3            # 탈것 세대 (기사: 4세대 땅 탈것부터)
     payload: 500          # 적재 무게: 트레일러 짐칸 모두 합쳐서 (README '적재 무게')
     body-scale: 2
     speed: 5
@@ -171,6 +173,7 @@ combine:
   icon: combine_icon
   max-stack: 1
   vehicle:
+    generation: 4            # 탈것 세대 (기사: 4세대 땅 탈것부터)
     payload: 900          # 적재 무게: 트레일러 짐칸 모두 합쳐서 (README '적재 무게')
     body-scale: 2
     speed: 5.5
@@ -235,6 +238,7 @@ tractor_trailer:
   icon: tractor_trailer_icon
   max-stack: 1
   vehicle:
+    generation: 5            # 탈것 세대 (기사: 4세대 땅 탈것부터)
     payload: 2000          # 적재 무게: 트레일러 짐칸 모두 합쳐서 (README '적재 무게')
     body-scale: 2
     speed: 6

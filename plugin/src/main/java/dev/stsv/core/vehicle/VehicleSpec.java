@@ -34,6 +34,8 @@ import java.util.function.Predicate;
  * @param train        towed units behind it (articulated: the ox cart, the power tiller, the tractor), or null; then
  *                     {@code cargo} is all their beds together ({@link TrainSpec#cargo})
  * @param water        floats and moves on water only (the fishing boat, {@link BoatPhysics}), or null
+ * @param generation   its rung on the 탈것 세대 사다리 ({@code generation:} 1 ~ 5; 0 = none: event, special and fun vehicles).
+ *                     The economy server's 기사 drive 4th-generation land vehicles (and later 5th)
  */
 public record VehicleSpec(
         float bodyScale,
@@ -42,8 +44,17 @@ public record VehicleSpec(
         double length, double width, double height, double clickHeight,
         NamespacedKey wheelModel, double wheelRadius, List<Wheel> wheels,
         List<Vec> seats,
-        Lights lights, Horn horn, Cargo cargo, Engine engine, Pull pull, Extras extras, TrainSpec train, Water water
+        Lights lights, Horn horn, Cargo cargo, Engine engine, Pull pull, Extras extras, TrainSpec train, Water water, int generation
 ) {
+
+    /** Without a generation (0). */
+    public VehicleSpec(float bodyScale, double speed, double reverseSpeed, double acceleration, double brake, double coast,
+                       double turnRate, double turnSpeed, double stepHeight, double length, double width, double height, double clickHeight,
+                       NamespacedKey wheelModel, double wheelRadius, List<Wheel> wheels, List<Vec> seats,
+                       Lights lights, Horn horn, Cargo cargo, Engine engine, Pull pull, Extras extras, TrainSpec train, Water water) {
+        this(bodyScale, speed, reverseSpeed, acceleration, brake, coast, turnRate, turnSpeed, stepHeight, length, width, height, clickHeight,
+                wheelModel, wheelRadius, wheels, seats, lights, horn, cargo, engine, pull, extras, train, water, 0);
+    }
 
     /** Without extras (no lean, no spinning parts, slowed on rough ground like a car), without towed units, a land vehicle. */
     public VehicleSpec(float bodyScale, double speed, double reverseSpeed, double acceleration, double brake, double coast,
@@ -372,6 +383,8 @@ public record VehicleSpec(
             if (drift.turn() < 1 || drift.turn() > 3) throw new IllegalArgumentException("vehicle.drift.turn 은 1 ~ 3 (방향 트는 빠르기의 배수)");
             if (drift.drag() < 0 || drift.drag() > 10) throw new IllegalArgumentException("vehicle.drift.drag 는 0 ~ 10 (블록/초²)");
         }
+        int generation = v.getInt("generation", 0);
+        if (generation < 0 || generation > 5) throw new IllegalArgumentException("vehicle.generation 은 0 ~ 5 (0 = 세대 없음)");
         Dress dress = dress(v, namespace, modelExists);
         // 특별 탈것 (vehicles_fun.yml): absent for every other vehicle
         FunSpec fun = v.isConfigurationSection("fun") ? FunSpec.parse(v.getConfigurationSection("fun"), namespace, modelExists) : null;
@@ -392,7 +405,7 @@ public record VehicleSpec(
                 v.getDouble("coast", driven ? 2.0 : 8.0), driven ? positive(v, "turn-rate") : v.getDouble("turn-rate", 90),
                 driven ? positive(v, "turn-speed") : v.getDouble("turn-speed", 1), step,
                 size.get(0), size.get(1), size.get(2), v.getDouble("click-height", Math.min(1.2, size.get(2))),
-                wheel, wheelRadius, List.copyOf(wheels), List.copyOf(seats), lights, horn, cargo, engine, pull, extras, train, water);
+                wheel, wheelRadius, List.copyOf(wheels), List.copyOf(seats), lights, horn, cargo, engine, pull, extras, train, water, generation);
     }
 
     private static Water water(ConfigurationSection w) {

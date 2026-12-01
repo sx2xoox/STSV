@@ -20,6 +20,7 @@ cargo_bicycle:
   icon: cargo_bicycle_icon
   max-stack: 1
   vehicle:
+    generation: 2            # 탈것 세대 (기사: 4세대 땅 탈것부터)
     body-scale: 2
     speed: 6.5
     reverse-speed: 1.2
@@ -64,6 +65,7 @@ delivery_scooter:
   icon: delivery_scooter_icon
   max-stack: 1
   vehicle:
+    generation: 3            # 탈것 세대 (기사: 4세대 땅 탈것부터)
     body-scale: 2
     speed: 9.5
     reverse-speed: 1.5
@@ -151,6 +153,7 @@ cargo_van:
   icon: cargo_van_icon
   max-stack: 1
   vehicle:
+    generation: 4            # 탈것 세대 (기사: 4세대 땅 탈것부터)
     body-scale: 2
     speed: 8.5
     reverse-speed: 3
@@ -195,6 +198,7 @@ box_truck:
   icon: box_truck_icon
   max-stack: 1
   vehicle:
+    generation: 5            # 탈것 세대 (기사: 4세대 땅 탈것부터)
     body-scale: 2.5
     speed: 7.5
     reverse-speed: 2.5

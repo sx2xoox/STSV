@@ -391,6 +391,7 @@ light_truck:
   icon: light_truck_icon
   max-stack: 1
   vehicle:
+    generation: 4            # 탈것 세대 (기사: 4세대 땅 탈것부터)
     body-scale: 2
     speed: 8
     reverse-speed: 3
@@ -489,6 +490,7 @@ hand_cart:
   icon: hand_cart_icon
   max-stack: 1
   vehicle:
+    generation: 1            # 탈것 세대 (기사: 4세대 땅 탈것부터)
     body-scale: 2
     step-height: 1.0
     size: [2.3, 1.65, 1.25]

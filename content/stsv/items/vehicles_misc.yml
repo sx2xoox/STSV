@@ -23,6 +23,7 @@ raft:
   icon: raft_icon
   max-stack: 1
   vehicle:
+    generation: 1            # 탈것 세대 (기사: 4세대 땅 탈것부터)
     body-scale: 2
     speed: 3.5
     reverse-speed: 1.5
@@ -66,6 +67,7 @@ rowboat:
   icon: rowboat_icon
   max-stack: 1
   vehicle:
+    generation: 2            # 탈것 세대 (기사: 4세대 땅 탈것부터)
     body-scale: 2
     speed: 5
     reverse-speed: 2
@@ -112,6 +114,7 @@ fishing_boat:
   icon: fishing_boat_icon
   max-stack: 1
   vehicle:
+    generation: 3            # 탈것 세대 (기사: 4세대 땅 탈것부터)
     body-scale: 2
     speed: 7
     reverse-speed: 2.5
@@ -161,6 +164,7 @@ coastal_boat:
   icon: coastal_boat_icon
   max-stack: 1
   vehicle:
+    generation: 4            # 탈것 세대 (기사: 4세대 땅 탈것부터)
     body-scale: 2.5
     speed: 9
     reverse-speed: 3
@@ -212,6 +216,7 @@ trawler:
   icon: trawler_icon
   max-stack: 1
   vehicle:
+    generation: 5            # 탈것 세대 (기사: 4세대 땅 탈것부터)
     body-scale: 3.5
     speed: 10.5
     reverse-speed: 3
