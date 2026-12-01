@@ -223,8 +223,8 @@ final class DockBuilder {
             t.text(dev.stsv.core.util.Text.mm(dock.kind() == DockLayout.Kind.TUNING
                     ? "<red><bold>" + DockLayout.tuningTitle(dock.name()) + "</bold>\n<gray>차를 안에 세우고 작업대 우클릭"
                     : dock.kind() == DockLayout.Kind.TERMINAL
-                    ? "<aqua><bold>" + DockLayout.terminalTitle(dock.name()) + "</bold>\n<gray>검사대에 세우고 창구 우클릭 = 화물 검사"
-                    : "<gold><bold>" + DockLayout.title(dock.name()) + "</bold>\n<gray>" + dock.kind().word + " · 웅크리고 짐칸 우클릭 = 판매"));
+                    ? "<aqua><bold>" + DockLayout.terminalTitle(dock.name()) + "</bold>\n<gray>노란 선 안에 세우고 직원에게 우클릭 = 화물 검사"
+                    : "<gold><bold>" + DockLayout.title(dock.name()) + "</bold>\n<gray>노란 선 안에 세우고 직원에게 우클릭 = 판매"));
             t.setBillboard(Display.Billboard.CENTER);
             t.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(2.5f, 2.5f, 2.5f), new Quaternionf()));
             t.setViewRange(LABEL_VIEW);

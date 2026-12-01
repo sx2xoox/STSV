@@ -127,7 +127,7 @@ public final class DockLayout {
         d.lamps(kind);
         if (kind == Kind.PORT) d.pier();
         // the entrance sign, left of the gate, facing the road
-        d.signs.add(new Sign(-9, 0, -1, List.of("[하역장]", name, "웅크리고 짐칸 우클릭", "또는 창구 우클릭")));
+        d.signs.add(new Sign(-9, 0, -1, List.of("[하역장]", name, "노란 선 안에 세우고", "직원에게 우클릭")));
         d.set(-9, -1, -1, "minecraft:polished_andesite");
         List<Block> out = new ArrayList<>(d.blocks.values());
         out.sort(Comparator.comparingInt(Block::y));
@@ -196,7 +196,7 @@ public final class DockLayout {
             d.set(p[0], 4, p[1], "minecraft:lantern");
         }
         // the sign at the exit, left of it, facing the road
-        d.signs.add(new Sign(-8, 0, -1, List.of("[출발 터미널]", name, "검사대에 세우고", "창구 우클릭 = 화물 검사")));
+        d.signs.add(new Sign(-8, 0, -1, List.of("[출발 터미널]", name, "노란 선 안에 세우고", "직원에게 우클릭")));
         d.set(-8, -1, -1, "minecraft:polished_andesite");
         d.set(T_COUNTER.x(), T_COUNTER.y(), T_COUNTER.z(), T_COUNTER.data());
         d.set(T_COUNTER.x(), T_COUNTER.y() + 1, T_COUNTER.z(), "minecraft:lantern");

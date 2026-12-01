@@ -95,6 +95,8 @@ public final class DockModule extends EcoModule {
     private final Map<String, Dock> tuningShops = new LinkedHashMap<>();
     private TripStore trips;
     private FishAuction auction;
+    /** the 터미널 직원 · 하역장 직원 at the counters */
+    private DockClerks clerks;
     /** 위탁 운송 · 서버 화물: what else a sealed trip carries (ConsignModule); 계약 (ContractModule); both together */
     private TripHook hook = TripHook.NONE, consignHook = TripHook.NONE, contractHook = TripHook.NONE;
     /** 5세대 대형 트럭: the 정비 칸 (an empty semi truck of theirs in a terminal's bay: TruckModule), or null */
@@ -139,6 +141,9 @@ public final class DockModule extends EcoModule {
         counters = counterTypes();
         auction = new FishAuction(eco, this);   // 위판: a boat's crates of catch, at a harbour
         Bukkit.getPluginManager().registerEvents(auction, eco);
+        clerks = new DockClerks(eco, this);
+        Bukkit.getPluginManager().registerEvents(clerks, eco);
+        every(20L, () -> clerks.tick(terminals.values(), docks.values()));
         if (core.vehicles() != null) {
             core.vehicles().cargoWeight(this::weigh);
             core.vehicles().cargoClick(this::bedClicked);
@@ -275,6 +280,10 @@ public final class DockModule extends EcoModule {
             core.vehicles().tuningShops(null);
         }
         if (auction != null) org.bukkit.event.HandlerList.unregisterAll(auction);
+        if (clerks != null) {
+            org.bukkit.event.HandlerList.unregisterAll(clerks);
+            clerks.clear();
+        }
         if (building != null) building.cancel();
         if (scout != null) scout.queue.stop();
     }
@@ -473,6 +482,14 @@ public final class DockModule extends EcoModule {
             counter(e.getPlayer(), d);
             return;
         }
+    }
+
+    /** A word with a clerk ({@link DockClerks}): what the counter block does. */
+    void clerk(Player p, boolean terminal, String name) {
+        Dock d = (terminal ? terminals : docks).get(key(name));
+        if (d == null) return;
+        if (terminal) inspectAt(p, d);
+        else counter(p, d);
     }
 
     /** The 하역 창구: the player's 지게 if they stand in the zone with one, else the nearest vehicle in the zone they may use. */
@@ -1379,9 +1396,8 @@ public final class DockModule extends EcoModule {
             }
         }
         if (best == null) {
-            // nothing of theirs in the bay: the 화물 창고 (위탁 운송 · 서버 화물 board), else how to inspect
-            if (eco.consign() != null) eco.consign().openBoard(p);
-            else HudModule.flash(p, Lang.mm("terminal.bay-nothing"));
+            // nothing of theirs in the bay: the terminal's desk (how it goes, and the boards)
+            desk(p, t);
             return;
         }
         if (sealed.containsKey(best.id())) sealedMenu(p, best, sealed.get(best.id()));
@@ -1442,7 +1458,7 @@ public final class DockModule extends EcoModule {
         }
     }
 
-    static final int I_DOCKS = 27, I_LIST = 27, I_FREIGHT = 51;
+    static final int I_DOCKS = 27, I_LIST = 27;
 
     /** The 화물 창고 button (위탁 운송 · 서버 화물: /화물). */
     private static ItemStack freightButton() {
@@ -1527,7 +1543,7 @@ public final class DockModule extends EcoModule {
         inv.setItem(INFO, info);
         inv.setItem(CANCEL, pane(Material.BARRIER, Lang.raw("dock.cancel")));
         inv.setItem(BED, pane(Material.CHEST, Lang.raw("terminal.open-bed")));
-        if (eco.consign() != null) inv.setItem(I_FREIGHT, freightButton());
+        // (the 화물 게시판 is at the clerk's desk and /화물: a plain inspection shows only its own business)
         boolean ok = in.chosen != null && !in.plan.empty();
         if (ok) {
             Offer o = in.chosen;
@@ -1656,6 +1672,57 @@ public final class DockModule extends EcoModule {
         return cancel;
     }
 
+    // ------------------------------------------------------------------------------------------
+    // The terminal's desk: asked with nothing in the bay (how a run goes; the 화물 · 계약 boards, the 기사)
+    // ------------------------------------------------------------------------------------------
+
+    static final int D_HOW = 10, D_FREIGHT = 12, D_CONTRACT = 14, D_DRIVER = 16;
+
+    final class Desk implements InventoryHolder {
+        Inventory inventory;
+
+        @Override
+        public Inventory getInventory() {
+            return inventory;
+        }
+    }
+
+    private void desk(Player p, Dock t) {
+        Desk d = new Desk();
+        Inventory inv = Bukkit.createInventory(d, 27, Lang.mm("terminal.desk-title", "terminal", t.name()));
+        d.inventory = inv;
+        for (int i = 0; i < 27; i++) inv.setItem(i, pane(Material.GRAY_STAINED_GLASS_PANE, " "));
+        inv.setItem(D_HOW, deskButton(Material.WRITABLE_BOOK, "terminal.desk-how"));
+        if (eco.consign() != null) inv.setItem(D_FREIGHT, deskButton(Material.BARREL, "terminal.desk-freight"));
+        if (eco.contracts() != null) inv.setItem(D_CONTRACT, deskButton(Material.FILLED_MAP, "terminal.desk-contract"));
+        if (eco.drivers() != null) inv.setItem(D_DRIVER, deskButton(Material.LEAD, "terminal.desk-driver"));
+        p.openInventory(inv);
+        p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.5f, 1.1f);
+        HudModule.flash(p, Lang.mm("terminal.bay-nothing"));
+    }
+
+    private static ItemStack deskButton(Material m, String key) {
+        ItemStack it = pane(m, Lang.raw(key));
+        it.editMeta(x -> x.lore(Lang.items(key + "-lore")));
+        return it;
+    }
+
+    @EventHandler
+    public void onDeskClick(InventoryClickEvent e) {
+        if (!(e.getView().getTopInventory().getHolder(false) instanceof Desk)) return;
+        e.setCancelled(true);
+        if (!(e.getWhoClicked() instanceof Player p) || e.getClickedInventory() != e.getView().getTopInventory()) return;
+        Runnable go = switch (e.getSlot()) {
+            case D_FREIGHT -> eco.consign() == null ? null : () -> eco.consign().openBoard(p);
+            case D_CONTRACT -> eco.contracts() == null ? null : () -> eco.contracts().open(p);
+            case D_DRIVER -> eco.drivers() == null ? null : () -> eco.drivers().open(p);
+            default -> null;
+        };
+        if (go == null) return;
+        p.closeInventory();
+        Bukkit.getScheduler().runTask(eco, go);
+    }
+
     @EventHandler
     public void onTerminalClick(InventoryClickEvent e) {
         Object holder = e.getView().getTopInventory().getHolder(false);
@@ -1686,11 +1753,6 @@ public final class DockModule extends EcoModule {
                     if (in.chosen == null || in.plan.empty()) return;
                     p.closeInventory();
                     Bukkit.getScheduler().runTask(eco, () -> seal(p, in));
-                }
-                case I_FREIGHT -> {
-                    if (eco.consign() == null) return;
-                    p.closeInventory();
-                    Bukkit.getScheduler().runTask(eco, () -> eco.consign().openBoard(p));
                 }
                 default -> { }
             }

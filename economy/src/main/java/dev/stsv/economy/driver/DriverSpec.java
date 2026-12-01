@@ -78,8 +78,32 @@ public record DriverSpec(long hirePrice, int dormBase, int dormMax, long dormPri
         return faces.get(id);
     }
 
-    /** A trait: its effects (time, time-long, time-night, pay, xp, books, luck, stats) as fractions; inactive ones are never drawn. */
-    public record Trait(String id, String name, double weight, boolean active, String desc, Map<String, Double> effects) {}
+    /**
+     * A trait: its effects (time, time-long, time-night, pay, xp, books, luck, stats) as fractions; inactive ones are never
+     * drawn. Its desc is a template: {v}, {v2} ... = the numbers in `shown` as percents ("8", "7.5"), {n}, {n2} ... = the
+     * same as they are ("0.2"); a weak trait shows them halved (or its own weak-desc when it has one). A desc without
+     * placeholders is shown as it is.
+     */
+    public record Trait(String id, String name, double weight, boolean active, String desc, String weakDesc, List<Double> shown,
+                        Map<String, Double> effects) {
+
+        /** What it does in words, with the numbers a strong or a weak (half) one has. */
+        public String describe(boolean weak) {
+            String out = weak && !weakDesc.isEmpty() ? weakDesc : desc;
+            for (int i = shown.size() - 1; i >= 0; i--) {
+                double v = weak ? shown.get(i) / 2 : shown.get(i);
+                String n = i == 0 ? "" : String.valueOf(i + 1);
+                out = out.replace("{v" + n + "}", number(v * 100)).replace("{n" + n + "}", number(v));
+            }
+            return out;
+        }
+
+        /** "8", "7.5", "0.05": at most three decimals, none it does not need. */
+        static String number(double v) {
+            String s = java.math.BigDecimal.valueOf(Math.round(v * 1000) / 1000.0).stripTrailingZeros().toPlainString();
+            return s.equals("-0") ? "0" : s;
+        }
+    }
 
     /** A driver's trait: its id, and whether it is a weak one (half effect, an A's second trait). Stored as "id" or "~id". */
     public record Pick(String id, boolean weak) {
@@ -189,11 +213,44 @@ public record DriverSpec(long hirePrice, int dormBase, int dormMax, long dormPri
         return Math.max(1000, Math.round(roundTrip * timeMultiplier));
     }
 
-    /** How many runs of this generation an owner may have out at once (5th: one per such vehicle owned, at most its slots). */
-    public int slots(int generation, int owned) {
+    /**
+     * How many runs of this generation an owner may have out at once. 5th: one per semi truck owned, at most its slots and
+     * never under one (탑차 · 트랙터 are 5th-generation vehicles without being semi trucks: they share that one).
+     */
+    public int slots(int generation, int semis) {
         Vehicle v = vehicles.get(generation);
         if (v == null) return 0;
-        return generation >= 5 ? Math.min(v.slots(), Math.max(0, owned)) : v.slots();
+        return generation >= 5 ? Math.min(v.slots(), Math.max(1, semis)) : v.slots();
+    }
+
+    /** The slot group a generation's runs are counted in: 5 (대형 트럭 and the other 5th-generation vehicles) or 4. */
+    public static int slotGroup(int generation) {
+        return generation >= 5 ? 5 : 4;
+    }
+
+    /**
+     * How many more runs an owner may send with the vehicles they can use: the 4th-generation slots left, plus the 5th's
+     * when they have such a vehicle (out4, out5: their runs out or leaving now).
+     */
+    public int freeSlots(boolean hasFifth, int semis, int out4, int out5) {
+        int free = Math.max(0, slots(4, 0) - out4);
+        if (hasFifth) free += Math.max(0, slots(5, semis) - out5);
+        return free;
+    }
+
+    /** The level that lets a driver be educated to this step (the first level-cap reaching it); 0 when none does. */
+    public int levelForEdu(int to) {
+        for (Map.Entry<Integer, Integer> e : levelCaps.entrySet()) if (e.getValue() >= to) return e.getKey();
+        return 0;
+    }
+
+    /** The next level that lets a driver be educated further than this one does: {level, its cap}, or null at the last. */
+    public int[] nextCap(int level) {
+        int now = eduCap(level);
+        for (Map.Entry<Integer, Integer> e : levelCaps.tailMap(level, false).entrySet()) {
+            if (e.getValue() > now) return new int[]{e.getKey(), e.getValue()};
+        }
+        return null;
     }
 
     // ---- levels, books
@@ -358,8 +415,10 @@ public record DriverSpec(long hirePrice, int dormBase, int dormMax, long dormPri
                 if (!kinds.contains(k)) problems.add("traits." + id + ".effects." + k + ": 모르는 효과");
                 effects.put(k, es.getDouble(k));
             }
+            // the numbers its desc shows: desc-values when given (an effect kept elsewhere: contracts.yml), else its effects in order
+            List<Double> shown = t.contains("desc-values") ? t.getDoubleList("desc-values") : new ArrayList<>(effects.values());
             traits.put(id, new Trait(id, t.getString("name", id), t.getDouble("weight", 1), t.getBoolean("active", true), t.getString("desc", ""),
-                    Map.copyOf(effects)));
+                    t.getString("weak-desc", ""), List.copyOf(shown), Map.copyOf(effects)));
         }
         if (traits.values().stream().filter(Trait::active).count() < 3) problems.add("traits: 뽑을 수 있는 특성이 너무 적음");
         List<Integer> night = c.getIntegerList("night");
