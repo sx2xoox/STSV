@@ -579,6 +579,39 @@ public final class ContractModule extends EcoModule {
         return ContractMath.settle(spec, c.target, c.target, c.target, factor, 1.0).delta();
     }
 
+    /**
+     * The contract corner of the terminal's inspection menu (the 하역 and the 계약 seen in one place, each in its own
+     * card): the player's contract against this load at the dock chosen (null: none yet), lines: the load priced there;
+     * no contract but a contract trailer on the vehicle: the way to the board; else null (a plain load: nothing of it).
+     */
+    public ItemStack inspectCard(Player p, long vehicle, String dock, List<DockGoods.Line> lines) {
+        Contract c = held(p.getUniqueId());
+        String group = trailerGroup(vehicle);
+        if (c == null || c.status != Contract.Status.TAKEN) {
+            if (group == null || "general".equals(group)) return null;
+            ItemStack it = pane(Material.FILLED_MAP, Lang.raw("contract.inspect-board"));
+            it.editMeta(m -> m.lore(List.of(Lang.item("contract.inspect-board-lore", "trailer", trailerWords(group)), Lang.item("contract.inspect-open"))));
+            return it;
+        }
+        DockGoods goods = eco.docks().goods();
+        double value = 0;
+        for (DockGoods.Line l : lines) if (c.kind.equals(ContractMath.classOf(spec, goods, l.id()))) value += l.total();
+        long worth = Math.round(value);
+        ItemStack it = pane(Material.WRITABLE_BOOK, Lang.raw("contract.sale-title", "kind", className(c.kind)));
+        List<Component> lore = new ArrayList<>();
+        boolean late = now() > c.deadline;
+        if (late) lore.add(Lang.item("contract.sale-late"));
+        else if (!spec.cls(c.kind).trailer().equals(group)) lore.add(Lang.item("contract.inspect-trailer", "trailer", trailerWords(c.kind)));
+        else if (dock == null || !c.dock.equalsIgnoreCase(dock)) lore.add(Lang.item("contract.inspect-dock", "dock", c.dock));
+        else lore.add(Lang.item(worth >= c.target ? "contract.inspect-ready" : "contract.inspect-short"));
+        lore.add(Lang.item(worth >= c.target ? "contract.sale-goods-ok" : "contract.sale-goods-short", "value", EconomyModule.format(worth),
+                "target", EconomyModule.format(c.target)));
+        if (!late) lore.add(Lang.item("contract.sale-left", "left", minutes(Math.max(0, c.deadline - now()))));
+        lore.add(Lang.item("contract.inspect-open"));
+        it.editMeta(m -> m.lore(lore));
+        return it;
+    }
+
     /** The contract's own card in the dock's sale menu: its goods against its target, its cargo, what it adds sold now. */
     private ItemStack saleCard(Contract c, CargoTrip t) {
         Object[] pv = preview(c, t);

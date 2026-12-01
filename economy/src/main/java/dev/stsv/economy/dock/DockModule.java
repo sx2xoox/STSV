@@ -1443,6 +1443,8 @@ public final class DockModule extends EcoModule {
         final List<Offer> choices = new ArrayList<>();
         Offer chosen;
         Inventory inventory;
+        /** who looks at it (the 계약 card is theirs) */
+        UUID viewer;
 
         Inspect(Dock terminal, Hauled h, List<DockGoods.Slot> bed, DockGoods.Plan plan) {
             this.terminal = terminal;
@@ -1458,7 +1460,7 @@ public final class DockModule extends EcoModule {
         }
     }
 
-    static final int I_DOCKS = 27, I_LIST = 27;
+    static final int I_DOCKS = 27, I_LIST = 27, I_CONTRACT = 51;
 
     /** The 화물 창고 button (위탁 운송 · 서버 화물: /화물). */
     private static ItemStack freightButton() {
@@ -1484,6 +1486,7 @@ public final class DockModule extends EcoModule {
         List<DockGoods.Slot> bed = bed(h);
         Inspect in = new Inspect(t, h, bed, goods.plan(bed));
         in.choices.addAll(offers(goods, bed, t, docks.values(), this::boostAt));
+        in.viewer = p.getUniqueId();
         if (in.choices.size() == 1) in.chosen = in.choices.getFirst();
         Inventory inv = Bukkit.createInventory(in, 54, Lang.mm("terminal.title"));
         in.inventory = inv;
@@ -1543,7 +1546,12 @@ public final class DockModule extends EcoModule {
         inv.setItem(INFO, info);
         inv.setItem(CANCEL, pane(Material.BARRIER, Lang.raw("dock.cancel")));
         inv.setItem(BED, pane(Material.CHEST, Lang.raw("terminal.open-bed")));
-        // (the 화물 게시판 is at the clerk's desk and /화물: a plain inspection shows only its own business)
+        // 계약: its own card beside the 하역 (the player's contract against this load; a contract trailer: the board).
+        // (the 화물 게시판 is at the clerk's desk and /화물: a plain load shows only its own business)
+        Player viewer = in.viewer == null ? null : Bukkit.getPlayer(in.viewer);
+        ItemStack contract = eco.contracts() == null || h.id() <= 0 || viewer == null ? null : eco.contracts().inspectCard(viewer, h.id(),
+                in.chosen == null ? null : in.chosen.dock().name(), (in.chosen != null ? in.chosen.plan() : in.plan).lines());
+        if (contract != null) inv.setItem(I_CONTRACT, contract);
         boolean ok = in.chosen != null && !in.plan.empty();
         if (ok) {
             Offer o = in.chosen;
@@ -1753,6 +1761,11 @@ public final class DockModule extends EcoModule {
                     if (in.chosen == null || in.plan.empty()) return;
                     p.closeInventory();
                     Bukkit.getScheduler().runTask(eco, () -> seal(p, in));
+                }
+                case I_CONTRACT -> {
+                    if (eco.contracts() == null || e.getCurrentItem() == null || e.getCurrentItem().getType() == Material.GRAY_STAINED_GLASS_PANE) return;
+                    p.closeInventory();
+                    Bukkit.getScheduler().runTask(eco, () -> eco.contracts().open(p));
                 }
                 default -> { }
             }
