@@ -105,6 +105,7 @@ final class LaneGame {
     private PinView[] pins;
     private BallView ball;
     private ScoreBoard board;
+    private org.bukkit.entity.ItemDisplay sweep;
     private Seat bowler;
     private int turnTicks, phaseTicks, endTicks;
     private int standingBefore, toppledThisRoll;
@@ -393,6 +394,7 @@ final class LaneGame {
             case AIM -> aimTick();
             case ROLLING -> rollTick();
             case SWEEP -> {
+                sweepTick();
                 if (--phaseTicks <= 0) afterSweep();
             }
         }
@@ -516,7 +518,7 @@ final class LaneGame {
                 if (heldTicks % GAUGE_PERIOD == GAUGE_PERIOD / 2) p.playSound(p, Sound.BLOCK_NOTE_BLOCK_HAT, SoundCategory.MASTER, 0.25f, 1.9f);
             }
         }
-        if (tick % 2 == 0) drawLine(p, aimOf(p, s, power), s.colour);
+        if (tick % 3 == 0) drawLine(p, aimOf(p, s, power), s.colour);
         if (--turnTicks <= 0) timeUp(s, p);
     }
 
@@ -600,7 +602,7 @@ final class LaneGame {
             while (carried < len) {
                 double k = carried / len;
                 p.spawnParticle(Particle.DUST, layout().worldX(index, a[0] + (b[0] - a[0]) * k), y, layout().worldZ(a[1] + (b[1] - a[1]) * k), 1, 0, 0, 0, 0, dust);
-                carried += 0.45;
+                carried += 0.6;
             }
             carried -= len;
         }
@@ -755,8 +757,61 @@ final class LaneGame {
         drawBar();
     }
 
+    /** where the sweep bar comes down (lane z, before the head pin) and how high it hangs when up (over the pins) */
+    static final double SWEEP_FROM = Lane.HEAD_Z - 0.7, SWEEP_UP = 1.25;
+    static final int SWEEP_WAIT = 6, SWEEP_DOWN = 6, SWEEP_BACK = 12;
+
+    /**
+     * The sweep (bowling_sweep; nothing is drawn without the model): after a beat the bar comes down in front of the
+     * pins, slides back over the deck taking the fallen pins as it passes them, and lifts away.
+     */
+    private void sweepTick() {
+        int t = SWEEP_TICKS - phaseTicks;
+        if (t < SWEEP_WAIT) return;
+        t -= SWEEP_WAIT;
+        double z, y;
+        if (t < SWEEP_DOWN) {
+            z = SWEEP_FROM;
+            y = SWEEP_UP * (1 - (t + 1) / (double) SWEEP_DOWN);
+        } else if (t < SWEEP_DOWN + SWEEP_BACK) {
+            z = SWEEP_FROM + (Lane.LENGTH - 0.2 - SWEEP_FROM) * (t - SWEEP_DOWN + 1) / (double) SWEEP_BACK;
+            y = 0;
+        } else {
+            z = Lane.LENGTH - 0.2;
+            y = SWEEP_UP * Math.min(1, (t - SWEEP_DOWN - SWEEP_BACK + 1) / 5.0);
+        }
+        // the fallen pins the bar has reached go with it
+        if (y == 0) for (int i = 0; i < pins.length; i++) {
+            Physics.Body b = physics.pin(i);
+            if (b.on && b.down && b.z <= z + 0.3) pins[i].remove();
+        }
+        org.bukkit.NamespacedKey model = game.model("bowling_sweep");
+        if (model == null) return;
+        Location at = new Location(world, layout().worldX(index, Lane.WIDTH / 2), layout().surface() + 0.02 + y, layout().worldZ(z), 0, 0);
+        if (sweep == null || !sweep.isValid()) {
+            if (t == 0) world.playSound(pinsAt(), Sound.BLOCK_PISTON_EXTEND, SoundCategory.PLAYERS, 0.5f, 0.7f);
+            sweep = world.spawn(at, org.bukkit.entity.ItemDisplay.class, d -> {
+                d.setPersistent(false);
+                d.setItemDisplayTransform(org.bukkit.entity.ItemDisplay.ItemDisplayTransform.FIXED);
+                d.setTeleportDuration(1);
+                d.setViewRange(2.5f);
+                d.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
+                org.bukkit.inventory.ItemStack it = new org.bukkit.inventory.ItemStack(org.bukkit.Material.PAPER);
+                it.editMeta(m -> m.setItemModel(model));
+                d.setItemStack(it);
+                d.getPersistentDataContainer().set(PinView.TAG, PersistentDataType.BYTE, (byte) 4);
+            });
+        } else sweep.teleport(at);
+    }
+
+    private void dropSweep() {
+        if (sweep != null) sweep.remove();
+        sweep = null;
+    }
+
     /** The sweep took the fallen pins: the same bowler's next ball, or the next bowler. */
     private void afterSweep() {
+        dropSweep();
         physics.sweep();
         for (int i = 0; i < pins.length; i++) if (!physics.pin(i).on) pins[i].remove();
         world.playSound(pinsAt(), Sound.BLOCK_PISTON_CONTRACT, SoundCategory.PLAYERS, 0.5f, 0.7f);
@@ -923,6 +978,7 @@ final class LaneGame {
         ball = null;
         if (board != null) board.close();
         board = null;
+        dropSweep();
         for (Chunk c : held) c.removePluginChunkTicket(game.plugin());
         held.clear();
         seats.clear();

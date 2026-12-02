@@ -26,10 +26,10 @@ final class ScoreBoard {
 
     static final int MAX_ROWS = 4;
     /** the columns' widths (blocks): the name, frames 1 to 9, the tenth */
-    static final double NAME_W = 1.5, FRAME_W = 0.72, LAST_W = 1.02;
+    static final double NAME_W = 1.3, FRAME_W = 0.72, LAST_W = 1.22;
     static final double ROW_H = 1.0;
-    static final float MARK_SCALE = 2.0f, TOTAL_SCALE = 1.4f, NAME_SCALE = 1.0f, HEAD_SCALE = 1.0f;
-    /** the name column's room in the font's pixels (a text display draws 40 a block at scale 1) */
+    static final float MARK_SCALE = 1.7f, TOTAL_SCALE = 1.4f, NAME_SCALE = 0.8f, HEAD_SCALE = 1.0f;
+    /** the name column's room in the font's pixels (a text display draws 40 a block at scale 1); a long name runs on to a second line */
     static final int NAME_PX = (int) (NAME_W * 40 / NAME_SCALE) - 4, TURN_PX = 8;
     static final TextColor[] COLOURS = {TextColor.color(0xff6b5c), TextColor.color(0x6aa8ff), TextColor.color(0x6fdc7a), TextColor.color(0xc58bff)};
     private static final TextColor GOLD = TextColor.color(0xffd36b), DIM = TextColor.color(0x9a9a9a);
@@ -66,6 +66,10 @@ final class ScoreBoard {
     }
 
     private TextDisplay spawn(double x, double y, float scale) {
+        return spawn(x, y, scale, 400);
+    }
+
+    private TextDisplay spawn(double x, double y, float scale, int lineWidth) {
         // just in front of the dark wall over the pins, facing the bowlers (south)
         Location at = new Location(world, layout.worldX(lane, x), y, layout.worldZ(AlleyLayout.LANE - 0.04), 0, 0);
         TextDisplay t = world.spawn(at, TextDisplay.class, d -> {
@@ -73,7 +77,7 @@ final class ScoreBoard {
             d.setBillboard(Display.Billboard.FIXED);
             d.setAlignment(TextDisplay.TextAlignment.CENTER);
             d.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
-            d.setLineWidth(400);
+            d.setLineWidth(lineWidth);
             d.setViewRange(3f);
             d.setBrightness(new Display.Brightness(15, 15));
             d.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(scale), new Quaternionf()));
@@ -98,7 +102,7 @@ final class ScoreBoard {
         totalText = new String[n][Score.FRAMES];
         for (int r = 0; r < n; r++) {
             double rowTop = top - 0.42 - r * ROW_H;
-            names[r] = spawn(columnX(-1), rowTop - 0.68, NAME_SCALE);
+            names[r] = spawn(columnX(-1), rowTop - 0.8, NAME_SCALE, NAME_PX);
             for (int f = 0; f < Score.FRAMES; f++) {
                 marks[r][f] = spawn(columnX(f), rowTop - 0.58, MARK_SCALE);
                 totals[r][f] = spawn(columnX(f), rowTop - 0.97, TOTAL_SCALE);
@@ -111,8 +115,8 @@ final class ScoreBoard {
         if (names == null) return;
         for (int r = 0; r < names.length && r < rows.size(); r++) {
             Row row = rows.get(r);
-            // the bowler whose turn it is: an arrow before the name (the name gives up its width)
-            String shown = fit(row.name(), NAME_PX - (row.turn() ? TURN_PX : 0));
+            // the bowler whose turn it is: an arrow before the name
+            String shown = fit(row.name(), 2 * NAME_PX - TURN_PX - 6);
             String name = (row.turn() ? "▶" : "") + shown + (row.left() ? "x" : "");
             if (!name.equals(nameText[r]) && names[r].isValid()) {
                 nameText[r] = name;
@@ -136,11 +140,12 @@ final class ScoreBoard {
         }
     }
 
-    /** A frame's marks: strikes gold, spares blue, the rest white. */
+    /** A frame's marks: strikes gold, spares blue, the rest white, a space between the balls (so 8 then 1 does not read as 81). */
     static Component markLine(String marks) {
         Component out = Component.empty();
         for (int i = 0; i < marks.length(); i++) {
             char ch = marks.charAt(i);
+            if (i > 0) out = out.append(Component.space());
             out = out.append(Component.text(String.valueOf(ch), ch == 'X' ? GOLD : ch == '/' ? TextColor.color(0x7fd4ff) : ch == '-' ? DIM : NamedTextColor.WHITE));
         }
         return out;

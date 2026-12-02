@@ -22,6 +22,8 @@ class ArenaPlanTest {
         out.add(new ArenaPlan.Area(-8188 - 40, -8188 + 8 * 48 + 40, -8189 - 40, -8189 + 40));
         // 서킷: a track a slot, centred on x = slot * 1024, z = 0 (16 slots, half a slot either way)
         for (int slot = 0; slot < 16; slot++) out.add(new ArenaPlan.Area(slot * 1024 - 512, slot * 1024 + 512, -700, 700));
+        // 볼링: the hall at x -8160, z -4096 (up to 8 lanes east, the lanes running north)
+        out.add(new ArenaPlan.Area(-8160 - 40, -8160 + 8 * 9 + 40, -4096 - 70, -4096 + 50));
         // the old 점프맵 plots near z 8192 (being taken down; kept clear anyway)
         out.add(new ArenaPlan.Area(-16384, 16384, 8192 - 1024, 8192 + 1024));
         return out;
