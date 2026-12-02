@@ -126,6 +126,11 @@ commands:
     aliases: [alkkagi, 장기알까기]
     usage: /알까기 [참가|준비|봇 [쉬움|보통|어려움]|나가기|관전 [플레이어]|기록 [플레이어]|규칙]
     permission: stsv.minigame
+  볼링:
+    description: "볼링: 참가 · 준비 · 혼자 · 봇 · 나가기 · 기록"
+    aliases: [bowling]
+    usage: /볼링 [참가|준비|혼자|봇 [쉬움|보통|어려움]|나가기|기록 [플레이어]|규칙]
+    permission: stsv.minigame
   능력자대전:
     description: "능력자 대전: 참가 · 준비 · 나가기 · 관전 · 연습 · 리롤 · 능력 · 기록"
     aliases: [능력자, 능대, ability]
@@ -229,7 +234,7 @@ permissions:
     description: /자랑 (손에 든 아이템 자랑)
     default: true
   stsv.minigame:
-    description: 미니게임 (/미니게임, /서킷, /알까기)
+    description: 미니게임 (/미니게임, /서킷, /알까기, /볼링)
     default: true
   stsv.donation:
     description: /후원 (후원 상점)

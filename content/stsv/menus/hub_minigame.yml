@@ -1,9 +1,10 @@
-# 통합 메뉴 · 미니게임 (/미니게임): 게임 고르기, 서킷 (카트 레이스), 장기알까기, 능력자 대전. README "미니게임 · 서킷", "미니게임 · 장기알까기", "미니게임 · 능력자 대전"
+# 통합 메뉴 · 미니게임 (/미니게임): 게임 고르기, 서킷 (카트 레이스), 장기알까기, 능력자 대전, 볼링. README "미니게임 · 서킷", "미니게임 · 장기알까기", "미니게임 · 능력자 대전", "미니게임 · 볼링"
 # 모양은 hub.yml 과 같음 (theme: hanok). 아래 줄(dock)은 hub.yml 의 다른 화면과 같음.
 # 자리표시자 (코어 미니게임 모듈): {circuit_status} 지금 대기 · 레이스 인원, {track_<id>_state} 그 트랙 상태,
 #   {track_<id>_best} 트랙 최고 기록, {track_<id>_mine} 내 최고 기록 (id: village, canyon, glacier, forest, city)
 #   장기알까기: {alkkagi_status} 대기 인원 · 진행 판 수, {alkkagi_mine} 내 전적
 #   능력자 대전: {ability_status} 대기실 · 경기 상태, {ability_mine} 내 기록
+#   볼링: {bowling_status} 대기 인원 · 진행 레인 수, {bowling_mine} 내 최고 · 평균 (장기알까기 카드 아래 칸: 그림 없이 아이콘만 있는 소켓)
 hub_minigame:
   title: ""
   plaque: "미니게임"
@@ -17,7 +18,7 @@ hub_minigame:
     - "aaabbbccc"
     - "aaabbbccc"
     - "aaabbbccc"
-    - "aaabbbccc"
+    - "aaa.d.ccc"
     - "BYtnXvwhs"
   buttons:
     a:
@@ -40,6 +41,13 @@ hub_minigame:
       accent: "#e8c37a"
       name: "<white>장기알까기 <gray>· 1:1 · 봇"
       lore: ["<gray>장기알을 튕겨 상대 알을 모두 떨어뜨리기", "<gray>{alkkagi_status}", "<gray>{alkkagi_mine}", "", "<yellow>클릭: 참가 <dark_gray>(혼자면 봇과)", "<yellow>우클릭: 순위"]
+    d:
+      action: "hub:run:볼링 참가|run:볼링 기록"
+      icon: stsv:bowling_icon
+      material: FIREWORK_STAR
+      socket: true
+      name: "<white>볼링 <gray>· 1~4명 · 봇"
+      lore: ["<gray>공을 굴려 핀 열 개 쓰러뜨리기", "<gray>{bowling_status}", "<gray>{bowling_mine}", "", "<yellow>클릭: 참가", "<yellow>우클릭: 순위"]
     c:
       action: "hub:run:능력자대전 참가|run:능력자대전 기록"
       icon: stsv:gui/blank

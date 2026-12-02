@@ -1,0 +1,78 @@
+# 미니게임 볼링의 모델 · 아이콘 (README "미니게임 · 볼링"). 게임이 아이템 디스플레이와 단축바 아이템으로만 보여 줌:
+# 아무에게도 주지 않음 (/관리자 지급 으로 볼 수는 있음). 모델 · 아이콘: tools/assetgen/models/bowling.py, bowling_icons.py
+# (크기 · 방향 · 기준점은 docs/admin/bowling_models.md). 만들기: python3 tools/assetgen/bowling_assets.py
+# 모든 모델은 디스플레이 크기 1 로 띄움 (크기는 모델에 들어 있음). 아이콘은 item_model stsv:<id> 로 씀.
+# 관리자 아이템 목록에는 안 보임 (코어 ItemCatalog.INTERNAL_FILES): 정확한 id 로 검색하면 나오고, /관리자 지급 으로는 줄 수 있음.
+
+bowling_pin:
+  material: paper
+  name: "<#f4ead6>볼링 핀"
+  model: bowling_pin
+  max-stack: 1
+
+bowling_ball_red:
+  material: paper
+  name: "<#ff6b5c>볼링공 빨강"
+  model: bowling_ball_red
+  max-stack: 1
+
+bowling_ball_blue:
+  material: paper
+  name: "<#6aa8ff>볼링공 파랑"
+  model: bowling_ball_blue
+  max-stack: 1
+
+bowling_ball_green:
+  material: paper
+  name: "<#6fdc7a>볼링공 초록"
+  model: bowling_ball_green
+  max-stack: 1
+
+bowling_ball_purple:
+  material: paper
+  name: "<#c58bff>볼링공 보라"
+  model: bowling_ball_purple
+  max-stack: 1
+
+bowling_ball_return:
+  material: paper
+  name: "<#ffb347>볼링 볼 리턴"
+  model: bowling_ball_return
+  max-stack: 1
+
+bowling_pinsetter:
+  material: paper
+  name: "<#ffb347>볼링 핀 세터"
+  model: bowling_pinsetter
+  max-stack: 1
+
+bowling_sweep:
+  material: paper
+  name: "<#ffb347>볼링 스위프 바"
+  model: bowling_sweep
+  max-stack: 1
+
+# ── 아이콘 (단축바 · 메뉴) ─────────────────────────────────────────────────────────────────────────
+bowling_icon:
+  material: paper
+  name: "<#ffb347>볼링"
+  texture: bowling_icon
+  max-stack: 1
+
+bowling_spin_left_icon:
+  material: paper
+  name: "<#ffb347>왼쪽 휨"
+  texture: bowling_spin_left_icon
+  max-stack: 1
+
+bowling_spin_straight_icon:
+  material: paper
+  name: "<#ffb347>직구"
+  texture: bowling_spin_straight_icon
+  max-stack: 1
+
+bowling_spin_right_icon:
+  material: paper
+  name: "<#ffb347>오른쪽 휨"
+  texture: bowling_spin_right_icon
+  max-stack: 1

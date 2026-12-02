@@ -1,0 +1,13 @@
+# 볼링 칭호 (/볼링). 10프레임을 끝까지 친 한 판의 점수로 줌 (코어 Bowling.TITLE_200 · TITLE_250 · TITLE_300)
+bowling_200:
+  name: "<#ffb347><b>[볼링 고수]</b>"
+  description: "볼링 한 판 200점"
+  category: event
+bowling_250:
+  name: "<gradient:#ffb347:#ff6a5c><b>[스트라이커]</b></gradient>"
+  description: "볼링 한 판 250점"
+  category: event
+bowling_300:
+  name: "<gradient:#ffd36b:#ffffff:#ffd36b><b>[퍼펙트]</b></gradient>"
+  description: "볼링 퍼펙트 게임 (300점)"
+  category: event

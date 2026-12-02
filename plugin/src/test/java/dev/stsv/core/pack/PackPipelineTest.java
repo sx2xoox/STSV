@@ -220,7 +220,9 @@ class PackPipelineTest {
             // the palace X
             "janggi_cho_king", "janggi_cho_cha", "janggi_cho_po", "janggi_cho_ma", "janggi_cho_sang", "janggi_cho_sa", "janggi_cho_jol",
             "janggi_han_king", "janggi_han_cha", "janggi_han_po", "janggi_han_ma", "janggi_han_sang", "janggi_han_sa", "janggi_han_jol",
-            "janggi_palace_x", "janggi_aim_dot", "janggi_power_ring");
+            "janggi_palace_x", "janggi_aim_dot", "janggi_power_ring",
+            // 볼링 (models/bowling.py): the pin's and the ball return's eight-sided sections (planks turned 45 degrees about y)
+            "bowling_pin", "bowling_ball_return");
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("models")

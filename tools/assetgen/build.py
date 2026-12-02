@@ -68,6 +68,7 @@ def main():
     from models import toys                   # 장난감 시리즈 (held tools' looks, the party firework); preview sheet: toys_preview.py
     from models import minigame_extra         # 장기알까기 (minigames_extra.yml); only these + sheet: minigame_extra_assets.py
     from models import ability_weapons        # 능력자 대전 weapons (minigame_ability.yml); only these + the 2D art: ability_art.py --weapons
+    from models import bowling                # 볼링 (pin, balls, ball return, masking unit, sweep); only these + icons + sheets: bowling_assets.py
     import importlib
     # 도구 스킨 세트 (models/skinset_<id>.py, the toy series' frame): 후원 5 + 골드 5; preview: toys_preview.py --module skinset_<id>
     skinsets = [importlib.import_module(f"models.skinset_{n}") for n in SKINSETS]
@@ -98,9 +99,10 @@ def main():
     import vehicle_icons_fun
     import vehicle_icons_truck5                                 # 5세대 트럭 헤드 · 적재함 키트 (truck5_assets.py)
     import vehicle_icons_drill                                  # 굴착 차량 · 부품 3종 (drill_assets.py)
+    import bowling_icons                                        # 볼링 · 회전 3종 (bowling_assets.py)
     ALL = {**ITEMS, **cosmetic_models, **furniture.ALL, **furniture_retro.ALL, **furniture_farm.ALL, **furniture_easel.ALL, **vehicles.ALL, **vehicles_road.ALL, **vehicles_farm.ALL, **vehicles_misc.ALL,
            **vehicles_boats.ALL, **vehicles_fun.ALL,
-           **vehicle_lights.ALL, **vehicle_tools.ALL, **vehicle_paints.ALL, **toys.ALL, **karts.ALL, **kart_ghosts.ALL, **minigame_extra.ALL, **ability_weapons.ALL,
+           **vehicle_lights.ALL, **vehicle_tools.ALL, **vehicle_paints.ALL, **toys.ALL, **karts.ALL, **kart_ghosts.ALL, **minigame_extra.ALL, **ability_weapons.ALL, **bowling.ALL,
            **{k: v for m in skinsets for k, v in m.ALL.items()}, **{k: v for m in donation_cars for k, v in m.ALL.items()}}
     import special
 
@@ -109,7 +111,7 @@ def main():
             or name in vehicles_road.ALL or name in vehicles_farm.ALL or name in vehicles_misc.ALL or name in vehicles_boats.ALL \
             or name in vehicles_fun.ALL \
             or name in vehicle_lights.ALL or name in vehicle_tools.ALL or name in vehicle_paints.ALL or name in toys.ALL \
-            or name in karts.ALL or name in kart_ghosts.ALL or name in minigame_extra.ALL or name in ability_weapons.ALL or any(name in m.ALL for m in skinsets) or any(name in m.ALL for m in donation_cars) else FIXTURE
+            or name in karts.ALL or name in kart_ghosts.ALL or name in minigame_extra.ALL or name in ability_weapons.ALL or name in bowling.ALL or any(name in m.ALL for m in skinsets) or any(name in m.ALL for m in donation_cars) else FIXTURE
 
     for d in (CONTENT / "models", CONTENT / "textures", FIXTURE / "models", FIXTURE / "textures", BUILD, PREVIEWS):
         d.mkdir(parents=True, exist_ok=True)
@@ -186,6 +188,9 @@ def main():
         fn().save(CONTENT / "textures" / f"{name}_icon.png")
     # 굴착 차량: the rig and its three parts (vehicle_icons_drill.py), preview sheets: drill_assets.py --preview
     for name, fn in vehicle_icons_drill.ICONS.items():
+        fn().save(CONTENT / "textures" / f"{name}_icon.png")
+    # 볼링: the game's icon and the three spin icons (bowling_icons.py), preview sheets: bowling_assets.py --preview
+    for name, fn in bowling_icons.ICONS.items():
         fn().save(CONTENT / "textures" / f"{name}_icon.png")
     # vehicles: horn and engine sounds (synthesized, Ogg Vorbis) + assets/stsv/sounds.json
     import sounds
