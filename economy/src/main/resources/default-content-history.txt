@@ -542,6 +542,7 @@ b2d529ed3f7284a5797c57db7f6dbefd7de7334b economy/assets/economy/textures/gui/auc
 f5cc22be7bc7ec2810c2075c3cb6c05eb288df65 economy/assets/economy/textures/gui/hub.png
 e5e3f83ab7b4141e4b10576e5b09c3c1f70bd14e economy/assets/economy/textures/gui/hub_circuit.png
 af4d96380bd16db492ecac8a949f10f7b12b22a5 economy/assets/economy/textures/gui/hub_minigame.png
+e67c7763bed5c911ce7c43822411b839510967df economy/assets/economy/textures/gui/hub_minigame.png
 cb199b2512913ea89d8f898c40a09aa6d063ccf0 economy/assets/economy/textures/gui/hub_rank.png
 a66f789e2b9ae295d6c7da2a1358cf20bb024c72 economy/assets/economy/textures/gui/hub_style.png
 0e2bbbd8c015cfbddcca1b31a9ec5cd6b9045c66 economy/assets/economy/textures/gui/hub_trade.png
@@ -765,6 +766,7 @@ c8dce0037d74f7206967e026a94cd998129aca05 economy/menus/freight.yml
 cc8e522007ac86902685d630b9cf88849d572f31 economy/menus/guide.yml
 d915aa5857ccd8d9531286378581ecc06faafdbe economy/menus/hub.yml
 a5e000b76d57d2a0554f1c59182c7be09d2c4fec economy/menus/hub_minigame.yml
+ea619df827b80480ddf72f35752242812842c85f economy/menus/hub_minigame.yml
 6abb82023f073b720681c8938446ece1e38a5e11 economy/menus/hwatu.yml
 537eeecac79a0568dd0fd74cde14835be0b23456 economy/menus/jobs.yml
 b4c665a3aead29f7a914a98e10f35d5e82826d03 economy/menus/land.yml
@@ -1244,6 +1246,7 @@ a11771f3c9d044007925d6c5cef32902329e1baf economy/secrets/scarecrow.yml
 0425781dadfb1b4de692f7064a598c026910546a economy/secrets/usher.yml
 093545cc8e61ae555d651957a13be472a9a56c1a economy/shop.yml
 2b98e51cb59f473fd715effe94d47cfaa0c27ef5 economy/shop.yml
+2e7d717ed8f1db4ac8b49453e190d1b9733373a4 economy/shop.yml
 4167ab519c788f04f8450184bcd402a9abd3ab2e economy/shop.yml
 4b378522bd2ca72ce5f6124a15426ead04c94d3e economy/shop.yml
 98f20c68dd536bb93b009e9bc90c74cd370fbd41 economy/skin_box.yml
