@@ -424,7 +424,7 @@ public record DriverSpec(long hirePrice, int dormBase, int dormMax, long dormPri
             // the numbers its desc shows: desc-values when given (an effect kept elsewhere: contracts.yml), else its effects in order
             List<Double> shown = t.contains("desc-values") ? t.getDoubleList("desc-values") : new ArrayList<>(effects.values());
             traits.put(id, new Trait(id, t.getString("name", id), t.getDouble("weight", 1), t.getBoolean("active", true), t.getString("desc", ""),
-                    t.getString("weak-desc", ""), List.copyOf(shown), Map.copyOf(effects)));
+                    t.getString("weak-desc", ""), List.copyOf(shown), java.util.Collections.unmodifiableMap(effects)));
         }
         if (traits.values().stream().filter(Trait::active).count() < 3) problems.add("traits: 뽑을 수 있는 특성이 너무 적음");
         List<Integer> night = c.getIntegerList("night");
