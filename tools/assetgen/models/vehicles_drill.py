@@ -42,7 +42,7 @@ def _ramp(name, *spec):
     PALETTE[name] = build_ramp(*spec)
 
 
-_ramp("drill_yellow", 84, 0.168, 0.775, 0.27, 4, True)     # industrial safety yellow (warmer than the truck's)
+_ramp("drill_yellow", 90, 0.18, 0.79, 0.27, 5, True)      # industrial safety yellow (warmer than the truck's)
 _ramp("drill_graphite", 262, 0.014, 0.30, 0.20, 4, False)  # the tracks, hull and roll cage
 _ramp("drill_ore", 60, 0.030, 0.46, 0.22, 4, False)        # broken rock in the hopper
 
@@ -64,13 +64,13 @@ HOP = (-1.5, 20.5)          # the hopper
 ENG = (21.5, 35)            # the engine
 ROOF = 40                   # the roof's underside
 SEAT = (0, 19, -9)          # the driver's seat point (drawn): vehicle.seats[0].at = [0, 19 / 16, 9 / 16]
-CONE_D, CONE_L = 34, 26     # the cone: its flange's diameter, its length
+CONE_D, CONE_L = 32, 26     # the cone: its flange across the flats (34.6 across the corners, 35.6 over the picks), its length
 CONE_AT = (0, AXIS_Y, FRONT - CONE_L / 2)   # where the cone model's (8, 8, 8) goes (drawn, body origin)
 
 
-def stripes(c, a, b, w=3, lit=1.7, dark=0.6):
+def stripes(c, a, b, w=3, lit=3.0, dark=0.8):
     """Hazard stripes (yellow / black) running diagonally over the plane of the coordinates a, b."""
-    return ("hazard", lit) if math.floor((a + b) / w) % 2 == 0 else ("rubber", dark)
+    return (YEL, lit) if math.floor((a + b) / w) % 2 == 0 else ("rubber", dark)
 
 
 def yellow(a=1.25, b=2.75, y0=13, y1=42, extra=None, rim=0.6):
@@ -81,10 +81,10 @@ def yellow(a=1.25, b=2.75, y0=13, y1=42, extra=None, rim=0.6):
             if got is not None:
                 return got
         if c.face == "up":
-            return (YEL, 2.3)
+            return (YEL, 2.8)
         if c.face == "down":
-            return (YEL, 0.2)
-        return (YEL, lerp(c.p[1], y0, y1, a, b))
+            return (YEL, 0.6)
+        return (YEL, lerp(c.p[1], y0, y1, a + 0.75, min(b + 0.6, 3.25)))
     return P(YEL, 2, grad=0, rim=rim, decal=decal)
 
 
@@ -128,6 +128,7 @@ def drill_rig():
     _hopper(m)
     _conveyor(m)
     _engine(m)
+    _lockers(m)
     _rails(m)
     m.display = _held_display(m)
     return m
@@ -191,12 +192,12 @@ def _tracks(m):
                 if r > R - 1.4:
                     return raw("steel", 4 if up else 3) if a < 0.55 else raw(GRA, 0)          # the teeth
                 if r > 2.4:
-                    return raw(YEL, 2 if up else 1)                                            # its yellow disc
+                    return raw(YEL, 2.7 if up else 1.7)                                            # its yellow disc
                 return raw("steel", 2)
             if r > R - 1.2:
                 return raw("steel", 3 if up else 2)                                            # the idler's rim
             a = (math.atan2(dz, dy) / (2 * math.pi) * 4) % 1.0
-            return raw(GRA, 0) if (a > 0.55 and r > 1.8) else raw(YEL, 2 if up else 1)        # spokes, openings
+            return raw(GRA, 0) if (a > 0.55 and r > 1.8) else raw(YEL, 2.7 if up else 1.7)        # spokes, openings
         return Paint("steel", 2, noise=0, light=False, decal=decal)
 
     for s in (1, -1):
@@ -239,10 +240,10 @@ def _hull(m):
         if c.face == "up" and ax > TRACK_X[0]:
             # tread plate over the tracks: a soft checker, a dark line where the fender joins the deck
             if ax < TRACK_X[0] + 0.5:
-                return (YEL, 1.2)
-            return (YEL, 2.3 if (math.floor(x) + math.floor(z)) % 4 else 1.8)
+                return (YEL, 1.9)
+            return (YEL, 2.9 if (math.floor(x) + math.floor(z)) % 4 else 2.4)
         if c.face in ("east", "west"):
-            return (YEL, 2.5 if y > 14 else 1.7)                # the fender's lit edge
+            return (YEL, 3.2 if y > 14 else 2.4)                # the fender's lit edge
         return None
     m.box("deck", (-TRACK_X[1], 13, -33), (TRACK_X[1], DECK, 35), yellow(1.6, 2.2, 13, 15, extra=deck))
 
@@ -252,7 +253,7 @@ def _hull(m):
         if c.face == "north":
             return stripes(c, abs(x), y, 2)
         if c.face == "up":
-            return (YEL, 2.3)
+            return (YEL, 3.0)
         return None
     for s in (1, -1):
         xa, xb = sx(s, TRACK_X[0] + 3, TRACK_X[1])
@@ -289,22 +290,23 @@ def _mount(m):
             return stripes(c, y, 0, 3)
         if c.face == "up":
             return stripes(c, x, 0, 3)
+        if c.face == "south" and y > 27:
+            return stripes(c, x, y, 3)                           # the ears' backs, towards the driver
         return (GRA, 1.0)
-    pp = P("hazard", 1, rim=0.3, ao=0.5, decal=plate)
-    m.box("mount_plate", (-17, 3, FRONT), (17, 33, FRONT + 2), pp)
+    pp = P(YEL, 3, rim=0.2, ao=0.5, grad=0, decal=plate)
+    m.box("mount_plate", (-17, 3, FRONT), (17, 27, FRONT + 2), pp)
+    # its upper corners stand as two ears: between them the driver sees the flange turn
+    for s in (1, -1):
+        xa, xb = sx(s, 11, 17)
+        m.box("mount_ear", (xa, 27, FRONT), (xb, 33, FRONT + 2), pp)
 
     # the gearbox behind it: a steel casting, a bolted cover each side (hazard chevrons), ribs on top
     def gear(c):
         x, y, z = c.p
         if c.face == "up":
             return ("steel", 3.4 if math.floor(z) % 3 == 0 else 2.6)
-        if c.face in ("east", "west"):
-            fy, fz = math.floor(y), math.floor(z)
-            if 17 <= fy <= 24 and -32 <= fz <= -26:
-                if fy in (17, 24) or fz in (-32, -26):
-                    return ("steel", 3.6 if (fy + fz) % 2 else 2.8)       # the cover's bolted rim
-                return stripes(c, z, y, 2, 1.7, 0.4)
-            return ("steel", lerp(y, 9, 27, 1.6, 2.8))
+        if c.face in ("east", "west") and math.floor(y) == 25:
+            return ("steel", 3.4 if math.floor(z) % 2 else 2.4)   # the bolted joint under its lid
         return ("steel", lerp(y, 9, 27, 1.4, 2.6))
     gp = P("steel", 2, rim=0.5, grad=0, decal=gear)
     m.box("gearbox", (-8.5, 9, FRONT + 2), (8.5, 27, CAB[0]), gp)
@@ -317,11 +319,11 @@ def _mount(m):
     def arm(c):
         x, y, z = c.p
         if c.face in ("east", "west"):
-            for pz in (-32, -25.5):
-                if math.hypot(z - pz, y - 19.5) < 1.2:
-                    return ("steel", 3.6)
+            for pz in (-31.5, -25.5):
+                if abs(z - pz) < 1 and abs(y - 19.5) < 1:
+                    return ("steel", 3.6 if y > 19.5 else 2.6)       # the pins
             if math.floor(y) == 15:
-                return (YEL, 1.0)
+                return (YEL, 1.7)
         return None
     for s in (1, -1):
         xa, xb = sx(s, 8.5, 11.5)
@@ -354,9 +356,9 @@ def _cab(m):
                 if abs(abs(x) - 3.5) < 1.5 and fy == 21:
                     return ("t5_led", 1.6)                       # two lit gauges
                 return ("rubber", 1.2)
-            return (YEL, 1.5)
+            return (YEL, 2.2)
         if c.face == "up":
-            return ("rubber", 1.8) if abs(x) < 9 and z > z0 + 1 else (YEL, 2.4)
+            return ("rubber", 1.8) if abs(x) < 7 and z > z0 + 1.5 else (YEL, 3.0)
         if c.face in ("east", "west") and fy == 22:
             return ("rubber", 0.8)                               # the black band round the cab
         if c.face == "north" and fy == 22:
@@ -371,7 +373,7 @@ def _cab(m):
             if fy == 22:
                 return ("rubber", 0.8)
             if fy == 16:
-                return (YEL, 1.0)
+                return (YEL, 1.7)
         if c.face == "north" and y >= 24:
             # the wall behind the seat towards the driver: a dark pad
             return ("rubber", 1.5)
@@ -397,8 +399,8 @@ def _cab(m):
 
     def lid(c):
         if c.face == "up":
-            return (YEL, 2.4 if math.floor(c.p[2] - z0) % 7 else 1.9)     # pressed ribs across the lid
-        return (YEL, 2.7)
+            return (YEL, 3.0 if math.floor(c.p[2] - z0) % 7 else 2.0)     # pressed ribs across the lid
+        return (YEL, 3.2)
     m.box("roof", (-11.5, ROOF + 0.75, z0), (11.5, ROOF + 1.5, z1 - 0.5), P(YEL, 2, rim=0.6, grad=0, decal=lid))
 
     # the mesh guard behind the driver's head (between the rear posts)
@@ -406,7 +408,7 @@ def _cab(m):
         u, v = c.u, c.v
         if u in (0, c.nu - 1) or v in (0, c.nv - 1):
             return raw(GRA, 2)
-        if (u + v) % 3 == 0:
+        if u % 4 == 0 or v % 4 == 0:
             return raw(GRA, 1)
         return ("raw", CLEAR)
     mp = Paint(GRA, 2, noise=0, light=False, decal=mesh)
@@ -418,13 +420,17 @@ def _cab(m):
         lamp_box(m, "work_lamp", xa, xb, ROOF - 3, ROOF, z0 + 0.5, depth=1.75)
         lens(m, "work_lamp_lens", xa + 0.5, xb - 0.5, ROOF - 2.5, ROOF - 0.5, z0 - 1.25, "head")
 
+    wl = P("rubber", 1, rim=0.6, decal=lambda c: ("rubber", 2.2 if c.face == "up" else 1.2))
+    m.box("work_lamp_rear", (-3, ROOF - 2.5, z1), (3, ROOF, z1 + 1.5), wl)
+    lens(m, "work_lamp_rear_lens", -2.5, 2.5, ROOF - 2, ROOF - 0.5, z1 + 1.5, "head", face="south")
+
     # the amber beacon on the roof (it glows)
     m.box("beacon_base", (-2, ROOF + 1.5, -9.5), (2, ROOF + 2.25, -5.5), P("rubber", 2, rim=0.5))
 
     def dome(c):
         if c.face == "up":
-            return ("t5_beacon", 2.6)
-        return ("t5_beacon", 3.2 if abs(c.p[0]) < 0.75 or abs(c.p[2] + 7.5) < 0.75 else 2.2)
+            return ("t5_beacon", 2.2)
+        return ("t5_beacon", 2.8 if abs(c.p[0]) < 0.75 or abs(c.p[2] + 7.5) < 0.75 else 1.8)
     m.box("beacon", (-1.5, ROOF + 2.25, -9), (1.5, ROOF + 4, -6), P("t5_beacon", 2, light=False, glow=True, decal=dome))
 
     # the seat: a low cushion and a tall back, black with orange inserts; a joystick console each side
@@ -459,7 +465,7 @@ def _cab(m):
         xa, xb = sx(s, 12, 12.75)
         side = "east" if s > 0 else "west"
         m.box("grab", (xa, 25.5, z0 + 0.25), (xb, 31.5, z0 + 1), bar, faces=only(bar, side, "north", "south", "up", "down"))
-        m.box("grab", (xa, 29.5, z1 - 1.25), (xb, 36, z1 - 0.5), bar, faces=only(bar, side, "north", "south", "up", "down"))
+        m.box("grab", (xa, 31, z1 - 1.25), (xb, 37, z1 - 0.5), bar, faces=only(bar, side, "north", "south", "up", "down"))
 
     # the step on the left, under the entry: a bright tread on two hangers
     def tread(c):
@@ -485,17 +491,17 @@ def _hopper(m):
             if fy == 15:
                 return (GRA, 1.4)                                # the dark foot
             if k == 1:
-                return (YEL, 2.9)                                # a pressed rib: its lit edge
+                return (YEL, 3.2)                                # a pressed rib: its lit edge
             if k == 2:
-                return (YEL, 1.0)                                #   and its shadow
+                return (YEL, 1.7)                                #   and its shadow
         if c.face in ("north", "south"):
             k = math.floor(x + 13) % 6
             if fy == 15:
                 return (GRA, 1.4)
             if k == 2:
-                return (YEL, 2.9)
+                return (YEL, 3.2)
             if k == 3:
-                return (YEL, 1.0)
+                return (YEL, 1.7)
         if c.face == "up":
             return (GRA, 0.8)                                    # the bin's floor between the rim's walls
         return None
@@ -508,7 +514,7 @@ def _hopper(m):
         if math.floor(y) == 29:
             return (GRA, 1.6)
         if c.face == "down":
-            return (YEL, 0.6)
+            return (YEL, 1.3)
         return None
     rp = yellow(2.0, 2.6, 25, 30, extra=rim)
     m.box("hopper_rim", (-14, 25, z0 - 0.5), (-12.5, 30, z1 + 0.5), rp)
@@ -542,22 +548,22 @@ def _conveyor(m):
     def belt(c):
         x, y, z = c.p
         if c.face == "up":
-            if x < 16.5 or x >= 19.5:
-                return (YEL, 2.5)                               # the trough's side rails
+            if x < 16 or x >= 20:
+                return (YEL, 3.2)                               # the trough's side rails
             k = math.floor(z - z0) % 4
             if k == 0:
-                return ("rubber", 2.6)                          # a cleat
+                return ("steel", 3.0)                           # a cleat
             if h3(math.floor(x), 3, math.floor(z), 23) < 0.16:
                 return ("drill_ore", 2.4)                       # a little ore riding up
             return ("rubber", 1.0)
         if c.face in ("east", "west"):
             if y > y0 + 1.25:
-                return (YEL, 2.5)
-            return (YEL, 1.6) if math.floor(z - z0) % 8 else (GRA, 1.2)
+                return (YEL, 2.9)
+            return (YEL, 2.2) if math.floor(z - z0) % 8 else (GRA, 1.2)
         if c.face == "down":
             return (GRA, 0.6)
         return (GRA, 1.4)
-    bp = P(YEL, 2, rim=0.3, grad=0, ao=0.4, decal=belt)
+    bp = P(YEL, 2, rim=0, grad=0, ao=0.4, decal=belt)
     m.box("conveyor", (15.5, y0, z0), (20.5, y0 + 2, z0 + L), bp, rotation=("x", -22.5, (0, y0, z0)))
 
     t = math.tan(math.radians(22.5))
@@ -587,9 +593,9 @@ def _engine(m):
             if 17 <= fy <= 21 and z0 + 3 <= fz < z1 - 3:
                 if fy in (17, 19, 21):
                     return ("rubber", 0.4)                       # the louvres' slots
-                return (YEL, 2.7)
+                return (YEL, 3.2)
             if fz == math.floor(z0 + 1) or fy == 15:
-                return (YEL, 1.0)                                # shut lines
+                return (YEL, 1.7)                                # shut lines
         if c.face == "south":
             if abs(x) < 8 and 16.5 <= y < 23.5:
                 if abs(x) >= 7 or fy in (16, 23):
@@ -603,12 +609,12 @@ def _engine(m):
         x, y, z = c.p
         if c.face == "up":
             if abs(x) < 0.5:
-                return (YEL, 1.5)                                # the hood's centre hinge
-            return (YEL, 2.4)
-        return (YEL, 2.7)
+                return (YEL, 2.2)                                # the hood's centre hinge
+            return (YEL, 3.1)
+        return (YEL, 3.2)
     tp = P(YEL, 2, rim=0.5, grad=0, decal=top)
     m.box("hood_top", (-10.5, 24, z0), (10.5, 26, z1), tp)
-    bev = P(YEL, 2, rim=0, grad=0, light=False, decal=lambda c: (YEL, 2.0))
+    bev = P(YEL, 2, rim=0, grad=0, light=False, decal=lambda c: (YEL, 2.7))
     for s in (1, -1):
         chamfer(m, "hood_bevel", s, 12.5, 26, z0, z1, bev)
 
@@ -645,6 +651,48 @@ def _engine(m):
     m.box("air_intake", (6.5, 30, z0 + 4.5), (8.5, 31.5, z0 + 6.5), pc)
 
 
+def _lockers(m):
+    """What stands on the fenders beside the hopper: the fuel tank on the left (an orange cap, a level stripe), a tool
+    locker on the right behind the conveyor; a red fire extinguisher on the cab's left rear post."""
+    m.group("lockers")
+
+    def tank(c):
+        x, y, z = c.p
+        if c.face == "up":
+            return ("blacksteel", 3.0)
+        if c.face == "west" and math.floor(z) == 4:
+            return ("blade", 2.6 if y < 19 else 1.2)             # the sight glass
+        if math.floor(y) in (16, 19):
+            return ("blacksteel", 1.2)                           # the straps
+        return ("blacksteel", 2.2 if y > 18 else 1.8)
+    tk = P("blacksteel", 2, rim=0.6, grad=0, decal=tank)
+    m.box("fuel_tank", (-20.5, DECK, 1), (-14.5, 21, 12), tk)
+    cap = P("fox", 2, rim=0.5, decal=lambda c: ("fox", 3.0 if c.face == "up" else 2.0))
+    m.box("fuel_cap", (-18.5, 21, 3), (-16.5, 22, 5), cap, faces=only(cap, "up", "north", "south", "east", "west"))
+
+    def locker(c):
+        x, y, z = c.p
+        if c.face == "up":
+            return (GRA, 3.0)
+        if c.face == "east":
+            fy, fz = math.floor(y), math.floor(z)
+            if fy == 19:
+                return (GRA, 1.0)                                # the lid's shut line
+            if fy == 18 and fz in (11, 15):
+                return ("blade", 2.4)                            # latches
+        return (GRA, 2.4 if y > 19 else 1.9)
+    lk = P(GRA, 2, rim=0.6, grad=0, decal=locker)
+    m.box("tool_locker", (14.5, DECK, 8), (20.5, 21, 19), lk)
+
+    def ext(c):
+        y = c.p[1]
+        if y > 29:
+            return ("rubber", 1.6)
+        return ("signal_red", 1.4 if c.face == "west" else 0.8) if not 26 <= y < 27 else ("car_white", 2.6)
+    ex = P("signal_red", 1, rim=0.3, grad=0, decal=ext)
+    m.box("extinguisher", (-14, 24.5, CAB[1] - 1.75), (-12, 30, CAB[1] + 0.25), ex)
+
+
 def _rails(m):
     """Hand rails along the deck's edges beside the hopper and the engine: a see-through plane each (a top rail, a
     knee rail, posts)."""
@@ -664,10 +712,10 @@ def _rails(m):
                 return raw("steel", 3)
             return ("raw", CLEAR)
         return Paint("blade", 2, noise=0, light=False, decal=decal)
-    rp = rail(HOP[0] + 1, ENG[1])
-    m.box("hand_rail", (-TRACK_X[1] + 0.375, DECK, HOP[0] + 1), (-TRACK_X[1] + 0.625, 22, ENG[1]), rp, faces=only(rp, "east", "west"))
-    rp = rail(7, ENG[1])
-    m.box("hand_rail", (TRACK_X[1] - 0.625, DECK, 7), (TRACK_X[1] - 0.375, 22, ENG[1]), rp, faces=only(rp, "east", "west"))
+    rp = rail(13, ENG[1])
+    m.box("hand_rail", (-TRACK_X[1] + 0.375, DECK, 13), (-TRACK_X[1] + 0.625, 22, ENG[1]), rp, faces=only(rp, "east", "west"))
+    rp = rail(20, ENG[1])
+    m.box("hand_rail", (TRACK_X[1] - 0.625, DECK, 20), (TRACK_X[1] - 0.375, 22, ENG[1]), rp, faces=only(rp, "east", "west"))
 
 
 # ================================================================================================
@@ -676,12 +724,22 @@ def _rails(m):
 
 T8 = math.tan(math.radians(22.5))
 # the steps from the flange to the point: (apothem, back z, front z); the tip is at -CONE_L / 2
-CONE_STEPS = ((17.0, 13, 9.5), (14.5, 9.5, 5), (11.5, 5, 0), (8.5, 0, -4.5), (5.5, -4.5, -8.5), (2.75, -8.5, -11.5))
+CONE_STEPS = ((16.0, 13, 9.5), (13.5, 9.5, 5), (10.75, 5, 0), (8.0, 0, -4.5), (5.25, -4.5, -8.5), (2.75, -8.5, -11.5))
 
 
 def _turned(x, y, deg):
     a = math.radians(deg)
     return x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a)
+
+
+def _part(m, name, frm, to, paint, keep, rotation=None):
+    """A box of the cone that shows only the faces `keep`: the others lie inside the cone (under the slabs turned
+    45 degrees beside it, which the model check cannot see: marked open, like a pane's inner face)."""
+    m.box(name, frm, to, paint, faces={f: (paint if f in keep else None) for f in ALL_FACES}, rotation=rotation)
+    m.elements[-1].setdefault("open", set()).update(f for f in ALL_FACES if f not in keep)
+
+
+ALL_FACES = ("north", "south", "east", "west", "up", "down")
 
 
 def drill_rig_cone():
@@ -697,12 +755,17 @@ def drill_rig_cone():
             z = c.p[2]
             th = math.atan2(y, x) / (2 * math.pi)
             lit = (y - 0.4 * x) / max(1.0, math.hypot(x, y))          # baked: where the light falls when it stands still
+            if c.face == "south":
+                # the flange's back, seen from the cab: dark spokes on steel, so its turning shows
+                r = math.hypot(x, y)
+                if r < 6 or r > a - 1.5:
+                    return ("blacksteel", 2.0)
+                return ("blacksteel", 1.0) if (th * 6) % 1.0 < 0.5 else ("steel", 3.0 if lit > 0 else 2.4)
             if c.face == "north":
                 # the step's shoulder: a bright ring, the flutes cut through it
-                h = (th * 4 + z / 9.0) % 1.0
                 if flange:
                     return ("blacksteel", 2.6 if lit > 0 else 2.0)
-                return ("steel", 1.6) if h < 0.22 else ("steel", 4.2 if lit > 0 else 3.4)
+                return ("steel", 4.0 if lit > 0 else 3.2)
             if flange:
                 # the base flange: dark steel, a bolt on every flat
                 u = (x * math.sin(math.radians(round(th * 8) * 45)) - y * math.cos(math.radians(round(th * 8) * 45)))
@@ -710,10 +773,10 @@ def drill_rig_cone():
                     return ("blade", 2.2)
                 return ("blacksteel", 2.4 if lit > 0.2 else 1.8 if lit > -0.4 else 1.3)
             h = (th * 4 + z / 9.0) % 1.0
-            if h < 0.22:
-                return ("steel", 1.0)                                  # a flute
-            if h < 0.34:
-                return ("steel", 4.4)                                  # its cutting edge
+            if h < 0.26:
+                return ("steel", 0.6)                                  # a flute
+            if h < 0.4:
+                return ("blade", 2.2)                                  # its cutting edge
             return ("steel", 3.2 if lit > 0.2 else 2.6 if lit > -0.4 else 2.0)
         return Paint("steel", 3, noise=0, light=False, decal=decal)
 
@@ -725,22 +788,20 @@ def drill_rig_cone():
             p = skin(k, phi, k == 0)
             zz = zf + 0.15 * j
             if wide:
-                frm, to = (-a, -b, zz), (a, b, back)
-                keep = ("east", "west", "north")
+                frm, to = (-a, -b, zz), (a, b, back - (0.15 * j if k == 0 else 0))
+                keep = ("east", "west", "north") + (("south",) if k == 0 else ())
             else:
-                frm, to = (-b, -a, zz), (b, a, back)
-                keep = ("up", "down", "north")
-            m.box(f"step{k}", frm, to, p, faces={f: (p if f in keep else None) for f in ("north", "south", "east", "west", "up", "down")},
-                  rotation=("z", phi, (0, 0, 0)) if phi else None)
+                frm, to = (-b, -a, zz), (b, a, back - (0.15 * j if k == 0 else 0))
+                keep = ("up", "down", "north") + (("south",) if k == 0 else ())
+            _part(m, f"step{k}", frm, to, p, keep, ("z", phi, (0, 0, 0)) if phi else None)
     # the point
     tip = Paint("blade", 2, noise=0, light=False, decal=lambda c: ("blade", 3.0 if c.face in ("north", "up") else 2.0))
-    m.box("point", (-1.25, -1.25, -CONE_L / 2), (1.25, 1.25, -11), tip,
-          faces={f: (tip if f != "south" else None) for f in ("north", "south", "east", "west", "up", "down")})
+    _part(m, "point", (-1.25, -1.25, -CONE_L / 2), (1.25, 1.25, -11), tip, ("north", "east", "west", "up", "down"))
 
     # the picks: four on each step, set along the flutes' spiral (a step on, a sixteenth of a turn round): a dark
     # steel holder, the carbide tip bright
-    for k, (a, zb, zf) in enumerate(CONE_STEPS[1:5], start=1):
-        zc = (zb + zf) / 2 - 0.5
+    for k, (a, zb, zf) in enumerate(CONE_STEPS[:5]):
+        zc = (zb + zf) / 2 - (0.5 if k else 0)
         size = 1.25 if k < 4 else 1.0
         for q in range(4):
             deg = q * 90 + k * 22.5
@@ -759,8 +820,7 @@ def drill_rig_cone():
             else:
                 frm, to, keep = (-size, -r1, zz[0]), (size, -r0, zz[1]), ("down", "north", "south", "east", "west")
             p = _pick_paint(c4)
-            m.box("pick", frm, to, p, faces={f: (p if f in keep else None) for f in ("north", "south", "east", "west", "up", "down")},
-                  rotation=("z", d, (0, 0, 0)) if d else None)
+            _part(m, "pick", frm, to, p, keep, ("z", d, (0, 0, 0)) if d else None)
     m.display = presets.furniture(gui_scale=0.4)
     return m
 
@@ -775,7 +835,7 @@ def _pick_paint(c4):
         hi = max(c.lo[axis] * sign, c.hi[axis] * sign)
         if c.face == out:
             return ("blade", 3.4)
-        if r > hi - 1.2:
+        if r > hi - 0.9:
             return ("blade", 3.0 if c.face == "north" else 2.4)
         return ("blacksteel", 2.0 if c.face == "north" else 1.5)
     return Paint("blacksteel", 2, noise=0, light=False, decal=decal)

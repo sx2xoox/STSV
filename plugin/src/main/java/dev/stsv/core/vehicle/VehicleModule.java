@@ -283,6 +283,8 @@ public final class VehicleModule implements StsvModule, Listener {
                 (s, a) -> a.length == 1 ? List.of("목록", "숨김", "회수", "삭제", "제거", "정리")
                         : a.length == 2 && a[0].equals("제거") ? List.of("8", "16", "32")
                         : a.length == 2 && (a[0].equals("목록") || a[0].equals("숨김")) ? dev.stsv.core.nickname.Names.complete(s, a[1]) : List.of());
+        plugin.admin().add(ADMIN_OWNER, "굴착", "화물역 [지우기]", "굴착 차량이 건축월드로 올 때 도착하는 광산 화물역을 지금 선 자리 · 보는 방향으로 정함 / 없앰 (없으면 건축월드 스폰)",
+                this::drillCommand, (s, a) -> a.length == 1 ? List.of("화물역") : a.length == 2 ? List.of("지우기") : List.of());
         plugin.admin().report("STSV 탈것", (s, a) -> s.sendMessage(Lang.mm("vehicle.report", "live", live.size(), "parked", parked.size(),
                 "seats", net.directSeats() ? "직접 " + net.directMoves.get() + " / 텔레포트 " + net.teleportMoves.get() : "텔레포트 (직접 이동 꺼짐)",
                 "glide", net.riderGlide() ? "켬 (" + net.rewritten.get() + ")" : "꺼짐")));
@@ -2073,6 +2075,8 @@ public final class VehicleModule implements StsvModule, Listener {
             cartClick(v, p, e.getRightClicked());
             return;
         }
+        // 굴착 차량: one of its 부품 in hand goes into it
+        if (v.tool != null && mayDrive(v, p) && tools.drill.install(v, p, p.getInventory().getItemInMainHand())) return;
         if (p.isSneaking()) {
             if (v.train != null) {
                 // a trailer: its bed; the driven unit (the ox, the tiller, the tractor): the whole train back into an item
@@ -2784,6 +2788,7 @@ public final class VehicleModule implements StsvModule, Listener {
                         return;
                     }
                     ItemStack it = itemFor(item, back.id(), token, back.owner(), back.ownerName());
+                    tools.drill.pickedUp(back.id(), tools.specOf(item), p);   // 굴착 차량: its 부품 come out with it
                     if (p.isOnline() && room(p) && p.getInventory().addItem(it).isEmpty()) {
                         p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.7f, 0.9f);
                         p.sendMessage(Lang.msg("vehicle.picked-up", "vehicle", label(item)));
@@ -3121,10 +3126,51 @@ public final class VehicleModule implements StsvModule, Listener {
             }
             return;
         }
+        if (v.spec.cargo() != null && v.spec.cargo().accepts() != null && e.getWhoClicked() instanceof Player p) {
+            // a hold that takes only some things (the 굴착 차량: ore and blocks)
+            CargoGuard.Move m = CargoGuard.click(e, top);
+            if (m.refused() || (m.in() != null && m.inAmount() > 0 && !cargoAccepts(v.spec, m.in()))) {
+                e.setCancelled(true);
+                if (!m.refused()) refuse(p, Lang.mm(onlyKey(v.spec)));
+                return;
+            }
+        }
         if (cargoWeight != null && e.getWhoClicked() instanceof Player p && !payloadAllows(v, p, e, top)) return;
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (cargoOf(top) == v) syncCargo(v);
         });
+    }
+
+    /** "vehicle.cargo-only-minerals": what a hold with a filter says when it refuses something. */
+    private static String onlyKey(VehicleSpec s) {
+        return "vehicle.cargo-only-" + s.cargo().accepts();
+    }
+
+    private final Map<String, java.util.function.Predicate<ItemStack>> cargoFilters = new HashMap<>();
+
+    /**
+     * What a content plugin adds to a named hold filter ({@code vehicle.cargo.accepts: minerals}): things of its own that
+     * such a hold takes too (the economy server: its 광부's finds). The core's own rule ({@link DrillRules#mineral} and any
+     * block, for "minerals") still holds; null takes the plugin's part away again.
+     */
+    public void cargoFilter(String name, java.util.function.Predicate<ItemStack> also) {
+        if (also == null) cargoFilters.remove(name);
+        else cargoFilters.put(name, also);
+    }
+
+    /** Does this vehicle's hold take this item (a hold without a filter: anything)? */
+    public boolean cargoAccepts(VehicleSpec spec, ItemStack it) {
+        String name = spec == null || spec.cargo() == null ? null : spec.cargo().accepts();
+        if (name == null || it == null || it.isEmpty()) return true;
+        java.util.function.Predicate<ItemStack> also = cargoFilters.get(name);
+        try {
+            if (also != null && also.test(it)) return true;
+        } catch (RuntimeException ex) {
+            // (the plugin's part failed: the core's rule alone)
+        }
+        if (!name.equals("minerals")) return also == null;   // a name nobody knows: no filter
+        boolean custom = it.hasItemMeta() && it.getPersistentDataContainer().has(CustomItem.idKey(), PersistentDataType.STRING);
+        return !custom && DrillRules.holdTakes(it.getType().getKey().toString(), it.getType().isBlock());
     }
 
     /**
@@ -3171,6 +3217,12 @@ public final class VehicleModule implements StsvModule, Listener {
                 e.setCancelled(true);
                 return;
             }
+        }
+        if (v.spec.cargo() != null && v.spec.cargo().accepts() != null && e.getWhoClicked() instanceof Player p
+                && CargoGuard.dragged(e, top) > 0 && !cargoAccepts(v.spec, e.getOldCursor())) {
+            e.setCancelled(true);
+            refuse(p, Lang.mm(onlyKey(v.spec)));
+            return;
         }
         if (cargoWeight != null && e.getWhoClicked() instanceof Player p) {
             int added = CargoGuard.dragged(e, top);
@@ -3256,6 +3308,176 @@ public final class VehicleModule implements StsvModule, Listener {
     /** The simple form of {@link #netHaul}: one fish of the water at this block for the driver (not told which boat). */
     public void netCatch(java.util.function.BiFunction<Player, Block, ItemStack> net) {
         tools.net(net);
+    }
+
+    /**
+     * 굴착 차량 (광맥 추적기): what counts as ore whose vein is followed (the economy server: what its 광부 is paid for as
+     * ore). null = the vanilla ores.
+     */
+    public void drillOre(java.util.function.Predicate<Block> ore) {
+        tools.drill.ore(ore);
+    }
+
+    /** A working machine ({@code vehicle.work: true}: the 굴착 차량), never sent on a run with a 직원? */
+    public boolean isWork(String itemKey) {
+        VehicleSpec s = specOf(itemKey);
+        return s != null && s.work();
+    }
+
+    LiveVehicle liveVehicle(long id) {
+        return live.get(id);
+    }
+
+    /** 굴착 차량: whatever drops while its drill breaks a block goes into its hold (VehicleDrill#breakAs). */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onDrillItem(org.bukkit.event.entity.ItemSpawnEvent e) {
+        tools.drill.onItemSpawn(e);
+    }
+
+    /** F at the wheel of a vehicle that takes 부품: their menu (instead of swapping hands). */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPartsKey(org.bukkit.event.player.PlayerSwapHandItemsEvent e) {
+        Player p = e.getPlayer();
+        Long id = partOf(p.getVehicle());
+        LiveVehicle v = id == null ? null : live.get(id);
+        if (v == null || v.seatOf(p) != 0 || v.tool == null || v.tool.spec.modules().isEmpty()) return;
+        e.setCancelled(true);
+        tools.drill.open(v, p);
+    }
+
+    @EventHandler
+    public void onPartsClick(InventoryClickEvent e) {
+        if (e.getView().getTopInventory().getHolder(false) instanceof VehicleDrill.Menu menu) tools.drill.click(e, menu);
+    }
+
+    @EventHandler
+    public void onPartsDrag(InventoryDragEvent e) {
+        if (e.getView().getTopInventory().getHolder(false) instanceof VehicleDrill.Menu) e.setCancelled(true);
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // 굴착 차량: between the worlds (vehicle.world-travel; asked by WorldsModule#travel)
+    // ------------------------------------------------------------------------------------------
+
+    /**
+     * The vehicle that goes along when this player travels between the worlds now: one with {@code world-travel: true}
+     * that is theirs and at whose wheel they sit. 0 = none (they travel alone, as ever).
+     */
+    public long worldTraveller(Player p) {
+        Long id = partOf(p.getVehicle());
+        LiveVehicle v = id == null ? null : live.get(id);
+        if (v == null || v.temporary || v.seatOf(p) != 0 || !v.spec.extras().worldTravel() || !p.getUniqueId().equals(v.owner)) return 0;
+        return v.id;
+    }
+
+    /** /관리자 굴착 화물역 [지우기] */
+    private void drillCommand(CommandSender s, String[] a) {
+        if (a.length == 0 || !a[0].equals("화물역")) {
+            s.sendMessage(Lang.msg("vehicle-drill.station-usage"));
+            return;
+        }
+        if (a.length > 1 && a[1].equals("지우기")) {
+            tools.drill.station(null);
+            s.sendMessage(Lang.msg("vehicle-drill.station-cleared"));
+            return;
+        }
+        if (!(s instanceof Player p)) {
+            s.sendMessage(Lang.msg("common.players-only"));
+            return;
+        }
+        Location at = p.getLocation();
+        tools.drill.station(new Location(at.getWorld(), at.getBlockX() + 0.5, at.getY(), at.getBlockZ() + 0.5, at.getYaw(), 0));
+        s.sendMessage(Lang.msg("vehicle-drill.station-set", "world", at.getWorld().getName(), "x", at.getBlockX(), "y", at.getBlockY(), "z", at.getBlockZ()));
+    }
+
+    /** The 광산 화물역 (/관리자 굴착 화물역), or null: none set, or its world not loaded. */
+    public Location travelStation() {
+        return tools.drill.station();
+    }
+
+    /** How far from where it is sent a travelling vehicle may be set down (blocks, each way). */
+    static final int ARRIVAL_REACH = 4;
+
+    /**
+     * Where a vehicle sent to `dest` can stand: there, or the nearest place within {@link #ARRIVAL_REACH} blocks where
+     * its footprint is free, on ground, off lava and deep water, and no other vehicle stands. null = nowhere.
+     */
+    private VehiclePhysics.State arrivalSpot(VehicleSpec s, long id, Location dest) {
+        World w = dest.getWorld();
+        VehiclePhysics.Terrain terrain = new WorldTerrain(w);
+        float yaw = VehiclePhysics.wrap(dest.getYaw());
+        for (int[] o : DrillRules.ring(ARRIVAL_REACH)) {
+            double x = dest.getX() + o[0], z = dest.getZ() + o[1], y = dest.getY() + 1;
+            if (!w.isChunkLoaded((int) Math.floor(x) >> 4, (int) Math.floor(z) >> 4)) continue;
+            double fall = VehiclePhysics.collide(VehiclePhysics.footprint(x, y, z, yaw, s), 0, -4, 0, terrain)[1];
+            if (fall <= -4 + 1e-6) continue;   // no ground under it
+            y += fall;
+            if (VehiclePhysics.collides(x, y, z, yaw, s, terrain) || VehiclePhysics.hazard(x, y, z, yaw, s, terrain)) continue;
+            if (taken(w, id, x, z, reach(s))) continue;
+            return new VehiclePhysics.State(x, y, z, yaw);
+        }
+        return null;
+    }
+
+    /** Does another vehicle stand within this reach of (x, z) in this world (shown or not)? */
+    private boolean taken(World w, long but, double x, double z, double reach) {
+        for (LiveVehicle o : live.values()) {
+            if (o.id != but && o.world.equals(w) && Math.hypot(o.st.x - x, o.st.z - z) < reach + reach(o.spec)) return true;
+        }
+        for (VehicleStore.Row r : parked.values()) {
+            if (r.id() != but && r.pos() != null && w.getUID().equals(r.pos().world()) && Math.hypot(r.pos().x() - x, r.pos().z() - z) < reach * 2) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Sends the vehicle this player drives ({@link #worldTraveller}) to `dest` (another world; its chunks loaded), its hold
+     * as it is, and the player with it, seated again on arrival. The vehicle is taken out of the world it stands in and
+     * its row moved ({@link VehicleStore#move}) before it is shown there: it is never in two places, and a restart in
+     * between finds it at its new place. False (nothing moved): it is no longer theirs to take, or no room there.
+     *
+     * @param arrived told to the driver once seated again (a message key)
+     */
+    public boolean travelTo(Player p, long id, Location dest, String arrived) {
+        LiveVehicle v = live.get(id);
+        if (v == null || worldTraveller(p) != id || busy.contains(id) || dest.getWorld() == null) return false;
+        VehiclePhysics.State st = arrivalSpot(v.spec, id, dest);
+        if (st == null) return false;
+        World w = dest.getWorld();
+        leave(v, 0);
+        despawn(v, true);   // saved where it stood, its hold flushed
+        long now = System.currentTimeMillis();
+        VehicleStore.Pos pos = new VehicleStore.Pos(w.getUID(), w.getName(), st.x, st.y, st.z, st.yaw);
+        store.move(id, pos, now);
+        VehicleStore.Row old = parked.get(id);
+        if (old != null) {
+            VehicleStore.Row row = new VehicleStore.Row(id, old.item(), old.owner(), old.ownerName(), VehicleStore.State.WORLD, 0, pos, old.cargo(), now, now);
+            parked.put(id, row);
+            ParkedLoad load = parkedLoads.get(id);
+            if (load != null) parkedLoads.put(id, new ParkedLoad(row, load.cargo()));
+        }
+        // its load's trip starts again where it arrives (a dock pays by how far a load was driven)
+        trips.put(id, VehicleTrip.start(w.getName(), st.x, st.z, now));
+        saveTrip(id);
+        spawnSoon = true;
+        p.teleportAsync(new Location(w, st.x, st.y + 1.2, st.z, st.yaw, 0), PlayerTeleportEvent.TeleportCause.COMMAND)
+                .thenAccept(ok -> seatAgain(p, id, arrived, 40));
+        return true;
+    }
+
+    private void seatAgain(Player p, long id, String arrived, int tries) {
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!p.isOnline() || p.isInsideVehicle()) return;
+            LiveVehicle v = live.get(id);
+            if (v == null || !v.world.equals(p.getWorld())) {
+                spawnSoon = true;
+                if (tries > 0) seatAgain(p, id, arrived, tries - 1);
+                return;
+            }
+            board(v, p);
+            p.playSound(p.getLocation(), Sound.BLOCK_PISTON_CONTRACT, 0.7f, 0.7f);
+            if (arrived != null) HudModule.flash(p, Lang.mm(arrived));
+        }, 2L);
     }
 
     long ticks() {

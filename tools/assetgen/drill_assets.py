@@ -107,20 +107,28 @@ def render(data, out_png, work):
     return Image.open(out_png).convert("RGB")
 
 
-def sheet(out, work, cells=None, spin=22.5, size=(800, 560)):
-    """drill_rig.png: the rig from its front left, its left side, its rear right, and close on the cone and the cab; a
-    standing player (1.8 blocks) beside it."""
+def sheet(out, work, spin=22.5, size=(800, 560)):
+    """drill_rig.png: the rig from its front left, its left side, its rear right, close on the cone and the cab, from
+    above, and what the driver sees (a second rig without its driver, the camera at the driver's eyes); a standing
+    player (1.8 blocks) beside it."""
     from furniture_preview import _ref_models
     player, _ = _ref_models()
     tex, els = rig(spin=spin)
     tex.update(player["textures"])
-    els += _xf(player["elements"], lambda p: [p[0] - 40, p[1], p[2] + 20])
+    els += _xf(player["elements"], lambda p: [p[0] - 38, p[1], p[2] + 52])
+    far = (4000, 0, 4000)
+    t, e = rig(far, spin=spin, driver=False)
+    tex.update(t)
+    els += e
     cw, ch = size
     mid = (0, 20, -8)
-    cells = cells or [("앞 왼쪽 3/4", -35, 16, mid, 62, 3.5), ("옆 (왼쪽)", -90, 3, mid, 62, 3.5),
-                      ("뒤 오른쪽 3/4", 145, 22, mid, 62, 3.5), ("드릴 · 운전석 가까이", -24, 20, (0, 24, -30), 34, 3.6)]
-    views = [{"x": (i % 2) * cw, "y": (i // 2) * ch, "w": cw, "h": ch, "az": az, "el": el, "k": k, "radius": r, "fov": 24,
-              "far": 9000, "center": list(c)} for i, (_, az, el, c, r, k) in enumerate(cells)]
+    eye = (D.SEAT[0], D.SEAT[1] + 16.5, D.SEAT[2] - 1)         # a seated player's eyes
+    cells = [("앞 왼쪽 3/4", -35, 16, mid, 62, 3.5, 24), ("옆 (왼쪽)", -90, 3, mid, 62, 3.5, 24),
+             ("뒤 오른쪽 3/4", 145, 22, mid, 62, 3.5, 24), ("드릴 · 운전석 가까이", -24, 20, (0, 24, -30), 34, 3.6, 24),
+             ("앞 오른쪽 위", 40, 42, mid, 62, 3.5, 24),
+             ("운전석 시야 (1인칭, 시야각 70)", 180, 0, (far[0] + eye[0], eye[1], far[2] + eye[2] - 100), 100, 1.0, 70)]
+    views = [{"x": (i % 2) * cw, "y": (i // 2) * ch, "w": cw, "h": ch, "az": az, "el": el, "k": k, "radius": r, "fov": fov,
+              "far": 9000, "center": list(c)} for i, (_, az, el, c, r, k, fov) in enumerate(cells)]
     rows = (len(cells) + 1) // 2
     im = render({"textures": tex, "elements": els, "grid": False, "size": [2 * cw, rows * ch], "views": views}, Path(out), work)
     d = ImageDraw.Draw(im)

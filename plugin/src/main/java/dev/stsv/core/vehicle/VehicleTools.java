@@ -86,7 +86,9 @@ final class VehicleTools {
     /** blocks the tools may still change this tick (all vehicles), and the tick it is for */
     private int left;
     private long leftTick = -1;
-    private static final ItemStackStacks STACKS = new ItemStackStacks();
+    static final ItemStackStacks STACKS = new ItemStackStacks();
+    /** 굴착 차량: the drill and its 부품 */
+    final VehicleDrill drill;
 
     VehicleTools(VehicleModule module, STSVPlugin plugin) {
         this.module = module;
@@ -94,6 +96,7 @@ final class VehicleTools {
         this.store = new VehicleToolStore(plugin.db());
         store.init();
         saved.putAll(store.all());
+        this.drill = new VehicleDrill(module, plugin, this);
         load();
     }
 
@@ -185,6 +188,9 @@ final class VehicleTools {
         Vector3f rockPivot;
         float rockBob;
         Display.Brightness bright;
+        /** 굴착 차량: what its drill is doing (VehicleDrill), and its top speed while there is rock ahead */
+        VehicleDrill.State drill;
+        double drillCap = Double.MAX_VALUE;
 
         State(VehicleToolSpec spec, int mode) {
             this.spec = spec;
@@ -234,6 +240,11 @@ final class VehicleTools {
         v.tool.loadHidden = v.tool.covered;
     }
 
+    /** A vehicle item's tools (null = none). */
+    VehicleToolSpec specOf(CustomItem item) {
+        return item == null ? null : specs.get(item.key());
+    }
+
     /** The tool on now (null = none). */
     static VehicleToolSpec.Tool tool(LiveVehicle v) {
         return v.tool == null ? null : v.tool.tool();
@@ -248,6 +259,7 @@ final class VehicleTools {
     static double speedCap(LiveVehicle v) {
         VehicleToolSpec.Tool t = tool(v);
         // (a net does not hold the boat back: it comes up by itself when the boat speeds off)
+        if (t != null && t.kind() == VehicleToolSpec.Kind.DRILL) return v.tool.drillCap;   // only while it has rock before it
         return t == null || t.speed() <= 0 || t.kind() == VehicleToolSpec.Kind.NET ? Double.MAX_VALUE : t.speed();
     }
 
@@ -266,6 +278,7 @@ final class VehicleTools {
     String keysHint(LiveVehicle v) {
         if (v.tool == null || v.tool.spec.tools().isEmpty()) return "";
         if (v.tool.spec.auto()) return Lang.raw("vehicle-tool.net-keys");
+        if (v.tool.spec.drills()) return Lang.raw("vehicle-drill.keys", "tool", name(v.tool, v.tool.mode));
         return Lang.raw("vehicle-tool.keys", "tool", name(v.tool, v.tool.mode));
     }
 
@@ -286,7 +299,7 @@ final class VehicleTools {
             HudModule.flash(p, Lang.mm("vehicle-tool.net-auto"));
             return;
         }
-        switch (ToolRules.maySwitch(v.st.speed, v.cargoViewer != null)) {
+        switch (ToolRules.maySwitch(v.st.speed, v.cargoViewer != null, s.spec.drills())) {
             case MOVING -> {
                 refuse(p, Lang.mm("vehicle-tool.switch-moving"));
                 return;
@@ -319,7 +332,7 @@ final class VehicleTools {
             s.coverAt = module.ticks();
             if (!cover) showLoad(v, s, false);
         }
-        String id = now == null ? null : now.id();
+        String id = s.spec.saved(mode);
         if (id == null) saved.remove(v.id);
         else saved.put(v.id, id);
         store.save(v.id, id, System.currentTimeMillis());
@@ -514,6 +527,7 @@ final class VehicleTools {
             if (down != (s.mode != 0)) net(v, s, down);
         }
         VehicleToolSpec.Tool t = s.tool();
+        if (s.spec.drills()) drill.tick(v, s, driver);
         Display.Brightness b = VehicleModule.brightness(v.light);
         if (!java.util.Objects.equals(b, s.bright)) {
             s.bright = b;
@@ -558,7 +572,8 @@ final class VehicleTools {
         }
         for (int i = 0; i < s.parts.size(); i++) {
             VehicleToolSpec.Part p = t.parts().get(i);
-            double turn = p.spin() == VehicleToolSpec.Spin.ROLL ? Math.toDegrees(along / p.radius()) : driver != null ? p.rate() : 0;
+            double turn = p.spin() == VehicleToolSpec.Spin.ROLL ? Math.toDegrees(along / p.radius())
+                    : p.spin() == VehicleToolSpec.Spin.WORK ? (VehicleDrill.working(s) ? p.rate() : 0) : driver != null ? p.rate() : 0;
             if (Math.abs(turn) < 1e-6) continue;
             s.spin[i] = (s.spin[i] + turn) % 360.0;
             pose(s, s.parts.get(i), spun(p, s.spin[i]));
@@ -597,7 +612,7 @@ final class VehicleTools {
     // ------------------------------------------------------------------------------------------
 
     /** May the tools change one more block this tick (all vehicles share it; the server's load decides how many)? */
-    private boolean budget() {
+    boolean budget() {
         long now = module.ticks();
         if (leftTick != now) {
             leftTick = now;
@@ -713,7 +728,7 @@ final class VehicleTools {
     }
 
     /** May the tool change this block for its driver ({@link ToolRules#verdict}, asked in that order, the costly last)? */
-    private ToolRules.Verdict mayChange(Player driver, Block b) {
+    ToolRules.Verdict mayChange(Player driver, Block b) {
         if (!b.getWorld().isChunkLoaded(b.getX() >> 4, b.getZ() >> 4)) return ToolRules.Verdict.UNLOADED;
         World main = Bukkit.getWorlds().isEmpty() ? null : Bukkit.getWorlds().getFirst();
         if (b.getWorld().equals(main)) {
@@ -835,7 +850,7 @@ final class VehicleTools {
     }
 
     /** ItemStacks for {@link ToolRules#insert}. */
-    private static final class ItemStackStacks implements ToolRules.Stacks<ItemStack> {
+    static final class ItemStackStacks implements ToolRules.Stacks<ItemStack> {
         @Override
         public boolean similar(ItemStack a, ItemStack b) {
             return a.isSimilar(b);

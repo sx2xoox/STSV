@@ -81,6 +81,9 @@ def main():
     # 5세대 대형 트럭 (트럭 헤드 5 브랜드 + 세미트레일러 8): 같은 방식 (모델 이 목록, 도색은 vehicle_paints); 아이콘 vehicle_icons_truck5,
     # 이것만 쓰기 · 미리보기: truck5_assets.py, 수치: docs/admin/truck5_models.md
     donation_cars += [importlib.import_module("models.vehicles_truck5")]
+    # 굴착 차량 (drill_rig 몸체 + drill_rig_cone 도는 드릴): 같은 방식; 아이콘 vehicle_icons_drill,
+    # 이것만 쓰기 · 미리보기: drill_assets.py, 수치: docs/admin/drill_models.md
+    donation_cars += [importlib.import_module("models.vehicles_drill")]
     import furniture_icons
     import furniture_icons_retro
     import furniture_icons_farm
@@ -94,6 +97,7 @@ def main():
     import vehicle_icons_misc
     import vehicle_icons_fun
     import vehicle_icons_truck5                                 # 5세대 트럭 헤드 · 적재함 키트 (truck5_assets.py)
+    import vehicle_icons_drill                                  # 굴착 차량 · 부품 3종 (drill_assets.py)
     ALL = {**ITEMS, **cosmetic_models, **furniture.ALL, **furniture_retro.ALL, **furniture_farm.ALL, **furniture_easel.ALL, **vehicles.ALL, **vehicles_road.ALL, **vehicles_farm.ALL, **vehicles_misc.ALL,
            **vehicles_boats.ALL, **vehicles_fun.ALL,
            **vehicle_lights.ALL, **vehicle_tools.ALL, **vehicle_paints.ALL, **toys.ALL, **karts.ALL, **kart_ghosts.ALL, **minigame_extra.ALL, **ability_weapons.ALL,
@@ -179,6 +183,9 @@ def main():
         fn().save(CONTENT / "textures" / f"{name}_icon.png")
     # 5세대 트럭: the heads and the trailer kits (vehicle_icons_truck5.py), preview sheets: truck5_assets.py --preview
     for name, fn in vehicle_icons_truck5.ICONS.items():
+        fn().save(CONTENT / "textures" / f"{name}_icon.png")
+    # 굴착 차량: the rig and its three parts (vehicle_icons_drill.py), preview sheets: drill_assets.py --preview
+    for name, fn in vehicle_icons_drill.ICONS.items():
         fn().save(CONTENT / "textures" / f"{name}_icon.png")
     # vehicles: horn and engine sounds (synthesized, Ogg Vorbis) + assets/stsv/sounds.json
     import sounds
