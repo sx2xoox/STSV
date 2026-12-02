@@ -219,7 +219,7 @@ class ContractTest {
         assertEquals(1 - 0.12, st.value(), 1e-6, "then -1.2% a minute");
         st.fresh(f, 1, true, 1, 0);
         st.fresh(f, 1, false, 1, 0);
-        assertEquals(1 - 0.12 - 0.0001, st.value(), 1e-6, "driving off starts the stand again");
+        assertEquals(1 - 0.12 - f.driving() / 60, st.value(), 1e-6, "driving off starts the stand again");
         assertEquals(1.5, CargoMeter.biome(f, "desert"), 1e-9);
         assertEquals(1.5, CargoMeter.biome(f, "badlands"), 1e-9);
         assertEquals(1.5, CargoMeter.biome(f, "savanna"), 1e-9);
@@ -231,8 +231,8 @@ class ContractTest {
             hot.fresh(f, 1, true, 1.5, 0);
             cut.fresh(f, 1, true, 1, 0.5);
         }
-        assertEquals(1 - 0.09, hot.value(), 1e-9, "in the desert: × 1.5");
-        assertEquals(1 - 0.03, cut.value(), 1e-9, "냉장 전문: -50%");
+        assertEquals(1 - f.driving() * 10 * 1.5, hot.value(), 1e-9, "in the desert: × 1.5");
+        assertEquals(1 - f.driving() * 10 * 0.5, cut.value(), 1e-9, "냉장 전문: -50%");
     }
 
     @Test
