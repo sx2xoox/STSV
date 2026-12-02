@@ -1516,9 +1516,10 @@ public final class DockModule extends EcoModule {
             if (slot >= I_LIST) break;
             ItemStack icon = Items.create(l.id(), 1).orElse(new ItemStack(Material.PAPER));
             icon.setAmount(Math.clamp(l.count(), 1, icon.getMaxStackSize()));
-            List<Component> lore = lineLore(l);
+            // (no dock chosen yet: no price, so a line never shows one sum and a dock another)
+            List<Component> lore = in.chosen != null ? lineLore(l) : List.of(Lang.item("terminal.line-unpriced", "count", l.count()));
             icon.editMeta(m -> m.lore(lore));
-            if (!l.hit().none()) icon.editMeta(m -> m.setEnchantmentGlintOverride(true));
+            if (in.chosen != null && !l.hit().none()) icon.editMeta(m -> m.setEnchantmentGlintOverride(true));
             inv.setItem(slot++, icon);
         }
         for (int i = I_DOCKS; i < 54; i++) inv.setItem(i, pane(Material.GRAY_STAINED_GLASS_PANE, " "));
