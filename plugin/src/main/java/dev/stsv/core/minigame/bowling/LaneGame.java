@@ -560,14 +560,17 @@ final class LaneGame {
         return true;
     }
 
-    /** The spin a bowler throws with from now on (picked any time, their turn or not). */
-    void pickSpin(Player p, Throw.Spin spin) {
+    /**
+     * A click on a spin item (side: -1 왼쪽 휨, 0 직구, 1 오른쪽 휨), any time, their turn or not: another side's item
+     * picks it (a hook at 약), the same hook's again makes it stronger (약 → 중 → 강 → 약).
+     */
+    void clickSpin(Player p, int side) {
         Seat s = seat(p.getUniqueId());
         if (s == null || state != State.PLAYING) return;
-        s.spin = spin;
-        game.markSpin(p, spin);
-        HudModule.flash(p, Lang.mm("bowling.spin-picked", "spin", spinName(spin)), 1500);
-        p.playSound(p, Sound.UI_BUTTON_CLICK, SoundCategory.MASTER, 0.4f, 1.3f);
+        s.spin = s.spin.click(side);
+        game.markSpin(p, s.spin);
+        HudModule.flash(p, Lang.mm(s.spin.side == 0 ? "bowling.spin-picked" : "bowling.spin-picked-hook", "spin", spinName(s.spin)), 2000);
+        p.playSound(p, Sound.UI_BUTTON_CLICK, SoundCategory.MASTER, 0.4f, 1.1f + 0.15f * s.spin.level);
     }
 
     /** The player let go of right click: the throw. */
@@ -845,7 +848,7 @@ final class LaneGame {
         }
         boolean aiming = phase == Phase.AIM;
         String turn = Lang.raw(!aiming ? "bowling.bar-rolling" : s.bot ? "bowling.bar-turn-bot" : "bowling.bar-turn", "player", s.label(),
-                "seconds", Math.max(0, (turnTicks + 19) / 20));
+                "seconds", Math.max(0, (turnTicks + 19) / 20), "spin", spinName(s.spin));
         gameBar.name(Lang.mm("bowling.bar", "turn", turn, "frame", shownFrame, "ball", shownBall, "score", s.score.total(),
                 "spin", spinName(s.spin)));
         gameBar.color(BAR_COLOURS[s.colour % BAR_COLOURS.length]);
@@ -1013,10 +1016,12 @@ final class LaneGame {
         }
     }
 
-    /** A spin's name as players read it (bowling.spin-left · -straight · -right). */
+    /** A spin's name as players read it: 직구, 왼쪽 휨 · 약 ... */
     static String spinName(Throw.Spin spin) {
-        String key = "bowling.spin-" + spin.id;
-        return Lang.raw(key);
+        String side = "bowling.spin-" + spin.sideId();
+        if (spin.level == 0) return Lang.raw(side);
+        String level = "bowling.spin-level-" + spin.level;
+        return Lang.raw("bowling.spin-name", "side", Lang.raw(side), "level", Lang.raw(level));
     }
 
     static Title.Times times(int in, int stay, int out) {

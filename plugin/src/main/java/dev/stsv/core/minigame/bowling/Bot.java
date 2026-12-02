@@ -10,7 +10,7 @@ import java.util.Random;
  * most pins on average when thrown with its own unsteady hand, then throws it with that hand.
  *
  * <p>Candidates: from a few places across the approach, at every standing pin (its middle and a little to either
- * side; with all ten up, round the head pin: the pockets), straight and with either hook (the aim moved over by how
+ * side; with all ten up, round the head pin: the pockets), straight and with each of the six hooks (the aim moved over by how
  * far the hook carries the ball), at two speeds. Each is rolled once as aimed; the best few are rolled again several
  * times with the level's miss, and the best on average wins. The levels differ only in the miss: where they let go,
  * the aim and the speed.</p>
@@ -22,7 +22,7 @@ public final class Bot {
     public enum Level {
         EASY("easy", "쉬움", 0.55, Math.toRadians(2.3), 1.8),
         NORMAL("normal", "보통", 0.21, Math.toRadians(0.85), 0.9),
-        HARD("hard", "어려움", 0.045, Math.toRadians(0.2), 0.3);
+        HARD("hard", "어려움", 0.065, Math.toRadians(0.28), 0.4);
 
         public final String id;
         public final String label;
@@ -44,7 +44,7 @@ public final class Bot {
         }
     }
 
-    static final double[] PLACES = {0.8, 1.65, 2.5, 3.35, 4.2};
+    static final double[] PLACES = {1.0, 2.5, 4.0};
     static final double[] SPEEDS = {11.5, 13.5};
     static final double[] POCKETS = {-0.42, -0.34, -0.26, 0.26, 0.34, 0.42};
     static final double[] SIDES = {-0.22, 0, 0.22};
@@ -89,7 +89,7 @@ public final class Bot {
                 t.speed() + rnd.nextGaussian() * level.speedNoise, t.spin()).legal();
     }
 
-    /** How far sideways a hooked ball thrown straight down the lane at this speed has gone when it reaches z. */
+    /** How far sideways a ball with a spin of level 1 thrown straight down the lane at this speed has gone when it reaches z. */
     static double carry(double speed, double z) {
         double x = 0, vx = 0, vz = speed, at = Lane.RELEASE_Z;
         while (at < z && vz > 1) {
@@ -118,7 +118,7 @@ public final class Bot {
             for (double x : PLACES) {
                 for (double v : SPEEDS) {
                     for (Throw.Spin s : Throw.Spin.values()) {
-                        double tx = t[0] - s.side * carry(v, t[1] - Lane.BALL_R);
+                        double tx = t[0] - s.pull() * carry(v, t[1] - Lane.BALL_R);
                         double angle = Math.atan2(tx - x, t[1] - Lane.RELEASE_Z);
                         if (Math.abs(angle) > Lane.MAX_AIM) continue;
                         out.add(new Throw(x, angle, v, s));

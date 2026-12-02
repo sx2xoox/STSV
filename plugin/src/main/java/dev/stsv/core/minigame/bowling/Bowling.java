@@ -91,7 +91,7 @@ public final class Bowling implements Listener, TabExecutor {
     private final BowlingStore store;
     private final List<LaneGame> lanes = new ArrayList<>();
     private final Set<UUID> teleporting = new HashSet<>();
-    private final Map<UUID, Long> leaveAsk = new HashMap<>();
+    private final Map<UUID, Long> leaveAsk = new HashMap<>(), spinClick = new HashMap<>();
     private final Map<Integer, List<Entity>> decor = new HashMap<>();
     private Set<String> modelNames = Set.of(), iconNames = Set.of();
     private AlleyLayout layout = new AlleyLayout(1);
@@ -455,23 +455,23 @@ public final class Bowling implements Listener, TabExecutor {
         p.getInventory().setHeldItemSlot(0);
     }
 
-    /** The three spin items, the picked one marked (a glint and a tick). */
+    /** The three spin items; the picked one is marked (a glint and a tick) and a hook's name says how strong it is. */
     void markSpin(Player p, Throw.Spin picked) {
-        for (Throw.Spin spin : Throw.Spin.values()) {
+        for (int side = -1; side <= 1; side++) {
             ItemStack it = new ItemStack(Material.PAPER);
-            NamespacedKey model = icon("bowling_spin_" + spin.id + "_icon");
-            boolean on = spin == picked;
+            String id = side < 0 ? "left" : side > 0 ? "right" : "straight";
+            NamespacedKey model = icon("bowling_spin_" + id + "_icon");
+            boolean on = picked.side == side;
+            String key = "bowling.item-spin-" + id, lore = side == 0 ? "bowling.item-spin-straight-lore" : "bowling.item-spin-lore";
             it.editMeta(m -> {
-                String key = "bowling.item-spin-" + spin.id;
-                Component name = Lang.item(key);
-                m.itemName(on ? name.append(Lang.item("bowling.item-picked")) : name);
-                m.lore(Lang.items("bowling.item-spin-lore"));
+                m.itemName(on ? Lang.item("bowling.item-spin-picked", "spin", LaneGame.spinName(picked)) : Lang.item(key));
+                m.lore(Lang.items(lore));
                 m.setMaxStackSize(1);
                 if (model != null) m.setItemModel(model);
                 if (on) m.setEnchantmentGlintOverride(true);
-                m.getPersistentDataContainer().set(ITEM, PersistentDataType.STRING, "spin-" + spin.id);
+                m.getPersistentDataContainer().set(ITEM, PersistentDataType.STRING, "spin-" + id);
             });
-            p.getInventory().setItem(1 + spin.ordinal(), it);
+            p.getInventory().setItem(2 + side, it);
         }
     }
 
@@ -695,10 +695,15 @@ public final class Bowling implements Listener, TabExecutor {
         return it == null || !it.hasItemMeta() ? null : it.getItemMeta().getPersistentDataContainer().get(ITEM, PersistentDataType.STRING);
     }
 
-    private static Throw.Spin spinOf(String item) {
-        if (item == null || !item.startsWith("spin-")) return null;
-        for (Throw.Spin s : Throw.Spin.values()) if (item.equals("spin-" + s.id)) return s;
-        return null;
+    /** The side of a spin item (-1 왼쪽 휨, 0 직구, 1 오른쪽 휨), or null for anything else. */
+    private static Integer spinSide(String item) {
+        if (item == null) return null;
+        return switch (item) {
+            case "spin-left" -> -1;
+            case "spin-straight" -> 0;
+            case "spin-right" -> 1;
+            default -> null;
+        };
     }
 
     /** Right click with the lane's items (after the world's guard, which refuses using blocks there: the item still may). */
@@ -730,12 +735,13 @@ public final class Bowling implements Listener, TabExecutor {
             return;
         }
         LaneGame l = laneOf(p);
-        Throw.Spin spin = spinOf(what);
-        if (spin != null) {
-            // a spin is picked with a click, then the hand goes back to the ball
+        Integer side = spinSide(what);
+        if (side != null) {
+            // a click picks the spin (the same hook again: stronger); a held button repeats the click, which is not another one
             e.setUseItemInHand(Event.Result.DENY);
-            if (l != null) l.pickSpin(p, spin);
-            p.getInventory().setHeldItemSlot(0);
+            long now = System.currentTimeMillis();
+            Long last = spinClick.put(p.getUniqueId(), now);
+            if (l != null && (last == null || now - last > 300)) l.clickSpin(p, side);
             return;
         }
         if (!"throw".equals(what)) {
@@ -819,6 +825,7 @@ public final class Bowling implements Listener, TabExecutor {
     @EventHandler(priority = EventPriority.LOWEST)
     public void onQuit(PlayerQuitEvent e) {
         leaveAsk.remove(e.getPlayer().getUniqueId());
+        spinClick.remove(e.getPlayer().getUniqueId());
         quit(e.getPlayer());
     }
 

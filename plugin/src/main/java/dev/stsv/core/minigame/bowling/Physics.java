@@ -31,8 +31,8 @@ public final class Physics {
     public static final double RESTITUTION = 0.6;
     /** the change of speed at once (blocks/s) that knocks a standing pin over */
     public static final double TOPPLE = 1.2;
-    /** the hook's sideways pull at its strongest (blocks/s²), and what is left of it after the first pin */
-    public static final double HOOK = 10.0, HOOK_AFTER = 0.25;
+    /** the hook's sideways pull at its strongest for a spin of level 1 (blocks/s²; 중 twice, 강 three times), and what is left of it after the first pin */
+    public static final double HOOK = 5.0, HOOK_AFTER = 0.25;
     /** the ball's speed the hook is measured at: a faster ball is pulled harder, so its path bends only a little less than a slow one's */
     public static final double HOOK_SPEED = 12.5;
     /** where the hook starts to pull: the last third of the way to the head pin */
@@ -178,7 +178,7 @@ public final class Physics {
         ball.r = Lane.BALL_R;
         ball.on = true;
         ball.down = false;
-        spin = l.spin().side;
+        spin = l.spin().pull();
         inGutter = false;
         touched = false;
         rolling = true;
