@@ -314,7 +314,7 @@ public final class Physics {
     }
 
     private static void slow(Body b, double friction) {
-        double v = b.speed();
+        double v = Math.sqrt(b.vx * b.vx + b.vz * b.vz);
         if (v <= STOP) {
             b.vx = b.vz = 0;
             return;

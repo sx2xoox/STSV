@@ -91,7 +91,7 @@ public final class Bowling implements Listener, TabExecutor {
     private final BowlingStore store;
     private final List<LaneGame> lanes = new ArrayList<>();
     private final Set<UUID> teleporting = new HashSet<>();
-    private final Map<UUID, Long> leaveAsk = new HashMap<>(), spinClick = new HashMap<>();
+    private final Map<UUID, Long> leaveAsk = new HashMap<>();
     private final Map<Integer, List<Entity>> decor = new HashMap<>();
     private Set<String> modelNames = Set.of(), iconNames = Set.of();
     private AlleyLayout layout = new AlleyLayout(1);
@@ -428,9 +428,22 @@ public final class Bowling implements Listener, TabExecutor {
         }
     }
 
-    /** The bowler's hotbar: 던지기 (hold right click) first, the three spins next to it, 나가기 on the right. */
+    /** The bowler's hotbar: 궤적 그리기 and 던지기 (both held with right click), 나가기 on the right. */
     @SuppressWarnings("UnstableApiUsage")
-    void giveItems(Player p, Throw.Spin picked) {
+    void giveItems(Player p) {
+        // held like a bow without ever finishing: the hold is the stroke, or the gauge
+        Consumable hold = Consumable.consumable().consumeSeconds(3600).animation(ItemUseAnimation.NONE)
+                .sound(Key.key("minecraft:intentionally_empty")).hasConsumeParticles(false).build();
+        ItemStack draw = new ItemStack(Material.PAPER);
+        NamespacedKey drawIcon = icon("bowling_spin_right_icon");
+        draw.editMeta(m -> {
+            m.itemName(Lang.item("bowling.item-draw"));
+            m.lore(Lang.items("bowling.item-draw-lore"));
+            m.setMaxStackSize(1);
+            if (drawIcon != null) m.setItemModel(drawIcon);
+            m.getPersistentDataContainer().set(ITEM, PersistentDataType.STRING, "draw");
+        });
+        draw.setData(DataComponentTypes.CONSUMABLE, hold);
         ItemStack ball = new ItemStack(Material.FIREWORK_STAR);
         NamespacedKey ballIcon = icon("bowling_icon");
         ball.editMeta(m -> {
@@ -440,40 +453,31 @@ public final class Bowling implements Listener, TabExecutor {
             if (ballIcon != null) m.setItemModel(ballIcon);
             m.getPersistentDataContainer().set(ITEM, PersistentDataType.STRING, "throw");
         });
-        // held like a bow without ever finishing: the hold is the gauge
-        ball.setData(DataComponentTypes.CONSUMABLE, Consumable.consumable().consumeSeconds(3600).animation(ItemUseAnimation.NONE)
-                .sound(Key.key("minecraft:intentionally_empty")).hasConsumeParticles(false).build());
+        ball.setData(DataComponentTypes.CONSUMABLE, hold);
         ItemStack leave = new ItemStack(Material.BARRIER);
         leave.editMeta(m -> {
             m.itemName(Lang.item("bowling.item-leave"));
             m.lore(Lang.items("bowling.item-leave-lore"));
             m.getPersistentDataContainer().set(ITEM, PersistentDataType.STRING, "leave");
         });
-        p.getInventory().setItem(0, ball);
+        p.getInventory().setItem(0, draw);
+        p.getInventory().setItem(1, ball);
         p.getInventory().setItem(8, leave);
-        markSpin(p, picked);
         p.getInventory().setHeldItemSlot(0);
     }
 
-    /** The three spin items; the picked one is marked (a glint and a tick) and a hook's name says how strong it is. */
-    void markSpin(Player p, Throw.Spin picked) {
-        for (int side = -1; side <= 1; side++) {
-            ItemStack it = new ItemStack(Material.PAPER);
-            String id = side < 0 ? "left" : side > 0 ? "right" : "straight";
-            NamespacedKey model = icon("bowling_spin_" + id + "_icon");
-            boolean on = picked.side == side;
-            String key = "bowling.item-spin-" + id, lore = side == 0 ? "bowling.item-spin-straight-lore" : "bowling.item-spin-lore";
-            it.editMeta(m -> {
-                m.itemName(on ? Lang.item("bowling.item-spin-picked", "spin", LaneGame.spinName(picked)) : Lang.item(key));
-                m.lore(Lang.items(lore));
-                m.setMaxStackSize(1);
-                if (model != null) m.setItemModel(model);
-                if (on) m.setEnchantmentGlintOverride(true);
-                m.getPersistentDataContainer().set(ITEM, PersistentDataType.STRING, "spin-" + id);
-            });
-            p.getInventory().setItem(2 + side, it);
-        }
+    /** A drawn line was fitted: how long it took (the admin's list shows the last and the longest). */
+    void fitted(long nanos, int points, PathFit.Fit fit) {
+        fits++;
+        lastFitNanos = nanos;
+        maxFitNanos = Math.max(maxFitNanos, nanos);
+        lastFit = fit;
+        lastFitPoints = points;
     }
+
+    private int fits, lastFitPoints;
+    private long lastFitNanos, maxFitNanos;
+    private PathFit.Fit lastFit;
 
     /** A game of 200 or more: the titles, and the whole server hears of it. */
     void honour(UUID player, String name, int score) {
@@ -695,17 +699,6 @@ public final class Bowling implements Listener, TabExecutor {
         return it == null || !it.hasItemMeta() ? null : it.getItemMeta().getPersistentDataContainer().get(ITEM, PersistentDataType.STRING);
     }
 
-    /** The side of a spin item (-1 왼쪽 휨, 0 직구, 1 오른쪽 휨), or null for anything else. */
-    private static Integer spinSide(String item) {
-        if (item == null) return null;
-        return switch (item) {
-            case "spin-left" -> -1;
-            case "spin-straight" -> 0;
-            case "spin-right" -> 1;
-            default -> null;
-        };
-    }
-
     /** Right click with the lane's items (after the world's guard, which refuses using blocks there: the item still may). */
     @EventHandler(priority = EventPriority.NORMAL)
     public void onUse(PlayerInteractEvent e) {
@@ -735,13 +728,9 @@ public final class Bowling implements Listener, TabExecutor {
             return;
         }
         LaneGame l = laneOf(p);
-        Integer side = spinSide(what);
-        if (side != null) {
-            // a click picks the spin (the same hook again: stronger); a held button repeats the click, which is not another one
-            e.setUseItemInHand(Event.Result.DENY);
-            long now = System.currentTimeMillis();
-            Long last = spinClick.put(p.getUniqueId(), now);
-            if (l != null && (last == null || now - last > 300)) l.clickSpin(p, side);
+        if ("draw".equals(what)) {
+            if (p.isHandRaised()) return;
+            e.setUseItemInHand(l != null && l.pressDraw(p) ? Event.Result.ALLOW : Event.Result.DENY);
             return;
         }
         if (!"throw".equals(what)) {
@@ -754,34 +743,40 @@ public final class Bowling implements Listener, TabExecutor {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onRelease(PlayerStopUsingItemEvent e) {
-        if (!"throw".equals(itemOf(e.getItem()))) return;
+        String what = itemOf(e.getItem());
+        if (!"throw".equals(what) && !"draw".equals(what)) return;
         Player p = e.getPlayer();
         LaneGame l = laneOf(p);
         if (l == null || !l.playing()) return;
         LaneGame.Seat s = l.seat(p.getUniqueId());
         if (s == null) return;
-        // the hand moved to another slot: not a throw, the gauge is let go
-        if (!"throw".equals(itemOf(p.getInventory().getItemInMainHand()))) {
+        // the hand moved to another slot: not a throw, not a line; the hold is let go
+        if (!what.equals(itemOf(p.getInventory().getItemInMainHand()))) {
             l.stopCharge(s);
+            l.stopDraw(s);
             return;
         }
-        l.release(p);
+        if (what.equals("draw")) l.releaseDraw(p);
+        else l.release(p);
     }
 
-    /** The hand leaves the ball while the gauge runs: not a throw. */
+    /** The hand leaves the item while the gauge runs or the line is drawn: nothing comes of it. */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onHeld(PlayerItemHeldEvent e) {
         Player p = e.getPlayer();
         LaneGame l = laneOf(p);
         if (l == null || !l.playing()) return;
         LaneGame.Seat s = l.seat(p.getUniqueId());
-        if (s != null && s.charging && e.getNewSlot() != e.getPreviousSlot()) l.stopCharge(s);
+        if (s == null || e.getNewSlot() == e.getPreviousSlot()) return;
+        if (s.charging) l.stopCharge(s);
+        if (s.drawing) l.stopDraw(s);
     }
 
     /** The hold never finishes (an hour), but just in case. */
     @EventHandler(ignoreCancelled = true)
     public void onConsume(PlayerItemConsumeEvent e) {
-        if ("throw".equals(itemOf(e.getItem()))) e.setCancelled(true);
+        String what = itemOf(e.getItem());
+        if ("throw".equals(what) || "draw".equals(what)) e.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.LOW)
@@ -825,7 +820,6 @@ public final class Bowling implements Listener, TabExecutor {
     @EventHandler(priority = EventPriority.LOWEST)
     public void onQuit(PlayerQuitEvent e) {
         leaveAsk.remove(e.getPlayer().getUniqueId());
-        spinClick.remove(e.getPlayer().getUniqueId());
         quit(e.getPlayer());
     }
 
@@ -903,8 +897,12 @@ public final class Bowling implements Listener, TabExecutor {
                 for (LaneGame l : lanes) {
                     StringBuilder who = new StringBuilder();
                     for (LaneGame.Seat x : l.seats) who.append(x.label()).append(l.playing() ? "(" + x.score.total() + ")" : "").append(' ');
-                    s.sendMessage(Text.mm("<gray> " + (l.index + 1) + "번 <white>" + l.state.name() + "</white> " + Text.plain(who.toString().trim())));
+                    Throw t = l.lastThrow();
+                    s.sendMessage(Text.mm("<gray> " + (l.index + 1) + "번 <white>" + l.state.name() + "</white> " + Text.plain(who.toString().trim())
+                            + (t == null || l.free() ? "" : String.format(Locale.ROOT, " · 마지막 공 x %.3f 각 %.2f° 속도 %.2f 휨 %.2f", t.x(), Math.toDegrees(t.angle()), t.speed(), t.hook()))));
                 }
+                if (fits > 0) s.sendMessage(Text.mm(String.format(Locale.ROOT, "<gray> 궤적 맞춤 %d번 · 최근 %.3fms (점 %d개 → 각 %.2f° 휨 %.2f 오차 %.3f) · 최장 %.3fms", fits, lastFitNanos / 1e6,
+                        lastFitPoints, Math.toDegrees(lastFit.angle()), lastFit.hook(), lastFit.error(), maxFitNanos / 1e6)));
             }
             case "건설" -> {
                 if (w == null) {

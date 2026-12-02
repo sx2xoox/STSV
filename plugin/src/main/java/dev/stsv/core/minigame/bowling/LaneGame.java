@@ -965,7 +965,7 @@ final class LaneGame {
         String turn = Lang.raw(!aiming ? "bowling.bar-rolling" : s.bot ? "bowling.bar-turn-bot" : "bowling.bar-turn", "player", s.label(),
                 "seconds", Math.max(0, (turnTicks + 19) / 20), "aim", Lang.raw(s.path != null ? "bowling.bar-path" : "bowling.bar-straight"));
         gameBar.name(Lang.mm("bowling.bar", "turn", turn, "frame", shownFrame, "ball", shownBall, "score", s.score.total(),
-                "aim", "");
+                "aim", ""));
         gameBar.color(BAR_COLOURS[s.colour % BAR_COLOURS.length]);
         gameBar.progress(aiming && !s.bot ? Math.clamp(turnTicks / (float) (game.turnSeconds() * 20), 0f, 1f) : 1f);
     }
@@ -1106,6 +1106,7 @@ final class LaneGame {
         botThrow = null;
         bowler = null;
         winner = null;
+        lastThrow = null;
         phase = Phase.STARTING;
     }
 
