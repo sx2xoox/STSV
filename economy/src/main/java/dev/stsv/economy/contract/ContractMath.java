@@ -2,15 +2,18 @@ package dev.stsv.economy.contract;
 
 import dev.stsv.economy.dock.DockGoods;
 
+import dev.stsv.economy.driver.DriverSpec;
+
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.SplittableRandom;
 
 /**
- * The numbers of a 계약 (README "계약"; docs/plans/5세대_최종안.md 4.3 · 4.4): which class a good is in, a contract's target and
- * price, what its goods are paid at delivery by their cargo number, the precious-metal price's daily step, the escorts that
- * count, where a vault run's checkpoints stand, a driver's cargo numbers. Pure (unit-tested).
+ * The numbers of a 계약 (README "계약"): which class a good is in, how a new contract is drawn (its rate, a server run's
+ * fare), what a load is worth by a contract and whether it may leave with it, what a delivery pays (on time, late, with a
+ * 전문 driver), how many contracts the board still needs, the precious-metal price's daily step. Pure (unit-tested).
  */
 public final class ContractMath {
 
@@ -39,66 +42,117 @@ public final class ContractMath {
     }
 
     // ------------------------------------------------------------------------------------------
-    // The board
+    // The board: a new contract
     // ------------------------------------------------------------------------------------------
 
-    /** A target between the board's low and high for u (0 .. 1), rounded to 10,000. */
-    public static long target(ContractSpec.Board b, double u) {
-        double t = b.low() + (b.high() - b.low()) * Math.clamp(u, 0, 1);
-        return Math.max(10000, Math.round(t / 10000.0) * 10000);
+    /** How many contracts of a class the board still needs: it is filled up to `want` open ones, never beyond. */
+    public static int missing(int open, int want) {
+        return Math.max(0, want - open);
     }
 
     /**
-     * The contract price's factor on the goods' dock value: 냉장 the board's (1.15); 금고 the precious-metal price, + the night
-     * run, + every escort counted; 위험물 the board's (1.1), × hard-road on a 어려운길 dock; and + the wanted goods' bonus.
+     * A class's rate for u (0 .. 1): between its low and high, + its share of the precious-metal price's distance from 1.0
+     * (금고), as whole percents (what the card shows is what is paid).
      */
-    public static double priceFactor(String kind, ContractSpec spec, double metal, boolean hardRoad, boolean night, int escorts, boolean wanted) {
-        ContractSpec.Board b = spec.boards().get(kind);
-        double f = switch (kind) {
-            case "vault" -> metal * (1 + (night ? spec.night().bonus() : 0) + Math.min(escorts, spec.escort().max()) * spec.escort().bonus());
-            case "hazard" -> b.price() * (hardRoad ? b.hardRoad() : 1);
-            default -> b.price();
-        };
-        return f * (wanted ? 1 + spec.wantedBonus() : 1);
+    public static double rate(ContractSpec.Board b, double u, double metal) {
+        double r = b.rateLow() + (b.rateHigh() - b.rateLow()) * Math.clamp(u, 0, 1) + (metal - 1.0) * b.metal();
+        return Math.round(r * 100) / 100.0;
     }
 
-    /** Whether the wanted goods (their dock value in the load) reach the share of the target that earns the bonus. */
-    public static boolean wantedMet(ContractSpec spec, long target, long wantedValue) {
-        return wantedValue > spec.wantedShare() * target;
+    /** A server run's fare for u (0 .. 1): between its low and high, rounded to its step. */
+    public static long fare(ContractSpec.Server s, double u) {
+        double f = s.fareLow() + (s.fareHigh() - s.fareLow()) * Math.clamp(u, 0, 1);
+        return Math.clamp(Math.round(f / s.fareStep()) * s.fareStep(), s.fareLow(), s.fareHigh());
     }
+
+    /** A contract as drawn (before it is stored). */
+    public record Draft(Contract.Type type, String dock, double rate, long fare, List<String> wanted) {}
 
     /**
-     * What the cargo number (0 .. 1) makes of the contract price: at best and over × best-bonus (1.05), good and over × the
-     * number, poor and over × the number × poor-factor (0.8); under poor -1 (failed).
+     * A new contract of a class: a dock among these, a server run with the server's chance (then a fare and nothing wanted),
+     * else a rate and 1 ~ wanted of the class's goods. docks must not be empty.
      */
-    public static double conditionFactor(ContractSpec.Condition c, double v) {
-        if (v + 1e-9 >= c.best()) return c.bestBonus();
-        if (v + 1e-9 >= c.good()) return v;
-        if (v + 1e-9 >= c.poor()) return v * c.poorFactor();
-        return -1;
+    public static Draft draw(ContractSpec spec, String kind, List<String> docks, List<String> goods, double metal, SplittableRandom r) {
+        String dock = docks.get(r.nextInt(docks.size()));
+        if (r.nextDouble() < spec.server().chance()) return new Draft(Contract.Type.SERVER, dock, 0, fare(spec.server(), r.nextDouble()), List.of());
+        double rate = rate(spec.boards().get(kind), r.nextDouble(), metal);
+        List<String> pool = new ArrayList<>(goods);
+        List<String> wanted = new ArrayList<>();
+        int n = Math.min(pool.size(), 1 + r.nextInt(spec.wanted()));
+        for (int i = 0; i < n; i++) wanted.add(pool.remove(r.nextInt(pool.size())));
+        return new Draft(Contract.Type.GOODS, dock, rate, 0, List.copyOf(wanted));
     }
 
-    /** How a contract's delivery came out. */
-    public enum Outcome { DONE, MISSED, FAILED }
+    // ------------------------------------------------------------------------------------------
+    // A load by a contract
+    // ------------------------------------------------------------------------------------------
 
     /**
-     * A delivery: the class's goods in the load are worth value at the dock (their promised value), base at the shop's base
-     * price. Under the target: MISSED (sold at the dock's price, nothing more). The cargo number under poor: FAILED (the goods
-     * paid at fail-pay of their shop base). Else the goods up to over × target at the contract price × the condition, the
-     * rest at the dock's price. delta: what the owner gets on top of the dock's price (negative: taken off).
+     * What goods (id -> count) are worth by a contract: each at its shop base price × the rate, the wanted ones at the rate +
+     * the wanted bonus. Only the class's goods count.
      */
-    public record Settle(Outcome outcome, long pay, long delta, double factor) {}
-
-    public static Settle settle(ContractSpec spec, long target, long value, long base, double priceFactor, double condition) {
-        if (value < target) return new Settle(Outcome.MISSED, value, 0, 0);
-        double cf = conditionFactor(spec.condition(), condition);
-        if (cf < 0) {
-            long pay = Math.round(base * spec.failPay());
-            return new Settle(Outcome.FAILED, pay, pay - value, cf);
+    public static long amount(ContractSpec spec, DockGoods goods, String kind, Map<String, Integer> load, double rate, Collection<String> wanted) {
+        double sum = 0;
+        for (Map.Entry<String, Integer> e : load.entrySet()) {
+            if (!kind.equals(classOf(spec, goods, e.getKey()))) continue;
+            sum += goods.unit(e.getKey(), 1.0) * e.getValue() * (wanted.contains(e.getKey()) ? rate + spec.wantedBonus() : rate);
         }
-        double capped = Math.min(value, spec.over() * target);
-        long pay = Math.round(capped * priceFactor * cf + (value - capped));
-        return new Settle(Outcome.DONE, pay, pay - value, cf);
+        return Math.round(sum);
+    }
+
+    /**
+     * A bed against a contract's class: the class's goods in it (id -> count), how many slots hold anything else (another
+     * class's goods, things no dock buys, marked or renamed stacks), and what the goods are worth by the contract.
+     */
+    public record Load(Map<String, Integer> goods, int foreign, long amount) {}
+
+    public static Load load(ContractSpec spec, DockGoods goods, String kind, List<DockGoods.Slot> bed, double rate, Collection<String> wanted) {
+        DockGoods.Plan plan = goods.plan(bed, 1.0);
+        Map<String, Integer> mine = new java.util.TreeMap<>();
+        int foreign = plan.kept();   // what no dock buys
+        for (DockGoods.Slot s : bed) {
+            if (!plan.slots().contains(s.index())) continue;
+            if (kind.equals(classOf(spec, goods, s.id()))) mine.merge(s.id(), s.amount(), Integer::sum);
+            else foreign++;
+        }
+        return new Load(mine, foreign, amount(spec, goods, kind, mine, rate, wanted));
+    }
+
+    /** Why a goods contract may not leave with this load, or OK: only its class's goods, worth at least the least load. */
+    public enum Leave { OK, FOREIGN, SHORT }
+
+    public static Leave leave(ContractSpec spec, Load l) {
+        if (l.foreign() > 0) return Leave.FOREIGN;
+        return l.amount() < spec.minLoad() ? Leave.SHORT : Leave.OK;
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // The delivery
+    // ------------------------------------------------------------------------------------------
+
+    /** What a delivery pays before a driver's share, and whether it came after its time. */
+    public record Pay(long amount, boolean late) {}
+
+    /**
+     * On time: a goods contract its amount (fixed when it left), a server run its fare, either × (1 + the 전문 driver's
+     * bonus). After its time: a goods contract what the dock would have paid for the goods as a plain 하역 load (dockValue:
+     * the trip's promised value), a server run the late share of its fare; no bonus then.
+     */
+    public static Pay pay(ContractSpec spec, Contract.Type type, long amount, long fare, long dockValue, double bonus, boolean late) {
+        if (type == Contract.Type.SERVER) return new Pay(late ? Math.round(fare * spec.server().late()) : Math.round(fare * (1 + Math.max(0, bonus))), late);
+        return new Pay(late ? dockValue : Math.round(amount * (1 + Math.max(0, bonus))), late);
+    }
+
+    /** The share more a driver with their class's 전문 trait adds to a contract of that class (the trait's id is the class's): a weak one half. */
+    public static double specialist(ContractSpec.Drivers d, String kind, List<DriverSpec.Pick> traits) {
+        double best = 0;
+        for (DriverSpec.Pick p : traits) if (p.id().equals(kind)) best = Math.max(best, p.weak() ? d.specialist() / 2 : d.specialist());
+        return best;
+    }
+
+    /** The vault streak after a delivery: one more on time, back to nothing late. */
+    public static long streak(long before, boolean late) {
+        return late ? 0 : before + 1;
     }
 
     // ------------------------------------------------------------------------------------------
@@ -114,88 +168,5 @@ public final class ContractMath {
     /** The industries' mean price now against the one recorded a day before (0 when there is none). */
     public static double change(double before, double now) {
         return before > 0 && now > 0 ? now / before - 1 : 0;
-    }
-
-    // ------------------------------------------------------------------------------------------
-    // Escorts (호송)
-    // ------------------------------------------------------------------------------------------
-
-    /**
-     * The escorts that count: those near for more than the share of the samples taken while the vault truck was driven,
-     * the most near first, at most max.
-     */
-    public static <K> List<K> escorts(Map<K, Integer> near, int samples, ContractSpec.Escort e) {
-        List<Map.Entry<K, Integer>> list = new ArrayList<>(near.entrySet());
-        list.sort((a, b) -> Integer.compare(b.getValue(), a.getValue()));
-        List<K> out = new ArrayList<>();
-        if (samples <= 0) return out;
-        for (Map.Entry<K, Integer> en : list) {
-            if (out.size() >= e.max()) break;
-            if (en.getValue() + 1e-9 >= e.share() * samples) out.add(en.getKey());
-        }
-        return out;
-    }
-
-    /** What an escort is paid (the contract price's share), or 0 when they had their day's escorts already. */
-    public static long escortPay(ContractSpec.Escort e, long contractPay, int paidToday) {
-        return paidToday >= e.perDay() ? 0 : Math.round(contractPay * e.pay());
-    }
-
-    // ------------------------------------------------------------------------------------------
-    // Checkpoints (검문)
-    // ------------------------------------------------------------------------------------------
-
-    /** How many checkpoints a vault run has: min .. max by the seed, + night ones. */
-    public static int checkpoints(ContractSpec.Security s, long seed, boolean night) {
-        SplittableRandom r = new SplittableRandom(seed);
-        return s.min() + r.nextInt(s.max() - s.min() + 1) + (night ? s.night() : 0);
-    }
-
-    /**
-     * Where they stand (blocks along the way), front to back, spread evenly over the road's stretch from..to of its length
-     * (each a little off its even place by the seed), never closer than 40 blocks. The same seed, the same places.
-     */
-    public static double[] place(ContractSpec.Security s, long seed, int count, double roadFrom, double roadTo) {
-        double a = roadFrom + (roadTo - roadFrom) * s.from(), b = roadFrom + (roadTo - roadFrom) * s.to();
-        double[] out = new double[Math.max(0, count)];
-        if (count <= 0) return out;
-        SplittableRandom r = new SplittableRandom(seed * 31 + 7);
-        double span = (b - a) / count;
-        for (int i = 0; i < count; i++) out[i] = a + span * (i + 0.5) + (r.nextDouble() - 0.5) * span * 0.5;
-        for (int i = 1; i < count; i++) out[i] = Math.max(out[i], out[i - 1] + Math.min(40, span * 0.5));
-        return out;
-    }
-
-    /** Whether checkpoint i of a run is a cargo inspection (one in three, by the seed). */
-    public static boolean inspects(ContractSpec.Security s, long seed, int i) {
-        return new SplittableRandom(seed * 131 + i * 17L + 3).nextDouble() < s.inspectChance();
-    }
-
-    /**
-     * Whether the head stands in a checkpoint's stop box: its centre at most box-length before the stop line and at most
-     * half a block past it, at most box-side off the lane's line.
-     */
-    public static boolean inBox(ContractSpec.Security s, double along, double side, double stopAt) {
-        return along >= stopAt - s.boxLength() && along <= stopAt + s.boxAhead() && Math.abs(side) <= s.boxSide();
-    }
-
-    // ------------------------------------------------------------------------------------------
-    // Drivers (A · S)
-    // ------------------------------------------------------------------------------------------
-
-    /** A driver's cargo number for a class: base + care × v; 금고 전문 on a vault contract: 100%. */
-    public static double driverNumber(ContractSpec.Drivers d, String kind, double care, boolean vaultTrait) {
-        double[] p = switch (kind) {
-            case "cold" -> d.fresh();
-            case "vault" -> d.secure();
-            default -> d.stable();
-        };
-        if ("vault".equals(kind) && vaultTrait) return 1;
-        return Math.min(1, p[0] + p[1] * Math.clamp(care, 0, 1));
-    }
-
-    /** The same with a trait that cuts the loss (냉장 전문 on fresh, 위험물 전문 on stable): 1 - (1 - n) × (1 - cut). */
-    public static double cut(double number, double cut) {
-        return 1 - (1 - number) * (1 - Math.clamp(cut, 0, 1));
     }
 }
