@@ -33,7 +33,6 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -42,7 +41,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.function.Predicate;
 
 /**
  * 굴착 차량 (README "작업기 · 굴착"; the rules in {@link DrillRules}): a 작업기 of kind drill ({@link VehicleToolSpec.Drill}).
@@ -52,7 +50,8 @@ import java.util.function.Predicate;
  *       vehicle's heading snapped to a compass point; the driver's look up or down makes it a ramp) is mined block by
  *       block, each taking its share of the tool's layer-ticks (harder blocks longer), within the tools' blocks-per-tick
  *       budget. The vehicle then drives into the room made (its top speed while there is something to mine is the
- *       drill's pace). A 광맥 추적기 also takes the ore connected to an ore it mined ({@link DrillRules#vein}).</li>
+ *       drill's pace). Ctrl switches the drill off and on. The economy's 장신구 광맥 폭발 breaks its chain through the
+ *       drill too ({@link #chainBreak}).</li>
  *   <li><b>As the driver</b> ({@link #breakAs}): every block is a real {@link BlockBreakEvent} of the driver (protection
  *       plugins and the land rules refuse it, the economy's job rewards and 장신구 see it), then the block's drops for
  *       a plain netherite pickaxe go through a real {@link BlockDropItemEvent} of the driver (the 광부's extra ore), and
@@ -75,8 +74,8 @@ final class VehicleDrill {
     private final VehiclePartStore store;
     /** vehicle id -> 부품 id -> the installed 부품 */
     private final Map<Long, Map<String, VehiclePartStore.Part>> parts = new HashMap<>();
-    /** what counts as ore for a 광맥 추적기 (the economy server: what its 광부 is paid for); null = the vanilla ores */
-    private Predicate<Block> oreHook;
+    /** the player the drill is breaking a block for right now (null = none) */
+    private Player breaking;
     /** items spawned while a block is being broken (null = not breaking) */
     private List<ItemStack> capturing;
     /** the drill's bit: a plain netherite pickaxe, never in anyone's hand */
@@ -109,18 +108,12 @@ final class VehicleDrill {
         store.station(STATION, station);
     }
 
-    void ore(Predicate<Block> ore) {
-        this.oreHook = ore;
-    }
-
     /** What one drilling vehicle is doing. */
     static final class State {
         DrillRules.Heading heading;
         DrillRules.Slope slope = DrillRules.Slope.LEVEL;
         /** ticks of drilling not yet spent on a block */
         double progress;
-        /** ore of a vein still to take */
-        final ArrayDeque<int[]> vein = new ArrayDeque<>();
         /** the layer the protection was asked for, what it said, and when */
         String asked;
         DrillRules.Stop askedStop = DrillRules.Stop.NONE;
@@ -148,14 +141,12 @@ final class VehicleDrill {
         d.working = false;
         ts.drillCap = Double.MAX_VALUE;
         if (driver == null) {
-            d.vein.clear();
             d.progress = 0;
             return;
         }
         long now = module.ticks();
         if (v.cargoViewer == null) modules(v, ts, d, now);
         if (t == null || t.kind() != VehicleToolSpec.Kind.DRILL) {
-            d.vein.clear();
             status(v, ts, d, driver, now, false);
             return;
         }
@@ -181,14 +172,9 @@ final class VehicleDrill {
             if (stop == DrillRules.Stop.NONE) stop = asked(v, d, driver, plan, cells, now);
             ts.drillCap = drill.pace();
         }
-        if (forward && v.cargoViewer == null && (engaged || !d.vein.isEmpty())) {
+        if (forward && v.cargoViewer == null && engaged) {
             d.progress = Math.min(d.progress + 1, drill.layerTicks() * 4.0);
-            if (!d.vein.isEmpty()) {
-                DrillRules.Stop full = mineVein(v, d, driver, drill, cells);
-                if (full != DrillRules.Stop.NONE) stop = full;
-            } else if (stop == DrillRules.Stop.NONE) {
-                stop = mineFace(v, d, driver, drill, plan, cells, now);
-            }
+            if (stop == DrillRules.Stop.NONE) stop = mineFace(v, d, driver, drill, plan, cells, now);
         } else {
             d.progress = 0;
         }
@@ -223,7 +209,7 @@ final class VehicleDrill {
             double need = DrillRules.blockTicks(drill.layerTicks(), drill.width(), drill.height(), b.getType().getHardness());
             if (d.progress < need || !tools.budget(1)) return DrillRules.Stop.NONE;
             d.progress -= need;
-            s = mine(v, d, driver, drill, b);
+            s = mine(v, driver, b);
             if (s != DrillRules.Stop.NONE) break;
         }
         if (s == DrillRules.Stop.NONE && !work.last().isEmpty()) {
@@ -245,7 +231,7 @@ final class VehicleDrill {
                 if (!tools.budget(blocks.size())) return DrillRules.Stop.NONE;
                 d.progress -= need;
                 for (Block b : blocks) {
-                    s = mine(v, d, driver, drill, b);
+                    s = mine(v, driver, b);
                     if (s != DrillRules.Stop.NONE) break;
                 }
             }
@@ -260,56 +246,39 @@ final class VehicleDrill {
         return s;
     }
 
-    /** Takes what the drill's time allows of the vein it follows. Returns FULL when the hold cannot take the next one. */
-    private DrillRules.Stop mineVein(LiveVehicle v, State d, Player driver, VehicleToolSpec.Drill drill, WorldCells cells) {
-        while (!d.vein.isEmpty()) {
-            int[] c = d.vein.peek();
-            Block b = v.world.getBlockAt(c[0], c[1], c[2]);
-            if (cells.at(c[0], c[1], c[2]) != DrillRules.Cell.SOLID || !ore(b) || wet(cells, c)
-                    || tools.mayChange(driver, b) != ToolRules.Verdict.OK) {
-                d.vein.poll();   // gone meanwhile, against lava or water, or not the driver's to take
-                continue;
-            }
-            d.working = true;
-            double need = DrillRules.blockTicks(drill.layerTicks(), drill.width(), drill.height(), b.getType().getHardness());
-            if (d.progress < need || !tools.budget(1)) return DrillRules.Stop.NONE;
-            d.progress -= need;
-            DrillRules.Stop s = mine(v, d, driver, null, b);
-            if (s == DrillRules.Stop.FULL) return s;
-            d.vein.poll();
-        }
-        return DrillRules.Stop.NONE;
+    /**
+     * A block of a chain an accessory started for this player (the economy's 광맥 폭발: the ore connected to one just
+     * mined). At the wheel of a vehicle whose drill is on, it is the drill's: broken through {@link #mine} like a block
+     * of its face (as the driver, a plain netherite pickaxe's drops, into the hold), or left ({@link DrillRules#chain}:
+     * a block the drill never breaks, lava or water against it, protected ground, a hold that cannot take it). False:
+     * this player is not drilling, the caller breaks it its own way.
+     */
+    boolean chainBreak(LiveVehicle v, Player driver, Block b) {
+        VehicleToolSpec.Tool t = v.tool == null ? null : v.tool.tool();
+        if (t == null || t.kind() != VehicleToolSpec.Kind.DRILL || v.rider(0) != driver || !b.getWorld().equals(v.world)) return false;
+        if (capturing != null || v.cargoViewer != null) return true;   // (in the middle of a break, or the hold open: left)
+        WorldCells cells = new WorldCells(v.world);
+        if (v.cargo == null) v.cargo = new ItemStack[v.spec.cargo().slots()];
+        // (the hold is asked by mine itself, before anything is broken: FULL leaves the block)
+        DrillRules.Chain verdict = DrillRules.chain(cells.at(b.getX(), b.getY(), b.getZ()), DrillRules.wet(cells, b.getX(), b.getY(), b.getZ()),
+                tools.mayChange(driver, b) == ToolRules.Verdict.OK, true);
+        if (verdict == DrillRules.Chain.BREAK) mine(v, driver, b);
+        return true;
     }
 
-    private static boolean wet(WorldCells cells, int[] c) {
-        int[][] around = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
-        for (int[] a : around) {
-            DrillRules.Cell n = cells.at(c[0] + a[0], c[1] + a[1], c[2] + a[2]);
-            if (n == DrillRules.Cell.LAVA || n == DrillRules.Cell.WATER) return true;
-        }
-        return false;
+    /** Is the drill breaking a block for this player right now (their job's rules then judge the drill's bit, not what they hold)? */
+    boolean breakingFor(Player p) {
+        return breaking != null && breaking.equals(p);
     }
 
-    private boolean ore(Block b) {
-        Predicate<Block> hook = oreHook;
-        if (hook != null) {
-            try {
-                return hook.test(b);
-            } catch (RuntimeException e) {
-                return false;
-            }
-        }
-        Material m = b.getType();
-        return Tag.COAL_ORES.isTagged(m) || Tag.IRON_ORES.isTagged(m) || Tag.COPPER_ORES.isTagged(m) || Tag.GOLD_ORES.isTagged(m)
-                || Tag.REDSTONE_ORES.isTagged(m) || Tag.LAPIS_ORES.isTagged(m) || Tag.DIAMOND_ORES.isTagged(m) || Tag.EMERALD_ORES.isTagged(m)
-                || m == Material.NETHER_QUARTZ_ORE || m == Material.ANCIENT_DEBRIS;
-    }
+    /** How far behind the vehicle's centre what its hold does not take is put down (blocks: just past the model's tail). */
+    static final double REAR = 2.7;
 
     /**
      * Mines one block into the hold. FULL: the hold cannot take what it drops (nothing is broken). DENIED: the driver may
-     * not break it. With `drill` given and its vein on, an ore's vein is queued.
+     * not break it.
      */
-    private DrillRules.Stop mine(LiveVehicle v, State d, Player driver, VehicleToolSpec.Drill drill, Block b) {
+    private DrillRules.Stop mine(LiveVehicle v, Player driver, Block b) {
         if (v.cargo == null) v.cargo = new ItemStack[v.spec.cargo().slots()];
         Set<String> thrown = thrown(v);
         // what it will drop (as far as can be known before the break) must fit: else nothing is broken
@@ -318,8 +287,6 @@ final class VehicleDrill {
         if (!DrillRules.fits(v.cargo, expected, it -> module.weightOf(it.asOne()), module.loadWeight(v), module.payload(v), VehicleTools.STACKS)) {
             return DrillRules.Stop.FULL;
         }
-        boolean isOre = drill != null && drill.vein() && ore(b);
-        Material type = b.getType();
         BlockData data = b.getBlockData();
         Location mid = b.getLocation().add(0.5, 0.5, 0.5);
         List<ItemStack> got = breakAs(driver, b);
@@ -332,8 +299,9 @@ final class VehicleDrill {
         boolean changed = false;
         for (ItemStack it : got) {
             if (it == null || it.isEmpty() || thrown.contains(kind(it))) continue;   // 선별기: gone
-            if (!module.cargoAccepts(v.spec, it)) {   // not something a hold of ore takes: beside the vehicle
-                v.world.dropItemNaturally(new Location(v.world, v.st.x, v.st.y + 0.5, v.st.z), it);
+            if (!module.cargoAccepts(v.spec, it)) {   // not something a hold of ore takes (a torch, a seed): on the ground behind the vehicle
+                double[] back = VehiclePhysics.world(v.st.x, v.st.y, v.st.z, v.st.yaw, new VehicleSpec.Vec(0, 0.3, -REAR));
+                v.world.dropItem(new Location(v.world, back[0], back[1], back[2]), it);
                 continue;
             }
             int in = ToolRules.insert(v.cargo, it, module.weightOf(it.asOne()), module.loadWeight(v), module.payload(v), VehicleTools.STACKS);
@@ -347,17 +315,6 @@ final class VehicleDrill {
             }
         }
         if (changed) module.toolCargo(v);
-        if (isOre) {
-            int vx = (int) Math.floor(v.st.x), vy = (int) Math.floor(v.st.y), vz = (int) Math.floor(v.st.z);
-            World w = v.world;
-            Set<Long> queued = new java.util.HashSet<>();
-            for (int[] q : d.vein) queued.add(DrillRules.key(q[0], q[1], q[2]));
-            List<int[]> more = DrillRules.vein(new int[]{b.getX(), b.getY(), b.getZ()}, c -> c[1] >= w.getMinHeight() && c[1] < w.getMaxHeight()
-                            && w.isChunkLoaded(c[0] >> 4, c[2] >> 4) && w.getBlockAt(c[0], c[1], c[2]).getType() == type
-                            && !queued.contains(DrillRules.key(c[0], c[1], c[2])),
-                    Math.max(0, drill.veinCap() - d.vein.size()), drill.veinRange(), vx, vy, vz);
-            d.vein.addAll(more);
-        }
         return DrillRules.Stop.NONE;
     }
 
@@ -373,6 +330,7 @@ final class VehicleDrill {
         Material type = b.getType();
         List<ItemStack> out = new ArrayList<>();
         capturing = out;
+        breaking = driver;
         try {
             BlockBreakEvent ev = new BlockBreakEvent(b, driver);
             Bukkit.getPluginManager().callEvent(ev);
@@ -395,6 +353,7 @@ final class VehicleDrill {
             return out;
         } finally {
             capturing = null;
+            breaking = null;
         }
     }
 
@@ -444,7 +403,7 @@ final class VehicleDrill {
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, SoundCategory.PLAYERS, 0.5f, 0.7f);
     }
 
-    /** "터널 드릴 · ↗ 오르막 · 짐칸 62%" on the driver's action bar, while nothing else was just said. */
+    /** "드릴 · ↗ 오르막 · 짐칸 62%" (off: "드릴 끔 · 짐칸 62%") on the driver's action bar, while nothing else was just said. */
     private void status(LiveVehicle v, VehicleTools.State ts, State d, Player p, long now, boolean changedNow) {
         if (now - d.saidAt < 60) return;
         if (v.seatSince != null && v.seatSince.length > 0 && now - v.seatSince[0] < 100) return;   // (the keys shown on getting in stay a while)

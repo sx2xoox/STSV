@@ -278,7 +278,7 @@ final class VehicleTools {
     String keysHint(LiveVehicle v) {
         if (v.tool == null || v.tool.spec.tools().isEmpty()) return "";
         if (v.tool.spec.auto()) return Lang.raw("vehicle-tool.net-keys");
-        if (v.tool.spec.drills()) return Lang.raw("vehicle-drill.keys", "tool", name(v.tool, v.tool.mode));
+        if (v.tool.spec.drills()) return Lang.raw("vehicle-drill.keys");
         return Lang.raw("vehicle-tool.keys", "tool", name(v.tool, v.tool.mode));
     }
 
@@ -311,6 +311,11 @@ final class VehicleTools {
             case OK -> { }
         }
         switchTo(v, ToolRules.next(s.mode, s.spec.modes()));
+        if (s.spec.drills()) {   // a drill is only switched on and off
+            HudModule.flash(p, Lang.mm(s.tool() != null ? "vehicle-drill.switched-on" : "vehicle-drill.switched-off"));
+            VehicleDrill.hush(s, module.ticks());
+            return;
+        }
         StringBuilder list = new StringBuilder();
         for (int m = 0; m < s.spec.modes(); m++) {
             if (m > 0) list.append(" → ");

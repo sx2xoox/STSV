@@ -932,9 +932,11 @@ vehicle-tool:
   denied-guarded: "<red>도로·하역장·터미널에서는 {tool} 작업을 하지 않아요."
   denied-spawn: "<red>스폰 보호 구역에서는 {tool} 작업을 하지 않아요."
 
-# 굴착 차량 (content/stsv/vehicle_tools.yml drill_rig, README "작업기 · 굴착"). {tool} = 드릴 이름, {part} = 부품 이름
+# 굴착 차량 (content/stsv/vehicle_tools.yml drill_rig, README "작업기 · 굴착"). {tool} = 드릴 (끄면 드릴 끔), {part} = 부품 이름
 vehicle-drill:
-  keys: " · Ctrl: 드릴 ({tool}) · F: 부품"
+  keys: " · Ctrl: 드릴 켜고 끄기 · F: 부품"
+  switched-on: "<gold>드릴 켬"
+  switched-off: "<gray>드릴 끔"
   status: "{tool} <dark_gray>·</dark_gray> {dir} <dark_gray>·</dark_gray> <gray>짐칸 <white>{fill}%"
   status-off: "{tool} <dark_gray>·</dark_gray> <gray>짐칸 <white>{fill}%"
   dir-up: "<#7fe08a>↗ 오르막"

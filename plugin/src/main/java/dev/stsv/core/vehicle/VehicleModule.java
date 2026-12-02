@@ -3311,11 +3311,23 @@ public final class VehicleModule implements StsvModule, Listener {
     }
 
     /**
-     * 굴착 차량 (광맥 추적기): what counts as ore whose vein is followed (the economy server: what its 광부 is paid for as
-     * ore). null = the vanilla ores.
+     * 굴착 차량: a block of a chain an accessory started for this player (the economy server's 광맥 폭발: the ore connected
+     * to one just mined). True: the player is at the wheel of a vehicle whose drill is on, and the drill dealt with it
+     * (broke it as the driver into its hold, or left it: protected ground, lava or water against it, a full hold);
+     * the caller does nothing more. False: not drilling, the caller breaks it its own way.
      */
-    public void drillOre(java.util.function.Predicate<Block> ore) {
-        tools.drill.ore(ore);
+    public boolean drillBreak(Player p, Block b) {
+        Long id = partOf(p.getVehicle());
+        LiveVehicle v = id == null ? null : live.get(id);
+        return v != null && !v.temporary && tools.drill.chainBreak(v, p, b);
+    }
+
+    /**
+     * 굴착 차량: is its drill breaking a block for this player right now (inside the break and drop events it fires)? What
+     * breaks the block then is the drill's bit (a plain netherite pickaxe), not what the player holds.
+     */
+    public boolean drillBreaking(Player p) {
+        return tools.drill.breakingFor(p);
     }
 
     /** A working machine ({@code vehicle.work: true}: the 굴착 차량), never sent on a run with a 직원? */

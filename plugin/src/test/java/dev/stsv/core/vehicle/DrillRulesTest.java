@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** 굴착 차량 rules ({@link DrillRules}): heading and slope, the face, what stops the drill, veins, the hold and the 부품. */
+/** 굴착 차량 rules ({@link DrillRules}): heading and slope, the face, what stops the drill, an accessory's chain, the hold and the 부품. */
 class DrillRulesTest {
 
     /** Things in a hold: a kind and how many (64 to a stack). */
@@ -253,29 +253,24 @@ class DrillRulesTest {
     }
 
     // ------------------------------------------------------------------------------------------
-    // Veins
+    // An accessory's chain at the wheel
     // ------------------------------------------------------------------------------------------
 
     @Test
-    void aVeinIsFollowedThroughCornersWithinItsCapAndRange() {
-        Set<Long> ore = new HashSet<>();
-        for (int i = 1; i <= 5; i++) ore.add(DrillRules.key(i, 64 + i, i));   // a diagonal string from the start
-        ore.add(DrillRules.key(9, 64, 9));                                    // not connected
-        List<int[]> got = DrillRules.vein(new int[]{0, 64, 0}, c -> ore.contains(DrillRules.key(c[0], c[1], c[2])), 64, 6, 0, 64, 0);
-        assertEquals(5, got.size());
-        assertArrayEquals(new int[]{1, 65, 1}, got.getFirst(), "nearest first");
-        // the cap
-        assertEquals(3, DrillRules.vein(new int[]{0, 64, 0}, c -> ore.contains(DrillRules.key(c[0], c[1], c[2])), 3, 6, 0, 64, 0).size());
-        // the range, from the vehicle (not from the ore)
-        assertEquals(2, DrillRules.vein(new int[]{0, 64, 0}, c -> ore.contains(DrillRules.key(c[0], c[1], c[2])), 64, 2, 0, 64, 0).size());
-        assertEquals(0, DrillRules.vein(new int[]{0, 64, 0}, c -> ore.contains(DrillRules.key(c[0], c[1], c[2])), 64, 6, 20, 64, 0).size());
-        // a whole mountain of ore: never more than the cap, never past the range
-        List<int[]> all = DrillRules.vein(new int[]{0, 64, 0}, c -> true, 64, 6, 0, 64, 0);
-        assertEquals(64, all.size());
-        for (int[] b : DrillRules.vein(new int[]{0, 64, 0}, c -> true, 100_000, 6, 0, 64, 0)) {
-            assertTrue(Math.abs(b[0]) <= 6 && Math.abs(b[1] - 64) <= 6 && Math.abs(b[2]) <= 6);
+    void aChainedBlockIsBrokenThroughTheDrillOrLeft() {
+        assertEquals(DrillRules.Chain.BREAK, DrillRules.chain(Cell.SOLID, false, true, true));
+        assertEquals(DrillRules.Chain.LEAVE, DrillRules.chain(Cell.SOLID, false, true, false), "a full hold ends the chain: nothing on the ground");
+        assertEquals(DrillRules.Chain.LEAVE, DrillRules.chain(Cell.SOLID, false, false, true), "protected ground, as for the drill's face");
+        assertEquals(DrillRules.Chain.LEAVE, DrillRules.chain(Cell.SOLID, true, true, true), "lava or water against it");
+        for (Cell c : List.of(Cell.AIR, Cell.FIXED, Cell.WATER, Cell.LAVA, Cell.UNLOADED)) {
+            assertEquals(DrillRules.Chain.LEAVE, DrillRules.chain(c, false, true, true), c.toString());
         }
-        assertEquals(13 * 13 * 13 - 1, DrillRules.vein(new int[]{0, 64, 0}, c -> true, 100_000, 6, 0, 64, 0).size());
+        // against lava or water: any of the six faces, not a corner
+        DrillWorld w = new DrillWorld().set(5, 64, 6, Cell.LAVA).set(9, 65, 9, Cell.WATER).set(1, 65, 1, Cell.LAVA);
+        assertTrue(DrillRules.wet(w, 5, 64, 5));
+        assertTrue(DrillRules.wet(w, 9, 64, 9));
+        assertFalse(DrillRules.wet(w, 0, 64, 0), "only a corner touches");
+        assertFalse(DrillRules.wet(w, 20, 64, 20));
     }
 
     // ------------------------------------------------------------------------------------------
@@ -391,8 +386,14 @@ class DrillRulesTest {
         for (String k : List.of("diamond_pickaxe", "bread", "stick", "bucket", "iron_sword", "ender_pearl", "paper")) {
             assertFalse(DrillRules.holdTakes("minecraft:" + k, false), k);
         }
-        assertTrue(DrillRules.holdTakes("minecraft:cobblestone", true), "any block");
+        // blocks: the caller says which are (a full solid block: Material#isBlock and #isOccluding)
+        assertTrue(DrillRules.holdTakes("minecraft:cobblestone", true), "a full block");
         assertTrue(DrillRules.holdTakes("minecraft:gravel", true));
+        for (String k : List.of("chest", "torch", "shulker_box", "wheat", "oak_sapling")) {
+            assertFalse(DrillRules.holdTakes("minecraft:" + k, false), k + ": no full block, no mineral");
+        }
+        assertTrue(DrillRules.holdTakes("minecraft:amethyst_shard", false) && DrillRules.holdTakes("minecraft:redstone", false),
+                "minerals that are no blocks");
     }
 
     @Test

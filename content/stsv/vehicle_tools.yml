@@ -234,37 +234,29 @@ box_truck:
     ticks: 14
 
 # ------------------------------------------------------------------------------------------------
-# 굴착 차량 (5세대 · 광부): 터널 드릴 → 광맥 추적기 → 드릴 끔. README "작업기 · 굴착", docs/plans/5세대_굴착차량.md
-#   start        처음(새로 산 · 회수했다 다시 세운) 모습의 작업기 (없으면 base)
+# 굴착 차량 (5세대 · 광부): 드릴 하나. Ctrl 로 켜고 끔. README "작업기 · 굴착", docs/plans/5세대_굴착차량.md
+#   start        처음(새로 산 · 회수했다 다시 세운) 모습의 작업기 (없으면 base). 굴착 차량은 드릴을 켠 채로 나옴
 #   kind: drill  앞으로 가는 키를 누르는 동안 앞의 한 겹(face 너비 × 높이)을 캐서 짐칸으로. 차는 그만큼씩만 나아감
 #     drill.layer-ticks  돌 한 겹(9블록)에 걸리는 틱 (12 = 초당 15블록쯤. 심층암 · 광석 1.5배, 흑요석 4배)
 #     drill.face         [너비(홀수), 높이]
-#     drill.vein         true = 광석을 캐면 이어진 같은 광석을 따라 캠 (vein-cap 개까지, 차에서 vein-range 칸 안)
+#     drill.reach        차 가운데에서 드릴 끝까지 (블록). 거기까지의 겹을 먼저 파서 원뿔이 안 판 돌에 묻히지 않음
 #   parts.spin: work     드릴이 도는 동안만 돎
 #   modules      부품 (들고 우클릭해 달고, 운전석에서 F 로 켜고 끄고 떼어 냄)
 #     kind       filter = 선별기 (slots 종류까지 버림) · press = 압축기 (9개 → 블록) · furnace = 용광로 (ticks 틱에 1개 제련)
-#     drill.reach        차 가운데에서 드릴 끝까지 (블록). 거기까지의 겹을 먼저 파서 원뿔이 안 판 돌에 묻히지 않음
 #   오르막 · 내리막은 한 칸 가며 한 칸 오르내리는 계단. 차 상자가 높은 단에 수평으로 걸치므로 그만큼 천장을 더 팜 (오르막 높이 4, 내리막 5)
 #   드릴 원뿔(drill_rig_cone, 배율 1)은 [0, 1.125, 3.0625] 에서 앞뒤 축(z)으로 돎 (docs/admin/drill_models.md)
 # ------------------------------------------------------------------------------------------------
 drill_rig:
   base: "<gray>드릴 끔"
-  start: tunnel
+  start: drill
   tools:
-    - id: tunnel
-      name: "<#e0a23a>터널 드릴"
+    - id: drill
+      name: "<#e0a23a>드릴"
       kind: drill
       unit: 0
       drill: { layer-ticks: 12, face: [3, 3], reach: 3.9 }
       parts:
         - { model: drill_rig_cone, at: [0, 1.125, 3.0625], axis: z, spin: work, rate: 32 }
-    - id: vein
-      name: "<#7fd6c2>광맥 추적기"
-      kind: drill
-      unit: 0
-      drill: { layer-ticks: 20, face: [3, 3], reach: 3.9, vein: true, vein-cap: 64, vein-range: 6 }
-      parts:
-        - { model: drill_rig_cone, at: [0, 1.125, 3.0625], axis: z, spin: work, rate: 24 }
   modules:
     - { id: filter, item: drill_part_filter, kind: filter, slots: 9 }
     - { id: press, item: drill_part_press, kind: press }

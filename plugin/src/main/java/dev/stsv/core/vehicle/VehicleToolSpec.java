@@ -42,7 +42,7 @@ import java.util.function.Predicate;
  * @param base    the name of the vehicle without a tool
  * @param tools   the tools in Ctrl order
  * @param shutter a rear roller door that opens with the bed, or null
- * @param start   the mode a vehicle has on as it comes ({@code start: <tool id>}: the 굴착 차량 comes with its 터널 드릴 on;
+ * @param start   the mode a vehicle has on as it comes ({@code start: <tool id>}: the 굴착 차량 comes with its drill on;
  *                0 = the vehicle as it comes, without a tool)
  * @param modules 부품 that can be installed in it ({@code modules:}, {@link Module}); empty for most
  */
@@ -82,16 +82,13 @@ public record VehicleToolSpec(String base, List<Tool> tools, Shutter shutter, in
     /**
      * What a drill does ({@code drill:} of a tool of kind drill).
      *
-     * @param vein       it follows a vein: an ore it mines takes the connected ore of its kind along ({@link DrillRules#vein})
      * @param layerTicks ticks one layer of plain stone takes (harder blocks longer: {@link DrillRules#cost})
      * @param width      the face's width (blocks across, odd)
      * @param height     the face's height
-     * @param veinCap    the most blocks one vein gives
-     * @param veinRange  a vein is followed this far from the vehicle (blocks, each axis)
      * @param reach      how far ahead of the vehicle's centre its bit reaches (blocks: the cone's tip); the layers up to
      *                   there are opened before the vehicle moves on, so the bit is never drawn inside rock
      */
-    public record Drill(boolean vein, int layerTicks, int width, int height, int veinCap, int veinRange, double reach) {
+    public record Drill(int layerTicks, int width, int height, double reach) {
         /** Blocks a second it advances at most while drilling (one layer every layerTicks). */
         public double pace() {
             return 20.0 / layerTicks;
@@ -342,13 +339,10 @@ public record VehicleToolSpec(String base, List<Tool> tools, Shutter shutter, in
             List<Integer> face = t.contains("drill.face") ? t.getIntegerList("drill.face") : List.of(3, 3);
             if (face.size() != 2 || face.get(0) < 1 || face.get(0) > 5 || face.get(0) % 2 == 0 || face.get(1) < 2 || face.get(1) > 5)
                 throw new IllegalArgumentException(what + ".drill.face 는 [너비 1·3·5, 높이 2 ~ 5]");
-            int cap = t.getInt("drill.vein-cap", 64), range = t.getInt("drill.vein-range", 6);
-            if (cap < 1 || cap > 256) throw new IllegalArgumentException(what + ".drill.vein-cap 은 1 ~ 256");
-            if (range < 1 || range > 16) throw new IllegalArgumentException(what + ".drill.vein-range 는 1 ~ 16");
             if (unit != 0) throw new IllegalArgumentException(what + ": 드릴은 끄는 쪽(unit 0)에만");
             double reach = t.getDouble("drill.reach", 0);
             if (reach < 0 || reach > 6) throw new IllegalArgumentException(what + ".drill.reach 는 0 ~ 6 (블록, 차 가운데에서 드릴 끝까지)");
-            drill = new Drill(t.getBoolean("drill.vein", false), layer, face.get(0), face.get(1), cap, range, reach);
+            drill = new Drill(layer, face.get(0), face.get(1), reach);
         }
         return new Tool(id, t.getString("name", id), kind, unit, replaces, t.getBoolean("wheels", false),
                 (kind == Kind.NET || kind == Kind.DRILL) && !t.contains("model") ? null : model(t.getString("model"), what + ".model", namespace, modelExists),

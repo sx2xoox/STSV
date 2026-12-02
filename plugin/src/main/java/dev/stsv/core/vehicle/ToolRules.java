@@ -30,7 +30,7 @@ public final class ToolRules {
     /** How fast a drill may still go while its tool is switched (blocks/s): crawling, not driving. */
     public static final double SWITCH_SLOW = 2.0;
 
-    /** {@link #maySwitch} for a drill: also while it crawls (up to {@link #SWITCH_SLOW}), so a tunnel is not stopped to follow a vein. */
+    /** {@link #maySwitch} for a drill: also while it crawls (up to {@link #SWITCH_SLOW}), so it need not stop to be switched off. */
     public static Switch maySwitch(double speed, boolean bedOpen, boolean slowToo) {
         if (!slowToo) return maySwitch(speed, bedOpen);
         if (Math.abs(speed) > SWITCH_SLOW) return Switch.MOVING;

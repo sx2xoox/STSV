@@ -13,7 +13,7 @@ import java.util.function.Predicate;
 /**
  * 굴착 차량 rules ({@link VehicleDrill}, README "작업기 · 굴착"), pure (unit-tested): which way the tunnel goes (the vehicle's
  * heading snapped to a compass point, the driver's look up or down), which blocks the next layer's face is, what stops
- * the drill before it (a block it cannot break, lava, water, a drop), how a vein is followed, how long a block takes,
+ * the drill before it (a block it cannot break, lava, water, a drop), what it takes of an accessory's chain, how long a block takes,
  * and what the 부품 do to the hold (선별기, 압축기, 용광로).
  *
  * <p>A tunnel is a row of <b>layers</b>: one block of depth across the heading, each with a floor. Going level the next
@@ -320,38 +320,35 @@ public final class DrillRules {
     }
 
     // ------------------------------------------------------------------------------------------
-    // A vein
+    // A chain (the economy's 장신구 광맥 폭발, at the wheel)
     // ------------------------------------------------------------------------------------------
 
+    /** What the rig does with one block of a chain an accessory started: breaks it into its hold, or leaves it. */
+    public enum Chain { BREAK, LEAVE }
+
     /**
-     * The ore connected to a mined block (through faces, edges and corners) that goes with it: breadth first from `start`
-     * (itself not included), at most `cap` blocks, none further than `range` blocks (on any axis) from the vehicle's
-     * block (vx, vy, vz), so a drill never eats a whole mountain.
+     * One block of a chain (the ore connected to one the drill mined, which an accessory takes along): broken through
+     * the drill like a block of its face, if it is one the drill mines at all (not air by now, not a block it never
+     * breaks, loaded), no lava or water lies against it, the driver may dig there (the protection asked as for the
+     * face), and the hold takes what it drops. Otherwise it is left where it is: nothing of a chain ever falls on the
+     * ground, and a full hold simply ends it.
      *
-     * @param same is this block the same ore (and one the drill may take)?
+     * @param wet     lava or water against it
+     * @param allowed the driver may change it
+     * @param fits    the hold takes its drops
      */
-    public static List<int[]> vein(int[] start, Predicate<int[]> same, int cap, int range, int vx, int vy, int vz) {
-        List<int[]> out = new ArrayList<>();
-        ArrayDeque<int[]> queue = new ArrayDeque<>();
-        Set<Long> seen = new HashSet<>();
-        queue.add(start);
-        seen.add(key(start[0], start[1], start[2]));
-        while (!queue.isEmpty() && out.size() < cap) {
-            int[] at = queue.poll();
-            for (int dx = -1; dx <= 1 && out.size() < cap; dx++) {
-                for (int dy = -1; dy <= 1 && out.size() < cap; dy++) {
-                    for (int dz = -1; dz <= 1 && out.size() < cap; dz++) {
-                        if (dx == 0 && dy == 0 && dz == 0) continue;
-                        int[] n = {at[0] + dx, at[1] + dy, at[2] + dz};
-                        if (Math.abs(n[0] - vx) > range || Math.abs(n[1] - vy) > range || Math.abs(n[2] - vz) > range) continue;
-                        if (!seen.add(key(n[0], n[1], n[2])) || !same.test(n)) continue;
-                        out.add(n);
-                        queue.add(n);
-                    }
-                }
-            }
+    public static Chain chain(Cell cell, boolean wet, boolean allowed, boolean fits) {
+        return cell == Cell.SOLID && !wet && allowed && fits ? Chain.BREAK : Chain.LEAVE;
+    }
+
+    /** Does lava or water lie against this block (any of its six faces)? */
+    public static boolean wet(Cells c, int x, int y, int z) {
+        int[][] around = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+        for (int[] a : around) {
+            Cell n = c.at(x + a[0], y + a[1], z + a[2]);
+            if (n == Cell.LAVA || n == Cell.WATER) return true;
         }
-        return out;
+        return false;
     }
 
     /** The block offsets {dx, dz} within r blocks each way, nearest first (where a vehicle sent somewhere may be set down instead). */
@@ -431,7 +428,11 @@ public final class DrillRules {
         return k.endsWith("_ore") || k.startsWith("raw_") || k.endsWith("_ingot") || k.endsWith("_nugget") || MINERALS.contains(k);
     }
 
-    /** What a hold of ore takes (vehicle.cargo.accepts: minerals), of the vanilla things: minerals and anything that is a block. */
+    /**
+     * What a hold of ore takes (vehicle.cargo.accepts: minerals), of the vanilla things: minerals, and blocks.
+     *
+     * @param block a full, solid block's item (the caller's test: a block that occludes; not a chest, a torch, a crop)
+     */
     public static boolean holdTakes(String key, boolean block) {
         return block || mineral(key);
     }

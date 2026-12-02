@@ -1,6 +1,7 @@
 package dev.stsv.core.vehicle;
 
 import dev.stsv.core.data.Db;
+import dev.stsv.core.util.Text;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -19,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 굴착 차량 as shipped (content/stsv/items/vehicles_drill.yml, vehicle_tools.yml drill_rig): the vehicle, its two drills
+ * 굴착 차량 as shipped (content/stsv/items/vehicles_drill.yml, vehicle_tools.yml drill_rig): the vehicle, its drill
  * and three 부품; what is kept of them ({@link VehiclePartStore}) and how a vehicle's row moves between worlds.
  */
 class DrillContentTest {
@@ -70,42 +71,34 @@ class DrillContentTest {
     }
 
     @Test
-    void itComesWithItsTunnelDrillAndTakesThreeParts() {
+    void itComesWithItsDrillOnAndTakesThreeParts() {
         VehicleToolSpec t = DrillRampTest.tools();
         assertEquals(List.of(), t.problems(DrillRampTest.rig()));
         assertTrue(t.drills());
-        assertEquals(List.of("tunnel", "vein"), t.tools().stream().map(VehicleToolSpec.Tool::id).toList());
-        // new (nothing saved): the tunnel drill; Ctrl: the vein follower, then the drill off, then round again
+        assertEquals(List.of("drill"), t.tools().stream().map(VehicleToolSpec.Tool::id).toList(), "one drill: no modes");
+        assertEquals(2, t.modes(), "on and off");
+        // new (nothing saved): the drill on; Ctrl: off, then on again
         assertEquals(1, t.mode(null));
-        assertEquals(2, ToolRules.next(1, t.modes()));
-        assertEquals(0, ToolRules.next(2, t.modes()));
+        assertEquals(0, ToolRules.next(1, t.modes()));
         assertEquals(1, ToolRules.next(0, t.modes()));
         assertNull(t.saved(1), "as it comes: no row");
-        assertEquals("vein", t.saved(2));
         assertEquals(VehicleToolSpec.BASE, t.saved(0));
         assertEquals(0, t.mode(VehicleToolSpec.BASE), "switched off stays off");
-        assertEquals(2, t.mode("vein"));
-        assertEquals(1, t.mode("gone"));
-        VehicleToolSpec.Drill tunnel = t.tool(1).drill(), vein = t.tool(2).drill();
-        assertFalse(tunnel.vein());
-        assertEquals(12, tunnel.layerTicks());
-        assertEquals(3, tunnel.width());
-        assertEquals(3, tunnel.height());
-        assertTrue(vein.vein());
-        assertEquals(0.6, vein.pace() / tunnel.pace(), 1e-9, "the vein follower at 60 % of the tunnel drill's pace");
-        assertEquals(64, vein.veinCap());
-        assertEquals(6, vein.veinRange());
+        assertEquals(1, t.mode("vein"), "a tool id that is no more: the drill on");
+        assertTrue(Text.plain(t.base()).equals("드릴 끔") && Text.plain(t.tool(1).name()).equals("드릴"));
+        VehicleToolSpec.Drill drill = t.tool(1).drill();
+        assertEquals(12, drill.layerTicks());
+        assertEquals(3, drill.width());
+        assertEquals(3, drill.height());
+        assertEquals(3.9, drill.reach());
         // the cone: on the vehicle's axis, turning about it, only while the drill works
-        for (VehicleToolSpec.Tool tool : t.tools()) {
-            assertNull(tool.model());
-            VehicleToolSpec.Part cone = tool.parts().getFirst();
-            assertEquals("model/drill_rig_cone", cone.model().getKey());
-            assertEquals('z', cone.axis());
-            assertEquals(VehicleToolSpec.Spin.WORK, cone.spin());
-            assertEquals(new VehicleSpec.Vec(0, 1.125, 3.0625), cone.at());
-            assertEquals(1f, cone.scale());
-            assertEquals(3.9, tool.drill().reach());
-        }
+        assertNull(t.tool(1).model());
+        VehicleToolSpec.Part cone = t.tool(1).parts().getFirst();
+        assertEquals("model/drill_rig_cone", cone.model().getKey());
+        assertEquals('z', cone.axis());
+        assertEquals(VehicleToolSpec.Spin.WORK, cone.spin());
+        assertEquals(new VehicleSpec.Vec(0, 1.125, 3.0625), cone.at());
+        assertEquals(1f, cone.scale());
         assertEquals(List.of(VehicleToolSpec.ModuleKind.FILTER, VehicleToolSpec.ModuleKind.PRESS, VehicleToolSpec.ModuleKind.FURNACE),
                 t.modules().stream().map(VehicleToolSpec.Module::kind).toList());
         assertEquals(9, t.module("filter").slots());
