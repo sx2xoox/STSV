@@ -42,9 +42,9 @@ commands:
     description: 장신구 칸·공방·효과
     aliases: [accessory]
     permission: stsv.economy.play
-  기사:
-    description: 기사 (고용 · 교육 · 배차 · 운송 중 · 동승 · 조수석)
-    aliases: [driver]
+  직원:
+    description: 직원 (고용 · 교육 · 배차 · 운송 중 · 동승 · 조수석) · 옛 이름 /기사
+    aliases: [기사, staff, driver]
     permission: stsv.economy.play
   화물:
     description: 화물 게시판 (위탁 운송 · 서버 화물) · /화물 맡기기 = 터미널 화물 창고에 짐 맡기기

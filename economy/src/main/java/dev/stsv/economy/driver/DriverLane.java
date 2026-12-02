@@ -3,7 +3,7 @@ package dev.stsv.economy.driver;
 import java.util.Random;
 
 /**
- * The line a 기사 drives along one way of a run (README "기사"), as a person would: the road's centre line (a point a
+ * The line a 기사 drives along one way of a run (README "직원"), as a person would: the road's centre line (a point a
  * block, its bends turning at a point) smoothed into curves, kept to the right-hand lane (Korea drives on the right; out
  * and back each in its own lane), into and out of it gently at the terminal's bay and the dock's yard, which are driven
  * along the middle. Points every {@link #STEP} blocks with their heading and curvature. And when it is where by the clock

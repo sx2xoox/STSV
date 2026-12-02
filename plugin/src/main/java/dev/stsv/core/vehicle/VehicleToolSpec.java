@@ -42,8 +42,19 @@ import java.util.function.Predicate;
  * @param base    the name of the vehicle without a tool
  * @param tools   the tools in Ctrl order
  * @param shutter a rear roller door that opens with the bed, or null
+ * @param start   the mode a vehicle has on as it comes ({@code start: <tool id>}: the 굴착 차량 comes with its 터널 드릴 on;
+ *                0 = the vehicle as it comes, without a tool)
+ * @param modules 부품 that can be installed in it ({@code modules:}, {@link Module}); empty for most
  */
-public record VehicleToolSpec(String base, List<Tool> tools, Shutter shutter) {
+public record VehicleToolSpec(String base, List<Tool> tools, Shutter shutter, int start, List<Module> modules) {
+
+    /** Without a start tool or 부품. */
+    public VehicleToolSpec(String base, List<Tool> tools, Shutter shutter) {
+        this(base, tools, shutter, 0, List.of());
+    }
+
+    /** What is saved for a vehicle whose spec has a {@link #start} tool and that was switched to no tool at all. */
+    public static final String BASE = "~";
 
     /** What a tool does. */
     public enum Kind {
@@ -56,7 +67,9 @@ public record VehicleToolSpec(String base, List<Tool> tools, Shutter shutter) {
         /** a boat's net: standing or going slowly on the water, a fish now and then goes into the hold (so many at one place) */
         NET,
         /** a cover over the bed (looks only: the load is hidden under it) */
-        COVER;
+        COVER,
+        /** a drill: holding forward, it mines the face ahead a layer at a time into the hold ({@link Drill}, {@link DrillRules}) */
+        DRILL;
 
         /** Does it change blocks (protection, budget)? */
         public boolean works() {
@@ -64,9 +77,43 @@ public record VehicleToolSpec(String base, List<Tool> tools, Shutter shutter) {
         }
     }
 
-    public enum Spin { PTO, ROLL }
+    public enum Spin { PTO, ROLL, WORK }
 
-    /** A moving part: turned about its axis (x across, z along) while the engine drives it (pto) or as it rolls. */
+    /**
+     * What a drill does ({@code drill:} of a tool of kind drill).
+     *
+     * @param vein       it follows a vein: an ore it mines takes the connected ore of its kind along ({@link DrillRules#vein})
+     * @param layerTicks ticks one layer of plain stone takes (harder blocks longer: {@link DrillRules#cost})
+     * @param width      the face's width (blocks across, odd)
+     * @param height     the face's height
+     * @param veinCap    the most blocks one vein gives
+     * @param veinRange  a vein is followed this far from the vehicle (blocks, each axis)
+     */
+    public record Drill(boolean vein, int layerTicks, int width, int height, int veinCap, int veinRange) {
+        /** Blocks a second it advances at most while drilling (one layer every layerTicks). */
+        public double pace() {
+            return 20.0 / layerTicks;
+        }
+    }
+
+    /** What a 부품 does. */
+    public enum ModuleKind { FILTER, PRESS, FURNACE }
+
+    /**
+     * A 부품 the vehicle takes ({@code modules:}): an item installed by right-clicking the vehicle with it, switched on
+     * and off in the driver's menu (F), given back when it is taken out or the vehicle is picked up.
+     *
+     * @param id    a-z 0-9 _ (kept in the database)
+     * @param item  the custom item that is this 부품
+     * @param slots FILTER: how many kinds of item it can be told to throw away
+     * @param ticks FURNACE: ticks between two items smelted
+     */
+    public record Module(String id, NamespacedKey item, ModuleKind kind, int slots, int ticks) {}
+
+    /**
+     * A moving part: turned about its axis (x across, z along) while the engine drives it (pto), as it rolls, or while the
+     * tool works (work: a drill's cone).
+     */
     public record Part(NamespacedKey model, VehicleSpec.Vec at, char axis, Spin spin, double rate, double radius, float scale) {}
 
     /** The strip a tool works: its middle on the unit, `width` blocks across. */
@@ -86,7 +133,15 @@ public record VehicleToolSpec(String base, List<Tool> tools, Shutter shutter) {
      * @param ticks    COVER: how long it takes to unfold or fold
      */
     public record Tool(String id, String name, Kind kind, int unit, boolean replaces, boolean keepWheels, NamespacedKey model,
-                       VehicleSpec.Vec at, float scale, List<Part> parts, Work work, double speed, double seconds, int spot, double fold, int ticks) {}
+                       VehicleSpec.Vec at, float scale, List<Part> parts, Work work, double speed, double seconds, int spot, double fold, int ticks,
+                       Drill drill) {
+
+        /** A tool that is not a drill. */
+        public Tool(String id, String name, Kind kind, int unit, boolean replaces, boolean keepWheels, NamespacedKey model,
+                    VehicleSpec.Vec at, float scale, List<Part> parts, Work work, double speed, double seconds, int spot, double fold, int ticks) {
+            this(id, name, kind, unit, replaces, keepWheels, model, at, scale, parts, work, speed, seconds, spot, fold, ticks, null);
+        }
+    }
 
     /** The 탑차's rear roller door: the slats (rolled up about their top), the open doorway behind them, how long it takes. */
     public record Shutter(NamespacedKey model, NamespacedKey inside, VehicleSpec.Vec at, float scale, double rolled, int ticks) {}
@@ -96,11 +151,31 @@ public record VehicleToolSpec(String base, List<Tool> tools, Shutter shutter) {
         return mode <= 0 || mode > tools.size() ? null : tools.get(mode - 1);
     }
 
-    /** The mode with this tool id (0 = none, or not one of these). */
+    /** The mode with this tool id (nothing saved, or not one of these: as it comes, {@link #start}; {@link #BASE}: none). */
     public int mode(String id) {
-        if (id == null) return 0;
+        if (id == null) return start;
+        if (id.equals(BASE)) return 0;
         for (int i = 0; i < tools.size(); i++) if (tools.get(i).id().equals(id)) return i + 1;
-        return 0;
+        return start;
+    }
+
+    /** What is saved for a mode (null: nothing, the vehicle as it comes). */
+    public String saved(int mode) {
+        if (mode == start) return null;
+        Tool t = tool(mode);
+        return t == null ? BASE : t.id();
+    }
+
+    /** Has it a drill among its tools? */
+    public boolean drills() {
+        for (Tool t : tools) if (t.kind() == Kind.DRILL) return true;
+        return false;
+    }
+
+    /** The 부품 with this id, or null. */
+    public Module module(String id) {
+        for (Module m : modules) if (m.id().equals(id)) return m;
+        return null;
     }
 
     /**
@@ -166,9 +241,38 @@ public record VehicleToolSpec(String base, List<Tool> tools, Shutter shutter) {
                     rolled, ticks);
         }
         if (tools.isEmpty() && shutter == null) throw new IllegalArgumentException("tools 도 shutter 도 없음");
+        int start = 0;
+        if (s.contains("start")) {
+            String id = s.getString("start", "");
+            for (int i = 0; i < tools.size(); i++) if (tools.get(i).id().equals(id)) start = i + 1;
+            if (start == 0) throw new IllegalArgumentException("start: 그런 작업기가 없음 (" + id + ")");
+        }
+        List<Module> modules = new ArrayList<>();
+        Set<String> moduleIds = new HashSet<>();
+        for (Map<?, ?> m : s.getMapList("modules")) {
+            ConfigurationSection c = section(m);
+            String id = c.getString("id", "");
+            if (!id.matches("[a-z0-9_]{1,32}")) throw new IllegalArgumentException("modules.id 는 a-z 0-9 _ (1 ~ 32자): " + id);
+            if (!moduleIds.add(id)) throw new IllegalArgumentException("modules: 같은 id 가 두 번 (" + id + ")");
+            ModuleKind kind;
+            try {
+                kind = ModuleKind.valueOf(c.getString("kind", "").toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException("modules." + id + ".kind 는 filter, press, furnace 중 하나");
+            }
+            String item = c.getString("item", "");
+            NamespacedKey key = NamespacedKey.fromString(item.contains(":") ? item : namespace + ":" + item);
+            if (item.isBlank() || key == null) throw new IllegalArgumentException("modules." + id + ".item 이 없거나 잘못됨");
+            int slots = c.getInt("slots", 9);
+            if (slots < 1 || slots > 9) throw new IllegalArgumentException("modules." + id + ".slots 는 1 ~ 9");
+            int ticks = c.getInt("ticks", 40);
+            if (ticks < 1 || ticks > 1200) throw new IllegalArgumentException("modules." + id + ".ticks 는 1 ~ 1200");
+            modules.add(new Module(id, key, kind, slots, ticks));
+        }
+        if (!modules.isEmpty() && tools.stream().noneMatch(t -> t.kind() == Kind.DRILL)) throw new IllegalArgumentException("modules: 부품은 드릴이 있는 탈것에만");
         if (tools.stream().filter(t -> t.kind() == Kind.COVER).count() > 1) throw new IllegalArgumentException("tools: cover 는 하나만");
         if (tools.size() > 1 && tools.stream().anyMatch(t -> t.kind() == Kind.NET)) throw new IllegalArgumentException("tools: 그물(net)은 혼자만 (저절로 오르내림)");
-        return new VehicleToolSpec(base, List.copyOf(tools), shutter);
+        return new VehicleToolSpec(base, List.copyOf(tools), shutter, start, List.copyOf(modules));
     }
 
     private static Tool tool(ConfigurationSection t, String namespace, Predicate<String> modelExists) {
@@ -179,7 +283,7 @@ public record VehicleToolSpec(String base, List<Tool> tools, Shutter shutter) {
         try {
             kind = Kind.valueOf(t.getString("kind", "").toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException(what + ".kind 는 till, sow, harvest, net, cover 중 하나");
+            throw new IllegalArgumentException(what + ".kind 는 till, sow, harvest, net, cover, drill 중 하나");
         }
         int unit = t.getInt("unit", 0);
         if (unit < 0 || unit > 8) throw new IllegalArgumentException(what + ".unit 은 0 ~ 8");
@@ -194,10 +298,11 @@ public record VehicleToolSpec(String base, List<Tool> tools, Shutter shutter) {
             try {
                 spin = Spin.valueOf(p.getString("spin", "pto").toUpperCase(Locale.ROOT));
             } catch (IllegalArgumentException e) {
-                throw new IllegalArgumentException(what + ".parts.spin 은 pto 또는 roll");
+                throw new IllegalArgumentException(what + ".parts.spin 은 pto, roll 또는 work");
             }
             double rate = p.getDouble("rate", 0), radius = p.getDouble("radius", 0);
-            if (spin == Spin.PTO && (rate == 0 || Math.abs(rate) > 90)) throw new IllegalArgumentException(what + ".parts.rate 는 -90 ~ 90, 0 이 아님 (도/틱, - = 반대로)");
+            if (spin == Spin.WORK && kind != Kind.DRILL) throw new IllegalArgumentException(what + ".parts.spin work 는 드릴에만");
+            if (spin != Spin.ROLL && (rate == 0 || Math.abs(rate) > 90)) throw new IllegalArgumentException(what + ".parts.rate 는 -90 ~ 90, 0 이 아님 (도/틱, - = 반대로)");
             if (spin == Spin.ROLL && (radius <= 0 || radius > 2)) throw new IllegalArgumentException(what + ".parts.radius 는 0 초과 2 이하 (블록)");
             parts.add(new Part(model(p.getString("model"), what + ".parts.model", namespace, modelExists), vec(p, "at", what + ".parts.at"),
                     axis.charAt(0), spin, rate, radius, scale(p, what + ".parts.scale")));
@@ -228,10 +333,23 @@ public record VehicleToolSpec(String base, List<Tool> tools, Shutter shutter) {
             ticks = t.getInt("cover.ticks", 12);
             if (ticks < 1 || ticks > 60) throw new IllegalArgumentException(what + ".cover.ticks 는 1 ~ 60");
         }
+        Drill drill = null;
+        if (kind == Kind.DRILL) {
+            int layer = t.getInt("drill.layer-ticks", 12);
+            if (layer < 2 || layer > 200) throw new IllegalArgumentException(what + ".drill.layer-ticks 는 2 ~ 200");
+            List<Integer> face = t.contains("drill.face") ? t.getIntegerList("drill.face") : List.of(3, 3);
+            if (face.size() != 2 || face.get(0) < 1 || face.get(0) > 5 || face.get(0) % 2 == 0 || face.get(1) < 2 || face.get(1) > 5)
+                throw new IllegalArgumentException(what + ".drill.face 는 [너비 1·3·5, 높이 2 ~ 5]");
+            int cap = t.getInt("drill.vein-cap", 64), range = t.getInt("drill.vein-range", 6);
+            if (cap < 1 || cap > 256) throw new IllegalArgumentException(what + ".drill.vein-cap 은 1 ~ 256");
+            if (range < 1 || range > 16) throw new IllegalArgumentException(what + ".drill.vein-range 는 1 ~ 16");
+            if (unit != 0) throw new IllegalArgumentException(what + ": 드릴은 끄는 쪽(unit 0)에만");
+            drill = new Drill(t.getBoolean("drill.vein", false), layer, face.get(0), face.get(1), cap, range);
+        }
         return new Tool(id, t.getString("name", id), kind, unit, replaces, t.getBoolean("wheels", false),
-                kind == Kind.NET && !t.contains("model") ? null : model(t.getString("model"), what + ".model", namespace, modelExists),
+                (kind == Kind.NET || kind == Kind.DRILL) && !t.contains("model") ? null : model(t.getString("model"), what + ".model", namespace, modelExists),
                 t.contains("at") ? vec(t, "at", what + ".at") : new VehicleSpec.Vec(0, 0, 0), scale(t, what + ".scale"), List.copyOf(parts), work,
-                speed, seconds, spot, fold, ticks);
+                speed, seconds, spot, fold, ticks, drill);
     }
 
     /**
@@ -243,8 +361,9 @@ public record VehicleToolSpec(String base, List<Tool> tools, Shutter shutter) {
         int units = v.train() == null ? 0 : v.train().trailers().size();
         for (Tool t : tools) {
             if (t.unit() > units) out.add(t.id() + ": unit " + t.unit() + " 이 없음 (트레일러 " + units + "대)");
-            if ((t.kind() == Kind.SOW || t.kind() == Kind.HARVEST || t.kind() == Kind.NET) && v.cargo() == null)
-                out.add(t.id() + ": 짐칸이 없는 탈것 (씨앗·수확물·물고기를 둘 곳)");
+            if ((t.kind() == Kind.SOW || t.kind() == Kind.HARVEST || t.kind() == Kind.NET || t.kind() == Kind.DRILL) && v.cargo() == null)
+                out.add(t.id() + ": 짐칸이 없는 탈것 (씨앗·수확물·물고기·캔 것을 둘 곳)");
+            if (t.kind() == Kind.DRILL && v.train() != null) out.add(t.id() + ": 드릴은 트레일러가 없는 탈것에만");
             if (t.kind() == Kind.NET && !v.floats()) out.add(t.id() + ": 그물은 배에만");
             if (t.kind() != Kind.NET && v.floats()) out.add(t.id() + ": 배에는 그물만");
             if (t.kind() == Kind.COVER && (v.cargo() == null || v.train() != null)) out.add(t.id() + ": 덮개는 짐칸이 하나인 탈것에만");

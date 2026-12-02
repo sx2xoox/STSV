@@ -3,7 +3,7 @@ package dev.stsv.economy.driver;
 import dev.stsv.core.vehicle.VehicleModule;
 
 /**
- * The 기사 at the wheel of the vehicle seen on the 국도 (README "기사"): it is a real vehicle there (VehicleModule#spawnDriven:
+ * The 기사 at the wheel of the vehicle seen on the 국도 (README "직원"): it is a real vehicle there (VehicleModule#spawnDriven:
  * the players' physics, so it climbs steps and slabs, rolls down slopes, rocks on its springs), driven like a person
  * drives: it steers for a point a little ahead on its lane (pure pursuit), keeps the pace the clock asks
  * ({@link DriverLane.Profile}), a little faster when it is behind, slower when ahead, never faster than a bend or the stop

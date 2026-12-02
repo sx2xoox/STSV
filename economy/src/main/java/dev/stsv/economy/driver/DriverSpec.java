@@ -65,6 +65,23 @@ public record DriverSpec(long hirePrice, int dormBase, int dormMax, long dormPri
     /** A driver's face: its skin (a texture key, " slim" after it for the slim model) and the word before its surname. */
     public record Face(String id, String skin, String label) {}
 
+    /** The old default labels (the hired were 기사 then): a name made with one of them is renamed when it is loaded. */
+    private static final List<String> OLD_LABELS = List.of("트럭 기사", "신입 기사", "위험물 기사", "기사");
+
+    /**
+     * A name hired under the old labels ("트럭 기사 김씨") with today's label of its face ("운송 담당 김씨"), or the name as it
+     * is. label = the face's label now (null = the face is gone: "직원").
+     */
+    public static String renamed(String name, String label) {
+        if (name == null) return null;
+        for (String old : OLD_LABELS) {
+            if (!name.startsWith(old + " ")) continue;
+            String now = label == null || label.contains("기사") ? "직원" : label;
+            return now + name.substring(old.length());
+        }
+        return name;
+    }
+
     /**
      * The face for a new driver with these traits: the first of face-traits (in its order) whose trait it has, else one of
      * random-faces (u in [0, 1)). null when there are no faces.
@@ -441,7 +458,7 @@ public record DriverSpec(long hirePrice, int dormBase, int dormMax, long dormPri
                 problems.add("faces." + id + ": skin 이 없음");
                 continue;
             }
-            faces.put(id, new Face(id, f.getString("skin"), f.getString("label", "기사")));
+            faces.put(id, new Face(id, f.getString("skin"), f.getString("label", "직원")));
         }
         if (faces.isEmpty()) problems.add("faces 가 비어 있음");
         Map<String, String> faceTraits = new LinkedHashMap<>();

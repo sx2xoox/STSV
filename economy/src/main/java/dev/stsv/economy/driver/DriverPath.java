@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The way a driver's run is drawn along (README "기사": seen driving the 국도): from where the vehicle stood in the terminal's
+ * The way a driver's run is drawn along (README "직원": seen driving the 국도): from where the vehicle stood in the terminal's
  * bay, along the built road to its dock (or straight there when there is none), to the dock's zone. Points with their
  * height when known (a road's surface; NaN: the ground there, read when shown), the way gone to each. Pure (unit-tested).
  */

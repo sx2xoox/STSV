@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 동승 · 조수석 (README "기사", drivers.yml ride-along · co-driver): the ride-along 경력 bonus, the 조수석 trait effects and
+ * 동승 · 조수석 (README "직원", drivers.yml ride-along · co-driver): the ride-along 경력 bonus, the 조수석 trait effects and
  * 경력, the larger of two sources, the lines, and the menus' buttons.
  */
 class DriverRideTest {

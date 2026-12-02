@@ -9,7 +9,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The 기사's line along the road and his pace (README "기사"): curves, the right-hand lane, the clock's time, a person's pedals. */
+/** The 기사's line along the road and his pace (README "직원"): curves, the right-hand lane, the clock's time, a person's pedals. */
 class DriverLaneTest {
 
     /** A road east along z = 10 from x = 0 to 100, a bay west of it and a dock east of it. */

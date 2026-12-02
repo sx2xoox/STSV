@@ -96,12 +96,19 @@ public record VehicleSpec(
      * @param fun        what a 특별 탈것 does besides driving ({@link FunSpec}: bouncing, hovering, bucking ...), or null
      * @param oriented   its collision footprint is one box turned with it (a train's towed unit: {@link VehiclePhysics#footprint}),
      *                   not a row of axis-aligned squares
+     * @param work       a working machine, not a hauling vehicle ({@code work: true}: the 굴착 차량): it has a generation and a
+     *                   hold a dock buys from, but the economy server's 직원 do not take it on a run
      */
     public record Extras(double lean, List<Spinner> spinners, boolean allTerrain, boolean overCap, Drift drift, Dress dress, FunSpec fun,
-                         boolean oriented) {
+                         boolean oriented, boolean work) {
         public static final Extras NONE = new Extras(0, List.of(), false, false, null, Dress.NONE, null);
         /** A towed unit's: nothing but the turned collision box. */
         public static final Extras TOWED = new Extras(0, List.of(), false, false, null, Dress.NONE, null, true);
+
+        public Extras(double lean, List<Spinner> spinners, boolean allTerrain, boolean overCap, Drift drift, Dress dress, FunSpec fun,
+                      boolean oriented) {
+            this(lean, spinners, allTerrain, overCap, drift, dress, fun, oriented, false);
+        }
 
         public Extras(double lean, List<Spinner> spinners, boolean allTerrain, boolean overCap, Drift drift, Dress dress, FunSpec fun) {
             this(lean, spinners, allTerrain, overCap, drift, dress, fun, false);
@@ -407,8 +414,9 @@ public record VehicleSpec(
             if (fun.amphibious() != null && fun.amphibious().landSpeed() > positive(v, "speed"))
                 throw new IllegalArgumentException("vehicle.fun.amphibious.land-speed 는 speed (물 위 속도) 이하");
         }
+        boolean work = v.getBoolean("work");
         Extras extras = lean == 0 && spinners.isEmpty() && !v.getBoolean("all-terrain") && !overCap && drift == null && dress == Dress.NONE && fun == null
-                ? Extras.NONE : new Extras(lean, List.copyOf(spinners), v.getBoolean("all-terrain"), overCap, drift, dress, fun);
+                && !work ? Extras.NONE : new Extras(lean, List.copyOf(spinners), v.getBoolean("all-terrain"), overCap, drift, dress, fun, false, work);
         return new VehicleSpec((float) bodyScale, speed, reverse,
                 driven ? positive(v, "acceleration") : v.getDouble("acceleration", 3), driven ? positive(v, "brake") : v.getDouble("brake", 8),
                 v.getDouble("coast", driven ? 2.0 : 8.0), driven ? positive(v, "turn-rate") : v.getDouble("turn-rate", 90),
@@ -431,6 +439,11 @@ public record VehicleSpec(
     /** What it does as a 특별 탈것 ({@link FunSpec}), or null for every other vehicle. */
     public FunSpec fun() {
         return extras.fun();
+    }
+
+    /** A working machine ({@code work: true}): never handed to a 직원 for a run. */
+    public boolean work() {
+        return extras.work();
     }
 
     /** Floats on water (a boat). */

@@ -228,7 +228,7 @@ final class Commands {
             else if (a.length > 0 && a[0].equals("효과")) eco.accessories().openEffects(p);
             else eco.accessories().open(p);
         }), (s, a) -> a.length == 1 ? List.of("공방", "효과") : List.of()));
-        eco.command("기사", new Simple(player((p, a) -> {
+        eco.command("직원", new Simple(player((p, a) -> {
             if (a.length > 0 && a[0].equals("배차")) eco.drivers().openDispatch(p, 0);
             else if (a.length > 0 && a[0].equals("운송")) eco.drivers().showRuns(p);
             else if (a.length > 0 && (a[0].equals("동승") || a[0].equals("같이타기"))) eco.drivers().rideAlong(p);

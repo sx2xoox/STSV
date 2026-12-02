@@ -1,5 +1,5 @@
 # /화물: 화물 게시판 (위탁 운송 · 서버 화물). 한 줄에 한 건 (서버 화물이 먼저), 두 번 클릭 = 받기 (내 짐은 취소).
-# 위 = 새로고침 · 맡기기, 아래 = 페이지 · 닫기 · 기사. 배경은 인물 도감과 같음 (economy:gui/people). 자리표시자: {count} 받을 수 있는 건수
+# 위 = 새로고침 · 맡기기, 아래 = 페이지 · 닫기 · 직원. 배경은 인물 도감과 같음 (economy:gui/people). 자리표시자: {count} 받을 수 있는 건수
 freight:
   title: "<#f0e2b0>화물 게시판 <#b9a6d6>· {count}건"
   rows: 6
@@ -42,11 +42,11 @@ freight:
       material: OAK_DOOR
       name: "<red>닫기"
     D:
-      action: "command:기사"
+      action: "command:직원"
       icon: economy:gui/flag
       material: LEAD
-      name: "<aqua>내 기사"
-      lore: ["<gray>받은 짐을 기사에게 맡기기: /기사 배차"]
+      name: "<aqua>내 직원"
+      lore: ["<gray>받은 짐을 직원에게 맡기기: /직원 배차"]
 
 # 화물 맡기기 (/화물 맡기기, 터미널 화물 창고): 방식 · 최소 받는 비율 · 운송료 · 하역장을 정하고 짐 넣기.
 # 배경은 경매 입찰과 같음 (economy:gui/auction_bid). 자리표시자: {terminal} 터미널

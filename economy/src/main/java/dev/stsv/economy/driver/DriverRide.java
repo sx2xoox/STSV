@@ -8,7 +8,7 @@ import java.util.Map;
 
 /**
  * drivers.yml ride-along (동승: the owner in the passenger seat of their own run's car) and co-driver (조수석: one of their
- * idle drivers beside them while they drive themselves), README "기사". Pure data and arithmetic (unit-tested).
+ * idle drivers beside them while they drive themselves), README "직원". Pure data and arithmetic (unit-tested).
  *
  * <ul>
  *   <li><b>동승</b>: riding along for at least {@link #rideShare} of a run gives the driver {@link #rideXp} more 경력 for it

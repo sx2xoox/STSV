@@ -48,7 +48,7 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * 기사 (/기사, README "기사"; docs/plans/5세대_최종안.md 1장): hired neighbourhood people who drive an owner's sealed 4th-generation
+ * 직원 (/직원 = /기사; 옛 이름 기사, README "직원"; docs/plans/5세대_최종안.md 1장): hired neighbourhood people who drive an owner's sealed 4th-generation
  * vehicle from its terminal to its dock, sell the load there and bring the empty vehicle back to the terminal's car park.
  *
  * <ul>
@@ -57,7 +57,7 @@ import java.util.concurrent.ThreadLocalRandom;
  *   <li><b>Grow</b>: 교육 (+1 ~ +10, the accessory workshop's way: money + 운전 교본, a chance, a fall from +6 the 보호 부적
  *       stops), 연수 (one stat rolled again, the higher kept), 재교육 (a trait drawn again), levels by runs (Lv1 +3, Lv10
  *       +6, Lv20 +10).</li>
- *   <li><b>Runs</b>: a sealed load in its terminal's bay is handed over (기사 사무소: the terminal's counter, or /기사 배차);
+ *   <li><b>Runs</b>: a sealed load in its terminal's bay is handed over (기사 사무소: the terminal's counter, or /직원 배차);
  *       the vehicle goes away (VehicleModule#sendAway), sells at half its time (DockModule#settleAway: the owner gets the
  *       driver's share of what driving it there would pay), and is back in the terminal's car park at the end. By the
  *       clock: a run goes on while its owner is away and over a restart.</li>
@@ -88,7 +88,7 @@ public final class DriverModule extends EcoModule {
     private final Map<Long, DriverRun> pendingVehicles = new HashMap<>();
     /** owners hiring now (the driver being stored) */
     private final Set<UUID> hiring = new HashSet<>();
-    /** the runs seen driving the 국도 where someone is near (README "기사") */
+    /** the runs seen driving the 국도 where someone is near (README "직원") */
     private DriverScenes scenes;
     /** 동승: players riding along in their runs' cars; 조수석: drivers beside their owners driving themselves */
     private DriverRiders riders;
@@ -112,7 +112,16 @@ public final class DriverModule extends EcoModule {
         load();
         store = new DriverStore(core.db());
         store.init();
-        for (Driver d : store.all()) drivers.put(d.id, d);
+        for (Driver d : store.all()) {
+            // hired while they were called 기사: the name takes its face's label of today (README "직원")
+            DriverSpec.Face face = spec.faces().get(d.type);
+            String name = DriverSpec.renamed(d.name, face == null ? null : face.label());
+            if (!name.equals(d.name)) {
+                d.name = name;
+                store.save(d);
+            }
+            drivers.put(d.id, d);
+        }
         dorms.putAll(store.dorms());
         for (DriverRun r : store.open()) runs.put(r.id(), r);
         // a driver is on the run it says only while that run is out (a crash between the two writes)
@@ -155,7 +164,7 @@ public final class DriverModule extends EcoModule {
             fifthSeen.clear();
             store.reset();
         });
-        eco.getLogger().info("기사 " + drivers.size() + "명, 운송 중 " + runs.size() + "건");
+        eco.getLogger().info("직원 " + drivers.size() + "명, 운송 중 " + runs.size() + "건");
     }
 
     @Override
@@ -268,7 +277,7 @@ public final class DriverModule extends EcoModule {
         // the face by a trait first (금고 전문 → 경비원 ...), else one of the plain ones; never a bus passenger's
         DriverSpec.Face face = spec.face(traits, r.nextDouble());
         String surname = spec.surnames().get(r.nextInt(spec.surnames().size()));
-        return new Driver(0, owner, (face == null ? "기사" : face.label()) + " " + surname + "씨", face == null ? "driver" : face.id(),
+        return new Driver(0, owner, (face == null ? "직원" : face.label()) + " " + surname + "씨", face == null ? "driver" : face.id(),
                 face == null ? null : face.skin(), g.id(), g.roll(r.nextDouble()), g.roll(r.nextDouble()), g.roll(r.nextDouble()), traits, 0, 0, 0, 0, 0,
                 now(), 0);
     }
@@ -286,7 +295,7 @@ public final class DriverModule extends EcoModule {
             hiring.remove(u);
             if (err != null || saved == null) {
                 core.economy().deposit(u, spec.hirePrice(), HIRE + "_refund");
-                eco.getLogger().log(java.util.logging.Level.WARNING, "[기사] 고용 저장 실패", err);
+                eco.getLogger().log(java.util.logging.Level.WARNING, "[직원] 고용 저장 실패", err);
                 if (p.isOnline()) p.sendMessage(Lang.msg("driver.error"));
                 return;
             }
@@ -299,7 +308,7 @@ public final class DriverModule extends EcoModule {
 
     private void hired(Player p, Driver d) {
         DriverSpec.Grade g = grade(d);
-        eco.getLogger().info("[기사] " + p.getName() + " 님이 " + g.name() + "급 " + d.name + " 고용 (" + d.traitCodes() + ")");
+        eco.getLogger().info("[직원] " + p.getName() + " 님이 " + g.name() + "급 " + d.name + " 고용 (" + d.traitCodes() + ")");
         if (!p.isOnline()) return;
         p.sendMessage(Lang.msg("driver.hired", "color", g.color(), "grade", g.name(), "name", d.name, "traits", traitWords(d)));
         p.playSound(p.getLocation(), g.announce() ? Sound.UI_TOAST_CHALLENGE_COMPLETE : Sound.ENTITY_VILLAGER_YES, 0.7f, 1.2f);
@@ -400,7 +409,7 @@ public final class DriverModule extends EcoModule {
         store.delete(d.id);
         int back = (int) Math.floor(d.books * spec.fireRefund());
         if (back > 0) giveBooks(d.owner, back);
-        eco.getLogger().info("[기사] " + p.getName() + " 님이 " + d.name + " (" + d.grade + ", +" + d.edu + ") 해고, 교본 " + back + "권 돌려줌");
+        eco.getLogger().info("[직원] " + p.getName() + " 님이 " + d.name + " (" + d.grade + ", +" + d.edu + ") 해고, 교본 " + back + "권 돌려줌");
         p.sendMessage(Lang.msg(back > 0 ? "driver.fired-books" : "driver.fired", "name", d.name, "books", back));
         return null;
     }
@@ -639,7 +648,7 @@ public final class DriverModule extends EcoModule {
             if (err != null || run == null) {
                 pendingDrivers.remove(d.id);
                 pendingVehicles.remove(vehicle);
-                eco.getLogger().log(java.util.logging.Level.WARNING, "[기사] 운송 저장 실패", err);
+                eco.getLogger().log(java.util.logging.Level.WARNING, "[직원] 운송 저장 실패", err);
                 if (p.isOnline()) p.sendMessage(Lang.msg("driver.error"));
                 return;
             }
@@ -658,7 +667,7 @@ public final class DriverModule extends EcoModule {
                 d.run = run.id();
                 store.save(d);
                 if (eco.contracts() != null) eco.contracts().driverTook(t.id(), new Hauler(d.grade, stats(d)[1], d.traits));
-                eco.getLogger().info("[기사] " + p.getName() + ": " + d.name + " 이(가) " + vehicleName + " #" + vehicle + " 을(를) 몰고 "
+                eco.getLogger().info("[직원] " + p.getName() + ": " + d.name + " 이(가) " + vehicleName + " #" + vehicle + " 을(를) 몰고 "
                         + run.terminal() + " → " + run.dock() + " (운송 #" + run.id() + ", 비율 " + pct(run.ratio()) + ", 시간 ×"
                         + String.format(Locale.ROOT, "%.2f", run.time()) + ", " + minutes(run.eta() - run.started()) + ")");
                 if (p.isOnline()) {
@@ -705,8 +714,8 @@ public final class DriverModule extends EcoModule {
         ThreadLocalRandom rnd = ThreadLocalRandom.current();
         boolean lucky = rnd.nextDouble() < spec.luck().payChance(luck);
         double factor = spec.payFactor(r.ratio(), picks, lucky);
-        String who = d == null ? "기사" : d.name;
-        DockModule.Settled s = eco.docks().settleAway(r.vehicle(), r.trip(), pay -> DriverSpec.share(pay, factor), DOCK, "기사 " + who);
+        String who = d == null ? "직원" : d.name;
+        DockModule.Settled s = eco.docks().settleAway(r.vehicle(), r.trip(), pay -> DriverSpec.share(pay, factor), DOCK, "직원 " + who);
         if (s.outcome() != DockModule.Settle.SOLD) {
             fail(r, s.outcome());
             return;
@@ -731,10 +740,10 @@ public final class DriverModule extends EcoModule {
     /** Nothing sold: the trip void where it can be, the vehicle back with its load, the owner told. */
     private void fail(DriverRun r, DockModule.Settle why) {
         Driver d = drivers.get(r.driver());
-        String who = d == null ? "기사" : d.name;
-        eco.getLogger().warning("[기사] 운송 #" + r.id() + " (" + who + ", #" + r.vehicle() + " → " + r.dock() + ") 팔지 못함: " + why);
+        String who = d == null ? "직원" : d.name;
+        eco.getLogger().warning("[직원] 운송 #" + r.id() + " (" + who + ", #" + r.vehicle() + " → " + r.dock() + ") 팔지 못함: " + why);
         if (why == DockModule.Settle.NO_DOCK || why == DockModule.Settle.CHANGED) {
-            eco.docks().voidSealed(r.vehicle(), r.trip(), "driver.voided", "기사 운송 실패: " + why);
+            eco.docks().voidSealed(r.vehicle(), r.trip(), "driver.voided", "직원 운송 실패: " + why);
         }
         eco.digest().tell(r.owner(), DIGEST, Lang.raw(why == DockModule.Settle.NO_DOCK ? "driver.failed-dock" : "driver.failed",
                 "name", who, "dock", r.dock()));
@@ -750,12 +759,12 @@ public final class DriverModule extends EcoModule {
         boolean started = core.vehicles().returnFromAway(r.vehicle(), at, at.getYaw(), ok -> {
             stepping.remove(r.id());
             if (!Boolean.TRUE.equals(ok)) {
-                eco.getLogger().warning("[기사] 운송 #" + r.id() + ": #" + r.vehicle() + " 을(를) 주차장에 세우지 못함 (다시 해 봄)");
+                eco.getLogger().warning("[직원] 운송 #" + r.id() + ": #" + r.vehicle() + " 을(를) 주차장에 세우지 못함 (다시 해 봄)");
                 return;
             }
             end(r, failed ? DriverRun.Status.FAILED : DriverRun.Status.RETURNED);
             Driver d = drivers.get(r.driver());
-            if (!failed) eco.digest().tell(r.owner(), DIGEST, Lang.raw("driver.back", "name", d == null ? "기사" : d.name, "terminal", r.terminal()));
+            if (!failed) eco.digest().tell(r.owner(), DIGEST, Lang.raw("driver.back", "name", d == null ? "직원" : d.name, "terminal", r.terminal()));
         });
         if (!started) {
             stepping.remove(r.id());
@@ -789,7 +798,7 @@ public final class DriverModule extends EcoModule {
             d.run = 0;
             store.save(d);
         }
-        eco.getLogger().info("[기사] 운송 #" + r.id() + " 끝: " + s + " (" + done.paid() + " G, 교본 " + done.books() + ")");
+        eco.getLogger().info("[직원] 운송 #" + r.id() + " 끝: " + s + " (" + done.paid() + " G, 교본 " + done.books() + ")");
     }
 
     /**
@@ -978,7 +987,7 @@ public final class DriverModule extends EcoModule {
     }
 
     // ------------------------------------------------------------------------------------------
-    // /기사: the list
+    // /직원: the list
     // ------------------------------------------------------------------------------------------
 
     public void open(Player p) {
@@ -1148,7 +1157,7 @@ public final class DriverModule extends EcoModule {
 
     private String runLine(DriverRun r) {
         Driver d = drivers.get(r.driver());
-        String who = d == null ? "기사" : d.name;
+        String who = d == null ? "직원" : d.name;
         double[] way = scenes == null ? null : scenes.progress(r, now());
         String done = way == null ? "-" : String.format("%,d", Math.round(way[0] / 100) * 100), all = way == null ? "-" : String.format("%,d", Math.round(way[1] / 100) * 100);
         return r.status() == DriverRun.Status.RUNNING
@@ -1160,7 +1169,7 @@ public final class DriverModule extends EcoModule {
     /** A rider's bar: "구사장 · 서해행 · 3,200 / 7,000칸 · 7분 남음" (back: "… · 터미널행 …"). */
     String rideBar(DriverRun r) {
         Driver d = drivers.get(r.driver());
-        String who = d == null ? "기사" : d.name;
+        String who = d == null ? "직원" : d.name;
         double[] way = scenes == null ? null : scenes.progress(r, now());
         String done = way == null ? "-" : String.format("%,d", Math.round(way[0] / 100) * 100), all = way == null ? "-" : String.format("%,d", Math.round(way[1] / 100) * 100);
         return r.status() == DriverRun.Status.RUNNING
@@ -1169,15 +1178,15 @@ public final class DriverModule extends EcoModule {
     }
 
     // ------------------------------------------------------------------------------------------
-    // 동승 · 조수석 (README "기사")
+    // 동승 · 조수석 (README "직원")
     // ------------------------------------------------------------------------------------------
 
-    /** /기사 동승: into the passenger seat of my running driver's car nearby. */
+    /** /직원 동승: into the passenger seat of my running driver's car nearby. */
     public void rideAlong(Player p) {
         riders.board(p);
     }
 
-    /** /기사 조수석: the driver beside me gets out, or the list to pick one (sitting at the wheel of my own vehicle). */
+    /** /직원 조수석: the driver beside me gets out, or the list to pick one (sitting at the wheel of my own vehicle). */
     public void coDriverCommand(Player p) {
         if (coDrivers.of(p.getUniqueId()) != null) {
             coDrivers.leave(p.getUniqueId(), true);
@@ -1464,7 +1473,7 @@ public final class DriverModule extends EcoModule {
     }
 
     // ------------------------------------------------------------------------------------------
-    // 배차 (the terminal's 기사 사무소, /기사 배차)
+    // 배차 (the terminal's 기사 사무소, /직원 배차)
     // ------------------------------------------------------------------------------------------
 
     static final int D_VEHICLES = 0, D_DRIVERS = 18, D_INFO = 45, D_TOGETHER = 47, D_CONFIRM = 49, D_BACK = 52, D_CANCEL = 53;
@@ -1684,18 +1693,21 @@ public final class DriverModule extends EcoModule {
     }
 
     // ------------------------------------------------------------------------------------------
-    // /관리자 기사
+    // /관리자 직원 (= /관리자 기사)
     // ------------------------------------------------------------------------------------------
 
     private void admin() {
-        STSVPlugin.get().admin().add(EcoPlugin.ADMIN_OWNER, "기사", "지급 <플레이어> <등급> | 목록 <플레이어> | 운송 <플레이어> | 끝내기 <운송번호> | 교본 <플레이어> <개수>",
-                "기사: 등급(C·B·A·S)의 기사 주기 (숙소 무시) / 그 사람의 기사 / 운송 중 · 최근 운송 / 운송을 지금 끝내기 (팔고 바로 돌아옴) / 운전 교본 주기",
-                this::command,
-                (s, a) -> a.length == 1 ? List.of("지급", "목록", "운송", "끝내기", "교본")
-                        : a.length == 2 && !a[0].equals("끝내기") ? Players.complete(s, a[1])
-                        : a.length == 2 ? runs.keySet().stream().map(String::valueOf).toList()
-                        : a.length == 3 && a[0].equals("지급") ? new ArrayList<>(spec.grades().keySet())
-                        : a.length == 3 && a[0].equals("교본") ? List.of("10", "50", "100") : List.of());
+        dev.stsv.core.command.AdminRegistry.Completer complete = (s, a) -> a.length == 1 ? List.of("지급", "목록", "운송", "끝내기", "교본")
+                : a.length == 2 && !a[0].equals("끝내기") ? Players.complete(s, a[1])
+                : a.length == 2 ? runs.keySet().stream().map(String::valueOf).toList()
+                : a.length == 3 && a[0].equals("지급") ? new ArrayList<>(spec.grades().keySet())
+                : a.length == 3 && a[0].equals("교본") ? List.of("10", "50", "100") : List.of();
+        String usage = "지급 <플레이어> <등급> | 목록 <플레이어> | 운송 <플레이어> | 끝내기 <운송번호> | 교본 <플레이어> <개수>";
+        STSVPlugin.get().admin().add(EcoPlugin.ADMIN_OWNER, "직원", usage,
+                "직원: 등급(C·B·A·S)의 직원 주기 (숙소 무시) / 그 사람의 직원 / 운송 중 · 최근 운송 / 운송을 지금 끝내기 (팔고 바로 돌아옴) / 운전 교본 주기",
+                this::command, complete);
+        // the old name still works
+        STSVPlugin.get().admin().add(EcoPlugin.ADMIN_OWNER, "기사", usage, "/관리자 직원 과 같음 (옛 이름)", this::command, complete);
     }
 
     private void command(CommandSender s, String[] a) {
@@ -1720,7 +1732,7 @@ public final class DriverModule extends EcoModule {
             return;
         }
         if (a.length < 2 || !List.of("지급", "목록", "운송", "교본").contains(sub)) {
-            s.sendMessage(Text.msg("<red>/관리자 기사 지급 <플레이어> <등급> | 목록 <플레이어> | 운송 <플레이어> | 끝내기 <운송번호> | 교본 <플레이어> <개수>"));
+            s.sendMessage(Text.msg("<red>/관리자 직원 지급 <플레이어> <등급> | 목록 <플레이어> | 운송 <플레이어> | 끝내기 <운송번호> | 교본 <플레이어> <개수>"));
             return;
         }
         Players.find(a[1], found -> {
@@ -1745,7 +1757,7 @@ public final class DriverModule extends EcoModule {
                         drivers.put(saved.id, saved);
                         s.sendMessage(Lang.msg("driver.admin-given", "player", Players.name(u), "grade", g, "name", saved.name,
                                 "traits", traitWords(saved)));
-                        eco.getLogger().info("[기사] " + s.getName() + " 님이 " + Players.accountName(u) + " 에게 " + g + "급 " + saved.name + " 지급");
+                        eco.getLogger().info("[직원] " + s.getName() + " 님이 " + Players.accountName(u) + " 에게 " + g + "급 " + saved.name + " 지급");
                         Player t = Bukkit.getPlayer(u);
                         if (t != null) t.sendMessage(Lang.msg("driver.hired", "color", grade(saved).color(), "grade", g, "name", saved.name,
                                 "traits", traitWords(saved)));
@@ -1781,7 +1793,7 @@ public final class DriverModule extends EcoModule {
                         n = 0;
                     }
                     if (n <= 0 || n > 10000) {
-                        s.sendMessage(Text.msg("<red>/관리자 기사 교본 <플레이어> <개수 1~10000>"));
+                        s.sendMessage(Text.msg("<red>/관리자 직원 교본 <플레이어> <개수 1~10000>"));
                         return;
                     }
                     giveBooks(u, n);

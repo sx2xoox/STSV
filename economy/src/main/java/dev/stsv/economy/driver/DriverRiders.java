@@ -23,9 +23,9 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * 동승 (README "기사"): the owner of a run (or someone they let use their vehicles, /탈것 권한) rides in a passenger seat of
+ * 동승 (README "직원"): the owner of a run (or someone they let use their vehicles, /탈것 권한) rides in a passenger seat of
  * the run's car while the driver drives (DriverScenes: the car that drives itself). Boarded at dispatch ("같이 타기": seated
- * as the car is made at the terminal), with /기사 동승 within a few blocks of it, or from the "타기" line that comes up when it
+ * as the car is made at the terminal), with /직원 동승 within a few blocks of it, or from the "타기" line that comes up when it
  * passes. The rider steers nothing (only seat 0 drives: the autopilot's); sneaking gets them off beside it. At the car park
  * they are let out; when the run ends early, they log out or die, they are off too. While someone rides, the scene stays
  * (they are near by definition) and a car stuck for good is moved with them (DriverScenes#carry).
@@ -100,7 +100,7 @@ final class DriverRiders {
         p.sendMessage(Lang.msg("driver.ride-wait"));
     }
 
-    /** /기사 동승: the nearest car of a run they may ride in within board-range. */
+    /** /직원 동승: the nearest car of a run they may ride in within board-range. */
     void board(Player p) {
         if (riding(p.getUniqueId())) {
             p.sendMessage(Lang.msg("driver.ride-already"));
@@ -145,7 +145,7 @@ final class DriverRiders {
         pending.remove(p.getUniqueId());
         remember(p, ride.place, r.terminal());
         Driver d = module.driverOf(r.driver());
-        p.sendMessage(Lang.msg("driver.ride-on", "name", d == null ? "기사" : d.name()));
+        p.sendMessage(Lang.msg("driver.ride-on", "name", d == null ? "직원" : d.name()));
         p.playSound(p.getLocation(), Sound.BLOCK_IRON_DOOR_CLOSE, 0.5f, 1.4f);
         return true;
     }
@@ -226,7 +226,7 @@ final class DriverRiders {
                 if (offered.containsKey(key)) continue;
                 offered.put(key, now);
                 Driver d = module.driverOf(r.driver());
-                p.sendMessage(Lang.msg("driver.ride-offer", "name", d == null ? "기사" : d.name(), "range", Math.round(spec.boardRange())));
+                p.sendMessage(Lang.msg("driver.ride-offer", "name", d == null ? "직원" : d.name(), "range", Math.round(spec.boardRange())));
             }
         }
     }

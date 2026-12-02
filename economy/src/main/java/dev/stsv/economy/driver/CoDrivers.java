@@ -21,7 +21,7 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * 조수석 (README "기사", docs/plans/5세대_최종안.md 1.3 · 5세대_기획안.md 1.6): while an owner drives their own 4th or 5th
+ * 조수석 (README "직원", docs/plans/5세대_최종안.md 1.3 · 5세대_기획안.md 1.6): while an owner drives their own 4th or 5th
  * generation vehicle themselves, one of their idle drivers sits beside them (a mannequin of their face in the first free
  * passenger seat, carried with the car as a bus's passengers are). The driver's trait works on the owner's own trip
  * (drivers.yml co-driver.effects: 냉장 · 위험물 전문 cut the contract load's losses, 금고 전문 takes the checkpoint's cargo

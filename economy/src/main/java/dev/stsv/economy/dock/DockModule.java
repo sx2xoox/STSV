@@ -939,7 +939,7 @@ public final class DockModule extends EcoModule {
         service = s;
     }
 
-    /** What the hook says about a sealed trip (the 계약 board's and /기사's lines). */
+    /** What the hook says about a sealed trip (the 계약 board's and /직원's lines). */
     public List<Component> tripLore(CargoTrip t) {
         return t == null ? List.of() : hook.lore(t);
     }
@@ -1674,7 +1674,7 @@ public final class DockModule extends EcoModule {
         inv.setItem(S_INFO, info);
         inv.setItem(S_CANCEL, cancelButton(false));
         if (eco.consign() != null) inv.setItem(S_FREIGHT, freightButton());
-        // 기사 사무소: a load sealed here, standing in the bay, can be handed to a driver (README "기사")
+        // 기사 사무소: a load sealed here, standing in the bay, can be handed to a driver (README "직원")
         if (eco.drivers() != null && h.id() > 0 && t.owner().equals(p.getUniqueId())) {
             ItemStack driver = pane(Material.LEAD, Lang.raw("terminal.driver"));
             driver.editMeta(m -> m.lore(List.of(Lang.item("terminal.driver-lore"))));

@@ -1,7 +1,7 @@
-# 기사 (/기사): 내 4세대 차를 대신 몰아 하역장에 팔고 옴. docs/plans/5세대_최종안.md 1장 · README "기사"
+# 직원 (/직원, 옛 이름 기사 · /기사 도 됨): 내 4세대 차를 대신 몰아 하역장에 팔고 옴. docs/plans/5세대_최종안.md 1장 · README "직원"
 # 숫자는 전부 여기서 바꿈 (/관리자 리로드). 비율·배수는 분수 (0.40 = 40%).
 
-# 고용 공고 한 장 · 숙소 (기사 수 상한)
+# 고용 공고 한 장 · 숙소 (직원 수 상한)
 hire:
   price: 150000
 dorm:
@@ -66,7 +66,7 @@ education:
   # 레벨이 교육 상한을 풂: 이 레벨부터 이 단계까지
   level-caps: { 1: 3, 10: 6, 20: 10 }
 
-# 연수: 능력치 하나를 등급 범위 안에서 다시 굴려 높은 쪽을 가짐 (기사마다 times 번). 값은 A 기준, books = 몇 번째 연수에 드는 교본
+# 연수: 능력치 하나를 등급 범위 안에서 다시 굴려 높은 쪽을 가짐 (직원마다 times 번). 값은 A 기준, books = 몇 번째 연수에 드는 교본
 refine:
   times: 3
   cost: 240000
@@ -99,21 +99,21 @@ traits:
   sailor:   { name: "바다 사나이", weight: 4, active: false, desc: "(아직 효과 없음)" }
   merchant: { name: "장사꾼", weight: 4, active: false, desc: "(아직 효과 없음)" }
 
-# 기사 얼굴 · 이름 (기사 전용 스킨 12개, 버스 손님 스킨은 안 씀). 이름 = "<label> <성>씨" (성은 아래 surnames에서)
+# 직원 얼굴 · 이름 (직원 전용 스킨 12개, 버스 손님 스킨은 안 씀). 이름 = "<label> <성>씨" (성은 아래 surnames에서)
 # skin 뒤 " slim" = 팔 가는 모델. 고용 때 특성이 face-traits 에 있으면 (위에서부터 먼저 맞는 것) 그 얼굴, 아니면 random-faces 중 하나.
-# 이미 고용한 기사는 원래 얼굴 그대로
+# 이미 고용한 직원은 원래 얼굴 · 이름 그대로 (이름은 고용 때 정해 저장)
 faces:
-  trucker_1: { skin: "economy:entity/bus/driver_trucker_1", label: "트럭 기사" }
-  trucker_2: { skin: "economy:entity/bus/driver_trucker_2", label: "트럭 기사" }
-  trucker_3: { skin: "economy:entity/bus/driver_trucker_3", label: "트럭 기사" }
-  trucker_4: { skin: "economy:entity/bus/driver_trucker_4 slim", label: "트럭 기사" }
-  young_1: { skin: "economy:entity/bus/driver_young_1", label: "신입 기사" }
-  young_2: { skin: "economy:entity/bus/driver_young_2 slim", label: "신입 기사" }
+  trucker_1: { skin: "economy:entity/bus/driver_trucker_1", label: "운송 담당" }
+  trucker_2: { skin: "economy:entity/bus/driver_trucker_2", label: "운송 담당" }
+  trucker_3: { skin: "economy:entity/bus/driver_trucker_3", label: "운송 담당" }
+  trucker_4: { skin: "economy:entity/bus/driver_trucker_4 slim", label: "운송 담당" }
+  young_1: { skin: "economy:entity/bus/driver_young_1", label: "신입" }
+  young_2: { skin: "economy:entity/bus/driver_young_2 slim", label: "신입" }
   veteran_1: { skin: "economy:entity/bus/driver_veteran_1", label: "베테랑" }
   racer_1: { skin: "economy:entity/bus/driver_racer_1", label: "레이서" }
   guard_1: { skin: "economy:entity/bus/driver_guard_1", label: "경비원" }
   cold_1: { skin: "economy:entity/bus/driver_cold_1", label: "냉동창고 출신" }
-  hazmat_1: { skin: "economy:entity/bus/driver_hazmat_1", label: "위험물 기사" }
+  hazmat_1: { skin: "economy:entity/bus/driver_hazmat_1", label: "위험물 담당" }
   grandpa_1: { skin: "economy:entity/bus/driver_grandpa_1 slim", label: "할아버지" }
 face-traits:
   vault: guard_1
@@ -125,10 +125,10 @@ face-traits:
 random-faces: [trucker_1, trucker_2, trucker_3, trucker_4, young_1, young_2, veteran_1]
 surnames: ["김", "이", "박", "최", "정", "강", "조", "윤", "장", "임", "한", "오", "서", "신", "권", "황", "안", "송", "류", "홍", "문", "양", "손", "배", "백", "허", "남", "구", "방", "민"]
 
-# 동승 (/기사 같이타기 = /기사 동승 · 배차 화면 "같이 타기"): 운송 중인 내 차 조수석에 타고 따라가기. 내가 운전하지는 않음 (웅크리면 내림)
-#   share 이상 같이 타면 그 운송 경력 × (1 + xp) (성실과 따로 곱함). board-range = /기사 동승 이 되는 거리 (블록),
+# 동승 (/직원 같이타기 = /직원 동승 · 배차 화면 "같이 타기"): 운송 중인 내 차 조수석에 타고 따라가기. 내가 운전하지는 않음 (웅크리면 내림)
+#   share 이상 같이 타면 그 운송 경력 × (1 + xp) (성실과 따로 곱함). board-range = /직원 동승 이 되는 거리 (블록),
 #   offer-range = 차가 지나갈 때 "타기" 줄이 뜨는 거리, offer-again-seconds = 같은 운송에서 그 줄이 다시 뜨기까지
-#   line-minutes = 기사가 한마디 하는 간격 (분, 사이에서 무작위)
+#   line-minutes = 직원이 한마디 하는 간격 (분, 사이에서 무작위)
 ride-along:
   share: 0.7
   xp: 0.2
@@ -146,7 +146,7 @@ ride-along:
     - "라디오 틀어 드릴까요? 아, 이거 고장 났지."
     - "하역장 사람들이 오늘은 좀 후하게 쳐주면 좋겠네요."
 
-# 조수석 (/기사 조수석 · 기사 화면 "조수석에 태우기"): 내가 직접 몰 때 쉬는 기사 한 명을 옆자리에 태움
+# 조수석 (/직원 조수석 · 직원 화면 "조수석에 태우기"): 내가 직접 몰 때 쉬는 직원 한 명을 옆자리에 태움
 #   effects = 특성마다 효과 (약한 특성은 절반). cold = 계약 신선 감소 −, hazard = 계약 안정 손실 −, vault = 금고 검문 짐 검사를
 #   대신 받아 줌 (1 = 켜짐), racer = 출발 · 코너 빠져나올 때 가속 + (최고 속도는 그대로), haggler = 하역장에서 받는 돈 +
 #   (장신구 하역 웃돈과 겹치면 큰 쪽 하나). 성실 · 행운아 · 베테랑은 맡겼을 때와 같이 들음, 바다 사나이 · 장사꾼은 아직 없음

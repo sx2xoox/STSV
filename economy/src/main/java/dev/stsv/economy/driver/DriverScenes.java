@@ -28,7 +28,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 기사 seen driving (README "기사", docs/plans/5세대_최종안.md 1.1): a run's vehicle, away from the world, is seen on the 국도
+ * 기사 seen driving (README "직원", docs/plans/5세대_최종안.md 1.1): a run's vehicle, away from the world, is seen on the 국도
  * from its terminal to its dock and back, but only where a player already has the chunk loaded and is within {@link #NEAR}
  * blocks (never loads a chunk; nothing is spawned when nobody is around). A real copy of the vehicle that drives itself
  * (VehicleModule#spawnDriven: the players' physics, so it climbs steps, slabs and slopes and never sinks into them, its
@@ -108,7 +108,7 @@ final class DriverScenes {
                 step(r, s, now, (ticks + r.id()) % LOOK == 0);
             } catch (RuntimeException e) {
                 remove(r.id());
-                eco.getLogger().log(java.util.logging.Level.WARNING, "[기사] 운송 #" + r.id() + " 모습 그리기 실패", e);
+                eco.getLogger().log(java.util.logging.Level.WARNING, "[직원] 운송 #" + r.id() + " 모습 그리기 실패", e);
             }
         }
         for (long id : List.copyOf(scenes.keySet())) if (!open.contains(id)) remove(id);
@@ -288,7 +288,7 @@ final class DriverScenes {
             s.steer = 0;
             s.head = Float.NaN;
             if (rider.isOnline()) rider.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 10, 0, false, false, false));
-            eco.getLogger().info("[기사] 운송 #" + r.id() + ": 막혀서 타고 있는 " + rider.getName() + " 님과 함께 옮김");
+            eco.getLogger().info("[직원] 운송 #" + r.id() + ": 막혀서 타고 있는 " + rider.getName() + " 님과 함께 옮김");
         }));
     }
 

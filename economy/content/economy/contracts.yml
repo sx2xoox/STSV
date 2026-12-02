@@ -131,7 +131,7 @@ night:
 # 연속 무결 (보안 100%로 납품한 금고 계약을 이어서): 칭호 (업적)
 streak: { 10: economy:cash_courier, 30: economy:ironclad, 100: economy:vault_keeper }
 
-# 기사 (A · S 만 계약): 짐의 숫자 = 꼼꼼함 v 로 (냉장 전문 · 금고 전문 · 위험물 전문 특성은 아래)
+# 직원 (A · S 만 계약): 짐의 숫자 = 꼼꼼함 v 로 (냉장 전문 · 금고 전문 · 위험물 전문 특성은 아래)
 driver:
   grades: [A, S]
   fresh: [0.88, 0.10]       # 88 + 10v %

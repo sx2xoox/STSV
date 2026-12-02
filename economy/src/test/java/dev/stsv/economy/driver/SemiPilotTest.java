@@ -11,7 +11,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * A 기사 at the wheel of a semi (README "기사"): with its analog wheel and pedal (TrainPhysics with the pilot's steer) it
+ * A 기사 at the wheel of a semi (README "직원"): with its analog wheel and pedal (TrainPhysics with the pilot's steer) it
  * keeps to its lane without weaving and keeps the clock's pace, so someone riding along is never moved to catch up.
  */
 class SemiPilotTest {

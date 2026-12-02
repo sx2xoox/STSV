@@ -8,7 +8,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The way a driver is drawn along (README "기사"): along the road from the bay to the dock, by the clock. */
+/** The way a driver is drawn along (README "직원"): along the road from the bay to the dock, by the clock. */
 class DriverPathTest {
 
     @Test
