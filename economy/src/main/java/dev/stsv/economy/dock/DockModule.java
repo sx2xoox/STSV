@@ -682,7 +682,8 @@ public final class DockModule extends EcoModule {
                         "needed", Math.round(trip.needed())),
                 Lang.item("dock.info-weight", "weight", dev.stsv.core.vehicle.CargoWeights.format(h.weight()),
                         "payload", dev.stsv.core.vehicle.CargoWeights.format(h.payload())),
-                Lang.item("dock.info-kept", "kept", plan.kept()),
+                // (서버 화물's crates are not kept: they are handed over on delivery)
+                Lang.item("dock.info-kept", "kept", Math.max(0, plan.kept() - (trip == null ? 0 : hook.crates(trip)))),
                 Lang.item("dock.info-price", "price", priceWords(d))));
         if (trip != null) infoLore.add(Lang.item("dock.info-promised", "total", EconomyModule.format(trip.total())));
         if (trip != null) infoLore.addAll(hook.saleLore(trip));
@@ -702,10 +703,14 @@ public final class DockModule extends EcoModule {
             // what it pays: the value sealed at inspection (the dock's ratio then), whatever its price is now
             // (with the road's and the seller's 장신구 extra on top: the same sum confirm() pays)
             Payday pd = payday(p.getUniqueId(), h.id(), d.name(), trip.total());
-            ItemStack confirm = pane(Material.EMERALD_BLOCK, Lang.raw("dock.confirm", "total", EconomyModule.format(pd.total())));
+            long fare = hook.fare(trip);
+            // (only 서버 화물 aboard: nothing is sold, the crates are handed over for their fare)
+            ItemStack confirm = plan.empty() ? pane(Material.EMERALD_BLOCK, Lang.raw("dock.confirm-freight", "fare", EconomyModule.format(fare)))
+                    : pane(Material.EMERALD_BLOCK, Lang.raw("dock.confirm", "total", EconomyModule.format(pd.total())));
             List<Component> lore = new ArrayList<>();
+            if (!plan.empty() && fare > 0) lore.add(Lang.item("dock.confirm-fare", "fare", EconomyModule.format(fare)));
             if (pd.extra()) lore.add(dev.stsv.core.util.Text.item(Lang.raw("dock.confirm-parts", "parts", breakdown(pd, haggled(p.getUniqueId(), h.id())))));
-            if (hook.attached(trip)) lore.add(Lang.item("dock.confirm-mixed"));
+            if (!plan.empty() && hook.attached(trip)) lore.add(Lang.item("dock.confirm-mixed"));
             lore.add(Lang.item("dock.confirm-to", "owner", h.ownerName()));
             confirm.editMeta(m -> m.lore(lore));
             inv.setItem(CONFIRM, confirm);
@@ -808,6 +813,7 @@ public final class DockModule extends EcoModule {
             if (!items.isEmpty()) items.append(", ");
             items.append(l.id()).append(" x").append(l.count());
         }
+        long fare = hook.fare(done);   // (before the hook pays it: the jobs are closed then)
         // 위탁 운송 · 서버 화물: the consigned part goes to its owner (and the fee to the hauler) by the hook, the freight's fare too
         long others = hook == TripHook.NONE ? 0 : Math.clamp(hook.sold(done, paid, Payday.of(trip.total(), roadOf(s.dock.name()), 0).total(),
                 x -> x, p.getName()), 0, paid);
@@ -818,14 +824,16 @@ public final class DockModule extends EcoModule {
         eco.getLogger().info("[하역장] " + s.dock.name() + ": " + p.getName() + " 님이 " + h.name() + " #" + Math.abs(h.id()) + " (주인 "
                 + h.ownerName() + ") 의 짐을 " + paid + " G 에 팜 (거리 " + Math.round(straight) + ", 주행 " + Math.round(odometer) + "): " + items);
         // (what is said is what the owner got: a consigned part, a failed contract's cut are not theirs)
-        p.sendMessage(Lang.msg("dock.sold", "kinds", plan.lines().size(), "amount", EconomyModule.format(own), "owner", h.ownerName()));
+        // (only 서버 화물 aboard: no sale to tell of; its fare is told by the hook)
+        if (!plan.lines().isEmpty()) p.sendMessage(Lang.msg("dock.sold", "kinds", plan.lines().size(), "amount", EconomyModule.format(own), "owner", h.ownerName()));
         if (pd.extra()) p.sendMessage(Lang.mm("dock.sold-breakdown", "parts", breakdown(pd, haggled)));
         if (others > 0) p.sendMessage(Lang.msg("dock.sold-others", "paid", EconomyModule.format(paid), "others", EconomyModule.format(others)));
         // 조수석: the driver beside the seller (the owner) gets its share of a run's 경력 for this trip
         if (eco.drivers() != null && h.id() > 0 && p.getUniqueId().equals(owner)) eco.drivers().coSold(h.id(), p.getUniqueId(), straight);
-        payday(p, s.dock.name(), plan.lines().size(), own);
+        if (plan.lines().isEmpty()) payday(p, Lang.mm("dock.payday-sub-freight", "dock", s.dock.name()), fare);
+        else payday(p, s.dock.name(), plan.lines().size(), own);
         Player o = Bukkit.getPlayer(owner);
-        if (o != null && !o.equals(p)) o.sendMessage(Lang.msg("dock.sold-owner", "player", p.getName(), "dock", s.dock.name(),
+        if (o != null && !o.equals(p) && !plan.lines().isEmpty()) o.sendMessage(Lang.msg("dock.sold-owner", "player", p.getName(), "dock", s.dock.name(),
                 "amount", EconomyModule.format(own)));
     }
 
@@ -1107,8 +1115,12 @@ public final class DockModule extends EcoModule {
 
     /** The payday moment at the dock: a title, coins in the air, the till's ring. */
     private void payday(Player p, String dock, int kinds, long paid) {
+        payday(p, Lang.mm("dock.payday-sub", "dock", dock, "kinds", kinds), paid);
+    }
+
+    private void payday(Player p, Component sub, long paid) {
         p.showTitle(net.kyori.adventure.title.Title.title(Lang.mm("dock.payday-title", "amount", EconomyModule.format(paid)),
-                Lang.mm("dock.payday-sub", "dock", dock, "kinds", kinds),
+                sub,
                 net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(200), java.time.Duration.ofMillis(2200), java.time.Duration.ofMillis(600))));
         Location at = p.getLocation().add(0, 1.2, 0);
         p.getWorld().spawnParticle(org.bukkit.Particle.ITEM, at, 24, 0.4, 0.4, 0.4, 0.15, new ItemStack(Material.GOLD_NUGGET));

@@ -40,6 +40,16 @@ public interface TripHook {
         return List.of();
     }
 
+    /** 서버 화물: the fare its carrier gets when the trip is delivered, on top of the sale (driven by themselves). */
+    default long fare(CargoTrip t) {
+        return 0;
+    }
+
+    /** 서버 화물: how many of the bed's slots are its crates (the dock does not buy them, but they do not stay: taken on delivery). */
+    default int crates(CargoTrip t) {
+        return 0;
+    }
+
     /** 계약: a card of its own in the sale menu (apart from the dock's own lines) for what goes with the trip, or null. */
     default org.bukkit.inventory.ItemStack card(CargoTrip t) {
         return null;
@@ -89,6 +99,16 @@ public interface TripHook {
                 List<Component> out = new java.util.ArrayList<>(a.lore(t));
                 out.addAll(b.lore(t));
                 return out;
+            }
+
+            @Override
+            public long fare(CargoTrip t) {
+                return a.fare(t) + b.fare(t);
+            }
+
+            @Override
+            public int crates(CargoTrip t) {
+                return a.crates(t) + b.crates(t);
             }
 
             @Override

@@ -345,6 +345,18 @@ public final class ConsignModule extends EcoModule {
         }
 
         @Override
+        public long fare(CargoTrip t) {
+            long sum = 0;
+            for (FreightJob f : jobsOn(t.id())) sum += Math.max(0, f.fare);
+            return sum;
+        }
+
+        @Override
+        public int crates(CargoTrip t) {
+            return jobsOn(t.id()).size();
+        }
+
+        @Override
         public void ended(CargoTrip t, CargoTrip.Status how) {
             for (Consignment c : on(t.id())) rescue(c);
             for (FreightJob f : jobsOn(t.id())) rescue(f);
