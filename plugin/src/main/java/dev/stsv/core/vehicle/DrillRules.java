@@ -127,20 +127,33 @@ public final class DrillRules {
     }
 
     /**
-     * The blocks {x, y, z} of a layer's face: `width` across (odd, centred on `across`), `height` up from the layer's
-     * floor, which is the floor before it (floorY: the first free block over the ground there) moved by the slope.
-     * From the top row down.
+     * The blocks {x, y, z} mined to open a layer: `width` across (odd, centred on `across`), from its floor (the floor
+     * before it, floorY: the first free block over the ground there, moved by the slope) up `height` blocks; from the
+     * top row down. On a ramp it is opened higher, and the layer before it too: both up to `height` blocks over the
+     * highest of the three floors the vehicle then stands across (this one, the one before: floorY, and the one before
+     * that: floorBehind, or {@link #NO_FLOOR}). A vehicle's box lies level on the highest step under it, so its driver's
+     * head needs that room over the lower steps. Going level that adds nothing: the face is width x height.
      */
-    public static List<int[]> face(Heading h, int layer, int across, int floorY, Slope slope, int width, int height) {
-        List<int[]> out = new ArrayList<>(width * height);
+    public static List<int[]> face(Heading h, int layer, int across, int floorY, int floorBehind, Slope slope, int width, int height) {
+        List<int[]> out = new ArrayList<>(width * (height + 2));
         int bottom = floorY + slope.dy;
-        for (int y = bottom + height - 1; y >= bottom; y--) {
-            for (int k = -(width - 1) / 2; k <= (width - 1) / 2; k++) {
-                int[] c = column(h, layer, across + k);
-                out.add(new int[]{c[0], y, c[1]});
-            }
-        }
+        int top = Math.max(Math.max(bottom, floorY), floorBehind == NO_FLOOR ? bottom : floorBehind) + height - 1;
+        // (the room over the layer before it first: the vehicle moves on as soon as this layer's last block is gone)
+        for (int y = top; y >= floorY + height; y--) row(out, h, layer - h.sign(), across, y, width);
+        for (int y = top; y >= bottom; y--) row(out, h, layer, across, y, width);
         return out;
+    }
+
+    /** {@link #face} with nothing known of the floor two layers back. */
+    public static List<int[]> face(Heading h, int layer, int across, int floorY, Slope slope, int width, int height) {
+        return face(h, layer, across, floorY, NO_FLOOR, slope, width, height);
+    }
+
+    private static void row(List<int[]> out, Heading h, int layer, int across, int y, int width) {
+        for (int k = -(width - 1) / 2; k <= (width - 1) / 2; k++) {
+            int[] c = column(h, layer, across + k);
+            out.add(new int[]{c[0], y, c[1]});
+        }
     }
 
     /** What a block is to the drill. */
@@ -167,11 +180,17 @@ public final class DrillRules {
     /** No floor found. */
     public static final int NO_FLOOR = Integer.MIN_VALUE;
 
-    /** The floor of a column: the highest y from `from` down `depth` blocks with a block that holds a vehicle under it and none in it. */
-    public static int floorOf(Cells c, int x, int z, int from, int depth) {
-        for (int y = from; y >= from - depth; y--) {
-            if (c.floor(x, y - 1, z) && !c.floor(x, y, z)) return y;
+    /**
+     * The floor of a column next to one whose floor is `ref`: the first free block over ground there, found from ref: a
+     * block in the way at ref is a step (up to 2 up), nothing under it a step down (up to `depth`). {@link #NO_FLOOR}:
+     * a wall higher than that, or a hole deeper.
+     */
+    public static int floorOf(Cells c, int x, int z, int ref, int depth) {
+        if (c.floor(x, ref, z)) {
+            for (int y = ref + 1; y <= ref + 2; y++) if (!c.floor(x, y, z)) return y;
+            return NO_FLOOR;
         }
+        for (int y = ref; y >= ref - depth; y--) if (c.floor(x, y - 1, z)) return y;
         return NO_FLOOR;
     }
 
@@ -181,7 +200,7 @@ public final class DrillRules {
      * @param layer  its block index along the heading
      * @param across the middle column across it
      * @param floor  the floor of the layer before it
-     * @param face   its blocks ({@link #face})
+     * @param face   the blocks to mine ({@link #face})
      * @param empty  nothing in it to mine (shown only: where the tunnel would go)
      */
     public record Plan(Heading heading, int layer, int across, int floor, Slope slope, List<int[]> face, boolean empty) {
@@ -191,11 +210,16 @@ public final class DrillRules {
         }
     }
 
-    /** How many layers ahead of its front a drill works: the one it touches and the next, so it need not stop between them. */
-    public static final int AHEAD = 2;
+    /**
+     * How many layers ahead of its front a drill works: as many as its bit reaches over (`reach` blocks ahead of the
+     * vehicle's centre: the cone's tip), at least 2 (the one it touches and the next, so it need not stop between them).
+     */
+    public static int ahead(double half, double reach) {
+        return Math.max(2, (int) Math.floor(reach - half + EDGE) + 1);
+    }
 
     /**
-     * The layer a drill works on now: the nearest of the {@link #AHEAD} layers before its front with anything in its face
+     * The layer a drill works on now: the nearest of the `ahead` layers before its front with anything left in its face
      * (each face from the floor of the layer before it, so stairs go on from the last step whether or not the vehicle
      * has climbed it yet). All of them open: the nearest, marked empty. No floor before the nearest (the vehicle hangs
      * over a hole): null.
@@ -203,23 +227,50 @@ public final class DrillRules {
      * @param y    the vehicle's own height (its collision box's bottom)
      * @param half its front: this far ahead of its centre
      */
-    public static Plan plan(double x, double y, double z, Heading h, Slope slope, double half, int width, int height, Cells c) {
+    public static Plan plan(double x, double y, double z, Heading h, Slope slope, double half, int width, int height, int ahead, Cells c) {
         int first = firstLayer(x, z, h, half), across = lateral(x, z, h);
-        int from = (int) Math.floor(y + 0.01) + 2;
+        int ref = (int) Math.floor(y + 0.01);
         Plan nearest = null;
-        for (int n = 0; n < AHEAD; n++) {
+        int[] back = column(h, first - 2 * h.sign(), across);
+        int behind = floorOf(c, back[0], back[1], ref, 3);
+        for (int n = 0; n < ahead; n++) {
             int layer = first + h.sign() * n;
             int[] before = column(h, layer - h.sign(), across);
-            int floor = floorOf(c, before[0], before[1], from, 6);
+            int floor = floorOf(c, before[0], before[1], behind == NO_FLOOR ? ref : behind, 3);
             if (floor == NO_FLOOR) break;
-            List<int[]> face = face(h, layer, across, floor, slope, width, height);
+            List<int[]> face = face(h, layer, across, floor, behind, slope, width, height);
             boolean empty = true;
             for (int[] b : face) empty &= c.at(b[0], b[1], b[2]) == Cell.AIR;
             Plan p = new Plan(h, layer, across, floor, slope, face, empty);
             if (!empty) return p;
             if (nearest == null) nearest = p;
+            behind = floor;
         }
         return nearest;
+    }
+
+    /**
+     * What is left to mine of a layer, in the order it is mined: `first` block by block, then `last` (the middle column
+     * of the layer itself) all at once.
+     *
+     * <p>Why the middle column goes last and whole: until then it bars the vehicle from the layer. A layer mined from
+     * the top down otherwise lets the vehicle step up onto its last row, one mined from the bottom up lets it drive in
+     * under the rest (its collision box is one block high), and either way the driver's head is in rock.
+     */
+    public record Work(List<int[]> first, List<int[]> last) {
+        public boolean done() {
+            return first.isEmpty() && last.isEmpty();
+        }
+    }
+
+    public static Work work(Plan p, Cells c) {
+        List<int[]> first = new ArrayList<>(), last = new ArrayList<>();
+        for (int[] b : p.face()) {
+            if (c.at(b[0], b[1], b[2]) != Cell.SOLID) continue;
+            boolean middle = (p.heading().alongX() ? b[0] : b[2]) == p.layer() && (p.heading().alongX() ? b[2] : b[0]) == p.across();
+            (middle ? last : first).add(b);
+        }
+        return new Work(first, last);
     }
 
     // ------------------------------------------------------------------------------------------
@@ -259,6 +310,7 @@ public final class DrillRules {
         Set<Long> columns = new HashSet<>();
         int holes = 0;
         for (int[] b : p.face()) {
+            if ((p.heading().alongX() ? b[0] : b[2]) != p.layer()) continue;   // (the room made over the layer before it: no new ground)
             if (!columns.add(((long) b[0] << 32) ^ (b[2] & 0xffffffffL))) continue;
             int drop = 0;
             while (drop <= MAX_DROP && !c.floor(b[0], p.floorAfter() - 1 - drop, b[2])) drop++;

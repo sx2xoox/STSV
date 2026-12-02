@@ -171,7 +171,8 @@ final class VehicleDrill {
         WorldCells cells = new WorldCells(v.world);
         int n = v.spec.squares();
         double half = v.spec.squareOffset(n - 1) + v.spec.squareSize() / 2;
-        DrillRules.Plan plan = DrillRules.plan(v.st.x, v.st.y, v.st.z, d.heading, slope, half, drill.width(), drill.height(), cells);
+        DrillRules.Plan plan = DrillRules.plan(v.st.x, v.st.y, v.st.z, d.heading, slope, half, drill.width(), drill.height(),
+                DrillRules.ahead(half, drill.reach()), cells);
         boolean forward = DriveInput.of(driver.getCurrentInput()).forward();
         DrillRules.Stop stop = DrillRules.Stop.NONE;
         boolean engaged = plan != null && !plan.empty();
@@ -181,7 +182,7 @@ final class VehicleDrill {
             ts.drillCap = drill.pace();
         }
         if (forward && v.cargoViewer == null && (engaged || !d.vein.isEmpty())) {
-            d.progress = Math.min(d.progress + 1, drill.layerTicks() * 2.0);
+            d.progress = Math.min(d.progress + 1, drill.layerTicks() * 4.0);
             if (!d.vein.isEmpty()) {
                 DrillRules.Stop full = mineVein(v, d, driver, drill, cells);
                 if (full != DrillRules.Stop.NONE) stop = full;
@@ -197,32 +198,66 @@ final class VehicleDrill {
         status(v, ts, d, driver, now, turned);
     }
 
+    /** The driver was just told something else on the action bar (a tool switched): the status waits two seconds. */
+    static void hush(VehicleTools.State ts, long now) {
+        if (ts.drill != null) ts.drill.saidAt = now - 20;
+    }
+
     /** Is the drill turning now (its cone spins)? */
     static boolean working(VehicleTools.State ts) {
         return ts.drill != null && ts.drill.working;
     }
 
-    /** Mines what the drill's time allows of the layer's face, from the top. Returns why it stopped (FULL, DENIED), or NONE. */
+    /**
+     * Mines what the drill's time allows of the layer ({@link DrillRules#work}: block by block, its middle column last and
+     * at once). Returns why it stopped (FULL, DENIED), or NONE.
+     */
     private DrillRules.Stop mineFace(LiveVehicle v, State d, Player driver, VehicleToolSpec.Drill drill, DrillRules.Plan plan, WorldCells cells,
                                      long now) {
-        for (int[] c : plan.face()) {
-            if (cells.at(c[0], c[1], c[2]) != DrillRules.Cell.SOLID) continue;
-            d.working = true;
+        DrillRules.Work work = DrillRules.work(plan, cells);
+        if (work.done()) return DrillRules.Stop.NONE;
+        d.working = true;
+        DrillRules.Stop s = DrillRules.Stop.NONE;
+        for (int[] c : work.first()) {
             Block b = v.world.getBlockAt(c[0], c[1], c[2]);
             double need = DrillRules.blockTicks(drill.layerTicks(), drill.width(), drill.height(), b.getType().getHardness());
-            if (d.progress < need || !tools.budget()) return DrillRules.Stop.NONE;
+            if (d.progress < need || !tools.budget(1)) return DrillRules.Stop.NONE;
             d.progress -= need;
-            DrillRules.Stop s = mine(v, d, driver, drill, b);
-            if (s != DrillRules.Stop.NONE) {
-                d.progress = 0;
-                if (s == DrillRules.Stop.DENIED) {   // a protection plugin said no to the break itself: this layer stays shut
-                    d.askedStop = DrillRules.Stop.DENIED;
-                    d.askedAt = now;
+            s = mine(v, d, driver, drill, b);
+            if (s != DrillRules.Stop.NONE) break;
+        }
+        if (s == DrillRules.Stop.NONE && !work.last().isEmpty()) {
+            double need = 0;
+            List<Block> blocks = new ArrayList<>();
+            List<ItemStack> expected = new ArrayList<>();
+            Set<String> thrown = thrown(v);
+            for (int[] c : work.last()) {
+                Block b = v.world.getBlockAt(c[0], c[1], c[2]);
+                blocks.add(b);
+                need += DrillRules.blockTicks(drill.layerTicks(), drill.width(), drill.height(), b.getType().getHardness());
+                for (ItemStack it : b.getDrops(pick, driver)) if (!thrown.contains(kind(it)) && module.cargoAccepts(v.spec, it)) expected.add(it);
+            }
+            if (d.progress < need) return DrillRules.Stop.NONE;
+            if (v.cargo == null) v.cargo = new ItemStack[v.spec.cargo().slots()];
+            if (!DrillRules.fits(v.cargo, expected, it -> module.weightOf(it.asOne()), module.loadWeight(v), module.payload(v), VehicleTools.STACKS)) {
+                s = DrillRules.Stop.FULL;
+            } else {
+                if (!tools.budget(blocks.size())) return DrillRules.Stop.NONE;
+                d.progress -= need;
+                for (Block b : blocks) {
+                    s = mine(v, d, driver, drill, b);
+                    if (s != DrillRules.Stop.NONE) break;
                 }
-                return s;
             }
         }
-        return DrillRules.Stop.NONE;
+        if (s != DrillRules.Stop.NONE) {
+            d.progress = 0;
+            if (s == DrillRules.Stop.DENIED) {   // a protection plugin said no to the break itself: this layer stays shut
+                d.askedStop = DrillRules.Stop.DENIED;
+                d.askedAt = now;
+            }
+        }
+        return s;
     }
 
     /** Takes what the drill's time allows of the vein it follows. Returns FULL when the hold cannot take the next one. */
@@ -237,7 +272,7 @@ final class VehicleDrill {
             }
             d.working = true;
             double need = DrillRules.blockTicks(drill.layerTicks(), drill.width(), drill.height(), b.getType().getHardness());
-            if (d.progress < need || !tools.budget()) return DrillRules.Stop.NONE;
+            if (d.progress < need || !tools.budget(1)) return DrillRules.Stop.NONE;
             d.progress -= need;
             DrillRules.Stop s = mine(v, d, driver, null, b);
             if (s == DrillRules.Stop.FULL) return s;
@@ -412,6 +447,7 @@ final class VehicleDrill {
     /** "터널 드릴 · ↗ 오르막 · 짐칸 62%" on the driver's action bar, while nothing else was just said. */
     private void status(LiveVehicle v, VehicleTools.State ts, State d, Player p, long now, boolean changedNow) {
         if (now - d.saidAt < 60) return;
+        if (v.seatSince != null && v.seatSince.length > 0 && now - v.seatSince[0] < 100) return;   // (the keys shown on getting in stay a while)
         VehicleToolSpec.Tool t = ts.tool();
         int used = v.cargoUsed(), slots = v.spec.cargo().slots();
         int fill = DrillRules.fill(used, slots, module.loadWeight(v), module.payload(v));

@@ -3170,7 +3170,7 @@ public final class VehicleModule implements StsvModule, Listener {
         }
         if (!name.equals("minerals")) return also == null;   // a name nobody knows: no filter
         boolean custom = it.hasItemMeta() && it.getPersistentDataContainer().has(CustomItem.idKey(), PersistentDataType.STRING);
-        return !custom && DrillRules.holdTakes(it.getType().getKey().toString(), it.getType().isBlock());
+        return !custom && DrillRules.holdTakes(it.getType().getKey().toString(), it.getType().isBlock() && it.getType().isOccluding());
     }
 
     /**

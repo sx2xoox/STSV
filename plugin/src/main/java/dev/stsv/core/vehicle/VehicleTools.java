@@ -317,6 +317,7 @@ final class VehicleTools {
             list.append(m == s.mode ? "<white>" + name(s, m) + "</white>" : name(s, m));
         }
         HudModule.flash(p, Lang.mm("vehicle-tool.switched", "tool", name(s, s.mode), "list", list.toString()));
+        VehicleDrill.hush(s, module.ticks());
     }
 
     void switchTo(LiveVehicle v, int mode) {
@@ -612,6 +613,19 @@ final class VehicleTools {
     // ------------------------------------------------------------------------------------------
 
     /** May the tools change one more block this tick (all vehicles share it; the server's load decides how many)? */
+    /** May the tools change n more blocks this tick, all of them or none (a drill's last column goes at once)? */
+    boolean budget(int n) {
+        long now = module.ticks();
+        if (leftTick != now) {
+            leftTick = now;
+            left = ToolRules.budget(Bukkit.getAverageTickTime(), maxMspt, perTick);
+        }
+        // (more than a whole tick's budget is never asked for by what ships; if it is, a full budget lets it through)
+        if (left <= 0 || (left < n && left < ToolRules.budget(Bukkit.getAverageTickTime(), maxMspt, perTick))) return false;
+        left -= n;
+        return true;
+    }
+
     boolean budget() {
         long now = module.ticks();
         if (leftTick != now) {

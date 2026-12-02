@@ -616,6 +616,11 @@ buy:
       - { item: stsv:cargo_kit_vault_cash, price: 1500000 }       # 금고 · 현금 수송
       - { item: stsv:cargo_kit_tank_round, price: 1500000 }       # 위험물 · 원통 탱크
       - { item: stsv:cargo_kit_tank_iso, price: 1500000 }         # 위험물 · ISO 탱크
+      # 5세대 굴착 차량 (광부) + 부품. level: 아무 직업이나 이 레벨 승급을 해야 삼 (5세대 트럭과 같은 조건). 값은 임시 (조정 예정)
+      - { item: stsv:drill_rig, price: 6000000, level: 40 }           # 굴착 차량 (4칸/초 · 짐칸 54칸, 터널 드릴 · 광맥 추적기)
+      - { item: stsv:drill_part_filter, price: 800000, level: 40 }    # 부품 · 선별기 (고른 것은 싣지 않고 버림)
+      - { item: stsv:drill_part_press, price: 800000, level: 40 }     # 부품 · 압축기 (9개 → 블록)
+      - { item: stsv:drill_part_furnace, price: 800000, level: 40 }   # 부품 · 용광로 (원석 → 주괴)
       # 마을버스 (짐칸 없음: 정류장 손님 운송, README "마을버스")
       - { item: stsv:mini_bus, price: 500000 }       # 소형 버스 (10칸/초, 5인승: 손님 4)
       - { item: stsv:village_bus, price: 1500000 }   # 마을버스 (9칸/초, 9인승: 손님 8)

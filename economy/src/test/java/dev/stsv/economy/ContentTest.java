@@ -188,9 +188,19 @@ class ContentTest {
                         "stsv:cargo_van", "stsv:light_truck", "stsv:combine", "stsv:truck5_hangang", "stsv:truck5_baekdu", "stsv:truck5_eunha",
                         "stsv:truck5_taeyang", "stsv:truck5_baram", "stsv:cargo_kit_cargo_flat", "stsv:cargo_kit_cargo_container", "stsv:cargo_kit_cold_box",
                         "stsv:cargo_kit_cold_wing", "stsv:cargo_kit_vault_armor", "stsv:cargo_kit_vault_cash", "stsv:cargo_kit_tank_round",
-                        "stsv:cargo_kit_tank_iso", "stsv:mini_bus", "stsv:village_bus", "stsv:limousine_bus",
+                        "stsv:cargo_kit_tank_iso", "stsv:drill_rig", "stsv:drill_part_filter", "stsv:drill_part_press", "stsv:drill_part_furnace",
+                        "stsv:mini_bus", "stsv:village_bus", "stsv:limousine_bus",
                         "economy:store_license_alley", "economy:store_license_standard", "economy:store_license_large", "stsv:raft", "stsv:rowboat", "stsv:fishing_boat", "stsv:coastal_boat"),
                 vehicles.goods().stream().map(ShopCatalog.Good::id).toList());
+        // 5세대 굴착 차량 and its 부품: sold after a Lv40 promotion in any job (the 5세대 트럭's condition), nothing else has a level on it
+        assertEquals(Map.of("stsv:drill_rig", 6_000_000L, "stsv:drill_part_filter", 800_000L, "stsv:drill_part_press", 800_000L,
+                        "stsv:drill_part_furnace", 800_000L),
+                shop.goods().stream().filter(ShopCatalog.Good::gated).collect(java.util.stream.Collectors.toMap(ShopCatalog.Good::id, ShopCatalog.Good::price)));
+        assertTrue(shop.goods().stream().filter(ShopCatalog.Good::gated).allMatch(g -> g.level() == 40));
+        assertEquals(40, yaml("contracts.yml").getInt("trucks.require-level"), "the same promotion as the 5세대 트럭");
+        // what its hold takes besides vanilla minerals and blocks: the 광부's finds
+        assertEquals(java.util.Set.of("economy:rough_ruby", "economy:rough_sapphire", "economy:meteoric_iron", "economy:rough_crystal"),
+                dev.stsv.economy.job.JobSpec.parse(yaml("jobs.yml"), new ArrayList<>()).miningFinds());
         assertTrue(pieces.contains(furniture.icon()), "a piece is the icon");
         for (String id : pieces) if (shop.sell().containsKey(id)) problems.add("furniture is not sold to the shop: " + id);
         assertTrue(furniture.goods().stream().allMatch(g -> g.price() <= 10000), "every piece 10,000 G at most");

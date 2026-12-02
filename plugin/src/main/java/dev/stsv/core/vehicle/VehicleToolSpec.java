@@ -88,8 +88,10 @@ public record VehicleToolSpec(String base, List<Tool> tools, Shutter shutter, in
      * @param height     the face's height
      * @param veinCap    the most blocks one vein gives
      * @param veinRange  a vein is followed this far from the vehicle (blocks, each axis)
+     * @param reach      how far ahead of the vehicle's centre its bit reaches (blocks: the cone's tip); the layers up to
+     *                   there are opened before the vehicle moves on, so the bit is never drawn inside rock
      */
-    public record Drill(boolean vein, int layerTicks, int width, int height, int veinCap, int veinRange) {
+    public record Drill(boolean vein, int layerTicks, int width, int height, int veinCap, int veinRange, double reach) {
         /** Blocks a second it advances at most while drilling (one layer every layerTicks). */
         public double pace() {
             return 20.0 / layerTicks;
@@ -344,7 +346,9 @@ public record VehicleToolSpec(String base, List<Tool> tools, Shutter shutter, in
             if (cap < 1 || cap > 256) throw new IllegalArgumentException(what + ".drill.vein-cap 은 1 ~ 256");
             if (range < 1 || range > 16) throw new IllegalArgumentException(what + ".drill.vein-range 는 1 ~ 16");
             if (unit != 0) throw new IllegalArgumentException(what + ": 드릴은 끄는 쪽(unit 0)에만");
-            drill = new Drill(t.getBoolean("drill.vein", false), layer, face.get(0), face.get(1), cap, range);
+            double reach = t.getDouble("drill.reach", 0);
+            if (reach < 0 || reach > 6) throw new IllegalArgumentException(what + ".drill.reach 는 0 ~ 6 (블록, 차 가운데에서 드릴 끝까지)");
+            drill = new Drill(t.getBoolean("drill.vein", false), layer, face.get(0), face.get(1), cap, range, reach);
         }
         return new Tool(id, t.getString("name", id), kind, unit, replaces, t.getBoolean("wheels", false),
                 (kind == Kind.NET || kind == Kind.DRILL) && !t.contains("model") ? null : model(t.getString("model"), what + ".model", namespace, modelExists),

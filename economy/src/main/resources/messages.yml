@@ -116,6 +116,10 @@ shop:
   bought-bundle: "<green>구매</green> <white>{name}</white> <gray>({count}개)</gray> {amount}"
   # 한 번에 1개씩만 사는 카테고리 (shop.yml single: true, 가구)
   buy-lore-single: ["", "<gray>가격: </gray>{price} <dark_gray>({count}개)", "<yellow>클릭: 사기 <dark_gray>· 한 번에 1개씩"]
+  # 승급해야 사는 물건 (shop.yml level: 굴착 차량 · 부품)
+  buy-lore-level: "<red>아무 직업 Lv{level} 승급 뒤에 살 수 있어요"
+  buy-lore-level-ok: "<dark_gray>아무 직업 Lv{level} 승급 ✔"
+  why-level: "<red>아무 직업이나 <gold>Lv{level} 승급</gold>을 해야 살 수 있어요."
   # 상점 카테고리 (구매 · 판매 화면)
   category-name: "<white>{name}"
   category-buy: ["<gray>{count}종 · {min} ~ {max}", "<yellow>클릭: 열기"]
@@ -1077,6 +1081,7 @@ codex:
 
 # 하역장 (README "하역장")
 dock:
+  why-work-vehicle: "<red>굴착 차량은 직원에게 맡길 수 없어요. <gray>(직접 몰고 가서 팔아요)"
   event-band: "<gold>{event}</gold> <white>{detail}</white> <gray>· 남은 시간 {left}"
   event-sealed-only: "<dark_gray>사건 값은 사건 중에 화물 검사·봉인한 짐만 (봉인 때 값 그대로)"
   line-event-up: "<color:#ff5f57><b>{event}!</b> {pct}%"

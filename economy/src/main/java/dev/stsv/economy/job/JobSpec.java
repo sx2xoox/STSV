@@ -106,6 +106,19 @@ public record JobSpec(int maxLevel, double a, double b, ChangeCost changeCost, i
     }
 
     /** The specials rolled on an event kind (harvest / catch / break), in file order. */
+    /**
+     * Every custom item mining gives: the 광부's finds (jobs.yml miner.finds.drops: 보석 원석) and the specials that come
+     * from breaking a block (specials from: break: 운철, 수정 원석). Full ids ("economy:rough_ruby"). What a 굴착 차량's hold
+     * takes besides vanilla minerals and blocks.
+     */
+    public java.util.Set<String> miningFinds() {
+        java.util.Set<String> out = new java.util.TreeSet<>();
+        Job miner = jobs.get("miner");
+        if (miner != null && miner.finds() != null) miner.finds().drops().values().forEach(out::addAll);
+        for (Special s : specials("break")) out.add(s.item());
+        return java.util.Collections.unmodifiableSet(out);
+    }
+
     public List<Special> specials(String from) {
         List<Special> out = new ArrayList<>();
         for (Special s : specials.values()) if (s.from().equals(from)) out.add(s);

@@ -830,6 +830,7 @@ vehicle:
   cargo-not-empty: "<red>짐칸을 비워야 회수할 수 있어요."
   cargo-busy: "<red>누군가 짐칸을 보고 있어요."
   cargo-denied: "<red>{owner}님의 짐칸이에요. <dark_gray>(주인 · 허락받은 사람만)"
+  cargo-only-minerals: "<red>굴착 차량 짐칸에는 광물과 블록만 실어요."
   cargo-moving: "<red>멈춘 뒤 짐칸을 열 수 있어요."
   cargo-pulled: "<red>누가 끌고 있는 동안에는 짐칸을 열 수 없어요. <gray>(손을 놓은 뒤)"
   cargo-title: "<dark_gray>{vehicle} 짐칸 ({page}/{pages})"
@@ -930,6 +931,57 @@ vehicle-tool:
   denied-land: "<red>내가 지을 수 없는 땅이라 {tool} 작업을 하지 않아요. <gray>(남의 땅·서버 땅·건축월드)"
   denied-guarded: "<red>도로·하역장·터미널에서는 {tool} 작업을 하지 않아요."
   denied-spawn: "<red>스폰 보호 구역에서는 {tool} 작업을 하지 않아요."
+
+# 굴착 차량 (content/stsv/vehicle_tools.yml drill_rig, README "작업기 · 굴착"). {tool} = 드릴 이름, {part} = 부품 이름
+vehicle-drill:
+  keys: " · Ctrl: 드릴 ({tool}) · F: 부품"
+  status: "{tool} <dark_gray>·</dark_gray> {dir} <dark_gray>·</dark_gray> <gray>짐칸 <white>{fill}%"
+  status-off: "{tool} <dark_gray>·</dark_gray> <gray>짐칸 <white>{fill}%"
+  dir-up: "<#7fe08a>↗ 오르막"
+  dir-level: "<white>→ 수평"
+  dir-down: "<#ffb45c>↘ 내리막"
+  stop-lava: "<red>앞에 용암이 있어요."
+  stop-water: "<aqua>앞에 물이 있어요."
+  stop-cliff: "<yellow>앞이 낭떠러지예요."
+  stop-fixed: "<red>드릴로 못 깨는 블록이 있어요."
+  stop-denied: "<red>여기는 팔 수 없어요."
+  stop-full: "<yellow>짐칸이 가득 찼어요."
+  part-installed: "<green>{part}<green> 달았어요. <gray>운전석에서 F"
+  part-have: "<red>{part}<red>은(는) 이미 달려 있어요."
+  filter-full: "<red>선별기는 {count}종류까지 고를 수 있어요."
+  menu-title: "<dark_gray>굴착 차량 부품"
+  menu-running: "{part} <green>도는 중"
+  menu-stopped: "{part} <gray>멈춤"
+  menu-part-lore:
+    - "<yellow>좌클릭: 켜고 끄기"
+    - "<yellow>쉬프트 우클릭: 떼어 내기"
+  menu-none: "{part} <dark_gray>없음"
+  menu-none-lore:
+    - "<gray>굴착 차량에 들고 우클릭하면 달려요"
+  menu-thrown-empty: "<gray>버릴 것 고르기"
+  menu-thrown-empty-lore:
+    - "<gray>아래 내 가방에서 버릴 것을 누르세요"
+  menu-thrown-lore:
+    - "<red>캐면 버려요"
+    - "<yellow>클릭: 다시 싣기"
+  menu-help: "<gold>부품"
+  menu-help-lore:
+    - "<gray>선별기: 고른 것은 싣지 않고 버림"
+    - "<gray>압축기: 9개를 블록 1개로"
+    - "<gray>용광로: 원석을 주괴로"
+  travel-start: "<gray>굴착 차량을 <white>{world}</white>(으)로 보내요 · {seconds}초"
+  travel-title: "<gold>수송 중…"
+  travel-subtitle: "<gray>{world}(으)로 · 움직이면 취소"
+  travel-countdown: "<gray>굴착 차량 수송까지 <white>{seconds}초"
+  travel-cancelled: "<red>운전석에서 내려서 수송이 취소됐어요."
+  travel-blocked: "<red>도착할 자리가 막혀 있어요."
+  travel-not-here: "<red>지옥 · 엔드에는 굴착 차량을 못 가져가요."
+  travel-arrived-station: "<green>광산 화물역에 도착했어요."
+  travel-arrived-build: "<green>건축월드에 도착했어요."
+  travel-arrived-wild: "<green>야생월드에 도착했어요."
+  station-usage: "<red>/관리자 굴착 화물역 <gray>(지금 선 자리 · 보는 방향) <gray>| <red>화물역 지우기"
+  station-set: "<green>광산 화물역을 정했어요. <gray>{world} {x} {y} {z}"
+  station-cleared: "<gray>광산 화물역을 없앴어요. 굴착 차량은 건축월드 스폰에 도착해요."
 
 # 지게 (가슴 칸에 입는 짐 지게: content/stsv/items/vehicles_misc.yml)
 jige:

@@ -605,7 +605,7 @@ public final class ConsignModule extends EcoModule {
             for (Hauled h : core.vehicles().hauledNear(new Location(w, c[0], c[1], c[2]), 48)) {
                 if (h.id() <= 0 || !p.getUniqueId().equals(h.owner()) || eco.docks().terminalOf(h) != t) continue;
                 VehicleSpec vs = core.vehicles().specOf(h.item());
-                if (vs == null || vs.cargo() == null || vs.water() != null || vs.generation() < 4) {
+                if (vs == null || vs.cargo() == null || vs.water() != null || vs.generation() < 4 || vs.work()) {   // (a 굴착 차량 hauls for nobody)
                     why[0] = "consign.why-generation";
                     continue;
                 }

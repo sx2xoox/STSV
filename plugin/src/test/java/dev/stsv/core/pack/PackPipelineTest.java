@@ -38,6 +38,7 @@ class PackPipelineTest {
     }
 
     private static final Set<String> GLOWING = Set.of("test_machine", "test_greatsword", "test_slash",
+            "drill_rig",   // 굴착 차량 (models/vehicles_drill.py): the roof beacon
             // 5세대 트럭 (models/vehicles_truck5.py): the vault trailers' beacon; the cabs' LED running lights and amber roof
             // markers; every trailer's amber side marker lamps (always on, like a real trailer's)
             "truck5_beacon", "truck5_hangang_cab", "truck5_baekdu_cab", "truck5_eunha_cab", "truck5_taeyang_cab", "truck5_baram_cab",
@@ -125,6 +126,8 @@ class PackPipelineTest {
             "ability_fx_ring_rose", "ability_fx_ring_sky", "ability_fx_ring_flame", "ability_fx_ring_jade", "ability_fx_ring_lilac",
             "ability_fx_crater", "ability_fx_scorch", "ability_fx_dragon_scorch", "ability_fx_fissure", "ability_fx_feather", "ability_fx_shard");
     private static final Set<String> ROTATED = Set.of(
+            // 굴착 차량 (models/vehicles_drill.py): the conveyor and engine cover's slants; the cone's octagonal tiers and picks
+            "drill_rig", "drill_rig_cone",
             // 5세대 트럭 (models/vehicles_truck5.py): the raked screens and cab corners, the tanks' round sections
             "truck5_hangang", "truck5_hangang_cab", "truck5_baekdu", "truck5_baekdu_cab", "truck5_eunha", "truck5_eunha_cab",
             "truck5_taeyang", "truck5_taeyang_cab", "truck5_baram", "truck5_baram_cab", "truck5_box_tank_iso", "truck5_box_tank_round_tank",

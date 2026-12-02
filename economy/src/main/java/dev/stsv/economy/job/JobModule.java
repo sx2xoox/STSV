@@ -89,6 +89,12 @@ public final class JobModule extends EcoModule {
         load();
         every(200L, this::growCrops);
         every(1200L, store::flush);
+        // 굴착 차량: its 광맥 추적기 follows what the 광부 is paid for as ore, and its hold (광물과 블록만) takes the 광부's own
+        // finds too (보석 원석, 운철, 수정 원석: jobs.yml finds and the specials that come from breaking)
+        if (core.vehicles() != null) {
+            core.vehicles().drillOre(b -> ore(b.getType()));
+            core.vehicles().cargoFilter("minerals", it -> miningFinds().contains(Items.key(it)));
+        }
         core.hud().sidebar("eco-job", 20, p -> {
             if (!eco.getConfig().getBoolean("hud.job")) return null;
             String job = job(p.getUniqueId());
@@ -108,13 +114,25 @@ public final class JobModule extends EcoModule {
 
     @Override
     protected void stop() {
+        if (core.vehicles() != null) {
+            core.vehicles().drillOre(null);
+            core.vehicles().cargoFilter("minerals", null);
+        }
         store.flush();
         core.hud().removeSidebar("eco-job");
     }
 
+    /** The custom items mining gives ({@link JobSpec#miningFinds}), as of the last load. */
+    public Set<String> miningFinds() {
+        return miningFinds;
+    }
+
+    private Set<String> miningFinds = Set.of();
+
     private void load() {
         List<String> problems = new ArrayList<>();
         spec = JobSpec.parse(eco.data("jobs.yml"), problems);
+        miningFinds = spec.miningFinds();
         for (JobSpec.Job j : spec.jobs().values()) {
             if (j.finds() == null) continue;
             j.finds().drops().values().forEach(l -> l.forEach(id -> { if (Items.create(id, 1).isEmpty()) problems.add(j.id() + ".finds: 없는 아이템 " + id); }));

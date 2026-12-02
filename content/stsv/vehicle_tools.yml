@@ -243,7 +243,9 @@ box_truck:
 #   parts.spin: work     드릴이 도는 동안만 돎
 #   modules      부품 (들고 우클릭해 달고, 운전석에서 F 로 켜고 끄고 떼어 냄)
 #     kind       filter = 선별기 (slots 종류까지 버림) · press = 압축기 (9개 → 블록) · furnace = 용광로 (ticks 틱에 1개 제련)
-#   드릴 원뿔(drill_rig_cone)은 차 앞 [0, 0.9375, 1.0] 에 붙어 앞뒤 축(z)으로 돎
+#     drill.reach        차 가운데에서 드릴 끝까지 (블록). 거기까지의 겹을 먼저 파서 원뿔이 안 판 돌에 묻히지 않음
+#   오르막 · 내리막은 한 칸 가며 한 칸 오르내리는 계단. 차 상자가 높은 단에 수평으로 걸치므로 그만큼 천장을 더 팜 (오르막 높이 4, 내리막 5)
+#   드릴 원뿔(drill_rig_cone, 배율 1)은 [0, 1.125, 3.0625] 에서 앞뒤 축(z)으로 돎 (docs/admin/drill_models.md)
 # ------------------------------------------------------------------------------------------------
 drill_rig:
   base: "<gray>드릴 끔"
@@ -253,16 +255,16 @@ drill_rig:
       name: "<#e0a23a>터널 드릴"
       kind: drill
       unit: 0
-      drill: { layer-ticks: 12, face: [3, 3] }
+      drill: { layer-ticks: 12, face: [3, 3], reach: 3.9 }
       parts:
-        - { model: drill_rig_cone, at: [0, 0.9375, 1.0], axis: z, spin: work, rate: 32, scale: 2 }
+        - { model: drill_rig_cone, at: [0, 1.125, 3.0625], axis: z, spin: work, rate: 32 }
     - id: vein
       name: "<#7fd6c2>광맥 추적기"
       kind: drill
       unit: 0
-      drill: { layer-ticks: 20, face: [3, 3], vein: true, vein-cap: 64, vein-range: 6 }
+      drill: { layer-ticks: 20, face: [3, 3], reach: 3.9, vein: true, vein-cap: 64, vein-range: 6 }
       parts:
-        - { model: drill_rig_cone, at: [0, 0.9375, 1.0], axis: z, spin: work, rate: 24, scale: 2 }
+        - { model: drill_rig_cone, at: [0, 1.125, 3.0625], axis: z, spin: work, rate: 24 }
   modules:
     - { id: filter, item: drill_part_filter, kind: filter, slots: 9 }
     - { id: press, item: drill_part_press, kind: press }

@@ -1073,6 +1073,8 @@ public final class DockModule extends EcoModule {
      * in the bay of the terminal it was sealed at, the load as it was sealed, not over its payload.
      */
     public String driverRefusal(Hauled h) {
+        // a working machine (the 굴착 차량: vehicle.work) is no hauling truck, whatever its generation
+        if (core.vehicles() != null && core.vehicles().isWork(h.item())) return "dock.why-work-vehicle";
         if (h.moving()) return "driver.why-moving";
         CargoTrip t = sealed.get(h.id());
         if (t == null || sealing.containsKey(h.id())) return "driver.why-not-sealed";

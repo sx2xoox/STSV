@@ -1,10 +1,11 @@
 # 5세대 굴착 차량 (광부): 앞에 큰 원뿔 드릴을 단 궤도 차량. docs/plans/5세대_굴착차량.md · README "작업기 · 굴착"
 # 앞으로 가면 3×3 터널이 뚫리고 캔 것은 짐칸(54칸)으로. 드릴 종류 · 부품은 content/stsv/vehicle_tools.yml drill_rig
 #
-# 충돌 상자는 모델보다 작음 (길이 1.9 · 너비 2.2 → 한 변 1.98 정사각 하나 · 높이 1.0):
-#   한 칸 오르고 한 칸 가는 계단 터널(3×3 을 한 칸씩 올리거나 내려 판 것)을 그대로 오르내리려면 길이 2칸 미만 · 높이 1칸이어야 함
-#   (DrillRules · DrillRampTest: 상자가 걸치는 세 칸의 천장 가운데 가장 낮은 것이 바닥 + 1). 정사각 하나라 터널 안에서 방향을 틀어도 안 걸림.
-#   운전석은 가운데 · 낮게 (앉은 눈높이가 바닥 + 2 아래: 계단 터널에서 머리가 돌에 안 묻힘)
+# 모델은 길이 4.6 · 너비 2.78 · 높이 2.75 (docs/admin/drill_models.md). 충돌 상자는 그보다 작음
+# (길이 1.9 · 너비 2.2 → 한 변 1.98 정사각 하나 · 높이 1.0):
+#   한 칸 가며 한 칸 오르내리는 계단 터널을 물리가 그대로 따라가려면 상자가 세 칸에만 걸쳐야 함 (길이 2칸 미만: DrillRampTest).
+#   정사각 하나라 터널 안에서 방향을 틀어도 벽에 안 걸림. 모델이 상자보다 커서 터널 벽 · 계단 모서리에 조금 묻혀 보일 수 있음
+#   (운전자 머리 위는 DrillRules.face 가 계단에서 천장을 더 파서 비워 둠)
 # work: true         일하는 기계: 5세대이지만 직원에게 맡겨 보내지 않음 (하역장 판매는 다른 탈것처럼)
 # world-travel: true 주인이 운전석에서 /건축월드 · /야생월드 를 쓰면 짐째 같이 감 (건축월드는 /관리자 굴착 화물역 자리)
 # cargo.accepts: minerals   짐칸에는 광물과 블록만 (손으로도 다른 것은 못 넣음)
@@ -40,11 +41,11 @@ drill_rig:
     step-height: 1.0
     size: [1.9, 2.2, 1.0]
     all-terrain: true
-    click-height: 1.4
+    click-height: 1.6
     wheel-radius: 0.375
     wheels: []
     seats:
-      - { at: [0, 0.75, 0] }
+      - { at: [0, 1.1875, 0.5625] }
     horn: { sound: stsv:vehicle.combine.horn, release: stsv:vehicle.combine.horn_end, volume: 1.5,
             vanilla: block.note_block.didgeridoo, pitch: 0.8, times: 2, gap: 3 }
     engine: { sound: stsv:vehicle.combine.engine, volume: 0.5, idle-volume: 0.3, idle-pitch: 0.55, top-pitch: 1.1, segment-ticks: 10 }
@@ -53,7 +54,7 @@ drill_rig:
       payload: 200           # 광석 · 돌은 64개 한 묶음이 무게 1: 54칸을 다 채워도 54. 무게가 아니라 칸이 한계
       accepts: minerals
       behind: 0.0
-      at: [0, 1.0, -0.6]
+      at: [0, 1.72, -0.59]
 
 # ------------------------------------------------------------------------------------------------
 # 부품: 굴착 차량에 들고 우클릭해 닮. 운전석에서 F 로 켜고 끄고 떼어 냄 (vehicle_tools.yml drill_rig.modules)
