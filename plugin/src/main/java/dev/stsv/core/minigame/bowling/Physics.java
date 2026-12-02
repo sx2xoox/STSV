@@ -31,7 +31,7 @@ public final class Physics {
     public static final double RESTITUTION = 0.6;
     /** the change of speed at once (blocks/s) that knocks a standing pin over */
     public static final double TOPPLE = 1.2;
-    /** the hook's sideways pull at its strongest for a spin of level 1 (blocks/s²; 중 twice, 강 three times), and what is left of it after the first pin */
+    /** the sideways pull at its strongest of a ball whose hook is 1 (blocks/s²; a throw's hook multiplies it), and what is left of it after the first pin */
     public static final double HOOK = 5.0, HOOK_AFTER = 0.25;
     /** the ball's speed the hook is measured at: a faster ball is pulled harder, so its path bends only a little less than a slow one's */
     public static final double HOOK_SPEED = 12.5;
@@ -86,7 +86,7 @@ public final class Physics {
 
     private final Body[] pins = new Body[Lane.PINS];
     private final Body ball = new Body(BALL, BALL_M);
-    private int spin;
+    private double spin;
     private boolean inGutter, touched, rolling;
     private int ticks;
 
@@ -178,7 +178,7 @@ public final class Physics {
         ball.r = Lane.BALL_R;
         ball.on = true;
         ball.down = false;
-        spin = l.spin().pull();
+        spin = l.hook();
         inGutter = false;
         touched = false;
         rolling = true;
@@ -236,12 +236,8 @@ public final class Physics {
                 slow(ball, BALL_FRICTION * 3);
                 // a ball that crept into the gutter still reaches the pit
                 if (ball.vz < 2) ball.vz = 2;
-            } else {
-                if (spin != 0) ball.vx += spin * HOOK * hook(ball.z) * (touched ? HOOK_AFTER : 1) * Math.min(1.5, ball.vz / HOOK_SPEED) * DT;
-                slow(ball, BALL_FRICTION);
-            }
-            ball.x += ball.vx * DT;
-            ball.z += ball.vz * DT;
+                ball.z += ball.vz * DT;
+            } else roll(ball, touched ? spin * HOOK_AFTER : spin);
         }
         for (Body b : pins) {
             if (!b.on || !b.moving()) continue;
@@ -279,6 +275,42 @@ public final class Physics {
                 ball.vx = ball.vz = 0;
             } else if (!ball.moving()) ball.on = false;
         }
+    }
+
+    /** One sub-step of the ball rolling free on the lane: the hook's pull, the friction, the move. */
+    private static void roll(Body ball, double hook) {
+        if (hook != 0) ball.vx += hook * HOOK * hook(ball.z) * Math.min(1.5, ball.vz / HOOK_SPEED) * DT;
+        slow(ball, BALL_FRICTION);
+        ball.x += ball.vx * DT;
+        ball.z += ball.vz * DT;
+    }
+
+    /**
+     * Where across the lane this ball is when it passes each of these distances down the lane (zs rising), were the lane
+     * empty and without edges: the very path the ball takes until it meets a pin or a gutter. For fitting a drawn line.
+     */
+    public static double[] trace(Throw t, double[] zs) {
+        Body b = new Body(BALL, BALL_M);
+        b.x = t.x();
+        b.z = Lane.RELEASE_Z;
+        b.vx = Math.sin(t.angle()) * t.speed();
+        b.vz = Math.cos(t.angle()) * t.speed();
+        double[] out = new double[zs.length];
+        int k = 0;
+        while (k < zs.length && zs[k] <= b.z) out[k++] = b.x;
+        double px = b.x, pz = b.z;
+        for (int step = 0; k < zs.length && step < MAX_TICKS * SUBSTEPS; step++) {
+            roll(b, t.hook());
+            if (b.vz <= 0) break;
+            while (k < zs.length && zs[k] <= b.z) {
+                out[k] = px + (b.x - px) * (zs[k] - pz) / (b.z - pz);
+                k++;
+            }
+            px = b.x;
+            pz = b.z;
+        }
+        while (k < zs.length) out[k++] = b.x;
+        return out;
     }
 
     private static void slow(Body b, double friction) {

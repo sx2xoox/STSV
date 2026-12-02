@@ -10,7 +10,7 @@ import java.util.Random;
  * most pins on average when thrown with its own unsteady hand, then throws it with that hand.
  *
  * <p>Candidates: from a few places across the approach, at every standing pin (its middle and a little to either
- * side; with all ten up, round the head pin: the pockets), straight and with each of the six hooks (the aim moved over by how
+ * side; with all ten up, round the head pin: the pockets), with each of nine hooks from hard left to hard right (the aim moved over by how
  * far the hook carries the ball), at two speeds. Each is rolled once as aimed; the best few are rolled again several
  * times with the level's miss, and the best on average wins. The levels differ only in the miss: where they let go,
  * the aim and the speed.</p>
@@ -46,6 +46,8 @@ public final class Bot {
 
     static final double[] PLACES = {1.0, 2.5, 4.0};
     static final double[] SPEEDS = {11.5, 13.5};
+    /** the hooks it tries: nine from the hardest left to the hardest right */
+    static final double[] HOOKS = {-3, -2.25, -1.5, -0.75, 0, 0.75, 1.5, 2.25, 3};
     static final double[] POCKETS = {-0.42, -0.34, -0.26, 0.26, 0.34, 0.42};
     static final double[] SIDES = {-0.22, 0, 0.22};
     /** how many of the best balls are tried again with the miss, and how often each */
@@ -86,10 +88,10 @@ public final class Bot {
     /** The ball with this level's miss on it. */
     static Throw miss(Throw t, Level level, Random rnd) {
         return new Throw(t.x() + rnd.nextGaussian() * level.xNoise, t.angle() + rnd.nextGaussian() * level.aimNoise,
-                t.speed() + rnd.nextGaussian() * level.speedNoise, t.spin()).legal();
+                t.speed() + rnd.nextGaussian() * level.speedNoise, t.hook()).legal();
     }
 
-    /** How far sideways a ball with a spin of level 1 thrown straight down the lane at this speed has gone when it reaches z. */
+    /** How far sideways a ball with a hook of 1 thrown straight down the lane at this speed has gone when it reaches z. */
     static double carry(double speed, double z) {
         double x = 0, vx = 0, vz = speed, at = Lane.RELEASE_Z;
         while (at < z && vz > 1) {
@@ -117,16 +119,16 @@ public final class Bot {
         for (double[] t : targets) {
             for (double x : PLACES) {
                 for (double v : SPEEDS) {
-                    for (Throw.Spin s : Throw.Spin.values()) {
-                        double tx = t[0] - s.pull() * carry(v, t[1] - Lane.BALL_R);
+                    for (double hook : HOOKS) {
+                        double tx = t[0] - hook * carry(v, t[1] - Lane.BALL_R);
                         double angle = Math.atan2(tx - x, t[1] - Lane.RELEASE_Z);
                         if (Math.abs(angle) > Lane.MAX_AIM) continue;
-                        out.add(new Throw(x, angle, v, s));
+                        out.add(new Throw(x, angle, v, hook));
                     }
                 }
             }
         }
-        if (out.isEmpty()) out.add(new Throw(Lane.WIDTH / 2, 0, 12.5, Throw.Spin.STRAIGHT));
+        if (out.isEmpty()) out.add(Throw.straight(Lane.WIDTH / 2, 0, 12.5));
         return out;
     }
 

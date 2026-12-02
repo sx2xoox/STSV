@@ -42,8 +42,9 @@ import java.util.concurrent.CompletableFuture;
  *
  * <h2>A turn</h2> The bowlers take a frame each in turn. The one whose turn it is stands on the approach: the ball
  * waits on the foul line in front of them (where they stand across the lane is where it starts) and a line only they
- * see shows where it will go (where they look, at most 15° off straight; bent by the spin they picked). Holding right
- * click with a hotbar item fills and empties the power gauge; letting go throws. Nothing is timed to the tick: a late
+ * see shows where it will go: straight where they look (at most 15° off), or along the line they drew with the 궤적
+ * 그리기 item (held while the eyes sweep down the lane, then fitted to a path the ball can take: {@link PathFit}). Holding
+ * right click with the 던지기 item fills and empties the power gauge; letting go throws. Nothing is timed to the tick: a late
  * packet only changes the power a little. Then the lane runs ({@link Physics}, a tick at a time) until all is still,
  * the fallen pins are swept, and the next ball or bowler is up.
  */
@@ -71,7 +72,11 @@ final class LaneGame {
         int colour;
         boolean ready, in, left;
         final Score score = new Score();
-        Throw.Spin spin = Throw.Spin.STRAIGHT;
+        /** the line being drawn (while the 궤적 그리기 item is held), and the ball fitted to the last line drawn */
+        PathFit.Stroke stroke;
+        PathFit.Fit path;
+        boolean drawing;
+        int drawStart;
         BossBar power;
         boolean charging;
         int chargeStart;
@@ -109,6 +114,7 @@ final class LaneGame {
     private Seat bowler;
     private int turnTicks, phaseTicks, endTicks;
     private int standingBefore, toppledThisRoll;
+    private Throw lastThrow;
     /** the frame and ball being bowled (1-based), as the bar shows them until the next ball is up */
     private int shownFrame = 1, shownBall = 1;
     private boolean rollSound;
@@ -340,7 +346,7 @@ final class LaneGame {
             p.setFlying(false);
             p.setPlayerTime(6000, false);
             p.setPlayerWeather(WeatherType.CLEAR);
-            game.giveItems(p, s.spin);
+            game.giveItems(p);
             if (!game.teleport(p, spot(AlleyLayout.start(s.colour)))) {
                 out(s, "bowling.left-error");
                 continue;
@@ -429,6 +435,8 @@ final class LaneGame {
         phase = Phase.AIM;
         turnTicks = game.turnSeconds() * 20;
         s.charging = false;
+        stopDraw(s);
+        s.path = null;
         shownFrame = s.score.frame() + 1;
         shownBall = s.score.ball() + 1;
         if (s.score.fresh()) {
@@ -481,7 +489,10 @@ final class LaneGame {
     /** The ball a bowler standing and looking like this would throw at this power. */
     Throw aimOf(Player p, Seat s, double power) {
         Location l = p.getLocation();
-        return new Throw(layout().laneX(index, l.getX()), AlleyLayout.aim(l.getYaw()), Lane.speed(power), s.spin).legal();
+        double x = layout().laneX(index, l.getX());
+        // the line they drew, from where they stand now; none: straight where they look
+        if (s.path != null) return s.path.ball(x, Lane.speed(power));
+        return Throw.straight(x, AlleyLayout.aim(l.getYaw()), Lane.speed(power)).legal();
     }
 
     private void aimTick() {
@@ -501,6 +512,11 @@ final class LaneGame {
             ball.move(x, Lane.RELEASE_Z, false, false);
         }
         double power = MEDIUM;
+        if (s.drawing) {
+            drawTick(s, p);
+            if (--turnTicks <= 0) timeUp(s, p);
+            return;
+        }
         if (s.charging) {
             int heldTicks = tick - s.chargeStart;
             if (p.isSneaking()) {
@@ -525,9 +541,10 @@ final class LaneGame {
     /** Nobody threw in time: the ball rolls straight at medium power from where the bowler stands. */
     private void timeUp(Seat s, Player p) {
         stopCharge(s);
+        stopDraw(s);
         if (p.isHandRaised()) p.clearActiveItem();
         for (Player o : audience()) o.sendMessage(Lang.msg("bowling.time-up", "player", s.label()));
-        throwBall(s, new Throw(layout().laneX(index, p.getLocation().getX()), 0, Lane.speed(MEDIUM), Throw.Spin.STRAIGHT));
+        throwBall(s, Throw.straight(layout().laneX(index, p.getLocation().getX()), 0, Lane.speed(MEDIUM)));
     }
 
     /**
@@ -553,6 +570,7 @@ final class LaneGame {
             return false;
         }
         if (s.charging) return true;
+        stopDraw(s);
         s.charging = true;
         s.chargeStart = tick;
         p.playSound(p, Sound.BLOCK_WOOD_STEP, SoundCategory.MASTER, 0.6f, 1.2f);
@@ -560,17 +578,110 @@ final class LaneGame {
         return true;
     }
 
-    /**
-     * A click on a spin item (side: -1 왼쪽 휨, 0 직구, 1 오른쪽 휨), any time, their turn or not: another side's item
-     * picks it (a hook at 약), the same hook's again makes it stronger (약 → 중 → 강 → 약).
-     */
-    void clickSpin(Player p, int side) {
+    // ------------------------------------------------------------------------------------------
+    // 궤적 그리기: hold right click and sweep the eyes down the lane; the line is fitted to a ball the lane can roll
+    // ------------------------------------------------------------------------------------------
+
+    /** The raw line's colour, and how high over the lane it and the fitted path are drawn. */
+    static final Color STROKE_COLOUR = Color.fromRGB(0xFFFFFF);
+    static final double STROKE_Y = 0.14, PATH_Y = 0.08;
+
+    /** The player pressed right click with the 궤적 그리기 item. Returns true when the use may go on (the line is being drawn). */
+    boolean pressDraw(Player p) {
         Seat s = seat(p.getUniqueId());
-        if (s == null || state != State.PLAYING) return;
-        s.spin = s.spin.click(side);
-        game.markSpin(p, s.spin);
-        HudModule.flash(p, Lang.mm(s.spin.side == 0 ? "bowling.spin-picked" : "bowling.spin-picked-hook", "spin", spinName(s.spin)), 2000);
-        p.playSound(p, Sound.UI_BUTTON_CLICK, SoundCategory.MASTER, 0.4f, 1.1f + 0.15f * s.spin.level);
+        if (s == null || state != State.PLAYING) return false;
+        if (p.isSneaking()) {
+            if (s.drawing) {
+                stopDraw(s);
+                HudModule.flash(p, Lang.mm("bowling.aim-cancelled"), 1200);
+            }
+            return false;
+        }
+        if (bowler != s) {
+            if (bowler != null && phase != Phase.STARTING) HudModule.flash(p, Lang.mm("bowling.not-your-turn", "player", bowler.label()), 1200);
+            return false;
+        }
+        if (phase != Phase.AIM) {
+            HudModule.flash(p, Lang.mm("bowling.wait-rolling"), 1000);
+            return false;
+        }
+        if (s.drawing) return true;
+        stopCharge(s);
+        s.drawing = true;
+        s.drawStart = tick;
+        s.stroke = new PathFit.Stroke();
+        p.playSound(p, Sound.ITEM_BRUSH_BRUSHING_GENERIC, SoundCategory.MASTER, 0.5f, 1.4f);
+        return true;
+    }
+
+    /** Where on the lane's surface the player looks (lane x, lane z), or null when they look up or far away. */
+    double[] lookAt(Player p) {
+        Location eye = p.getEyeLocation();
+        org.bukkit.util.Vector d = eye.getDirection();
+        if (d.getY() > -0.02) return null;
+        double t = (layout().surface() - eye.getY()) / d.getY();
+        if (t <= 0 || t > 64) return null;
+        return new double[]{layout().laneX(index, eye.getX() + d.getX() * t), layout().laneZ(eye.getZ() + d.getZ() * t)};
+    }
+
+    private void drawTick(Seat s, Player p) {
+        int heldTicks = tick - s.drawStart;
+        if (p.isSneaking()) {
+            stopDraw(s);
+            p.clearActiveItem();
+            HudModule.flash(p, Lang.mm("bowling.aim-cancelled"), 1200);
+            return;
+        }
+        if (heldTicks > 3 && !p.isHandRaised()) {
+            releaseDraw(p);
+            return;
+        }
+        double[] at = lookAt(p);
+        if (at != null && s.stroke.add(at[0], at[1])) {
+            double[] q = s.stroke.points().getLast();
+            p.spawnParticle(Particle.DUST, layout().worldX(index, q[0]), layout().surface() + STROKE_Y, layout().worldZ(q[1]), 1, 0, 0, 0, 0,
+                    new Particle.DustOptions(STROKE_COLOUR, 0.8f));
+        }
+        // the whole line again now and then, so its first points do not fade while the rest is drawn
+        if (heldTicks % 8 == 7) drawStroke(p, s.stroke);
+    }
+
+    private void drawStroke(Player p, PathFit.Stroke stroke) {
+        List<double[]> pts = stroke.points();
+        int every = Math.max(1, pts.size() / 40);
+        Particle.DustOptions dust = new Particle.DustOptions(STROKE_COLOUR, 0.8f);
+        for (int i = 0; i < pts.size(); i += every) {
+            double[] q = pts.get(i);
+            p.spawnParticle(Particle.DUST, layout().worldX(index, q[0]), layout().surface() + STROKE_Y, layout().worldZ(q[1]), 1, 0, 0, 0, 0, dust);
+        }
+    }
+
+    /** The player let go of right click with the 궤적 그리기 item: the line is fitted (a line too short is not taken). */
+    void releaseDraw(Player p) {
+        Seat s = seat(p.getUniqueId());
+        if (s == null || !s.drawing) return;
+        PathFit.Stroke stroke = s.stroke;
+        stopDraw(s);
+        if (state != State.PLAYING || phase != Phase.AIM || bowler != s || stroke == null) return;
+        if (!stroke.longEnough()) {
+            HudModule.flash(p, Lang.mm("bowling.draw-short"), 2000);
+            p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BASS, SoundCategory.MASTER, 0.4f, 0.8f);
+            return;
+        }
+        long t0 = System.nanoTime();
+        PathFit.Fit fit = PathFit.fit(stroke, layout().laneX(index, p.getLocation().getX()));
+        game.fitted(System.nanoTime() - t0, stroke.size(), fit);
+        s.path = fit;
+        HudModule.flash(p, Lang.mm("bowling.draw-done"), 2500);
+        p.playSound(p, Sound.BLOCK_NOTE_BLOCK_CHIME, SoundCategory.MASTER, 0.5f, 1.6f);
+        drawStroke(p, stroke);
+        drawLine(p, aimOf(p, s, MEDIUM), s.colour);
+        drawBar();
+    }
+
+    void stopDraw(Seat s) {
+        s.drawing = false;
+        s.stroke = null;
     }
 
     /** The player let go of right click: the throw. */
@@ -596,7 +707,7 @@ final class LaneGame {
     private void drawLine(Player p, Throw t, int colour) {
         List<double[]> path = physics.path(t);
         Color c = Color.fromRGB(ScoreBoard.COLOURS[colour % ScoreBoard.COLOURS.length].value());
-        double y = layout().surface() + 0.08;
+        double y = layout().surface() + PATH_Y;
         Particle.DustOptions dust = new Particle.DustOptions(c, 0.6f);
         double carried = 0.3;
         for (int i = 1; i < path.size(); i++) {
@@ -627,7 +738,7 @@ final class LaneGame {
                 botThrow = null;
             }
             thinking = null;
-            if (botThrow == null) botThrow = new Throw(Lane.WIDTH / 2, 0, Lane.speed(MEDIUM), Throw.Spin.STRAIGHT);
+            if (botThrow == null) botThrow = Throw.straight(Lane.WIDTH / 2, 0, Lane.speed(MEDIUM));
             botThrow = botThrow.legal();
         }
         // the ball slides to where the bot lets go, then it throws
@@ -646,6 +757,10 @@ final class LaneGame {
 
     private void throwBall(Seat s, Throw t) {
         Throw l = t.legal();
+        // the drawn line is for this ball only (the pins will differ)
+        stopDraw(s);
+        s.path = null;
+        lastThrow = l;
         standingBefore = physics.standing();
         toppledThisRoll = 0;
         physics.release(l);
@@ -848,9 +963,9 @@ final class LaneGame {
         }
         boolean aiming = phase == Phase.AIM;
         String turn = Lang.raw(!aiming ? "bowling.bar-rolling" : s.bot ? "bowling.bar-turn-bot" : "bowling.bar-turn", "player", s.label(),
-                "seconds", Math.max(0, (turnTicks + 19) / 20), "spin", spinName(s.spin));
+                "seconds", Math.max(0, (turnTicks + 19) / 20), "aim", Lang.raw(s.path != null ? "bowling.bar-path" : "bowling.bar-straight"));
         gameBar.name(Lang.mm("bowling.bar", "turn", turn, "frame", shownFrame, "ball", shownBall, "score", s.score.total(),
-                "spin", spinName(s.spin)));
+                "aim", "");
         gameBar.color(BAR_COLOURS[s.colour % BAR_COLOURS.length]);
         gameBar.progress(aiming && !s.bot ? Math.clamp(turnTicks / (float) (game.turnSeconds() * 20), 0f, 1f) : 1f);
     }
@@ -1016,14 +1131,6 @@ final class LaneGame {
         }
     }
 
-    /** A spin's name as players read it: 직구, 왼쪽 휨 · 약 ... */
-    static String spinName(Throw.Spin spin) {
-        String side = "bowling.spin-" + spin.sideId();
-        if (spin.level == 0) return Lang.raw(side);
-        String level = "bowling.spin-level-" + spin.level;
-        return Lang.raw("bowling.spin-name", "side", Lang.raw(side), "level", Lang.raw(level));
-    }
-
     static Title.Times times(int in, int stay, int out) {
         return Title.Times.times(Duration.ofMillis(in * 50L), Duration.ofMillis(stay * 50L), Duration.ofMillis(out * 50L));
     }
@@ -1036,6 +1143,11 @@ final class LaneGame {
 
     Seat bowler() {
         return bowler;
+    }
+
+    /** The last ball thrown on this lane (for the admin's list). */
+    Throw lastThrow() {
+        return lastThrow;
     }
 
     Phase phase() {
