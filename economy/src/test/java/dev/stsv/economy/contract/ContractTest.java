@@ -193,9 +193,9 @@ class ContractTest {
         ContractSpec.Metal m = spec().metal();
         assertEquals(1.03, ContractMath.nextMetal(m, 1.0, 0.03), 1e-9);
         assertEquals(1.08, ContractMath.nextMetal(m, 1.0, 0.20), 1e-9, "at most a step a day");
-        assertEquals(0.92, ContractMath.nextMetal(m, 1.0, -0.5), 1e-9);
+        assertEquals(1.12, ContractMath.nextMetal(m, 1.2, -0.5), 1e-9);
         assertEquals(1.30, ContractMath.nextMetal(m, 1.28, 0.08), 1e-9, "never over 1.30");
-        assertEquals(0.85, ContractMath.nextMetal(m, 0.86, -0.08), 1e-9, "never under 0.85");
+        assertEquals(0.96, ContractMath.nextMetal(m, 0.97, -0.08), 1e-9, "never under 0.96: a whole delivery never loses money");
         assertEquals(1.0, ContractMath.nextMetal(m, 1.0, Double.NaN), 1e-9);
         assertEquals(0.05, ContractMath.change(100, 105), 1e-9);
         assertEquals(0, ContractMath.change(0, 105), 1e-9, "nothing recorded: no change");
@@ -211,7 +211,7 @@ class ContractTest {
         ContractSpec.Fresh f = spec().fresh();
         CargoMeter m = new CargoMeter();
         for (int i = 0; i < 600; i++) m.fresh(f, 1, true, 1, 0);
-        assertEquals(0.94, m.value(), 1e-9, "10 minutes driving: -6%");
+        assertEquals(0.965, m.value(), 1e-9, "10 minutes driving: -3.5% (a straight 6,000-block run keeps its best mark)");
         CargoMeter st = new CargoMeter();
         for (int i = 0; i < 300; i++) st.fresh(f, 1, false, 1, 0);
         assertEquals(1, st.value(), 1e-9, "standing 5 minutes: nothing yet");

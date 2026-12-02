@@ -75,7 +75,7 @@ condition:
 
 # 신선 (냉장): 1분에 달릴 때 · 5분 넘게 서 있을 때 떨어지는 양, 바이옴 배수
 fresh:
-  driving: 0.006
+  driving: 0.0035
   standing: 0.012
   standing-after: 300       # 초
   hot: { factor: 1.5, biomes: [desert, badlands, eroded_badlands, wooded_badlands, savanna, savanna_plateau, windswept_savanna] }
@@ -111,7 +111,7 @@ security:
 
 # 금고: 귀금속 시세 (매일 주식 광업 · 철강 업종의 전날 움직임을 따라감)
 metal:
-  min: 0.85
+  min: 0.96
   max: 1.30
   start: 1.0
   step: 0.08                # 하루에 움직이는 최대
