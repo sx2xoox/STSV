@@ -181,22 +181,18 @@ class ContentTest {
         ShopCatalog.BuyCategory supplies = shop.buyCategories().stream().filter(c -> c.id().equals("supplies")).findFirst().orElseThrow();
         assertTrue(supplies.goods().stream().anyMatch(g -> g.id().equals("stsv:blank_canvas") && g.price() <= 500), "a canvas is cheap");
         assertTrue(supplies.goods().stream().anyMatch(g -> g.id().equals("stsv:paint_brush")));
-        // vehicles: generations 1-4, the 5th generation's semi trucks and their trailer kits, and the boats 1-4 are sold, one at a time
+        // vehicles: generations 1-4 and the boats 1-4 are sold, one at a time. The 5th generation (semi trucks, trailer kits, the
+        // 굴착 차량 and its 부품) is shelved (2026-12-02): off the shop, its items and code kept
         ShopCatalog.BuyCategory vehicles = shop.buyCategories().stream().filter(c -> c.id().equals("vehicles")).findFirst().orElseThrow();
         assertTrue(vehicles.single(), "one vehicle a purchase");
         assertEquals(List.of("stsv:jige", "stsv:hand_cart", "stsv:cargo_bicycle", "stsv:ox_cart", "stsv:delivery_scooter", "stsv:power_tiller",
-                        "stsv:cargo_van", "stsv:light_truck", "stsv:combine", "stsv:truck5_hangang", "stsv:truck5_baekdu", "stsv:truck5_eunha",
-                        "stsv:truck5_taeyang", "stsv:truck5_baram", "stsv:cargo_kit_cargo_flat", "stsv:cargo_kit_cargo_container", "stsv:cargo_kit_cold_box",
-                        "stsv:cargo_kit_cold_wing", "stsv:cargo_kit_vault_armor", "stsv:cargo_kit_vault_cash", "stsv:cargo_kit_tank_round",
-                        "stsv:cargo_kit_tank_iso", "stsv:drill_rig", "stsv:drill_part_filter", "stsv:drill_part_press", "stsv:drill_part_furnace",
+                        "stsv:cargo_van", "stsv:light_truck", "stsv:combine",
                         "stsv:mini_bus", "stsv:village_bus", "stsv:limousine_bus",
                         "economy:store_license_alley", "economy:store_license_standard", "economy:store_license_large", "stsv:raft", "stsv:rowboat", "stsv:fishing_boat", "stsv:coastal_boat"),
                 vehicles.goods().stream().map(ShopCatalog.Good::id).toList());
-        // 5세대 굴착 차량 and its 부품: sold after a Lv40 promotion in any job (the 5세대 트럭's condition), nothing else has a level on it
-        assertEquals(Map.of("stsv:drill_rig", 6_000_000L, "stsv:drill_part_filter", 800_000L, "stsv:drill_part_press", 800_000L,
-                        "stsv:drill_part_furnace", 800_000L),
-                shop.goods().stream().filter(ShopCatalog.Good::gated).collect(java.util.stream.Collectors.toMap(ShopCatalog.Good::id, ShopCatalog.Good::price)));
-        assertTrue(shop.goods().stream().filter(ShopCatalog.Good::gated).allMatch(g -> g.level() == 40));
+        assertTrue(shop.goods().stream().noneMatch(g -> g.id().startsWith("stsv:truck5_") || g.id().startsWith("stsv:cargo_kit_") || g.id().startsWith("stsv:drill_")),
+                "the shelved 5th generation is not sold");
+        assertTrue(shop.goods().stream().noneMatch(ShopCatalog.Good::gated), "nothing with a level on it now");
         assertEquals(40, yaml("contracts.yml").getInt("trucks.require-level"), "the same promotion as the 5세대 트럭");
         // what its hold takes besides vanilla minerals and blocks: the 광부's finds
         assertEquals(java.util.Set.of("economy:rough_ruby", "economy:rough_sapphire", "economy:meteoric_iron", "economy:rough_crystal"),

@@ -603,24 +603,25 @@ buy:
       - { item: stsv:light_truck, price: 2000000 }   # 1톤 트럭 (무게 1,000)
       - { item: stsv:combine, price: 2000000 }       # 소형 콤바인 + 짐칸 (무게 900, 수확기 · 파종기)
       # 5세대 대형 트럭 (아무 직업 Lv40 승급 · 한 사람 3대까지, 사면 트레일러를 고름: contracts.yml trucks) + 트레일러 키트 (터미널 정비 칸)
-      - { item: stsv:truck5_hangang, price: 5500000 }   # 한강모터스 (9칸/초 · 적재 1,100 · 잘 돎)
-      - { item: stsv:truck5_baekdu, price: 6500000 }    # 백두중공업 (8.5 · 1,300 · 크게 돎)
-      - { item: stsv:truck5_eunha, price: 7000000 }     # 은하트럭 (9 · 1,250 · 보통)
-      - { item: stsv:truck5_taeyang, price: 6500000 }   # 태양자동차 (9.5 · 1,150 · 크게 돎)
-      - { item: stsv:truck5_baram, price: 6000000 }     # 바람기계 (9.5 · 1,050 · 잘 돎)
-      - { item: stsv:cargo_kit_cargo_flat, price: 500000 }        # 일반 카고 · 평판
-      - { item: stsv:cargo_kit_cargo_container, price: 500000 }   # 일반 카고 · 컨테이너
-      - { item: stsv:cargo_kit_cold_box, price: 1500000 }         # 냉장 · 냉동 박스
-      - { item: stsv:cargo_kit_cold_wing, price: 1500000 }        # 냉장 · 윙바디
-      - { item: stsv:cargo_kit_vault_armor, price: 1500000 }      # 금고 · 장갑 박스
-      - { item: stsv:cargo_kit_vault_cash, price: 1500000 }       # 금고 · 현금 수송
-      - { item: stsv:cargo_kit_tank_round, price: 1500000 }       # 위험물 · 원통 탱크
-      - { item: stsv:cargo_kit_tank_iso, price: 1500000 }         # 위험물 · ISO 탱크
+      # 5세대 보류 (2026-12-02): 대형 트럭 · 트레일러 키트 · 굴착 차량 · 부품은 상점에서 내림 (코드 · 아이템은 그대로, 이미 가진 것은 계속 씀)
+      # - { item: stsv:truck5_hangang, price: 5500000 }   # 한강모터스 (9칸/초 · 적재 1,100 · 잘 돎)
+      # - { item: stsv:truck5_baekdu, price: 6500000 }    # 백두중공업 (8.5 · 1,300 · 크게 돎)
+      # - { item: stsv:truck5_eunha, price: 7000000 }     # 은하트럭 (9 · 1,250 · 보통)
+      # - { item: stsv:truck5_taeyang, price: 6500000 }   # 태양자동차 (9.5 · 1,150 · 크게 돎)
+      # - { item: stsv:truck5_baram, price: 6000000 }     # 바람기계 (9.5 · 1,050 · 잘 돎)
+      # - { item: stsv:cargo_kit_cargo_flat, price: 500000 }        # 일반 카고 · 평판
+      # - { item: stsv:cargo_kit_cargo_container, price: 500000 }   # 일반 카고 · 컨테이너
+      # - { item: stsv:cargo_kit_cold_box, price: 1500000 }         # 냉장 · 냉동 박스
+      # - { item: stsv:cargo_kit_cold_wing, price: 1500000 }        # 냉장 · 윙바디
+      # - { item: stsv:cargo_kit_vault_armor, price: 1500000 }      # 금고 · 장갑 박스
+      # - { item: stsv:cargo_kit_vault_cash, price: 1500000 }       # 금고 · 현금 수송
+      # - { item: stsv:cargo_kit_tank_round, price: 1500000 }       # 위험물 · 원통 탱크
+      # - { item: stsv:cargo_kit_tank_iso, price: 1500000 }         # 위험물 · ISO 탱크
       # 5세대 굴착 차량 (광부) + 부품. level: 아무 직업이나 이 레벨 승급을 해야 삼 (5세대 트럭과 같은 조건). 값은 임시 (조정 예정)
-      - { item: stsv:drill_rig, price: 6000000, level: 40 }           # 굴착 차량 (4칸/초 · 짐칸 54칸, 앞으로 가면 3×3 터널)
-      - { item: stsv:drill_part_filter, price: 800000, level: 40 }    # 부품 · 선별기 (고른 것은 싣지 않고 버림)
-      - { item: stsv:drill_part_press, price: 800000, level: 40 }     # 부품 · 압축기 (9개 → 블록)
-      - { item: stsv:drill_part_furnace, price: 800000, level: 40 }   # 부품 · 용광로 (원석 → 주괴)
+      # - { item: stsv:drill_rig, price: 6000000, level: 40 }           # 굴착 차량 (4칸/초 · 짐칸 54칸, 앞으로 가면 3×3 터널)
+      # - { item: stsv:drill_part_filter, price: 800000, level: 40 }    # 부품 · 선별기 (고른 것은 싣지 않고 버림)
+      # - { item: stsv:drill_part_press, price: 800000, level: 40 }     # 부품 · 압축기 (9개 → 블록)
+      # - { item: stsv:drill_part_furnace, price: 800000, level: 40 }   # 부품 · 용광로 (원석 → 주괴)
       # 마을버스 (짐칸 없음: 정류장 손님 운송, README "마을버스")
       - { item: stsv:mini_bus, price: 500000 }       # 소형 버스 (10칸/초, 5인승: 손님 4)
       - { item: stsv:village_bus, price: 1500000 }   # 마을버스 (9칸/초, 9인승: 손님 8)
