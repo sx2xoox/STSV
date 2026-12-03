@@ -57,6 +57,8 @@ public final class EcoPlugin extends JavaPlugin {
     private MailModule mail;
     private dev.stsv.economy.digest.DigestModule digest;
     private ActivityModule activity;
+    private dev.stsv.economy.stats.WorkModule work;
+    private dev.stsv.economy.stats.ScoresModule scores;
     private ShopModule shop;
     private MarketModule market;
     private dev.stsv.economy.market.BuyOrderModule orders;
@@ -118,6 +120,7 @@ public final class EcoPlugin extends JavaPlugin {
         add(mail = new MailModule(this));
         add(digest = new dev.stsv.economy.digest.DigestModule(this));   // before what posts to it (land, auction, requests, rank, stocks)
         add(activity = new ActivityModule(this));
+        add(work = new dev.stsv.economy.stats.WorkModule(this));   // 관리자 성적: active / AFK minutes (before what reports to it)
         add(jobs = new JobModule(this));
         add(machines = new MachineModule(this));
         add(shop = new ShopModule(this));
@@ -151,6 +154,7 @@ public final class EcoPlugin extends JavaPlugin {
         add(hwatu = new dev.stsv.economy.hwatu.HwatuModule(this));   // before the ranking: chips are part of net worth
         add(rank = new RankModule(this));
         add(metrics = new MetricsModule(this));   // last: its daily report reads what the others did
+        add(scores = new dev.stsv.economy.stats.ScoresModule(this));   // 관리자 성적 (command, web page): reads them all
         StallRemoval.run(this, core.db());
         core.economy().feeWaiver(this::feesWaived);   // 수수료 면제 covers /송금 too
         getServer().getPluginManager().registerEvents(new PvpRule(this), this);
@@ -252,6 +256,8 @@ public final class EcoPlugin extends JavaPlugin {
     /** 자리 비운 사이: notices kept for a player's next join (DigestModule#post / #tell) */
     public dev.stsv.economy.digest.DigestModule digest() { return digest; }
     public ActivityModule activity() { return activity; }
+    public dev.stsv.economy.stats.WorkModule work() { return work; }
+    public dev.stsv.economy.stats.ScoresModule scores() { return scores; }
     public ShopModule shop() { return shop; }
     public StockModule stocks() { return stocks; }
     public FishingModule fishing() { return fishing; }

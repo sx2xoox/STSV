@@ -260,6 +260,7 @@ final class FishAuction implements Listener {
         }
         long now = System.currentTimeMillis();
         if (paid > 0) STSVPlugin.get().economy().move(null, owner, paid, EconomyStore.Kind.FAUCET, "fish_auction", m.dock.name() + ": " + items);
+        if (paid > 0 && eco.work() != null) eco.work().sale(owner, "fish_auction", m.dock.name() + ": " + items, paid);   // 관리자 성적
         docks.logSale(new DockStore.Sale(now, m.dock.name(), h.id(), owner, p.getUniqueId(), items.toString(), paid, 0, h.trip().odometer()));
         eco.getLogger().info("[위판] " + m.dock.name() + ": " + p.getName() + " 님이 " + h.name() + " #" + h.id() + " (주인 " + h.ownerName()
                 + ") 의 어획 상자를 " + paid + " G 에 팜: " + items);

@@ -225,6 +225,12 @@ public final class DockModule extends EcoModule {
         p.put("hint", Lang.raw(f >= 1 ? "event.dock-hint-up" : "event.dock-hint-down", "dock", p.get("dock"), "category", catName, "pct", pct));
     }
 
+    /** 관리자 성적: has this player a sealed load on its way to a dock (any vehicle, a 지게)? */
+    public boolean carrying(java.util.UUID player) {
+        for (CargoTrip t : sealed.values()) if (player.equals(t.owner())) return true;
+        return false;
+    }
+
     /** The running events' effects at the docks. */
     List<DockBoost> boosts() {
         return DockBoost.of(eco.events().active(), now());
@@ -798,6 +804,10 @@ public final class DockModule extends EcoModule {
         }
         long own = paid;
         if (own > 0) core.economy().move(null, owner, own, EconomyStore.Kind.FAUCET, "dock_sell", s.dock.name() + ": " + items);
+        if (eco.work() != null) {   // 관리자 성적: the money by producing job, the seller was hauling
+            if (own > 0) eco.work().sale(owner, "dock_sell", s.dock.name() + ": " + items, own);
+            eco.work().hauled(p);
+        }
         if (paid > 0) core.profiles().add(p.getUniqueId(), "dock_sales", 1);   // missions: a sale at a dock (README "미션")
         store.log(new DockStore.Sale(now(), s.dock.name(), h.id(), owner, p.getUniqueId(), items.toString(), paid, straight, odometer));
         eco.getLogger().info("[하역장] " + s.dock.name() + ": " + p.getName() + " 님이 " + h.name() + " #" + Math.abs(h.id()) + " (주인 "
@@ -1455,6 +1465,7 @@ public final class DockModule extends EcoModule {
                 return;
             }
             sealed.put(id, t);
+            if (eco.work() != null && p.isOnline()) eco.work().hauled(p);   // 관리자 성적
             eco.getLogger().info("[출발 터미널] " + in.terminal.name() + ": " + p.getName() + " 님이 " + vehicleName + " #" + Math.abs(id) + " 검사, "
                     + to.name() + " 하역장으로 봉인 (" + t.total() + " G, 매입가 " + Dock.percent(t.ratio()) + "%): " + CargoTrip.words(t.manifest()));
             if (on.broken) {   // its 지게's wearer teleported while it was being stored

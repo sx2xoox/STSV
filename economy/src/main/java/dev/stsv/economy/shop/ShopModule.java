@@ -267,6 +267,7 @@ public final class ShopModule extends EcoModule implements DailyListener {
         long tax = incomeTax.tax(store.income(who), paid);
         store.addIncome(who, paid);
         if (paid > 0) core.economy().move(null, p.getUniqueId(), paid, EconomyStore.Kind.FAUCET, "shop_sell", id + " x" + removed);
+        if (paid > 0 && eco.work() != null) eco.work().sale(p.getUniqueId(), "shop_sell", id + " x" + removed, paid);   // 관리자 성적
         if (tax > 0) core.economy().withdraw(p.getUniqueId(), tax, "shop_income_tax");
         core.profiles().add(p.getUniqueId(), "shop_sold", removed);
         core.profiles().add(p.getUniqueId(), "shop_income", paid - tax);
@@ -506,6 +507,7 @@ public final class ShopModule extends EcoModule implements DailyListener {
         int removed = Items.remove(p.getInventory(), same, n);
         long paid = (long) Math.floor(o.pay(done, removed));
         if (paid > 0) core.economy().move(null, p.getUniqueId(), paid, EconomyStore.Kind.FAUCET, "urgent_order", id + " x" + removed);
+        if (paid > 0 && eco.work() != null) eco.work().sale(p.getUniqueId(), "urgent_order", id + " x" + removed, paid);   // 관리자 성적
         java.util.Map<String, String> params = new java.util.LinkedHashMap<>(e.params());
         String by = "by." + p.getUniqueId();
         if (!params.containsKey(by) && eco.stamps() != null) eco.stamps().event(p.getUniqueId());   // 도장: the first delivery to this 행사

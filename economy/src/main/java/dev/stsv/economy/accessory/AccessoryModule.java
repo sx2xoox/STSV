@@ -226,6 +226,22 @@ public final class AccessoryModule extends EcoModule {
         return create(rollNew(null, g));
     }
 
+    /** 관리자 성적: what a player wears, "광맥 탐지 · 전설 +3 · Lv12" per accessory. Main thread. */
+    public List<String> wornSummary(java.util.UUID player) {
+        List<String> out = new ArrayList<>();
+        ItemStack[] worn = store.allWorn().get(player);
+        if (worn == null) return out;
+        for (ItemStack it : worn) {
+            Accessory a = read(it);
+            if (a == null) continue;
+            AccessorySpec.Effect e = spec.effects().get(a.effect);
+            AccessorySpec.Grade g = spec.grades().get(a.grade);
+            out.add((e == null ? a.effect : dev.stsv.core.util.Text.plain(e.name())) + " · " + (g == null ? a.grade : dev.stsv.core.util.Text.plain(g.name()))
+                    + (a.enhance > 0 ? " +" + a.enhance : "") + " · Lv" + spec.levelFor(a.xp));
+        }
+        return out;
+    }
+
     public static Accessory read(ItemStack it) {
         if (it == null || it.isEmpty() || !it.hasItemMeta()) return null;
         return Accessory.decode(it.getItemMeta().getPersistentDataContainer().get(KEY, PersistentDataType.STRING));

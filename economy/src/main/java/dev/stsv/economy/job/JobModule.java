@@ -317,6 +317,7 @@ public final class JobModule extends EcoModule {
     private void reward(Player p, String action, String thing, double times) {
         // 길라잡이: what is done in the tutorial counts there only (no XP, stats, missions or achievements)
         if (eco.guide() != null && eco.guide().jobAction(p, action, thing, times)) return;
+        if (eco.work() != null) eco.work().jobAction(p, action, times);   // 관리자 성적: what this minute was spent on
         // 업적 stats: counted for everyone, job or not
         String stat = switch (action) {
             case "break" -> "ores_mined";

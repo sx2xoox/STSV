@@ -280,6 +280,26 @@ public final class MachineModule extends EcoModule {
         return settings.forMachine(m.spec);
     }
 
+    /**
+     * 관리자 성적: the machines each owner has set up, as "세공대 3강 ×2" (by kind, highest tier first). Main thread.
+     */
+    public Map<UUID, List<String>> ownedSummary() {
+        Map<UUID, Map<String, int[]>> by = new java.util.HashMap<>();
+        for (Machine m : machines.values()) {
+            if (m.owner == null) continue;
+            by.computeIfAbsent(m.owner, k -> new java.util.TreeMap<>()).computeIfAbsent(m.spec.name(), k -> new int[5])[Math.clamp(m.tier, 0, 4)]++;
+        }
+        Map<UUID, List<String>> out = new java.util.HashMap<>();
+        by.forEach((owner, kinds) -> {
+            List<String> lines = new java.util.ArrayList<>();
+            kinds.forEach((name, tiers) -> {
+                for (int t = 4; t >= 0; t--) if (tiers[t] > 0) lines.add(name + " " + t + "강" + (tiers[t] > 1 ? " ×" + tiers[t] : ""));
+            });
+            out.put(owner, lines);
+        });
+        return out;
+    }
+
     /** The machine an item is made on (its first recipe), or null. */
     public String madeOn(String item) {
         return madeOn.get(item);
