@@ -66,9 +66,9 @@ public final class ScoresModule extends EcoModule {
         core.admin().add(EcoPlugin.ADMIN_OWNER, "성적", "[기간 일수=7] [플레이어|직업|웹 [새토큰]]",
                 "관리자 성적: 플레이어별 접속·활동(AFK 제외)·수입·시간당 수입·일의 종류, 직업별 활동 시간당 수입. 웹 = 웹 페이지 주소와 토큰",
                 this::command, this::complete);
-        if (cfgBool("enabled", false)) startWeb();
-        if (cfgBool("export-file", true)) {
-            long every = Math.max(1, eco.getConfig().getLong("admin-web.export-minutes", 10)) * 1200L;
+        if (eco.getConfig().getBoolean("admin-web.enabled")) startWeb();
+        if (eco.getConfig().getBoolean("admin-web.export-file")) {
+            long every = Math.max(1, eco.getConfig().getLong("admin-web.export-minutes")) * 1200L;
             tasksLater(1200L, this::export);
             every(every, this::export);
         }
@@ -79,10 +79,6 @@ public final class ScoresModule extends EcoModule {
         if (web != null) web.stop();
         web = null;
         cache.clear();
-    }
-
-    private boolean cfgBool(String key, boolean def) {
-        return eco.getConfig().getBoolean("admin-web." + key, def);
     }
 
     private void tasksLater(long ticks, Runnable r) {
@@ -244,7 +240,7 @@ public final class ScoresModule extends EcoModule {
 
     /** The token: config admin-web.token, else the one generated and kept in the database. */
     private String token(boolean announce) {
-        String t = eco.getConfig().getString("admin-web.token", "");
+        String t = eco.getConfig().getString("admin-web.token");
         if (t != null && !t.isBlank()) return t.trim();
         String kept = eco.kv().get(TOKEN_KEY);
         if (kept != null && !kept.isBlank()) return kept;
@@ -260,18 +256,18 @@ public final class ScoresModule extends EcoModule {
     }
 
     String url(boolean withToken) {
-        String base = eco.getConfig().getString("admin-web.public-url", "");
+        String base = eco.getConfig().getString("admin-web.public-url");
         if (base == null || base.isBlank()) {
             String ip = Bukkit.getIp();
-            base = "http://" + (ip == null || ip.isBlank() ? "<서버 주소>" : ip) + ":" + eco.getConfig().getInt("admin-web.port", 8125);
+            base = "http://" + (ip == null || ip.isBlank() ? "<서버 주소>" : ip) + ":" + eco.getConfig().getInt("admin-web.port");
         }
         if (base.endsWith("/")) base = base.substring(0, base.length() - 1);
         return base + "/" + (withToken ? "?token=" + token(true) : "");
     }
 
     private void startWeb() {
-        String bind = eco.getConfig().getString("admin-web.bind", "0.0.0.0");
-        int port = eco.getConfig().getInt("admin-web.port", 8125);
+        String bind = eco.getConfig().getString("admin-web.bind");
+        int port = eco.getConfig().getInt("admin-web.port");
         AdminWeb w = new AdminWeb(bind, port, new WebAuth(token(true)), days -> board(days).thenApply(Scores::json), this::livePage, eco.getLogger());
         try {
             w.start();
@@ -347,7 +343,7 @@ public final class ScoresModule extends EcoModule {
 
     private void web(CommandSender s, String arg) {
         if ("새토큰".equals(arg)) {
-            String cfg = eco.getConfig().getString("admin-web.token", "");
+            String cfg = eco.getConfig().getString("admin-web.token");
             if (cfg != null && !cfg.isBlank()) {
                 s.sendMessage(Text.msg("<red>config.yml 의 admin-web.token 을 쓰는 중입니다. 그 값을 바꾸고 서버를 다시 켜세요."));
                 return;
@@ -362,7 +358,7 @@ public final class ScoresModule extends EcoModule {
             s.sendMessage(Text.msg("<green>새 토큰을 만들었습니다. 예전 주소·로그인은 더 이상 열리지 않습니다."));
         }
         boolean on = web != null;
-        s.sendMessage(Text.msg("<white>관리자 웹 페이지: " + (on ? "<green>켜짐" : cfgBool("enabled", false) ? "<red>켜지 못함 (콘솔 확인)" : "<gray>꺼짐 (config.yml admin-web.enabled)")));
+        s.sendMessage(Text.msg("<white>관리자 웹 페이지: " + (on ? "<green>켜짐" : eco.getConfig().getBoolean("admin-web.enabled") ? "<red>켜지 못함 (콘솔 확인)" : "<gray>꺼짐 (config.yml admin-web.enabled)")));
         if (on) {
             String u = url(true);
             String esc = MiniMessage.miniMessage().escapeTags(u);
@@ -370,7 +366,7 @@ public final class ScoresModule extends EcoModule {
                     + "<gray><click:copy_to_clipboard:'" + u + "'>[복사]</click>"));
             s.sendMessage(Text.mm(" <dark_gray>주소의 토큰은 비밀번호입니다. 다른 사람에게 보이지 않게. 새로 만들기: /관리자 성적 웹 새토큰"));
         }
-        if (cfgBool("export-file", true)) s.sendMessage(Text.mm(" <gray>파일: " + MiniMessage.miniMessage().escapeTags(exportPath().toString())
-                + " (" + Math.max(1, eco.getConfig().getLong("admin-web.export-minutes", 10)) + "분마다)"));
+        if (eco.getConfig().getBoolean("admin-web.export-file")) s.sendMessage(Text.mm(" <gray>파일: " + MiniMessage.miniMessage().escapeTags(exportPath().toString())
+                + " (" + Math.max(1, eco.getConfig().getLong("admin-web.export-minutes")) + "분마다)"));
     }
 }
