@@ -208,10 +208,10 @@ class DockTest {
         assertEquals(0.9, g.ratio(), 1e-9);
         assertEquals(358 * 0.9 / 500, w.weight("economy:polished_pearl"), 1e-9, "연마 진주 (was 0.2: 805 G per weight)");
         assertEquals(68 * 0.9 / 500, w.weight("economy:stone_lantern"), 1e-9, "석등 (was 8: 8 G per weight)");
-        assertEquals(231 * 0.9 / 500, w.weight("economy:ruby_ring"), 1e-9, "루비 반지");
+        assertEquals(393 * 0.9 / 500, w.weight("economy:ruby_ring"), 1e-9, "루비 반지 (2026-12 광부·대장장이 사슬 ×1.7: was 231)");
         assertEquals(77 * 0.9 / 500, w.weight("economy:kimchi"), 1e-9, "김치");
-        assertEquals(151 * 0.9 / 500, w.weight("economy:oak_barrel"), 1e-9, "참나무통");
-        assertEquals(3695 * 0.9 / 500, w.weight("economy:jeweled_crown"), 1e-9, "보석 왕관: dear, so heavy");
+        assertEquals(249 * 0.9 / 500, w.weight("economy:oak_barrel"), 1e-9, "참나무통 (2026-12 대장장이 사슬: was 151)");
+        assertEquals(5285 * 0.9 / 500, w.weight("economy:jeweled_crown"), 1e-9, "보석 왕관: dear, so heavy (2026-12 광부 사슬: was 3695)");
         assertTrue(w.weight("economy:flour") > 0 && !w.isRaw("economy:flour"), "flour: a recipe input, but the dock buys it");
         assertTrue(w.weight("economy:cut_diamond") > 0 && !w.isRaw("economy:cut_diamond"), "an intermediate the dock buys");
         // a dock paying more (/관리자 하역장 가격 110) pays more per weight; the weights stay as they are (one table for every dock)

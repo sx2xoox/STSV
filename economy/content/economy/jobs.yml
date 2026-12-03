@@ -291,13 +291,13 @@ jobs:
 # value = 거래 참고가 (G): 이 재료를 쓰는 레시피의 기준가 계산과 도감·설명에 쓰임 (BalanceTest).
 # 4세대 재료: 상점·하역장이 사지 않음 (특별 재료처럼 거래 참고가만). 4강 기계에서 만들고 승급·장신구·4세대 고급품에 씀
 materials:
-  economy:gem_dust: { job: miner, value: 82 }
+  economy:gem_dust: { job: miner, value: 139 }
   economy:hanji: { job: farmer, value: 54 }
   economy:fish_glue: { job: fisher, value: 136 }
-  economy:tempering_stone: { job: blacksmith, value: 780 }
+  economy:tempering_stone: { job: blacksmith, value: 1325 }
   economy:gosa_tteok: { job: cook, value: 220 }
-  economy:mana_ink: { job: alchemist, value: 278 }
-  economy:guard_charm: { job: alchemist, value: 4705 }
+  economy:mana_ink: { job: alchemist, value: 308 }
+  economy:guard_charm: { job: alchemist, value: 7270 }
 
 specials:
   economy:wild_ginseng: { job: farmer, from: harvest, chance: [0.000104, 0.003125], outsider: 0.000026, value: 160 }   # 산삼
@@ -306,5 +306,5 @@ specials:
   economy:red_coral: { job: fisher, from: catch, chance: [0.002593, 0.033333], outsider: 0.000648, value: 180 }   # 붉은 산호
   economy:ambergris: { job: fisher, from: catch, chance: [0.000897, 0.011538], outsider: 0.000224, value: 520 }   # 용연향
   economy:abalone: { job: fisher, from: catch, chance: [0.005833, 0.075], outsider: 0.001458, value: 80 }   # 전복
-  economy:meteoric_iron: { job: miner, from: break, chance: [0.033333, 0.111111], outsider: 0.008333, value: 180 }   # 운철
-  economy:rough_crystal: { job: miner, from: break, chance: [0.05, 0.30], outsider: 0.0125, value: 45 }   # 수정 원석
+  economy:meteoric_iron: { job: miner, from: break, chance: [0.033333, 0.111111], outsider: 0.008333, value: 306 }   # 운철
+  economy:rough_crystal: { job: miner, from: break, chance: [0.05, 0.30], outsider: 0.0125, value: 77 }   # 수정 원석

@@ -325,7 +325,7 @@ pool:
   - { item: economy:cheongju, min: 2, max: 4, job: alchemist, xp: 70, from-day: 8, weight: 6, tier: 3 }
   - { item: economy:vintage_wine, min: 1, max: 3, job: alchemist, xp: 100, from-day: 15, weight: 4, tier: 3 }
   # 4단계 (Lv31~, 승급): 4세대 재료와 4강 물건. 상점이 사지 않는 재료는 value = jobs.yml 의 거래 참고가
-  - { item: economy:gem_dust, min: 8, max: 16, job: miner, xp: 120, from-day: 15, value: 82, weight: 6, tier: 4 }
+  - { item: economy:gem_dust, min: 8, max: 16, job: miner, xp: 120, from-day: 15, value: 139, weight: 6, tier: 4 }
   - { item: economy:najeon_jewel_box, min: 1, max: 1, job: miner, xp: 300, from-day: 15, weight: 3, tier: 4 }
   - { item: economy:gilded_spoon_set, min: 1, max: 1, job: miner, xp: 300, from-day: 15, weight: 3, tier: 4 }
   - { item: economy:hanji, min: 8, max: 16, job: farmer, xp: 120, from-day: 15, value: 54, weight: 6, tier: 4 }
@@ -334,13 +334,13 @@ pool:
   - { item: economy:fish_glue, min: 8, max: 16, job: fisher, xp: 120, from-day: 15, value: 136, weight: 6, tier: 4 }
   - { item: economy:gulbi_dureum, min: 1, max: 2, job: fisher, xp: 250, from-day: 15, weight: 4, tier: 4 }
   - { item: economy:royal_eoran, min: 1, max: 1, job: fisher, xp: 300, from-day: 15, weight: 3, tier: 4 }
-  - { item: economy:tempering_stone, min: 1, max: 3, job: blacksmith, xp: 150, from-day: 15, value: 780, weight: 6, tier: 4 }
+  - { item: economy:tempering_stone, min: 1, max: 3, job: blacksmith, xp: 150, from-day: 15, value: 1325, weight: 6, tier: 4 }
   - { item: economy:master_jangdo, min: 1, max: 1, job: blacksmith, xp: 300, from-day: 15, weight: 3, tier: 4 }
   - { item: economy:bangjja_yugi, min: 1, max: 1, job: blacksmith, xp: 300, from-day: 15, weight: 3, tier: 4 }
   - { item: economy:gosa_tteok, min: 2, max: 6, job: cook, xp: 120, from-day: 15, value: 220, weight: 6, tier: 4 }
   - { item: economy:royal_surasang, min: 1, max: 1, job: cook, xp: 300, from-day: 15, weight: 3, tier: 4 }
   - { item: economy:gujeolpan, min: 1, max: 1, job: cook, xp: 300, from-day: 15, weight: 3, tier: 4 }
-  - { item: economy:mana_ink, min: 2, max: 6, job: alchemist, xp: 120, from-day: 15, value: 278, weight: 6, tier: 4 }
+  - { item: economy:mana_ink, min: 2, max: 6, job: alchemist, xp: 120, from-day: 15, value: 308, weight: 6, tier: 4 }
   - { item: economy:century_yakju, min: 1, max: 1, job: alchemist, xp: 300, from-day: 15, weight: 3, tier: 4 }
   - { item: economy:gyeongokgo, min: 1, max: 1, job: alchemist, xp: 300, from-day: 15, weight: 3, tier: 4 }
 

@@ -102,35 +102,35 @@ gem_bench:
   parts: [gem_bench_wheel]
   effect: { particle: crit, at: [8, 24, 5], sound: block.grindstone.use, volume: 0.35, pitch: 1.4 }
   recipes:
-    - { in: { economy:rough_ruby: 1 }, out: economy:ruby, seconds: 75 }   # 루비 35G
-    - { in: { economy:rough_sapphire: 1 }, out: economy:sapphire, seconds: 150 }   # 사파이어 76G
-    - { in: { coal: 8 }, out: economy:coke, seconds: 100 }   # 코크스 60G
-    - { in: { copper_ingot: 8 }, out: economy:copper_plate, seconds: 78 }   # 구리판 48G
-    - { in: { economy:rough_ruby: 4 }, out: economy:ruby, amount: 4, seconds: 225, tier: 1 }   # 루비 35G
-    - { in: { economy:rough_sapphire: 4 }, out: economy:sapphire, amount: 4, seconds: 450, tier: 1 }   # 사파이어 76G
-    - { in: { economy:ruby: 1, economy:gold_ring: 1 }, out: economy:ruby_ring, seconds: 480, tier: 1 }   # 루비 반지 231G (다이아 반지처럼 금반지에 보석을 박음)
-    - { in: { economy:polished_pearl: 1, gold_ingot: 2, economy:sapphire: 1 }, out: economy:pearl_necklace, seconds: 264, tier: 2 }   # 진주 목걸이 1040G
-    - { in: { gold_ingot: 8, economy:ruby_ring: 2, economy:pearl_necklace: 1 }, out: economy:jeweled_crown, seconds: 1407, tier: 3 }   # 보석 왕관 3695G
+    - { in: { economy:rough_ruby: 1 }, out: economy:ruby, seconds: 75 }   # 루비 59.5G
+    - { in: { economy:rough_sapphire: 1 }, out: economy:sapphire, seconds: 150 }   # 사파이어 129G
+    - { in: { coal: 8 }, out: economy:coke, seconds: 100 }   # 코크스 102G
+    - { in: { copper_ingot: 8 }, out: economy:copper_plate, seconds: 78 }   # 구리판 81.5G
+    - { in: { economy:rough_ruby: 4 }, out: economy:ruby, amount: 4, seconds: 225, tier: 1 }   # 루비 59.5G
+    - { in: { economy:rough_sapphire: 4 }, out: economy:sapphire, amount: 4, seconds: 450, tier: 1 }   # 사파이어 129G
+    - { in: { economy:ruby: 1, economy:gold_ring: 1 }, out: economy:ruby_ring, seconds: 480, tier: 1 }   # 루비 반지 393G (다이아 반지처럼 금반지에 보석을 박음)
+    - { in: { economy:polished_pearl: 1, gold_ingot: 2, economy:sapphire: 1 }, out: economy:pearl_necklace, seconds: 264, tier: 2 }   # 진주 목걸이 1225G
+    - { in: { gold_ingot: 8, economy:ruby_ring: 2, economy:pearl_necklace: 1 }, out: economy:jeweled_crown, seconds: 1407, tier: 3 }   # 보석 왕관 5285G
     # ── 추가 (원석·광물만으로: 다른 기계를 거치지 않음) ──
-    - { in: { emerald: 1 }, out: economy:cut_emerald, seconds: 60 }   # 세공 에메랄드 36G
-    - { in: { lapis_lazuli: 16 }, out: economy:lapis_beads, seconds: 110 }   # 청금석 구슬 45G
-    - { in: { gold_ingot: 2 }, out: economy:gold_ring, seconds: 355 }   # 금반지 70G
-    - { in: { diamond: 1 }, out: economy:cut_diamond, seconds: 140, tier: 1 }   # 세공 다이아몬드 90G
-    - { in: { economy:sapphire: 1, gold_ingot: 2 }, out: economy:sapphire_brooch, seconds: 300, tier: 1 }   # 사파이어 브로치 216G
-    - { in: { economy:cut_diamond: 1, economy:gold_ring: 1 }, out: economy:diamond_ring, seconds: 600, tier: 2 }   # 다이아 반지 352G
-    - { in: { copper_ingot: 4, economy:cut_emerald: 1 }, out: economy:copper_bracelet, seconds: 150 }   # 구리 팔찌 92G (세공 에메랄드를 박음)
+    - { in: { emerald: 1 }, out: economy:cut_emerald, seconds: 60 }   # 세공 에메랄드 61.25G
+    - { in: { lapis_lazuli: 16 }, out: economy:lapis_beads, seconds: 110 }   # 청금석 구슬 76.5G
+    - { in: { gold_ingot: 2 }, out: economy:gold_ring, seconds: 355 }   # 금반지 119G
+    - { in: { diamond: 1 }, out: economy:cut_diamond, seconds: 140, tier: 1 }   # 세공 다이아몬드 153G
+    - { in: { economy:sapphire: 1, gold_ingot: 2 }, out: economy:sapphire_brooch, seconds: 300, tier: 1 }   # 사파이어 브로치 367G
+    - { in: { economy:cut_diamond: 1, economy:gold_ring: 1 }, out: economy:diamond_ring, seconds: 600, tier: 2 }   # 다이아 반지 623G
+    - { in: { copper_ingot: 4, economy:cut_emerald: 1 }, out: economy:copper_bracelet, seconds: 150 }   # 구리 팔찌 156G (세공 에메랄드를 박음)
     # 원재료만으로 (다른 기계의 생산품 없이: 효율은 낮음)
-    - { in: { amethyst_shard: 4, gold_ingot: 1 }, out: economy:amethyst_pendant, seconds: 230 }   # 자수정 펜던트 41.5G
-    - { in: { quartz: 16 }, out: economy:quartz_figurine, seconds: 225, tier: 1 }   # 석영 조각상 51G
+    - { in: { amethyst_shard: 4, gold_ingot: 1 }, out: economy:amethyst_pendant, seconds: 230 }   # 자수정 펜던트 66G
+    - { in: { quartz: 16 }, out: economy:quartz_figurine, seconds: 225, tier: 1 }   # 석영 조각상 86.75G
     # ── 새 레시피 (특별 재료: 다른 직업이 자주 얻는 재료 · 어부가 많이 잡는 생선) ──
-    - { in: { economy:rough_crystal: 1 }, out: economy:cut_crystal, seconds: 110 }   # 세공 수정 68G
-    - { in: { economy:red_coral: 1, gold_ingot: 2 }, out: economy:coral_brooch, seconds: 602, tier: 1 }   # 산호 브로치 348G
-    - { in: { economy:polished_pearl: 1, economy:silk_cocoon: 2, economy:sapphire: 1 }, out: economy:silk_pearl_necklace, seconds: 1420, tier: 2 }   # 명주 진주 목걸이 1220G
-    - { in: { economy:ambergris: 1, economy:gold_ring: 1, economy:silk_cocoon: 1 }, out: economy:ambergris_norigae, seconds: 1000, tier: 2 }   # 용연향 노리개 1170G
+    - { in: { economy:rough_crystal: 1 }, out: economy:cut_crystal, seconds: 110 }   # 세공 수정 116G
+    - { in: { economy:red_coral: 1, gold_ingot: 2 }, out: economy:coral_brooch, seconds: 602, tier: 1 }   # 산호 브로치 396G
+    - { in: { economy:polished_pearl: 1, economy:silk_cocoon: 2, economy:sapphire: 1 }, out: economy:silk_pearl_necklace, seconds: 1490, tier: 2 }   # 명주 진주 목걸이 1335G
+    - { in: { economy:ambergris: 1, economy:gold_ring: 1, economy:silk_cocoon: 1 }, out: economy:ambergris_norigae, seconds: 1000, tier: 2 }   # 용연향 노리개 1285G
     # ── 4세대 재료(승급 재료)는 3강부터 (Lv35 승급에 필요하니 4강이 아님), 4세대 고급품은 4강에서만 (Lv35 승급 뒤) ──
-    - { in: { economy:ruby: 2, economy:sapphire: 1 }, out: economy:gem_dust, amount: 4, seconds: 300, tier: 3 }   # 보석 가루 (4세대 재료: 루비·사파이어를 곱게 갈아) · 거래 참고가 82G
-    - { in: { economy:silk_pearl_necklace: 2, economy:gem_dust: 8, economy:abalone: 8 }, out: economy:najeon_jewel_box, seconds: 2040, tier: 4 }   # 자개 보석함 (전복 껍데기 자개에 보석 가루, 명주 진주 목걸이를 담아) 8160G
-    - { in: { economy:steel_ingot: 8, economy:gold_leaf: 32, economy:gem_dust: 8 }, out: economy:gilded_spoon_set, seconds: 1400, tier: 4 }   # 금박 은수저 세트 (대장장이의 강철을 두드려 금박·보석 가루로 상감) 5320G
+    - { in: { economy:ruby: 2, economy:sapphire: 1 }, out: economy:gem_dust, amount: 4, seconds: 300, tier: 3 }   # 보석 가루 (4세대 재료: 루비·사파이어를 곱게 갈아) · 거래 참고가 139G
+    - { in: { economy:silk_pearl_necklace: 2, economy:gem_dust: 8, economy:abalone: 8 }, out: economy:najeon_jewel_box, seconds: 2040, tier: 4 }   # 자개 보석함 (전복 껍데기 자개에 보석 가루, 명주 진주 목걸이를 담아) 10145G
+    - { in: { economy:steel_ingot: 8, economy:gold_leaf: 32, economy:gem_dust: 8 }, out: economy:gilded_spoon_set, seconds: 1400, tier: 4 }   # 금박 은수저 세트 (대장장이의 강철을 두드려 금박·보석 가루로 상감) 9470G
 
 mill:
   name: "가공대"
@@ -225,35 +225,35 @@ forge:
   model: forge
   effect: { particle: flame, at: [22, 14, 21], sound: block.anvil.use, volume: 0.25, pitch: 1.0 }
   recipes:
-    - { in: { iron_ingot: 4 }, out: economy:iron_plate, seconds: 60 }   # 철판 77G
-    - { in: { iron_ingot: 3 }, out: economy:iron_chain, seconds: 45 }   # 쇠사슬 57.75G
-    - { in: { gold_ingot: 2 }, out: economy:gold_leaf, amount: 4, seconds: 60 }   # 금박 17G
-    - { in: { iron_ingot: 2, economy:coke: 1 }, out: economy:steel_ingot, seconds: 135, tier: 1 }   # 강철괴 154G
-    - { in: { oak_log: 6, economy:iron_plate: 1 }, out: economy:oak_barrel, seconds: 135, tier: 1 }   # 참나무통 151G
-    - { in: { economy:steel_ingot: 2, economy:iron_chain: 1, "#logs": 2 }, out: economy:steel_toolset, seconds: 360, tier: 2 }   # 강철 공구 세트 840G
-    - { in: { economy:steel_ingot: 4, economy:gold_leaf: 4, economy:ruby: 2 }, out: economy:ornate_armor, seconds: 655, tier: 3 }   # 장식용 갑옷 1688G
+    - { in: { iron_ingot: 4 }, out: economy:iron_plate, seconds: 60 }   # 철판 131G
+    - { in: { iron_ingot: 3 }, out: economy:iron_chain, seconds: 45 }   # 쇠사슬 98.25G
+    - { in: { gold_ingot: 2 }, out: economy:gold_leaf, amount: 4, seconds: 60 }   # 금박 29G
+    - { in: { iron_ingot: 2, economy:coke: 1 }, out: economy:steel_ingot, seconds: 135, tier: 1 }   # 강철괴 262G
+    - { in: { oak_log: 6, economy:iron_plate: 1 }, out: economy:oak_barrel, seconds: 135, tier: 1 }   # 참나무통 249G
+    - { in: { economy:steel_ingot: 2, economy:iron_chain: 1, "#logs": 2 }, out: economy:steel_toolset, seconds: 360, tier: 2 }   # 강철 공구 세트 1430G
+    - { in: { economy:steel_ingot: 4, economy:gold_leaf: 4, economy:ruby: 2 }, out: economy:ornate_armor, seconds: 655, tier: 3 }   # 장식용 갑옷 2935G
     # ── 추가 ──
-    - { in: { iron_ingot: 1 }, out: economy:iron_nails, amount: 5, seconds: 15 }   # 쇠못 3.85G
-    - { in: { copper_ingot: 12 }, out: economy:copper_pot, seconds: 135 }   # 구리 냄비 75G
-    - { in: { iron_ingot: 8, coal: 4, clay_ball: 4 }, out: economy:gamasot, seconds: 360, tier: 1 }   # 가마솥 194G (점토 틀에 부어 만듦)
-    - { in: { economy:iron_plate: 1, glowstone_dust: 2, torch: 1 }, out: economy:iron_lantern, seconds: 120, tier: 1 }   # 철 랜턴 144G
-    - { in: { economy:steel_ingot: 2, economy:gold_leaf: 2, "#logs": 1 }, out: economy:ornamental_sword, seconds: 320, tier: 2 }   # 장식용 도검 770G
+    - { in: { iron_ingot: 1 }, out: economy:iron_nails, amount: 5, seconds: 15 }   # 쇠못 6.55G
+    - { in: { copper_ingot: 12 }, out: economy:copper_pot, seconds: 135 }   # 구리 냄비 128G
+    - { in: { iron_ingot: 8, coal: 4, clay_ball: 4 }, out: economy:gamasot, seconds: 360, tier: 1 }   # 가마솥 328G (점토 틀에 부어 만듦)
+    - { in: { economy:iron_plate: 1, glowstone_dust: 2, torch: 1 }, out: economy:iron_lantern, seconds: 120, tier: 1 }   # 철 랜턴 242G
+    - { in: { economy:steel_ingot: 2, economy:gold_leaf: 2, "#logs": 1 }, out: economy:ornamental_sword, seconds: 320, tier: 2 }   # 장식용 도검 1335G
     # 원재료만으로 (다른 기계의 생산품 없이: 효율은 낮음)
-    - { in: { iron_ingot: 2, stick: 1 }, out: economy:homi, seconds: 70 }   # 호미 39G
-    - { in: { iron_ingot: 3, "#logs": 1 }, out: economy:sickle, seconds: 105, tier: 1 }   # 낫 61G
-    - { in: { copper_ingot: 6, string: 1 }, out: economy:wind_chime, seconds: 270, tier: 1 }   # 풍경 40G
+    - { in: { iron_ingot: 2, stick: 1 }, out: economy:homi, seconds: 70 }   # 호미 66.25G
+    - { in: { iron_ingot: 3, "#logs": 1 }, out: economy:sickle, seconds: 105, tier: 1 }   # 낫 103G
+    - { in: { copper_ingot: 6, string: 1 }, out: economy:wind_chime, seconds: 270, tier: 1 }   # 풍경 67G
     # ── 새 레시피 (특별 재료: 다른 직업이 자주 얻는 재료 · 어부가 많이 잡는 생선) ──
-    - { in: { economy:iron_plate: 1, "#logs": 1 }, out: economy:iron_pan, seconds: 135 }   # 무쇠 팬 142G
-    - { in: { coal: 8, economy:iron_plate: 1 }, out: economy:iron_brazier, seconds: 220 }   # 무쇠 화로 213G
-    - { in: { leather: 3, economy:iron_nails: 4 }, out: economy:sheath, seconds: 75 }   # 칼집 56G (가죽에 쇠못)
-    - { in: { economy:iron_plate: 1, economy:gold_leaf: 2 }, out: economy:padlock, seconds: 285, tier: 1 }   # 금박 자물쇠 248G
-    - { in: { economy:cut_crystal: 1, economy:iron_plate: 1 }, out: economy:crystal_lantern, seconds: 395, tier: 1 }   # 수정 랜턴 325G
-    - { in: { economy:red_coral: 1, economy:abalone: 2, economy:iron_plate: 1 }, out: economy:coral_inlay_box, seconds: 608, tier: 2 }   # 산호 자개함 758G (전복 껍데기 자개)
-    - { in: { economy:meteoric_iron: 3, economy:steel_ingot: 2, economy:silk_cocoon: 2 }, out: economy:meteor_sword, seconds: 720, tier: 3 }   # 운철검 1760G
+    - { in: { economy:iron_plate: 1, "#logs": 1 }, out: economy:iron_pan, seconds: 135 }   # 무쇠 팬 240G
+    - { in: { coal: 8, economy:iron_plate: 1 }, out: economy:iron_brazier, seconds: 220 }   # 무쇠 화로 362G
+    - { in: { leather: 3, economy:iron_nails: 4 }, out: economy:sheath, seconds: 75 }   # 칼집 75.75G (가죽에 쇠못)
+    - { in: { economy:iron_plate: 1, economy:gold_leaf: 2 }, out: economy:padlock, seconds: 285, tier: 1 }   # 금박 자물쇠 422G
+    - { in: { economy:cut_crystal: 1, economy:iron_plate: 1 }, out: economy:crystal_lantern, seconds: 395, tier: 1 }   # 수정 랜턴 554G
+    - { in: { economy:red_coral: 1, economy:abalone: 2, economy:iron_plate: 1 }, out: economy:coral_inlay_box, seconds: 608, tier: 2 }   # 산호 자개함 866G (전복 껍데기 자개)
+    - { in: { economy:meteoric_iron: 3, economy:steel_ingot: 2, economy:silk_cocoon: 2 }, out: economy:meteor_sword, seconds: 720, tier: 3 }   # 운철검 2875G
     # ── 4세대 재료(승급 재료)는 3강부터 (Lv35 승급에 필요하니 4강이 아님), 4세대 고급품은 4강에서만 (Lv35 승급 뒤) ──
-    - { in: { economy:steel_ingot: 3, economy:cut_crystal: 1, economy:meteoric_iron: 1 }, out: economy:tempering_stone, amount: 2, seconds: 400, tier: 3 }   # 단련석 (4세대 재료: 강철에 운철·세공 수정을 녹여 붙인 숫돌) · 거래 참고가 780G
-    - { in: { economy:tempering_stone: 1, economy:steel_ingot: 4, economy:meteoric_iron: 2 }, out: economy:master_jangdo, seconds: 900, tier: 4 }   # 명장 장도 (단련석으로 벼린 운철 장도) 3860G
-    - { in: { economy:copper_pot: 12, economy:tempering_stone: 1 }, out: economy:bangjja_yugi, seconds: 900, tier: 4 }   # 방짜 유기 세트 (구리를 단련석 위에서 두드려) 3700G
+    - { in: { economy:steel_ingot: 3, economy:cut_crystal: 1, economy:meteoric_iron: 1 }, out: economy:tempering_stone, amount: 2, seconds: 400, tier: 3 }   # 단련석 (4세대 재료: 강철에 운철·세공 수정을 녹여 붙인 숫돌) · 거래 참고가 1325G
+    - { in: { economy:tempering_stone: 1, economy:steel_ingot: 4, economy:meteoric_iron: 2 }, out: economy:master_jangdo, seconds: 900, tier: 4 }   # 명장 장도 (단련석으로 벼린 운철 장도) 6840G
+    - { in: { economy:copper_pot: 12, economy:tempering_stone: 1 }, out: economy:bangjja_yugi, seconds: 900, tier: 4 }   # 방짜 유기 세트 (구리를 단련석 위에서 두드려) 6540G
 
 kitchen:
   name: "조리대"
@@ -336,8 +336,8 @@ still:
     - { in: { economy:muskmelon: 8, sugar: 4 }, out: economy:melon_syrup, amount: 2, seconds: 55 }   # 멜론 시럽 20G (설탕에 졸임)
     - { in: { economy:grape_juice: 4 }, out: economy:wine, amount: 5, seconds: 1650, tier: 1, aging: true }   # 포도주 115G (포도즙 4개로 5병)
     - { in: { economy:melon_syrup: 1, economy:soju: 1 }, out: economy:melon_liqueur, seconds: 1530, tier: 1, aging: true }   # 멜론 리큐어 518G
-    - { in: { economy:soju: 1, economy:polished_pearl: 1, "#small_flowers": 4 }, out: economy:pearl_perfume, seconds: 1291, tier: 2 }   # 진주 향수 1165G
-    - { in: { economy:wine: 4, economy:oak_barrel: 1 }, out: economy:vintage_wine, amount: 3, seconds: 4580, tier: 3, aging: true }   # 빈티지 포도주 593G (포도주 4병을 참나무통에 숙성해 3병)
+    - { in: { economy:soju: 1, economy:polished_pearl: 1, "#small_flowers": 4 }, out: economy:pearl_perfume, seconds: 1362, tier: 2 }   # 진주 향수 1200G
+    - { in: { economy:wine: 4, economy:oak_barrel: 1 }, out: economy:vintage_wine, amount: 3, seconds: 5314, tier: 3, aging: true }   # 빈티지 포도주 688G (포도주 4병을 참나무통에 숙성해 3병)
     # ── 추가 (숙성은 오래 걸리는 만큼 남음) ──
     - { in: { "#small_flowers": 4, sugar: 1 }, out: economy:flower_tea, seconds: 70 }   # 꽃잎 차 14G
     - { in: { economy:apple_juice: 8, sugar: 1 }, out: economy:cider, amount: 4, seconds: 720, aging: true }   # 사과주 60G (포도주처럼 즙을 숙성)
@@ -354,12 +354,12 @@ still:
     - { in: { economy:rice: 2, sugar: 2 }, out: economy:sikhye, amount: 2, seconds: 80 }   # 식혜 41G (쌀을 삭혀 달게)
     - { in: { economy:soju: 1, economy:wild_ginseng: 1 }, out: economy:ginseng_liquor, seconds: 2640, tier: 2, aging: true }   # 인삼주 1005G
     - { in: { economy:makgeolli: 4, economy:golden_ear: 1 }, out: economy:golden_cheongju, amount: 2, seconds: 2310, tier: 2, aging: true }   # 황금 청주 399G
-    - { in: { economy:soju: 1, economy:meteoric_iron: 1, honey_bottle: 2 }, out: economy:meteor_elixir, seconds: 2670, tier: 3, aging: true }   # 운철 단약 1089G (꿀에 개어 빚은 환약)
+    - { in: { economy:soju: 1, economy:meteoric_iron: 1, honey_bottle: 2 }, out: economy:meteor_elixir, seconds: 3592, tier: 3, aging: true }   # 운철 단약 1465G (꿀에 개어 빚은 환약)
     - { in: { economy:soju: 1, economy:ambergris: 1, "#small_flowers": 4 }, out: economy:ambergris_perfume, seconds: 3480, tier: 3, aging: true }   # 용연향 향수 2085G
-    - { in: { economy:wine: 5, economy:cut_crystal: 1 }, out: economy:crystal_vintage, amount: 2, seconds: 4945, tier: 3, aging: true }   # 수정병 빈티지 960G (참나무통 대신 수정병에 포도주를 더 넣어 숙성)
+    - { in: { economy:wine: 5, economy:cut_crystal: 1 }, out: economy:crystal_vintage, amount: 2, seconds: 5306, tier: 3, aging: true }   # 수정병 빈티지 1030G (참나무통 대신 수정병에 포도주를 더 넣어 숙성)
     # ── 4세대 재료(승급 재료)는 3강부터 (Lv35 승급에 필요하니 4강이 아님), 4세대 고급품은 4강에서만 (Lv35 승급 뒤) ──
-    - { in: { economy:lapis_beads: 2, economy:soju: 2, economy:fish_glue: 1 }, out: economy:mana_ink, amount: 6, seconds: 2730, tier: 3, aging: true }   # 마력 잉크 (4세대 재료: 청금석 구슬을 소주에 풀고 부레풀로 개어 숙성) · 거래 참고가 278G
-    - { in: { economy:tempering_stone: 2, economy:mana_ink: 2 }, out: economy:guard_charm, seconds: 929, tier: 4 }   # 보호 부적 (4세대 재료: 단련석에 마력 잉크로 새긴 부적) · 거래 참고가 4705G
+    - { in: { economy:lapis_beads: 2, economy:soju: 2, economy:fish_glue: 1 }, out: economy:mana_ink, amount: 6, seconds: 3025, tier: 3, aging: true }   # 마력 잉크 (4세대 재료: 청금석 구슬을 소주에 풀고 부레풀로 개어 숙성) · 거래 참고가 308G
+    - { in: { economy:tempering_stone: 2, economy:mana_ink: 2 }, out: economy:guard_charm, seconds: 1435, tier: 4 }   # 보호 부적 (4세대 재료: 단련석에 마력 잉크로 새긴 부적) · 거래 참고가 7,270G
     - { in: { economy:cheongju: 3, economy:wild_ginseng: 1, honey_bottle: 4 }, out: economy:century_yakju, seconds: 4620, tier: 4, aging: true }   # 백년 약주 (청주에 산삼·꿀을 넣어 오래 숙성) 2990G
     - { in: { economy:wild_ginseng: 2, economy:jocheong: 4, economy:soju: 1 }, out: economy:gyeongokgo, seconds: 900, tier: 4 }   # 경옥고 (산삼을 조청·소주에 고아 빚은 약) 2090G
 
