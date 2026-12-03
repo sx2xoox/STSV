@@ -1,4 +1,5 @@
 313e2ddd0403af6d8498e33440818e7f337891bf economy/accessories.yml
+7dc58802b2eafa5a1628017af3931a43b6c6a0f1 economy/accessories.yml
 969c248901ca714b4070b5d9481a3b60f970f5fd economy/achievements/bus.yml
 848e3da5d1a2881d807d122f21fc7051880ede22 economy/achievements/codex.yml
 6be32d1224a718dd33c7dda2b733bd3f86423960 economy/achievements/economy.yml
@@ -532,7 +533,9 @@ f2926f9c0a009ee34c42f87445eae310427eba72 economy/assets/economy/textures/font/st
 d5e6ef9181d37d9adcc8f8b9b6c73006c0cc5270 economy/assets/economy/textures/font/stockgraph_tag_up.png
 9428d436395d2627cd5ec1f92069373aa0aa3907 economy/assets/economy/textures/font/stockgraph_up_body.png
 8d6c8d2251a810d66583ccf2515ca8bb852bdfe5 economy/assets/economy/textures/font/stockgraph_up_wick.png
+5e6c89a4fb0a48a132ddeb0affcc747e9cf80597 economy/assets/economy/textures/gui/accessories.png
 f8336a62c8d101228bac4849eaa53c9d3c181813 economy/assets/economy/textures/gui/accessories.png
+6df6e0db5fe098191f13d14d65f1745d62154c46 economy/assets/economy/textures/gui/accessory_dismantle.png
 1cb10be536a67106f32ac683ec36fe8d6b2f6df7 economy/assets/economy/textures/gui/accessory_effects.png
 80658b121df305fc29718678f289390ab90d8bfe economy/assets/economy/textures/gui/accessory_workshop.png
 904de752ca573ca25e9816ae8b06146d7226fd2c economy/assets/economy/textures/gui/auction.png
@@ -751,7 +754,9 @@ ea615a99f920f953954d217ec007a0dd33375bbc economy/items/store.yml
 ff04bf77d2671bdcdfa9f7230149006da32b1da1 economy/jobs.yml
 83cf4a0d5d9e27b11c5672fccc7dc96c085a0b9d economy/land.yml
 e6703432b91cf3b8ae3a59f3e4d7a8fdd904019c economy/machines.yml
+0c315f5598b300a033b2ced9cf0b636bd39dfac5 economy/menus/accessories.yml
 e8d66900558493934c0401abe6ce2a83a74cf65e economy/menus/accessories.yml
+2eba5fb6a342042a30ed2f2b4eb3c61907f8f994 economy/menus/accessory_dismantle.yml
 dd83eb585f31c0b8e28de61fe303f12b40e9896a economy/menus/accessory_effects.yml
 65b666538f9278789dd3a542d2f71f24ce4211e9 economy/menus/accessory_workshop.yml
 da418967e755d492b6e55d5dcdec38fbb2d81fa6 economy/menus/auction.yml
