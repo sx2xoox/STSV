@@ -61,7 +61,9 @@ public final class DetailStore {
                 // 2: 생산액 (production value), per job
                 List.of("CREATE TABLE IF NOT EXISTS eco_activity_prod (day INT NOT NULL, player CHAR(36) NOT NULL, job VARCHAR(32) NOT NULL, "
                         + "gathered BIGINT NOT NULL DEFAULT 0, value_added BIGINT NOT NULL DEFAULT 0, events BIGINT NOT NULL DEFAULT 0, "
-                        + "clamped BIGINT NOT NULL DEFAULT 0, PRIMARY KEY (day, player, job))")));
+                        + "clamped BIGINT NOT NULL DEFAULT 0, PRIMARY KEY (day, player, job))"),
+                // 3: the real calendar date of each economy day (the calendar can run ahead: calendar.offset), first write wins
+                List.of("CREATE TABLE IF NOT EXISTS eco_day_real (day INT NOT NULL PRIMARY KEY, real_date CHAR(10) NOT NULL)")));
         load(day);
     }
 
@@ -227,6 +229,11 @@ public final class DetailStore {
                 DetailStore::jobRow, from, to));
     }
 
+    /** The real date of an economy day, as it is now (only the first write for a day counts). */
+    public void realDate(int day, java.time.LocalDate real) {
+        db.execute(db.upsert("eco_day_real", List.of("day", "real_date"), List.of()), day, real.toString());
+    }
+
     public void reset() {
         rows.clear();
         income.clear();
@@ -235,5 +242,6 @@ public final class DetailStore {
         db.execute("DELETE FROM eco_activity_detail");
         db.execute("DELETE FROM eco_activity_job");
         db.execute("DELETE FROM eco_activity_prod");
+        db.execute("DELETE FROM eco_day_real");
     }
 }
