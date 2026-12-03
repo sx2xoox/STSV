@@ -289,32 +289,40 @@ public final class WorkModule extends EcoModule implements DailyListener {
         ProductionCaps c = caps;
         if (c != null) return c;
         var cfg = eco.getConfig();
-        Map<String, Long> over = new java.util.HashMap<>();
-        var oc = cfg.getConfigurationSection("admin-production.event-cap");
-        if (oc != null) for (String k : oc.getKeys(false)) over.put(k, oc.getLong(k));
-        Map<String, Long> day = new java.util.HashMap<>();
-        var dc = cfg.getConfigurationSection("admin-production.day-cap");
-        long dayDefault = 0;
-        if (dc != null) {
-            for (String k : dc.getKeys(false)) {
-                if (k.equals("default")) dayDefault = dc.getLong(k);
-                else day.put(k, dc.getLong(k));
-            }
-        }
+        Map<String, Long> over = longs(cfg, "admin-production.event-cap");
+        Map<String, Long> day = longs(cfg, "admin-production.day-cap");
+        Long dd = day.remove("default");
+        long dayDefault = dd == null ? 0 : dd;
         java.util.Collection<dev.stsv.core.crop.CropSpec> crops = core.crops() == null ? List.of() : core.crops().specs().values();
         ProductionCaps.Content content = new ProductionCaps.Content(eco.jobs().spec(),
                 eco.machines() == null ? Map.of() : eco.machines().specs(), eco.fishing().spec(),
                 eco.traps() == null ? dev.stsv.economy.fishing.TrapSpec.parse(new org.bukkit.configuration.file.YamlConfiguration(), new java.util.ArrayList<>()) : eco.traps().spec(),
                 eco.schools() == null ? dev.stsv.economy.fishing.SchoolSpec.NONE : eco.schools().spec(), crops);
-        c = ProductionCaps.derive(content, this::price, cfg.getDouble("admin-production.event-cap-factor", 2), over, day, dayDefault);
+        c = ProductionCaps.derive(content, this::price, cfg.getDouble("admin-production.event-cap-factor"), over, day, dayDefault);
         caps = c;
         eco.getLogger().info("[관리자 성적] 생산액 한 번 상한(G): " + new java.util.TreeMap<>(c.event()) + ", 기계별 " + new java.util.TreeMap<>(c.machine())
                 + ", 하루 의심선: " + new java.util.TreeMap<>(c.day()) + " 그 밖 " + c.dayDefault());
         return c;
     }
 
+    /**
+     * A map of numbers under path: the plugin's own config.yml first, then the server's on top (key by key). Read this way because
+     * an older server config.yml without the section would otherwise give an empty section (Bukkit makes one, it does not fall back
+     * to the default's keys).
+     */
+    private static Map<String, Long> longs(org.bukkit.configuration.Configuration cfg, String path) {
+        Map<String, Long> out = new java.util.HashMap<>();
+        if (cfg.getDefaults() != null && cfg.getDefaults().get(path, null) instanceof org.bukkit.configuration.ConfigurationSection d) {
+            for (String k : d.getKeys(false)) out.put(k, d.getLong(k));
+        }
+        if (cfg.get(path, null) instanceof org.bukkit.configuration.ConfigurationSection s) {
+            for (String k : s.getKeys(false)) out.put(k, s.getLong(k));
+        }
+        return out;
+    }
+
     private boolean prodOn() {
-        return store != null && eco.getConfig().getBoolean("admin-production.enabled", true);
+        return store != null && eco.getConfig().getBoolean("admin-production.enabled");
     }
 
     /** Rule 2: survival or adventure, not vanished (the vanish plugins' "vanished" metadata), not in the tutorial. */
