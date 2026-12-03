@@ -93,13 +93,13 @@ upgrade:
   lanes: [1, 2, 3, 4, 5]       # 기본, 1강, 2강, 3강, 4강 (기계마다 'lanes:' 로 따로: 대장간·조리대·증류기는 0강부터 2줄)
   speed: [0, 0.15, 0.30, 0.50, 0.70]
 xp-per-gold: 0.2               # 그 직업인 운영자: 생산품 기준가(상점) 5G 당 경험치 1
-# 기계마다 'xp-per-gold:' 로 따로 (없으면 위 0.2): 세공대·대장간 0.4 = 2.5G 당 1 (2026-12, 광부·대장장이 Lv30→50 이 원료에 묶여 느려서)
+# 기계마다 'xp-per-gold:' 로 따로 (없으면 위 0.2): 세공대·대장간 0.35 = 약 2.9G 당 1 (2026-12, 광부·대장장이 Lv30→50 이 원료에 묶여 느려서)
 
 gem_bench:
   name: "세공대"
   item: economy:gem_bench
   job: miner
-  xp-per-gold: 0.4               # 기준가 2.5G 당 경험치 1 (전역 0.2 의 두 배)
+  xp-per-gold: 0.35              # 기준가 약 2.9G 당 경험치 1 (전역 0.2 의 1.75배)
   model: gem_bench
   parts: [gem_bench_wheel]
   effect: { particle: crit, at: [8, 24, 5], sound: block.grindstone.use, volume: 0.35, pitch: 1.4 }
@@ -223,7 +223,7 @@ forge:
   name: "대장간"
   item: economy:forge
   job: blacksmith
-  xp-per-gold: 0.4               # 기준가 2.5G 당 경험치 1 (전역 0.2 의 두 배)
+  xp-per-gold: 0.35              # 기준가 약 2.9G 당 경험치 1 (전역 0.2 의 1.75배)
   lanes: [2, 3, 3, 4, 5]   # 기본, 1강, 2강, 3강, 4강의 줄 수 (가공 직업: 0강부터 2줄, 3강은 원래대로 4줄)
   model: forge
   effect: { particle: flame, at: [22, 14, 21], sound: block.anvil.use, volume: 0.25, pitch: 1.0 }

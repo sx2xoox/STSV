@@ -43,8 +43,9 @@ promotion:
 #   double  결과 두 배(2인분) 확률     save    재료 한 개마다 아끼는 확률 (level 부터)
 #   fast    시간 배수 (level 부터)     aging   숙성 레시피 시간 배수
 #   yield   결과 한 개마다 +1 확률을 더함 (level 부터, extra 와 합쳐 한 번 굴림)
-# 직업 기계 경험치: 만든 물건 기준가 5G 당 1 (machines.yml 의 xp-per-gold 0.2). 세공대·대장간은 기계마다 0.4 (2.5G 당 1):
-# 광부·대장장이는 원료(캔 광석)가 기계 가동의 상한이라 기계를 늘려도 경험치가 늘지 않음 → Lv30→50 광부 192h → 약 95h, 대장장이 149h → 약 74h
+# 직업 기계 경험치: 만든 물건 기준가 5G 당 1 (machines.yml 의 xp-per-gold 0.2). 세공대·대장간은 기계마다 0.35 (약 2.9G 당 1):
+# 광부·대장장이는 원료(캔 광석)가 기계 가동의 상한이라 기계를 늘려도 경험치가 늘지 않음. 2026-12 채집 XP 상향과 함께 (모델, 중간 속도):
+# Lv30→50 광부 192h → 약 110h, 대장장이 149h → 약 85h, 어부 106h → 104h (농부 63h · 연금술사 148h 그대로)
 
 jobs:
   miner:
@@ -101,14 +102,14 @@ jobs:
       save: { level: 20, chance: 0.15 }
       yield: { level: 30, chance: 0.10 }   # 4세대: 0.20 → 0.10 (Lv35 승급에서 +0.10 돌려받음)
     xp:
-      # 2026-12 채집 XP 상향 (석탄·구리 1→3, 철 2→6, 레드스톤 2→5, 금·청금석 3→8, 다이아·에메랄드 10→25, 네더 1→3, 잔해 20→50,
-      # 돌 0.1→0.3, 발견 5→10): 광부는 농부의 3×3 수확만큼 행동 수가 없어 채집만으로 Lv30 까지 18h → 약 7.5h (농부 약 4h)
-      break: { coal_ore: 3, deepslate_coal_ore: 3, copper_ore: 3, deepslate_copper_ore: 3, iron_ore: 6, deepslate_iron_ore: 6,
-               gold_ore: 8, deepslate_gold_ore: 8, redstone_ore: 5, deepslate_redstone_ore: 5, lapis_ore: 8, deepslate_lapis_ore: 8,
-               diamond_ore: 25, deepslate_diamond_ore: 25, emerald_ore: 25, deepslate_emerald_ore: 25,
-               nether_gold_ore: 3, nether_quartz_ore: 3, ancient_debris: 50 }
-      rock: { stone: 0.3, deepslate: 0.3 }   # 굴을 파며 캔 돌 (직접 놓은 돌은 안 침)
-      find: 10                              # 원석 발견 · 특별 재료
+      # 2026-12 채집 XP 상향 (석탄·구리 1→2, 철·레드스톤 2→4, 금·청금석 3→6, 다이아·에메랄드 10→20, 네더 금·석영 1→2, 잔해 20→40,
+      # 돌 0.1→0.2, 발견 5→8): 광부는 농부의 3×3 수확만큼 행동 수가 없어 채집이 느렸음 (채집만으로 Lv30 까지 18h → 약 10h). 심층 광석은 같은 광석과 같게
+      break: { coal_ore: 2, deepslate_coal_ore: 2, copper_ore: 2, deepslate_copper_ore: 2, iron_ore: 4, deepslate_iron_ore: 4,
+               gold_ore: 6, deepslate_gold_ore: 6, redstone_ore: 4, deepslate_redstone_ore: 4, lapis_ore: 6, deepslate_lapis_ore: 6,
+               diamond_ore: 20, deepslate_diamond_ore: 20, emerald_ore: 20, deepslate_emerald_ore: 20,
+               nether_gold_ore: 2, nether_quartz_ore: 2, ancient_debris: 40 }
+      rock: { stone: 0.2, deepslate: 0.2 }   # 굴을 파며 캔 돌 (직접 놓은 돌은 안 침)
+      find: 8                               # 원석 발견 · 특별 재료
 
   farmer:
     name: "농부"
@@ -194,8 +195,8 @@ jobs:
       save: { level: 20, chance: 0.15 }
       yield: { level: 30, chance: 0.10 }   # 4세대: 0.20 → 0.10 (Lv35 승급에서 +0.10 돌려받음)
     xp:
-      catch: 6                   # 2026-12 3 → 6, find 10 → 15 (채집만으로 Lv30 까지 22h → 약 12h)
-      find: 15
+      catch: 5                   # 2026-12 낚시 3 → 5, 희귀·전설·특별 재료 10 → 13 (채집만으로 Lv30 까지 22h → 약 15h)
+      find: 13
       trap: 1                    # 통발·가두리에서 꺼낸 물고기 한 마리 (낚시 catch 보다 적게: 그대로 1)
 
   blacksmith:

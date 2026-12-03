@@ -356,24 +356,24 @@ class RulesTest {
         assertEquals(50, spec.cap());
 
         JobSpec.Job miner = spec.jobs().get("miner");
-        // 2026-12 gathering XP (xp_review 안 A): diamond 10 -> 25, deepslate ores follow their base ore
-        assertEquals(25, miner.xp("break", "minecraft:diamond_ore"), 1e-9);
+        // 2026-12 gathering XP: diamond 10 -> 20, deepslate ores follow their base ore
+        assertEquals(20, miner.xp("break", "minecraft:diamond_ore"), 1e-9);
         assertEquals(0, miner.xp("break", "minecraft:stone"), 1e-9);
-        Map<String, Double> ores = Map.of("coal_ore", 3.0, "copper_ore", 3.0, "iron_ore", 6.0, "redstone_ore", 5.0, "gold_ore", 8.0,
-                "lapis_ore", 8.0, "diamond_ore", 25.0, "emerald_ore", 25.0);
+        Map<String, Double> ores = Map.of("coal_ore", 2.0, "copper_ore", 2.0, "iron_ore", 4.0, "redstone_ore", 4.0, "gold_ore", 6.0,
+                "lapis_ore", 6.0, "diamond_ore", 20.0, "emerald_ore", 20.0);
         ores.forEach((ore, xp) -> {
             assertEquals(xp, miner.xp("break", "minecraft:" + ore), 1e-9, ore);
             assertEquals(xp, miner.xp("break", "minecraft:deepslate_" + ore), 1e-9, "deepslate_" + ore + " follows " + ore);
         });
-        assertEquals(3, miner.xp("break", "minecraft:nether_gold_ore"), 1e-9);
-        assertEquals(3, miner.xp("break", "minecraft:nether_quartz_ore"), 1e-9);
-        assertEquals(50, miner.xp("break", "minecraft:ancient_debris"), 1e-9);
-        assertEquals(0.3, miner.xp("rock", "minecraft:stone"), 1e-9);
-        assertEquals(0.3, miner.xp("rock", "minecraft:deepslate"), 1e-9);
-        assertEquals(10, miner.xp("find", "economy:rough_ruby"), 1e-9);
+        assertEquals(2, miner.xp("break", "minecraft:nether_gold_ore"), 1e-9);
+        assertEquals(2, miner.xp("break", "minecraft:nether_quartz_ore"), 1e-9);
+        assertEquals(40, miner.xp("break", "minecraft:ancient_debris"), 1e-9);
+        assertEquals(0.2, miner.xp("rock", "minecraft:stone"), 1e-9);
+        assertEquals(0.2, miner.xp("rock", "minecraft:deepslate"), 1e-9);
+        assertEquals(8, miner.xp("find", "economy:rough_ruby"), 1e-9);
         JobSpec.Job fisher = spec.jobs().get("fisher");
-        assertEquals(6, fisher.xp("catch", "economy:mackerel"), 1e-9);
-        assertEquals(15, fisher.xp("find", "economy:mackerel"), 1e-9);
+        assertEquals(5, fisher.xp("catch", "economy:mackerel"), 1e-9);
+        assertEquals(13, fisher.xp("find", "economy:mackerel"), 1e-9);
         assertEquals(1, fisher.xp("trap", "economy:mackerel"), 1e-9, "a trap fish stays 1 (less than a rod catch)");
         assertEquals(0.05, miner.range("extra", 1, 30), 1e-9);
         assertEquals(0.80, miner.range("extra", 30, 30), 1e-9, "2026-11: 60 -> 80% when the rough crystal became rarer");
@@ -619,18 +619,18 @@ class RulesTest {
 
     @Test
     void machineXpUsesEachMachinesOwnRate() {
-        // xp_review 안 B: 세공대 · 대장간 earn 0.4 XP per gold of product (2.5G per XP), every other job machine the global 0.2
+        // 세공대 · 대장간 earn 0.35 XP per gold of product (about 2.9G per XP), every other job machine the global 0.2
         List<String> problems = new ArrayList<>();
         var y = ContentTest.yaml("machines.yml");
         Map<String, MachineSpec> m = MachineSpec.parse(y, problems);
         MachineSpec.Settings s = MachineSpec.Settings.parse(y);
         assertEquals(0.2, s.xpPerGold(), 1e-9, "the global rate stays 0.2");
-        assertEquals(40, s.forMachine(m.get("gem_bench")).xp(100, 1), 1e-9, "세공대: 100G of product = 40 XP");
-        assertEquals(80, s.forMachine(m.get("forge")).xp(100, 2), 1e-9, "대장간: 2 x 100G = 80 XP");
+        assertEquals(35, s.forMachine(m.get("gem_bench")).xp(100, 1), 1e-9, "세공대: 100G of product = 35 XP");
+        assertEquals(70, s.forMachine(m.get("forge")).xp(100, 2), 1e-9, "대장간: 2 x 100G = 70 XP");
         for (String id : List.of("mill", "fish_bench", "kitchen", "still", "press")) {
             assertEquals(20, s.forMachine(m.get(id)).xp(100, 1), 1e-9, id + ": the global 0.2");
         }
-        assertEquals(129 * 4 * 0.4, s.forMachine(m.get("gem_bench")).xp(129, 4), 1e-9, "a 4-sapphire batch");
+        assertEquals(129 * 4 * 0.35, s.forMachine(m.get("gem_bench")).xp(129, 4), 1e-9, "a 4-sapphire batch");
     }
 
     @Test
@@ -671,17 +671,17 @@ class RulesTest {
         assertEquals(4, press.maxTier(), "the global levels are kept: the press goes to 4강 too");
         assertEquals(44000, press.cost(4), "the press 4강: 20% of a job machine (BalanceTest R2b)");
         assertEquals(4, press.lanes(3)); assertEquals(0.30, press.speed(2), 1e-9); assertEquals(30, press.level(3));
-        assertSame(s, s.forMachine(m.get("mill")), "a job machine without its own lanes or XP rate keeps the global table");
-        // per-machine xp-per-gold (xp_review 안 B): 세공대 · 대장간 0.4, every other machine the global 0.2
+        assertSame(s, s.forMachine(m.get("fish_bench")), "a job machine without its own lanes or XP rate keeps the global table");
+        // per-machine xp-per-gold: 세공대 · 대장간 0.35, every other machine the global 0.2
         MachineSpec.Settings gemT = s.forMachine(m.get("gem_bench"));
-        assertEquals(0.4, gemT.xpPerGold(), 1e-9);
+        assertEquals(0.35, gemT.xpPerGold(), 1e-9);
         assertEquals(s.cost(1), gemT.cost(1)); assertEquals(s.lanes(2), gemT.lanes(2)); assertEquals(s.speed(3), gemT.speed(3), 1e-9);
         assertEquals(0, MachineSpec.Settings.refund(s, gemT, 4), "an own XP rate alone refunds nothing");
-        assertEquals(0.4, s.forMachine(m.get("forge")).xpPerGold(), 1e-9);
-        assertEquals(0.4, m.get("gem_bench").xpPerGold(), 1e-9);
-        assertNull(m.get("mill").xpPerGold(), "no own rate: the global one");
+        assertEquals(0.35, s.forMachine(m.get("forge")).xpPerGold(), 1e-9);
+        assertEquals(0.35, m.get("gem_bench").xpPerGold(), 1e-9);
+        assertNull(m.get("fish_bench").xpPerGold(), "no own rate: the global one");
         for (String id : m.keySet()) {
-            double want = id.equals("gem_bench") || id.equals("forge") ? 0.4 : 0.2;
+            double want = id.equals("gem_bench") || id.equals("forge") ? 0.35 : 0.2;
             assertEquals(want, s.forMachine(m.get(id)).xpPerGold(), 1e-9, id + " machine XP per gold");
         }
         // the processing jobs' machines start with two lanes (machines.yml lanes), the rest of the table is the global one

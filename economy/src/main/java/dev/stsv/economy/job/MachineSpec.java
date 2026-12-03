@@ -74,7 +74,7 @@ public record MachineSpec(String id, String name, String item, String job, Strin
         /**
          * One machine's table: its own upgrade costs if machines.yml gives it some ("press: upgrade: cost: [...]"), its own lanes
          * per tier if it gives them ("forge: lanes: [2, 2, 3, 4]": the processing jobs' machines start with two), its own XP rate
-         * if it gives one ("gem_bench: xp-per-gold: 0.4"), the global levels, lanes, speeds and XP rate for everything else.
+         * if it gives one ("gem_bench: xp-per-gold: 0.35"), the global levels, lanes, speeds and XP rate for everything else.
          */
         public Settings forMachine(MachineSpec s) {
             if (s.upgradeCost().isEmpty() && s.lanes().isEmpty() && s.xpPerGold() == null) return this;
