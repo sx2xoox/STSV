@@ -1,0 +1,22 @@
+# /미니게임 메뉴 (menus/hub_minigame.yml) 의 게임 아이콘: 서킷 · 장기알까기 · 능력자 대전 (볼링 아이콘은 minigame_bowling.yml 의
+# bowling_icon). 메뉴 소켓에 icon: stsv:<id> 로만 보여 줌: 아무에게도 주지 않음 (/관리자 지급 으로 볼 수는 있음).
+# 아이콘: tools/assetgen/minigame_icons.py (만들기: python3 tools/assetgen/minigame_icons.py, 미리보기: docs/previews/minigame_icons.png)
+# 관리자 아이템 목록에는 안 보임 (코어 ItemCatalog.INTERNAL_FILES): 정확한 id 로 검색하면 나오고, /관리자 지급 으로는 줄 수 있음.
+
+circuit_icon:
+  material: paper
+  name: "<#ffd36b>서킷"
+  texture: circuit_icon
+  max-stack: 1
+
+alkkagi_icon:
+  material: paper
+  name: "<#e8c37a>장기알까기"
+  texture: alkkagi_icon
+  max-stack: 1
+
+abilities_icon:
+  material: paper
+  name: "<#c58bff>능력자 대전"
+  texture: abilities_icon
+  max-stack: 1

@@ -178,6 +178,9 @@ def main():
     # 볼링: the game's icon and the three spin icons (bowling_icons.py), preview sheets: bowling_assets.py --preview
     for name, fn in bowling_icons.ICONS.items():
         fn().save(CONTENT / "textures" / f"{name}_icon.png")
+    # /미니게임 picker: 서킷 · 장기알까기 · 능력자 대전 game icons (minigame_icons.py; preview: minigame_icons.py --preview)
+    import minigame_icons
+    minigame_icons.write()
     # vehicles: horn and engine sounds (synthesized, Ogg Vorbis) + assets/stsv/sounds.json
     import sounds
     clips = sounds.write()

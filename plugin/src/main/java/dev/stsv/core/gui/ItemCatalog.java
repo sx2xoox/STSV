@@ -55,9 +55,9 @@ public final class ItemCatalog {
     /**
      * Items files whose every item only the game uses, never handed out: 능력자 대전's icons, weapon models and effect sprites
      * (the match puts them on its own items as item models), 장기알까기's pieces and board (item displays), the 화투방's cards
-     * (shown on the table only) and the circuit karts (exist only during a race).
+     * (shown on the table only), the circuit karts (exist only during a race) and the /미니게임 picker's game icons (menu sockets).
      */
-    public static final java.util.Set<String> INTERNAL_FILES = java.util.Set.of("minigame_ability", "minigames_extra", "minigame_bowling", "hwatu", "karts");
+    public static final java.util.Set<String> INTERNAL_FILES = java.util.Set.of("minigame_ability", "minigames_extra", "minigame_bowling", "minigame_icons", "hwatu", "karts");
 
     /**
      * Id families (the part after the namespace) that are display models only: the bus passengers' held props, the 도박장's cards,

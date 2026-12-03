@@ -338,7 +338,7 @@ class DriverSpecTest {
         for (DriverSpec.Face f : s.faces().values()) assertTrue(!f.label().contains("기사"), f.id());
         assertEquals("운송 담당 김씨", DriverSpec.renamed("트럭 기사 김씨", s.faces().get("trucker_1").label()));
         assertEquals("신입 박씨", DriverSpec.renamed("신입 기사 박씨", s.faces().get("young_1").label()));
-        assertEquals("위험물 담당 윤씨", DriverSpec.renamed("위험물 기사 윤씨", s.faces().get("hazmat_1").label()));
+        assertEquals("현장 출신 윤씨", DriverSpec.renamed("위험물 기사 윤씨", s.faces().get("hazmat_1").label()));
         assertEquals("직원 최씨", DriverSpec.renamed("기사 최씨", null));
         assertEquals("베테랑 이씨", DriverSpec.renamed("베테랑 이씨", "베테랑"));
         assertEquals("운송 담당 김씨", DriverSpec.renamed("운송 담당 김씨", "운송 담당"));
