@@ -111,7 +111,7 @@ faces:
   racer_1: { skin: "economy:entity/bus/driver_racer_1", label: "레이서" }
   guard_1: { skin: "economy:entity/bus/driver_guard_1", label: "경비원" }
   cold_1: { skin: "economy:entity/bus/driver_cold_1", label: "냉동창고 출신" }
-  hazmat_1: { skin: "economy:entity/bus/driver_hazmat_1", label: "위험물 담당" }
+  hazmat_1: { skin: "economy:entity/bus/driver_hazmat_1", label: "현장 출신" }
   grandpa_1: { skin: "economy:entity/bus/driver_grandpa_1 slim", label: "할아버지" }
 face-traits:
   racer: racer_1

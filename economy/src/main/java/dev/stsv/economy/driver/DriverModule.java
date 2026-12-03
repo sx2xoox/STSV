@@ -133,10 +133,11 @@ public final class DriverModule extends EcoModule {
             // hired while they were called 기사: the name takes its face's label of today (README "직원")
             DriverSpec.Face face = spec.faces().get(d.type);
             String name = DriverSpec.renamed(d.name, face == null ? null : face.label());
-            if (!name.equals(d.name)) {
-                d.name = name;
-                store.save(d);
-            }
+            boolean changed = !name.equals(d.name);
+            d.name = name;
+            // traits that are no more (the 냉장 · 금고 · 위험물 전문 of the dropped 계약): taken off, the rest kept as they were
+            if (d.traits.removeIf(t -> DriverRide.RETIRED.contains(t.id()))) changed = true;
+            if (changed) store.save(d);
             drivers.put(d.id, d);
         }
         dorms.putAll(store.dorms());
