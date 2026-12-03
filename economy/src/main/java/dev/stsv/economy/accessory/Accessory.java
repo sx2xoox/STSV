@@ -20,6 +20,8 @@ public final class Accessory {
     public int refines;
     public int rerolls;
     public double xp;
+    /** 잠금: never dismantled (by hand or automatically) while set. Written as a trailing ";L" only when set. */
+    public boolean locked;
     public final List<Sub> subs = new ArrayList<>();
 
     /** A sub-option: an effect and its roll (0..1 of its sub range). */
@@ -32,7 +34,7 @@ public final class Accessory {
         this.roll = roll;
     }
 
-    /** "v1;<serial>;<effect>;<grade>;<roll>;<enhance>;<refines>;<rerolls>;<xp>;<sub>=<roll>,..." */
+    /** "v1;<serial>;<effect>;<grade>;<roll>;<enhance>;<refines>;<rerolls>;<xp>;<sub>=<roll>,...[;L]" (L = locked) */
     public String encode() {
         StringBuilder sb = new StringBuilder("v1;").append(serial).append(';').append(effect).append(';').append(grade).append(';')
                 .append(String.format(Locale.ROOT, "%.6f", roll)).append(';').append(enhance).append(';').append(refines).append(';')
@@ -41,6 +43,7 @@ public final class Accessory {
             if (i > 0) sb.append(',');
             sb.append(subs.get(i).effect()).append('=').append(String.format(Locale.ROOT, "%.6f", subs.get(i).roll()));
         }
+        if (locked) sb.append(";L");
         return sb.toString();
     }
 
@@ -59,6 +62,7 @@ public final class Accessory {
                 int eq = sub.indexOf('=');
                 if (eq > 0) a.subs.add(new Sub(sub.substring(0, eq), Double.parseDouble(sub.substring(eq + 1))));
             }
+            a.locked = f.length > 10 && f[10].contains("L");
             return a;
         } catch (IllegalArgumentException e) {
             return null;

@@ -226,8 +226,9 @@ final class Commands {
         eco.command("장신구", new Simple(player((p, a) -> {
             if (a.length > 0 && a[0].equals("공방")) eco.accessories().openWorkshop(p);
             else if (a.length > 0 && a[0].equals("효과")) eco.accessories().openEffects(p);
+            else if (a.length > 0 && a[0].equals("분해")) eco.accessories().openDismantle(p);
             else eco.accessories().open(p);
-        }), (s, a) -> a.length == 1 ? List.of("공방", "효과") : List.of()));
+        }), (s, a) -> a.length == 1 ? List.of("공방", "효과", "분해") : List.of()));
         eco.command("직원", new Simple(player((p, a) -> {
             if (a.length > 0 && a[0].equals("배차")) eco.drivers().openDispatch(p, 0);
             else if (a.length > 0 && a[0].equals("운송")) eco.drivers().showRuns(p);

@@ -376,9 +376,43 @@ final class AdminCommands {
             return List.of();
         });
 
-        add("장신구", "<플레이어> <효과> <등급> [굴림 0~1]", "장신구 지급 (테스트). 효과: accessories.yml effects 의 id, 등급: common · fine · masterwork · treasure", (s, args) -> {
+        add("장신구", "<플레이어> <효과> <등급> [굴림 0~1 | -] [강화 0~10] | 분해기록 <플레이어> [개수]", "장신구 지급 (테스트). 효과: accessories.yml effects 의 id, 등급: common · fine · masterwork · treasure, 강화 단계를 정해 줄 수도 있음. 분해기록: 그 사람의 최근 장신구 분해 (자동 분해 포함, 기본 20개)", (s, args) -> {
+            if (args.length >= 1 && args[0].equals("분해기록")) {
+                if (args.length < 2) {
+                    s.sendMessage(Text.msg("<red>/관리자 장신구 분해기록 <플레이어> [개수]"));
+                    return;
+                }
+                int limit;
+                try {
+                    limit = args.length > 2 ? Math.clamp(Integer.parseInt(args[2]), 1, 200) : 20;
+                } catch (NumberFormatException e) {
+                    s.sendMessage(Text.msg("<red>개수는 숫자"));
+                    return;
+                }
+                Players.find(args[1], found -> {
+                    if (found.isEmpty()) {
+                        s.sendMessage(Text.msg("<red>없는 플레이어"));
+                        return;
+                    }
+                    java.util.UUID u = found.get();
+                    eco.accessories().dismantles(u, limit).thenAccept(list -> org.bukkit.Bukkit.getScheduler().runTask(eco, () -> {
+                        s.sendMessage(Text.msg("<gold>" + Players.name(u) + "<gold> 장신구 분해 기록 <gray>(최근 " + list.size() + "개)"));
+                        if (list.isEmpty()) s.sendMessage(Text.msg("<gray>기록 없음"));
+                        var fmt = java.time.format.DateTimeFormatter.ofPattern("MM-dd HH:mm").withZone(java.time.ZoneId.of("Asia/Seoul"));
+                        for (var l : list) {
+                            s.sendMessage(Text.msg("<dark_gray>" + fmt.format(java.time.Instant.ofEpochMilli(l.at())) + " " + eco.accessories().logName(l)
+                                    + " <gray>→ 조각 <white>" + l.fragments() + "</white> · 단련석 <white>" + l.stones() + "</white>"
+                                    + (l.auto() ? " <aqua>(자동)" : "") + " <dark_gray>" + l.serial().toString().substring(0, 8)));
+                        }
+                    })).exceptionally(e -> {
+                        eco.getLogger().warning("[장신구 분해기록] " + e.getMessage());
+                        return null;
+                    });
+                });
+                return;
+            }
             if (args.length < 3) {
-                s.sendMessage(Text.msg("<red>/관리자 장신구 <플레이어> <효과> <등급> [굴림 0~1]"));
+                s.sendMessage(Text.msg("<red>/관리자 장신구 <플레이어> <효과> <등급> [굴림 0~1 | -] [강화 0~10]"));
                 return;
             }
             org.bukkit.entity.Player t = org.bukkit.Bukkit.getPlayerExact(args[0]);
@@ -387,18 +421,23 @@ final class AdminCommands {
                 return;
             }
             Double roll = null;
-            if (args.length > 3) {
-                try {
-                    roll = Double.parseDouble(args[3]);
-                } catch (NumberFormatException e) {
-                    s.sendMessage(Text.msg("<red>굴림은 0~1 숫자"));
-                    return;
-                }
+            int enhance = 0;
+            try {
+                if (args.length > 3 && !args[3].equals("-")) roll = Double.parseDouble(args[3]);
+                if (args.length > 4) enhance = Integer.parseInt(args[4]);
+            } catch (NumberFormatException e) {
+                s.sendMessage(Text.msg("<red>굴림은 0~1 숫자 (- = 무작위), 강화는 0~10"));
+                return;
             }
-            var it = eco.accessories().adminGive(t, args[1], args[2], roll);
+            var it = eco.accessories().adminGive(t, args[1], args[2], roll, enhance);
             s.sendMessage(Text.msg(it == null ? "<red>없는 효과 또는 등급" : "<green>" + t.getName() + " 에게 장신구를 줬습니다"));
         }, (s, args) -> {
-            if (args.length == 1) return Players.complete(s, args[0]);
+            if (args.length >= 1 && args[0].equals("분해기록")) return args.length == 2 ? Players.complete(s, args[1]) : List.of();
+            if (args.length == 1) {
+                List<String> out = new ArrayList<>(List.of("분해기록"));
+                out.addAll(Players.complete(s, args[0]));
+                return out;
+            }
             if (args.length == 2) return List.copyOf(eco.accessories().spec().effects().keySet());
             if (args.length == 3) return List.copyOf(eco.accessories().spec().grades().keySet());
             return List.of();

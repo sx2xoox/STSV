@@ -1,0 +1,79 @@
+# 장신구 분해 (/장신구 분해, /장신구 의 분해 버튼): 내 인벤토리의 장신구를 클릭해 올려놓고(다시 클릭하면 내림) 분해 → 장신구 조각 + 단련석
+# (accessories.yml dismantle). 올린 장신구는 분해 버튼을 누를 때까지 인벤토리에 그대로 있음(화면은 고른 것만 기억).
+# 쉬프트+우클릭 = 잠금 · 풀기 (잠긴 것은 못 올림). A · S 또는 +6 이상이 있으면 분해 버튼을 두 번 눌러야 함.
+# U · V: 그 등급을 모두 올리기, Q · R: 자동 분해 (새로 얻는 C · B 를 바로 조각으로; 사람마다, 처음엔 꺼짐). S: 받을 것 (이름이 바뀜)
+# 모양: theme: jewel (accessory_theme.py)
+accessory_dismantle:
+  title: ""
+  plaque: "장신구 분해"
+  rows: 6
+  theme: jewel
+  frame: {left: 12, right: 12, top: 16, scale: 2}
+  background: economy:gui/accessory_dismantle
+  layout:
+    - ".LLLLLLL."
+    - ".LLLLLLL."
+    - ".LLLLLLL."
+    - ".LLLLLLL."
+    - "U.V.S.Q.R"
+    - "K.P.D.N.X"
+  list: L
+  buttons:
+    S:
+      action: ""
+      icon: economy:acc_fragment
+      material: PRISMARINE_SHARD
+      name: "<gold>받을 것"
+    D:
+      action: "accessory:dismantle-go"
+      icon: economy:gui/hammer
+      material: ANVIL
+      name: "<gold><b>분해"
+    U:
+      action: "accessory:fill:common"
+      icon: economy:gui/pick
+      material: HOPPER
+      name: "<#e8e8e8>C <white>전부 올리기"
+      lore: ["<gray>잠기지 않은 C 장신구를 모두 올림"]
+    V:
+      action: "accessory:fill:fine"
+      icon: economy:gui/pick
+      material: HOPPER
+      name: "<#5ab0ff>B <white>전부 올리기"
+      lore: ["<gray>잠기지 않은 B 장신구를 모두 올림"]
+    Q:
+      action: "accessory:auto:common"
+      icon: economy:gui/confirm_off
+      material: LEVER
+      name: "<#e8e8e8>C <white>자동 분해: {auto_common}"
+      lore: ["<gray>새로 얻는 C 장신구를 바로 조각으로", "<dark_gray>드롭 · 장신구 상자 · 용궁 상자만 · 잠긴 것은 그대로"]
+    R:
+      action: "accessory:auto:fine"
+      icon: economy:gui/confirm_off
+      material: LEVER
+      name: "<#5ab0ff>B <white>자동 분해: {auto_fine}"
+      lore: ["<gray>새로 얻는 B 장신구를 바로 조각으로", "<dark_gray>드롭 · 장신구 상자 · 용궁 상자만 · 잠긴 것은 그대로"]
+    P:
+      action: page:prev
+      icon: stsv:gui/prev
+      material: ARROW
+      name: "<yellow>◀ 이전 페이지"
+      lore: ["<gray>{page} / {pages}"]
+      off: { icon: stsv:gui/prev_off, material: GRAY_DYE, name: "<dark_gray>◀ 첫 페이지" }
+    N:
+      action: page:next
+      icon: stsv:gui/next
+      material: ARROW
+      name: "<yellow>다음 페이지 ▶"
+      lore: ["<gray>{page} / {pages}"]
+      off: { icon: stsv:gui/next_off, material: GRAY_DYE, name: "<dark_gray>마지막 페이지 ▶" }
+    K:
+      action: "accessory:back"
+      icon: economy:gui/back
+      material: ARROW
+      name: "<white>장신구 칸으로"
+    X:
+      action: close
+      icon: stsv:gui/exit
+      material: OAK_DOOR
+      name: "<red>닫기"

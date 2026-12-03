@@ -19,7 +19,8 @@ public record AccessorySpec(Map<String, Grade> grades, Map<String, Effect> effec
                             String charm, NavigableMap<Integer, Integer> levelCaps, int maxLevel, double curve,
                             Map<String, Double> activities, String boxItem, String fragmentItem, int fragments,
                             Map<String, Double> drops, String chestItem, List<Loot> loot, int refines, double rerollStep,
-                            double subSize, List<String> slots, Map<String, String> slotNames, Map<String, Double> rankWeights) {
+                            double subSize, List<String> slots, Map<String, String> slotNames, Map<String, Double> rankWeights,
+                            Map<String, Integer> dismantleFragments, double stonesBack, java.util.Set<String> confirmGrades, int confirmStep) {
 
     /** The last enhance's multiplier (1 + every step's add): a treasure's top roll at +10 reaches the effect's max. */
     public static final double FULL = 1.6;
@@ -129,6 +130,30 @@ public record AccessorySpec(Map<String, Grade> grades, Map<String, Effect> effec
         return (int) Math.ceil(steps.get(to - 1).stones() * g.enhance());
     }
 
+    /** Every stone the enhance screen asks for on the way from +0 to +level (steps 1..level, each {@link #enhanceStones}). */
+    public int enhanceStonesTotal(Grade g, int level) {
+        int n = 0;
+        for (int to = 1; to <= Math.min(level, steps.size()); to++) n += enhanceStones(g, to);
+        return n;
+    }
+
+    // ---- 분해 (dismantle.*)
+
+    /** The 장신구 조각 one accessory of this grade turns into. */
+    public int dismantleFragments(Grade g) {
+        return dismantleFragments.getOrDefault(g.id(), 0);
+    }
+
+    /** The 단련석 back for an accessory at +level: the stones its steps cost x stones-back, rounded down. */
+    public int dismantleStones(Grade g, int level) {
+        return (int) Math.floor(enhanceStonesTotal(g, level) * stonesBack + 1e-9);
+    }
+
+    /** Worth a second click: a grade in dismantle.confirm.grades, or +confirm.step and up. */
+    public boolean dismantleConfirm(Grade g, int level) {
+        return confirmGrades.contains(g.id()) || level >= confirmStep;
+    }
+
     /** The reroll cost for an accessory that has been rerolled n times. */
     public long rerollCost(Grade g, int done) {
         return Math.round(g.reroll() * Math.pow(1 + rerollStep, done));
@@ -228,11 +253,17 @@ public record AccessorySpec(Map<String, Grade> grades, Map<String, Effect> effec
         Map<String, Double> rankWeights = new LinkedHashMap<>();
         ConfigurationSection rw = c.getConfigurationSection("ranking");
         if (rw != null) for (String k : rw.getKeys(false)) rankWeights.put(k, rw.getDouble(k));
+        Map<String, Integer> dismantle = new LinkedHashMap<>();
+        ConfigurationSection df = c.getConfigurationSection("dismantle.fragments");
+        if (df != null) for (String k : df.getKeys(false)) dismantle.put(k, df.getInt(k));
+        for (String g : grades.keySet()) if (!dismantle.containsKey(g)) problems.add("dismantle.fragments: " + g + " 없음");
         return new AccessorySpec(grades, effects, steps, c.getInt("enhance.drop-from", 6), c.getString("enhance.item", "economy:tempering_stone"),
                 c.getString("enhance.charm", "economy:guard_charm"), caps, c.getInt("levels.max", 30), c.getDouble("levels.curve", 100),
                 activities, c.getString("box.item", "economy:acc_box"), c.getString("box.fragment", "economy:acc_fragment"),
                 c.getInt("box.fragments", 30), drops, c.getString("dragon-chest.item", "economy:dragon_chest"), loot, c.getInt("refines", 3),
-                c.getDouble("reroll-step", 0.2), c.getDouble("sub-size", 0.2), slots, slotNames, rankWeights);
+                c.getDouble("reroll-step", 0.2), c.getDouble("sub-size", 0.2), slots, slotNames, rankWeights,
+                dismantle, c.getDouble("dismantle.stones-back", 0.5), new java.util.LinkedHashSet<>(c.getStringList("dismantle.confirm.grades")),
+                c.getInt("dismantle.confirm.step", 6));
     }
 
     private static double d(Object o) {

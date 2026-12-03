@@ -57,6 +57,12 @@ box:
   item: economy:acc_box
   fragment: economy:acc_fragment
   fragments: 30
+# 장신구 분해 (/장신구 → 분해): 하나 → 등급별 장신구 조각 + 강화에 든 단련석(1단계 ~ 지금 단계, 강화 화면과 같은 등급 배수·올림)의 stones-back 배(내림).
+# 돈 · 보석 가루 · 제련 · 옵션 변경 값과 부가 옵션은 셈에 넣지 않음. confirm: 이 등급이거나 이 단계 이상이 하나라도 있으면 분해 버튼을 두 번 눌러야 함
+dismantle:
+  fragments: { common: 3, fine: 6, masterwork: 15, treasure: 30 }
+  stones-back: 0.5
+  confirm: { grades: [masterwork, treasure], step: 6 }
 # 활동 중 장신구가 떨어질 확률 (한 번마다, 등급은 grades.drop). 시간당 약 0.3개
 drops:
   mine: 0.0005

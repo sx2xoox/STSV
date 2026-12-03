@@ -29,9 +29,15 @@ public final class AccessoryStore {
 
     public void init() {
         String blob = MailStore.blob(db);
+        String id = db.dialect() == Db.Dialect.MYSQL ? "id BIGINT PRIMARY KEY AUTO_INCREMENT" : "id INTEGER PRIMARY KEY AUTOINCREMENT";
         db.migrate("eco_accessory", List.of(List.of(
                 "CREATE TABLE IF NOT EXISTS eco_accessory_worn (player CHAR(36) NOT NULL PRIMARY KEY, items " + blob + ")",
-                "CREATE TABLE IF NOT EXISTS eco_accessory_bag (serial CHAR(36) NOT NULL PRIMARY KEY, items " + blob + ")")));
+                "CREATE TABLE IF NOT EXISTS eco_accessory_bag (serial CHAR(36) NOT NULL PRIMARY KEY, items " + blob + ")"),
+                // 2: 장신구 분해 기록 (by hand and 자동 분해)
+                List.of("CREATE TABLE IF NOT EXISTS stsv_eco_acc_dismantle (" + id + ", ts BIGINT NOT NULL, player CHAR(36) NOT NULL, "
+                                + "serial CHAR(36) NOT NULL, effect VARCHAR(64) NOT NULL, grade VARCHAR(32) NOT NULL, step INT NOT NULL, "
+                                + "fragments INT NOT NULL, stones INT NOT NULL, automatic INT NOT NULL)",
+                        "CREATE INDEX stsv_eco_acc_dismantle_player ON stsv_eco_acc_dismantle (player, id)")));
         worn.clear();
         bags.clear();
         for (Object[] r : db.sync(c -> Db.query(c, "SELECT player, items FROM eco_accessory_worn",
@@ -103,6 +109,24 @@ public final class AccessoryStore {
             for (int i = 0; i < SLOTS; i++) out[i] = w[i] == null ? ItemStack.empty() : w[i];
             db.execute(db.upsert("eco_accessory_worn", List.of("player"), List.of("items")), u.toString(), ItemStack.serializeItemsAsBytes(out));
         }
+    }
+
+    /** One dismantled accessory: when, whose, which (serial, effect, grade, enhance step), what it gave, and whether automatically. */
+    public record DismantleLog(long at, UUID player, UUID serial, String effect, String grade, int step, int fragments, int stones,
+                               boolean auto) {}
+
+    public java.util.concurrent.CompletableFuture<Void> logDismantle(DismantleLog l) {
+        return db.execute("INSERT INTO stsv_eco_acc_dismantle (ts, player, serial, effect, grade, step, fragments, stones, automatic) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", l.at(), l.player().toString(), l.serial().toString(), l.effect(), l.grade(),
+                l.step(), l.fragments(), l.stones(), l.auto() ? 1 : 0);
+    }
+
+    /** A player's latest dismantles, newest first. */
+    public java.util.concurrent.CompletableFuture<List<DismantleLog>> dismantles(UUID player, int limit) {
+        return db.async(c -> Db.query(c, "SELECT ts, player, serial, effect, grade, step, fragments, stones, automatic FROM stsv_eco_acc_dismantle "
+                        + "WHERE player = ? ORDER BY id DESC LIMIT " + Math.clamp(limit, 1, 200),
+                rs -> new DismantleLog(rs.getLong(1), UUID.fromString(rs.getString(2)), UUID.fromString(rs.getString(3)), rs.getString(4),
+                        rs.getString(5), rs.getInt(6), rs.getInt(7), rs.getInt(8), rs.getInt(9) != 0), player.toString()));
     }
 
     public void reset() {

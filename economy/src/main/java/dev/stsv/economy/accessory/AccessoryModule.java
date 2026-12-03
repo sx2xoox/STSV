@@ -50,7 +50,10 @@ public final class AccessoryModule extends EcoModule {
     public static final NamespacedKey KEY = new NamespacedKey("economy", "acc");
     private static final NamespacedKey MINING = new NamespacedKey("economy", "acc_mining");
     private static final NamespacedKey MOVE = new NamespacedKey("economy", "acc_move");
-    private static final String MENU = "economy:accessories", WORKSHOP = "economy:accessory_workshop", EFFECTS = "economy:accessory_effects";
+    private static final String MENU = "economy:accessories", WORKSHOP = "economy:accessory_workshop", EFFECTS = "economy:accessory_effects",
+            DISMANTLE = "economy:accessory_dismantle";
+    /** eco.kv(): a player's 자동 분해 grades ("common,fine"; none = off) */
+    private static final String AUTO_KEY = "accessory.auto-dismantle.";
 
     private AccessorySpec spec;
     private AccessoryStore store;
@@ -88,6 +91,7 @@ public final class AccessoryModule extends EcoModule {
             default -> 0.0;
         });
         eco.onReset(store::reset);
+        eco.onReset(() -> eco.kv().removePrefix(AUTO_KEY));
     }
 
     @Override
@@ -176,6 +180,12 @@ public final class AccessoryModule extends EcoModule {
         double chance = base * (1 + value(p.getUniqueId(), "fortune_find"));
         if (ThreadLocalRandom.current().nextDouble() >= chance) return;
         Accessory a = rollNew(null, spec.draw(false, 1 + value(p.getUniqueId(), "appraiser"), ThreadLocalRandom.current().nextDouble()));
+        Dismantle.Yield auto = autoDismantle(p, a, Dismantle.Source.DROP);
+        if (auto != null) {
+            HudModule.flash(p, autoLine(a, auto));
+            p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_CLUSTER_BREAK, 0.8f, 1.3f);
+            return;
+        }
         ItemStack it = create(a);
         give(p, it);
         p.sendMessage(Lang.msg("accessory.dropped", "item", Items.mm(it.getItemMeta().itemName())));
@@ -289,6 +299,7 @@ public final class AccessoryModule extends EcoModule {
             lore.add(Text.item("<gray>Lv <white>" + lv + "</white> / " + spec.maxLevel() + " " + bar(pct)
                     + " <dark_gray>· 강화 상한 +" + spec.enhanceCap(lv)));
             lore.add(Text.item("<gray>제련 남음 <white>" + Math.max(0, spec.refines() - a.refines) + "</white>/" + spec.refines()));
+            if (a.locked) lore.add(Lang.item("accessory.locked-lore"));
             m.lore(lore);
             m.setEnchantmentGlintOverride(a.enhance >= spec.steps().size() || a.perfect() && g.index() >= 2 ? true : null);
             m.setMaxStackSize(1);
@@ -304,7 +315,28 @@ public final class AccessoryModule extends EcoModule {
     }
 
     private void give(Player p, ItemStack it) {
-        for (ItemStack left : p.getInventory().addItem(it).values()) eco.mail().deliver(p.getUniqueId(), left, "accessory");
+        give(p, it, "accessory");
+    }
+
+    /** Into the inventory; what does not fit goes to the mailbox (never on the ground). */
+    private void give(Player p, ItemStack it, String reason) {
+        for (ItemStack left : p.getInventory().addItem(it).values()) eco.mail().deliver(p.getUniqueId(), left, reason);
+    }
+
+    /** n of an item, in whole stacks, into the inventory (the rest to the mailbox). */
+    private void give(Player p, String item, int n, String reason) {
+        if (n <= 0) return;
+        ItemStack one = Items.create(item, 1).orElse(null);
+        if (one == null) {
+            eco.getLogger().warning("[장신구] 없는 아이템: " + item);
+            return;
+        }
+        int max = Math.max(1, one.getMaxStackSize());
+        for (int left = n; left > 0; left -= max) {
+            ItemStack stack = one.clone();
+            stack.setAmount(Math.min(max, left));
+            give(p, stack, reason);
+        }
     }
 
     private void announce(Player p, Accessory a, ItemStack it) {
@@ -543,7 +575,9 @@ public final class AccessoryModule extends EcoModule {
     private void openBox(Player p) {
         Accessory a = rollNew(null, spec.draw(true, 1 + value(p.getUniqueId(), "appraiser"), ThreadLocalRandom.current().nextDouble()));
         ItemStack it = create(a);
-        give(p, it);
+        // 자동 분해: the fragments now (like the item, kept by a player who leaves mid-way), the line after the reveal
+        Dismantle.Yield auto = autoDismantle(p, a, Dismantle.Source.BOX);
+        if (auto == null) give(p, it);
         activity(p.getUniqueId(), "box", 1);
         AccessorySpec.Grade g = spec.grades().get(a.grade);
         List<AccessorySpec.Grade> grades = List.copyOf(spec.grades().values());
@@ -582,6 +616,7 @@ public final class AccessoryModule extends EcoModule {
                     p.playSound(p.getLocation(), g.index() >= 1 ? Sound.ENTITY_PLAYER_LEVELUP : Sound.BLOCK_CHEST_OPEN, 0.7f, 1.3f);
                 }
             }
+            if (auto != null && p.isOnline()) HudModule.flash(p, autoLine(a, auto));
             announce(p, a, it);   // after the reveal: the chat does not give it away first
         }, quick ? 0 : last);
     }
@@ -608,6 +643,11 @@ public final class AccessoryModule extends EcoModule {
             if (u > 0) continue;
             if (l.accessory()) {
                 Accessory a = rollNew(null, spec.draw(false, 1 + value(p.getUniqueId(), "appraiser"), r.nextDouble()));
+                Dismantle.Yield auto = autoDismantle(p, a, Dismantle.Source.BOX);
+                if (auto != null) {
+                    HudModule.flash(p, autoLine(a, auto));
+                    return;
+                }
                 ItemStack it = create(a);
                 give(p, it);
                 announce(p, a, it);
@@ -657,6 +697,7 @@ public final class AccessoryModule extends EcoModule {
                         List<Component> lore = new ArrayList<>(m.hasLore() ? m.lore() : List.of());
                         lore.add(Component.empty());
                         lore.add(Lang.item("accessory.worn-take-off"));
+                        lore.add(Lang.item("accessory.lock-hint"));
                         m.lore(lore);
                     });
                     out.add(shown);
@@ -681,6 +722,16 @@ public final class AccessoryModule extends EcoModule {
             ItemStack[] worn = store.worn(p.getUniqueId());
             if (index < 0 || index >= worn.length || worn[index] == null) return;
             Accessory a = read(worn[index]);
+            if (a != null && click == ClickType.SHIFT_RIGHT) {
+                // 잠금 on a worn one: it stays on, only its flag changes
+                a.locked = !a.locked;
+                worn[index] = write(worn[index], a);
+                store.touched(p.getUniqueId());
+                store.flush();
+                v.refresh();
+                lockToast(v, 'I', a.locked);
+                return;
+            }
             if (a != null && "bag".equals(a.effect) && !store.bagEmpty(a.serial)) {
                 HudModule.flash(p, Lang.mm("accessory.bag-not-empty"));
                 return;
@@ -704,6 +755,10 @@ public final class AccessoryModule extends EcoModule {
             ItemStack it = p.getInventory().getItem(slot);
             Accessory a = read(it);
             if (a == null) return;
+            if (click == ClickType.SHIFT_RIGHT) {
+                toggleLock(v, slot, 'I');
+                return;
+            }
             AccessorySpec.Effect e = spec.effects().get(a.effect);
             if (e == null) return;
             if (wornSerial(a.serial) != null) {
@@ -741,6 +796,7 @@ public final class AccessoryModule extends EcoModule {
             Player p = v.player();
             switch (action) {
                 case "accessory:workshop" -> Bukkit.getScheduler().runTask(eco, () -> openWorkshop(p));
+                case "accessory:dismantle" -> Bukkit.getScheduler().runTask(eco, () -> openDismantle(p));
                 case "accessory:effects" -> Bukkit.getScheduler().runTask(eco, () -> openEffects(p));
                 case "accessory:bag" -> Bukkit.getScheduler().runTask(eco, () -> bags.open(p, 0));
                 default -> { }
@@ -759,6 +815,7 @@ public final class AccessoryModule extends EcoModule {
             }
             if (lore.isEmpty()) lore.addAll(Lang.items("accessory.info-none"));
             lore.addAll(Lang.items("accessory.info-click"));
+            lore.add(Lang.item("accessory.lock-hint"));
             base.editMeta(meta -> meta.lore(lore));
             return base;
         }
@@ -1179,6 +1236,357 @@ public final class AccessoryModule extends EcoModule {
         }
     }
 
+    // ------------------------------------------------------------------------------------------
+    // 장신구 분해 (/장신구 분해): accessories picked from the inventory turn into 장신구 조각 (+ half the 단련석 of their enhance).
+    // The picked ones never leave the inventory until the 분해 button: the screen keeps only their serials, finds them again
+    // at that moment and checks them once more (still there, not locked, not worn, bag empty). Closing, a crash or leaving
+    // mid-way takes nothing. Also 잠금 (locked ones are never dismantled) and 자동 분해 (new C / B from drops and boxes).
+    // ------------------------------------------------------------------------------------------
+
+    public void openDismantle(Player p) {
+        core.menus().open(p, DISMANTLE, new DismantleMenu());
+    }
+
+    /** The grades a player has 자동 분해 on for. */
+    public java.util.Set<String> autoGrades(UUID player) {
+        return Dismantle.parse(eco.kv().get(AUTO_KEY + player));
+    }
+
+    private void setAuto(UUID player, String grade, boolean on) {
+        java.util.Set<String> all = autoGrades(player);
+        if (on) all.add(grade);
+        else all.remove(grade);
+        if (all.isEmpty()) eco.kv().remove(AUTO_KEY + player);
+        else eco.kv().set(AUTO_KEY + player, Dismantle.encode(all));
+    }
+
+    /**
+     * A NEW accessory (from a drop or a box) that the player's 자동 분해 takes: the fragments are given and it is logged; null when
+     * it is to be given as it is. Never for anything already owned (only the three roll sites call this).
+     */
+    private Dismantle.Yield autoDismantle(Player p, Accessory a, Dismantle.Source source) {
+        if (eco.guide() != null && eco.guide().inGuide(p)) return null;
+        if (!Dismantle.auto(source, a, autoGrades(p.getUniqueId()))) return null;
+        Dismantle.Yield y = Dismantle.of(spec, a);
+        give(p, spec.fragmentItem(), y.fragments(), "accessory_dismantle");
+        give(p, spec.stone(), y.stones(), "accessory_dismantle");
+        logDismantle(p, a, y, true);
+        return y;
+    }
+
+    private Component autoLine(Accessory a, Dismantle.Yield y) {
+        return Lang.mm("accessory.auto-dismantled", "grade", gradeTag(a.grade), "fragments", y.fragments());
+    }
+
+    /** "<#e8e8e8>C<gray>": a grade's letter in its colour, then back to gray. */
+    private String gradeTag(String grade) {
+        AccessorySpec.Grade g = spec.grades().get(grade);
+        return g == null ? grade : "<" + g.color() + ">" + g.name() + "<gray>";
+    }
+
+    private void logDismantle(Player p, Accessory a, Dismantle.Yield y, boolean auto) {
+        eco.getLogger().info("[장신구 분해] " + p.getName() + " " + a.serial + " " + a.effect + " " + a.grade + " +" + a.enhance
+                + " -> 조각 " + y.fragments() + " 단련석 " + y.stones() + (auto ? " (자동)" : ""));
+        store.logDismantle(new AccessoryStore.DismantleLog(System.currentTimeMillis(), p.getUniqueId(), a.serial, a.effect, a.grade, a.enhance,
+                y.fragments(), y.stones(), auto));
+    }
+
+    /** Admin (/관리자 장신구 분해기록): a player's latest dismantles, newest first. */
+    public java.util.concurrent.CompletableFuture<List<AccessoryStore.DismantleLog>> dismantles(UUID player, int limit) {
+        return store.dismantles(player, limit);
+    }
+
+    /** "[S] 가방 허리띠 +7" for a log line (grade colour, the effect's name). */
+    public String logName(AccessoryStore.DismantleLog l) {
+        Accessory a = new Accessory(l.serial(), l.effect(), l.grade(), 0);
+        a.enhance = l.step();
+        return shortName(a);
+    }
+
+    /** Why this accessory may not be dismantled (a message key), or null. */
+    private String refusal(ItemStack it, Accessory a) {
+        if (a.locked) return "accessory.dismantle-locked";
+        if (Items.trial(it)) return "accessory.dismantle-trial";
+        if (wornSerial(a.serial) != null) return "accessory.dismantle-worn";
+        if ("bag".equals(a.effect) && !store.bagEmpty(a.serial)) return "accessory.dismantle-bag";
+        if (!spec.grades().containsKey(a.grade)) return "accessory.dismantle-trial";
+        return null;
+    }
+
+    /** 잠금 on an accessory in the player's inventory (shift + right-click in /장신구 and the 분해 screen). */
+    private Boolean toggleLock(MenuView v, int slot, char toastOn) {
+        Player p = v.player();
+        ItemStack it = p.getInventory().getItem(slot);
+        Accessory a = read(it);
+        if (a == null) return null;
+        a.locked = !a.locked;
+        p.getInventory().setItem(slot, write(it, a));
+        p.playSound(p.getLocation(), a.locked ? Sound.BLOCK_IRON_TRAPDOOR_CLOSE : Sound.BLOCK_IRON_TRAPDOOR_OPEN, 0.6f, 1.4f);
+        v.refresh();
+        lockToast(v, toastOn, a.locked);
+        return a.locked;
+    }
+
+    private static void lockToast(MenuView v, char on, boolean locked) {
+        List<Integer> at = v.spec().slots(on);
+        Component msg = Lang.mm(locked ? "accessory.locked-now" : "accessory.unlocked-now");
+        if (at.isEmpty()) v.toast(true, msg);
+        else v.toast(at.getFirst(), true, msg);
+    }
+
+    private final class DismantleMenu implements MenuHandler {
+        /** the picked accessories by serial, in the order they were put on (they stay in the inventory) */
+        private final java.util.LinkedHashSet<UUID> picked = new java.util.LinkedHashSet<>();
+        /** the list cells as drawn: index -> serial */
+        private final List<UUID> shown = new ArrayList<>();
+        private long armedAt;
+
+        private static final long CONFIRM_MS = 5000;
+
+        private boolean armed() {
+            return armedAt > 0 && now() - armedAt < CONFIRM_MS;
+        }
+
+        /** Where the picked ones are now (serial -> storage slot); anything gone from the inventory drops out of the pick. */
+        private Map<UUID, Integer> where(Player p) {
+            Map<UUID, Integer> at = new HashMap<>();
+            ItemStack[] inv = p.getInventory().getStorageContents();
+            for (int i = 0; i < inv.length; i++) {
+                Accessory a = read(inv[i]);
+                if (a != null && picked.contains(a.serial)) at.putIfAbsent(a.serial, i);
+            }
+            picked.retainAll(at.keySet());
+            return at;
+        }
+
+        /** The picked accessories as they are now (in pick order). */
+        private List<Accessory> pickedNow(Player p) {
+            Map<UUID, Integer> at = where(p);
+            List<Accessory> out = new ArrayList<>();
+            for (UUID s : picked) {
+                Accessory a = read(p.getInventory().getItem(at.get(s)));
+                if (a != null) out.add(a);
+            }
+            return out;
+        }
+
+        @Override
+        public Map<String, String> placeholders(MenuView v) {
+            Map<String, String> m = new HashMap<>();
+            java.util.Set<String> on = autoGrades(v.player().getUniqueId());
+            for (String g : spec.grades().keySet()) m.put("auto_" + g, Lang.raw(on.contains(g) ? "accessory.dismantle-auto-on" : "accessory.dismantle-auto-off"));
+            m.put("count", String.valueOf(picked.size()));
+            return m;
+        }
+
+        @Override
+        public List<ItemStack> list(MenuView v) {
+            Player p = v.player();
+            Map<UUID, Integer> at = where(p);
+            shown.clear();
+            List<ItemStack> out = new ArrayList<>();
+            for (UUID s : picked) {
+                ItemStack it = p.getInventory().getItem(at.get(s));
+                Accessory a = read(it);
+                if (a == null) continue;
+                Dismantle.Yield y = Dismantle.of(spec, a);
+                ItemStack card = it.clone();
+                card.editMeta(meta -> {
+                    List<Component> lore = new ArrayList<>(meta.hasLore() ? meta.lore() : List.of());
+                    lore.add(Component.empty());
+                    lore.add(Lang.item("accessory.dismantle-item", "fragments", y.fragments(), "stones", y.stones()));
+                    lore.add(Lang.item("accessory.dismantle-take-back"));
+                    meta.lore(lore);
+                });
+                shown.add(s);
+                out.add(card);
+            }
+            return out;
+        }
+
+        @Override
+        public void onListClick(MenuView v, int index, ClickType click) {
+            if (index < 0 || index >= shown.size()) return;
+            UUID s = shown.get(index);
+            Player p = v.player();
+            armedAt = 0;
+            if (click == ClickType.SHIFT_RIGHT) {
+                Integer slot = where(p).get(s);
+                picked.remove(s);
+                if (slot != null) toggleLock(v, slot, 'S');
+                else v.refresh();
+                return;
+            }
+            picked.remove(s);
+            p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.1f);
+            v.refresh();
+        }
+
+        @Override
+        public void onPlayerInventoryClick(MenuView v, int slot, ClickType click) {
+            Player p = v.player();
+            if (slot < 0 || slot >= p.getInventory().getStorageContents().length) return;
+            ItemStack it = p.getInventory().getItem(slot);
+            Accessory a = read(it);
+            if (a == null) return;
+            armedAt = 0;
+            if (click == ClickType.SHIFT_RIGHT) {
+                if (!a.locked) picked.remove(a.serial);   // locking it takes it off the screen
+                toggleLock(v, slot, 'S');
+                return;
+            }
+            if (picked.remove(a.serial)) {
+                p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.1f);
+                v.refresh();
+                return;
+            }
+            String no = refusal(it, a);
+            if (no != null) {
+                v.fail(Lang.mm(no));
+                return;
+            }
+            picked.add(a.serial);
+            p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.4f);
+            v.refresh();
+        }
+
+        @Override
+        public ItemStack button(MenuView v, MenuSpec.Button b, ItemStack base) {
+            if (base == null) return null;
+            Player p = v.player();
+            String action = b.action();
+            if (b.key() == 'S') {
+                List<Accessory> all = pickedNow(p);
+                Dismantle.Yield y = Dismantle.total(spec, all);
+                base.editMeta(m -> {
+                    m.itemName(all.isEmpty() ? Lang.item("accessory.dismantle-empty")
+                            : Lang.item("accessory.dismantle-summary", "fragments", y.fragments(), "stones", y.stones()));
+                    List<Component> lore = new ArrayList<>();
+                    if (!all.isEmpty()) lore.add(Lang.item("accessory.dismantle-count", "count", all.size()));
+                    lore.addAll(Lang.items("accessory.dismantle-help"));
+                    m.lore(lore);
+                });
+            } else if (action.equals("accessory:dismantle-go")) {
+                List<Accessory> all = pickedNow(p);
+                base.editMeta(m -> {
+                    List<Component> lore = new ArrayList<>();
+                    if (all.isEmpty()) lore.add(Lang.item("accessory.dismantle-go-empty"));
+                    else {
+                        List<Accessory> dear = all.stream().filter(a -> spec.dismantleConfirm(spec.grades().get(a.grade), a.enhance)).toList();
+                        if (!dear.isEmpty()) {
+                            lore.add(Lang.item("accessory.dismantle-valuable"));
+                            for (int i = 0; i < Math.min(8, dear.size()); i++) lore.add(Text.item("<white> · " + shortName(dear.get(i))));
+                            if (dear.size() > 8) lore.add(Lang.item("accessory.dismantle-more", "count", dear.size() - 8));
+                        }
+                        if (armed()) {
+                            m.itemName(Lang.item("accessory.dismantle-confirm"));
+                            m.setEnchantmentGlintOverride(true);
+                        } else {
+                            lore.add(Lang.item(dear.isEmpty() ? "accessory.dismantle-go-click" : "accessory.dismantle-go-twice"));
+                        }
+                    }
+                    m.lore(lore);
+                });
+            } else if (action.startsWith("accessory:auto:")) {
+                boolean on = autoGrades(p.getUniqueId()).contains(action.substring("accessory:auto:".length()));
+                base.editMeta(m -> {
+                    m.setItemModel(new NamespacedKey("economy", on ? "gui/confirm" : "gui/confirm_off"));
+                    m.setEnchantmentGlintOverride(on ? true : null);
+                });
+            }
+            return base;
+        }
+
+        @Override
+        public void onAction(MenuView v, String action, ClickType click) {
+            Player p = v.player();
+            if (action.equals("accessory:back")) {
+                Bukkit.getScheduler().runTask(eco, () -> open(p));
+            } else if (action.startsWith("accessory:auto:")) {
+                String g = action.substring("accessory:auto:".length());
+                if (!spec.grades().containsKey(g)) return;
+                setAuto(p.getUniqueId(), g, !autoGrades(p.getUniqueId()).contains(g));
+                p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.2f);
+                v.refresh();
+            } else if (action.startsWith("accessory:fill:")) {
+                fill(v, action.substring("accessory:fill:".length()));
+            } else if (action.equals("accessory:dismantle-go")) {
+                go(v);
+            }
+        }
+
+        /** C 전부 올리기 / B 전부 올리기: every one of that grade in the inventory that may go (not locked, worn or a trial one). */
+        private void fill(MenuView v, String grade) {
+            Player p = v.player();
+            armedAt = 0;
+            ItemStack[] inv = p.getInventory().getStorageContents();
+            int added = 0;
+            for (ItemStack it : inv) {
+                Accessory a = read(it);
+                if (a == null || !a.grade.equals(grade) || picked.contains(a.serial) || refusal(it, a) != null) continue;
+                picked.add(a.serial);
+                added++;
+            }
+            v.refresh();
+            if (added == 0) v.fail(Lang.mm("accessory.dismantle-fill-none", "grade", gradeTag(grade)));
+            else {
+                p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.4f);
+                v.toast(true, Lang.mm("accessory.dismantle-filled", "grade", gradeTag(grade), "count", added));
+            }
+        }
+
+        private void go(MenuView v) {
+            Player p = v.player();
+            Map<UUID, Integer> at = where(p);
+            List<Integer> slots = new ArrayList<>();
+            List<Accessory> all = new ArrayList<>();
+            for (UUID s : List.copyOf(picked)) {
+                int slot = at.get(s);
+                ItemStack it = p.getInventory().getItem(slot);
+                Accessory a = read(it);
+                if (a == null || !a.serial.equals(s) || refusal(it, a) != null) {
+                    picked.remove(s);
+                    continue;
+                }
+                slots.add(slot);
+                all.add(a);
+            }
+            if (all.isEmpty()) {
+                armedAt = 0;
+                v.refresh();
+                v.fail(Lang.mm("accessory.dismantle-empty-flash"));
+                return;
+            }
+            if (Dismantle.needsConfirm(spec, all) && !armed()) {
+                long armedNow = armedAt = now();
+                p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 0.8f);
+                v.refresh();
+                // the button goes back to its first look when the second click did not come in time
+                Bukkit.getScheduler().runTaskLater(eco, () -> {
+                    if (armedAt == armedNow && p.isOnline() && p.getOpenInventory().getTopInventory().getHolder(false) == v) v.refresh();
+                }, CONFIRM_MS / 50 + 1);
+                return;
+            }
+            armedAt = 0;
+            // the items go first (same tick, main thread), then what they give
+            for (int slot : slots) p.getInventory().setItem(slot, null);
+            Dismantle.Yield total = Dismantle.Yield.NONE;
+            for (Accessory a : all) {
+                Dismantle.Yield y = Dismantle.of(spec, a);
+                total = total.plus(y);
+                logDismantle(p, a, y, false);
+            }
+            give(p, spec.fragmentItem(), total.fragments(), "accessory_dismantle");
+            give(p, spec.stone(), total.stones(), "accessory_dismantle");
+            picked.clear();
+            p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_CLUSTER_BREAK, 0.9f, 1.1f);
+            p.playSound(p.getLocation(), Sound.BLOCK_ANVIL_USE, 0.4f, 1.6f);
+            p.sendMessage(Lang.msg("accessory.dismantled", "count", all.size(), "fragments", total.fragments(), "stones", total.stones()));
+            v.refresh();
+            v.toast(true, Lang.mm("accessory.dismantled-toast", "count", all.size()));
+        }
+    }
+
     private static String itemsText(Map<String, Integer> items) {
         if (items.isEmpty()) return "-";
         List<String> parts = new ArrayList<>();
@@ -1186,12 +1594,13 @@ public final class AccessoryModule extends EcoModule {
         return String.join(" · ", parts);
     }
 
-    /** Admin: an accessory to a player (effect id, grade id, roll 0..1 or random). */
-    public ItemStack adminGive(Player p, String effect, String grade, Double roll) {
+    /** Admin: an accessory to a player (effect id, grade id, roll 0..1 or random, enhance step 0..10). */
+    public ItemStack adminGive(Player p, String effect, String grade, Double roll, int enhance) {
         AccessorySpec.Grade g = spec.grades().get(grade);
         if (g == null || !spec.effects().containsKey(effect)) return null;
         Accessory a = rollNew(effect, g);
         if (roll != null) a.roll = Math.clamp(roll, 0, 1);
+        if (spec.effects().get(effect).enhances()) a.enhance = Math.clamp(enhance, 0, spec.steps().size());
         ItemStack it = create(a);
         give(p, it);
         return it;
