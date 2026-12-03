@@ -1,1 +1,447 @@
-<!doctype html><html><body>/*STSV_DATA*/</body></html>
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>관리자 성적</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f6f6f4;--surface:#ffffff;--surface-2:#f0f0ed;--border:#e2e2de;--grid:#ececea;
+  --text:#191919;--text-2:#5f5f5c;--text-3:#8a8a86;--accent:#257de0;--accent-ink:#ffffff;
+  --warn-bg:#fff6e0;--warn-ink:#6b4a00;--warn-border:#f2d48a;
+  --s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--s6:#008a17;--s7:#6a4ce2;--s8:#ec4647;--other:#a3a39e;--afk:#d6d6d1;
+  --hatch:#c9c9c4;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#121212;--surface:#1c1c1c;--surface-2:#252525;--border:#323232;--grid:#2a2a2a;
+    --text:#efefef;--text-2:#b0b0ab;--text-3:#85857f;--accent:#338ced;--accent-ink:#ffffff;
+    --warn-bg:#2d2512;--warn-ink:#f1d48c;--warn-border:#5a4718;
+    --s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#9887ef;--s8:#eb6263;--other:#6f6f6a;--afk:#3d3d3a;
+    --hatch:#4a4a46;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#121212;--surface:#1c1c1c;--surface-2:#252525;--border:#323232;--grid:#2a2a2a;
+  --text:#efefef;--text-2:#b0b0ab;--text-3:#85857f;--accent:#338ced;--accent-ink:#ffffff;
+  --warn-bg:#2d2512;--warn-ink:#f1d48c;--warn-border:#5a4718;
+  --s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#9887ef;--s8:#eb6263;--other:#6f6f6a;--afk:#3d3d3a;
+  --hatch:#4a4a46;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text)}
+body{font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;font-size:14px;line-height:1.45;-webkit-text-size-adjust:100%}
+.wrap{max-width:1280px;margin:0 auto;padding:16px}
+header.top{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:12px}
+h1{font-size:20px;margin:0;font-weight:700;letter-spacing:-.01em}
+h2{font-size:16px;margin:0 0 10px;font-weight:650}
+.sub{color:var(--text-2);font-size:13px}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:transparent;color:var(--text-2);padding:7px 12px;font:inherit;cursor:pointer;min-width:52px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.btn{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:10px;padding:7px 11px;font:inherit;cursor:pointer}
+.notice{background:var(--warn-bg);color:var(--warn-ink);border:1px solid var(--warn-border);border-radius:10px;padding:9px 12px;margin:0 0 14px;font-size:13px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:14px;min-width:0}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px}
+.kpi .l{color:var(--text-2);font-size:12px}
+.kpi .v{font-size:22px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.kpi .n{color:var(--text-3);font-size:11.5px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.tablebox{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -14px;padding:0 14px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--grid)}
+th{font-size:12px;color:var(--text-2);font-weight:600;position:sticky;top:0;background:var(--surface)}
+th.s{cursor:pointer;user-select:none}
+th.s:hover{color:var(--text)}
+th .ar{color:var(--accent);margin-left:2px}
+td.l,th.l{text-align:left}
+tbody tr{cursor:pointer}
+tbody tr:hover td{background:var(--surface-2)}
+.sticky{position:sticky;left:0;background:var(--surface);z-index:1}
+tbody tr:hover td.sticky{background:var(--surface-2)}
+.name{font-weight:600}
+.muted{color:var(--text-3)}
+.none{color:var(--text-3);font-size:12px}
+.bar{display:flex;height:10px;width:140px;border-radius:5px;overflow:hidden;background:var(--surface-2);gap:2px}
+.bar span{display:block;height:100%}
+.bar span:first-child{border-radius:5px 0 0 5px}
+.bar span:last-child{border-radius:0 5px 5px 0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--text-2);margin:6px 0 2px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.chart{position:relative;width:100%}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart .ax{fill:var(--text-3);font-size:11px}
+.chart .gl{stroke:var(--grid);stroke-width:1}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--border);box-shadow:0 4px 18px rgba(0,0,0,.12);border-radius:10px;padding:8px 10px;font-size:12px;min-width:150px;display:none;z-index:5}
+.tip b{display:block;margin-bottom:3px}
+.tip .r{display:flex;justify-content:space-between;gap:12px}
+.tip i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+select{font:inherit;padding:6px 8px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);max-width:100%}
+.charthead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.charthead h2{margin:0}
+dialog{border:1px solid var(--border);border-radius:16px;padding:0;background:var(--surface);color:var(--text);width:min(920px,calc(100vw - 24px));max-height:calc(100vh - 24px)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dhead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:14px 16px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--surface);z-index:2}
+.dbody{padding:14px 16px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chip{background:var(--surface-2);border-radius:10px;padding:6px 10px;font-size:12.5px}
+.chip b{font-variant-numeric:tabular-nums}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}
+.facts h3{font-size:12.5px;color:var(--text-2);margin:0 0 4px;font-weight:600}
+.facts ul{margin:0;padding-left:16px}
+.facts li{margin:2px 0}
+.empty{color:var(--text-3);padding:18px;text-align:center}
+.err{color:#c0392b}
+footer{color:var(--text-3);font-size:12px;margin:6px 0 24px}
+@media (max-width:900px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.grid2{grid-template-columns:minmax(0,1fr)}.facts{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:520px){.wrap{padding:12px 16px}.kpi .v{font-size:18px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}h1{font-size:18px}th,td{padding:7px 8px}.bar{width:96px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>STSV 관리자 성적</h1>
+      <div class="sub" id="range">불러오는 중...</div>
+    </div>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="기간">
+        <button data-days="7" aria-pressed="true">7일</button><button data-days="14" aria-pressed="false">14일</button><button data-days="30" aria-pressed="false">30일</button>
+      </div>
+      <button class="btn" id="theme" title="밝게 / 어둡게">◐</button>
+    </div>
+  </header>
+  <div class="notice" id="notice" hidden></div>
+  <div class="kpis" id="kpis"></div>
+  <section class="card">
+    <h2>플레이어</h2>
+    <div class="sub" style="margin:-6px 0 8px">줄을 누르면 날마다 자세히. 머리글을 누르면 정렬. 활동 = AFK 를 뺀 시간, 활동h당 = 활동 기록이 있는 날의 수입 ÷ 활동 시간.</div>
+    <div class="legend" id="worklegend"></div>
+    <div class="tablebox"><table id="ptable"></table></div>
+  </section>
+  <section class="card">
+    <h2>직업별</h2>
+    <div class="sub" style="margin:-6px 0 8px">주 직업 = 기간 동안 판 물건으로 가장 많이 번 직업 (없으면 지금 직업). 중앙·최고 = 활동 10분 이상인 사람의 활동h당 수입. 판매 = 이 직업이 만든 물건의 상점·하역장 판매액 (누가 팔았든).</div>
+    <div class="tablebox"><table id="jtable"></table></div>
+  </section>
+  <div class="grid2">
+    <section class="card">
+      <div class="charthead"><h2>날마다 활동 시간</h2><select id="who1" aria-label="플레이어"></select></div>
+      <div class="legend" id="leg1"></div>
+      <div class="chart" id="c1"></div>
+    </section>
+    <section class="card">
+      <div class="charthead"><h2>날마다 활동 시간당 수입 (G)</h2><select id="who2" aria-label="플레이어"></select></div>
+      <div class="legend" id="leg2"></div>
+      <div class="chart" id="c2"></div>
+    </section>
+  </div>
+  <footer id="foot"></footer>
+</div>
+<dialog id="detail"><div class="dhead"><div><h2 id="dname" style="margin:0"></h2><div class="sub" id="dsub"></div></div><button class="btn" id="dclose">닫기</button></div><div class="dbody" id="dbody"></div></dialog>
+<script>/*STSV_DATA*/</script>
+<script>
+(function(){
+"use strict";
+var EMBED = window.STSV_DATA || null;
+var state = {days: 7, data: null, sort: {key: "income", dir: -1}, jsort: {key: "players", dir: -1}};
+try { var saved = localStorage.getItem("stsv-admin-days"); if (saved && ["7","14","30"].indexOf(saved) >= 0) state.days = +saved; } catch (e) {}
+var $ = function (id) { return document.getElementById(id); };
+var nf = new Intl.NumberFormat("ko-KR");
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]; }); }
+function g(n){ return n == null ? "<span class='none'>-</span>" : nf.format(Math.round(n)); }
+function h(s){ return s == null ? "<span class='none'>기록 없음</span>" : (s / 3600).toFixed(1); }
+function pct(p){ return p == null ? "<span class='none'>기록 없음</span>" : Math.round(p) + "%"; }
+var WCOL = ["var(--s1)","var(--s6)","var(--s3)","var(--s4)","var(--s5)","var(--s7)","var(--other)"];
+var PCOL = ["var(--s1)","var(--s2)","var(--s3)","var(--s4)","var(--s5)","var(--s6)","var(--s7)"];
+
+/* theme toggle: OS setting unless chosen */
+(function(){
+  var t = null; try { t = localStorage.getItem("stsv-admin-theme"); } catch (e) {}
+  if (t) document.documentElement.setAttribute("data-theme", t);
+  $("theme").onclick = function(){
+    var cur = document.documentElement.getAttribute("data-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    var next = cur === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    try { localStorage.setItem("stsv-admin-theme", next); } catch (e) {}
+  };
+})();
+
+Array.prototype.forEach.call(document.querySelectorAll(".seg button"), function(b){
+  b.onclick = function(){ state.days = +b.dataset.days; try { localStorage.setItem("stsv-admin-days", b.dataset.days); } catch (e) {} load(); };
+});
+$("dclose").onclick = function(){ $("detail").close(); };
+$("detail").addEventListener("click", function(e){ if (e.target === $("detail")) $("detail").close(); });
+
+function load(){
+  Array.prototype.forEach.call(document.querySelectorAll(".seg button"), function(b){ b.setAttribute("aria-pressed", String(+b.dataset.days === state.days)); });
+  if (EMBED) { show(EMBED[String(state.days)]); return; }
+  $("range").textContent = "불러오는 중...";
+  fetch("data.json?days=" + state.days, {credentials: "same-origin", cache: "no-store"}).then(function(r){
+    if (r.status === 401) { location.href = "/"; throw new Error("로그인 필요"); }
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  }).then(show).catch(function(e){ $("range").innerHTML = "<span class='err'>자료를 불러오지 못했습니다: " + esc(e.message) + "</span>"; });
+}
+
+function tracked(p){ return p.trackedDays > 0; }
+
+function show(d){
+  if (!d) { $("range").textContent = "자료 없음"; return; }
+  state.data = d;
+  var dates = d.dates;
+  $("range").textContent = "최근 " + d.days + "일 · " + d.from + "~" + d.to + "일차 (" + dates[0] + " ~ " + dates[dates.length - 1] + ") · " + new Date(d.generated).toLocaleString("ko-KR") + " 기준";
+  var n = $("notice");
+  if (d.trackedSince > d.from) {
+    n.hidden = false;
+    n.innerHTML = "<b>활동 시간 기록은 " + d.trackedSince + "일차부터입니다.</b> 그 전 날은 접속 시간과 수입만 있고 활동(AFK 제외) 시간은 <b>기록 없음</b>으로 나옵니다 (그래프의 빗금 칸). 활동h당 수입은 기록이 있는 날만으로 계산합니다."
+      + (d.trackedSince <= d.to ? " " + d.trackedSince + "일차는 기록을 시작한 날이라 일부만 있습니다." : "");
+  } else n.hidden = true;
+  kpis(d); ptable(d); jtable(d); selects(d); charts();
+  $("worklegend").innerHTML = d.work.map(function(w, i){ return "<span><i style='background:" + WCOL[i] + "'></i>" + esc(w.name) + "</span>"; }).join("");
+  $("foot").textContent = "STSV 경제 서버 · 관리자 전용 자료 (플레이어에게는 보이지 않음). " + (EMBED ? "파일로 내보낸 페이지 (서버가 몇 분마다 새로 씀)." : "1분마다 새로 계산.");
+}
+
+function kpis(d){
+  var on = 0, act = 0, afk = 0, inc = 0, tinc = 0, trackedPlayers = 0;
+  d.players.forEach(function(p){ on += p.online; inc += p.income; if (tracked(p)) { act += p.active; afk += p.afk; tinc += p.trackedIncome; trackedPlayers++; } });
+  var items = [
+    ["플레이어", nf.format(d.players.length), "기간 안에 접속"],
+    ["접속 시간", (on / 3600).toFixed(1) + "h", "모두 합"],
+    ["활동 시간", trackedPlayers ? (act / 3600).toFixed(1) + "h" : "기록 없음", "AFK 제외"],
+    ["AFK 비율", act + afk > 0 ? Math.round(afk * 100 / (act + afk)) + "%" : "기록 없음", "기록된 시간 중"],
+    ["수입", nf.format(inc) + " G", "상점·하역장·보상 등"],
+    ["활동h당 수입", act > 0 ? nf.format(Math.round(tinc * 3600 / act)) + " G" : "기록 없음", "전체 평균"]
+  ];
+  $("kpis").innerHTML = items.map(function(k){ return "<div class='kpi'><div class='l'>" + k[0] + "</div><div class='v'>" + k[1] + "</div><div class='n'>" + k[2] + "</div></div>"; }).join("");
+}
+
+function workBar(w, total){
+  if (!total) return "<span class='none'>-</span>";
+  var t = w.reduce(function(a, b){ return a + b; }, 0) || 1;
+  var title = state.data.work.map(function(x, i){ return x.name + " " + Math.round(w[i] * 100 / t) + "%"; }).filter(function(s, i){ return w[i] > 0; }).join(", ");
+  return "<div class='bar' title='" + esc(title) + "'>" + w.map(function(v, i){ return v > 0 ? "<span style='width:" + (v * 100 / t) + "%;background:" + WCOL[i] + "'></span>" : ""; }).join("") + "</div>";
+}
+
+var PCOLS = [
+  {k: "name", t: "이름", l: true, v: function(p){ return p.name.toLowerCase(); }, f: function(p){ return "<span class='name'>" + esc(p.name) + "</span>"; }},
+  {k: "job", t: "주 직업", l: true, v: function(p){ return p.mainJobName; }, f: function(p){ return esc(p.mainJobName); }},
+  {k: "online", t: "접속 h", v: function(p){ return p.online; }, f: function(p){ return h(p.online); }},
+  {k: "active", t: "활동 h", v: function(p){ return tracked(p) ? p.active : -1; }, f: function(p){ return tracked(p) ? h(p.active) : h(null); }},
+  {k: "afk", t: "AFK", v: function(p){ return p.afkPct == null ? -1 : p.afkPct; }, f: function(p){ return pct(p.afkPct); }},
+  {k: "income", t: "수입 G", v: function(p){ return p.income; }, f: function(p){ return g(p.income); }},
+  {k: "pon", t: "접속h당", v: function(p){ return p.perOnlineH == null ? -1 : p.perOnlineH; }, f: function(p){ return g(p.perOnlineH); }},
+  {k: "pact", t: "활동h당", v: function(p){ return p.perActiveH == null ? -1 : p.perActiveH; }, f: function(p){ return p.perActiveH == null ? "<span class='none'>기록 없음</span>" : "<b>" + g(p.perActiveH) + "</b>"; }},
+  {k: "work", t: "한 일", l: true, v: function(p){ return p.active || 0; }, f: function(p){ return workBar(p.work, p.active); }},
+  {k: "ores", t: "광석", v: function(p){ return p.ores; }, f: function(p){ return tracked(p) ? g(p.ores) : h(null); }},
+  {k: "crops", t: "작물", v: function(p){ return p.crops; }, f: function(p){ return tracked(p) ? g(p.crops) : h(null); }},
+  {k: "fish", t: "물고기", v: function(p){ return p.fish; }, f: function(p){ return tracked(p) ? g(p.fish) : h(null); }}
+];
+var JCOLS = [
+  {k: "name", t: "직업", l: true, v: function(j){ return j.name; }, f: function(j){ return "<span class='name'>" + esc(j.name) + "</span>"; }},
+  {k: "players", t: "인원", v: function(j){ return j.players; }, f: function(j){ return g(j.players); }},
+  {k: "active", t: "활동 h", v: function(j){ return j.active; }, f: function(j){ return j.active ? h(j.active) : "<span class='none'>-</span>"; }},
+  {k: "median", t: "활동h당 중앙", v: function(j){ return j.median == null ? -1 : j.median; }, f: function(j){ return j.median == null ? g(null) : "<b>" + g(j.median) + "</b>"; }},
+  {k: "top", t: "최고", v: function(j){ return j.top == null ? -1 : j.top; }, f: function(j){ return g(j.top); }},
+  {k: "income", t: "인원 수입 G", v: function(j){ return j.income; }, f: function(j){ return g(j.income); }},
+  {k: "attributed", t: "이 직업 물건 판매 G", v: function(j){ return j.attributed; }, f: function(j){ return g(j.attributed); }},
+  {k: "oresH", t: "광석/h", v: function(j){ return j.oresH == null ? -1 : j.oresH; }, f: function(j){ return j.ores ? g(j.oresH) : "<span class='none'>-</span>"; }},
+  {k: "cropsH", t: "작물/h", v: function(j){ return j.cropsH == null ? -1 : j.cropsH; }, f: function(j){ return j.crops ? g(j.cropsH) : "<span class='none'>-</span>"; }},
+  {k: "fishH", t: "물고기/h", v: function(j){ return j.fishH == null ? -1 : j.fishH; }, f: function(j){ return j.fish ? g(j.fishH) : "<span class='none'>-</span>"; }},
+  {k: "work", t: "한 일", l: true, v: function(j){ return j.active; }, f: function(j){ return workBar(j.work, j.active); }}
+];
+
+function table(el, cols, rows, sort, onRow){
+  var col = cols.filter(function(c){ return c.k === sort.key; })[0] || cols[0];
+  rows = rows.slice().sort(function(a, b){ var x = col.v(a), y = col.v(b); return (x < y ? -1 : x > y ? 1 : 0) * sort.dir; });
+  var head = "<thead><tr>" + cols.map(function(c, i){
+    return "<th class='s" + (c.l ? " l" : "") + (i === 0 ? " sticky" : "") + "' data-k='" + c.k + "' scope='col'>" + c.t + (c.k === sort.key ? "<span class='ar'>" + (sort.dir < 0 ? "▼" : "▲") + "</span>" : "") + "</th>";
+  }).join("") + "</tr></thead>";
+  var body = rows.length ? rows.map(function(r, i){
+    return "<tr data-i='" + i + "'>" + cols.map(function(c, j){ return "<td class='" + (c.l ? "l" : "") + (j === 0 ? " sticky" : "") + "'>" + c.f(r) + "</td>"; }).join("") + "</tr>";
+  }).join("") : "<tr><td colspan='" + cols.length + "' class='empty'>기간 안에 기록이 없습니다</td></tr>";
+  el.innerHTML = head + "<tbody>" + body + "</tbody>";
+  Array.prototype.forEach.call(el.querySelectorAll("th"), function(th){
+    th.onclick = function(){ var k = th.dataset.k; if (sort.key === k) sort.dir = -sort.dir; else { sort.key = k; sort.dir = (k === "name" || k === "job") ? 1 : -1; } table(el, cols, rows, sort, onRow); };
+  });
+  Array.prototype.forEach.call(el.querySelectorAll("tbody tr[data-i]"), function(tr){ tr.onclick = function(){ onRow(rows[+tr.dataset.i]); }; });
+}
+function ptable(d){ table($("ptable"), PCOLS, d.players, state.sort, detail); }
+function jtable(d){
+  var rows = d.jobs.filter(function(j){ return j.players > 0 || j.attributed > 0; });
+  table($("jtable"), JCOLS, rows, state.jsort, function(j){ $("who1").value = "job:" + j.job; $("who2").value = "job:" + j.job; charts(); $("c1").scrollIntoView({behavior: "smooth", block: "center"}); });
+}
+
+function selects(d){
+  var opts = "<option value='all'>전체</option>" + d.jobs.filter(function(j){ return j.players > 0; }).map(function(j){ return "<option value='job:" + esc(j.job) + "'>직업: " + esc(j.name) + "</option>"; }).join("")
+    + d.players.map(function(p){ return "<option value='p:" + esc(p.id) + "'>" + esc(p.name) + "</option>"; }).join("");
+  ["who1", "who2"].forEach(function(id){ var s = $(id), v = s.value; s.innerHTML = opts; if (v && s.querySelector("option[value='" + v.replace(/'/g, "") + "']")) s.value = v; s.onchange = charts; });
+}
+
+function pick(sel){
+  var d = state.data;
+  if (sel.indexOf("p:") === 0) return d.players.filter(function(p){ return "p:" + p.id === sel; });
+  if (sel.indexOf("job:") === 0) return d.players.filter(function(p){ return "job:" + p.mainJob === sel; });
+  return d.players;
+}
+
+/* per day: [{day, date, tracked, active, afk, income, online, byPlayer:{id:active}}] */
+function perDay(players){
+  var d = state.data, out = [];
+  for (var i = 0; i < d.dates.length; i++) out.push({day: d.from + i, date: d.dates[i], tracked: d.from + i >= d.trackedSince, active: 0, afk: 0, income: 0, online: 0, by: {}});
+  players.forEach(function(p){ p.daily.forEach(function(x){
+    var o = out[x.day - d.from]; if (!o) return;
+    o.online += x.online; o.income += x.income;
+    if (x.tracked) { o.active += x.active; o.afk += x.afk; o.by[p.id] = (o.by[p.id] || 0) + x.active; }
+  }); });
+  return out;
+}
+
+function charts(){
+  if (!state.data) return;
+  chart1(pick($("who1").value || "all"), $("who1").value || "all");
+  chart2(pick($("who2").value || "all"));
+}
+
+var W = 640, H = 260, M = {l: 44, r: 12, t: 12, b: 34};
+function niceMax(v){ if (v <= 0) return 1; var p = Math.pow(10, Math.floor(Math.log10(v))), n = v / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p; }
+function frame(max, days, fmt){
+  var s = "<defs><pattern id='hatch' width='6' height='6' patternUnits='userSpaceOnUse' patternTransform='rotate(45)'><rect width='2' height='6' fill='var(--hatch)'/></pattern></defs>";
+  for (var i = 0; i <= 4; i++) {
+    var y = M.t + (H - M.t - M.b) * (1 - i / 4);
+    s += "<line class='gl' x1='" + M.l + "' x2='" + (W - M.r) + "' y1='" + y + "' y2='" + y + "'/>";
+    s += "<text class='ax' x='" + (M.l - 6) + "' y='" + (y + 4) + "' text-anchor='end'>" + fmt(max * i / 4) + "</text>";
+  }
+  var step = Math.ceil(days.length / 10), bw = (W - M.l - M.r) / days.length;
+  days.forEach(function(x, i){ if (i % step === 0 || i === days.length - 1) s += "<text class='ax' x='" + (M.l + bw * (i + .5)) + "' y='" + (H - M.b + 16) + "' text-anchor='middle'>" + x.date + "</text>"; });
+  return s;
+}
+function hoverLayer(el, days, tipHtml){
+  var bw = (W - M.l - M.r) / days.length, s = "";
+  days.forEach(function(x, i){ s += "<rect data-i='" + i + "' x='" + (M.l + bw * i) + "' y='" + M.t + "' width='" + bw + "' height='" + (H - M.t - M.b) + "' fill='transparent'/>"; });
+  return s;
+}
+function wire(el, days, tipHtml){
+  var tip = el.querySelector(".tip"), svg = el.querySelector("svg");
+  Array.prototype.forEach.call(el.querySelectorAll("rect[data-i]"), function(r){
+    var showTip = function(ev){
+      var i = +r.dataset.i; tip.innerHTML = tipHtml(days[i]); tip.style.display = "block";
+      var box = el.getBoundingClientRect(), x = (ev.touches ? ev.touches[0].clientX : ev.clientX) - box.left;
+      var left = Math.min(Math.max(0, x + 12), box.width - tip.offsetWidth); if (x + 12 + tip.offsetWidth > box.width) left = Math.max(0, x - tip.offsetWidth - 12);
+      tip.style.left = left + "px"; tip.style.top = "8px";
+      var cross = svg.querySelector(".cross"); var bw = (W - M.l - M.r) / days.length;
+      cross.setAttribute("x", M.l + bw * i); cross.setAttribute("width", bw); cross.style.display = "block";
+    };
+    r.addEventListener("mousemove", showTip); r.addEventListener("touchstart", showTip, {passive: true});
+  });
+  el.addEventListener("mouseleave", function(){ tip.style.display = "none"; var c = svg.querySelector(".cross"); if (c) c.style.display = "none"; });
+}
+
+function chart1(players, sel){
+  var days = perDay(players), el = $("c1");
+  var single = sel.indexOf("p:") === 0;
+  /* series: one player = 활동 + AFK; many = the 7 most active players + 그 외 */
+  var series;
+  if (single) series = [{id: "act", name: "활동", col: "var(--s1)", v: function(x){ return x.active; }}, {id: "afk", name: "AFK", col: "var(--afk)", v: function(x){ return x.afk; }}];
+  else {
+    var top = players.filter(tracked).slice().sort(function(a, b){ return b.active - a.active; }).slice(0, 7).sort(function(a, b){ return a.name < b.name ? -1 : 1; });
+    var ids = top.map(function(p){ return p.id; });
+    series = top.map(function(p, i){ return {id: p.id, name: p.name, col: PCOL[i], v: function(x){ return x.by[p.id] || 0; }}; });
+    if (players.filter(tracked).length > top.length) series.push({id: "rest", name: "그 외", col: "var(--other)", v: function(x){ var s = x.active; ids.forEach(function(id){ s -= x.by[id] || 0; }); return s; }});
+  }
+  var max = niceMax(Math.max.apply(null, days.map(function(x){ return x.tracked ? series.reduce(function(a, s){ return a + s.v(x); }, 0) : x.online; }).concat([1])) / 3600) * 3600;
+  var ph = H - M.t - M.b, bw = (W - M.l - M.r) / days.length, gap = Math.min(8, bw * .25);
+  var s = frame(max, days, function(v){ return (v / 3600).toFixed(v / 3600 < 10 && max / 3600 < 10 ? 1 : 0) + "h"; });
+  s += "<rect class='cross' y='" + M.t + "' height='" + ph + "' fill='var(--surface-2)' style='display:none'/>";
+  days.forEach(function(x, i){
+    var x0 = M.l + bw * i + gap / 2, w = Math.max(1, bw - gap);
+    if (!x.tracked) {
+      var hh = x.online / max * ph;
+      if (hh > 0) s += "<rect x='" + x0 + "' y='" + (M.t + ph - hh) + "' width='" + w + "' height='" + hh + "' fill='url(#hatch)' rx='3'/>";
+      return;
+    }
+    var y = M.t + ph, segs = series.map(function(se){ return {c: se.col, h: se.v(x) / max * ph}; }).filter(function(q){ return q.h > 0.3; });
+    segs.forEach(function(q, k){
+      var hh = Math.max(0, q.h - (k < segs.length - 1 ? 2 : 0));
+      y -= q.h;
+      s += "<rect x='" + x0 + "' y='" + (k === segs.length - 1 ? y : y + 2) + "' width='" + w + "' height='" + hh + "' fill='" + q.c + "' rx='" + (k === segs.length - 1 ? 3 : 0) + "'/>";
+    });
+  });
+  s += hoverLayer(el, days);
+  el.innerHTML = "<svg viewBox='0 0 " + W + " " + H + "' role='img' aria-label='날마다 활동 시간'>" + s + "</svg><div class='tip'></div>";
+  $("leg1").innerHTML = series.map(function(se){ return "<span><i style='background:" + se.col + "'></i>" + esc(se.name) + "</span>"; }).join("")
+    + (days.some(function(x){ return !x.tracked; }) ? "<span><i style='background-image:repeating-linear-gradient(45deg,var(--hatch) 0 2px,transparent 2px 5px)'></i>기록 없음 (접속 시간만)</span>" : "");
+  wire(el, days, function(x){
+    var head = "<b>" + x.day + "일차 · " + x.date + "</b>";
+    if (!x.tracked) return head + "<div class='r'><span>접속</span><span>" + (x.online / 3600).toFixed(1) + "h</span></div><div class='muted'>활동 기록 없음</div>";
+    return head + series.map(function(se){ var v = se.v(x); return v > 0 ? "<div class='r'><span><i style='background:" + se.col + "'></i>" + esc(se.name) + "</span><span>" + (v / 3600).toFixed(1) + "h</span></div>" : ""; }).join("")
+      + "<div class='r muted'><span>접속</span><span>" + (x.online / 3600).toFixed(1) + "h</span></div>";
+  });
+}
+
+function chart2(players){
+  var days = perDay(players), el = $("c2");
+  var pts = days.map(function(x){ return x.tracked && x.active >= 300 ? x.income * 3600 / x.active : null; });
+  var max = niceMax(Math.max.apply(null, pts.filter(function(v){ return v != null; }).concat([1])));
+  var ph = H - M.t - M.b, bw = (W - M.l - M.r) / days.length;
+  var s = frame(max, days, function(v){ return v >= 10000 ? Math.round(v / 1000) + "k" : nf.format(Math.round(v)); });
+  s += "<rect class='cross' y='" + M.t + "' height='" + ph + "' fill='var(--surface-2)' style='display:none'/>";
+  days.forEach(function(x, i){ if (!x.tracked) s += "<rect x='" + (M.l + bw * i + 1) + "' y='" + M.t + "' width='" + Math.max(1, bw - 2) + "' height='" + ph + "' fill='url(#hatch)' opacity='.35'/>"; });
+  var path = "", pen = false;
+  pts.forEach(function(v, i){
+    if (v == null) { pen = false; return; }
+    var x = M.l + bw * (i + .5), y = M.t + ph * (1 - v / max);
+    path += (pen ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1); pen = true;
+  });
+  if (path) s += "<path d='" + path + "' fill='none' stroke='var(--s1)' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'/>";
+  pts.forEach(function(v, i){ if (v != null) s += "<circle cx='" + (M.l + bw * (i + .5)) + "' cy='" + (M.t + ph * (1 - v / max)) + "' r='4' fill='var(--s1)' stroke='var(--surface)' stroke-width='2'/>"; });
+  if (!pts.some(function(v){ return v != null; })) s += "<text class='ax' x='" + (W / 2) + "' y='" + (M.t + ph / 2) + "' text-anchor='middle'>활동 기록이 있는 날이 없습니다</text>";
+  s += hoverLayer(el, days);
+  el.innerHTML = "<svg viewBox='0 0 " + W + " " + H + "' role='img' aria-label='날마다 활동 시간당 수입'>" + s + "</svg><div class='tip'></div>";
+  $("leg2").innerHTML = "<span class='muted'>그날 수입 ÷ 그날 활동 시간 (활동 5분 미만인 날은 빼고)</span>";
+  wire(el, days, function(x){
+    var v = x.tracked && x.active >= 300 ? x.income * 3600 / x.active : null;
+    return "<b>" + x.day + "일차 · " + x.date + "</b><div class='r'><span>활동h당</span><span>" + (v == null ? (x.tracked ? "-" : "기록 없음") : nf.format(Math.round(v)) + " G") + "</span></div>"
+      + "<div class='r muted'><span>수입</span><span>" + nf.format(x.income) + " G</span></div><div class='r muted'><span>활동</span><span>" + (x.tracked ? (x.active / 3600).toFixed(1) + "h" : "기록 없음") + "</span></div>";
+  });
+}
+
+function detail(p){
+  var d = state.data;
+  $("dname").textContent = p.name;
+  $("dsub").textContent = "주 직업 " + p.mainJobName + " · 최근 " + d.days + "일";
+  var chips = [
+    ["접속", h(p.online) + "h"], ["활동", tracked(p) ? h(p.active) + "h" : h(null)], ["AFK", pct(p.afkPct)], ["수입", g(p.income) + " G"],
+    ["접속h당", g(p.perOnlineH)], ["활동h당", g(p.perActiveH)], ["광석", tracked(p) ? g(p.ores) : "-"], ["작물", tracked(p) ? g(p.crops) : "-"], ["물고기", tracked(p) ? g(p.fish) : "-"]
+  ].map(function(c){ return "<span class='chip'>" + c[0] + " <b>" + c[1] + "</b></span>"; }).join("");
+  function ul(list){ return list && list.length ? "<ul>" + list.map(function(x){ return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : "<span class='none'>없음</span>"; }
+  var inc = Object.keys(p.jobIncome).map(function(k){ return [d.jobNames[k] || k, p.jobIncome[k]]; }).sort(function(a, b){ return b[1] - a[1]; });
+  var facts = "<div class='facts'><div><h3>직업 (레벨 · 승급)</h3>" + ul(p.jobs) + "</div><div><h3>기계</h3>" + ul(p.machines) + "</div><div><h3>장신구</h3>" + ul(p.accessories) + "</div></div>"
+    + "<div class='facts' style='grid-template-columns:minmax(0,1fr)'><div><h3>판매 수입 (만든 직업별)</h3>" + (inc.length ? inc.map(function(x){ return "<span class='chip' style='display:inline-block;margin:0 6px 6px 0'>" + esc(x[0]) + " <b>" + nf.format(x[1]) + " G</b></span>"; }).join("") : "<span class='none'>없음</span>") + "</div></div>";
+  var t = "<div class='tablebox'><table><thead><tr><th class='l'>날</th><th>접속 h</th><th>활동 h</th><th>AFK</th><th class='l'>한 일</th><th>수입 G</th><th>활동h당</th><th>광석</th><th>작물</th><th>물고기</th></tr></thead><tbody>";
+  for (var i = d.dates.length - 1; i >= 0; i--) {
+    var day = d.from + i, x = p.daily.filter(function(q){ return q.day === day; })[0];
+    var lab = "<td class='l'>" + day + "일차 <span class='muted'>" + d.dates[i] + "</span></td>";
+    if (!x) { t += "<tr>" + lab + "<td colspan='9' class='l none'>접속 안 함</td></tr>"; continue; }
+    if (!x.tracked) { t += "<tr>" + lab + "<td>" + h(x.online) + "</td><td colspan='3' class='l none'>활동 기록 없음 (기록 시작 전)</td><td>" + g(x.income) + "</td><td colspan='4'></td></tr>"; continue; }
+    var tot = x.active + x.afk;
+    t += "<tr>" + lab + "<td>" + h(x.online) + "</td><td>" + h(x.active) + "</td><td>" + (tot ? Math.round(x.afk * 100 / tot) + "%" : "-") + "</td><td class='l'>" + workBar(x.work, x.active)
+      + "</td><td>" + g(x.income) + "</td><td>" + (x.active >= 300 ? g(x.income * 3600 / x.active) : "<span class='none'>-</span>") + "</td><td>" + g(x.ores) + "</td><td>" + g(x.crops) + "</td><td>" + g(x.fish) + "</td></tr>";
+  }
+  t += "</tbody></table></div>";
+  var split = tracked(p) && p.active ? "<div class='legend'>" + d.work.map(function(w, i){ return p.work[i] ? "<span><i style='background:" + WCOL[i] + "'></i>" + esc(w.name) + " " + (p.work[i] / 3600).toFixed(1) + "h (" + Math.round(p.work[i] * 100 / p.active) + "%)</span>" : ""; }).join("") + "</div>" : "";
+  $("dbody").innerHTML = "<div class='chips'>" + chips + "</div>" + split + facts + "<h2 style='margin-top:6px'>날마다</h2>" + t;
+  $("detail").showModal();
+}
+
+load();
+})();
+</script>
+</body>
+</html>
