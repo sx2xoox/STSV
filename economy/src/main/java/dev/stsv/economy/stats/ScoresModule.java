@@ -259,7 +259,9 @@ public final class ScoresModule extends EcoModule {
         String base = eco.getConfig().getString("admin-web.public-url");
         if (base == null || base.isBlank()) {
             String ip = Bukkit.getIp();
-            base = "http://" + (ip == null || ip.isBlank() ? "<서버 주소>" : ip) + ":" + eco.getConfig().getInt("admin-web.port");
+            // server-ip is usually blank or 0.0.0.0 on hosting panels: no usable address, so say what to set instead of a dead link
+            boolean none = ip == null || ip.isBlank() || ip.equals("0.0.0.0") || ip.equals("::");
+            base = "http://" + (none ? "<서버 주소>" : ip) + ":" + eco.getConfig().getInt("admin-web.port");
         }
         if (base.endsWith("/")) base = base.substring(0, base.length() - 1);
         return base + "/" + (withToken ? "?token=" + token(true) : "");
@@ -382,6 +384,8 @@ public final class ScoresModule extends EcoModule {
             String esc = MiniMessage.miniMessage().escapeTags(u);
             s.sendMessage(Text.mm(" <aqua><click:open_url:'" + u + "'><hover:show_text:'열기'>" + esc + "</hover></click></aqua> "
                     + "<gray><click:copy_to_clipboard:'" + u + "'>[복사]</click>"));
+            if (u.contains("<서버 주소>")) s.sendMessage(Text.mm(" <yellow>서버 주소를 몰라 링크가 열리지 않습니다. config.yml admin-web.public-url 에 "
+                    + "접속 주소를 적어 주세요 (예: http://123.45.67.89:" + eco.getConfig().getInt("admin-web.port") + "). 지금은 [복사] 후 앞부분만 바꿔 열면 됩니다."));
             s.sendMessage(Text.mm(" <dark_gray>주소의 토큰은 비밀번호입니다. 다른 사람에게 보이지 않게. 새로 만들기: /관리자 성적 웹 새토큰"));
         }
         if (eco.getConfig().getBoolean("admin-web.export-file")) s.sendMessage(Text.mm(" <gray>파일: " + MiniMessage.miniMessage().escapeTags(exportPath().toString())

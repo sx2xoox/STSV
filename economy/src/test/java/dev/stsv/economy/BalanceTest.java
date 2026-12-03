@@ -1391,7 +1391,9 @@ class BalanceTest {
 
     /**
      * R17: the parity model's table, recomputed from this content (see {@link #parity()}): at every level and 1 / 3 / 6 hours every
-     * job's day is within 15% of the jobs' mean (the exceptions parity.json names, each with its reason, within 35%); more hours pay
+     * job's day is within 15% of the jobs' mean (the exceptions parity.json names, each with its reason, within 35%; a job on
+     * parity.json's {@code owner} list, set apart by the owner on live data, is left out of the mean and sits between 15% under it
+     * and its {@code max} over it); more hours pay
      * more for every job (3h >= 2 x 1h and 6h >= 1.5 x 3h before the sales tax, 1.8 / 1.3 after it); the Lv30 3h mean stays near the
      * money supply balance2 set; parity.json is current.
      */
@@ -1412,11 +1414,27 @@ class BalanceTest {
                 bad.add("exception " + o.get("point").getAsString() + " has no reason");
             }
         }
+        Map<String, Double> owner = new HashMap<>();
+        if (par.stored().has("owner")) {
+            for (var e : par.stored().getAsJsonArray("owner")) {
+                var o = e.getAsJsonObject();
+                owner.put(o.get("job").getAsString(), o.get("max").getAsDouble());
+                if (!o.has("reason") || o.get("reason").getAsString().isBlank()) bad.add("owner " + o.get("job").getAsString() + " has no reason");
+            }
+        }
         for (var point : t.getAsJsonObject("net").entrySet()) {
             var row = point.getValue().getAsJsonObject();
-            double mean = row.entrySet().stream().mapToDouble(e -> e.getValue().getAsDouble()).average().orElse(0);
+            double mean = row.entrySet().stream().filter(e -> !owner.containsKey(e.getKey()) || owner.size() == row.size())
+                    .mapToDouble(e -> e.getValue().getAsDouble()).average().orElse(0);
             for (var e : row.entrySet()) {
                 double d = e.getValue().getAsDouble() / mean - 1;
+                if (owner.containsKey(e.getKey())) {
+                    if (d > owner.get(e.getKey()) + 1e-9 || d < -PARITY_BAND - 1e-9) {
+                        bad.add(point.getKey() + " " + e.getKey() + ": " + Math.round(d * 1000) / 10.0 + "% of the other jobs' mean (owner: "
+                                + Math.round(-PARITY_BAND * 100) + "% .. +" + Math.round(owner.get(e.getKey()) * 100) + "%)");
+                    }
+                    continue;
+                }
                 double lim = exc.contains(point.getKey() + "|" + e.getKey()) ? PARITY_BAND_WIDE : PARITY_BAND;
                 if (Math.abs(d) > lim + 1e-9) {
                     bad.add(point.getKey() + " " + e.getKey() + ": " + Math.round(d * 1000) / 10.0 + "% of the mean (limit "

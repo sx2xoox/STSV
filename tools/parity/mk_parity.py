@@ -6,7 +6,9 @@
 
 Scales: casual = 1h a day, 1 machine, small field; regular = 3h, 2 machines; hardcore = 6h, 4 machines, big field (Lv1 0강, Lv10/15
 1강, Lv20 2강, Lv30 3강). parity.json keeps its curated `exceptions` (cells allowed outside 15%, each with its reason, up to 35%);
-regenerating never adds one unless --add is given. `content_sha1` = sha1 over CONTENT_FILES in this order (BalanceTest computes the
+regenerating never adds one unless --add is given. Its `owner` list (kept on regenerating too) names jobs the owner set apart
+from the parity band on live data, each with its reason and `max` (its day / the other jobs' mean - 1, at most); the other jobs' mean
+then leaves them out, and they must not fall more than 15% under it. `content_sha1` = sha1 over CONTENT_FILES in this order (BalanceTest computes the
 same to tell whether the stored table is current when it cannot run Python). Needs python3 and PyYAML.
 """
 import hashlib
@@ -74,14 +76,17 @@ def compute(root):
     }
 
 
-def outside(net, band=BAND):
-    """{point|job: deviation from the jobs' mean} of every cell outside the band."""
+def outside(net, band=BAND, owner=None):
+    """{point|job: deviation from the jobs' mean} of every cell outside the band. The owner's jobs ({job: max}) are left out of
+    the mean and judged against it in [-band, max]."""
+    owner = owner or {}
     out = {}
     for point, row in net.items():
-        m = sum(row.values()) / len(row)
+        rest = [v for j, v in row.items() if j not in owner] or list(row.values())
+        m = sum(rest) / len(rest)
         for j, v in row.items():
             d = v / m - 1
-            if abs(d) > band:
+            if (d > owner[j] or d < -band) if j in owner else abs(d) > band:
                 out[f"{point}|{j}"] = round(d, 3)
     return out
 
@@ -93,7 +98,10 @@ if __name__ == "__main__":
     t = compute(str(CONTENT))
     old = json.loads(REPO_JSON.read_text(encoding="utf-8")) if REPO_JSON.exists() else {}
     reasons = {e["point"]: e["reason"] for e in old.get("exceptions", [])}
-    out = outside(t["net"])
+    owner = old.get("owner", [])
+    for o in owner:
+        print(f"owner: {o['job']} up to {o['max']:+.0%} of the other jobs' mean ({o['reason']})")
+    out = outside(t["net"], owner={o["job"]: o["max"] for o in owner})
     exc = []
     for point, d in out.items():
         if point in reasons or "--add" in sys.argv:
@@ -102,6 +110,6 @@ if __name__ == "__main__":
             print(f"outside 15% and not an exception (R17 fails): {point} {d:+.1%}")
     for point in sorted(set(reasons) - set(out)):
         print(f"exception now inside 15% (dropped): {point}")
-    repo = {"about": ABOUT, **t, "exceptions": exc}
+    repo = {"about": ABOUT, **t, "exceptions": exc, **({"owner": owner} if owner else {})}
     REPO_JSON.write_text(json.dumps(repo, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print("wrote", REPO_JSON)
