@@ -541,6 +541,7 @@ b2d529ed3f7284a5797c57db7f6dbefd7de7334b economy/assets/economy/textures/gui/auc
 77a395ef536ed1ad8f4c3c121bd7b808766f63de economy/assets/economy/textures/gui/codex.png
 f5cc22be7bc7ec2810c2075c3cb6c05eb288df65 economy/assets/economy/textures/gui/hub.png
 e5e3f83ab7b4141e4b10576e5b09c3c1f70bd14e economy/assets/economy/textures/gui/hub_circuit.png
+33d0e0e940e310d54c82e05049fca9bd8e00cdf6 economy/assets/economy/textures/gui/hub_minigame.png
 af4d96380bd16db492ecac8a949f10f7b12b22a5 economy/assets/economy/textures/gui/hub_minigame.png
 e67c7763bed5c911ce7c43822411b839510967df economy/assets/economy/textures/gui/hub_minigame.png
 cb199b2512913ea89d8f898c40a09aa6d063ccf0 economy/assets/economy/textures/gui/hub_rank.png
@@ -714,6 +715,7 @@ c838f00f3a85ea081b0bd52deca3e5f44d7467f1 economy/crop-blocks.yml
 6fb88d989e419e501f503931ec3b582fa0038a45 economy/drivers.yml
 87fa630b8d6cefd3204ddc37327ca4d9a2131a52 economy/drivers.yml
 bfb53f7cb3233dad5227f7d9725fcbc8a072d6b9 economy/drivers.yml
+c1e1447eeec1baa9e5767ea8abd359850a767e2c economy/drivers.yml
 ce45d3aa46634ee9026bad5428b5168267fb1b7b economy/drivers.yml
 d716e757053dd42614402571c8d9a6d23cf46b09 economy/drivers.yml
 71abc9cc9bd950374d4520bbc337237fc6851aad economy/events.yml
@@ -767,6 +769,7 @@ a7ca32e504bf9af0fccf145639a8451d445b6e4d economy/menus/freight.yml
 c8dce0037d74f7206967e026a94cd998129aca05 economy/menus/freight.yml
 cc8e522007ac86902685d630b9cf88849d572f31 economy/menus/guide.yml
 d915aa5857ccd8d9531286378581ecc06faafdbe economy/menus/hub.yml
+04aa8013bba3916141183be4a845e852b5255999 economy/menus/hub_minigame.yml
 a5e000b76d57d2a0554f1c59182c7be09d2c4fec economy/menus/hub_minigame.yml
 ea619df827b80480ddf72f35752242812842c85f economy/menus/hub_minigame.yml
 6abb82023f073b720681c8938446ece1e38a5e11 economy/menus/hwatu.yml

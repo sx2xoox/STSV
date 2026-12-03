@@ -634,6 +634,7 @@ f92e7ebb0ab51d799b2ba569cceb35a2ce066e04 stsv/assets/stsv/textures/gui/hub.png
 48d41680d7ba143f87dbe4b1dd8890accb3d2c5d stsv/assets/stsv/textures/gui/hub_circuit.png
 2a4db1b0f38d7d0d15276cde9ec39dc6a4bc6e80 stsv/assets/stsv/textures/gui/hub_minigame.png
 b2120e989910dd92502537a9eff82d976f865927 stsv/assets/stsv/textures/gui/hub_minigame.png
+ebaa0fad7d79af3d938b41ea7c29d491c74972ec stsv/assets/stsv/textures/gui/hub_minigame.png
 8cfd1596eba352b6dc8c809b9a90b672df4e6e2a stsv/assets/stsv/textures/gui/hub_money.png
 7bf6f5b07482e46e796f1502596abe9f3be7efa4 stsv/assets/stsv/textures/gui/hub_rank.png
 58bd766993b57ed1f3038c79ece74bb2537a2a60 stsv/assets/stsv/textures/gui/hub_style.png
@@ -751,6 +752,7 @@ cd8272e239fe4af46f0ec5f27a2a4dfa101ad03b stsv/items/furniture_retro_room.yml
 51b9c5d9e0bb3cf209421adc3369279a737aad4e stsv/items/minigame_ability.yml
 622e5e3ac0e79b0ace07ed7de40685a451c37df8 stsv/items/minigame_ability_fx.yml
 a690e181d30f582894cd2924d291cbf0e78a84cc stsv/items/minigame_bowling.yml
+ee1f64b0ebc9942be3a0064a4cb77e946ad3284a stsv/items/minigame_icons.yml
 a3ebf9e614e9003adefb8e935a2347652e7816d3 stsv/items/minigames_extra.yml
 a7ac62cfd6fa837e73c1f0bc3f9f9cd52d7ee6cd stsv/items/painting.yml
 d42e685d84a6f5586cf7d3b24ca55e1e553bb46a stsv/items/skin_books.yml
@@ -775,6 +777,7 @@ ddbd2d67e724588d6677ce5a185e8409228c9309 stsv/menus/emote_wheel.yml
 c5d5e43cead31a0c1e5b1125f76f06be9941cffe stsv/menus/gacha.yml
 d563b593694803d24d5249865d003b7a0c95a519 stsv/menus/hub.yml
 4f9fe82841d6fb730d17dc194e01e88b1a6e3e75 stsv/menus/hub_minigame.yml
+9130d25222dcb3b0c6bbd29c04a6de973515f85e stsv/menus/hub_minigame.yml
 9387ae24a6436590e9e3140b0b62087349c24fd7 stsv/menus/hub_minigame.yml
 c4a4b8e042531f6708533dfa03c395a082663b91 stsv/menus/nick_colors.yml
 5697005d78e38a17efc0aa104ab23b5690d2711d stsv/menus/profile.yml
@@ -2517,6 +2520,7 @@ e4b812225ac9fb4787385551d221f20f02046b6b stsv/models/woodcraft_sword.bbmodel
 1202dcb97d80e67f9f7f6dd7c0f4b078c4520cb1 stsv/models/zabuton.bbmodel
 2f46303e4e4bf636fd9cb65027968dfb140c73da stsv/pack.yml
 0f4610f08b85588cf12c5ec139ffa97d16b420f0 stsv/recipes/frames.yml
+75157d31a23da42d9b36f1c3fd5e623a36be66c2 stsv/textures/abilities_icon.png
 7c29bcf008033b4ca67f0127396f58809535bb41 stsv/textures/ability_fx_clock.png
 b586f31f994f03a757e710875a4301fdc195bbea stsv/textures/ability_fx_warn.png
 5fd83122c2f73c2040324bf28c9a50e8020500cd stsv/textures/ability_icon_angler.png
@@ -2550,6 +2554,7 @@ dd9ad33841120c0d4bb729ec97d852ed3b2c581c stsv/textures/ability_icon_skyblade.png
 d58e2bef0a6d7afb0ea063f6b283cd0752a5fd0c stsv/textures/ability_icon_venom.png
 f762439decd255e3f7e5590bbc9a3b705def90ef stsv/textures/ability_icon_wind.png
 7de0b86ccdb1eb31178c9e6228f1749be111b76a stsv/textures/agent_sedan_icon.png
+57f4857239476ec8d7347d82ed4d3f8fd1ff2d4c stsv/textures/alkkagi_icon.png
 f372cacafd95c6866aa5b9ae893cd80b248dbf7a stsv/textures/andon_icon.png
 a4a28f5315952ed2da58d8e69759ee302d886b02 stsv/textures/angel_wings_voucher.png
 01faf79eb4264b245d15b16411b729cb19af6114 stsv/textures/arcade_machine_icon.png
@@ -2599,6 +2604,7 @@ d536170db55f70e4a89f6188e6c54dbf6fe112d6 stsv/textures/chabudai_icon.png
 e2081476f57449229b2e798cc4c4d1b6018241be stsv/textures/cheque.png
 4b981ae70be0ee428bdf0ff7eebc7f7a91d5cf90 stsv/textures/chick_voucher.png
 6b2c9f789580d02f93c74eeeed4f4544ffbe2cbc stsv/textures/chochin_icon.png
+6d8c2e297e08ff85dd3b3623fa59a83f8ac9cf03 stsv/textures/circuit_icon.png
 11be5f98f2c0dd2c6a2304f26e44e438bc1b6e1e stsv/textures/classic_roadster_icon.png
 42fab6958288938f30378fa5eec47c79177ebc05 stsv/textures/clothesline_icon.png
 64799a8270f7fa2c876284050b9b1b04cb5242b4 stsv/textures/coastal_boat_icon.png
