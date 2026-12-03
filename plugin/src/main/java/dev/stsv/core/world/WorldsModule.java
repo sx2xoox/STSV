@@ -468,77 +468,9 @@ public final class WorldsModule implements StsvModule, Listener {
             p.sendMessage(Lang.msg("worlds.cooldown", "seconds", (wait + 999) / 1000));
             return;
         }
-        // 굴착 차량: its owner at its wheel takes it along, hold and all (README "굴착 차량 · 월드 사이")
-        long rig = plugin.vehicles() == null ? 0 : plugin.vehicles().worldTraveller(p);
-        if (rig != 0) {
-            travelWith(p, rig, to, target, name);
-            return;
-        }
         int seconds = admin ? 0 : rules.warmup();
         if (seconds > 0) p.sendMessage(Lang.msg(wild ? "worlds.warmup-wild" : "worlds.warmup", "world", name, "seconds", seconds));
         warmup(p, seconds, left -> Lang.mm("worlds.countdown", "world", name, "seconds", left), () -> go(p, to), null);
-    }
-
-    /** How long a 굴착 차량 stands before it is sent to the other world (seconds). */
-    public static final int RIG_SECONDS = 5;
-
-    /**
-     * /건축월드 · /야생월드 at the wheel of one's 굴착 차량: after {@link #RIG_SECONDS} seconds standing still (the vehicle
-     * moving or the driver getting off cancels it: {@link #warmup}) the vehicle goes too, with what its hold has. To the
-     * build world it arrives at the 광산 화물역 an admin set (/관리자 굴착 화물역; none: the world's spawn), to the wild world
-     * at a spot as a player gets. Only between these two worlds. No room where it would arrive: nothing moves.
-     */
-    private void travelWith(Player p, long rig, WorldRules.Kind to, World target, String name) {
-        WorldRules.Kind from = kind(p.getWorld());
-        if (from != WorldRules.Kind.BUILD && from != WorldRules.Kind.WILD) {
-            HudModule.flash(p, Lang.mm("vehicle-drill.travel-not-here"));
-            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.5f, 0.7f);
-            return;
-        }
-        p.sendMessage(Lang.msg("vehicle-drill.travel-start", "world", name, "seconds", RIG_SECONDS));
-        p.showTitle(net.kyori.adventure.title.Title.title(Lang.mm("vehicle-drill.travel-title"), Lang.mm("vehicle-drill.travel-subtitle", "world", name),
-                net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(300), java.time.Duration.ofSeconds(RIG_SECONDS), java.time.Duration.ofMillis(500))));
-        p.playSound(p.getLocation(), Sound.BLOCK_PISTON_EXTEND, 0.7f, 0.6f);
-        warmup(p, RIG_SECONDS, left -> Lang.mm("vehicle-drill.travel-countdown", "world", name, "seconds", left), () -> {
-            if (plugin.vehicles().worldTraveller(p) != rig) {   // got off meanwhile
-                p.clearTitle();
-                p.sendMessage(Lang.msg("vehicle-drill.travel-cancelled"));
-                return;
-            }
-            if (to == WorldRules.Kind.WILD) {
-                World wild = wildWorld();
-                if (wild == null) {
-                    p.sendMessage(Lang.msg(resetting ? "worlds.resetting" : "worlds.no-wild"));
-                    return;
-                }
-                spotFor(wild, POOL_CHECKS).exceptionally(err -> null).thenAccept(spot -> {
-                    if (!p.isOnline()) return;
-                    if (spot == null) {
-                        p.sendMessage(Lang.msg("worlds.no-spot"));
-                        return;
-                    }
-                    if (sendRig(p, rig, spot, "vehicle-drill.travel-arrived-wild")) lastWildTrip.put(p.getUniqueId(), System.currentTimeMillis());
-                });
-                return;
-            }
-            Location station = plugin.vehicles().travelStation();
-            boolean atStation = station != null && station.getWorld().equals(target);
-            Location dest = atStation ? station : target.getSpawnLocation().add(0.5, 0, 0.5);
-            target.getChunkAtAsync(dest).thenAccept(chunk -> {
-                if (p.isOnline()) sendRig(p, rig, dest, atStation ? "vehicle-drill.travel-arrived-station" : "vehicle-drill.travel-arrived-build");
-            });
-        }, why -> p.clearTitle());
-    }
-
-    /** The chunks around the spot loaded, then the vehicle and its driver sent there; refused with a message when there is no room. */
-    private boolean sendRig(Player p, long rig, Location dest, String arrived) {
-        int cx = dest.getBlockX() >> 4, cz = dest.getBlockZ() >> 4;
-        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) dest.getWorld().getChunkAt(cx + dx, cz + dz);
-        if (plugin.vehicles().travelTo(p, rig, dest, arrived)) return true;
-        p.clearTitle();
-        HudModule.flash(p, Lang.mm(plugin.vehicles().worldTraveller(p) != rig ? "vehicle-drill.travel-cancelled" : "vehicle-drill.travel-blocked"));
-        p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.5f, 0.7f);
-        return false;
     }
 
     /**

@@ -131,15 +131,3 @@ perfect_attendance:
   name: "<gradient:#ffd36b:#ff8a3d><b>[일 년 개근]</b></gradient>"
   description: "업적: 일일 미션을 모두 끝낸 날 365일"
   category: achievement
-cash_courier:
-  name: "<#c58cff>[현금 수송]"
-  description: "업적: 금고 계약 보안 100% 10번 잇달아"
-  category: achievement
-ironclad:
-  name: "<gradient:#ffd36b:#ff8a3d><b>[철통]</b></gradient>"
-  description: "업적: 금고 계약 보안 100% 30번 잇달아"
-  category: achievement
-vault_keeper:
-  name: "<gradient:#ffd36b:#ff8a3d><b>[금고지기]</b></gradient>"
-  description: "업적: 금고 계약 보안 100% 100번 잇달아"
-  category: achievement

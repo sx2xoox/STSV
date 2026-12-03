@@ -91,18 +91,9 @@ public record ShopCatalog(
     public record Category(String id, String name, String icon, List<String> items) {}
 
     /** Something the shop sells: a vanilla or custom item (kind "item", amount per purchase), a cosmetic or a title. */
-    public record Good(String kind, String id, int amount, long price, List<String> bundle, String label, int level) {
+    public record Good(String kind, String id, int amount, long price, List<String> bundle, String label) {
         public Good(String kind, String id, int amount, long price) {
-            this(kind, id, amount, price, List.of(), null, 0);
-        }
-
-        public Good(String kind, String id, int amount, long price, List<String> bundle, String label) {
-            this(kind, id, amount, price, bundle, label, 0);
-        }
-
-        /** Sold only to a player promoted to this level in any job (shop.yml {@code level: 40}; 0 = to anyone)? */
-        public boolean gated() {
-            return level > 0;
+            this(kind, id, amount, price, List.of(), null);
         }
 
         /** A set: every item of bundle (one each) for one price; shown as its first item named label. */
@@ -350,11 +341,6 @@ public record ShopCatalog(
         }
         Object amount = m.get("amount");
         String key = kind.equals("item") ? norm(String.valueOf(id)) : String.valueOf(id).trim().toLowerCase(Locale.ROOT);
-        int level = m.get("level") instanceof Number l ? l.intValue() : 0;
-        if (level < 0 || (level > 0 && !kind.equals("item"))) {
-            problems.add(where + ": level 은 0 이상, 아이템에만 (" + m + ")");
-            return null;
-        }
-        return new Good(kind, key, amount instanceof Number a ? Math.max(1, a.intValue()) : 1, p.longValue(), List.of(), null, level);
+        return new Good(kind, key, amount instanceof Number a ? Math.max(1, a.intValue()) : 1, p.longValue(), List.of(), null);
     }
 }

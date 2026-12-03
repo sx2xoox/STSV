@@ -97,10 +97,6 @@ public final class DockModule extends EcoModule {
     private FishAuction auction;
     /** the 터미널 직원 · 하역장 직원 at the counters */
     private DockClerks clerks;
-    /** 위탁 운송 · 서버 화물: what else a sealed trip carries (ConsignModule); 계약 (ContractModule); both together */
-    private TripHook hook = TripHook.NONE, consignHook = TripHook.NONE, contractHook = TripHook.NONE;
-    /** 5세대 대형 트럭: the 정비 칸 (an empty semi truck of theirs in a terminal's bay: TruckModule), or null */
-    private java.util.function.BiPredicate<Player, Hauled> service;
     private final Map<Long, CargoTrip> sealed = new HashMap<>();
     /**
      * Loads being sealed now (their trip on its way into the database): locked as if sealed already (their bed does not
@@ -372,8 +368,7 @@ public final class DockModule extends EcoModule {
         String id = idOf(it);
         // a crate of catch (fish.yml net: the boats' nets) weighs what its sea says: a hold fills in about a trip
         dev.stsv.economy.fishing.NetSpec.Zone crate = eco.fishing() == null ? null : eco.fishing().net().ofItem(id);
-        double freight = eco.consign() == null ? -1 : eco.consign().crateWeight(id);   // 서버 화물's 화물 상자
-        double unit = crate != null ? crate.weight() : freight >= 0 ? freight : unitWeight.computeIfAbsent(id, weights::weight);
+        double unit = crate != null ? crate.weight() : unitWeight.computeIfAbsent(id, weights::weight);
         double inner = 0;
         Material type = it.getType();
         if ((Tag.SHULKER_BOXES.isTagged(type) || Tag.ITEMS_BUNDLES.isTagged(type)) && it.hasItemMeta()) {
@@ -576,7 +571,6 @@ public final class DockModule extends EcoModule {
         sealed.remove(t.vehicle());
         trips.end(v);
         eco.getLogger().info("[출발 터미널] 운송 #" + t.id() + " 무효 (" + why + "): " + t);
-        ended(v, CargoTrip.Status.VOID);
         if (tell != null) tell.sendMessage(Lang.msg(key, "dock", t.dock(), "terminal", t.terminal()));
         Player o = Bukkit.getPlayer(t.owner());
         if (o != null && o != tell) o.sendMessage(Lang.msg(key, "dock", t.dock(), "terminal", t.terminal()));
@@ -644,7 +638,7 @@ public final class DockModule extends EcoModule {
         }
     }
 
-    static final int LIST = 36, INFO = 45, CANCEL = 47, BED = 49, CONTRACT = 51, CONFIRM = 53;
+    static final int LIST = 36, INFO = 45, CANCEL = 47, BED = 49, CONFIRM = 53;
 
     void open(Player p, Dock d, Hauled h) {
         if (!mayUse(p, h)) {
@@ -660,7 +654,7 @@ public final class DockModule extends EcoModule {
         Map<String, DockBoost.Hit> sealedHits = promised ? trip.hits() : Map.of();
         DockGoods.Plan plan = promised ? goods.plan(bed(h), trip.ratio(), id -> sealedHits.getOrDefault(id, DockBoost.Hit.NONE))
                 : goods.plan(bed(h), ratio(d), boostAt(d));
-        boolean ok = why == null && (!plan.empty() || trip != null && hook.attached(trip));
+        boolean ok = why == null && !plan.empty();
         Sale s = new Sale(d, h, plan, ok);
         Inventory inv = Bukkit.createInventory(s, 54, Lang.mm("dock.title"));
         s.inventory = inv;
@@ -682,11 +676,9 @@ public final class DockModule extends EcoModule {
                         "needed", Math.round(trip.needed())),
                 Lang.item("dock.info-weight", "weight", dev.stsv.core.vehicle.CargoWeights.format(h.weight()),
                         "payload", dev.stsv.core.vehicle.CargoWeights.format(h.payload())),
-                // (서버 화물's crates are not kept: they are handed over on delivery)
-                Lang.item("dock.info-kept", "kept", Math.max(0, plan.kept() - (trip == null ? 0 : hook.crates(trip)))),
+                Lang.item("dock.info-kept", "kept", plan.kept()),
                 Lang.item("dock.info-price", "price", priceWords(d))));
         if (trip != null) infoLore.add(Lang.item("dock.info-promised", "total", EconomyModule.format(trip.total())));
-        if (trip != null) infoLore.addAll(hook.saleLore(trip));
         List<Component> bands = bands(d);
         if (!bands.isEmpty()) {
             infoLore.addAll(bands);
@@ -696,21 +688,13 @@ public final class DockModule extends EcoModule {
         inv.setItem(INFO, info);
         inv.setItem(CANCEL, pane(Material.BARRIER, Lang.raw("dock.cancel")));
         inv.setItem(BED, pane(Material.CHEST, Lang.raw("dock.open-bed")));
-        // 계약: a card of its own (the dock's sale and the contract's extra never in one sum)
-        ItemStack contract = trip == null ? null : hook.card(trip);
-        if (contract != null) inv.setItem(CONTRACT, contract);
         if (ok) {
             // what it pays: the value sealed at inspection (the dock's ratio then), whatever its price is now
             // (with the road's and the seller's 장신구 extra on top: the same sum confirm() pays)
             Payday pd = payday(p.getUniqueId(), h.id(), d.name(), trip.total());
-            long fare = hook.fare(trip);
-            // (only 서버 화물 aboard: nothing is sold, the crates are handed over for their fare)
-            ItemStack confirm = plan.empty() ? pane(Material.EMERALD_BLOCK, Lang.raw("dock.confirm-freight", "fare", EconomyModule.format(fare)))
-                    : pane(Material.EMERALD_BLOCK, Lang.raw("dock.confirm", "total", EconomyModule.format(pd.total())));
+            ItemStack confirm = pane(Material.EMERALD_BLOCK, Lang.raw("dock.confirm", "total", EconomyModule.format(pd.total())));
             List<Component> lore = new ArrayList<>();
-            if (!plan.empty() && fare > 0) lore.add(Lang.item("dock.confirm-fare", "fare", EconomyModule.format(fare)));
             if (pd.extra()) lore.add(dev.stsv.core.util.Text.item(Lang.raw("dock.confirm-parts", "parts", breakdown(pd, haggled(p.getUniqueId(), h.id())))));
-            if (!plan.empty() && hook.attached(trip)) lore.add(Lang.item("dock.confirm-mixed"));
             lore.add(Lang.item("dock.confirm-to", "owner", h.ownerName()));
             confirm.editMeta(m -> m.lore(lore));
             inv.setItem(CONFIRM, confirm);
@@ -787,14 +771,13 @@ public final class DockModule extends EcoModule {
         if (overloaded(p, h)) return;
         DockGoods.Plan plan = plan(h);
         CargoTrip trip = sealed.get(h.id());
-        if (trip == null || (plan.empty() && !hook.attached(trip)) || !CargoTrip.manifest(plan.lines()).equals(trip.manifest())) {
+        if (trip == null || plan.empty() || !CargoTrip.manifest(plan.lines()).equals(trip.manifest())) {
             p.sendMessage(Lang.msg("dock.changed"));
             return;
         }
         double straight = trip.straight(), odometer = trip.driven(h.trip().odometer());
         List<ItemStack> taken = h.id() < 0 ? jigeModule().unload(p, h.version(), plan.slots()::contains)
                 : core.vehicles().unload(h.id(), h.version(), plan.slots()::contains);
-        if (taken != null && h.id() > 0) core.vehicles().openWings(h.id(), 160);   // a wing body opens its sides while it unloads
         if (taken == null) {
             p.sendMessage(Lang.msg("dock.changed"));
             return;
@@ -813,27 +796,19 @@ public final class DockModule extends EcoModule {
             if (!items.isEmpty()) items.append(", ");
             items.append(l.id()).append(" x").append(l.count());
         }
-        long fare = hook.fare(done);   // (before the hook pays it: the jobs are closed then)
-        // 위탁 운송 · 서버 화물: the consigned part goes to its owner (and the fee to the hauler) by the hook, the freight's fare too
-        long others = hook == TripHook.NONE ? 0 : Math.clamp(hook.sold(done, paid, Payday.of(trip.total(), roadOf(s.dock.name()), 0).total(),
-                x -> x, p.getName()), 0, paid);
-        long own = paid - others;
+        long own = paid;
         if (own > 0) core.economy().move(null, owner, own, EconomyStore.Kind.FAUCET, "dock_sell", s.dock.name() + ": " + items);
         if (paid > 0) core.profiles().add(p.getUniqueId(), "dock_sales", 1);   // missions: a sale at a dock (README "미션")
         store.log(new DockStore.Sale(now(), s.dock.name(), h.id(), owner, p.getUniqueId(), items.toString(), paid, straight, odometer));
         eco.getLogger().info("[하역장] " + s.dock.name() + ": " + p.getName() + " 님이 " + h.name() + " #" + Math.abs(h.id()) + " (주인 "
                 + h.ownerName() + ") 의 짐을 " + paid + " G 에 팜 (거리 " + Math.round(straight) + ", 주행 " + Math.round(odometer) + "): " + items);
-        // (what is said is what the owner got: a consigned part, a failed contract's cut are not theirs)
-        // (only 서버 화물 aboard: no sale to tell of; its fare is told by the hook)
-        if (!plan.lines().isEmpty()) p.sendMessage(Lang.msg("dock.sold", "kinds", plan.lines().size(), "amount", EconomyModule.format(own), "owner", h.ownerName()));
+        p.sendMessage(Lang.msg("dock.sold", "kinds", plan.lines().size(), "amount", EconomyModule.format(own), "owner", h.ownerName()));
         if (pd.extra()) p.sendMessage(Lang.mm("dock.sold-breakdown", "parts", breakdown(pd, haggled)));
-        if (others > 0) p.sendMessage(Lang.msg("dock.sold-others", "paid", EconomyModule.format(paid), "others", EconomyModule.format(others)));
         // 조수석: the driver beside the seller (the owner) gets its share of a run's 경력 for this trip
         if (eco.drivers() != null && h.id() > 0 && p.getUniqueId().equals(owner)) eco.drivers().coSold(h.id(), p.getUniqueId(), straight);
-        if (plan.lines().isEmpty()) payday(p, Lang.mm("dock.payday-sub-freight", "dock", s.dock.name()), fare);
-        else payday(p, s.dock.name(), plan.lines().size(), own);
+        payday(p, s.dock.name(), plan.lines().size(), own);
         Player o = Bukkit.getPlayer(owner);
-        if (o != null && !o.equals(p) && !plan.lines().isEmpty()) o.sendMessage(Lang.msg("dock.sold-owner", "player", p.getName(), "dock", s.dock.name(),
+        if (o != null && !o.equals(p)) o.sendMessage(Lang.msg("dock.sold-owner", "player", p.getName(), "dock", s.dock.name(),
                 "amount", EconomyModule.format(own)));
     }
 
@@ -897,7 +872,7 @@ public final class DockModule extends EcoModule {
         ItemStack[] contents = core.vehicles().awayContents(vehicle);
         if (contents == null) return Settled.no(Settle.NOT_AWAY, t.dock());
         DockGoods.Plan plan = goods.plan(bed(contents));
-        if ((plan.empty() && !hook.attached(t)) || !CargoTrip.manifest(plan.lines()).equals(t.manifest())) return Settled.no(Settle.CHANGED, t.dock());
+        if (plan.empty() || !CargoTrip.manifest(plan.lines()).equals(t.manifest())) return Settled.no(Settle.CHANGED, t.dock());
         List<ItemStack> taken = core.vehicles().unloadAway(vehicle, plan.slots()::contains);
         if (taken == null) return Settled.no(Settle.NOT_AWAY, t.dock());
         double road = eco.roads() != null ? dev.stsv.economy.road.RoadRewards.dock(eco.roads().characterOf(d.name())) : 1;
@@ -908,61 +883,12 @@ public final class DockModule extends EcoModule {
         trips.end(done);
         String items = CargoTrip.words(t.manifest());
         String note = d.name() + " (" + who + "): " + items;
-        // 위탁 운송 · 서버 화물: the consigned part (x the driver's share) to its owner and the fee, the fare, by the hook
-        long others = hook == TripHook.NONE ? 0 : Math.clamp(hook.sold(done, all, dockPay, share, who), 0, all);
-        long paid = all - others;
+        long paid = all;
         if (paid > 0) core.economy().move(null, t.owner(), paid, EconomyStore.Kind.FAUCET, reason, note);
         store.log(new DockStore.Sale(now(), d.name(), vehicle, t.owner(), t.owner(), "[" + who + "] " + items, paid, t.straight(), t.straight()));
         eco.getLogger().info("[하역장] " + d.name() + ": " + who + " 가 #" + vehicle + " (주인 " + dev.stsv.economy.util.Players.accountName(t.owner())
                 + ") 의 짐을 " + paid + " G 에 팜 (직접 몰면 " + dockPay + " G): " + items);
         return new Settled(Settle.SOLD, dockPay, paid, items, plan.lines().size(), d.name());
-    }
-
-    // ------------------------------------------------------------------------------------------
-    // 위탁 운송 · 서버 화물 (ConsignModule)
-    // ------------------------------------------------------------------------------------------
-
-    /** What else sealed trips carry (null: nothing). */
-    public void hook(TripHook h) {
-        consignHook = h == null ? TripHook.NONE : h;
-        hook = TripHook.both(consignHook, contractHook);
-    }
-
-    /** 계약: what a contract does with a sealed trip (null: nothing). */
-    public void contractHook(TripHook h) {
-        contractHook = h == null ? TripHook.NONE : h;
-        hook = TripHook.both(consignHook, contractHook);
-    }
-
-    /** 5세대 대형 트럭: the terminal counter's 정비 칸 for an empty semi truck in the bay (true: it opened). null: none. */
-    public void service(java.util.function.BiPredicate<Player, Hauled> s) {
-        service = s;
-    }
-
-    /** What the hook says about a sealed trip (the 계약 board's and /직원's lines). */
-    public List<Component> tripLore(CargoTrip t) {
-        return t == null ? List.of() : hook.lore(t);
-    }
-
-    /** The sealed trip of a load now, or null. */
-    public CargoTrip sealedTrip(long vehicle) {
-        return sealed.get(vehicle);
-    }
-
-    private void sealedHook(CargoTrip old, CargoTrip t) {
-        try {
-            hook.sealed(old, t);
-        } catch (RuntimeException ex) {
-            eco.getLogger().log(java.util.logging.Level.WARNING, "[출발 터미널] 운송 #" + t.id() + " 봉인 알림 실패", ex);
-        }
-    }
-
-    private void ended(CargoTrip t, CargoTrip.Status how) {
-        try {
-            hook.ended(t, how);
-        } catch (RuntimeException ex) {
-            eco.getLogger().log(java.util.logging.Level.WARNING, "[출발 터미널] 운송 #" + t.id() + " 정리 실패", ex);
-        }
     }
 
     /** docks.min-distance: the nearest a dock may be to its terminal for a trip. */
@@ -1000,68 +926,6 @@ public final class DockModule extends EcoModule {
         return best;
     }
 
-    /** What these goods were promised at in a sealed trip (its ratio and events then): their part of its total. */
-    public long promised(CargoTrip t, ItemStack[] goods) {
-        Map<String, DockBoost.Hit> hits = t.hits();
-        double r = t.ratio() > 0 ? t.ratio() : rules.ratio();
-        return this.goods.plan(bed(goods), r, id -> hits.getOrDefault(id, DockBoost.Hit.NONE)).total();
-    }
-
-    /** What these goods are worth at the shop's base price (ratio 1), and the plan (which slots the docks buy). */
-    public DockGoods.Plan basePlan(ItemStack[] goods) {
-        return this.goods.plan(bed(goods), 1.0);
-    }
-
-    /** Whether a load is being sealed right now (its trip on its way into the database). */
-    public boolean sealingNow(long vehicle) {
-        return sealing.containsKey(vehicle);
-    }
-
-    /**
-     * Seals a vehicle standing in a terminal's bay for a dock now, its bed as it is (위탁 운송 · 서버 화물: done when the
-     * goods were put in). A load sealed already is sealed again with everything now in it: the old trip ends quietly
-     * (its things are carried on by the new one) and what it had keeps its promised ratio and events. Completes on the
-     * main thread with the new trip, or null when it could not be sealed (the old one is gone then too).
-     */
-    public java.util.concurrent.CompletableFuture<CargoTrip[]> sealNow(long vehicle, Dock terminal, Dock to) {
-        java.util.concurrent.CompletableFuture<CargoTrip[]> out = new java.util.concurrent.CompletableFuture<>();
-        Hauled h = core.vehicles() == null ? null : core.vehicles().hauled(vehicle);
-        if (h == null || sealing.containsKey(vehicle) || to == null || terminal == null) {
-            out.complete(null);
-            return out;
-        }
-        CargoTrip old = sealed.get(vehicle);
-        double r = old != null && old.ratio() > 0 ? old.ratio() : ratio(to);
-        Map<String, DockBoost.Hit> oldHits = old == null ? Map.of() : old.hits();
-        java.util.function.Function<String, DockBoost.Hit> now = boostAt(to);
-        DockGoods.Plan plan = goods.plan(bed(h), r, id -> oldHits.containsKey(id) ? oldHits.get(id) : now.apply(id));
-        Map<String, DockBoost.Hit> hits = new java.util.TreeMap<>();
-        for (DockGoods.Line l : plan.lines()) hits.put(l.id(), l.hit());
-        CargoTrip draft = new CargoTrip(0, vehicle, h.owner(), terminal.name(), to.name(), CargoTrip.manifest(plan.lines()), plan.total(),
-                h.trip().changed(), h.trip().odometer(), straight(terminal, to), now(), CargoTrip.Status.SEALED, 0, r, DockBoost.encode(hits));
-        if (old != null) {   // carried on by the new trip: ended quietly (no void, nothing taken back out)
-            sealed.remove(vehicle);
-            trips.end(old.end(CargoTrip.Status.CANCELLED, now()));
-        }
-        core.vehicles().closeLoad(vehicle);
-        Sealing on = new Sealing(draft);
-        sealing.put(vehicle, on);
-        trips.openAsync(draft).whenComplete((t, err) -> sync(() -> {
-            sealing.remove(vehicle, on);
-            if (err != null || t == null) {
-                eco.getLogger().log(java.util.logging.Level.WARNING, "[출발 터미널] 봉인 저장 실패: " + draft, err);
-                out.complete(null);
-                return;
-            }
-            sealed.put(vehicle, t);
-            sealedHook(old, t);
-            eco.getLogger().info("[출발 터미널] " + terminal.name() + ": #" + vehicle + " (주인 " + h.ownerName() + ") " + to.name() + " 하역장으로 봉인"
-                    + (old != null ? " (운송 #" + old.id() + " 이어서)" : "") + " (" + t.total() + " G): " + CargoTrip.words(t.manifest()));
-            out.complete(new CargoTrip[]{old, t});
-        }));
-        return out;
-    }
-
     /** A sealed trip called off without a sale (a driver could not sell it): void, its owner told why (a message key). */
     public void voidSealed(long vehicle, long tripId, String key, String why) {
         CargoTrip t = sealed.get(vehicle);
@@ -1073,8 +937,6 @@ public final class DockModule extends EcoModule {
      * in the bay of the terminal it was sealed at, the load as it was sealed, not over its payload.
      */
     public String driverRefusal(Hauled h) {
-        // a working machine (the 굴착 차량: vehicle.work) is no hauling truck, whatever its generation
-        if (core.vehicles() != null && core.vehicles().isWork(h.item())) return "dock.why-work-vehicle";
         if (h.moving()) return "driver.why-moving";
         CargoTrip t = sealed.get(h.id());
         if (t == null || sealing.containsKey(h.id())) return "driver.why-not-sealed";
@@ -1342,7 +1204,7 @@ public final class DockModule extends EcoModule {
     private Component seal(long id) {
         CargoTrip t = sealed.get(id);
         if (t == null && sealing.containsKey(id)) t = sealing.get(id).draft;
-        if (t == null) return hook.hold(id);   // 위탁 짐 · 화물 상자 still to come out of it
+        if (t == null) return null;
         return Lang.mm("terminal.sealed", "dock", t.dock(), "terminal", t.terminal());
     }
 
@@ -1402,13 +1264,6 @@ public final class DockModule extends EcoModule {
                 }
             }
         }
-        if (best == null && service != null && core.vehicles() != null) {
-            // 5세대 대형 트럭: an empty semi truck of theirs in the bay: the 정비 칸 (트레일러 키트)
-            for (Hauled h : core.vehicles().hauledNear(new Location(p.getWorld(), c[0], c[1], c[2]), 48)) {
-                if (h.id() <= 0 || terminalOf(h) != t || !empty(h) || !core.vehicles().mayUse(p, h.id()) || !core.vehicles().isSemi(h.item())) continue;
-                if (service.test(p, h)) return;
-            }
-        }
         if (best == null) {
             // nothing of theirs in the bay: the terminal's desk (how it goes, and the boards)
             desk(p, t);
@@ -1457,8 +1312,6 @@ public final class DockModule extends EcoModule {
         final List<Offer> choices = new ArrayList<>();
         Offer chosen;
         Inventory inventory;
-        /** who looks at it (the 계약 card is theirs) */
-        UUID viewer;
 
         Inspect(Dock terminal, Hauled h, List<DockGoods.Slot> bed, DockGoods.Plan plan) {
             this.terminal = terminal;
@@ -1474,14 +1327,7 @@ public final class DockModule extends EcoModule {
         }
     }
 
-    static final int I_DOCKS = 27, I_LIST = 27, I_CONTRACT = 51;
-
-    /** The 화물 창고 button (위탁 운송 · 서버 화물: /화물). */
-    private static ItemStack freightButton() {
-        ItemStack b = pane(Material.BARREL, Lang.raw("terminal.freight"));
-        b.editMeta(m -> m.lore(Lang.items("terminal.freight-lore")));
-        return b;
-    }
+    static final int I_DOCKS = 27, I_LIST = 27;
 
     void inspect(Player p, Dock t, Hauled h) {
         if (!mayUse(p, h)) {
@@ -1492,15 +1338,9 @@ public final class DockModule extends EcoModule {
             HudModule.flash(p, Lang.mm("terminal.moving"));
             return;
         }
-        Component held = hook.hold(h.id());   // 위탁 짐 · 화물 상자 still to come out of it: never sealed with the rest
-        if (held != null) {
-            HudModule.flash(p, held);
-            return;
-        }
         List<DockGoods.Slot> bed = bed(h);
         Inspect in = new Inspect(t, h, bed, goods.plan(bed));
         in.choices.addAll(offers(goods, bed, t, docks.values(), this::boostAt));
-        in.viewer = p.getUniqueId();
         if (in.choices.size() == 1) in.chosen = in.choices.getFirst();
         Inventory inv = Bukkit.createInventory(in, 54, Lang.mm("terminal.title"));
         in.inventory = inv;
@@ -1561,12 +1401,6 @@ public final class DockModule extends EcoModule {
         inv.setItem(INFO, info);
         inv.setItem(CANCEL, pane(Material.BARRIER, Lang.raw("dock.cancel")));
         inv.setItem(BED, pane(Material.CHEST, Lang.raw("terminal.open-bed")));
-        // 계약: its own card beside the 하역 (the player's contract against this load; a contract trailer: the board).
-        // (the 화물 게시판 is at the clerk's desk and /화물: a plain load shows only its own business)
-        Player viewer = in.viewer == null ? null : Bukkit.getPlayer(in.viewer);
-        ItemStack contract = eco.contracts() == null || h.id() <= 0 || viewer == null ? null : eco.contracts().inspectCard(viewer, h.id(),
-                in.chosen == null ? null : in.chosen.dock().name(), (in.chosen != null ? in.chosen.plan() : in.plan).lines());
-        if (contract != null) inv.setItem(I_CONTRACT, contract);
         boolean ok = in.chosen != null && !in.plan.empty();
         if (ok) {
             Offer o = in.chosen;
@@ -1621,7 +1455,6 @@ public final class DockModule extends EcoModule {
                 return;
             }
             sealed.put(id, t);
-            if (!on.broken) sealedHook(null, t);
             eco.getLogger().info("[출발 터미널] " + in.terminal.name() + ": " + p.getName() + " 님이 " + vehicleName + " #" + Math.abs(id) + " 검사, "
                     + to.name() + " 하역장으로 봉인 (" + t.total() + " G, 매입가 " + Dock.percent(t.ratio()) + "%): " + CargoTrip.words(t.manifest()));
             if (on.broken) {   // its 지게's wearer teleported while it was being stored
@@ -1654,7 +1487,7 @@ public final class DockModule extends EcoModule {
         }
     }
 
-    static final int S_INFO = 11, S_DRIVER = 13, S_CANCEL = 15, S_FREIGHT = 22;
+    static final int S_INFO = 11, S_DRIVER = 13, S_CANCEL = 15;
 
     private void sealedMenu(Player p, Hauled h, CargoTrip t) {
         SealedView v = new SealedView(t, h.id());
@@ -1667,17 +1500,10 @@ public final class DockModule extends EcoModule {
                 Lang.item("terminal.sealed-total", "total", EconomyModule.format(t.total())),
                 t.ratio() > 0 ? Lang.item("terminal.sealed-promise", "pct", Dock.percent(t.ratio())) : Lang.item("terminal.sealed-promise-old"),
                 Lang.item("dock.info-driven", "driven", Math.round(t.driven(h.trip().odometer())), "needed", Math.round(t.needed())))));
-        List<Component> extra = hook.lore(t);
-        if (!extra.isEmpty()) info.editMeta(m -> {
-            List<Component> lore = new ArrayList<>(m.lore());
-            lore.addAll(extra);
-            m.lore(lore);
-        });
         inv.setItem(S_INFO, info);
         inv.setItem(S_CANCEL, cancelButton(false));
-        if (eco.consign() != null) inv.setItem(S_FREIGHT, freightButton());
-        // 기사 사무소: a load sealed here, standing in the bay, can be handed to a driver (README "직원")
-        if (eco.drivers() != null && h.id() > 0 && t.owner().equals(p.getUniqueId())) {
+        // 기사 사무소: a load sealed here, standing in the bay, can be handed to a driver (README "직원": admin-only for now)
+        if (eco.drivers() != null && h.id() > 0 && t.owner().equals(p.getUniqueId()) && dev.stsv.economy.driver.DriverModule.allowed(p)) {
             ItemStack driver = pane(Material.LEAD, Lang.raw("terminal.driver"));
             driver.editMeta(m -> m.lore(List.of(Lang.item("terminal.driver-lore"))));
             inv.setItem(S_DRIVER, driver);
@@ -1696,10 +1522,10 @@ public final class DockModule extends EcoModule {
     }
 
     // ------------------------------------------------------------------------------------------
-    // The terminal's desk: asked with nothing in the bay (how a run goes; the 화물 · 계약 boards, the 기사)
+    // The terminal's desk: asked with nothing in the bay (how a run goes; 내 직원, admin-only for now)
     // ------------------------------------------------------------------------------------------
 
-    static final int D_HOW = 10, D_FREIGHT = 12, D_CONTRACT = 14, D_DRIVER = 16;
+    static final int D_HOW = 13, D_DRIVER = 15;
 
     final class Desk implements InventoryHolder {
         Inventory inventory;
@@ -1716,9 +1542,7 @@ public final class DockModule extends EcoModule {
         d.inventory = inv;
         for (int i = 0; i < 27; i++) inv.setItem(i, pane(Material.GRAY_STAINED_GLASS_PANE, " "));
         inv.setItem(D_HOW, deskButton(Material.WRITABLE_BOOK, "terminal.desk-how"));
-        if (eco.consign() != null) inv.setItem(D_FREIGHT, deskButton(Material.BARREL, "terminal.desk-freight"));
-        if (eco.contracts() != null) inv.setItem(D_CONTRACT, deskButton(Material.FILLED_MAP, "terminal.desk-contract"));
-        if (eco.drivers() != null) inv.setItem(D_DRIVER, deskButton(Material.LEAD, "terminal.desk-driver"));
+        if (eco.drivers() != null && dev.stsv.economy.driver.DriverModule.allowed(p)) inv.setItem(D_DRIVER, deskButton(Material.LEAD, "terminal.desk-driver"));
         p.openInventory(inv);
         p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.5f, 1.1f);
         HudModule.flash(p, Lang.mm("terminal.bay-nothing"));
@@ -1736,9 +1560,7 @@ public final class DockModule extends EcoModule {
         e.setCancelled(true);
         if (!(e.getWhoClicked() instanceof Player p) || e.getClickedInventory() != e.getView().getTopInventory()) return;
         Runnable go = switch (e.getSlot()) {
-            case D_FREIGHT -> eco.consign() == null ? null : () -> eco.consign().openBoard(p);
-            case D_CONTRACT -> eco.contracts() == null ? null : () -> eco.contracts().open(p);
-            case D_DRIVER -> eco.drivers() == null ? null : () -> eco.drivers().open(p);
+            case D_DRIVER -> eco.drivers() == null || !dev.stsv.economy.driver.DriverModule.allowed(p) ? null : () -> eco.drivers().open(p);
             default -> null;
         };
         if (go == null) return;
@@ -1777,19 +1599,10 @@ public final class DockModule extends EcoModule {
                     p.closeInventory();
                     Bukkit.getScheduler().runTask(eco, () -> seal(p, in));
                 }
-                case I_CONTRACT -> {
-                    if (eco.contracts() == null || e.getCurrentItem() == null || e.getCurrentItem().getType() == Material.GRAY_STAINED_GLASS_PANE) return;
-                    p.closeInventory();
-                    Bukkit.getScheduler().runTask(eco, () -> eco.contracts().open(p));
-                }
                 default -> { }
             }
-        } else if (holder instanceof SealedView && e.getSlot() == S_FREIGHT) {
-            if (eco.consign() == null) return;
-            p.closeInventory();
-            Bukkit.getScheduler().runTask(eco, () -> eco.consign().openBoard(p));
         } else if (holder instanceof SealedView v && e.getSlot() == S_DRIVER) {
-            if (eco.drivers() == null || v.vehicle <= 0) return;
+            if (eco.drivers() == null || v.vehicle <= 0 || !dev.stsv.economy.driver.DriverModule.allowed(p)) return;
             p.closeInventory();
             Bukkit.getScheduler().runTask(eco, () -> eco.drivers().openDispatch(p, v.vehicle));
         } else if (holder instanceof SealedView v && e.getSlot() == S_CANCEL) {
@@ -1815,7 +1628,6 @@ public final class DockModule extends EcoModule {
             sealed.remove(v.vehicle);
             trips.end(c);
             eco.getLogger().info("[출발 터미널] 운송 #" + t.id() + " 취소: " + p.getName());
-            ended(c, CargoTrip.Status.CANCELLED);
             p.sendMessage(Lang.msg("terminal.cancelled", "dock", t.dock()));
         }
     }

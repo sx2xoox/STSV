@@ -3,8 +3,7 @@ package dev.stsv.economy.driver;
 import java.util.UUID;
 
 /**
- * One run a driver makes with an owner's vehicle (stsv_eco_driver_run): kind "dock" = a sealed load to its dock (later:
- * consignments, server freight). It sells at {@code sell} (half way) and is back at {@code eta}; both by the wall clock,
+ * One run a driver makes with an owner's vehicle (stsv_eco_driver_run): kind "dock" = a sealed load to its dock. It sells at {@code sell} (half way) and is back at {@code eta}; both by the wall clock,
  * so a run goes on while its owner is away and over a restart.
  *
  * @param trip    the sealed trip (stsv_eco_cargo_trip id) it sells

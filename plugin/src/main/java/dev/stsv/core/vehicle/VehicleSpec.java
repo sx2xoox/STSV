@@ -96,21 +96,12 @@ public record VehicleSpec(
      * @param fun        what a 특별 탈것 does besides driving ({@link FunSpec}: bouncing, hovering, bucking ...), or null
      * @param oriented   its collision footprint is one box turned with it (a train's towed unit: {@link VehiclePhysics#footprint}),
      *                   not a row of axis-aligned squares
-     * @param work       a working machine, not a hauling vehicle ({@code work: true}: the 굴착 차량): it has a generation and a
-     *                   hold a dock buys from, but the economy server's 직원 do not take it on a run
-     * @param worldTravel it goes along when its owner, at its wheel, travels between the build and the wild world
-     *                   ({@code world-travel: true}; WorldsModule#travel)
      */
     public record Extras(double lean, List<Spinner> spinners, boolean allTerrain, boolean overCap, Drift drift, Dress dress, FunSpec fun,
-                         boolean oriented, boolean work, boolean worldTravel) {
+                         boolean oriented) {
         public static final Extras NONE = new Extras(0, List.of(), false, false, null, Dress.NONE, null);
         /** A towed unit's: nothing but the turned collision box. */
         public static final Extras TOWED = new Extras(0, List.of(), false, false, null, Dress.NONE, null, true);
-
-        public Extras(double lean, List<Spinner> spinners, boolean allTerrain, boolean overCap, Drift drift, Dress dress, FunSpec fun,
-                      boolean oriented) {
-            this(lean, spinners, allTerrain, overCap, drift, dress, fun, oriented, false, false);
-        }
 
         public Extras(double lean, List<Spinner> spinners, boolean allTerrain, boolean overCap, Drift drift, Dress dress, FunSpec fun) {
             this(lean, spinners, allTerrain, overCap, drift, dress, fun, false);
@@ -235,16 +226,9 @@ public record VehicleSpec(
      * @param payload  the most weight it carries (kg-like units: README "적재 무게"; the weights come from a content plugin,
      *                 {@link VehicleModule#cargoWeight}); in the item file {@code cargo.payload} (a train: {@code vehicle.payload},
      *                 the whole train), else {@link #defaultPayload}
-     * @param accepts  the name of the filter that says what it takes ({@code cargo.accepts: minerals}: the 굴착 차량's hold
-     *                 takes ore and blocks only; {@link VehicleModule#cargoFilter}), or null: anything
      */
-    public record Cargo(int pages, double behind, Vec at, List<NamespacedKey> stages, int slots, double payload, String accepts) {
+    public record Cargo(int pages, double behind, Vec at, List<NamespacedKey> stages, int slots, double payload) {
         public static final int PAGE = 45;
-
-        /** A bed that takes anything. */
-        public Cargo(int pages, double behind, Vec at, List<NamespacedKey> stages, int slots, double payload) {
-            this(pages, behind, at, stages, slots, payload, null);
-        }
 
         /** The most pages a bed may have (810 slots: the 탑차's 720 and some room). */
         public static final int MAX_PAGES = 18;
@@ -268,12 +252,7 @@ public record VehicleSpec(
 
         /** The same bed carrying this much. */
         public Cargo withPayload(double payload) {
-            return new Cargo(pages, behind, at, stages, slots, payload, accepts);
-        }
-
-        /** The same bed taking only what the named filter lets in ({@link VehicleModule#cargoFilter}; null = anything). */
-        public Cargo withAccepts(String accepts) {
-            return new Cargo(pages, behind, at, stages, slots, payload, accepts);
+            return new Cargo(pages, behind, at, stages, slots, payload);
         }
     }
 
@@ -373,11 +352,6 @@ public record VehicleSpec(
             for (String s : c.getStringList("stages")) stages.add(model(s, "vehicle.cargo.stages", namespace, modelExists));
             cargo = new Cargo(CargoPages.pages(slots), c.getDouble("behind", 0), vec(c, "at", "vehicle.cargo.at"), List.copyOf(stages), slots);
             if (c.contains("payload")) cargo = cargo.withPayload(payload(c.getDouble("payload"), "vehicle.cargo.payload"));
-            if (c.contains("accepts")) {
-                String accepts = c.getString("accepts", "").trim().toLowerCase(java.util.Locale.ROOT);
-                if (!accepts.matches("[a-z0-9_]{1,32}")) throw new IllegalArgumentException("vehicle.cargo.accepts 는 a-z 0-9 _ (걸러 싣기의 이름)");
-                cargo = cargo.withAccepts(accepts);
-            }
         }
         TrainSpec train = null;
         if (v.isConfigurationSection("train")) {
@@ -434,10 +408,9 @@ public record VehicleSpec(
             if (fun.amphibious() != null && fun.amphibious().landSpeed() > positive(v, "speed"))
                 throw new IllegalArgumentException("vehicle.fun.amphibious.land-speed 는 speed (물 위 속도) 이하");
         }
-        boolean work = v.getBoolean("work"), worldTravel = v.getBoolean("world-travel");
         Extras extras = lean == 0 && spinners.isEmpty() && !v.getBoolean("all-terrain") && !overCap && drift == null && dress == Dress.NONE && fun == null
-                && !work && !worldTravel ? Extras.NONE
-                : new Extras(lean, List.copyOf(spinners), v.getBoolean("all-terrain"), overCap, drift, dress, fun, false, work, worldTravel);
+                ? Extras.NONE
+                : new Extras(lean, List.copyOf(spinners), v.getBoolean("all-terrain"), overCap, drift, dress, fun, false);
         return new VehicleSpec((float) bodyScale, speed, reverse,
                 driven ? positive(v, "acceleration") : v.getDouble("acceleration", 3), driven ? positive(v, "brake") : v.getDouble("brake", 8),
                 v.getDouble("coast", driven ? 2.0 : 8.0), driven ? positive(v, "turn-rate") : v.getDouble("turn-rate", 90),
@@ -460,11 +433,6 @@ public record VehicleSpec(
     /** What it does as a 특별 탈것 ({@link FunSpec}), or null for every other vehicle. */
     public FunSpec fun() {
         return extras.fun();
-    }
-
-    /** A working machine ({@code work: true}): never handed to a 직원 for a run. */
-    public boolean work() {
-        return extras.work();
     }
 
     /** Floats on water (a boat). */
@@ -608,25 +576,6 @@ public record VehicleSpec(
         if (cargo != null) out.addAll(cargo.stages());
         if (train != null) out.addAll(train.models());
         return out;
-    }
-
-    /** A 5th-generation semi truck's trailer kinds ({@link SemiSpec}), or null. */
-    public SemiSpec semi() {
-        return train == null ? null : train.semi();
-    }
-
-    /**
-     * A semi truck with this kind of trailer on (its bed that trailer's, its payload the head's: {@link TrainSpec#withKind});
-     * anything else, or a kind it does not know, as it is.
-     */
-    public VehicleSpec withTrailer(String kind) {
-        if (train == null || train.semi() == null) return this;
-        TrainSpec t = train.withKind(kind);
-        if (t == train) return this;
-        Cargo c = t.cargo();
-        if (c != null && cargo != null) c = c.withPayload(cargo.payload());
-        return new VehicleSpec(bodyScale, speed, reverseSpeed, acceleration, brake, coast, turnRate, turnSpeed, stepHeight, length, width, height,
-                clickHeight, wheelModel, wheelRadius, wheels, seats, lights, horn, c, engine, pull, extras, t, water, generation);
     }
 
     /** How many collision squares cover the length, and how wide each is (blocks). */

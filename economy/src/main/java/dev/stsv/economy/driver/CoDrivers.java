@@ -24,8 +24,7 @@ import java.util.concurrent.ThreadLocalRandom;
  * 조수석 (README "직원", docs/plans/5세대_최종안.md 1.3 · 5세대_기획안.md 1.6): while an owner drives their own 4th or 5th
  * generation vehicle themselves, one of their idle drivers sits beside them (a mannequin of their face in the first free
  * passenger seat, carried with the car as a bus's passengers are). The driver's trait works on the owner's own trip
- * (drivers.yml co-driver.effects: 냉장 · 위험물 전문 cut the contract load's losses, 금고 전문 takes the checkpoint's cargo
- * check, 레이서 pulls away harder, 흥정꾼 gets more at the dock), and it earns half a run's 경력 for every sale at a dock with it
+ * (drivers.yml co-driver.effects: 레이서 pulls away harder, 흥정꾼 gets more at the dock), and it earns half a run's 경력 for every sale at a dock with it
  * aboard. It gets out when the owner leaves the wheel, the vehicle goes, or they log out; then it is idle again. A driver
  * on a run cannot sit here and one sitting here cannot be sent on a run.
  */
@@ -77,6 +76,7 @@ final class CoDrivers {
 
     /** Seats one of the owner's idle drivers beside them (they sit at the wheel of their own vehicle): null, or why not (a message key). */
     String seat(Player p, long driverId) {
+        if (!DriverModule.allowed(p)) return "driver.admin-only";
         VehicleModule vm = vm();
         Driver d = module.driverOf(driverId);
         if (vm == null || d == null || !d.owner().equals(p.getUniqueId())) return "driver.why-not-yours";
@@ -117,9 +117,6 @@ final class CoDrivers {
             double v = r.coEffect(d.traits, t);
             if (v <= 0) continue;
             String key = switch (t) {
-                case "cold" -> "driver.co-eff-cold";
-                case "hazard" -> "driver.co-eff-hazard";
-                case "vault" -> "driver.co-eff-vault";
                 case "racer" -> "driver.co-eff-racer";
                 default -> "driver.co-eff-haggler";
             };
@@ -186,18 +183,6 @@ final class CoDrivers {
         Recent r = recent.get(vehicle);
         if (r == null || r.until() < System.currentTimeMillis() || (seller != null && !r.owner().equals(seller))) return null;
         return module.driverOf(r.driver());
-    }
-
-    /** A contract load's loss cut on this vehicle (cold: 냉장 전문, hazard: 위험물 전문), 0 = none. */
-    double cut(long vehicle, String kind) {
-        Driver d = aboard(vehicle);
-        return d == null ? 0 : module.ride().coEffect(d.traits, kind);
-    }
-
-    /** The name of the 금고 전문 beside the owner of this vehicle (they take the checkpoint's cargo check), or null. */
-    String inspector(long vehicle) {
-        Driver d = aboard(vehicle);
-        return d != null && module.ride().coEffect(d.traits, "vault") > 0 ? d.name() : null;
     }
 
     /** 흥정꾼's share more on what the owner gets selling this vehicle's load themselves (0 = none). */

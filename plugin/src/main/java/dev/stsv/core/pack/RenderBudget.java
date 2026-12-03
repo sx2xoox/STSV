@@ -135,7 +135,6 @@ public final class RenderBudget {
                 if (v.getString("fun.part.model") != null) shown.add(v.getString("fun.part.model"));   // 특별 탈것: the bull, the balloons
                 for (String p : shown) out.put(local(namespace, p), Category.VEHICLE_PART);
                 trainCategories(namespace, v.getConfigurationSection("train"), out);
-                semiCategories(namespace, v.getConfigurationSection("semi"), out);
             } else if (f != null && (f.contains("behavior") || f.contains("parts")) && model.matches(".*_\\d+")) {
                 // a machine (a behavior or parts, and a tier look in its model name): its tier looks <base>_0 .. <base>_4, and the
                 // same for each spinning part; furniture with a behavior but one look (the economy's 통발) is furniture below
@@ -195,24 +194,6 @@ public final class RenderBudget {
             if (a.getString("head.model") != null) out.put(local(namespace, a.getString("head.model")), Category.VEHICLE_ANIMAL);
         }
         for (Map<?, ?> p : train.getMapList("parts")) if (p.get("model") != null) out.put(local(namespace, p.get("model").toString()), Category.VEHICLE_WHEEL);
-    }
-
-    /**
-     * A 5th-generation semi truck (vehicle.semi, dev.stsv.core.vehicle.SemiSpec): its cab (a part on the body), every trailer
-     * kind's body, wheel and moving parts (a tarp, wings, a tank, beacons).
-     */
-    private static void semiCategories(String namespace, ConfigurationSection semi, Map<String, Category> out) {
-        if (semi == null) return;
-        if (semi.getString("cab.model") != null) out.put(local(namespace, semi.getString("cab.model")), Category.VEHICLE_PART);
-        ConfigurationSection kinds = semi.getConfigurationSection("trailers");
-        if (kinds == null) return;
-        for (String id : kinds.getKeys(false)) {
-            ConfigurationSection k = kinds.getConfigurationSection(id);
-            if (k == null) continue;
-            if (k.getString("model") != null) out.put(local(namespace, k.getString("model")), Category.VEHICLE_TRAILER);
-            if (k.getString("wheel") != null) out.put(local(namespace, k.getString("wheel")), Category.VEHICLE_WHEEL);
-            for (Map<?, ?> p : k.getMapList("parts")) if (p.get("model") != null) out.put(local(namespace, p.get("model").toString()), Category.VEHICLE_PART);
-        }
     }
 
     /**

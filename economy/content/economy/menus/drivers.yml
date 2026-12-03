@@ -1,4 +1,4 @@
-# /직원 (= /기사): 내 직원 목록 (직원 한 명에 한 칸, 클릭 = 그 직원 화면). 위 = 화물 게시판(/화물) · 고용 공고, 아래 = 운송 중 · 숙소 늘리기 · 배차
+# /직원 (= /기사): 내 직원 목록 (직원 한 명에 한 칸, 클릭 = 그 직원 화면). 위 = 안내 (지금은 관리자 전용) · 고용 공고, 아래 = 운송 중 · 숙소 늘리기 · 배차
 # 직원이 없으면 목록 첫 칸에 안내 한 줄, 고용 공고가 반짝임. 운송 중 = 창을 닫고 채팅에 목록
 # 배경은 인물 도감과 같음 (economy:gui/people). 자리표시자: {have} 직원 수 · {all} 숙소 칸
 # 조수석에 태우기: 내 차 운전석에 앉은 채 직원을 우클릭 (/직원 조수석 으로 열면 좌클릭도), 이미 타 있는 직원을 우클릭 = 내리기
@@ -16,12 +16,11 @@ drivers:
   list: L
   buttons:
     I:
-      action: "command:화물"
       icon: economy:gui/checklist
-      material: CHEST
-      name: "<gold>화물 게시판"
+      material: BOOK
+      name: "<gray>직원 <dark_gray>· 관리자 전용"
       lore:
-        - "<gray>남의 짐을 날라 주고 운송료 받기"
+        - "<gray>지금은 관리자만 시험하는 기능이에요"
     S:
       action: "driver:hire"
       icon: economy:gui/coins

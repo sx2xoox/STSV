@@ -89,9 +89,6 @@ public final class JobModule extends EcoModule {
         load();
         every(200L, this::growCrops);
         every(1200L, store::flush);
-        // 굴착 차량: its hold (광물과 블록만) takes the 광부's own finds too (보석 원석, 운철, 수정 원석: jobs.yml finds and the
-        // specials that come from breaking)
-        if (core.vehicles() != null) core.vehicles().cargoFilter("minerals", it -> miningFinds().contains(Items.key(it)));
         core.hud().sidebar("eco-job", 20, p -> {
             if (!eco.getConfig().getBoolean("hud.job")) return null;
             String job = job(p.getUniqueId());
@@ -111,22 +108,13 @@ public final class JobModule extends EcoModule {
 
     @Override
     protected void stop() {
-        if (core.vehicles() != null) core.vehicles().cargoFilter("minerals", null);
         store.flush();
         core.hud().removeSidebar("eco-job");
     }
 
-    /** The custom items mining gives ({@link JobSpec#miningFinds}), as of the last load. */
-    public Set<String> miningFinds() {
-        return miningFinds;
-    }
-
-    private Set<String> miningFinds = Set.of();
-
     private void load() {
         List<String> problems = new ArrayList<>();
         spec = JobSpec.parse(eco.data("jobs.yml"), problems);
-        miningFinds = spec.miningFinds();
         for (JobSpec.Job j : spec.jobs().values()) {
             if (j.finds() == null) continue;
             j.finds().drops().values().forEach(l -> l.forEach(id -> { if (Items.create(id, 1).isEmpty()) problems.add(j.id() + ".finds: 없는 아이템 " + id); }));
@@ -223,16 +211,6 @@ public final class JobModule extends EcoModule {
     /** Gates passed in a job. */
     public int promoted(UUID player, String job) {
         return store.promoted(player, job);
-    }
-
-    /** Whether a player has a promotion of this level or higher in any job (5세대 대형 트럭: Lv40 승급). */
-    public boolean promotedTo(UUID player, int level) {
-        List<JobSpec.Gate> gates = spec.promotion().gates();
-        for (String job : spec.jobs().keySet()) {
-            int n = Math.min(promoted(player, job), gates.size());
-            for (int i = 0; i < n; i++) if (gates.get(i).level() >= level) return true;
-        }
-        return false;
     }
 
     /** Held at a gate: the level XP is full up to the next unpaid gate. */
@@ -685,9 +663,7 @@ public final class JobModule extends EcoModule {
         ThreadLocalRandom r = ThreadLocalRandom.current();
         String key = m.getKey().asString();
         if (ore(m)) {
-            // (a 굴착 차량's drill breaks with its own bit, a plain netherite pickaxe: what the driver holds does not matter)
-            boolean rig = core.vehicles() != null && core.vehicles().drillBreaking(p);
-            boolean silk = !rig && p.getInventory().getItemInMainHand().containsEnchantment(Enchantment.SILK_TOUCH);
+            boolean silk = p.getInventory().getItemInMainHand().containsEnchantment(Enchantment.SILK_TOUCH);
             if (!silk && r.nextDouble() < effect(u, "miner", "extra")) {
                 Item first = e.getItems().getFirst();
                 ItemStack it = first.getItemStack();
@@ -900,10 +876,6 @@ public final class JobModule extends EcoModule {
                 for (Block nb : blocks) {
                     if (nb.isEmpty() || eco.land() != null && !eco.land().allowed(p, nb.getLocation())) continue;
                     if (burst) nb.getWorld().spawnParticle(Particle.EXPLOSION, nb.getLocation().add(0.5, 0.5, 0.5), 1);
-                    // at the wheel of a 굴착 차량 with its drill on, the chain is the drill's: broken as the driver with the
-                    // drill's bit into its hold (or left: protected ground, lava or water against it, a full hold). This
-                    // player is in `chaining` meanwhile, so those breaks start no chain of their own, as by hand
-                    if (core.vehicles() != null && core.vehicles().drillBreak(p, nb)) continue;
                     p.breakBlock(nb);
                 }
                 p.playSound(p.getLocation(), burst ? Sound.ENTITY_GENERIC_EXPLODE : Sound.BLOCK_WOOD_BREAK, burst ? 0.5f : 0.8f, burst ? 1.4f : 0.8f);

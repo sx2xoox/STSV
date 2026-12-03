@@ -29,7 +29,7 @@ public record DriverSpec(long hirePrice, int dormBase, int dormMax, long dormPri
 
     /**
      * A grade: how often a hire draws it (weight, %), the range its three stats are rolled in, what one education step adds
-     * (ratio: of the share on a 5th-generation vehicle; time: off the time), its cost multiplier, how many traits (weak:
+     * (ratio: of the share; time: off the time), its cost multiplier, how many traits (weak:
      * of them at half effect), and whether a hire is announced to the server.
      */
     public record Grade(String id, int index, String name, String color, double weight, double lo, double hi, double ratioStep, double timeStep,
@@ -236,17 +236,13 @@ public record DriverSpec(long hirePrice, int dormBase, int dormMax, long dormPri
         return Math.max(1000, Math.round(roundTrip * timeMultiplier));
     }
 
-    /**
-     * How many runs of this generation an owner may have out at once. 5th: one per semi truck owned, at most its slots and
-     * never under one (탑차 · 트랙터 are 5th-generation vehicles without being semi trucks: they share that one).
-     */
-    public int slots(int generation, int semis) {
+    /** How many runs of this generation an owner may have out at once (its slots; 0: drivers do not take it). */
+    public int slots(int generation) {
         Vehicle v = vehicles.get(generation);
-        if (v == null) return 0;
-        return generation >= 5 ? Math.min(v.slots(), Math.max(1, semis)) : v.slots();
+        return v == null ? 0 : v.slots();
     }
 
-    /** The slot group a generation's runs are counted in: 5 (대형 트럭 and the other 5th-generation vehicles) or 4. */
+    /** The slot group a generation's runs are counted in: 5 (탑차 · 트랙터: the 5th-generation vehicles) or 4. */
     public static int slotGroup(int generation) {
         return generation >= 5 ? 5 : 4;
     }
@@ -255,9 +251,9 @@ public record DriverSpec(long hirePrice, int dormBase, int dormMax, long dormPri
      * How many more runs an owner may send with the vehicles they can use: the 4th-generation slots left, plus the 5th's
      * when they have such a vehicle (out4, out5: their runs out or leaving now).
      */
-    public int freeSlots(boolean hasFifth, int semis, int out4, int out5) {
-        int free = Math.max(0, slots(4, 0) - out4);
-        if (hasFifth) free += Math.max(0, slots(5, semis) - out5);
+    public int freeSlots(boolean hasFifth, int out4, int out5) {
+        int free = Math.max(0, slots(4) - out4);
+        if (hasFifth) free += Math.max(0, slots(5) - out5);
         return free;
     }
 
@@ -438,7 +434,7 @@ public record DriverSpec(long hirePrice, int dormBase, int dormMax, long dormPri
                 if (!kinds.contains(k)) problems.add("traits." + id + ".effects." + k + ": 모르는 효과");
                 effects.put(k, es.getDouble(k));
             }
-            // the numbers its desc shows: desc-values when given (an effect kept elsewhere: contracts.yml), else its effects in order
+            // the numbers its desc shows: desc-values when given (an effect kept elsewhere: co-driver.effects), else its effects in order
             List<Double> shown = t.contains("desc-values") ? t.getDoubleList("desc-values") : new ArrayList<>(effects.values());
             traits.put(id, new Trait(id, t.getString("name", id), t.getDouble("weight", 1), t.getBoolean("active", true), t.getString("desc", ""),
                     t.getString("weak-desc", ""), List.copyOf(shown), java.util.Collections.unmodifiableMap(effects)));

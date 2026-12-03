@@ -28,7 +28,7 @@ class TrainFeelTest {
     static final double FIFTH = 0.3, KINGPIN = 7.5, WHEELBASE = 4;
 
     /**
-     * A synthetic 5th-generation semi: a 6-block head (front axle +2, rear axle -2: wheelbase 4) with its fifth wheel 0.3
+     * A synthetic semi (no such vehicle ships: it exercises the general fifth-wheel physics): a 6-block head (front axle +2, rear axle -2: wheelbase 4) with its fifth wheel 0.3
      * ahead of the rear axle, and a 10.5-block semi-trailer whose kingpin is 7.5 ahead of its tandem axles (+-0.65), its
      * body 8.5 ahead of them and 2 behind.
      */

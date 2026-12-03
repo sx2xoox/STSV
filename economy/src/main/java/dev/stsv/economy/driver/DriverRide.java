@@ -23,7 +23,9 @@ public record DriverRide(double rideShare, double rideXp, double boardRange, dou
                          double[] buddyMinutes, List<String> buddyLines) {
 
     /** 조수석 trait effects (drivers.yml co-driver.effects): their trait ids. */
-    public static final List<String> CO_TRAITS = List.of("cold", "hazard", "vault", "racer", "haggler");
+    public static final List<String> CO_TRAITS = List.of("racer", "haggler");
+    /** Trait ids that once had a 조수석 effect (the 계약 specialists, gone): an old drivers.yml naming them is no problem. */
+    static final List<String> RETIRED = List.of("cold", "hazard", "vault");
 
     /** The share of a run (0 .. 1) someone rode along: riding time over the run's length. */
     public static double share(long riddenMillis, long runMillis) {
@@ -78,6 +80,7 @@ public record DriverRide(double rideShare, double rideXp, double boardRange, dou
         Map<String, Double> effects = new LinkedHashMap<>();
         ConfigurationSection es = co == null ? null : co.getConfigurationSection("effects");
         if (es != null) for (String k : es.getKeys(false)) {
+            if (RETIRED.contains(k)) continue;
             if (!CO_TRAITS.contains(k)) problems.add("co-driver.effects." + k + ": 모르는 특성");
             effects.put(k, es.getDouble(k));
         }

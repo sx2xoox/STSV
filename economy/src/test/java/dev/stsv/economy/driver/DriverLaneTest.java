@@ -124,7 +124,7 @@ class DriverLaneTest {
     @Test
     void itSlowsForTheBend() {
         DriverLane lane = DriverLane.of(corner(), false);
-        DriverLane.Profile pace = lane.profile(40, 3, Math.toRadians(38), 0);   // (a semi: it turns 38 degrees a second)
+        DriverLane.Profile pace = lane.profile(40, 3, Math.toRadians(38), 0);   // (a slow-turning truck: 38 degrees a second)
         double bend = lane.nearest(60, 0, Double.NaN);
         double inBend = Double.MAX_VALUE;
         for (double d = -8; d <= 8; d += 0.5) inBend = Math.min(inBend, pace.speedAt(bend + d));   // (its tightest: about the corner)

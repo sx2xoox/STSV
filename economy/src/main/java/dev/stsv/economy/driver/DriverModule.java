@@ -66,6 +66,23 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class DriverModule extends EcoModule {
 
     public static final String MENU = "economy:drivers", DETAIL = "economy:driver";
+    /**
+     * 직원 is admin-only for now (README "직원"): only those with this permission see or use any of it (/직원 · /기사, the
+     * terminal's buttons, ride-along offers, the 조수석). Its runs, drivers and tables stay as they are.
+     */
+    public static final String PERMISSION = "stsv.economy.admin";
+
+    /** May this player use 직원 now (admin-only for now)? */
+    public static boolean allowed(org.bukkit.permissions.Permissible p) {
+        return p != null && p.hasPermission(PERMISSION);
+    }
+
+    /** Not allowed: told so (true), else false. */
+    private static boolean refused(Player p) {
+        if (allowed(p)) return false;
+        p.sendMessage(Lang.msg("driver.admin-only"));
+        return true;
+    }
     /** Where messages about runs go when the owner is away (자리 비운 사이). */
     public static final String DIGEST = "driver";
     /** The ledger reasons. */
@@ -135,9 +152,6 @@ public final class DriverModule extends EcoModule {
             }
         }
         every(400L, this::tick);   // every 20 s
-        // the semi trucks (5th-generation slots) of whoever has a run out or is here, counted before they ask
-        for (DriverRun r : runs.values()) fifthGeneration(r.owner());
-        for (Player p : Bukkit.getOnlinePlayers()) fifthGeneration(p.getUniqueId());
         scenes = new DriverScenes(this, eco);
         riders = new DriverRiders(this, eco);
         coDrivers = new CoDrivers(this, eco);
@@ -446,56 +460,25 @@ public final class DriverModule extends EcoModule {
         return s;
     }
 
-    /** each owner's semi trucks counted (README "5세대 대형 트럭"): {how many (-1: not counted yet), when asked} */
-    private final Map<UUID, long[]> semis = new HashMap<>();
-    /** owners seen with a 5th-generation vehicle that is no semi truck (탑차 · 트랙터: nothing lists them), since the start */
-    private final Set<UUID> fifthSeen = new HashSet<>();
-
-    /**
-     * How many 5th-generation semi trucks an owner has: the last count, counted again in the background when it is older
-     * than half a minute. Asked for at login and for whoever has a run out at the start, so it is there when a screen
-     * opens; 0 until the first count is back.
-     */
-    int fifthGeneration(UUID owner) {
-        return Math.max(0, semiCount(owner));
-    }
-
-    /** The same, -1 while the first count is not back yet. */
-    private int semiCount(UUID owner) {
-        long[] c = semis.get(owner);
-        if ((c == null || now() - c[1] > 30_000) && core.vehicles() != null) {
-            semis.put(owner, new long[]{c == null ? -1 : c[0], now()});
-            core.vehicles().semisOf(owner).thenAccept(ids -> sync(() -> semis.put(owner, new long[]{ids.size(), now()})));
-        }
-        return c == null ? -1 : (int) c[0];
-    }
-
-    /** An owner's semi trucks changed (bought, given): counted again. */
-    public void semisChanged(UUID owner) {
-        long[] c = semis.remove(owner);
-        if (c != null && c[0] >= 0) semis.put(owner, new long[]{c[0], 0});   // the old count until the new one is back
-        fifthGeneration(owner);
-    }
 
     /** An owner was seen with a vehicle of this generation (a sealed load listed, a run sent). */
     private void fifthSeen(UUID owner, int generation) {
         if (generation >= 5) fifthSeen.add(owner);
     }
 
-    /** Whether an owner has a 5th-generation vehicle as far as known: a semi truck, a run out with one, one seen sealed. */
+    /** owners seen with a 5th-generation vehicle (탑차 · 트랙터: a load sealed on one, a run sent with one), since the start */
+    private final Set<UUID> fifthSeen = new HashSet<>();
+
+    /** Whether an owner has a 5th-generation vehicle as far as known: a run out with one, one seen sealed. */
     private boolean hasFifth(UUID owner) {
-        if (fifthGeneration(owner) > 0 || fifthSeen.contains(owner)) return true;
+        if (fifthSeen.contains(owner)) return true;
         for (DriverRun r : runs.values()) if (r.owner().equals(owner) && r.generation() >= 5) return true;
         return false;
     }
 
-    /**
-     * An owner's slots for runs of this generation's group. The semi trucks not counted yet (the moment after a login):
-     * the most the spec gives, never a "no slot" that is not true.
-     */
+    /** An owner's slots for runs of this generation's group (drivers.yml vehicles.<generation>.slots). */
     int slotsOf(UUID owner, int generation) {
-        int n = semiCount(owner);
-        return spec.slots(DriverSpec.slotGroup(generation), n < 0 ? Integer.MAX_VALUE : n);
+        return spec.slots(DriverSpec.slotGroup(generation));
     }
 
     /** An owner's runs out or leaving now with vehicles of this generation's group. */
@@ -508,12 +491,8 @@ public final class DriverModule extends EcoModule {
 
     /** How many more runs an owner may send now, over the generations they can use (배차 화면 "더 보낼 수 있는 차"). */
     int freeSlots(UUID owner) {
-        int n = semiCount(owner);
-        return spec.freeSlots(hasFifth(owner), n < 0 ? Integer.MAX_VALUE : n, slotsUsed(owner, 4), slotsUsed(owner, 5));
+        return spec.freeSlots(hasFifth(owner), slotsUsed(owner, 4), slotsUsed(owner, 5));
     }
-
-    /** A driver's grade id, its care (as it works) and traits, for a contract (계약: A · S only). */
-    public record Hauler(String grade, double care, List<DriverSpec.Pick> traits) {}
 
     /** Whether an owner has a free slot for a run with a vehicle of this generation. */
     boolean freeSlot(UUID owner, int generation) {
@@ -549,43 +528,12 @@ public final class DriverModule extends EcoModule {
         if (d.busy() || pendingDrivers.contains(d.id)) return "driver.why-driver-busy";
         if (coDrivers != null && coDrivers.seated(d.id)) return "driver.why-co-seated";
         if (!freeSlot(p.getUniqueId(), vs.generation())) return "driver.why-no-slot";
-        // 계약: only A · S drivers take a load with a contract on it
-        CargoTrip t = eco.docks().trip(h.id());
-        if (t != null && eco.contracts() != null && !eco.contracts().driverMay(t.id(), d.grade)) return "driver.why-contract-grade";
-        // 위탁 운송: [수동] goods only by hand, [자동] ones only with a driver whose share meets their owner's minimum
-        if (t != null && eco.consign() != null) {
-            String no = eco.consign().driverRefusal(t, spec.ratio(vs.generation(), grade(d), stats(d)[1], d.edu));
-            if (no != null) return no;
-        }
         return null;
     }
 
-    /** What one of an owner's drivers would make of a haul (위탁 운송 board): its share, pay factor, time and whether idle. */
-    public record Offer(String name, String grade, String color, int edu, double ratio, double factor, long millis) {}
-
     /**
-     * The owner's idle drivers, best share first, as they would haul something this far on a vehicle of this generation
-     * (speed: its top speed, blocks/s): their 받는 비율, pay factor (흥정꾼, no luck) and the run's length.
-     */
-    public List<Offer> offers(UUID owner, int generation, double straight, double speed) {
-        List<Offer> out = new ArrayList<>();
-        if (!spec.drives(generation)) return out;
-        for (Driver d : of(owner)) {
-            if (occupied(d)) continue;
-            DriverSpec.Grade g = grade(d);
-            double[] st = stats(d);
-            double ratio = spec.ratio(generation, g, st[1], d.edu);
-            double time = spec.timeMultiplier(generation, g, st[0], d.edu, d.traits, straight, false, false);
-            out.add(new Offer(d.name, g.name(), g.color(), d.edu, ratio, spec.payFactor(ratio, d.traits, false),
-                    DriverSpec.runMillis(spec.roundTripMillis(straight, speed), time)));
-        }
-        out.sort(Comparator.comparingDouble(Offer::ratio).reversed());
-        return out;
-    }
-
-    /**
-     * The generation an owner's drivers are reckoned with on the boards and the cards: the highest the spec has with a
-     * 5th-generation vehicle (a semi truck, or one seen sealed or on a run), else 4.
+     * The generation an owner's drivers are reckoned with on the cards: the highest the spec has with a 5th-generation
+     * vehicle (one seen sealed or on a run), else 4.
      */
     public int generationOf(UUID owner) {
         return hasFifth(owner) && spec.drives(5) ? 5 : 4;
@@ -621,6 +569,7 @@ public final class DriverModule extends EcoModule {
 
     /** Hands a sealed load to a driver: checked, the run stored, then the vehicle sent away. */
     void dispatch(Player p, long vehicle, long driverId, boolean together) {
+        if (refused(p)) return;
         Driver d = drivers.get(driverId);
         Hauled h = core.vehicles() == null ? null : core.vehicles().hauled(vehicle);
         String why = d == null ? "driver.why-no-driver" : refusal(p, h, d);
@@ -666,7 +615,6 @@ public final class DriverModule extends EcoModule {
                 runs.put(run.id(), run);
                 d.run = run.id();
                 store.save(d);
-                if (eco.contracts() != null) eco.contracts().driverTook(t.id(), new Hauler(d.grade, stats(d)[1], d.traits));
                 eco.getLogger().info("[직원] " + p.getName() + ": " + d.name + " 이(가) " + vehicleName + " #" + vehicle + " 을(를) 몰고 "
                         + run.terminal() + " → " + run.dock() + " (운송 #" + run.id() + ", 비율 " + pct(run.ratio()) + ", 시간 ×"
                         + String.format(Locale.ROOT, "%.2f", run.time()) + ", " + minutes(run.eta() - run.started()) + ")");
@@ -809,14 +757,10 @@ public final class DriverModule extends EcoModule {
         Dock t = eco.docks().terminal(r.terminal());
         World w = t == null ? null : Bukkit.getWorld(t.world());
         if (t != null && w != null) {
-            // a semi truck (5세대) parks across the back of the car park, in a bay of its length
-            boolean semi = core.vehicles().isSemi(r.item());
-            List<double[]> bays = semi ? semiBays(t) : parkingBays(t);
+            List<double[]> bays = parkingBays(t);
             double[] pick = null;
             for (double[] b : bays) {
-                boolean free = !core.vehicles().occupied(w, b[0], b[2], 2.0);
-                if (semi) for (double[] q : semiBayPoints(t, b)) free &= !core.vehicles().occupied(w, q[0], q[2], 2.0);
-                if (free) {
+                if (!core.vehicles().occupied(w, b[0], b[2], 2.0)) {
                     pick = b;
                     break;
                 }
@@ -829,7 +773,7 @@ public final class DriverModule extends EcoModule {
                 pick = bays.getFirst();
             }
             waitingBay.remove(r.id());
-            return new Location(w, pick[0], pick[1], pick[2], semi ? semiYaw(t) : Dock.yaw(t.facing()), 0);
+            return new Location(w, pick[0], pick[1], pick[2], Dock.yaw(t.facing()), 0);
         }
         VehicleStore.Row row = core.vehicles().awayRow(r.vehicle());
         if (row == null || row.pos() == null) return null;
@@ -839,27 +783,6 @@ public final class DriverModule extends EcoModule {
 
     /** How long a run back waits for a free car park bay before taking the first one all the same (ms). */
     static final long BAY_WAIT = 10 * 60_000L;
-
-    /**
-     * The semi trucks' bays of a terminal (world x, y, z of the head's centre): across the back of the car park (rows z 21.5
-     * and 25.5, the head at x +4.5 facing the terminal's right), so a 14-block rig stands in the apron from x -10 to +7.5.
-     */
-    static List<double[]> semiBays(Dock t) {
-        return List.of(t.world(4.5, 0, 21.5), t.world(4.5, 0, 25.5));
-    }
-
-    /** Points along a semi bay to find it free: the trailer's middle and its rear. */
-    static List<double[]> semiBayPoints(Dock t, double[] bay) {
-        double[] a = t.world(0, 0, 0), b = t.world(1, 0, 0);
-        double dx = b[0] - a[0], dz = b[2] - a[2];
-        return List.of(new double[]{bay[0] - dx * 5.6, bay[1], bay[2] - dz * 5.6}, new double[]{bay[0] - dx * 11, bay[1], bay[2] - dz * 11});
-    }
-
-    /** The way a semi parked in its bay faces: the terminal's right. */
-    static float semiYaw(Dock t) {
-        double[] a = t.world(0, 0, 0), b = t.world(1, 0, 0);
-        return (float) Math.toDegrees(Math.atan2(-(b[0] - a[0]), b[2] - a[2]));
-    }
 
     /** The car park's bays of a terminal (world x, y, z of each centre), left to right: between its painted lines. */
     static List<double[]> parkingBays(Dock t) {
@@ -991,6 +914,7 @@ public final class DriverModule extends EcoModule {
     // ------------------------------------------------------------------------------------------
 
     public void open(Player p) {
+        if (refused(p)) return;
         core.menus().open(p, MENU, new ListMenu());
     }
 
@@ -1095,7 +1019,7 @@ public final class DriverModule extends EcoModule {
                     lore.add(Lang.item("driver.hire-price", "price", EconomyModule.format(spec.hirePrice())));
                     lore.add(Lang.item("driver.hire-odds"));
                     lore.add(Lang.item("driver.hire-room", "have", of(u).size(), "all", dorm(u)));
-                    lore.add(Lang.item("driver.hire-slots", "four", spec.slots(4, 0), "max", spec.slots(5, Integer.MAX_VALUE)));
+                    lore.add(Lang.item("driver.hire-slots", "four", spec.slots(4), "max", spec.slots(5)));
                     if (armed.on("driver:hire", now())) lore.add(Lang.item("driver.confirm"));
                     if (of(u).isEmpty()) base.editMeta(m -> m.setEnchantmentGlintOverride(true));   // where to start
                 }
@@ -1183,11 +1107,13 @@ public final class DriverModule extends EcoModule {
 
     /** /직원 동승: into the passenger seat of my running driver's car nearby. */
     public void rideAlong(Player p) {
+        if (refused(p)) return;
         riders.board(p);
     }
 
     /** /직원 조수석: the driver beside me gets out, or the list to pick one (sitting at the wheel of my own vehicle). */
     public void coDriverCommand(Player p) {
+        if (refused(p)) return;
         if (coDrivers.of(p.getUniqueId()) != null) {
             coDrivers.leave(p.getUniqueId(), true);
             return;
@@ -1203,16 +1129,6 @@ public final class DriverModule extends EcoModule {
 
     private String seatCo(Player p, long driver) {
         return coDrivers.seat(p, driver);
-    }
-
-    /** A contract load's loss cut from the 조수석 on this vehicle (cold: 냉장 전문, hazard: 위험물 전문); 0 = none. */
-    public double coCut(long vehicle, String kind) {
-        return coDrivers == null ? 0 : coDrivers.cut(vehicle, kind);
-    }
-
-    /** The 금고 전문 in this vehicle's 조수석 (they take the checkpoint's cargo check), or null. */
-    public String coInspector(long vehicle) {
-        return coDrivers == null ? null : coDrivers.inspector(vehicle);
     }
 
     /** 흥정꾼 in the 조수석: the share more the seller (its owner) gets at the dock for this vehicle's load; 0 = none. */
@@ -1243,10 +1159,10 @@ public final class DriverModule extends EcoModule {
     @EventHandler
     public void onJoin(org.bukkit.event.player.PlayerJoinEvent e) {
         if (riders != null) riders.join(e.getPlayer());
-        fifthGeneration(e.getPlayer().getUniqueId());   // their semi trucks counted before they open a screen
     }
 
     public void showRuns(Player p) {
+        if (refused(p)) return;
         List<DriverRun> mine = runsOf(p.getUniqueId());
         if (mine.isEmpty()) {
             p.sendMessage(Lang.msg("driver.runs-none"));
@@ -1496,6 +1412,7 @@ public final class DriverModule extends EcoModule {
 
     /** Opens the dispatch screen, with this vehicle and driver picked when given (0 = none). */
     public void openDispatch(Player p, long vehicle) {
+        if (refused(p)) return;
         openDispatch(p, vehicle, 0);
     }
 

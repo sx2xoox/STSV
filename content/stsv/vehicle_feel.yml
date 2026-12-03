@@ -332,41 +332,6 @@ vehicles:
     engine-stop: { sound: stsv:vehicle.box_truck.engine_stop, volume: 0.7 }
     idle-shake: 0.008
     bounce: 0.7
-  truck5_hangang:              # 5세대 대형 트럭: 탑차의 시동 소리 (브랜드 소리는 아직 없음). 울렁임은 vehicle.semi.sway
-    power: engine
-    reverse-beep: true
-    engine-start: { sound: stsv:vehicle.box_truck.engine_start, volume: 0.8, ticks: 28 }
-    engine-stop: { sound: stsv:vehicle.box_truck.engine_stop, volume: 0.7 }
-    idle-shake: 0.01
-    bounce: 0.6
-  truck5_baekdu:              # 5세대 대형 트럭: 탑차의 시동 소리 (브랜드 소리는 아직 없음). 울렁임은 vehicle.semi.sway
-    power: engine
-    reverse-beep: true
-    engine-start: { sound: stsv:vehicle.box_truck.engine_start, volume: 0.8, ticks: 28 }
-    engine-stop: { sound: stsv:vehicle.box_truck.engine_stop, volume: 0.7 }
-    idle-shake: 0.01
-    bounce: 0.6
-  truck5_eunha:              # 5세대 대형 트럭: 탑차의 시동 소리 (브랜드 소리는 아직 없음). 울렁임은 vehicle.semi.sway
-    power: engine
-    reverse-beep: true
-    engine-start: { sound: stsv:vehicle.box_truck.engine_start, volume: 0.8, ticks: 28 }
-    engine-stop: { sound: stsv:vehicle.box_truck.engine_stop, volume: 0.7 }
-    idle-shake: 0.01
-    bounce: 0.6
-  truck5_taeyang:              # 5세대 대형 트럭: 탑차의 시동 소리 (브랜드 소리는 아직 없음). 울렁임은 vehicle.semi.sway
-    power: engine
-    reverse-beep: true
-    engine-start: { sound: stsv:vehicle.box_truck.engine_start, volume: 0.8, ticks: 28 }
-    engine-stop: { sound: stsv:vehicle.box_truck.engine_stop, volume: 0.7 }
-    idle-shake: 0.01
-    bounce: 0.6
-  truck5_baram:              # 5세대 대형 트럭: 탑차의 시동 소리 (브랜드 소리는 아직 없음). 울렁임은 vehicle.semi.sway
-    power: engine
-    reverse-beep: true
-    engine-start: { sound: stsv:vehicle.box_truck.engine_start, volume: 0.8, ticks: 28 }
-    engine-stop: { sound: stsv:vehicle.box_truck.engine_stop, volume: 0.7 }
-    idle-shake: 0.01
-    bounce: 0.6
   ox_cart:
     power: animal
     bounce: 0.8
@@ -388,12 +353,6 @@ vehicles:
     engine-start: { sound: stsv:vehicle.tractor_trailer.engine_start, volume: 0.75, ticks: 28 }
     engine-stop: { sound: stsv:vehicle.tractor_trailer.engine_stop, volume: 0.65 }
     idle-shake: 0.015
-  # 굴착 차량: 소형 콤바인의 시동 소리를 같이 씀 (등 모델 없음)
-  drill_rig:
-    power: engine
-    engine-start: { sound: stsv:vehicle.combine.engine_start, volume: 0.75, ticks: 26 }
-    engine-stop: { sound: stsv:vehicle.combine.engine_stop, volume: 0.65 }
-    idle-shake: 0.02
   # 고깃배 (vehicles_misc.yml): 뗏목·나룻배는 사람 힘 (노 젓는 만큼 배고픔), 통통배부터 엔진. 배는 출렁임(서스펜션) 없음
   raft:
     power: muscle

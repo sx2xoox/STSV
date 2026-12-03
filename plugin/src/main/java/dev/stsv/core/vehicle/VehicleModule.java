@@ -149,8 +149,6 @@ public final class VehicleModule implements StsvModule, Listener {
      * The vehicle made from it takes that look as its own (stsv_vehicle_tuning) the first time it is placed.
      */
     static final NamespacedKey ITEM_TUNED = NamespacedKey.fromString("stsv:vehicle_tuned");
-    /** a new semi truck item's trailer kind (bindTrailer): the vehicle it becomes the first time it is placed has it on */
-    static final NamespacedKey ITEM_TRAILER = NamespacedKey.fromString("stsv:vehicle_trailer");
     private static final NamespacedKey BUTTON = NamespacedKey.fromString("stsv:vehicle_button");
     private static final String ADMIN_OWNER = "STSV";
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -166,10 +164,6 @@ public final class VehicleModule implements StsvModule, Listener {
     /** where the towed units of articulated vehicles stand (TrainStore), and those not shown now: id -> units */
     private TrainStore trains;
     private final Map<Long, List<VehiclePhysics.State>> trainSaved = new HashMap<>();
-    /** 5th-generation semi trucks: the trailer kind each has (TrailerStore; none = its item's default), their specs by kind */
-    private TrailerStore trailerStore;
-    private final Map<Long, String> trailers = new HashMap<>();
-    private final Map<String, VehicleSpec> semiSpecs = new HashMap<>();
     private Settings settings;
     /** vehicles in the world whose chunk is not loaded (shown when it loads) */
     private final Map<Long, VehicleStore.Row> parked = new HashMap<>();
@@ -256,11 +250,6 @@ public final class VehicleModule implements StsvModule, Listener {
         trains = new TrainStore(plugin.db());
         trains.init();
         trainSaved.putAll(trains.all());
-        trailerStore = new TrailerStore(plugin.db());
-        trailerStore.init();
-        trailers.clear();
-        trailers.putAll(trailerStore.all());
-        semiSpecs.clear();
         tripStore = new VehicleTripStore(plugin.db());
         tripStore.init();
         trips.putAll(tripStore.all());
@@ -283,8 +272,6 @@ public final class VehicleModule implements StsvModule, Listener {
                 (s, a) -> a.length == 1 ? List.of("목록", "숨김", "회수", "삭제", "제거", "정리")
                         : a.length == 2 && a[0].equals("제거") ? List.of("8", "16", "32")
                         : a.length == 2 && (a[0].equals("목록") || a[0].equals("숨김")) ? dev.stsv.core.nickname.Names.complete(s, a[1]) : List.of());
-        plugin.admin().add(ADMIN_OWNER, "굴착", "화물역 [지우기]", "굴착 차량이 건축월드로 올 때 도착하는 광산 화물역을 지금 선 자리 · 보는 방향으로 정함 / 없앰 (없으면 건축월드 스폰)",
-                this::drillCommand, (s, a) -> a.length == 1 ? List.of("화물역") : a.length == 2 ? List.of("지우기") : List.of());
         plugin.admin().report("STSV 탈것", (s, a) -> s.sendMessage(Lang.mm("vehicle.report", "live", live.size(), "parked", parked.size(),
                 "seats", net.directSeats() ? "직접 " + net.directMoves.get() + " / 텔레포트 " + net.teleportMoves.get() : "텔레포트 (직접 이동 꺼짐)",
                 "glide", net.riderGlide() ? "켬 (" + net.rewritten.get() + ")" : "꺼짐")));
@@ -308,7 +295,6 @@ public final class VehicleModule implements StsvModule, Listener {
         weightEpoch++;
         tools.load();
         // the item files may have changed: the shown vehicles take their new settings (parts again, riders stay)
-        semiSpecs.clear();
         for (LiveVehicle v : List.copyOf(live.values())) {
             Optional<CustomItem> item = plugin.content().item(v.item.key().asString()).filter(CustomItem::isVehicle);
             if (item.isEmpty()) continue;
@@ -322,7 +308,7 @@ public final class VehicleModule implements StsvModule, Listener {
                 v.seatSince = new long[v.seats.length];
             }
             if (v.puller != null && !v.item.vehicle().pulled()) release(v, null);
-            v.spec = specFor(v.item, v.id);
+            v.spec = v.item.vehicle();
             v.cargo = resized(cargo, v.spec);
             removeParts(v, false);
             v.train = v.spec.train() == null ? null
@@ -1124,7 +1110,6 @@ public final class VehicleModule implements StsvModule, Listener {
         UUID bound = boundOwner(hand);
         String boundName = boundOwnerName(hand);
         VehicleTuning.Custom tuned = id > 0 ? VehicleTuning.Custom.NONE : tunedLook(hand);   // a pre-tuned new item (bindTuned)
-        String trailerKind = id > 0 ? null : trailerOnItem(hand);   // a new semi truck with the trailer it was bought with (bindTrailer)
         // the item goes now (it is the vehicle); a fresh admin item in creative stays, like furniture
         ItemStack taken = hand.asOne();
         boolean consume = id > 0 || p.getGameMode() != GameMode.CREATIVE;
@@ -1160,10 +1145,6 @@ public final class VehicleModule implements StsvModule, Listener {
             }
             parked.put(row.id(), row);
             if (id <= 0) tuner.give(row.id(), item, tuned);   // before it is shown: it appears in the look it came in
-            if (trailerKind != null && item.vehicle().semi() != null && item.vehicle().semi().kinds().containsKey(trailerKind)) {
-                trailers.put(row.id(), trailerKind);
-                trailerStore.save(row.id(), trailerKind, System.currentTimeMillis());
-            }
             if (item.vehicle().train() != null) trainSaved.put(row.id(), units);
             // out of an item: whatever its bed holds starts its trip here (a load cannot skip the road in an item)
             VehicleTrip trip = VehicleTrip.start(w.getName(), st.x, st.z, System.currentTimeMillis());
@@ -1207,7 +1188,6 @@ public final class VehicleModule implements StsvModule, Listener {
         VehiclePhysics.State st = new VehiclePhysics.State(r.pos().x(), r.pos().y(), r.pos().z(), r.pos().yaw());
         st.onGround = true;
         LiveVehicle v = new LiveVehicle(r.id(), item.get(), r.owner(), r.ownerName(), w, st);
-        v.spec = specFor(item.get(), r.id());   // a semi truck: with the trailer it has on
         if (v.spec.train() != null) v.train = new TrainView(v.spec.train(), TrainPhysics.restore(st, v.spec.train(), trainSaved.remove(r.id())));
         weighed(v);
         ParkedLoad kept = parkedLoads.remove(r.id());
@@ -1379,7 +1359,6 @@ public final class VehicleModule implements StsvModule, Listener {
             });
         }
         if (v.train != null) v.train.spawn(v, settings, v.cargo);
-        SemiView.spawn(this, v);
         tools.spawned(v);
         funView.spawn(v, ticks);
         feel.spawn(v);
@@ -1525,7 +1504,6 @@ public final class VehicleModule implements StsvModule, Listener {
         if (v.load != null) v.load.remove();
         if (v.handle != null) v.handle.remove();
         if (v.train != null) v.train.remove();
-        SemiView.remove(v);
         tools.removed(v);
         funView.remove(v);
         feel.remove(v);
@@ -1641,7 +1619,7 @@ public final class VehicleModule implements StsvModule, Listener {
         if (v.body == null || !v.body.isValid() || v.hits.stream().anyMatch(h -> !h.isValid()) || v.wheels.stream().anyMatch(w -> !w.isValid())
                 || v.spinners.stream().anyMatch(w -> !w.isValid())
                 || (v.spec.pulled() && (v.handle == null || !v.handle.isValid())) || (v.train != null && v.train.broken())
-                || VehicleFeelView.broken(v) || VehicleDress.broken(v) || FunView.broken(v) || SemiView.broken(v)) {
+                || VehicleFeelView.broken(v) || VehicleDress.broken(v) || FunView.broken(v)) {
             removeParts(v, false);
             spawnParts(v);
         }
@@ -1786,7 +1764,6 @@ public final class VehicleModule implements StsvModule, Listener {
                 Math.min(v.spec.speed(), v.spec.cap(settings.maxSpeed())));
         engine(v, driver);
         dress.tick(v, in, Math.min(v.spec.speed(), v.spec.cap(settings.maxSpeed())), v.feel.engineRunning, ticks);
-        SemiView.tick(this, v, turned, v.feel.engineRunning, ticks);
         if (v.cargoViewer != null) watchCargo(v);
         if (v.dirty && (ticks - v.savedAt >= settings.saveTicks() || (v.st.speed == 0 && driver == null && v.puller == null))) save(v);
     }
@@ -1823,7 +1800,6 @@ public final class VehicleModule implements StsvModule, Listener {
         feel.teleport(v, at);
         dress.teleport(v, at);
         tuner.teleport(v, at);
-        SemiView.teleport(v, at);
         if (v.handle != null) {
             double[] h = CartPull.hitch(v.st, v.spec);
             v.handle.teleport(new Location(v.world, h[0], h[1], h[2]));
@@ -2075,8 +2051,6 @@ public final class VehicleModule implements StsvModule, Listener {
             cartClick(v, p, e.getRightClicked());
             return;
         }
-        // 굴착 차량: one of its 부품 in hand goes into it
-        if (v.tool != null && mayDrive(v, p) && tools.drill.install(v, p, p.getInventory().getItemInMainHand())) return;
         if (p.isSneaking()) {
             if (v.train != null) {
                 // a trailer: its bed; the driven unit (the ox, the tiller, the tractor): the whole train back into an item
@@ -2788,7 +2762,6 @@ public final class VehicleModule implements StsvModule, Listener {
                         return;
                     }
                     ItemStack it = itemFor(item, back.id(), token, back.owner(), back.ownerName());
-                    tools.drill.pickedUp(back.id(), tools.specOf(item), p);   // 굴착 차량: its 부품 come out with it
                     if (p.isOnline() && room(p) && p.getInventory().addItem(it).isEmpty()) {
                         p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.7f, 0.9f);
                         p.sendMessage(Lang.msg("vehicle.picked-up", "vehicle", label(item)));
@@ -3126,51 +3099,10 @@ public final class VehicleModule implements StsvModule, Listener {
             }
             return;
         }
-        if (v.spec.cargo() != null && v.spec.cargo().accepts() != null && e.getWhoClicked() instanceof Player p) {
-            // a hold that takes only some things (the 굴착 차량: ore and blocks)
-            CargoGuard.Move m = CargoGuard.click(e, top);
-            if (m.refused() || (m.in() != null && m.inAmount() > 0 && !cargoAccepts(v.spec, m.in()))) {
-                e.setCancelled(true);
-                if (!m.refused()) refuse(p, Lang.mm(onlyKey(v.spec)));
-                return;
-            }
-        }
         if (cargoWeight != null && e.getWhoClicked() instanceof Player p && !payloadAllows(v, p, e, top)) return;
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (cargoOf(top) == v) syncCargo(v);
         });
-    }
-
-    /** "vehicle.cargo-only-minerals": what a hold with a filter says when it refuses something. */
-    private static String onlyKey(VehicleSpec s) {
-        return "vehicle.cargo-only-" + s.cargo().accepts();
-    }
-
-    private final Map<String, java.util.function.Predicate<ItemStack>> cargoFilters = new HashMap<>();
-
-    /**
-     * What a content plugin adds to a named hold filter ({@code vehicle.cargo.accepts: minerals}): things of its own that
-     * such a hold takes too (the economy server: its 광부's finds). The core's own rule ({@link DrillRules#mineral} and any
-     * block, for "minerals") still holds; null takes the plugin's part away again.
-     */
-    public void cargoFilter(String name, java.util.function.Predicate<ItemStack> also) {
-        if (also == null) cargoFilters.remove(name);
-        else cargoFilters.put(name, also);
-    }
-
-    /** Does this vehicle's hold take this item (a hold without a filter: anything)? */
-    public boolean cargoAccepts(VehicleSpec spec, ItemStack it) {
-        String name = spec == null || spec.cargo() == null ? null : spec.cargo().accepts();
-        if (name == null || it == null || it.isEmpty()) return true;
-        java.util.function.Predicate<ItemStack> also = cargoFilters.get(name);
-        try {
-            if (also != null && also.test(it)) return true;
-        } catch (RuntimeException ex) {
-            // (the plugin's part failed: the core's rule alone)
-        }
-        if (!name.equals("minerals")) return also == null;   // a name nobody knows: no filter
-        boolean custom = it.hasItemMeta() && it.getPersistentDataContainer().has(CustomItem.idKey(), PersistentDataType.STRING);
-        return !custom && DrillRules.holdTakes(it.getType().getKey().toString(), it.getType().isBlock() && it.getType().isOccluding());
     }
 
     /**
@@ -3217,12 +3149,6 @@ public final class VehicleModule implements StsvModule, Listener {
                 e.setCancelled(true);
                 return;
             }
-        }
-        if (v.spec.cargo() != null && v.spec.cargo().accepts() != null && e.getWhoClicked() instanceof Player p
-                && CargoGuard.dragged(e, top) > 0 && !cargoAccepts(v.spec, e.getOldCursor())) {
-            e.setCancelled(true);
-            refuse(p, Lang.mm(onlyKey(v.spec)));
-            return;
         }
         if (cargoWeight != null && e.getWhoClicked() instanceof Player p) {
             int added = CargoGuard.dragged(e, top);
@@ -3308,188 +3234,6 @@ public final class VehicleModule implements StsvModule, Listener {
     /** The simple form of {@link #netHaul}: one fish of the water at this block for the driver (not told which boat). */
     public void netCatch(java.util.function.BiFunction<Player, Block, ItemStack> net) {
         tools.net(net);
-    }
-
-    /**
-     * 굴착 차량: a block of a chain an accessory started for this player (the economy server's 광맥 폭발: the ore connected
-     * to one just mined). True: the player is at the wheel of a vehicle whose drill is on, and the drill dealt with it
-     * (broke it as the driver into its hold, or left it: protected ground, lava or water against it, a full hold);
-     * the caller does nothing more. False: not drilling, the caller breaks it its own way.
-     */
-    public boolean drillBreak(Player p, Block b) {
-        Long id = partOf(p.getVehicle());
-        LiveVehicle v = id == null ? null : live.get(id);
-        return v != null && !v.temporary && tools.drill.chainBreak(v, p, b);
-    }
-
-    /**
-     * 굴착 차량: is its drill breaking a block for this player right now (inside the break and drop events it fires)? What
-     * breaks the block then is the drill's bit (a plain netherite pickaxe), not what the player holds.
-     */
-    public boolean drillBreaking(Player p) {
-        return tools.drill.breakingFor(p);
-    }
-
-    /** A working machine ({@code vehicle.work: true}: the 굴착 차량), never sent on a run with a 직원? */
-    public boolean isWork(String itemKey) {
-        VehicleSpec s = specOf(itemKey);
-        return s != null && s.work();
-    }
-
-    LiveVehicle liveVehicle(long id) {
-        return live.get(id);
-    }
-
-    /** 굴착 차량: whatever drops while its drill breaks a block goes into its hold (VehicleDrill#breakAs). */
-    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
-    public void onDrillItem(org.bukkit.event.entity.ItemSpawnEvent e) {
-        tools.drill.onItemSpawn(e);
-    }
-
-    /** F at the wheel of a vehicle that takes 부품: their menu (instead of swapping hands). */
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
-    public void onPartsKey(org.bukkit.event.player.PlayerSwapHandItemsEvent e) {
-        Player p = e.getPlayer();
-        Long id = partOf(p.getVehicle());
-        LiveVehicle v = id == null ? null : live.get(id);
-        if (v == null || v.seatOf(p) != 0 || v.tool == null || v.tool.spec.modules().isEmpty()) return;
-        e.setCancelled(true);
-        tools.drill.open(v, p);
-    }
-
-    @EventHandler
-    public void onPartsClick(InventoryClickEvent e) {
-        if (e.getView().getTopInventory().getHolder(false) instanceof VehicleDrill.Menu menu) tools.drill.click(e, menu);
-    }
-
-    @EventHandler
-    public void onPartsDrag(InventoryDragEvent e) {
-        if (e.getView().getTopInventory().getHolder(false) instanceof VehicleDrill.Menu) e.setCancelled(true);
-    }
-
-    // ------------------------------------------------------------------------------------------
-    // 굴착 차량: between the worlds (vehicle.world-travel; asked by WorldsModule#travel)
-    // ------------------------------------------------------------------------------------------
-
-    /**
-     * The vehicle that goes along when this player travels between the worlds now: one with {@code world-travel: true}
-     * that is theirs and at whose wheel they sit. 0 = none (they travel alone, as ever).
-     */
-    public long worldTraveller(Player p) {
-        Long id = partOf(p.getVehicle());
-        LiveVehicle v = id == null ? null : live.get(id);
-        if (v == null || v.temporary || v.seatOf(p) != 0 || !v.spec.extras().worldTravel() || !p.getUniqueId().equals(v.owner)) return 0;
-        return v.id;
-    }
-
-    /** /관리자 굴착 화물역 [지우기] */
-    private void drillCommand(CommandSender s, String[] a) {
-        if (a.length == 0 || !a[0].equals("화물역")) {
-            s.sendMessage(Lang.msg("vehicle-drill.station-usage"));
-            return;
-        }
-        if (a.length > 1 && a[1].equals("지우기")) {
-            tools.drill.station(null);
-            s.sendMessage(Lang.msg("vehicle-drill.station-cleared"));
-            return;
-        }
-        if (!(s instanceof Player p)) {
-            s.sendMessage(Lang.msg("common.players-only"));
-            return;
-        }
-        Location at = p.getLocation();
-        tools.drill.station(new Location(at.getWorld(), at.getBlockX() + 0.5, at.getY(), at.getBlockZ() + 0.5, at.getYaw(), 0));
-        s.sendMessage(Lang.msg("vehicle-drill.station-set", "world", at.getWorld().getName(), "x", at.getBlockX(), "y", at.getBlockY(), "z", at.getBlockZ()));
-    }
-
-    /** The 광산 화물역 (/관리자 굴착 화물역), or null: none set, or its world not loaded. */
-    public Location travelStation() {
-        return tools.drill.station();
-    }
-
-    /** How far from where it is sent a travelling vehicle may be set down (blocks, each way). */
-    static final int ARRIVAL_REACH = 4;
-
-    /**
-     * Where a vehicle sent to `dest` can stand: there, or the nearest place within {@link #ARRIVAL_REACH} blocks where
-     * its footprint is free, on ground, off lava and deep water, and no other vehicle stands. null = nowhere.
-     */
-    private VehiclePhysics.State arrivalSpot(VehicleSpec s, long id, Location dest) {
-        World w = dest.getWorld();
-        VehiclePhysics.Terrain terrain = new WorldTerrain(w);
-        float yaw = VehiclePhysics.wrap(dest.getYaw());
-        for (int[] o : DrillRules.ring(ARRIVAL_REACH)) {
-            double x = dest.getX() + o[0], z = dest.getZ() + o[1], y = dest.getY() + 1;
-            if (!w.isChunkLoaded((int) Math.floor(x) >> 4, (int) Math.floor(z) >> 4)) continue;
-            double fall = VehiclePhysics.collide(VehiclePhysics.footprint(x, y, z, yaw, s), 0, -4, 0, terrain)[1];
-            if (fall <= -4 + 1e-6) continue;   // no ground under it
-            y += fall;
-            if (VehiclePhysics.collides(x, y, z, yaw, s, terrain) || VehiclePhysics.hazard(x, y, z, yaw, s, terrain)) continue;
-            if (taken(w, id, x, z, reach(s))) continue;
-            return new VehiclePhysics.State(x, y, z, yaw);
-        }
-        return null;
-    }
-
-    /** Does another vehicle stand within this reach of (x, z) in this world (shown or not)? */
-    private boolean taken(World w, long but, double x, double z, double reach) {
-        for (LiveVehicle o : live.values()) {
-            if (o.id != but && o.world.equals(w) && Math.hypot(o.st.x - x, o.st.z - z) < reach + reach(o.spec)) return true;
-        }
-        for (VehicleStore.Row r : parked.values()) {
-            if (r.id() != but && r.pos() != null && w.getUID().equals(r.pos().world()) && Math.hypot(r.pos().x() - x, r.pos().z() - z) < reach * 2) return true;
-        }
-        return false;
-    }
-
-    /**
-     * Sends the vehicle this player drives ({@link #worldTraveller}) to `dest` (another world; its chunks loaded), its hold
-     * as it is, and the player with it, seated again on arrival. The vehicle is taken out of the world it stands in and
-     * its row moved ({@link VehicleStore#move}) before it is shown there: it is never in two places, and a restart in
-     * between finds it at its new place. False (nothing moved): it is no longer theirs to take, or no room there.
-     *
-     * @param arrived told to the driver once seated again (a message key)
-     */
-    public boolean travelTo(Player p, long id, Location dest, String arrived) {
-        LiveVehicle v = live.get(id);
-        if (v == null || worldTraveller(p) != id || busy.contains(id) || dest.getWorld() == null) return false;
-        VehiclePhysics.State st = arrivalSpot(v.spec, id, dest);
-        if (st == null) return false;
-        World w = dest.getWorld();
-        leave(v, 0);
-        despawn(v, true);   // saved where it stood, its hold flushed
-        long now = System.currentTimeMillis();
-        VehicleStore.Pos pos = new VehicleStore.Pos(w.getUID(), w.getName(), st.x, st.y, st.z, st.yaw);
-        store.move(id, pos, now);
-        VehicleStore.Row old = parked.get(id);
-        if (old != null) {
-            VehicleStore.Row row = new VehicleStore.Row(id, old.item(), old.owner(), old.ownerName(), VehicleStore.State.WORLD, 0, pos, old.cargo(), now, now);
-            parked.put(id, row);
-            ParkedLoad load = parkedLoads.get(id);
-            if (load != null) parkedLoads.put(id, new ParkedLoad(row, load.cargo()));
-        }
-        // its load's trip starts again where it arrives (a dock pays by how far a load was driven)
-        trips.put(id, VehicleTrip.start(w.getName(), st.x, st.z, now));
-        saveTrip(id);
-        spawnSoon = true;
-        p.teleportAsync(new Location(w, st.x, st.y + 1.2, st.z, st.yaw, 0), PlayerTeleportEvent.TeleportCause.COMMAND)
-                .thenAccept(ok -> seatAgain(p, id, arrived, 40));
-        return true;
-    }
-
-    private void seatAgain(Player p, long id, String arrived, int tries) {
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (!p.isOnline() || p.isInsideVehicle()) return;
-            LiveVehicle v = live.get(id);
-            if (v == null || !v.world.equals(p.getWorld())) {
-                spawnSoon = true;
-                if (tries > 0) seatAgain(p, id, arrived, tries - 1);
-                return;
-            }
-            board(v, p);
-            p.playSound(p.getLocation(), Sound.BLOCK_PISTON_CONTRACT, 0.7f, 0.7f);
-            if (arrived != null) HudModule.flash(p, Lang.mm(arrived));
-        }, 2L);
     }
 
     long ticks() {
@@ -4190,7 +3934,6 @@ public final class VehicleModule implements StsvModule, Listener {
         v.temporary = true;
         v.driven = true;
         if (lookOf > 0) v.custom = tuner.lookOf(lookOf, item);   // its paint, wheels, underglow (VehicleTuner#adopt keeps them)
-        if (lookOf > 0) v.spec = specFor(item, lookOf);   // a semi truck: the trailer the vehicle it stands for has on
         if (v.spec.train() != null) v.train = new TrainView(v.spec.train(), TrainPhysics.straight(st, v.spec.train()));   // its trailers behind it
         VehicleSpec.Cargo c = item.vehicle().cargo();
         if (loaded && c != null) v.stage = c.stages().size();
@@ -4438,162 +4181,6 @@ public final class VehicleModule implements StsvModule, Listener {
     // ------------------------------------------------------------------------------------------
 
     /** A vehicle's spec by its item key (null: no such vehicle item). */
-    // ------------------------------------------------------------------------------------------
-    // 5th-generation semi trucks (SemiSpec): the trailer each vehicle has on
-    // ------------------------------------------------------------------------------------------
-
-    /** The spec a vehicle of this item with this id is driven and drawn with: a semi truck with the trailer it has on. */
-    VehicleSpec specFor(CustomItem item, long id) {
-        VehicleSpec base = item.vehicle();
-        if (base.semi() == null) return base;
-        String kind = trailers.get(id);
-        if (kind == null || !base.semi().kinds().containsKey(kind)) return base;
-        return semiSpecs.computeIfAbsent(item.key().asString() + "#" + kind, k -> base.withTrailer(kind));
-    }
-
-    /** Is this item a semi truck (a head that takes the trailer kinds of {@code vehicle.semi})? */
-    public boolean isSemi(String itemKey) {
-        VehicleSpec s = specOf(itemKey);
-        return s != null && s.semi() != null;
-    }
-
-    /** A semi truck item's trailer kinds (in the file's order: id, name, group), the first its default; empty for others. */
-    public List<SemiSpec.Kind> trailerKinds(String itemKey) {
-        VehicleSpec s = specOf(itemKey);
-        return s == null || s.semi() == null ? List.of() : List.copyOf(s.semi().kinds().values());
-    }
-
-    /** A semi truck item's default trailer kind, or null. */
-    public String defaultTrailer(String itemKey) {
-        VehicleSpec s = specOf(itemKey);
-        return s == null || s.semi() == null ? null : s.semi().fallback();
-    }
-
-    /** The item of a vehicle the plugin knows now (shown, parked in a world, or away), or null. */
-    private String itemOf(long id) {
-        LiveVehicle v = live.get(id);
-        if (v != null) return v.item.key().asString();
-        VehicleStore.Row r = parked.get(id);
-        if (r != null) return r.item();
-        ParkedLoad a = away.get(id);
-        return a == null ? null : a.row().item();
-    }
-
-    /** The trailer kind a semi truck has on (its item's default without one set); null when it is no semi truck the plugin knows now. */
-    public String trailerOf(long id) {
-        String item = itemOf(id);
-        if (item == null || !isSemi(item)) return null;
-        String k = trailers.get(id);
-        return k != null && specOf(item).semi().kinds().containsKey(k) ? k : defaultTrailer(item);
-    }
-
-    /**
-     * Puts another kind of trailer on a semi truck (터미널 정비 칸): only one shown, standing still, nobody aboard or in its
-     * bed, the bed empty. It is drawn again at once with it. null = done, else why not: not-semi, unknown, not-shown,
-     * moving, busy, cargo, same.
-     */
-    public String setTrailer(long id, String kind) {
-        String item = itemOf(id);
-        if (item == null || !isSemi(item)) return "not-semi";
-        if (!specOf(item).semi().kinds().containsKey(kind)) return "unknown";
-        if (kind.equals(trailerOf(id))) return "same";
-        LiveVehicle v = live.get(id);
-        if (v == null || v.temporary || busy.contains(id) || away.containsKey(id)) return "not-shown";
-        if (Math.abs(v.st.speed) > 1e-6) return "moving";
-        if (v.hasRiders() || v.puller != null || v.cargoViewer != null) return "busy";
-        if (!v.cargoEmpty()) return "cargo";
-        trailers.put(id, kind);
-        trailerStore.save(id, kind, System.currentTimeMillis());
-        removeParts(v, false);
-        v.spec = specFor(v.item, id);
-        v.cargo = resized(v.cargo, v.spec);
-        v.train = new TrainView(v.spec.train(), TrainPhysics.straight(v.st, v.spec.train()));
-        trains.save(id, v.train.units, System.currentTimeMillis());
-        weighed(v);
-        v.stage = stageOf(v);
-        tools.attach(v);
-        spawnParts(v);
-        v.world.playSound(at(v), Sound.BLOCK_ANVIL_PLACE, SoundCategory.NEUTRAL, 0.6f, 0.8f);
-        return null;
-    }
-
-    /**
-     * Marks a new (not yet placed) semi truck item with the trailer it comes with: the vehicle it becomes the first time it
-     * is placed has it on. An item that already is a vehicle with a number, a kind its item does not take or anything else:
-     * left alone (false).
-     */
-    public boolean bindTrailer(ItemStack it, String kind) {
-        if (it == null || it.isEmpty() || idOf(it) > 0) return false;
-        CustomItem item = plugin.content().itemOf(it).filter(CustomItem::isVehicle).orElse(null);
-        if (item == null || item.vehicle().semi() == null || !item.vehicle().semi().kinds().containsKey(kind)) return false;
-        it.editMeta(m -> m.getPersistentDataContainer().set(ITEM_TRAILER, PersistentDataType.STRING, kind));
-        return true;
-    }
-
-    /** The trailer a not yet placed semi truck item comes with (bindTrailer), or null. */
-    public static String trailerOnItem(ItemStack it) {
-        if (it == null || it.isEmpty() || !it.hasItemMeta()) return null;
-        return it.getItemMeta().getPersistentDataContainer().get(ITEM_TRAILER, PersistentDataType.STRING);
-    }
-
-    /** The ids of an owner's semi trucks (in the world, items, away; not those that look lost). */
-    public java.util.concurrent.CompletableFuture<List<Long>> semisOf(UUID owner) {
-        return store.list(owner, 1000).thenApply(rows -> {
-            List<Long> out = new ArrayList<>();
-            for (VehicleStore.Row r : rows) {
-                VehicleSpec s = specOf(r.item());
-                if (s != null && s.semi() != null) out.add(r.id());
-            }
-            return out;
-        });
-    }
-
-    /** A wing body trailer opens its sides for this many ticks (a dock unloading it); false when it has none or is not shown. */
-    public boolean openWings(long id, int ticks) {
-        LiveVehicle v = live.get(id);
-        return v != null && SemiView.openWings(v, ticks);
-    }
-
-    /**
-     * How a shown vehicle moves now (for what watches a load on its way: the economy's 계약 짐): where it is, its speed
-     * (blocks/s, + forward), on the ground, bumped into something this tick, how fast it falls, who drives it (null: nobody).
-     */
-    public record Motion(World world, double x, double y, double z, float yaw, double speed, boolean onGround, boolean bumped, double vy,
-                         UUID driver, boolean riders) {}
-
-    /** A shown vehicle's motion now, or null (not shown, or a temporary one). */
-    public Motion motion(long id) {
-        LiveVehicle v = live.get(id);
-        if (v == null || v.temporary) return null;
-        Player d = v.spec.pulled() ? null : v.rider(0);
-        return new Motion(v.world, v.st.x, v.st.y, v.st.z, v.st.yaw, v.st.speed, v.st.onGround, v.st.bumped, v.st.vy,
-                d == null ? null : d.getUniqueId(), v.hasRiders());
-    }
-
-    /** The points of a shown vehicle's units (its own centre first, then its towed units'), or empty. */
-    public List<double[]> unitPoints(long id) {
-        LiveVehicle v = live.get(id);
-        if (v == null) return List.of();
-        List<double[]> out = new ArrayList<>();
-        out.add(new double[]{v.st.x, v.st.y, v.st.z, v.st.yaw});
-        if (v.train != null) for (VehiclePhysics.State u : v.train.units) out.add(new double[]{u.x, u.y, u.z, u.yaw});
-        return out;
-    }
-
-    /** The trailer's rear (world x, y, z) of a shown semi truck: where its doors are; null for anything else. */
-    public double[] trailerRear(long id) {
-        LiveVehicle v = live.get(id);
-        if (v == null || v.train == null || v.spec.semi() == null || v.train.units.isEmpty()) return null;
-        VehiclePhysics.State u = v.train.units.getFirst();
-        TrainSpec.Trailer tr = v.spec.train().trailers().getFirst();
-        return VehiclePhysics.world(u.x, u.y, u.z, u.yaw, new VehicleSpec.Vec(0, 1, -tr.unit().length() / 2 - 0.3));
-    }
-
-    /** The settings now (SemiView draws with them). */
-    Settings settingsNow() {
-        return settings;
-    }
-
     public VehicleSpec specOf(String itemKey) {
         return plugin.content().item(itemKey).filter(CustomItem::isVehicle).map(CustomItem::vehicle).orElse(null);
     }
@@ -4747,55 +4334,6 @@ public final class VehicleModule implements StsvModule, Listener {
             if (dx * dx + dz * dz <= r2) return true;
         }
         return false;
-    }
-
-    // ------------------------------------------------------------------------------------------
-    // A bed changed by a content plugin (the economy server's 위탁 운송 · 서버 화물)
-    // ------------------------------------------------------------------------------------------
-
-    /**
-     * Rewrites the bed of a vehicle that is shown or away: `edit` gets a copy of it (by slot, empty slots null) and gives
-     * back what it is to hold (the same length; null = leave it). A shown vehicle's open bed view is closed first, its
-     * load changed (its trip starts again there) and stored at once; an away one's is stored at once. Only when a shown
-     * bed is still at `version` (-1: any). false = not shown or away (or busy), not at that version, or nothing changed.
-     */
-    public boolean rewriteBed(long id, long version, java.util.function.UnaryOperator<ItemStack[]> edit) {
-        if (id <= 0 || busy.contains(id)) return false;
-        LiveVehicle v = live.get(id);
-        if (v != null) {
-            if (v.cargo == null || v.temporary) return false;
-            closeCargo(v);
-            if (version >= 0 && v.cargoVersion != version) return false;
-            ItemStack[] copy = new ItemStack[v.cargo.length];
-            for (int i = 0; i < copy.length; i++) copy[i] = v.cargo[i] == null || v.cargo[i].isEmpty() ? null : v.cargo[i].clone();
-            ItemStack[] out = edit.apply(copy);
-            if (out == null || out.length != v.cargo.length) return false;
-            for (int i = 0; i < out.length; i++) v.cargo[i] = out[i] == null || out[i].isEmpty() ? null : out[i];
-            cargoChanged(v, true);
-            flushCargo(v);
-            return true;
-        }
-        ParkedLoad a = away.get(id);
-        if (a == null) return false;
-        ItemStack[] cargo = a.cargo() == null ? new ItemStack[0] : a.cargo();
-        ItemStack[] copy = new ItemStack[cargo.length];
-        for (int i = 0; i < copy.length; i++) copy[i] = cargo[i] == null || cargo[i].isEmpty() ? null : cargo[i].clone();
-        ItemStack[] out = edit.apply(copy);
-        if (out == null || out.length != cargo.length) return false;
-        for (int i = 0; i < out.length; i++) if (out[i] != null && out[i].isEmpty()) out[i] = null;
-        long now = System.currentTimeMillis();
-        byte[] bytes = encode(out);
-        VehicleStore.Row r = a.row();
-        away.put(id, new ParkedLoad(new VehicleStore.Row(r.id(), r.item(), r.owner(), r.ownerName(), r.state(), r.token(), r.pos(), bytes,
-                r.created(), now, r.holder()), out));
-        store.cargo(id, bytes, now);
-        return true;
-    }
-
-    /** How many slots a shown vehicle's bed has (0: not shown, or no bed). */
-    public int bedSlots(long id) {
-        LiveVehicle v = live.get(id);
-        return v == null || v.cargo == null ? 0 : v.cargo.length;
     }
 
     // ------------------------------------------------------------------------------------------

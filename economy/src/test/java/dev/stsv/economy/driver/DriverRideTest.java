@@ -1,6 +1,5 @@
 package dev.stsv.economy.driver;
 
-import dev.stsv.economy.contract.CargoMeter;
 import dev.stsv.economy.dock.Payday;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -59,18 +58,13 @@ class DriverRideTest {
     @Test
     void theCoDriversEffectsByTraitAWeakOneHalf() {
         DriverRide r = ride();
-        assertEquals(0.5, r.coEffect(picks("cold"), "cold"), 1e-9);       // 신선 감소 −50%
-        assertEquals(0.25, r.coEffect(picks("~cold"), "cold"), 1e-9);     // a weak 냉장 전문
-        assertEquals(0.3, r.coEffect(picks("hazard"), "hazard"), 1e-9);   // 안정 손실 −30%
         assertEquals(0.15, r.coEffect(picks("racer", "lucky"), "racer"), 1e-9);
+        assertEquals(0.075, r.coEffect(picks("~racer"), "racer"), 1e-9);   // a weak 레이서
         assertEquals(0.04, r.coEffect(picks("haggler"), "haggler"), 1e-9);
-        assertTrue(r.coEffect(picks("vault"), "vault") > 0, "금고 전문 takes the cargo check");
-        assertEquals(0, r.coEffect(picks("sailor", "merchant", "longhaul", "owl"), "cold"), 1e-9);   // nothing from the others
-        assertEquals(0, r.coEffect(picks("cold"), "hazard"), 1e-9);
-        // a 위험물 전문 beside you: a 5% bump costs 3.5%
-        CargoMeter m = new CargoMeter();
-        m.hit(0.05, r.coEffect(picks("hazard"), "hazard"));
-        assertEquals(0.965, m.value(), 1e-9);
+        assertEquals(0, r.coEffect(picks("sailor", "merchant", "longhaul", "owl"), "racer"), 1e-9);   // nothing from the others
+        // the old 계약 specialists (gone) do nothing beside you, and old ids in co-driver.effects are no problem
+        assertEquals(0, r.coEffect(picks("cold", "vault", "hazard"), "cold"), 1e-9);
+        assertEquals(List.of("racer", "haggler"), DriverRide.CO_TRAITS);
     }
 
     @Test

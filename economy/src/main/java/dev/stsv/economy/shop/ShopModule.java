@@ -812,8 +812,6 @@ public final class ShopModule extends EcoModule implements DailyListener {
                     out.add(Items.create(g.id(), g.amount()).map(it -> {
                         List<Component> lore = new ArrayList<>(Lang.items(category.single() ? "shop.buy-lore-single" : "shop.buy-lore",
                                 "price", EconomyModule.format(g.price()), "count", g.amount()));
-                        // a good sold only after a promotion (the 굴착 차량 and its 부품): said on it, in red until it is reached
-                        if (g.gated()) lore.add(Lang.item(mayBuy(v.player(), g) ? "shop.buy-lore-level-ok" : "shop.buy-lore-level", "level", g.level()));
                         return withLore(it, lore);
                     }).orElse(null));
                 }
@@ -840,25 +838,12 @@ public final class ShopModule extends EcoModule implements DailyListener {
                 }
             } else if (g.isBundle()) {
                 buyBundle(p, g);
-            } else if (eco.trucks() != null && eco.trucks().sells(g.id())) {
-                // 5세대 대형 트럭: the head comes with a trailer of the buyer's choosing (a menu of its own)
-                eco.trucks().buy(p, g.id(), g.price());
-                return;
-            } else if (!mayBuy(p, g)) {
-                HudModule.flash(p, Lang.mm("shop.why-level", "level", g.level()));
-                p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.5f, 1.2f);
-                return;
             } else {
                 int times = click.isShiftClick() && !category.single() ? 8 : 1;
                 for (int i = 0; i < times; i++) if (!buy(p, g.id(), g.amount(), g.price(), "shop_buy")) break;
             }
             v.refresh();
         }
-    }
-
-    /** May this player buy a good with a level on it (shop.yml level: promoted to it in any job, as the 5세대 트럭 ask)? */
-    private boolean mayBuy(Player p, ShopCatalog.Good g) {
-        return !g.gated() || eco.jobs() == null || eco.jobs().promotedTo(p.getUniqueId(), g.level());
     }
 
     private int left(ActiveEvent event, ShopCatalog.LimitedEntry l) {

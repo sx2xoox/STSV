@@ -73,6 +73,7 @@ final class DriverRiders {
 
     /** May this player ride along in this run's car: its owner, or someone the owner lets use their vehicles. */
     boolean mayRide(Player p, DriverRun r) {
+        if (!DriverModule.allowed(p)) return false;   // 직원 is admin-only for now: no [타기] offers, no boarding
         if (r.owner().equals(p.getUniqueId())) return true;
         VehicleModule vm = vm();
         return vm != null && vm.allowedBy(r.owner(), p.getUniqueId());

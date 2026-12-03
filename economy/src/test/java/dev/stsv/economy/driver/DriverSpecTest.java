@@ -154,7 +154,7 @@ class DriverSpecTest {
         DriverSpec s = spec();
         assertFalse(s.traits().get("sailor").active());
         assertFalse(s.traits().get("merchant").active());
-        assertEquals(13, s.traits().size());
+        assertEquals(10, s.traits().size());   // (the 계약 specialists cold · vault · hazard are gone)
         Random r = new Random(7);
         Set<String> seen = new HashSet<>();
         for (int i = 0; i < 3000; i++) {
@@ -170,7 +170,7 @@ class DriverSpecTest {
                 }
             }
         }
-        assertEquals(11, seen.size(), "every active trait comes up");
+        assertEquals(8, seen.size(), "every active trait comes up");
         assertEquals("racer,~longhaul", new Driver(0, java.util.UUID.randomUUID(), "x", "resident", null, "A", 0.5, 0.5, 0.5,
                 picks("racer", "~longhaul"), 0, 0, 0, 0, 0, 0, 0).traitCodes());
         assertEquals(picks("racer", "~longhaul"), Driver.traits("racer,~longhaul"));
@@ -234,27 +234,18 @@ class DriverSpecTest {
     @Test
     void slotsAndNight() {
         DriverSpec s = spec();
-        assertEquals(1, s.slots(4, 0), "one 4th-generation run at a time");
-        assertEquals(1, s.slots(4, 5));
-        // 5th generation: one per semi truck owned, never under one (탑차 · 트랙터 are 5th generation without being semi trucks)
-        assertEquals(1, s.slots(5, 0), "no semi truck: a 탑차 can still go");
-        assertEquals(1, s.slots(5, 1));
-        assertEquals(2, s.slots(5, 2));
-        assertEquals(3, s.slots(5, 7), "at most three");
-        assertEquals(3, s.slots(5, Integer.MAX_VALUE), "not counted yet: the most");
-        assertEquals(1, s.slots(5, -1));
-        assertEquals(0, s.slots(3, 2), "no such generation");
+        assertEquals(1, s.slots(4), "one 4th-generation run at a time");
+        assertEquals(1, s.slots(5), "one 5th-generation run (탑차 · 트랙터) at a time");
+        assertEquals(0, s.slots(3), "no such generation");
         assertEquals(4, DriverSpec.slotGroup(4));
         assertEquals(5, DriverSpec.slotGroup(5));
         assertEquals(5, DriverSpec.slotGroup(6));
         // what the dispatch screen says may still go: the 4th slot, and the 5th's only with a 5th-generation vehicle
-        assertEquals(1, s.freeSlots(false, 0, 0, 0));
-        assertEquals(0, s.freeSlots(false, 0, 1, 0));
-        assertEquals(2, s.freeSlots(true, 0, 0, 0), "a 탑차 and a 1-ton truck");
-        assertEquals(1, s.freeSlots(true, 0, 0, 1));
-        assertEquals(4, s.freeSlots(true, 3, 0, 0));
-        assertEquals(1, s.freeSlots(true, 3, 1, 2));
-        assertEquals(0, s.freeSlots(true, 2, 1, 5), "never under none");
+        assertEquals(1, s.freeSlots(false, 0, 0));
+        assertEquals(0, s.freeSlots(false, 1, 0));
+        assertEquals(2, s.freeSlots(true, 0, 0), "a 탑차 and a 1-ton truck");
+        assertEquals(1, s.freeSlots(true, 0, 1));
+        assertEquals(0, s.freeSlots(true, 1, 5), "never under none");
         assertTrue(s.night(18_000));
         assertTrue(s.night(13_000));
         assertFalse(s.night(23_000));
@@ -285,16 +276,9 @@ class DriverSpecTest {
             int i = 0;
             for (double v : t.effects().values()) assertEquals(v, t.shown().get(i++), 1e-9, t.id());
         }
-        // the contract traits' numbers are the contracts' (contracts.yml driver.cold-cut · hazard-cut)
-        YamlConfiguration contracts = YamlConfiguration.loadConfiguration(Path.of("content/economy/contracts.yml").toFile());
-        assertEquals(contracts.getDouble("driver.cold-cut"), s.traits().get("cold").shown().getFirst(), 1e-9);
-        assertEquals(contracts.getDouble("driver.hazard-cut"), s.traits().get("hazard").shown().getFirst(), 1e-9);
-        assertEquals("계약 짐 신선도가 50% 덜 떨어짐", s.traits().get("cold").describe(false));
-        assertEquals("계약 짐 신선도가 25% 덜 떨어짐", s.traits().get("cold").describe(true));
-        assertEquals("계약 짐 안정 손실이 30% 줄어듦", s.traits().get("hazard").describe(true));
-        // a weak 금고 전문 does not pass the checkpoints on a run (only beside its owner): its own words
-        assertEquals("계약 검문을 알아서 통과", s.traits().get("vault").describe(false));
-        assertFalse(s.traits().get("vault").describe(true).equals(s.traits().get("vault").describe(false)));
+        // the old 계약 specialists are gone: never drawn, and a driver who has one still loads (no effect)
+        for (String old : List.of("cold", "vault", "hazard")) assertFalse(s.traits().containsKey(old), old);
+        assertEquals(0, s.effect(List.of(DriverSpec.Pick.of("cold"), DriverSpec.Pick.of("~vault")), "time"), 1e-9);
         // a desc without placeholders is shown as it is, weak or not
         DriverSpec.Trait plain = new DriverSpec.Trait("x", "x", 1, true, "운송 시간 −8%", "", List.of(0.08), java.util.Map.of("time", 0.08));
         assertEquals("운송 시간 −8%", plain.describe(true));
@@ -340,17 +324,15 @@ class DriverSpecTest {
         assertTrue(s.faces().get("trucker_4").skin().endsWith(" slim"));
         assertTrue(s.faces().get("young_2").skin().endsWith(" slim"));
         assertTrue(s.faces().get("grandpa_1").skin().endsWith(" slim"));
-        assertEquals("guard_1", s.face(List.of(DriverSpec.Pick.of("vault")), 0.5).id());
-        assertEquals("cold_1", s.face(List.of(DriverSpec.Pick.of("diligent"), DriverSpec.Pick.of("~cold")), 0.5).id());
-        assertEquals("hazmat_1", s.face(List.of(DriverSpec.Pick.of("hazard")), 0.5).id());
         assertEquals("racer_1", s.face(List.of(DriverSpec.Pick.of("racer")), 0.5).id());
         assertEquals("grandpa_1", s.face(List.of(DriverSpec.Pick.of("buddy")), 0.5).id());
         assertEquals("veteran_1", s.face(List.of(DriverSpec.Pick.of("veteran")), 0.5).id());
-        // two such traits: the first in face-traits' order (금고 전문 before 레이서)
-        assertEquals("guard_1", s.face(List.of(DriverSpec.Pick.of("racer"), DriverSpec.Pick.of("vault")), 0.5).id());
+        // two such traits: the first in face-traits' order (레이서 before 말동무)
+        assertEquals("racer_1", s.face(List.of(DriverSpec.Pick.of("buddy"), DriverSpec.Pick.of("racer")), 0.5).id());
         java.util.Set<String> plain = new java.util.HashSet<>();
         for (int i = 0; i < 100; i++) plain.add(s.face(List.of(DriverSpec.Pick.of("owl")), i / 100.0).id());
-        assertEquals(java.util.Set.of("trucker_1", "trucker_2", "trucker_3", "trucker_4", "young_1", "young_2", "veteran_1"), plain);
+        assertEquals(java.util.Set.of("trucker_1", "trucker_2", "trucker_3", "trucker_4", "young_1", "young_2", "veteran_1",
+                "guard_1", "cold_1", "hazmat_1"), plain);
         assertEquals("레이서", s.faces().get("racer_1").label());
         // nobody is called 기사 any more (직원): no label, and the names hired under the old labels follow their faces
         for (DriverSpec.Face f : s.faces().values()) assertTrue(!f.label().contains("기사"), f.id());

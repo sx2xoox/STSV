@@ -235,13 +235,6 @@ final class Commands {
             else if (a.length > 0 && a[0].equals("조수석")) eco.drivers().coDriverCommand(p);
             else eco.drivers().open(p);
         }), (s, a) -> a.length == 1 ? List.of("배차", "운송", "같이타기", "동승", "조수석") : List.of()));
-        eco.command("화물", new Simple(player((p, a) -> {
-            if (a.length > 0 && a[0].equals("맡기기")) eco.consign().openSetup(p);
-            else eco.consign().openBoard(p);
-        }), (s, a) -> a.length == 1 ? List.of("맡기기") : List.of()));
-        eco.command("계약", new Simple(player((p, a) -> {
-            if (eco.contracts() != null) eco.contracts().open(p);
-        }), (s, a) -> List.of()));
         eco.command("버스", new Simple(player((p, a) -> {
             if (a.length > 0 && a[0].equals("정류장")) eco.bus().showStops(p);
             else if (a.length > 0 && a[0].equals("노선")) eco.bus().lines(p, a.length > 1 ? a[1] : null);

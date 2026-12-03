@@ -1,6 +1,0 @@
-# 서버 화물 (/화물): 서버가 주는 화물 상자. 받은 차의 봉인된 짐칸에만 있고 꺼낼 수 없음, 하역장에 넘기면 사라짐 (팔리지 않음)
-freight_crate:
-  material: paper
-  name: "<#d9a66b>화물 상자"
-  lore: ["<gray>서버 화물 · 정해진 하역장에 넘기면 운임", "<dark_gray>팔 수 없음"]
-  texture: freight_crate

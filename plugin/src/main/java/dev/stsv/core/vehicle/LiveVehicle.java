@@ -90,8 +90,6 @@ final class LiveVehicle {
 
     /** an articulated vehicle's towed units and moving parts (TrainView), or null */
     TrainView train;
-    /** a 5th-generation semi truck's cab, sway and trailer parts (SemiView), or null */
-    SemiView semi;
     /** 작업기: the tool it has on and its drawn parts (VehicleTools), or null (a vehicle without tools) */
     VehicleTools.State tool;
     /** a boat: afloat, on ice or aground (BoatPhysics), and how far it turned last tick (degrees: it leans out of turns) */
@@ -221,7 +219,6 @@ final class LiveVehicle {
         if (train != null) out.addAll(train.entities());
         if (tool != null) out.addAll(tool.entities());
         VehicleFeelView.entities(this, out);
-        SemiView.entities(this, out);
         for (Seat s : seats) {
             if (s == null) continue;
             out.add(s.carrier());

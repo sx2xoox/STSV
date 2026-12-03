@@ -38,12 +38,6 @@ class PackPipelineTest {
     }
 
     private static final Set<String> GLOWING = Set.of("test_machine", "test_greatsword", "test_slash",
-            "drill_rig",   // 굴착 차량 (models/vehicles_drill.py): the roof beacon
-            // 5세대 트럭 (models/vehicles_truck5.py): the vault trailers' beacon; the cabs' LED running lights and amber roof
-            // markers; every trailer's amber side marker lamps (always on, like a real trailer's)
-            "truck5_beacon", "truck5_hangang_cab", "truck5_baekdu_cab", "truck5_eunha_cab", "truck5_taeyang_cab", "truck5_baram_cab",
-            "truck5_box_cargo_flat", "truck5_box_cargo_container", "truck5_box_cold_box", "truck5_box_cold_wing",
-            "truck5_box_vault_armor", "truck5_box_vault_cash", "truck5_box_tank_round", "truck5_box_tank_iso",
             "halo", "crown", "wizard_hat", "butterfly_wings",   // cosmetics: the halo, gems, stars, wing spots
             "mole", "gumiho", "phoenix",                        // pets: the helmet lamp, fox-fire tails, flame tips
             "star_ring", "shoulder_dragon", "jetpack",          // cosmetics A: the stars, the dragon's ember, the rocket flames
@@ -126,11 +120,6 @@ class PackPipelineTest {
             "ability_fx_ring_rose", "ability_fx_ring_sky", "ability_fx_ring_flame", "ability_fx_ring_jade", "ability_fx_ring_lilac",
             "ability_fx_crater", "ability_fx_scorch", "ability_fx_dragon_scorch", "ability_fx_fissure", "ability_fx_feather", "ability_fx_shard");
     private static final Set<String> ROTATED = Set.of(
-            // 굴착 차량 (models/vehicles_drill.py): the conveyor and engine cover's slants; the cone's octagonal tiers and picks
-            "drill_rig", "drill_rig_cone",
-            // 5세대 트럭 (models/vehicles_truck5.py): the raked screens and cab corners, the tanks' round sections
-            "truck5_hangang", "truck5_hangang_cab", "truck5_baekdu", "truck5_baekdu_cab", "truck5_eunha", "truck5_eunha_cab",
-            "truck5_taeyang", "truck5_taeyang_cab", "truck5_baram", "truck5_baram_cab", "truck5_box_tank_iso", "truck5_box_tank_round_tank",
             "ability_weapon_meteor", "ability_weapon_skyblade", "ability_weapon_illusion",   // 능력자 대전 E: the star's diagonals, the gem pommel, the crystal tip
             "ability_fx_star", "ability_fx_phoenix_tail",       // 능력자 대전 E: the star's diagonals, the tail's drooping plumes
             "ability_fx_sp_crescent", "ability_fx_sp_crescent_thin", "ability_fx_sp_pillar",   // stage sprites: the folded crescents, the pillar's diagonal planes
