@@ -691,6 +691,7 @@ public final class MachineModule extends EcoModule {
         double save = Math.clamp(eco.jobs().bonus(op, job, "save"), 0, 0.9);
         double resave = Math.clamp(eco.jobs().milestone(op, job, "resave"), 0, 0.9);   // 승급 Lv45: a second chance for what the first missed
         int kept = 0, thrift = 0;
+        long used = 0;   // 관리자 성적 생산액: the inputs really used up (G at the shop's base)
         for (Map.Entry<String, Integer> in : r.inputs().entrySet()) {
             int keep = MachineSpec.binomial(in.getValue(), save, rnd);
             keep += MachineSpec.binomial(in.getValue() - keep, resave, rnd);
@@ -701,7 +702,7 @@ public final class MachineModule extends EcoModule {
                 thrift += t;
             }
             kept += keep;
-            take(m, lane, in.getKey(), in.getValue() - keep);
+            used = dev.stsv.economy.stats.Production.add(used, take(m, lane, in.getKey(), in.getValue() - keep));
         }
         m.lanes[lane].thrifted = thrift > 0;
         if (kept > 0) bonuses.add(Lang.raw("machine.bonus-save", "count", kept));
@@ -726,9 +727,15 @@ public final class MachineModule extends EcoModule {
         // 숨은 비밀 설계자: rolled on every product (not only when the output slot is empty: outputs usually pile up, which
         // made the chance far rarer than its number); a signed stack can only start in an empty slot, so a win waits for one
         if (op != null && !trial(m) && designer() != null) designer().made(op, job, product, slot == null || slot.isEmpty());
+        int before = slot == null || slot.isEmpty() ? 0 : slot.getAmount();
         if (slot == null || slot.isEmpty()) m.inv.setItem(output(lane), product);
         else slot.setAmount(Math.min(slot.getMaxStackSize(), slot.getAmount() + product.getAmount()));
         boolean counts = op != null && job != null && !trial(m);   // 길라잡이 trial machines give no XP and count for nothing
+        // 관리자 성적 생산액: what this batch added (what really went into the output slot - the inputs it used up), for the
+        // operator, at the moment it is made (taking it out later is moving it, not making it); trial machines never
+        ItemStack now = m.inv.getItem(output(lane));
+        int made = Math.max(0, (now == null || now.isEmpty() ? 0 : now.getAmount()) - before);
+        if (op != null && !trial(m) && eco.work() != null) eco.work().machineBatch(op, m.spec.id(), job, r.output(), made, used);
         if (counts) eco.jobs().addXp(op, job, value(r.output()) * amount * settings.xpPerGold());
         // 미션·업적 '직업 기계로 만들기': the press (no job) does not count
         if (counts) core.profiles().add(op, "machine_made", amount);
@@ -740,16 +747,20 @@ public final class MachineModule extends EcoModule {
         if (p != null && !bonuses.isEmpty()) HudModule.flash(p, Lang.mm("machine.bonus", "item", Items.mmName(product), "what", String.join(", ", bonuses)));
     }
 
-    private void take(Machine m, int lane, String key, int count) {
+    /** Takes count of an input out of a lane; returns their worth (shop base G, 생산액's inputs). */
+    private long take(Machine m, int lane, String key, int count) {
         int left = count;
+        long worth = 0;
         for (int i = 0; i < 3 && left > 0; i++) {
             ItemStack it = m.inv.getItem(input(lane, i));
             if (it == null || it.isEmpty() || Items.shopBought(it) || !MachineSpec.fits(key, Items.key(it), TAGGED)) continue;
             int t = Math.min(left, it.getAmount());
+            worth = dev.stsv.economy.stats.Production.add(worth, dev.stsv.economy.stats.Production.value(value(Items.key(it)), t));
             it.setAmount(it.getAmount() - t);
             m.inv.setItem(input(lane, i), it.getAmount() <= 0 ? null : it);
             left -= t;
         }
+        return worth;
     }
 
     // ------------------------------------------------------------------------------------------

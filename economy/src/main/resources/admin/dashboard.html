@@ -47,7 +47,10 @@ h2{font-size:16px;margin:0 0 10px;font-weight:650}
 .btn{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:10px;padding:7px 11px;font:inherit;cursor:pointer}
 .notice{background:var(--warn-bg);color:var(--warn-ink);border:1px solid var(--warn-border);border-radius:10px;padding:9px 12px;margin:0 0 14px;font-size:13px}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:14px;min-width:0}
-.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.kpis{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.flag.bad{background:transparent;color:var(--s8);border-color:var(--s8)}
+.pnote{color:var(--text-2);font-size:12.5px;margin:-6px 0 8px;padding-left:8px;border-left:3px solid var(--s3)}
+.facts.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .kpi{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px}
 .kpi .l{color:var(--text-2);font-size:12px}
 .kpi .v{font-size:22px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
@@ -105,7 +108,8 @@ footer{color:var(--text-3);font-size:12px;margin:6px 0 24px}
 .cats{display:flex;height:10px;width:160px;border-radius:5px;overflow:hidden;background:var(--surface-2);gap:2px}
 .cats span{display:block;height:100%}
 td.wrap,th.wrap{white-space:normal;min-width:180px}
-@media (max-width:900px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.grid2{grid-template-columns:minmax(0,1fr)}.facts{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1100px){.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:900px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.grid2{grid-template-columns:minmax(0,1fr)}.facts,.facts.two{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:520px){.wrap{padding:12px 16px}.kpi .v{font-size:18px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}h1{font-size:18px}th,td{padding:7px 8px}.bar{width:96px}}
 </style>
 </head>
@@ -131,12 +135,13 @@ td.wrap,th.wrap{white-space:normal;min-width:180px}
   <section class="card">
     <h2>플레이어</h2>
     <div class="sub" style="margin:-6px 0 8px">줄을 누르면 날마다 자세히. 머리글을 누르면 정렬. 활동 = AFK 를 뺀 시간, 활동h당 = 활동 기록이 있는 날의 수입 ÷ 활동 시간.</div>
+    <div class="pnote" id="pnote">생산액 = 캐고·거두고·낚은 것의 기준가 + 기계가 더한 값(완성품 − 재료). 팔았는지와 상관없음. 판매÷생산 1 미만 = 쌓아 둠, 1 넘음 = 전에 만든 것을 팜. <span class="flag bad">의심</span> = 하루 생산액이 직업별 의심선을 넘은 날이 있음 (기록은 그대로).</div>
     <div class="legend" id="worklegend"></div>
     <div class="tablebox"><table id="ptable"></table></div>
   </section>
   <section class="card">
     <h2>직업별</h2>
-    <div class="sub" style="margin:-6px 0 8px">주 직업 = 기간 동안 판 물건으로 가장 많이 번 직업 (없으면 지금 직업). 중앙·최고 = 활동 10분 이상인 사람의 활동h당 수입. 판매 = 이 직업이 만든 물건의 상점·하역장 판매액 (누가 팔았든).</div>
+    <div class="sub" style="margin:-6px 0 8px">주 직업 = 기간 동안 판 물건으로 가장 많이 번 직업 (없으면 지금 직업). 중앙·최고 = 활동 10분 이상인 사람의 활동h당 수입. 판매 = 이 직업이 만든 물건의 상점·하역장 판매액 (누가 팔았든). 생산h당 = 생산액으로 본 주 직업이 이 직업인 사람(활동 10분 이상)의 활동h당 생산액.</div>
     <div class="tablebox"><table id="jtable"></table></div>
   </section>
   <div class="grid2">
@@ -240,26 +245,33 @@ function show(d){
   var dates = d.dates;
   $("range").textContent = "최근 " + d.days + "일 · " + d.from + "~" + d.to + "일차 (" + dates[0] + " ~ " + dates[dates.length - 1] + ") · " + new Date(d.generated).toLocaleString("ko-KR") + " 기준";
   var n = $("notice");
+  n.innerHTML = "";
   if (d.trackedSince > d.from) {
     n.hidden = false;
     n.innerHTML = "<b>활동 시간 기록은 " + d.trackedSince + "일차부터입니다.</b> 그 전 날은 접속 시간과 수입만 있고 활동(AFK 제외) 시간은 <b>기록 없음</b>으로 나옵니다 (그래프의 빗금 칸). 활동h당 수입은 기록이 있는 날만으로 계산합니다."
       + (d.trackedSince <= d.to ? " " + d.trackedSince + "일차는 기록을 시작한 날이라 일부만 있습니다." : "");
   } else n.hidden = true;
+  if (d.prodSince > d.from) {
+    n.hidden = false;
+    n.innerHTML += (n.innerHTML ? "<br>" : "") + "<b>생산액 기록은 " + d.prodSince + "일차부터입니다.</b> 그 전 날의 생산액은 <b>기록 없음</b>입니다. 생산/활동h · 판매÷생산은 기록이 있는 날만으로 계산합니다.";
+  }
   kpis(d); ptable(d); jtable(d); selects(d); charts();
   $("worklegend").innerHTML = d.work.map(function(w, i){ return "<span><i style='background:" + WCOL[i] + "'></i>" + esc(w.name) + "</span>"; }).join("");
   $("foot").textContent = "STSV 경제 서버 · 관리자 전용 자료 (플레이어에게는 보이지 않음). " + (EMBED ? "파일로 내보낸 페이지 (서버가 몇 분마다 새로 씀)." : "1분마다 새로 계산.");
 }
 
 function kpis(d){
-  var on = 0, act = 0, afk = 0, inc = 0, tinc = 0, trackedPlayers = 0;
-  d.players.forEach(function(p){ on += p.online; inc += p.income; if (tracked(p)) { act += p.active; afk += p.afk; tinc += p.trackedIncome; trackedPlayers++; } });
+  var on = 0, act = 0, afk = 0, inc = 0, tinc = 0, trackedPlayers = 0, prod = 0, psales = 0, pp = 0, sus = 0;
+  d.players.forEach(function(p){ on += p.online; inc += p.income; if (tracked(p)) { act += p.active; afk += p.afk; tinc += p.trackedIncome; trackedPlayers++; }
+    if (p.prod) { prod += p.prod.total; psales += p.prod.sales; pp++; if (p.prod.suspectDays) sus++; } });
   var items = [
     ["플레이어", nf.format(d.players.length), "기간 안에 접속"],
     ["접속 시간", (on / 3600).toFixed(1) + "h", "모두 합"],
     ["활동 시간", trackedPlayers ? (act / 3600).toFixed(1) + "h" : "기록 없음", "AFK 제외"],
     ["AFK 비율", act + afk > 0 ? Math.round(afk * 100 / (act + afk)) + "%" : "기록 없음", "기록된 시간 중"],
     ["수입", nf.format(inc) + " G", "상점·하역장·보상 등"],
-    ["활동h당 수입", act > 0 ? nf.format(Math.round(tinc * 3600 / act)) + " G" : "기록 없음", "전체 평균"]
+    ["활동h당 수입", act > 0 ? nf.format(Math.round(tinc * 3600 / act)) + " G" : "기록 없음", "전체 평균"],
+    ["생산액", pp ? nf.format(prod) + " G" : "기록 없음", pp ? "판매÷생산 " + (prod > 0 ? (psales / prod).toFixed(2) : "-") + (sus ? " · 의심 " + sus + "명" : "") : "팔았는지와 상관없음"]
   ];
   $("kpis").innerHTML = items.map(function(k){ return "<div class='kpi'><div class='l'>" + k[0] + "</div><div class='v'>" + k[1] + "</div><div class='n'>" + k[2] + "</div></div>"; }).join("");
 }
@@ -280,17 +292,26 @@ var PCOLS = [
   {k: "income", t: "수입 G", v: function(p){ return p.income; }, f: function(p){ return g(p.income); }},
   {k: "pon", t: "접속h당", v: function(p){ return p.perOnlineH == null ? -1 : p.perOnlineH; }, f: function(p){ return g(p.perOnlineH); }},
   {k: "pact", t: "활동h당", v: function(p){ return p.perActiveH == null ? -1 : p.perActiveH; }, f: function(p){ return p.perActiveH == null ? "<span class='none'>기록 없음</span>" : "<b>" + g(p.perActiveH) + "</b>"; }},
+  {k: "prod", t: "생산 G", v: function(p){ return p.prod ? p.prod.total : -1; }, f: function(p){ return p.prod ? g(p.prod.total) + suspect(p.prod.suspectDays) : NOREC; }},
+  {k: "prodH", t: "생산/활동h", v: function(p){ return p.prod && p.prod.perActiveH != null ? p.prod.perActiveH : -1; }, f: function(p){ return !p.prod ? NOREC : p.prod.perActiveH == null ? g(null) : "<b>" + g(p.prod.perActiveH) + "</b>"; }},
+  {k: "ratio", t: "판매÷생산", v: function(p){ return p.prod && p.prod.ratio != null ? p.prod.ratio : -1; }, f: function(p){ return !p.prod ? NOREC : ratio(p.prod.ratio); }},
+  {k: "pjob", t: "생산 주 직업", l: true, v: function(p){ return p.prod ? p.prod.mainJobName : ""; }, f: function(p){ return p.prod ? esc(p.prod.mainJobName) : NOREC; }},
   {k: "work", t: "한 일", l: true, v: function(p){ return p.active || 0; }, f: function(p){ return workBar(p.work, p.active); }},
   {k: "ores", t: "광석", v: function(p){ return p.ores; }, f: function(p){ return tracked(p) ? g(p.ores) : h(null); }},
   {k: "crops", t: "작물", v: function(p){ return p.crops; }, f: function(p){ return tracked(p) ? g(p.crops) : h(null); }},
   {k: "fish", t: "물고기", v: function(p){ return p.fish; }, f: function(p){ return tracked(p) ? g(p.fish) : h(null); }}
 ];
+var NOREC = "<span class='none'>기록 없음</span>";
+function suspect(n){ return n ? " <span class='flag bad' title='하루 생산액이 의심선(직업별 하루 상한)을 넘은 날: 기록은 그대로, 확인 필요'>의심" + (n > 1 ? " " + n + "일" : "") + "</span>" : ""; }
+function ratio(r){ return r == null ? "<span class='none'>-</span>" : "<span title='" + (r < 1 ? "만든 것보다 적게 팜 (쌓아 둠)" : "만든 것보다 많이 팜 (전에 만든 것을 팜)") + "'>" + r.toFixed(2) + "</span>"; }
 var JCOLS = [
   {k: "name", t: "직업", l: true, v: function(j){ return j.name; }, f: function(j){ return "<span class='name'>" + esc(j.name) + "</span>"; }},
   {k: "players", t: "인원", v: function(j){ return j.players; }, f: function(j){ return g(j.players); }},
   {k: "active", t: "활동 h", v: function(j){ return j.active; }, f: function(j){ return j.active ? h(j.active) : "<span class='none'>-</span>"; }},
   {k: "median", t: "활동h당 중앙", v: function(j){ return j.median == null ? -1 : j.median; }, f: function(j){ return j.median == null ? g(null) : "<b>" + g(j.median) + "</b>"; }},
   {k: "top", t: "최고", v: function(j){ return j.top == null ? -1 : j.top; }, f: function(j){ return g(j.top); }},
+  {k: "pmed", t: "생산h당 중앙", v: function(j){ return j.prodMedian == null ? -1 : j.prodMedian; }, f: function(j){ return j.prodMedian == null ? g(null) : "<b>" + g(j.prodMedian) + "</b>"; }},
+  {k: "ptop", t: "생산h당 최고", v: function(j){ return j.prodTop == null ? -1 : j.prodTop; }, f: function(j){ return g(j.prodTop); }},
   {k: "income", t: "인원 수입 G", v: function(j){ return j.income; }, f: function(j){ return g(j.income); }},
   {k: "attributed", t: "이 직업 물건 판매 G", v: function(j){ return j.attributed; }, f: function(j){ return g(j.attributed); }},
   {k: "oresH", t: "광석/h", v: function(j){ return j.oresH == null ? -1 : j.oresH; }, f: function(j){ return j.ores ? g(j.oresH) : "<span class='none'>-</span>"; }},
@@ -310,13 +331,13 @@ function table(el, cols, rows, sort, onRow){
   }).join("") : "<tr><td colspan='" + cols.length + "' class='empty'>기간 안에 기록이 없습니다</td></tr>";
   el.innerHTML = head + "<tbody>" + body + "</tbody>";
   Array.prototype.forEach.call(el.querySelectorAll("th"), function(th){
-    th.onclick = function(){ var k = th.dataset.k; if (sort.key === k) sort.dir = -sort.dir; else { sort.key = k; sort.dir = (k === "name" || k === "job") ? 1 : -1; } table(el, cols, rows, sort, onRow); };
+    th.onclick = function(){ var k = th.dataset.k; if (sort.key === k) sort.dir = -sort.dir; else { sort.key = k; sort.dir = (k === "name" || k === "job" || k === "pjob") ? 1 : -1; } table(el, cols, rows, sort, onRow); };
   });
   Array.prototype.forEach.call(el.querySelectorAll("tbody tr[data-i]"), function(tr){ tr.onclick = function(){ onRow(rows[+tr.dataset.i]); }; });
 }
 function ptable(d){ table($("ptable"), PCOLS, d.players, state.sort, detail); }
 function jtable(d){
-  var rows = d.jobs.filter(function(j){ return j.players > 0 || j.attributed > 0; });
+  var rows = d.jobs.filter(function(j){ return j.players > 0 || j.attributed > 0 || j.prodPlayers > 0; });
   table($("jtable"), JCOLS, rows, state.jsort, function(j){ $("who1").value = "job:" + j.job; $("who2").value = "job:" + j.job; charts(); $("c1").scrollIntoView({behavior: "smooth", block: "center"}); });
 }
 
@@ -468,25 +489,35 @@ function detail(p){
   $("dsub").textContent = "주 직업 " + p.mainJobName + " · 최근 " + d.days + "일";
   var chips = [
     ["접속", h(p.online) + "h"], ["활동", tracked(p) ? h(p.active) + "h" : h(null)], ["AFK", pct(p.afkPct)], ["수입", g(p.income) + " G"],
-    ["접속h당", g(p.perOnlineH)], ["활동h당", g(p.perActiveH)], ["광석", tracked(p) ? g(p.ores) : "-"], ["작물", tracked(p) ? g(p.crops) : "-"], ["물고기", tracked(p) ? g(p.fish) : "-"]
+    ["접속h당", g(p.perOnlineH)], ["활동h당", g(p.perActiveH)], ["광석", tracked(p) ? g(p.ores) : "-"], ["작물", tracked(p) ? g(p.crops) : "-"], ["물고기", tracked(p) ? g(p.fish) : "-"],
+    ["생산", p.prod ? g(p.prod.total) + " G" + suspect(p.prod.suspectDays) : NOREC], ["캐고·거두고·낚음", p.prod ? g(p.prod.gathered) : "-"], ["기계가 더함", p.prod ? g(p.prod.added) : "-"],
+    ["생산/활동h", p.prod ? g(p.prod.perActiveH) : "-"], ["판매÷생산", p.prod ? ratio(p.prod.ratio) : "-"], ["생산 주 직업", p.prod ? esc(p.prod.mainJobName) : "-"]
   ].map(function(c){ return "<span class='chip'>" + c[0] + " <b>" + c[1] + "</b></span>"; }).join("");
   function ul(list){ return list && list.length ? "<ul>" + list.map(function(x){ return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : "<span class='none'>없음</span>"; }
   var inc = Object.keys(p.jobIncome).map(function(k){ return [d.jobNames[k] || k, p.jobIncome[k]]; }).sort(function(a, b){ return b[1] - a[1]; });
+  var pj = p.prod ? Object.keys(p.prod.jobs).map(function(k){ return [d.jobNames[k] || k, p.prod.jobs[k]]; }).sort(function(a, b){ return b[1] - a[1]; }) : [];
   var facts = "<div class='facts'><div><h3>직업 (레벨 · 승급)</h3>" + ul(p.jobs) + "</div><div><h3>기계</h3>" + ul(p.machines) + "</div><div><h3>장신구</h3>" + ul(p.accessories) + "</div></div>"
-    + "<div class='facts' style='grid-template-columns:minmax(0,1fr)'><div><h3>판매 수입 (만든 직업별)</h3>" + (inc.length ? inc.map(function(x){ return "<span class='chip' style='display:inline-block;margin:0 6px 6px 0'>" + esc(x[0]) + " <b>" + nf.format(x[1]) + " G</b></span>"; }).join("") : "<span class='none'>없음</span>") + "</div></div>";
-  var t = "<div class='tablebox'><table><thead><tr><th class='l'>날</th><th>접속 h</th><th>활동 h</th><th>AFK</th><th class='l'>한 일</th><th>수입 G</th><th>활동h당</th><th>광석</th><th>작물</th><th>물고기</th></tr></thead><tbody>";
+    + "<div class='facts two'><div><h3>판매 수입 (만든 직업별)</h3>" + (inc.length ? inc.map(function(x){ return "<span class='chip' style='display:inline-block;margin:0 6px 6px 0'>" + esc(x[0]) + " <b>" + nf.format(x[1]) + " G</b></span>"; }).join("") : "<span class='none'>없음</span>") + "</div>"
+    + "<div><h3>생산액 (직업별)</h3>" + (!p.prod ? NOREC : pj.length ? pj.map(function(x){ return "<span class='chip' style='display:inline-block;margin:0 6px 6px 0'>" + esc(x[0]) + " <b>" + nf.format(x[1]) + " G</b></span>"; }).join("") : "<span class='none'>없음</span>") + "</div></div>";
+  var t = "<div class='tablebox'><table><thead><tr><th class='l'>날</th><th>판매 G</th><th>생산 G</th><th>자산 변화</th><th>접속 h</th><th>활동 h</th><th>AFK</th><th class='l'>한 일</th><th>수입 G</th><th>활동h당</th><th>광석</th><th>작물</th><th>물고기</th></tr></thead><tbody>";
+  function money(x){
+    var pr = !x.prod ? NOREC : g(x.prod.total) + (x.prod.suspect ? " <span class='flag bad'>의심</span>" : "") + (x.prod.added ? "<div class='muted' style='font-size:11.5px'>기계 " + g(x.prod.added) + "</div>" : "");
+    var as = x.asset == null ? "<span class='none'>-</span>" : "<span class='" + (x.asset > 0 ? "up" : x.asset < 0 ? "down" : "muted") + "'>" + (x.asset > 0 ? "+" : "") + nf.format(x.asset) + "</span>";
+    return "<td>" + g(x.sales) + "</td><td>" + pr + "</td><td>" + as + "</td>";
+  }
   for (var i = d.dates.length - 1; i >= 0; i--) {
     var day = d.from + i, x = p.daily.filter(function(q){ return q.day === day; })[0];
     var lab = "<td class='l'>" + day + "일차 <span class='muted'>" + d.dates[i] + "</span></td>";
-    if (!x) { t += "<tr>" + lab + "<td colspan='9' class='l none'>접속 안 함</td></tr>"; continue; }
-    if (!x.tracked) { t += "<tr>" + lab + "<td>" + h(x.online) + "</td><td colspan='3' class='l none'>활동 기록 없음 (기록 시작 전)</td><td>" + g(x.income) + "</td><td colspan='4'></td></tr>"; continue; }
+    if (!x) { t += "<tr>" + lab + "<td colspan='12' class='l none'>접속 안 함</td></tr>"; continue; }
+    if (!x.tracked) { t += "<tr>" + lab + money(x) + "<td>" + h(x.online) + "</td><td colspan='3' class='l none'>활동 기록 없음 (기록 시작 전)</td><td>" + g(x.income) + "</td><td colspan='4'></td></tr>"; continue; }
     var tot = x.active + x.afk;
-    t += "<tr>" + lab + "<td>" + h(x.online) + "</td><td>" + h(x.active) + "</td><td>" + (tot ? Math.round(x.afk * 100 / tot) + "%" : "-") + "</td><td class='l'>" + workBar(x.work, x.active)
+    t += "<tr>" + lab + money(x) + "<td>" + h(x.online) + "</td><td>" + h(x.active) + "</td><td>" + (tot ? Math.round(x.afk * 100 / tot) + "%" : "-") + "</td><td class='l'>" + workBar(x.work, x.active)
       + "</td><td>" + g(x.income) + "</td><td>" + (x.active >= 300 ? g(x.income * 3600 / x.active) : "<span class='none'>-</span>") + "</td><td>" + g(x.ores) + "</td><td>" + g(x.crops) + "</td><td>" + g(x.fish) + "</td></tr>";
   }
   t += "</tbody></table></div>";
   var split = tracked(p) && p.active ? "<div class='legend'>" + d.work.map(function(w, i){ return p.work[i] ? "<span><i style='background:" + WCOL[i] + "'></i>" + esc(w.name) + " " + (p.work[i] / 3600).toFixed(1) + "h (" + Math.round(p.work[i] * 100 / p.active) + "%)</span>" : ""; }).join("") + "</div>" : "";
-  $("dbody").innerHTML = "<div class='chips'>" + chips + "</div>" + split + facts + "<h2 style='margin-top:6px'>날마다</h2>" + t;
+  $("dbody").innerHTML = "<div class='chips'>" + chips + "</div><div class='pnote' style='margin:0 0 10px'>생산액 = 캐고·거두고·낚은 것의 기준가 + 기계가 더한 값(완성품 − 재료). 팔았는지와 상관없음. 자산 변화 = 다음 날 05시 기록 − 그날 05시 기록.</div>"
+    + split + facts + "<h2 style='margin-top:6px'>날마다 (판매 · 생산 · 자산 변화)</h2>" + t;
   $("detail").showModal();
 }
 

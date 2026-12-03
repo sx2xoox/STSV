@@ -34,6 +34,11 @@ public final class TrapStore {
         public String species;
         public int count;
         public int feed;
+        /**
+         * a pen's fish and feed put in and not yet paid back by the fish taken out (G at the shop's base): 관리자 성적 생산액
+         * counts only what a pen adds over what went in
+         */
+        public long input;
 
         public Trap(UUID id, Kind kind, UUID owner, String world, UUID worldId, int x, int y, int z, String habitat, long last) {
             this.id = id;
@@ -75,12 +80,14 @@ public final class TrapStore {
                 "CREATE TABLE IF NOT EXISTS eco_fish_traps (id CHAR(36) NOT NULL PRIMARY KEY, kind VARCHAR(8) NOT NULL, owner CHAR(36) NOT NULL, "
                         + "world VARCHAR(64) NOT NULL, world_id CHAR(36) NOT NULL, x INT NOT NULL, y INT NOT NULL, z INT NOT NULL, "
                         + "habitat VARCHAR(16) NOT NULL, last_at BIGINT NOT NULL, contents " + MailStore.blob(db) + ", species VARCHAR(64), "
-                        + "fish INT NOT NULL, feed INT NOT NULL)")));
+                        + "fish INT NOT NULL, feed INT NOT NULL)"),
+                // 2: a pen's inputs not yet paid back (관리자 성적 생산액)
+                List.of("ALTER TABLE eco_fish_traps ADD COLUMN pen_input BIGINT NOT NULL DEFAULT 0")));
         all.clear();
-        for (Object[] r : db.sync(c -> Db.query(c, "SELECT id, kind, owner, world, world_id, x, y, z, habitat, last_at, contents, species, fish, feed "
+        for (Object[] r : db.sync(c -> Db.query(c, "SELECT id, kind, owner, world, world_id, x, y, z, habitat, last_at, contents, species, fish, feed, pen_input "
                 + "FROM eco_fish_traps", rs -> new Object[]{rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
                 rs.getInt(6), rs.getInt(7), rs.getInt(8), rs.getString(9), rs.getLong(10), rs.getBytes(11), rs.getString(12), rs.getInt(13),
-                rs.getInt(14)}))) {
+                rs.getInt(14), rs.getLong(15)}))) {
             Kind kind;
             try {
                 kind = Kind.valueOf((String) r[1]);
@@ -95,6 +102,7 @@ public final class TrapStore {
             t.species = (String) r[11];
             t.count = (Integer) r[12];
             t.feed = (Integer) r[13];
+            t.input = (Long) r[14];
             all.put(t.id, t);
         }
     }
@@ -130,9 +138,9 @@ public final class TrapStore {
         all.put(t.id, t);
         byte[] contents = t.stored.isEmpty() ? null : ItemStack.serializeItemsAsBytes(t.stored.toArray(new ItemStack[0]));
         db.execute(db.upsert("eco_fish_traps", List.of("id"), List.of("kind", "owner", "world", "world_id", "x", "y", "z", "habitat", "last_at",
-                        "contents", "species", "fish", "feed")),
+                        "contents", "species", "fish", "feed", "pen_input")),
                 t.id.toString(), t.kind.name(), t.owner.toString(), t.world, t.worldId.toString(), t.x, t.y, t.z, t.habitat, t.last, contents,
-                t.species, t.count, t.feed);
+                t.species, t.count, t.feed, t.input);
     }
 
     public Trap remove(UUID id) {

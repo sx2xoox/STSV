@@ -324,6 +324,7 @@ public final class SchoolModule extends EcoModule {
         }
         s.left -= n;
         eco.jobs().rewardAction(driver, "trap", sp.item(), n * s.price / spec.xpValue());
+        if (eco.work() != null) eco.work().gathered(driver, dev.stsv.economy.stats.Production.Source.NET, java.util.Map.of(sp.item(), (long) n));
         landed(driver, water, s, sp, one, n);
         if (s.left <= 0) scatter(s);
         one.setAmount(n);

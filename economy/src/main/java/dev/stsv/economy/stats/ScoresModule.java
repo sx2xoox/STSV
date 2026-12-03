@@ -103,7 +103,8 @@ public final class ScoresModule extends EcoModule {
 
     /** What is read on the main thread first: the day numbers, and today's rows as they are in memory. */
     private record Snap(int from, int to, int since, long now, long todayStart, List<Scores.Act> todayAct, List<DetailStore.Row> todayRows,
-                        List<DetailStore.JobRow> todayIncome, Map<String, String> jobNames, List<String> dates) {}
+                        List<DetailStore.JobRow> todayIncome, Map<String, String> jobNames, List<String> dates, int prodSince,
+                        List<DetailStore.ProdRow> todayProd, Map<String, Long> dayCaps, long dayDefault) {}
 
     private Snap snapshot(int days) {
         long now = System.currentTimeMillis();
@@ -118,11 +119,20 @@ public final class ScoresModule extends EcoModule {
         DateTimeFormatter fmt = DateTimeFormatter.ofPattern("MM.dd", Locale.KOREAN);
         for (int i = from; i <= today; i++) dates.add(fmt.format(d.date(now).minusDays(today - i)));
         WorkModule w = eco.work();
+        Map<String, Long> dayCaps = new HashMap<>();
+        long dayDefault = 0;
+        if (w != null) {
+            ProductionCaps caps = w.caps();
+            for (String j : jobNames.keySet()) dayCaps.put(j, caps.day(j));
+            dayDefault = caps.dayDefault();
+        }
         return new Snap(from, today, w == null ? today + 1 : w.trackedSince(), now, d.dayStart(now), act,
-                w == null ? List.of() : w.store().todayRows(), w == null ? List.of() : w.store().todayIncome(), jobNames, dates);
+                w == null ? List.of() : w.store().todayRows(), w == null ? List.of() : w.store().todayIncome(), jobNames, dates,
+                w == null ? today + 1 : w.productionSince(), w == null ? List.of() : w.store().todayProduction(), dayCaps, dayDefault);
     }
 
-    private record Loaded(List<Scores.Act> act, List<DetailStore.Row> rows, List<DetailStore.JobRow> income) {}
+    private record Loaded(List<Scores.Act> act, List<DetailStore.Row> rows, List<DetailStore.JobRow> income, List<DetailStore.ProdRow> prod,
+                          Map<UUID, Map<Integer, Long>> assets) {}
 
     private CompletableFuture<Scores.Board> load(Snap s) {
         Db db = core.db();
@@ -168,15 +178,32 @@ public final class ScoresModule extends EcoModule {
                     inc.add(new DetailStore.JobRow(Integer.parseInt(p[0]), UUID.fromString(p[1]), p[2], v[0]));
                 });
             }
-            return new Loaded(act, det, inc);
+            // 생산액 (production value): the days since it was recorded, today's from memory
+            List<DetailStore.ProdRow> prod = new ArrayList<>();
+            int prodFrom = Math.max(s.from(), s.prodSince());
+            if (prodFrom < s.to()) prod.addAll(Db.query(c, DetailStore.PROD_SELECT + " WHERE day >= ? AND day < ?", DetailStore::prodRow, prodFrom, s.to()));
+            prod.addAll(s.todayProd());
+            // total assets at each day's 05:00 (관리자 자산), for the change over a day: this day's record and the next one's
+            Map<UUID, Map<Integer, Long>> assets = new HashMap<>();
+            try {
+                for (Object[] r : Db.query(c, "SELECT day, player, SUM(value) FROM eco_asset_daily WHERE day >= ? AND day <= ? GROUP BY day, player",
+                        rs -> new Object[]{rs.getInt(1), rs.getString(2), rs.getLong(3)}, s.from(), s.to() + 1)) {
+                    assets.computeIfAbsent(UUID.fromString((String) r[1]), k -> new HashMap<>()).put((Integer) r[0], (Long) r[2]);
+                }
+            } catch (java.sql.SQLException | RuntimeException e) {
+                // no asset records (관리자 자산 off): the column says 기록 없음
+            }
+            return new Loaded(act, det, inc, prod, assets);
         });
         return rows.thenCompose(l -> {
             Set<UUID> who = new HashSet<>();
             l.act().forEach(a -> who.add(a.player()));
             l.rows().forEach(r -> who.add(r.player()));
             l.income().forEach(r -> who.add(r.player()));
+            l.prod().forEach(r -> who.add(r.player()));
+            Scores.ProdData pd = new Scores.ProdData(s.prodSince(), l.prod(), s.dayCaps(), s.dayDefault(), l.assets());
             return onMain(() -> infos(who)).thenApplyAsync(infos -> Scores.build(s.from(), s.to(), s.since(), l.act(), l.rows(), l.income(),
-                    infos, s.jobNames(), s.dates(), s.now()));
+                    infos, s.jobNames(), s.dates(), s.now(), pd));
         });
     }
 

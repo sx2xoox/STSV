@@ -69,6 +69,8 @@ public final class JobModule extends EcoModule {
     private JobSpec spec;
     private JobStore store;
     private final Map<Location, Boolean> natural = new HashMap<>();
+    /** 생산액: what a block or crop gave besides its own drops (gems, the farmer's extra, specials), counted with them once */
+    private final Map<Location, List<ItemStack>> extras = new HashMap<>();
     private final Map<Location, UUID> brewers = new ConcurrentHashMap<>();
     /** farmers in the middle of a 3x3 harvest (the neighbours must not spread again) */
     private final Set<UUID> spreading = ConcurrentHashMap.newKeySet();
@@ -624,7 +626,10 @@ public final class JobModule extends EcoModule {
         }
         if (crop && Tag.CROPS.isTagged(m)) spread(p, b);
         natural.put(b.getLocation(), !wasPlaced);
-        Bukkit.getScheduler().runTask(eco, () -> natural.remove(b.getLocation()));
+        Bukkit.getScheduler().runTask(eco, () -> {
+            natural.remove(b.getLocation());
+            extras.remove(b.getLocation());
+        });
     }
 
     /** Extra produce for a farmer on a vanilla crop: harvest-bonus at the level, the fraction as a chance. */
@@ -677,33 +682,87 @@ public final class JobModule extends EcoModule {
             List<String> gems = miner == null || miner.finds() == null ? List.of() : miner.finds().drops(key);
             if (!silk && !gems.isEmpty() && r.nextDouble() < findChance(u, miner) * miner.finds().weight(key)) {
                 Items.create(gems.get(r.nextInt(gems.size())), 1).ifPresent(g -> {
+                    extra(e.getBlock().getLocation(), List.of(g.clone()));
                     e.getBlock().getWorld().dropItemNaturally(e.getBlock().getLocation().add(0.5, 0.5, 0.5), g);
                     HudModule.flash(p, Lang.mm("job.found", "item", Items.mmName(g)));
                     p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.2f);
                     reward(p, "find", Items.key(g), 1);
                 });
             }
-            if (!silk) rollSpecials(p, "break", e.getBlock().getLocation().add(0.5, 0.5, 0.5));
+            if (!silk) extra(e.getBlock().getLocation(), rollSpecials(p, "break", e.getBlock().getLocation().add(0.5, 0.5, 0.5)));
         }
         if (mature(s) || m == Material.MELON || m == Material.PUMPKIN) {
             Material crop = produce(m);
             int bonus = farmerBonus(u);
             if (bonus > 0) bonus += MachineSpec.binomial(bonus, Math.min(1, eco.accessories().value(u, "abundance")), r);   // 장신구 풍작
             if (crop != null && bonus > 0) {
+                extra(e.getBlock().getLocation(), List.of(new ItemStack(crop, bonus)));
                 e.getBlock().getWorld().dropItemNaturally(e.getBlock().getLocation().add(0.5, 0.3, 0.5), new ItemStack(crop, bonus));
             }
-            rollSpecials(p, "harvest", e.getBlock().getLocation().add(0.5, 0.3, 0.5));
+            extra(e.getBlock().getLocation(), rollSpecials(p, "harvest", e.getBlock().getLocation().add(0.5, 0.3, 0.5)));
         }
+    }
+
+    private void extra(Location at, List<ItemStack> items) {
+        if (items.isEmpty()) return;
+        extras.computeIfAbsent(at.toBlockLocation(), k -> new ArrayList<>()).addAll(items);
+    }
+
+    /**
+     * 생산액: what kind of production a broken block's drops are, null for none. natural = the job system's own verdict on the break
+     * (TRUE only when nobody placed the block and the break went through: the same map that decides the XP), so a placed block
+     * gives nothing here either; ripe = a ripe crop. Exactly the blocks that give a "break", "rock" or "harvest" reward.
+     */
+    static dev.stsv.economy.stats.Production.Source producedBy(Boolean natural, Material m, boolean ripe) {
+        if (!Boolean.TRUE.equals(natural)) return null;
+        if (ore(m) || rock(m)) return dev.stsv.economy.stats.Production.Source.MINE;
+        if (ripe || m == Material.MELON || m == Material.PUMPKIN) return dev.stsv.economy.stats.Production.Source.HARVEST;
+        return null;
+    }
+
+    /** Vanilla crops whose seed is their own produce: replanting by hand (CropModule.harvestAt) takes one of the drops back. */
+    private static boolean selfSeeding(Material m) {
+        return m == Material.POTATOES || m == Material.CARROTS || m == Material.NETHER_WART;
+    }
+
+    /**
+     * 생산액 (관리자 성적): what a natural ore, stone or ripe crop gave, once the drops are final (other plugins too): the drops
+     * as they fall, and the gems, the farmer's extra and the specials dropped beside them. Only the blocks that give job rewards
+     * (never a placed block: the same natural map as the XP); a self-seeding crop counts one produce less (the replant).
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onDropsProduced(BlockDropItemEvent e) {
+        Location at = e.getBlock().getLocation();
+        List<ItemStack> more = extras.remove(at);
+        if (eco.work() == null) return;
+        BlockState s = e.getBlockState();
+        Material m = s.getType();
+        dev.stsv.economy.stats.Production.Source src = producedBy(natural.get(at), m, mature(s));
+        if (src == null) return;
+        List<ItemStack> made = new ArrayList<>();
+        for (Item it : e.getItems()) made.add(it.getItemStack().clone());
+        if (more != null) made.addAll(more);
+        if (selfSeeding(m)) {
+            Material seed = produce(m);
+            for (ItemStack it : made) {
+                if (it.getType() == seed && !it.hasItemMeta() && it.getAmount() > 0) {
+                    it.setAmount(it.getAmount() - 1);
+                    break;
+                }
+            }
+        }
+        eco.work().gathered(e.getPlayer(), src, made);
     }
 
     /**
      * Special materials (jobs.yml specials) for one event: each one of that kind rolls once, the job's chance at the player's level
      * in it (events' boosts too) or the outsider chance. A find drops at the spot (or goes to the bag for a catch: at == null).
      */
-    public void rollSpecials(Player p, String from, org.bukkit.Location at) {
+    public List<ItemStack> rollSpecials(Player p, String from, org.bukkit.Location at) {
         UUID u = p.getUniqueId();
         String job = job(u);
         ThreadLocalRandom r = ThreadLocalRandom.current();
+        List<ItemStack> found = new ArrayList<>();
         for (JobSpec.Special s : spec.specials(from)) {
             double chance = s.job().equals(job)
                     ? s.chance().at(level(u), spec.maxLevel()) * boost(job) * jobMilestone(u, job, "special-boost", 1) : s.outsider();
@@ -711,6 +770,7 @@ public final class JobModule extends EcoModule {
             if (chance <= 0 || r.nextDouble() >= chance) continue;
             Items.create(s.item(), 1).ifPresent(g -> {
                 if (eco.guide() != null && eco.guide().active(p)) Items.markTrial(g);   // 길라잡이: found in the tutorial
+                found.add(g.clone());
                 if (at == null) {
                     for (ItemStack left : p.getInventory().addItem(g).values()) p.getWorld().dropItemNaturally(p.getLocation(), left);
                 } else {
@@ -721,6 +781,7 @@ public final class JobModule extends EcoModule {
                 reward(p, "find", s.item(), 1);
             });
         }
+        return found;
     }
 
     /** Find chance of a job for a player (a rare bite for the fisher): the job's growing chance, else the outsider chance (1%). */
@@ -948,7 +1009,7 @@ public final class JobModule extends EcoModule {
                 reward(p, "harvest", e.crop().id(), 1);
                 // the farmer's harvest bonus: a share of the produce (+2% a level), so every crop gains alike
                 double pct = "farmer".equals(job(u)) ? spec.jobs().get("farmer").harvestPct(level(u), spec.maxLevel()) * boost("farmer") : 0;
-                rollSpecials(p, "harvest", e.location().clone().add(0.5, 0.3, 0.5));
+                extra(e.location(), rollSpecials(p, "harvest", e.location().clone().add(0.5, 0.3, 0.5)));
                 for (ItemStack it : e.drops()) {
                     if (pct > 0 && e.crop().produce().equals(Items.key(it))) {
                         int n = it.getAmount(), whole = (int) Math.floor(pct);
@@ -967,6 +1028,30 @@ public final class JobModule extends EcoModule {
             }
             default -> { }
         }
+    }
+
+    /**
+     * 생산액 of a custom crop's harvest, once its drops are final: the drops and the specials found with it. When it replants
+     * from its own drops (no regrow) and its seed is among them, one seed is not new (CropModule takes it back to plant).
+     */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onCropProduced(dev.stsv.core.crop.CropEvent e) {
+        if (e.action() != dev.stsv.core.crop.CropEvent.Action.HARVEST) return;
+        List<ItemStack> more = extras.remove(e.location().toBlockLocation());
+        if (e.isCancelled() || eco.work() == null) return;
+        List<ItemStack> made = new ArrayList<>();
+        boolean seedTaken = e.crop().regrow() >= 0;
+        for (ItemStack it : e.drops()) {
+            if (it == null || it.isEmpty()) continue;
+            ItemStack c = it.clone();
+            if (!seedTaken && e.crop().seed().equals(Items.key(c))) {
+                c.setAmount(c.getAmount() - 1);
+                seedTaken = true;
+            }
+            made.add(c);
+        }
+        if (more != null) made.addAll(more);
+        eco.work().gathered(e.player(), dev.stsv.economy.stats.Production.Source.HARVEST, made);
     }
 
     // ------------------------------------------------------------------------------------------
@@ -1051,6 +1136,8 @@ public final class JobModule extends EcoModule {
     @EventHandler
     public void onSmelt(FurnaceExtractEvent e) {
         reward(e.getPlayer(), "smelt", e.getItemType().getKey().asString(), e.getItemAmount());
+        // 생산액: what the furnace added (its output - the dearest input it is cooked from)
+        if (eco.work() != null) eco.work().smelted(e.getPlayer(), e.getItemType().getKey().asString(), e.getItemAmount());
     }
 
     // ------------------------------------------------------------------------------------------

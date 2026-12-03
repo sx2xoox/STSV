@@ -171,6 +171,7 @@ public final class FishingModule extends EcoModule {
         ItemStack it = Items.create(s.item(), count).orElse(null);
         if (it == null) return null;
         eco.jobs().rewardAction(p, "trap", s.item(), count);
+        if (eco.work() != null) eco.work().gathered(p, dev.stsv.economy.stats.Production.Source.NET, java.util.Map.of(s.item(), (long) count));
         return it;
     }
 
@@ -340,6 +341,7 @@ public final class FishingModule extends EcoModule {
         ItemStack it = Items.create(s.item(), count).orElse(new ItemStack(Material.COD, count));
         boolean trial = eco.guide() != null && eco.guide().active(p);   // 길라잡이: a trial fish, and no records
         if (trial) Items.markTrial(it);
+        ItemStack landed = it.clone();   // 관리자 성적 생산액 (addItem may change the stack it is given)
         for (ItemStack left : p.getInventory().addItem(it).values()) p.getWorld().dropItemNaturally(p.getLocation(), left);
         // what vanilla would have given: experience, rod wear, the statistic
         p.giveExp(1 + rnd.nextInt(6), true);   // applyMending: like the orb a vanilla catch drops, Mending gear takes it first
@@ -348,7 +350,12 @@ public final class FishingModule extends EcoModule {
         p.incrementStatistic(Statistic.FISH_CAUGHT);
         eco.jobs().rewardAction(p, "catch", s.item(), 1);
         if (r.index() >= 2) eco.jobs().rewardAction(p, "find", s.item(), 1);
-        eco.jobs().rollSpecials(p, "catch", null);
+        List<ItemStack> found = eco.jobs().rollSpecials(p, "catch", null);
+        if (eco.work() != null) {   // 관리자 성적 생산액: this fish (and what came up with it), once
+            List<ItemStack> made = new ArrayList<>(found);
+            made.add(landed);
+            eco.work().gathered(p, dev.stsv.economy.stats.Production.Source.FISH, made);
+        }
         // a 낚시대회 running: a rod's catch scores (a trial fish never), and gets a size in its message only
         TournamentModule.Scored scored = !pearl && bite && !trial && eco.tournament() != null ? eco.tournament().caught(p, s, water) : null;
         // the title: the fish's picture and name, its rarity below (and the tournament's size grade)

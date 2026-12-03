@@ -77,8 +77,11 @@ final class ScoresChat {
                     + " · 수입 <yellow>" + g(p.income()) + "G"));
             s.sendMessage(Text.mm("   <gray>시간당: 접속 " + g(p.perOnlineHour()) + " / 활동 <white>" + g(p.perActiveHour()) + "</white> G   "
                     + "<dark_gray>" + split(work(p.v()), p.active())));
+            s.sendMessage(Text.mm("   " + prod(b, p.prod())));
         }
-        s.sendMessage(Text.mm("<gold>직업별</gold> <dark_gray>(주 직업 = 판 물건으로 가장 많이 번 직업, 없으면 지금 직업. 활동h당 = 활동 10분 이상인 사람)"));
+        s.sendMessage(Text.mm("<dark_gray>" + NOTE));
+        s.sendMessage(Text.mm("<gold>직업별</gold> <dark_gray>(주 직업 = 판 물건으로 가장 많이 번 직업, 없으면 지금 직업. 활동h당 = 활동 10분 이상인 사람. "
+                + "생산h당 = 생산액으로 본 주 직업별)"));
         for (Scores.JobScore j : b.jobs()) {
             if (j.players() == 0 && j.attributed() == 0) continue;
             s.sendMessage(Text.mm(job(b, j, days)));
@@ -93,6 +96,21 @@ final class ScoresChat {
         if (j.ores() > 0) sb.append(" · 광석 ").append(g(j.oresPerHour())).append("/h");
         if (j.crops() > 0) sb.append(" · 작물 ").append(g(j.cropsPerHour())).append("/h");
         if (j.fish() > 0) sb.append(" · 물고기 ").append(g(j.fishPerHour())).append("/h");
+        if (j.prodPlayers() > 0) sb.append(" · 생산h당 중앙 <white>").append(g(j.prodMedian())).append("</white> / 최고 ").append(g(j.prodTop()));
+        return sb.toString();
+    }
+
+    /** The measure, as the page says it. */
+    static final String NOTE = "생산액 = 캐고·거두고·낚은 것의 기준가 + 기계가 더한 값(완성품 − 재료). 팔았는지와 상관없음.";
+
+    /** "생산 12,300G (활동h당 4,100) · 판매/생산 0.62 · 생산 주 직업 광부 · 의심 1일", or 기록 없음. */
+    static String prod(Scores.Board b, Scores.Prod p) {
+        if (p == null) return "<gray>생산 <dark_gray>기록 없음</dark_gray>";
+        StringBuilder sb = new StringBuilder("<gray>생산 <aqua>" + g(p.total()) + "G</aqua> (활동h당 " + g(p.perActiveHour()) + ") · 판매/생산 "
+                + (p.salesRatio() == null ? "-" : String.format(Locale.ROOT, "%.2f", p.salesRatio())) + " · 생산 주 직업 "
+                + esc(p.mainJob() == null ? "없음" : Scores.jobName(b, p.mainJob())));
+        if (p.suspectDays() > 0) sb.append(" <red>의심 ").append(p.suspectDays()).append("일</red>");
+        if (p.clamped() > 0) sb.append(" <yellow>상한 ").append(p.clamped()).append("번</yellow>");
         return sb.toString();
     }
 
@@ -120,6 +138,7 @@ final class ScoresChat {
             s.sendMessage(Text.mm(" <white>" + esc(p.name()) + "</white> <gray>활동 " + (p.trackedDays() == 0 ? "기록 없음" : h(p.active()))
                     + " · AFK " + pct(p.afkPct()) + " · 활동h당 <white>" + g(p.perActiveHour()) + "</white> · 이 직업 판매 "
                     + g(p.jobs().getOrDefault(job, 0L)) + "G · " + split(work(p.v()), p.active())));
+            s.sendMessage(Text.mm("   " + prod(b, p.prod())));
         }
     }
 
@@ -130,6 +149,8 @@ final class ScoresChat {
                 + " · 시간당 접속 " + g(p.perOnlineHour()) + " / 활동 " + g(p.perActiveHour())));
         if (p.active() > 0) s.sendMessage(Text.mm("<gray>일: " + split(work(p.v()), p.active()) + " · 광석 " + p.v()[DetailStore.ORES]
                 + " · 작물 " + p.v()[DetailStore.CROPS] + " · 물고기 " + p.v()[DetailStore.FISH]));
+        s.sendMessage(Text.mm(prod(b, p.prod())));
+        s.sendMessage(Text.mm("<dark_gray>" + NOTE));
         if (!p.jobs().isEmpty()) {
             StringBuilder sb = new StringBuilder("<gray>판매 수입(만든 직업별): ");
             p.jobs().forEach((k, v) -> sb.append(esc(Scores.jobName(b, k))).append(' ').append(g(v)).append("G  "));
@@ -149,6 +170,10 @@ final class ScoresChat {
             }
             line += " · 수입 " + g(d.income()) + "G" + (d.tracked() && d.v()[DetailStore.ACTIVE] > 0
                     ? " (활동h당 " + g(d.income() * 3600.0 / d.v()[DetailStore.ACTIVE]) + ")" : "");
+            // 판매 · 생산 · 자산 변화 side by side
+            line += " · 판매 " + g(d.sales()) + " · 생산 " + (d.prod() == null ? "<dark_gray>기록 없음</dark_gray>"
+                    : "<aqua>" + g(d.prod().total()) + "</aqua>" + (d.prod().suspect() ? " <red>의심</red>" : ""))
+                    + " · 자산 " + (d.asset() == null ? "<dark_gray>-</dark_gray>" : (d.asset() > 0 ? "+" : "") + g(d.asset()));
             s.sendMessage(Text.mm(line));
         }
     }

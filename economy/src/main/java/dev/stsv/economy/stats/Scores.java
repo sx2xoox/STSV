@@ -33,15 +33,71 @@ public final class Scores {
         }
     }
 
-    /** One day of one player. v = the detail row (DetailStore layout), null when the day is untracked. */
-    public record Day(int day, long online, long income, long[] v, Map<String, Long> jobs) {
+    /**
+     * 생산액 inputs of a board: since = the first day with production records (days before it: 기록 없음), rows = production per
+     * player, job and day, dayCap per job (dayDefault for any other: above it a day is 의심), assets = each player's total assets
+     * recorded at a day's 05:00 (eco_asset_daily), by day.
+     */
+    public record ProdData(int since, List<DetailStore.ProdRow> rows, Map<String, Long> dayCaps, long dayDefault,
+                           Map<UUID, Map<Integer, Long>> assets) {
+        public static final ProdData NONE = new ProdData(Integer.MAX_VALUE, List.of(), Map.of(), 0, Map.of());
+
+        public long cap(String job) {
+            return dayCaps.getOrDefault(job, dayDefault);
+        }
+    }
+
+    /** One day's 생산액 of one player: G gathered, G added by machines, by job, and 의심 (a job above its day cap). */
+    public record DayProd(long gathered, long added, Map<String, Long> jobs, boolean suspect, long clamped) {
+        public long total() {
+            return Production.add(gathered, added);
+        }
+    }
+
+    /**
+     * One day of one player. v = the detail row (DetailStore layout), null when the day is untracked. prod = the day's 생산액, null
+     * before production was recorded; asset = how much their total assets changed over the day (the next day's 05:00 record minus
+     * this day's), null when either record is missing.
+     */
+    public record Day(int day, long online, long income, long[] v, Map<String, Long> jobs, DayProd prod, Long asset) {
+        public Day(int day, long online, long income, long[] v, Map<String, Long> jobs) {
+            this(day, online, income, v, jobs, null, null);
+        }
+
         public boolean tracked() {
             return v != null;
+        }
+
+        /** Sale income (shop, urgent orders, docks, fish auction) split by producing job: what was sold that day. */
+        public long sales() {
+            long n = 0;
+            for (long x : jobs.values()) n = Production.add(n, x);
+            return n;
+        }
+    }
+
+    /**
+     * A player's 생산액 over the days with production records in the range: G gathered and added, their active time and sales on
+     * those days, by job, the main job by production, how many days, how many of them 의심, how many events were clamped.
+     */
+    public record Prod(long gathered, long added, long active, long sales, Map<String, Long> jobs, String mainJob, int days,
+                       int suspectDays, long clamped) {
+        public long total() {
+            return Production.add(gathered, added);
+        }
+
+        public Double perActiveHour() {
+            return active <= 0 ? null : total() * 3600.0 / active;
+        }
+
+        /** Sales / production: under 1 = keeping (or still holding) what they make, over 1 = selling stock made before. */
+        public Double salesRatio() {
+            return total() <= 0 ? null : (double) sales / total();
         }
     }
 
     public record PlayerScore(UUID id, String name, String mainJob, long online, long trackedOnline, long income, long trackedIncome,
-                              long[] v, Map<String, Long> jobs, int trackedDays, List<Day> days, Info info) {
+                              long[] v, Map<String, Long> jobs, int trackedDays, List<Day> days, Info info, Prod prod) {
         public long active() {
             return v[DetailStore.ACTIVE];
         }
@@ -66,7 +122,12 @@ public final class Scores {
     }
 
     public record JobScore(String job, int players, long active, long online, long income, long attributed, Double median, Double top,
-                           long ores, long crops, long fish, long[] work) {
+                           long ores, long crops, long fish, long[] work, int prodPlayers, long production, Double prodMedian, Double prodTop) {
+        public JobScore(String job, int players, long active, long online, long income, long attributed, Double median, Double top,
+                        long ores, long crops, long fish, long[] work) {
+            this(job, players, active, online, income, attributed, median, top, ores, crops, fish, work, 0, 0, null, null);
+        }
+
         private Double perHour(long n) {
             return active <= 0 ? null : n * 3600.0 / active;
         }
@@ -85,7 +146,7 @@ public final class Scores {
     }
 
     public record Board(int from, int to, int trackedSince, long generated, List<String> dates, List<PlayerScore> players,
-                        List<JobScore> jobs, Map<String, String> jobNames) {
+                        List<JobScore> jobs, Map<String, String> jobNames, int prodSince) {
         public int days() {
             return to - from + 1;
         }
@@ -97,6 +158,21 @@ public final class Scores {
      */
     public static Board build(int from, int to, int trackedSince, List<Act> act, List<DetailStore.Row> rows, List<DetailStore.JobRow> income,
                               Map<UUID, Info> infos, Map<String, String> jobNames, List<String> dates, long now) {
+        return build(from, to, trackedSince, act, rows, income, infos, jobNames, dates, now, ProdData.NONE);
+    }
+
+    /** As above, with 생산액 (production value). */
+    public static Board build(int from, int to, int trackedSince, List<Act> act, List<DetailStore.Row> rows, List<DetailStore.JobRow> income,
+                              Map<UUID, Info> infos, Map<String, String> jobNames, List<String> dates, long now, ProdData pd) {
+        Map<UUID, Map<Integer, Map<String, long[]>>> prod = new HashMap<>();   // [gathered, added, clamped]
+        for (DetailStore.ProdRow r : pd.rows()) {
+            if (r.day() < from || r.day() > to || r.day() < pd.since()) continue;
+            long[] c = prod.computeIfAbsent(r.player(), k -> new HashMap<>()).computeIfAbsent(r.day(), k -> new TreeMap<>())
+                    .computeIfAbsent(r.job(), k -> new long[3]);
+            c[0] = Production.add(c[0], r.gathered());
+            c[1] = Production.add(c[1], r.added());
+            c[2] = Production.add(c[2], r.clamped());
+        }
         Map<UUID, Map<Integer, long[]>> online = new HashMap<>();   // [seconds, income]
         Map<UUID, Map<Integer, long[]>> detail = new HashMap<>();
         Map<UUID, Map<Integer, Map<String, Long>>> jobs = new HashMap<>();
@@ -115,12 +191,18 @@ public final class Scores {
         java.util.Set<UUID> everyone = new java.util.LinkedHashSet<>(online.keySet());
         everyone.addAll(detail.keySet());
         everyone.addAll(jobs.keySet());
+        everyone.addAll(prod.keySet());
 
         List<PlayerScore> players = new ArrayList<>();
         for (UUID u : everyone) {
             Map<Integer, long[]> on = online.getOrDefault(u, Map.of());
             Map<Integer, long[]> det = detail.getOrDefault(u, Map.of());
             Map<Integer, Map<String, Long>> jb = jobs.getOrDefault(u, Map.of());
+            Map<Integer, Map<String, long[]>> pr = prod.getOrDefault(u, Map.of());
+            Map<Integer, Long> assets = pd.assets().getOrDefault(u, Map.of());
+            long pGathered = 0, pAdded = 0, pActive = 0, pSales = 0, pClamped = 0;
+            int pDays = 0, pSuspect = 0;
+            Map<String, Long> pJobs = new TreeMap<>();
             long[] v = new long[DetailStore.SIZE];
             long sec = 0, inc = 0, tSec = 0, tInc = 0;
             int tracked = 0;
@@ -130,8 +212,9 @@ public final class Scores {
                 long[] o = on.get(d);
                 long[] dv = det.get(d);
                 Map<String, Long> dj = jb.getOrDefault(d, Map.of());
+                Map<String, long[]> dp = pr.getOrDefault(d, Map.of());
                 boolean isTracked = d >= trackedSince;
-                if (o == null && dv == null && dj.isEmpty()) continue;
+                if (o == null && dv == null && dj.isEmpty() && dp.isEmpty()) continue;
                 long s = o == null ? 0 : o[0], i = o == null ? 0 : o[1];
                 sec += s;
                 inc += i;
@@ -144,16 +227,42 @@ public final class Scores {
                     tInc += i;
                     tracked++;
                 }
-                days.add(new Day(d, s, i, row, new TreeMap<>(dj)));
+                DayProd dayProd = null;
+                if (d >= pd.since()) {
+                    long g = 0, a = 0, cl = 0;
+                    boolean sus = false;
+                    Map<String, Long> byJob = new TreeMap<>();
+                    for (Map.Entry<String, long[]> e : dp.entrySet()) {
+                        long[] c = e.getValue();
+                        g = Production.add(g, c[0]);
+                        a = Production.add(a, c[1]);
+                        cl = Production.add(cl, c[2]);
+                        long t = Production.add(c[0], c[1]);
+                        if (t > 0) byJob.put(e.getKey(), t);
+                        if (Production.suspect(t, pd.cap(e.getKey()))) sus = true;
+                    }
+                    dayProd = new DayProd(g, a, byJob, sus, cl);
+                    pGathered = Production.add(pGathered, g);
+                    pAdded = Production.add(pAdded, a);
+                    pClamped = Production.add(pClamped, cl);
+                    byJob.forEach((k, n) -> pJobs.merge(k, n, Production::add));
+                    if (row != null) pActive += row[DetailStore.ACTIVE];
+                    for (long x : dj.values()) pSales = Production.add(pSales, x);
+                    pDays++;
+                    if (sus) pSuspect++;
+                }
+                Long before = assets.get(d), after = assets.get(d + 1);
+                days.add(new Day(d, s, i, row, new TreeMap<>(dj), dayProd, before != null && after != null ? after - before : null));
             }
             Info info = infos.getOrDefault(u, Info.of(u.toString().substring(0, 8)));
-            players.add(new PlayerScore(u, info.name(), mainJob(jobSum, info.job()), sec, tSec, inc, tInc, v, jobSum, tracked, days, info));
+            Prod p = pDays == 0 ? null : new Prod(pGathered, pAdded, pActive, pSales, pJobs, mainJob(pJobs, null), pDays, pSuspect, pClamped);
+            players.add(new PlayerScore(u, info.name(), mainJob(jobSum, info.job()), sec, tSec, inc, tInc, v, jobSum, tracked, days, info, p));
         }
         players.sort(Comparator.comparingLong(PlayerScore::income).reversed().thenComparing(PlayerScore::name));
-        return new Board(from, to, trackedSince, now, dates, players, jobs(players, jobNames), jobNames);
+        return new Board(from, to, trackedSince, now, dates, players, jobs(players, jobNames), jobNames, pd.since());
     }
 
-    /** The job that brought the most sale income (not OTHER); none: the job they have now; null if neither. */
+    /** The job that brought the most sale income (not OTHER); none: the job they have now; null if neither. (Also 생산액 by job.) */
     static String mainJob(Map<String, Long> income, String current) {
         String best = null;
         long top = 0;
@@ -172,9 +281,15 @@ public final class Scores {
         Map<String, List<PlayerScore>> by = new LinkedHashMap<>();
         for (String j : jobNames.keySet()) by.put(j, new ArrayList<>());
         Map<String, Long> attributed = new HashMap<>();
+        // 생산액 per job: by the players whose main job by production it is
+        Map<String, List<PlayerScore>> prodBy = new HashMap<>();
         for (PlayerScore p : players) {
             by.computeIfAbsent(p.mainJob() == null ? "" : p.mainJob(), k -> new ArrayList<>()).add(p);
             p.jobs().forEach((k, n) -> attributed.merge(k, n, Long::sum));
+            if (p.prod() != null && p.prod().mainJob() != null) {
+                prodBy.computeIfAbsent(p.prod().mainJob(), k -> new ArrayList<>()).add(p);
+                by.computeIfAbsent(p.prod().mainJob(), k -> new ArrayList<>());
+            }
         }
         List<JobScore> out = new ArrayList<>();
         for (Map.Entry<String, List<PlayerScore>> e : by.entrySet()) {
@@ -191,12 +306,20 @@ public final class Scores {
                 for (int k = 0; k < work.length; k++) work[k] += p.v()[DetailStore.WORK + k];
                 if (p.active() >= MIN_ACTIVE && p.perActiveHour() != null) rates.add(p.perActiveHour());
             }
-            if (e.getValue().isEmpty() && attributed.getOrDefault(e.getKey(), 0L) == 0) {
+            List<Double> prates = new ArrayList<>();
+            int pp = 0;
+            long production = 0;
+            for (PlayerScore p : prodBy.getOrDefault(e.getKey(), List.of())) {
+                pp++;
+                production = Production.add(production, p.prod().total());
+                if (p.prod().active() >= MIN_ACTIVE && p.prod().perActiveHour() != null) prates.add(p.prod().perActiveHour());
+            }
+            if (e.getValue().isEmpty() && attributed.getOrDefault(e.getKey(), 0L) == 0 && pp == 0) {
                 out.add(new JobScore(e.getKey(), 0, 0, 0, 0, 0, null, null, 0, 0, 0, work));
                 continue;
             }
             out.add(new JobScore(e.getKey(), e.getValue().size(), active, onl, inc, attributed.getOrDefault(e.getKey(), 0L),
-                    median(rates), top(rates), ores, crops, fish, work));
+                    median(rates), top(rates), ores, crops, fish, work, pp, production, median(prates), top(prates)));
         }
         return out;
     }
@@ -219,7 +342,8 @@ public final class Scores {
 
     public static String json(Board b) {
         Json j = new Json().o();
-        j.put("from", b.from()).put("to", b.to()).put("days", b.days()).put("trackedSince", b.trackedSince()).put("generated", b.generated());
+        j.put("from", b.from()).put("to", b.to()).put("days", b.days()).put("trackedSince", b.trackedSince()).put("generated", b.generated())
+                .put("prodSince", b.prodSince());
         j.strings("dates", b.dates());
         j.key("work").a();
         for (Work w : Work.values()) j.o().put("id", w.id).put("name", w.ko).close();
@@ -236,7 +360,8 @@ public final class Scores {
                     .put("online", s.online()).put("income", s.income()).put("attributed", s.attributed())
                     .put("median", s.median()).put("top", s.top()).put("ores", s.ores()).put("crops", s.crops()).put("fish", s.fish())
                     .put("oresH", s.oresPerHour()).put("cropsH", s.cropsPerHour()).put("fishH", s.fishPerHour())
-                    .longs("work", s.work()).close();
+                    .longs("work", s.work()).put("prodPlayers", s.prodPlayers()).put("production", s.production())
+                    .put("prodMedian", s.prodMedian()).put("prodTop", s.prodTop()).close();
         }
         j.close();
         return j.close().toString();
@@ -257,6 +382,16 @@ public final class Scores {
                 .put("ores", p.v()[DetailStore.ORES]).put("crops", p.v()[DetailStore.CROPS]).put("fish", p.v()[DetailStore.FISH]);
         j.longs("work", java.util.Arrays.copyOfRange(p.v(), DetailStore.WORK, DetailStore.WORK + Work.values().length));
         j.map("jobIncome", p.jobs());
+        Prod pr = p.prod();
+        if (pr == null) j.key("prod").val((String) null);
+        else {
+            j.key("prod").o().put("gathered", pr.gathered()).put("added", pr.added()).put("total", pr.total()).put("active", pr.active())
+                    .put("sales", pr.sales()).put("perActiveH", pr.perActiveHour()).put("ratio", pr.salesRatio()).put("mainJob", pr.mainJob())
+                    .put("mainJobName", pr.mainJob() == null ? "없음" : jobName(b, pr.mainJob())).put("days", pr.days())
+                    .put("suspectDays", pr.suspectDays()).put("clamped", pr.clamped());
+            j.map("jobs", pr.jobs());
+            j.close();
+        }
         Info i = p.info();
         j.strings("jobs", i.jobs()).strings("machines", i.machines()).strings("accessories", i.accessories());
         j.key("daily").a();
@@ -268,6 +403,14 @@ public final class Scores {
                 j.longs("work", java.util.Arrays.copyOfRange(d.v(), DetailStore.WORK, DetailStore.WORK + Work.values().length));
             }
             j.map("jobIncome", d.jobs());
+            j.put("sales", d.sales()).put("asset", d.asset());
+            if (d.prod() == null) j.key("prod").val((String) null);
+            else {
+                j.key("prod").o().put("gathered", d.prod().gathered()).put("added", d.prod().added()).put("total", d.prod().total())
+                        .put("suspect", d.prod().suspect()).put("clamped", d.prod().clamped());
+                j.map("jobs", d.prod().jobs());
+                j.close();
+            }
             j.close();
         }
         j.close();

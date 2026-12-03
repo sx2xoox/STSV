@@ -52,6 +52,8 @@ public final class WorkModule extends EcoModule implements DailyListener {
     static final long SAMPLE_TICKS = 300L;
     static final int SAMPLES_PER_MINUTE = 4;
     static final String SINCE_KEY = "activity.tracking-since";
+    /** The first day 생산액 (production value) was recorded: the days before it say 기록 없음. */
+    static final String PROD_SINCE_KEY = "activity.production-since";
 
     private static final class Session {
         final ActivityTrack track = new ActivityTrack();
@@ -66,6 +68,11 @@ public final class WorkModule extends EcoModule implements DailyListener {
     private DetailStore store;
     private final Map<UUID, Session> sessions = new ConcurrentHashMap<>();
     private final Set<UUID> chatted = ConcurrentHashMap.newKeySet();
+    /** player|job already logged as over its day cap today (one warning a day, not one per event) */
+    private final Set<String> overDay = ConcurrentHashMap.newKeySet();
+    private volatile ProductionCaps caps;
+    /** furnace output -> the dearest input any cooking recipe makes it from (G), built once */
+    private volatile Map<String, Double> smeltInputs;
 
     public WorkModule(EcoPlugin eco) {
         super(eco);
@@ -81,14 +88,21 @@ public final class WorkModule extends EcoModule implements DailyListener {
         store = new DetailStore(core.db());
         store.init(eco.calendar().day());
         trackedSince();
+        productionSince();
         for (Player p : Bukkit.getOnlinePlayers()) sessions.put(p.getUniqueId(), new Session());
         every(SAMPLE_TICKS, this::sampleAll);
         every(1200L, store::flush);
         eco.calendar().onDaily(this);
         eco.onReset(() -> {
             store.reset();
+            overDay.clear();
             sessions.replaceAll((k, v) -> new Session());
         });
+    }
+
+    @Override
+    public void reload() {
+        caps = null;   // worked out again from the reloaded content on the next event
     }
 
     @Override
@@ -111,8 +125,18 @@ public final class WorkModule extends EcoModule implements DailyListener {
         return today;
     }
 
+    /** The first day with 생산액 (set the first time this ran; a reset starts it again). */
+    public int productionSince() {
+        long v = eco.kv().getLong(PROD_SINCE_KEY, 0);
+        if (v > 0) return (int) v;
+        int today = eco.calendar().day();
+        eco.kv().set(PROD_SINCE_KEY, today);
+        return today;
+    }
+
     @Override
     public void newDay(int day, long dayStart) {
+        overDay.clear();
         // what is left of the old day (a part minute, held look-only minutes) goes to the old day
         for (Map.Entry<UUID, Session> e : sessions.entrySet()) {
             Session s = e.getValue();
@@ -248,6 +272,160 @@ public final class WorkModule extends EcoModule implements DailyListener {
     private double unitValue(String item) {
         ShopCatalog.SellEntry e = eco.shop() == null ? null : eco.shop().catalog().sell().get(item);
         return e == null ? 1 : e.base();
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // 생산액 (production value): creation events only (see Production)
+    // ------------------------------------------------------------------------------------------
+
+    /** shop.yml sell base of an item, 0 if the shop does not buy it (the reference price of JobIncome and the asset tracker). */
+    public double price(String item) {
+        ShopCatalog.SellEntry e = eco.shop() == null || item == null ? null : eco.shop().catalog().sell().get(item);
+        return e == null ? 0 : e.base();
+    }
+
+    /** The caps (from the content, config admin-production), worked out on first use and again after a reload. */
+    public ProductionCaps caps() {
+        ProductionCaps c = caps;
+        if (c != null) return c;
+        var cfg = eco.getConfig();
+        Map<String, Long> over = new java.util.HashMap<>();
+        var oc = cfg.getConfigurationSection("admin-production.event-cap");
+        if (oc != null) for (String k : oc.getKeys(false)) over.put(k, oc.getLong(k));
+        Map<String, Long> day = new java.util.HashMap<>();
+        var dc = cfg.getConfigurationSection("admin-production.day-cap");
+        long dayDefault = 0;
+        if (dc != null) {
+            for (String k : dc.getKeys(false)) {
+                if (k.equals("default")) dayDefault = dc.getLong(k);
+                else day.put(k, dc.getLong(k));
+            }
+        }
+        java.util.Collection<dev.stsv.core.crop.CropSpec> crops = core.crops() == null ? List.of() : core.crops().specs().values();
+        ProductionCaps.Content content = new ProductionCaps.Content(eco.jobs().spec(),
+                eco.machines() == null ? Map.of() : eco.machines().specs(), eco.fishing().spec(),
+                eco.traps() == null ? dev.stsv.economy.fishing.TrapSpec.parse(new org.bukkit.configuration.file.YamlConfiguration(), new java.util.ArrayList<>()) : eco.traps().spec(),
+                eco.schools() == null ? dev.stsv.economy.fishing.SchoolSpec.NONE : eco.schools().spec(), crops);
+        c = ProductionCaps.derive(content, this::price, cfg.getDouble("admin-production.event-cap-factor", 2), over, day, dayDefault);
+        caps = c;
+        eco.getLogger().info("[관리자 성적] 생산액 한 번 상한(G): " + new java.util.TreeMap<>(c.event()) + ", 기계별 " + new java.util.TreeMap<>(c.machine())
+                + ", 하루 의심선: " + new java.util.TreeMap<>(c.day()) + " 그 밖 " + c.dayDefault());
+        return c;
+    }
+
+    private boolean prodOn() {
+        return store != null && eco.getConfig().getBoolean("admin-production.enabled", true);
+    }
+
+    /** Rule 2: survival or adventure, not vanished (the vanish plugins' "vanished" metadata), not in the tutorial. */
+    @SuppressWarnings("deprecation")
+    public boolean eligible(Player p) {
+        if (p == null) return false;
+        boolean vanished = false;
+        for (var v : p.getMetadata("vanished")) if (v.asBoolean()) vanished = true;
+        return Production.eligible(p.getGameMode(), vanished, eco.guide() != null && eco.guide().active(p));
+    }
+
+    /** Items a job action just created for this player (dropped at the spot or put in their bag): their worth, once. */
+    public void gathered(Player p, Production.Source src, List<ItemStack> items) {
+        if (items == null || items.isEmpty()) return;
+        Map<String, Long> lines = new java.util.LinkedHashMap<>();
+        for (ItemStack it : items) {
+            if (it == null || it.isEmpty() || dev.stsv.economy.util.Items.shopBought(it) || dev.stsv.economy.util.Items.trial(it)) continue;
+            lines.merge(dev.stsv.economy.util.Items.key(it), (long) it.getAmount(), Long::sum);
+        }
+        gathered(p, src, lines);
+    }
+
+    /** As {@link #gathered(Player, Production.Source, List)}, by item id and count. */
+    public void gathered(Player p, Production.Source src, Map<String, Long> lines) {
+        if (lines.isEmpty() || !prodOn() || !eligible(p)) return;
+        long cap = caps().event(src);
+        Production.Gathered g = Production.gathered(lines, this::price, this::jobOf, src.job, cap);
+        if (g.clamped()) {
+            eco.getLogger().warning("[관리자 성적] 생산액 상한에 걸림 (잘라 씀): " + p.getName() + " " + src.id + " " + lines + " = " + g.raw() + "G > 상한 " + cap + "G");
+        }
+        for (Map.Entry<String, Long> e : g.byJob().entrySet()) record(p.getUniqueId(), p.getName(), e.getKey(), e.getValue(), 0, g.clamped());
+    }
+
+    /**
+     * A machine batch just finished (MachineModule): out x outCount made, inputs worth usedValue used up. op = the lane's operator
+     * (who gets the XP); job = the machine's job (none: the product's). Offline operators count (machines run on their own).
+     */
+    public void machineBatch(UUID op, String machine, String job, String out, long outCount, long usedValue) {
+        if (op == null || !prodOn()) return;
+        Player p = Bukkit.getPlayer(op);
+        if (p != null && !eligible(p)) return;
+        long cap = caps().machine(machine);
+        long outValue = Production.value(price(out), outCount);
+        Production.Added a = Production.added(outValue, usedValue, cap);
+        String who = p != null ? p.getName() : op.toString();
+        if (a.loss()) eco.getLogger().warning("[관리자 성적] 재료가 완성품보다 비쌈 (0 으로 셈, 내용 확인): " + machine + " " + out + " x" + outCount
+                + " = " + outValue + "G < 재료 " + usedValue + "G (" + who + ")");
+        if (a.clamped()) eco.getLogger().warning("[관리자 성적] 생산액 상한에 걸림 (잘라 씀): " + who + " 기계 " + machine + " " + out + " x" + outCount
+                + " 더한 값 " + a.raw() + "G > 상한 " + cap + "G");
+        String j = job != null ? job : jobOf(out);
+        record(op, who, j == null ? JobIncome.OTHER : j, 0, a.value(), a.clamped());
+    }
+
+    /** Taken out of a furnace (FurnaceExtractEvent): value added = output - the dearest input any recipe makes it from. */
+    public void smelted(Player p, String out, long count) {
+        if (!prodOn() || count <= 0 || price(out) <= 0 || !eligible(p)) return;
+        long outValue = Production.value(price(out), count);
+        long in = Production.value(smeltInputs().getOrDefault(out, 0.0), count);
+        long cap = caps().event(Production.Source.SMELT);
+        Production.Added a = Production.added(outValue, in, cap);
+        if (a.loss()) eco.getLogger().warning("[관리자 성적] 화로 재료가 결과보다 비쌈 (0 으로 셈): " + out + " x" + count + " " + outValue + "G < " + in + "G");
+        if (a.clamped()) eco.getLogger().warning("[관리자 성적] 생산액 상한에 걸림 (잘라 씀): " + p.getName() + " smelt " + out + " x" + count
+                + " = " + a.raw() + "G > 상한 " + cap + "G");
+        String j = jobOf(out);
+        record(p.getUniqueId(), p.getName(), j == null ? JobIncome.OTHER : j, 0, a.value(), a.clamped());
+    }
+
+    /** A pen's fish taken out: what is new over the fish and feed put in (owed, G). Returns what is still owed after. */
+    public long penTaken(Player p, String item, long count, long owed) {
+        long out = Production.value(price(item), count);
+        long[] r = Production.repay(out, owed);
+        if (!prodOn() || !eligible(p) || r[0] <= 0) return r[1];
+        long cap = caps().event(Production.Source.PEN);
+        Production.Added a = Production.added(r[0], 0, cap);
+        if (a.clamped()) eco.getLogger().warning("[관리자 성적] 생산액 상한에 걸림 (잘라 씀): " + p.getName() + " pen " + item + " x" + count
+                + " = " + a.raw() + "G > 상한 " + cap + "G");
+        String j = jobOf(item);
+        record(p.getUniqueId(), p.getName(), j == null ? "fisher" : j, a.value(), 0, a.clamped());
+        return r[1];
+    }
+
+    private void record(UUID u, String name, String job, long gathered, long added, boolean clamped) {
+        store.addProduction(u, job, gathered, added, clamped);
+        long cap = caps().day(job);
+        long total = store.production(u, job);
+        if (Production.suspect(total, cap) && overDay.add(u + "|" + job)) {
+            eco.getLogger().warning("[관리자 성적] 생산액 의심: " + name + " " + job + " 오늘 " + total + "G > 하루 의심선 " + cap
+                    + "G (계속 기록하고 성적에 '의심' 표시)");
+        }
+    }
+
+    /** furnace output -> the dearest of the inputs that cook into it (any furnace, smoker, blast furnace or campfire recipe). */
+    private Map<String, Double> smeltInputs() {
+        Map<String, Double> m = smeltInputs;
+        if (m != null) return m;
+        Map<String, Double> out = new java.util.HashMap<>();
+        java.util.Iterator<org.bukkit.inventory.Recipe> it = Bukkit.recipeIterator();
+        while (it.hasNext()) {
+            if (!(it.next() instanceof org.bukkit.inventory.CookingRecipe<?> r)) continue;
+            String key = dev.stsv.economy.util.Items.key(r.getResult());
+            double top = 0;
+            org.bukkit.inventory.RecipeChoice ch = r.getInputChoice();
+            if (ch instanceof org.bukkit.inventory.RecipeChoice.MaterialChoice mc) {
+                for (Material mat : mc.getChoices()) top = Math.max(top, price(mat.getKey().asString()));
+            } else if (ch instanceof org.bukkit.inventory.RecipeChoice.ExactChoice ec) {
+                for (ItemStack s : ec.getChoices()) top = Math.max(top, price(dev.stsv.economy.util.Items.key(s)));
+            }
+            out.merge(key, top, Math::max);
+        }
+        smeltInputs = out;
+        return out;
     }
 
     // ------------------------------------------------------------------------------------------

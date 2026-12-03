@@ -26,10 +26,24 @@ public final class DetailStore {
 
     public record JobRow(int day, UUID player, String job, long income) {}
 
+    /**
+     * 생산액 of one player in one job on one day ({@link Production}): gathered = G of what they gathered, added = G their
+     * machines and furnaces added, events = how many events, clamped = how many of them were cut to their cap.
+     */
+    public record ProdRow(int day, UUID player, String job, long gathered, long added, long events, long clamped) {
+        public long total() {
+            return Production.add(gathered, added);
+        }
+    }
+
+    /** Indexes of an in-memory production counter. */
+    static final int P_GATHERED = 0, P_ADDED = 1, P_EVENTS = 2, P_CLAMPED = 3;
+
     private final Db db;
     private int today = -1;
     private final Map<UUID, long[]> rows = new ConcurrentHashMap<>();
     private final Map<UUID, Map<String, Long>> income = new ConcurrentHashMap<>();
+    private final Map<UUID, Map<String, long[]>> prod = new ConcurrentHashMap<>();
     private final Set<UUID> dirty = ConcurrentHashMap.newKeySet();
 
     public DetailStore(Db db) {
@@ -43,7 +57,11 @@ public final class DetailStore {
                 "CREATE TABLE IF NOT EXISTS eco_activity_detail (day INT NOT NULL, player CHAR(36) NOT NULL, " + cols
                         + "PRIMARY KEY (day, player))",
                 "CREATE TABLE IF NOT EXISTS eco_activity_job (day INT NOT NULL, player CHAR(36) NOT NULL, job VARCHAR(32) NOT NULL, "
-                        + "income BIGINT NOT NULL, PRIMARY KEY (day, player, job))")));
+                        + "income BIGINT NOT NULL, PRIMARY KEY (day, player, job))"),
+                // 2: 생산액 (production value), per job
+                List.of("CREATE TABLE IF NOT EXISTS eco_activity_prod (day INT NOT NULL, player CHAR(36) NOT NULL, job VARCHAR(32) NOT NULL, "
+                        + "gathered BIGINT NOT NULL DEFAULT 0, value_added BIGINT NOT NULL DEFAULT 0, events BIGINT NOT NULL DEFAULT 0, "
+                        + "clamped BIGINT NOT NULL DEFAULT 0, PRIMARY KEY (day, player, job))")));
         load(day);
     }
 
@@ -51,11 +69,21 @@ public final class DetailStore {
         today = day;
         rows.clear();
         income.clear();
+        prod.clear();
         dirty.clear();
         for (Row r : db.sync(c -> Db.query(c, select() + " WHERE day = ?", DetailStore::row, day))) rows.put(r.player(), r.v());
         for (JobRow r : db.sync(c -> Db.query(c, "SELECT day, player, job, income FROM eco_activity_job WHERE day = ?", DetailStore::jobRow, day))) {
             income.computeIfAbsent(r.player(), k -> new ConcurrentHashMap<>()).put(r.job(), r.income());
         }
+        for (ProdRow r : db.sync(c -> Db.query(c, PROD_SELECT + " WHERE day = ?", DetailStore::prodRow, day))) {
+            prod.computeIfAbsent(r.player(), k -> new ConcurrentHashMap<>()).put(r.job(), new long[]{r.gathered(), r.added(), r.events(), r.clamped()});
+        }
+    }
+
+    static final String PROD_SELECT = "SELECT day, player, job, gathered, value_added, events, clamped FROM eco_activity_prod";
+
+    static ProdRow prodRow(java.sql.ResultSet rs) throws java.sql.SQLException {
+        return new ProdRow(rs.getInt(1), UUID.fromString(rs.getString(2)), rs.getString(3), rs.getLong(4), rs.getLong(5), rs.getLong(6), rs.getLong(7));
     }
 
     private static String select() {
@@ -105,6 +133,29 @@ public final class DetailStore {
         dirty.add(player);
     }
 
+    /** A production event's G for one job (gathered or value added), counted once; clamped = it was cut to its cap. */
+    public void addProduction(UUID player, String job, long gathered, long added, boolean clamped) {
+        if (gathered <= 0 && added <= 0 && !clamped) return;
+        long[] c = prod.computeIfAbsent(player, k -> new ConcurrentHashMap<>()).computeIfAbsent(job, k -> new long[4]);
+        synchronized (c) {
+            c[P_GATHERED] = Production.add(c[P_GATHERED], gathered);
+            c[P_ADDED] = Production.add(c[P_ADDED], added);
+            c[P_EVENTS] = Production.add(c[P_EVENTS], 1);
+            if (clamped) c[P_CLAMPED] = Production.add(c[P_CLAMPED], 1);
+        }
+        dirty.add(player);
+    }
+
+    /** Today's 생산액 of a player in a job so far (gathered + added). */
+    public long production(UUID player, String job) {
+        Map<String, long[]> m = prod.get(player);
+        long[] c = m == null ? null : m.get(job);
+        if (c == null) return 0;
+        synchronized (c) {
+            return Production.add(c[P_GATHERED], c[P_ADDED]);
+        }
+    }
+
     public void flush() {
         for (UUID u : List.copyOf(dirty)) save(u);
     }
@@ -123,6 +174,17 @@ public final class DetailStore {
         if (inc != null) {
             for (Map.Entry<String, Long> e : inc.entrySet()) {
                 db.execute(db.upsert("eco_activity_job", List.of("day", "player", "job"), List.of("income")), today, player.toString(), e.getKey(), e.getValue());
+            }
+        }
+        Map<String, long[]> pr = prod.get(player);
+        if (pr != null) {
+            for (Map.Entry<String, long[]> e : pr.entrySet()) {
+                long[] c;
+                synchronized (e.getValue()) {
+                    c = e.getValue().clone();
+                }
+                db.execute(db.upsert("eco_activity_prod", List.of("day", "player", "job"), List.of("gathered", "value_added", "events", "clamped")),
+                        today, player.toString(), e.getKey(), c[P_GATHERED], c[P_ADDED], c[P_EVENTS], c[P_CLAMPED]);
             }
         }
     }
@@ -146,6 +208,16 @@ public final class DetailStore {
         return out;
     }
 
+    public List<ProdRow> todayProduction() {
+        List<ProdRow> out = new ArrayList<>();
+        prod.forEach((k, m) -> m.forEach((job, c) -> {
+            synchronized (c) {
+                out.add(new ProdRow(today, k, job, c[P_GATHERED], c[P_ADDED], c[P_EVENTS], c[P_CLAMPED]));
+            }
+        }));
+        return out;
+    }
+
     public CompletableFuture<List<Row>> rows(int from, int to) {
         return db.async(c -> Db.query(c, select() + " WHERE day >= ? AND day <= ?", DetailStore::row, from, to));
     }
@@ -158,8 +230,10 @@ public final class DetailStore {
     public void reset() {
         rows.clear();
         income.clear();
+        prod.clear();
         dirty.clear();
         db.execute("DELETE FROM eco_activity_detail");
         db.execute("DELETE FROM eco_activity_job");
+        db.execute("DELETE FROM eco_activity_prod");
     }
 }

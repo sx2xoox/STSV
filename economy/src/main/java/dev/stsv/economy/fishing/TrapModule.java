@@ -256,6 +256,11 @@ public final class TrapModule extends EcoModule {
         }
         store.save(t);   // a trap that stood full moved on to now in catchUp: its next catch is a whole cycle away
         xp.forEach((item, n) -> eco.jobs().rewardAction(p, "trap", item, n));
+        if (eco.work() != null && !xp.isEmpty()) {   // 관리자 성적 생산액: what the trap caught, as it comes out (once)
+            Map<String, Long> made = new java.util.LinkedHashMap<>();
+            xp.forEach((item, n) -> made.put(item, (long) n));
+            eco.work().gathered(p, dev.stsv.economy.stats.Production.Source.TRAP, made);
+        }
         long cycle = TrapSpec.cycleMs(spec.trap().minutes(), effect(t.owner, "trap-speed"));
         int stored = t.storedCount();
         long next = TrapSpec.untilNext(t.last, now, cycle, stored, storage(t.owner));
@@ -299,6 +304,7 @@ public final class TrapModule extends EcoModule {
             } else {
                 hand.subtract(n);
                 t.feed += n;
+                t.input = dev.stsv.economy.stats.Production.add(t.input, worth(FEED, n));   // 생산액: feed put in is not new
                 p.playSound(p.getLocation(), Sound.ENTITY_GENERIC_SPLASH, 0.5f, 1.4f);
                 p.sendMessage(Lang.msg("fishing.pen-fed", "count", n, "feed", t.feed, "max", pen.feed()));
             }
@@ -313,6 +319,7 @@ public final class TrapModule extends EcoModule {
                     hand.subtract(n);
                     t.species = kind.id();
                     t.count += n;
+                    t.input = dev.stsv.economy.stats.Production.add(t.input, worth(kind.item(), n));   // 생산액: fish put in are not new
                     p.playSound(p.getLocation(), Sound.ENTITY_FISH_SWIM, 0.8f, 1.0f);
                     p.sendMessage(Lang.msg(t.count < pen.seed() ? "fishing.pen-seed-more" : "fishing.pen-seeded",
                             "fish", kind.name(), "count", t.count, "max", pen.capacity(), "seed", pen.seed()));
@@ -333,6 +340,8 @@ public final class TrapModule extends EcoModule {
             if (took > 0) {
                 t.count -= took;   // a pen that stood full moved on to now in growUp: it grows again a cycle from now
                 eco.jobs().rewardAction(p, "trap", s.item(), took);
+                // 관리자 성적 생산액: what the pen grew, over the fish and feed put in (those are paid back first)
+                if (eco.work() != null) t.input = eco.work().penTaken(p, s.item(), took, t.input);
                 p.playSound(p.getLocation(), Sound.ENTITY_FISHING_BOBBER_RETRIEVE, 0.8f, 1.0f);
                 p.sendMessage(Lang.msg("fishing.pen-took", "fish", s.name(), "count", took, "left", t.count, "feed", t.feed));
             } else {
@@ -342,6 +351,7 @@ public final class TrapModule extends EcoModule {
             status(p, t);
         }
         if (t.count <= 0) t.species = null;
+        if (t.count <= 0 && t.feed <= 0) t.input = 0;   // empty: nothing left that was put in
         store.save(t);
     }
 
@@ -430,6 +440,11 @@ public final class TrapModule extends EcoModule {
             }
             for (ItemStack it : drops) at.getWorld().dropItemNaturally(at, it);
         }
+    }
+
+    /** The shop's base worth of n of an item (G): what a pen's inputs are counted at. */
+    private long worth(String item, long n) {
+        return eco.work() == null ? 0 : dev.stsv.economy.stats.Production.value(eco.work().price(item), n);
     }
 
     /** A water's name: its codex group's (fish.yml groups: 바다, 깊은 바다, 강...). */
