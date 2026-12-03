@@ -206,12 +206,12 @@ class DockTest {
         System.out.println("[적재 무게] 완제품 " + g.finished().size() + "종, 무게 1 에 " + lo + " ~ " + hi + " G, 최소 무게에 걸린 것 " + clamped);
         // the default ratio (docks.price-ratio 0.9), not a dock's own: base x 0.9 / 500
         assertEquals(0.9, g.ratio(), 1e-9);
-        assertEquals(179 * 0.9 / 500, w.weight("economy:polished_pearl"), 1e-9, "연마 진주 (was 0.2: 805 G per weight)");
+        assertEquals(358 * 0.9 / 500, w.weight("economy:polished_pearl"), 1e-9, "연마 진주 (was 0.2: 805 G per weight)");
         assertEquals(68 * 0.9 / 500, w.weight("economy:stone_lantern"), 1e-9, "석등 (was 8: 8 G per weight)");
         assertEquals(231 * 0.9 / 500, w.weight("economy:ruby_ring"), 1e-9, "루비 반지");
         assertEquals(77 * 0.9 / 500, w.weight("economy:kimchi"), 1e-9, "김치");
         assertEquals(151 * 0.9 / 500, w.weight("economy:oak_barrel"), 1e-9, "참나무통");
-        assertEquals(2836 * 0.9 / 500, w.weight("economy:jeweled_crown"), 1e-9, "보석 왕관: dear, so heavy");
+        assertEquals(3695 * 0.9 / 500, w.weight("economy:jeweled_crown"), 1e-9, "보석 왕관: dear, so heavy");
         assertTrue(w.weight("economy:flour") > 0 && !w.isRaw("economy:flour"), "flour: a recipe input, but the dock buys it");
         assertTrue(w.weight("economy:cut_diamond") > 0 && !w.isRaw("economy:cut_diamond"), "an intermediate the dock buys");
         // a dock paying more (/관리자 하역장 가격 110) pays more per weight; the weights stay as they are (one table for every dock)
@@ -320,9 +320,9 @@ class DockTest {
             // and a load of a good that is not slot-limited comes close to it
             assertTrue(most >= payload * 500 * 0.98, e.getKey() + ": " + most + " of " + payload * 500);
         }
-        // 연마 진주 (0.32) and 석등 (0.12): before 805 G and 8 G per weight, now the same on a 배달 오토바이 (60, 54 slots)
+        // 연마 진주 (0.64 since 2026-12: 358 G) and 석등 (0.12): before 805 G and 8 G per weight, now the same on a 배달 오토바이 (60, 54 slots)
         Haul scooterPearls = best("economy:polished_pearl", 60, 54, g, w), scooterLanterns = best("economy:stone_lantern", 60, 54, g, w);
-        assertEquals(186, scooterPearls.count(), "60 / 0.3222");
+        assertEquals(93, scooterPearls.count(), "60 / 0.6444");
         assertEquals(490, scooterLanterns.count(), "60 / 0.1224");
         for (Haul h : List.of(scooterPearls, scooterLanterns)) assertEquals(30_000, h.value(), 300, h.toString());
         // 1톤 트럭 (1000, 450 slots) and 탑차 (2500, 720): 500,000 G and 1,250,000 G of anything dear enough

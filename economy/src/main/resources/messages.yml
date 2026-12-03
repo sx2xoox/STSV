@@ -889,6 +889,7 @@ fishing:
   result-tournament: "<{color}>{rarity} <dark_gray>· <aqua>{grade}"
   caught: "<gray>낚았다! <{color}>{fish} <dark_gray>({rarity})<gray>{count}"
   caught-pearl: "<gray>바다 밑에서 <white>진주<gray>를 건졌다!{count}"
+  full-catch-twice: "<aqua>만선! <white>한 마리 더"
   new-species: "<aqua>새 어종! <white>{fish} <gray>· /도감 에 내면 등록"
   group-done: "<gold>{player}<yellow>님이 도감에 <gold>{group}<yellow> 물고기를 모두 등록했습니다!"
   all-done: "<gold><b>{player}님이 도감에 모든 물고기를 등록해 [강태공]이 되었습니다!</b>"

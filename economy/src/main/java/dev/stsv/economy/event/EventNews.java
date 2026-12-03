@@ -40,6 +40,21 @@ public final class EventNews {
         return Math.max(0, product(events, now, "school-factor", null));
     }
 
+    /** 만선 at sea: a rod's wait for a bite x this (rod-bite: 0.8 = a fifth sooner), 1 when no running event says so. */
+    public static double rodBite(Collection<ActiveEvent> events, long now) {
+        return Math.clamp(product(events, now, "rod-bite", null), 0.1, 1);
+    }
+
+    /** 만선 at sea: the chance a rod's common or uncommon catch comes up twice (rod-double; several events: 1 - (1 - a)(1 - b)). */
+    public static double rodDouble(Collection<ActiveEvent> events, long now) {
+        double miss = 1;
+        for (ActiveEvent e : events) {
+            if (!e.runningAt(now) || e.param("rod-double") == null) continue;
+            miss *= 1 - Math.clamp(e.number("rod-double", 0), 0, 1);
+        }
+        return 1 - miss;
+    }
+
     /** The /소식 "지난 결과" log (newest first, one per line): this entry in front, at most max kept. */
     public static String appendLog(String log, String entry, int max) {
         List<String> out = new ArrayList<>();

@@ -209,12 +209,13 @@ public final class FishingModule extends EcoModule {
             // the wait for a bite is vanilla's (Lure as vanilla); a fisher's is shorter by the job's "bite" cut
             double cut = eco.jobs().effect(u, "fisher", "bite");
             double bite = eco.accessories() == null ? 0 : Math.clamp(eco.accessories().value(u, "bite"), 0, 0.9);   // 장신구 손맛 (after the job's)
-            if (cut <= 0 && bite <= 0) return;
+            double sea = SeaEvents.rodBite(castAtSea(p));   // 만선 (사건): bites come sooner at sea, for anyone
+            if (cut <= 0 && bite <= 0 && sea >= 1) return;
             ItemStack rod = p.getInventory().getItem(e.getHand() == null ? org.bukkit.inventory.EquipmentSlot.HAND : e.getHand());
             int lure = rod == null ? 0 : rod.getEnchantmentLevel(org.bukkit.enchantments.Enchantment.LURE);
-            int[] wait = FishSpec.waitTicks(lure, Math.max(0, cut));
+            int[] wait = SeaEvents.scaleWait(FishSpec.waitTicks(lure, Math.max(0, cut)), (1 - bite) * sea);
             e.getHook().setApplyLure(false);   // Lure is in the range already
-            e.getHook().setWaitTime(Math.max(1, (int) Math.round(wait[0] * (1 - bite))), Math.max(1, (int) Math.round(wait[1] * (1 - bite))));
+            e.getHook().setWaitTime(wait[0], wait[1]);
             return;
         }
         // reeled in while the float was under (vanilla's catch): ours to fill
@@ -253,6 +254,12 @@ public final class FishingModule extends EcoModule {
         e.getHook().remove();
         EquipmentSlot hand = e.getHand() == EquipmentSlot.OFF_HAND ? EquipmentSlot.OFF_HAND : EquipmentSlot.HAND;
         land(p, s, hand, habitat, true);
+        // 만선 (사건): at sea a common or uncommon catch may come up twice
+        if (spec.rarities().get(s.rarity()).index() <= 1 && !s.id().equals("pearl")
+                && rnd.nextDouble() < SeaEvents.rodDouble(atSea(b.getBiome().getKey().asString(), underground))) {
+            land(p, s, hand, habitat, false);
+            dev.stsv.core.hud.HudModule.flash(p, Lang.mm("fishing.full-catch-twice"));
+        }
         var acc = eco.accessories();
         if (acc != null) {
             acc.activity(u, "fish", 1);
@@ -266,6 +273,28 @@ public final class FishingModule extends EcoModule {
                 p.playSound(p.getLocation(), org.bukkit.Sound.BLOCK_CONDUIT_ACTIVATE, 0.6f, 1.6f);
             });
         }
+    }
+
+    /** Is this water the sea of the 만선 (where the schools come up)? */
+    private boolean atSea(String biomeKey, boolean underground) {
+        SchoolModule schools = eco.schools();
+        return SeaEvents.sea(biomeKey, underground, schools == null ? null : schools.spec());
+    }
+
+    /**
+     * A rod just cast (the hook is still in the air): at sea if the angler stands in a sea biome or one a few blocks ahead of them is
+     * (casting from a beach), and they are not underground.
+     */
+    private boolean castAtSea(Player p) {
+        if (SeaEvents.rodBite(true) >= 1) return false;   // no 만선: nothing to look up
+        Location at = p.getLocation();
+        Block feet = at.getBlock();
+        boolean underground = feet.getLightFromSky() == 0 && feet.getY() < at.getWorld().getSeaLevel() - 8;
+        if (atSea(feet.getBiome().getKey().asString(), underground)) return true;
+        org.bukkit.util.Vector ahead = at.getDirection().setY(0);
+        if (ahead.lengthSquared() < 1e-6) return false;
+        Location front = at.clone().add(ahead.normalize().multiply(6));
+        return atSea(front.getBlock().getBiome().getKey().asString(), underground);
     }
 
     /** A pearl comes up as a rare bite of the sea or of a river. */

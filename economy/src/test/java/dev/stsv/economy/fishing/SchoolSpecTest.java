@@ -27,9 +27,10 @@ class SchoolSpecTest {
 
     /**
      * A fisher of Lv20 fishing with a rod for an hour, at base price (tools/parity jobs_model.fishing_hour on the best three waters,
-     * Lure III, x ROD_HOUR 0.75: 21,402 G of stopwatch fishing an hour = 16,051 G). The 통통배 working schools earns about this.
+     * Lure III, x ROD_HOUR 0.75: 42,804 G of stopwatch fishing an hour = 32,102 G; 2026-12 fish x2). The 통통배 working schools
+     * earns about this.
      */
-    static final double ROD_LV20_HOUR = 16_051;
+    static final double ROD_LV20_HOUR = 32_102;
     /**
      * Seconds from one worked-out school to the next (finding it with the detector or by eye, sailing there, the net going down
      * again): the slower boats with the shorter (or no) detector take longer. The income model's only guess (README "어군 조업").
@@ -224,11 +225,11 @@ class SchoolSpecTest {
         }
         double boat = hourly(s, f, "stsv:fishing_boat"), coastal = hourly(s, f, "stsv:coastal_boat"), trawler = hourly(s, f, "stsv:trawler");
         assertEquals(1, boat / ROD_LV20_HOUR, 0.10, "통통배 " + Math.round(boat) + " G/h vs the Lv20 rod's " + ROD_LV20_HOUR);
-        assertEquals(40_000, coastal, 4_000, "연안 어선");
-        assertEquals(78_000, trawler, 7_800, "트롤 어선");
+        assertEquals(80_000, coastal, 8_000, "연안 어선");
+        assertEquals(156_000, trawler, 15_600, "트롤 어선");
         assertTrue(coastal >= 2 * boat && trawler >= 1.8 * coastal);
-        // a raft or a rowboat in a school: a little on top of fishing, never a living (under a non-fisher's rod hour, 2,636 G)
-        assertTrue(hourly(s, f, "stsv:rowboat") < 6_000);
+        // a raft or a rowboat in a school: a little on top of fishing, never a living (under a non-fisher's rod hour, 5,272 G)
+        assertTrue(hourly(s, f, "stsv:rowboat") < 12_000);
         for (String b : List.of("stsv:fishing_boat", "stsv:coastal_boat", "stsv:trawler")) {
             SchoolSpec.Band home = s.band(HOME.get(b));
             double spot = net(b)[1];

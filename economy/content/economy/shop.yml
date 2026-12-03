@@ -87,115 +87,115 @@ sell:
     name: "수산물"
     icon: economy:mackerel
     items:
-      cod: { base: 5, q: 64, job: fisher }
-      salmon: { base: 5, q: 64, job: fisher }
-      tropical_fish: { base: 6, q: 32, job: fisher }
-      pufferfish: { base: 6, q: 32, job: fisher }
+      cod: { base: 10, q: 32, job: fisher }
+      salmon: { base: 10, q: 32, job: fisher }
+      tropical_fish: { base: 12, q: 32, job: fisher }
+      pufferfish: { base: 12, q: 32, job: fisher }
       # ── 낚시 (fish.yml, economy_fish.py 가 씀)
-      economy:mackerel: { base: 5, q: 64, job: fisher }   # 고등어
-      economy:horse_mackerel: { base: 5, q: 64, job: fisher }   # 전갱이
-      economy:sardine: { base: 5, q: 64, job: fisher }   # 정어리
-      economy:saury: { base: 5, q: 64, job: fisher }   # 꽁치
-      economy:rockfish: { base: 14, q: 32, job: fisher }   # 우럭
-      economy:flatfish: { base: 18, q: 16, job: fisher }   # 광어
-      economy:greenling: { base: 11, q: 32, job: fisher }   # 노래미
-      economy:filefish: { base: 12, q: 32, job: fisher }   # 쥐치
-      economy:yellowtail: { base: 60, q: 8, job: fisher }   # 방어
-      economy:hairtail: { base: 53, q: 8, job: fisher }   # 갈치
-      economy:pollack: { base: 5, q: 64, job: fisher }   # 명태
-      economy:monkfish: { base: 21, q: 16, job: fisher }   # 아귀
-      economy:black_rockfish: { base: 12, q: 32, job: fisher }   # 볼락
-      economy:skate: { base: 23, q: 16, job: fisher }   # 홍어
-      economy:croaker: { base: 90, q: 8, job: fisher }   # 민어
-      economy:octopus: { base: 83, q: 8, job: fisher }   # 문어
-      economy:giant_squid: { base: 120, q: 8, job: fisher }   # 대왕오징어
-      economy:marlin: { base: 780, q: 2, job: fisher }   # 청새치
-      economy:lantern_angler: { base: 720, q: 2, job: fisher }   # 초롱아귀
-      economy:damselfish: { base: 5, q: 64, job: fisher }   # 자리돔
-      economy:clownfish: { base: 6, q: 32, job: fisher }   # 흰동가리
-      economy:butterflyfish: { base: 12, q: 32, job: fisher }   # 나비고기
-      economy:tang: { base: 14, q: 32, job: fisher }   # 쥐돔
-      economy:lionfish: { base: 20, q: 16, job: fisher }   # 쏠배감펭
-      economy:mahi_mahi: { base: 75, q: 8, job: fisher }   # 만새기
-      economy:sunfish: { base: 113, q: 8, job: fisher }   # 개복치
-      economy:yellowfin_tuna: { base: 98, q: 8, job: fisher }   # 황다랑어
-      economy:sailfish: { base: 750, q: 2, job: fisher }   # 돛새치
-      economy:whale_shark: { base: 900, q: 2, job: fisher }   # 고래상어
-      economy:herring: { base: 5, q: 64, job: fisher }   # 청어
-      economy:sandfish: { base: 5, q: 64, job: fisher }   # 도루묵
-      economy:atka_mackerel: { base: 12, q: 32, job: fisher }   # 임연수어
-      economy:sand_lance: { base: 9, q: 32, job: fisher }   # 양미리
-      economy:snow_crab: { base: 90, q: 8, job: fisher }   # 대게
-      economy:king_crab: { base: 120, q: 8, job: fisher }   # 킹크랩
-      economy:greenland_shark: { base: 825, q: 2, job: fisher }   # 그린란드상어
-      economy:pale_chub: { base: 3, q: 64, job: fisher }   # 피라미
-      economy:crucian_carp: { base: 5, q: 64, job: fisher }   # 붕어
-      economy:carp: { base: 15, q: 16, job: fisher }   # 잉어
-      economy:catfish: { base: 17, q: 16, job: fisher }   # 메기
-      economy:bitterling: { base: 9, q: 32, job: fisher }   # 납자루
-      economy:mandarin_fish: { base: 68, q: 8, job: fisher }   # 쏘가리
-      economy:kkeokji: { base: 45, q: 16, job: fisher }   # 꺽지
-      economy:bagrid_catfish: { base: 42, q: 16, job: fisher }   # 동자개
-      economy:dragon_carp: { base: 675, q: 2, job: fisher }   # 용잉어
-      economy:smelt: { base: 3, q: 64, job: fisher }   # 빙어
-      economy:lenok: { base: 18, q: 16, job: fisher }   # 열목어
-      economy:dace: { base: 12, q: 32, job: fisher }   # 황어
-      economy:masu_salmon: { base: 57, q: 8, job: fisher }   # 산천어
-      economy:trout: { base: 60, q: 8, job: fisher }   # 송어
-      economy:char: { base: 72, q: 8, job: fisher }   # 곤들매기
-      economy:taimen: { base: 780, q: 2, job: fisher }   # 타이멘
-      economy:loach: { base: 3, q: 64, job: fisher }   # 미꾸라지
-      economy:paradise_fish: { base: 5, q: 64, job: fisher }   # 버들붕어
-      economy:snakehead: { base: 20, q: 16, job: fisher }   # 가물치
-      economy:swamp_eel: { base: 14, q: 32, job: fisher }   # 드렁허리
-      economy:softshell_turtle: { base: 83, q: 8, job: fisher }   # 자라
-      economy:eel: { base: 75, q: 8, job: fisher }   # 뱀장어
-      economy:giant_snakehead: { base: 720, q: 2, job: fisher }   # 거대 가물치
-      economy:goby: { base: 5, q: 64, job: fisher }   # 망둥어
-      economy:mudskipper: { base: 14, q: 32, job: fisher }   # 짱뚱어
-      economy:mullet: { base: 12, q: 32, job: fisher }   # 숭어
-      economy:mud_crab: { base: 72, q: 8, job: fisher }   # 머드크랩
-      economy:barramundi: { base: 83, q: 8, job: fisher }   # 바라문디
-      economy:king_mudskipper: { base: 630, q: 2, job: fisher }   # 왕짱뚱어
-      economy:guppy: { base: 5, q: 64, job: fisher }   # 구피
-      economy:neon_tetra: { base: 6, q: 32, job: fisher }   # 네온테트라
-      economy:tilapia: { base: 11, q: 32, job: fisher }   # 틸라피아
-      economy:angelfish: { base: 18, q: 16, job: fisher }   # 엔젤피시
-      economy:piranha: { base: 68, q: 8, job: fisher }   # 피라냐
-      economy:discus: { base: 90, q: 8, job: fisher }   # 디스커스
-      economy:arowana: { base: 840, q: 2, job: fisher }   # 아로와나
-      economy:arapaima: { base: 900, q: 2, job: fisher }   # 피라루쿠
-      economy:cavefish: { base: 5, q: 64, job: fisher }   # 장님물고기
-      economy:cave_shrimp: { base: 5, q: 64, job: fisher }   # 동굴 새우
-      economy:cave_crayfish: { base: 15, q: 16, job: fisher }   # 동굴 가재
-      economy:moss_minnow: { base: 12, q: 32, job: fisher }   # 이끼 피라미
-      economy:crystal_trout: { base: 105, q: 8, job: fisher }   # 수정 송어
-      economy:glow_jellyfish: { base: 98, q: 8, job: fisher }   # 발광 해파리
-      economy:abyssfish: { base: 870, q: 2, job: fisher }   # 심연어
-      economy:petal_carp: { base: 750, q: 2, job: fisher }   # 꽃잎 잉어
-      economy:spore_goby: { base: 23, q: 16, job: fisher }   # 포자 망둥어
-      economy:mushroom_puffer: { base: 105, q: 8, job: fisher }   # 버섯 복어
-      economy:mycelium_ray: { base: 780, q: 2, job: fisher }   # 균사 가오리
-      economy:sweetfish: { base: 15, q: 16, job: fisher }   # 은어
-      economy:pike_conger: { base: 18, q: 16, job: fisher }   # 갯장어
-      economy:golden_crucian: { base: 90, q: 8, job: fisher }   # 황금 붕어
-      economy:sunset_bream: { base: 83, q: 8, job: fisher }   # 노을 도미
-      economy:rainbow_trout: { base: 75, q: 8, job: fisher }   # 무지개송어
-      economy:moonlight_ray: { base: 720, q: 2, job: fisher }   # 달빛 가오리
-      economy:thunder_catfish: { base: 780, q: 2, job: fisher }   # 천둥 메기
-      economy:moon_goldfish: { base: 750, q: 2, job: fisher }   # 달 금붕어
-      economy:anchovy: { base: 3, q: 64, job: fisher }   # 멸치
-      economy:squid: { base: 6, q: 32, job: fisher }   # 오징어
-      economy:spanish_mackerel: { base: 11, q: 32, job: fisher }   # 삼치
-      economy:flying_fish: { base: 14, q: 32, job: fisher }   # 날치
-      economy:skipjack: { base: 20, q: 16, job: fisher }   # 가다랑어
-      economy:school_tuna: { base: 45, q: 16, job: fisher }   # 참치
+      economy:mackerel: { base: 10, q: 32, job: fisher }   # 고등어
+      economy:horse_mackerel: { base: 10, q: 32, job: fisher }   # 전갱이
+      economy:sardine: { base: 10, q: 32, job: fisher }   # 정어리
+      economy:saury: { base: 10, q: 32, job: fisher }   # 꽁치
+      economy:rockfish: { base: 28, q: 16, job: fisher }   # 우럭
+      economy:flatfish: { base: 36, q: 16, job: fisher }   # 광어
+      economy:greenling: { base: 22, q: 16, job: fisher }   # 노래미
+      economy:filefish: { base: 24, q: 16, job: fisher }   # 쥐치
+      economy:yellowtail: { base: 120, q: 8, job: fisher }   # 방어
+      economy:hairtail: { base: 106, q: 8, job: fisher }   # 갈치
+      economy:pollack: { base: 10, q: 32, job: fisher }   # 명태
+      economy:monkfish: { base: 42, q: 16, job: fisher }   # 아귀
+      economy:black_rockfish: { base: 24, q: 16, job: fisher }   # 볼락
+      economy:skate: { base: 46, q: 16, job: fisher }   # 홍어
+      economy:croaker: { base: 180, q: 4, job: fisher }   # 민어
+      economy:octopus: { base: 166, q: 4, job: fisher }   # 문어
+      economy:giant_squid: { base: 240, q: 4, job: fisher }   # 대왕오징어
+      economy:marlin: { base: 1560, q: 1, job: fisher }   # 청새치
+      economy:lantern_angler: { base: 1440, q: 1, job: fisher }   # 초롱아귀
+      economy:damselfish: { base: 10, q: 32, job: fisher }   # 자리돔
+      economy:clownfish: { base: 12, q: 32, job: fisher }   # 흰동가리
+      economy:butterflyfish: { base: 24, q: 16, job: fisher }   # 나비고기
+      economy:tang: { base: 28, q: 16, job: fisher }   # 쥐돔
+      economy:lionfish: { base: 40, q: 16, job: fisher }   # 쏠배감펭
+      economy:mahi_mahi: { base: 150, q: 4, job: fisher }   # 만새기
+      economy:sunfish: { base: 226, q: 4, job: fisher }   # 개복치
+      economy:yellowfin_tuna: { base: 196, q: 4, job: fisher }   # 황다랑어
+      economy:sailfish: { base: 1500, q: 1, job: fisher }   # 돛새치
+      economy:whale_shark: { base: 1800, q: 1, job: fisher }   # 고래상어
+      economy:herring: { base: 10, q: 32, job: fisher }   # 청어
+      economy:sandfish: { base: 10, q: 32, job: fisher }   # 도루묵
+      economy:atka_mackerel: { base: 24, q: 16, job: fisher }   # 임연수어
+      economy:sand_lance: { base: 18, q: 16, job: fisher }   # 양미리
+      economy:snow_crab: { base: 180, q: 4, job: fisher }   # 대게
+      economy:king_crab: { base: 240, q: 4, job: fisher }   # 킹크랩
+      economy:greenland_shark: { base: 1650, q: 1, job: fisher }   # 그린란드상어
+      economy:pale_chub: { base: 6, q: 32, job: fisher }   # 피라미
+      economy:crucian_carp: { base: 10, q: 32, job: fisher }   # 붕어
+      economy:carp: { base: 30, q: 16, job: fisher }   # 잉어
+      economy:catfish: { base: 34, q: 16, job: fisher }   # 메기
+      economy:bitterling: { base: 18, q: 16, job: fisher }   # 납자루
+      economy:mandarin_fish: { base: 136, q: 8, job: fisher }   # 쏘가리
+      economy:kkeokji: { base: 90, q: 8, job: fisher }   # 꺽지
+      economy:bagrid_catfish: { base: 84, q: 8, job: fisher }   # 동자개
+      economy:dragon_carp: { base: 1350, q: 1, job: fisher }   # 용잉어
+      economy:smelt: { base: 6, q: 32, job: fisher }   # 빙어
+      economy:lenok: { base: 36, q: 16, job: fisher }   # 열목어
+      economy:dace: { base: 24, q: 16, job: fisher }   # 황어
+      economy:masu_salmon: { base: 114, q: 8, job: fisher }   # 산천어
+      economy:trout: { base: 120, q: 8, job: fisher }   # 송어
+      economy:char: { base: 144, q: 8, job: fisher }   # 곤들매기
+      economy:taimen: { base: 1560, q: 1, job: fisher }   # 타이멘
+      economy:loach: { base: 6, q: 32, job: fisher }   # 미꾸라지
+      economy:paradise_fish: { base: 10, q: 32, job: fisher }   # 버들붕어
+      economy:snakehead: { base: 40, q: 16, job: fisher }   # 가물치
+      economy:swamp_eel: { base: 28, q: 16, job: fisher }   # 드렁허리
+      economy:softshell_turtle: { base: 166, q: 4, job: fisher }   # 자라
+      economy:eel: { base: 150, q: 4, job: fisher }   # 뱀장어
+      economy:giant_snakehead: { base: 1440, q: 1, job: fisher }   # 거대 가물치
+      economy:goby: { base: 10, q: 32, job: fisher }   # 망둥어
+      economy:mudskipper: { base: 28, q: 16, job: fisher }   # 짱뚱어
+      economy:mullet: { base: 24, q: 16, job: fisher }   # 숭어
+      economy:mud_crab: { base: 144, q: 8, job: fisher }   # 머드크랩
+      economy:barramundi: { base: 166, q: 4, job: fisher }   # 바라문디
+      economy:king_mudskipper: { base: 1260, q: 1, job: fisher }   # 왕짱뚱어
+      economy:guppy: { base: 10, q: 32, job: fisher }   # 구피
+      economy:neon_tetra: { base: 12, q: 32, job: fisher }   # 네온테트라
+      economy:tilapia: { base: 22, q: 16, job: fisher }   # 틸라피아
+      economy:angelfish: { base: 36, q: 16, job: fisher }   # 엔젤피시
+      economy:piranha: { base: 136, q: 8, job: fisher }   # 피라냐
+      economy:discus: { base: 180, q: 4, job: fisher }   # 디스커스
+      economy:arowana: { base: 1680, q: 1, job: fisher }   # 아로와나
+      economy:arapaima: { base: 1800, q: 1, job: fisher }   # 피라루쿠
+      economy:cavefish: { base: 10, q: 32, job: fisher }   # 장님물고기
+      economy:cave_shrimp: { base: 10, q: 32, job: fisher }   # 동굴 새우
+      economy:cave_crayfish: { base: 30, q: 16, job: fisher }   # 동굴 가재
+      economy:moss_minnow: { base: 24, q: 16, job: fisher }   # 이끼 피라미
+      economy:crystal_trout: { base: 210, q: 4, job: fisher }   # 수정 송어
+      economy:glow_jellyfish: { base: 196, q: 4, job: fisher }   # 발광 해파리
+      economy:abyssfish: { base: 1740, q: 1, job: fisher }   # 심연어
+      economy:petal_carp: { base: 1500, q: 1, job: fisher }   # 꽃잎 잉어
+      economy:spore_goby: { base: 46, q: 16, job: fisher }   # 포자 망둥어
+      economy:mushroom_puffer: { base: 210, q: 4, job: fisher }   # 버섯 복어
+      economy:mycelium_ray: { base: 1560, q: 1, job: fisher }   # 균사 가오리
+      economy:sweetfish: { base: 30, q: 16, job: fisher }   # 은어
+      economy:pike_conger: { base: 36, q: 16, job: fisher }   # 갯장어
+      economy:golden_crucian: { base: 180, q: 4, job: fisher }   # 황금 붕어
+      economy:sunset_bream: { base: 166, q: 4, job: fisher }   # 노을 도미
+      economy:rainbow_trout: { base: 150, q: 4, job: fisher }   # 무지개송어
+      economy:moonlight_ray: { base: 1440, q: 1, job: fisher }   # 달빛 가오리
+      economy:thunder_catfish: { base: 1560, q: 1, job: fisher }   # 천둥 메기
+      economy:moon_goldfish: { base: 1500, q: 1, job: fisher }   # 달 금붕어
+      economy:anchovy: { base: 6, q: 32, job: fisher }   # 멸치
+      economy:squid: { base: 12, q: 32, job: fisher }   # 오징어
+      economy:spanish_mackerel: { base: 22, q: 16, job: fisher }   # 삼치
+      economy:flying_fish: { base: 28, q: 16, job: fisher }   # 날치
+      economy:skipjack: { base: 40, q: 16, job: fisher }   # 가다랑어
+      economy:school_tuna: { base: 90, q: 8, job: fisher }   # 참치
       # ── 낚시 끝
       # 어부 발견품
-      economy:red_seabream: { base: 60, q: 8, job: fisher }   # 참돔
-      economy:pearl: { base: 120, q: 8, job: fisher }   # 진주
-      economy:bluefin_tuna: { base: 375, q: 4, job: fisher }   # 참다랑어
-      economy:sturgeon: { base: 450, q: 4, job: fisher }   # 철갑상어
+      economy:red_seabream: { base: 120, q: 8, job: fisher }   # 참돔
+      economy:pearl: { base: 240, q: 4, job: fisher }   # 진주
+      economy:bluefin_tuna: { base: 750, q: 2, job: fisher }   # 참다랑어
+      economy:sturgeon: { base: 900, q: 2, job: fisher }   # 철갑상어
   materials:
     name: "원목·전리품"
     icon: oak_log
@@ -239,8 +239,8 @@ sell:
       economy:coke: { base: 60, q: 8 }   # 코크스
       economy:copper_plate: { base: 48, q: 16 }   # 구리판
       economy:ruby_ring: { base: 231, q: 4 }   # 루비 반지
-      economy:pearl_necklace: { base: 651, q: 2 }   # 진주 목걸이
-      economy:jeweled_crown: { base: 2836, q: 1 }   # 보석 왕관
+      economy:pearl_necklace: { base: 1040, q: 1 }   # 진주 목걸이
+      economy:jeweled_crown: { base: 3695, q: 1 }   # 보석 왕관
       economy:cut_emerald: { base: 36, q: 16 }   # 세공 에메랄드
       economy:lapis_beads: { base: 45, q: 16 }   # 청금석 구슬
       economy:gold_ring: { base: 70, q: 8 }   # 금반지
@@ -251,10 +251,10 @@ sell:
       economy:amethyst_pendant: { base: 41.5, q: 16 }   # 자수정 펜던트 (원재료만)
       economy:quartz_figurine: { base: 51, q: 8 }   # 석영 조각상 (원재료만)
       economy:cut_crystal: { base: 68, q: 8 }   # 세공 수정
-      economy:coral_brooch: { base: 208, q: 4 }   # 산호 브로치
-      economy:silk_pearl_necklace: { base: 825, q: 2 }   # 명주 진주 목걸이
-      economy:ambergris_norigae: { base: 702, q: 2 }   # 용연향 노리개
-      economy:najeon_jewel_box: { base: 5740, q: 1 }   # 자개 보석함 (4강)
+      economy:coral_brooch: { base: 348, q: 4 }   # 산호 브로치
+      economy:silk_pearl_necklace: { base: 1220, q: 1 }   # 명주 진주 목걸이
+      economy:ambergris_norigae: { base: 1170, q: 1 }   # 용연향 노리개
+      economy:najeon_jewel_box: { base: 8160, q: 1 }   # 자개 보석함 (4강)
       economy:gilded_spoon_set: { base: 5320, q: 1 }   # 금박 은수저 세트 (4강)
       # 대장간 (대장장이)
       economy:iron_plate: { base: 77, q: 8 }   # 철판
@@ -277,7 +277,7 @@ sell:
       economy:sheath: { base: 56, q: 8 }   # 칼집 (가죽에 쇠못)
       economy:padlock: { base: 248, q: 4 }   # 금박 자물쇠
       economy:crystal_lantern: { base: 325, q: 4 }   # 수정 랜턴
-      economy:coral_inlay_box: { base: 449, q: 4 }   # 산호 자개함 (전복 껍데기 자개)
+      economy:coral_inlay_box: { base: 758, q: 2 }   # 산호 자개함 (전복 껍데기 자개)
       economy:meteor_sword: { base: 1760, q: 1 }   # 운철검
       economy:master_jangdo: { base: 3860, q: 1 }   # 명장 장도 (4강)
       economy:bangjja_yugi: { base: 3700, q: 1 }   # 방짜 유기 세트 (4강)
@@ -309,24 +309,24 @@ sell:
       economy:royal_jang_set: { base: 1910, q: 1 }   # 궁중 장 세트 (4강)
       economy:ginseng_jeonggwa: { base: 1440, q: 1 }   # 인삼 정과 (4강)
       # 손질대 (어부): 아무 물고기나 등급별로 손질 (machines.yml fish_bench). 예전 손질감은 맨 아래 legacy
-      economy:fish_meat: { base: 15, q: 16 }   # 생선살 (흔함)
-      economy:fine_fish_meat: { base: 28, q: 16 }   # 고급 생선살 (보통)
-      economy:prime_fish_meat: { base: 46, q: 16 }   # 특선 생선살 (희귀)
-      economy:treasure_fish_meat: { base: 216, q: 4 }   # 진귀한 생선살 (전설)
-      economy:dried_pollack: { base: 31, q: 16 }   # 북어포 (명태를 말림 · 원재료만. 2026-11 전의 북어와 같은 물건: 그때는 23G)
-      economy:polished_pearl: { base: 179, q: 4 }   # 연마 진주
-      economy:royal_eoran: { base: 2860, q: 1 }   # 진상 어란 (4강)
-      economy:gulbi_dureum: { base: 1380, q: 1 }   # 굴비 두름 (4강)
+      economy:fish_meat: { base: 30, q: 16 }   # 생선살 (흔함)
+      economy:fine_fish_meat: { base: 56, q: 8 }   # 고급 생선살 (보통)
+      economy:prime_fish_meat: { base: 92, q: 8 }   # 특선 생선살 (희귀)
+      economy:treasure_fish_meat: { base: 432, q: 4 }   # 진귀한 생선살 (전설)
+      economy:dried_pollack: { base: 61.75, q: 8 }   # 북어포 (명태를 말림 · 원재료만. 2026-11 전의 북어와 같은 물건: 그때는 23G)
+      economy:polished_pearl: { base: 358, q: 4 }   # 연마 진주
+      economy:royal_eoran: { base: 3810, q: 1 }   # 진상 어란 (4강)
+      economy:gulbi_dureum: { base: 2700, q: 1 }   # 굴비 두름 (4강)
       # 어부 혼자 만드는 줄 (2026-11 말, 손질대): 예전 물건이던 것을 다시 만들 수 있게 함 (남은 예전 물건은 맨 아래 legacy)
-      economy:fish_paste: { base: 15.5, q: 16 }   # 어묵 반죽 (예전 28.5G: 이제 흔한 물고기로 바로 만드는 재료)
-      economy:seabream_sashimi: { base: 55, q: 8 }   # 모둠회 (예전 45G)
-      economy:fish_sauce: { base: 75, q: 8 }   # 액젓 (숙성 · 예전 이름 까나리 액젓)
-      economy:fishcake: { base: 34, q: 16 }   # 어묵
-      economy:smoked_salmon: { base: 53, q: 8 }   # 훈제 생선 (예전 이름 훈제 연어)
-      economy:sukhoe: { base: 62, q: 8 }   # 숙회 (전복 + 고급 생선살)
-      economy:jeotgal: { base: 133, q: 8 }   # 젓갈 (숙성)
-      economy:caviar: { base: 228, q: 4 }   # 캐비아
-      economy:seafood_feast: { base: 1900, q: 1 }   # 해물 한상 (4강 · 예전 1185G)
+      economy:fish_paste: { base: 30.75, q: 16 }   # 어묵 반죽 (예전 28.5G: 이제 흔한 물고기로 바로 만드는 재료)
+      economy:seabream_sashimi: { base: 110, q: 8 }   # 모둠회 (예전 45G)
+      economy:fish_sauce: { base: 149, q: 8 }   # 액젓 (숙성 · 예전 이름 까나리 액젓)
+      economy:fishcake: { base: 67.5, q: 8 }   # 어묵
+      economy:smoked_salmon: { base: 104, q: 8 }   # 훈제 생선 (예전 이름 훈제 연어)
+      economy:sukhoe: { base: 124, q: 8 }   # 숙회 (전복 + 고급 생선살)
+      economy:jeotgal: { base: 266, q: 4 }   # 젓갈 (숙성)
+      economy:caviar: { base: 456, q: 4 }   # 캐비아
+      economy:seafood_feast: { base: 3800, q: 1 }   # 해물 한상 (4강 · 예전 1185G)
   dishes:
     name: "요리·술"
     icon: economy:bibimbap
@@ -337,27 +337,27 @@ sell:
       economy:oi_sobagi: { base: 52, q: 8 }   # 오이소박이
       economy:eggplant_stirfry: { base: 22, q: 16 }   # 가지볶음
       economy:hobakjeon: { base: 19, q: 16 }   # 호박전
-      economy:saengseonjeon: { base: 31, q: 16 }   # 생선전
-      economy:fish_platter: { base: 26.5, q: 16 }   # 모둠 생선구이
-      economy:bogeo_jiri: { base: 31, q: 16 }   # 생선 지리
-      economy:pollack_stew: { base: 56, q: 8 }   # 생선찌개
-      economy:agujjim: { base: 58, q: 8 }   # 매운 생선찜
+      economy:saengseonjeon: { base: 53.25, q: 8 }   # 생선전
+      economy:fish_platter: { base: 53, q: 8 }   # 모둠 생선구이
+      economy:bogeo_jiri: { base: 44.75, q: 16 }   # 생선 지리
+      economy:pollack_stew: { base: 72.5, q: 8 }   # 생선찌개
+      economy:agujjim: { base: 108, q: 8 }   # 매운 생선찜
       economy:golden_injeolmi: { base: 52, q: 8 }   # 황금 인절미
       economy:ginseng_samgyetang: { base: 131, q: 8 }   # 산삼 삼계탕
-      economy:abalone_porridge: { base: 56, q: 8 }   # 전복죽
+      economy:abalone_porridge: { base: 92.25, q: 8 }   # 전복죽
       economy:japchae: { base: 42, q: 16 }   # 잡채 (감자 전분 당면)
       economy:sundubu_jjigae: { base: 69, q: 8 }   # 순두부찌개
-      economy:tuna_sushi: { base: 176, q: 4 }   # 특선 생선 초밥
-      economy:braised_mackerel: { base: 186, q: 4 }   # 생선조림
-      economy:maeuntang: { base: 164, q: 4 }   # 매운탕
-      economy:steamed_crab: { base: 190, q: 4 }   # 해물찜
-      economy:grilled_eel: { base: 458, q: 4 }   # 생선 양념구이
+      economy:tuna_sushi: { base: 336, q: 4 }   # 특선 생선 초밥
+      economy:braised_mackerel: { base: 218, q: 4 }   # 생선조림
+      economy:maeuntang: { base: 196, q: 4 }   # 매운탕
+      economy:steamed_crab: { base: 353, q: 4 }   # 해물찜
+      economy:grilled_eel: { base: 521, q: 2 }   # 생선 양념구이
       economy:strawberry_cake: { base: 92, q: 8 }   # 딸기 케이크
       economy:tomato_pasta: { base: 117, q: 8 }   # 토마토 파스타
       economy:corn_bread: { base: 53, q: 8 }   # 옥수수빵
       economy:bibimbap: { base: 402, q: 4 }   # 비빔밥
-      economy:grilled_fish_set: { base: 294, q: 4 }   # 생선구이 정식
-      economy:hanjeongsik: { base: 1584, q: 1 }   # 한정식
+      economy:grilled_fish_set: { base: 362, q: 4 }   # 생선구이 정식
+      economy:hanjeongsik: { base: 1735, q: 1 }   # 한정식
       economy:gyeranmari: { base: 13, q: 32 }   # 계란말이
       economy:hotteok: { base: 11, q: 32 }   # 호떡
       economy:gamjajeon: { base: 7, q: 32 }   # 감자전
@@ -366,8 +366,8 @@ sell:
       economy:samgyetang: { base: 32, q: 16 }   # 삼계탕
       economy:doenjang_jjigae: { base: 54, q: 8 }   # 된장찌개
       economy:kimchi_jjigae: { base: 116, q: 8 }   # 김치찌개
-      economy:tteokbokki: { base: 259, q: 4 }   # 떡볶이
-      economy:godeungeo_gui: { base: 13.5, q: 32 }   # 생선구이
+      economy:tteokbokki: { base: 293, q: 4 }   # 떡볶이
+      economy:godeungeo_gui: { base: 27, q: 16 }   # 생선구이
       economy:oi_muchim: { base: 36, q: 16 }   # 오이무침 (원재료만)
       economy:beoseot_bokkeum: { base: 22, q: 16 }   # 버섯볶음 (원재료만)
       economy:gamja_jorim: { base: 12, q: 32 }   # 감자조림 (원재료만)
@@ -377,19 +377,19 @@ sell:
       economy:injeolmi: { base: 27.5, q: 16 }   # 인절미
       economy:dakbokkeumtang: { base: 46, q: 16 }   # 닭볶음탕 (원재료만)
       economy:gamjatang: { base: 44, q: 16 }   # 감자탕 (원재료만)
-      economy:mulhoe: { base: 103, q: 8 }   # 물회 (특선 생선살)
-      economy:eomuktang: { base: 72, q: 8 }   # 어묵탕 (생선살)
-      economy:bossam: { base: 206, q: 4 }   # 보쌈 (특선 생선살)
-      economy:dried_fish_stirfry: { base: 106, q: 8 }   # 건어물 볶음 (생선살)
-      economy:royal_surasang: { base: 4140, q: 1 }   # 궁중 수라상 (4강)
-      economy:gujeolpan: { base: 3210, q: 1 }   # 구절판 (4강)
+      economy:mulhoe: { base: 166, q: 4 }   # 물회 (특선 생선살)
+      economy:eomuktang: { base: 99.75, q: 8 }   # 어묵탕 (생선살)
+      economy:bossam: { base: 311, q: 4 }   # 보쌈 (특선 생선살)
+      economy:dried_fish_stirfry: { base: 174, q: 4 }   # 건어물 볶음 (생선살)
+      economy:royal_surasang: { base: 4650, q: 1 }   # 궁중 수라상 (4강)
+      economy:gujeolpan: { base: 3670, q: 1 }   # 구절판 (4강)
       # 증류기 (연금술사)
       economy:makgeolli: { base: 49, q: 16 }   # 막걸리
       economy:soju: { base: 175, q: 4 }   # 소주
       economy:melon_syrup: { base: 20, q: 16 }   # 멜론 시럽
       economy:wine: { base: 115, q: 8 }   # 포도주
-      economy:melon_liqueur: { base: 546, q: 2 }   # 멜론 리큐어
-      economy:pearl_perfume: { base: 776, q: 2 }   # 진주 향수
+      economy:melon_liqueur: { base: 518, q: 2 }   # 멜론 리큐어
+      economy:pearl_perfume: { base: 1165, q: 1 }   # 진주 향수
       economy:vintage_wine: { base: 593, q: 2 }   # 빈티지 포도주
       economy:flower_tea: { base: 14, q: 32 }   # 꽃잎 차
       economy:cider: { base: 60, q: 8 }   # 사과주
@@ -405,7 +405,7 @@ sell:
       economy:ginseng_liquor: { base: 1005, q: 1 }   # 인삼주
       economy:golden_cheongju: { base: 399, q: 4 }   # 황금 청주
       economy:meteor_elixir: { base: 1089, q: 1 }   # 운철 단약 (꿀에 개어 빚은 환약)
-      economy:ambergris_perfume: { base: 1307, q: 1 }   # 용연향 향수
+      economy:ambergris_perfume: { base: 2085, q: 1 }   # 용연향 향수
       economy:crystal_vintage: { base: 960, q: 2 }   # 수정병 빈티지
       economy:century_yakju: { base: 2990, q: 1 }   # 백년 약주 (4강, 숙성)
       economy:gyeongokgo: { base: 2090, q: 1 }   # 경옥고 (4강)
@@ -416,18 +416,18 @@ sell:
     name: "예전 물건"
     legacy: true
     items:
-      economy:cod_fillet: { base: 15, q: 16 }   # 생선 필렛
-      economy:salmon_fillet: { base: 15, q: 16 }   # 연어 필렛
-      economy:prepared_puffer: { base: 9, q: 32 }   # 손질한 복어
-      economy:tuna_sashimi: { base: 139, q: 8 }   # 참치 회
-      economy:shrimp_meat: { base: 26, q: 16 }   # 새우살
-      economy:gwamegi: { base: 16, q: 16 }   # 과메기
-      economy:gulbi: { base: 144, q: 8 }   # 굴비
-      economy:hongeo: { base: 69, q: 8 }   # 삭힌 홍어
-      economy:salted_mackerel: { base: 15, q: 16 }   # 간고등어 (원재료만)
-      economy:flatfish_hoe: { base: 54, q: 8 }   # 광어회
-      economy:dried_fish: { base: 31, q: 16 }   # 건어물
-      economy:saeujeot: { base: 94, q: 8 }   # 새우젓
+      economy:cod_fillet: { base: 30, q: 16 }   # 생선 필렛
+      economy:salmon_fillet: { base: 30, q: 16 }   # 연어 필렛
+      economy:prepared_puffer: { base: 18, q: 16 }   # 손질한 복어
+      economy:tuna_sashimi: { base: 278, q: 4 }   # 참치 회
+      economy:shrimp_meat: { base: 52, q: 8 }   # 새우살
+      economy:gwamegi: { base: 32, q: 16 }   # 과메기
+      economy:gulbi: { base: 288, q: 4 }   # 굴비
+      economy:hongeo: { base: 138, q: 8 }   # 삭힌 홍어
+      economy:salted_mackerel: { base: 30, q: 16 }   # 간고등어 (원재료만)
+      economy:flatfish_hoe: { base: 108, q: 8 }   # 광어회
+      economy:dried_fish: { base: 62, q: 8 }   # 건어물
+      economy:saeujeot: { base: 188, q: 4 }   # 새우젓
 
 buy:
   tools:

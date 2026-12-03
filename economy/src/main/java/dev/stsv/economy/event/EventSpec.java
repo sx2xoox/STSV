@@ -66,6 +66,8 @@ public record EventSpec(String id, String name, double hours, String color, Map<
             if (e.contains("line") && !List.of(BACKGROUND, GATHERING, BONUS).contains(e.getString("line"))) problems.add(id + ": line 은 background, gathering, bonus 중 하나");
             if (e.contains("dock-factor") && (e.getDouble("dock-factor") < 0.5 || e.getDouble("dock-factor") > 1.5)) problems.add(id + ": dock-factor 는 0.5 ~ 1.5");
             if (e.contains("machine-speed") && e.getDouble("machine-speed") <= 0) problems.add(id + ": machine-speed 는 0 보다 큼");
+            if (e.contains("rod-bite") && (e.getDouble("rod-bite") <= 0 || e.getDouble("rod-bite") > 1)) problems.add(id + ": rod-bite 는 0 보다 크고 1 이하");
+            if (e.contains("rod-double") && (e.getDouble("rod-double") < 0 || e.getDouble("rod-double") > 1)) problems.add(id + ": rod-double 은 0 ~ 1");
             Map<String, String> params = new LinkedHashMap<>();
             for (String k : e.getKeys(false)) {
                 if (k.equals("name") || k.equals("hours") || k.equals("color")) continue;

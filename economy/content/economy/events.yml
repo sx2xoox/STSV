@@ -14,6 +14,8 @@
 #              most = 가장 많이 팔린 쪽, any = 아무 하역장. category: all = 모든 물건.
 # jobs + machine-speed: 그 직업 기계(누가 돌리든)의 속도 배수 (1.4 = 같은 시간에 1.4배). 여러 사건은 곱함.
 # school-factor: 바다의 어군 (0 = 태풍: 그물이 아무것도 안 올림, 2 = 만선: 떼가 평소만큼 더, 평소만큼 자주 더)
+# rod-bite · rod-double: 바다(어군이 생기는 바이옴: fish.yml schools.biomes)에서 낚싯대에도. rod-bite = 입질 대기 배수 (0.8 = 20% 빨리),
+#   rod-double = 흔함·보통 물고기가 한 마리 더 올라올 확률. 누구나 (직업 상관없음)
 chain:
   gap-hours: 6
   night-from: 1
@@ -95,8 +97,10 @@ events:
     color: blue
     chain: false         # 태풍이 끝나면 저절로 (then)
     school-factor: 2
-    detail: "바다에 어군이 두 배"
-    hint: "태풍이 지나갔어요: 3시간 동안 어군이 두 배로 떠요. 어선을 띄우세요"
+    rod-bite: 0.8        # 바다 낚시: 입질 20% 빨리
+    rod-double: 0.15     # 바다 낚시: 흔함·보통 물고기 15% 확률로 한 마리 더
+    detail: "바다에 어군이 두 배 · 바다 낚시도 입질이 빨라지고 가끔 한 마리 더"
+    hint: "태풍이 지나갔어요: 3시간 동안 어군 두 배, 바다 낚시도 잘 물어요"
   merchant:
     name: "상인 행렬"
     line: gathering

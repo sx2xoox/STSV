@@ -152,11 +152,11 @@ class NetSpecTest {
             }
             before = alone;
         }
-        // against a day's work with a rod (about 10,000 G an hour for a fisher: README 낚시): the 통통배 well under it (its
+        // against a day's work with a rod (about 20,000 G an hour for a fisher: README 낚시): the 통통배 well under it (its
         // skipper's hands are free to fish as well), the trawler over it but not many times
         double[] t = boats.get("stsv:trawler"), f = boats.get("stsv:fishing_boat");
-        assertTrue(n.trip("stsv:fishing_boat", f[0], f[1], f[2], 1).perHour() < 6000);
-        assertTrue(n.trip("stsv:trawler", t[0], t[1], t[2], (int) t[3]).perHour() < 40_000);
+        assertTrue(n.trip("stsv:fishing_boat", f[0], f[1], f[2], 1).perHour() < 12_000);
+        assertTrue(n.trip("stsv:trawler", t[0], t[1], t[2], (int) t[3]).perHour() < 80_000);
         Path out = Path.of("build/net-trips.txt");
         Files.createDirectories(out.getParent());
         Files.writeString(out, table.toString());

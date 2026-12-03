@@ -17,7 +17,7 @@ pearl-river: 0.15      # 강(차가운 강·얼어붙은 강 포함)에서 희�
 # 놓인 동안 따로 돌지 않음: 우클릭·회수할 때 지난 시간만큼 한꺼번에 셈 (storage 를 넘지 않으니 오래 비워 둬도 계산은 짧음).
 trap:
   minutes: 15          # 한 마리 모으는 시간 (어부 Lv1 약 11분 · Lv30 7.5분)
-  storage: 8           # 안에 쌓이는 수. 가득 차면 멈춤
+  storage: 24          # 안에 쌓이는 수. 가득 차면 멈춤 (어부 Lv30 약 3시간 · 다른 직업 6시간: 밤새 놓아 두면 가득)
   uncommon: 0.25       # 보통 물고기 비율 (어부는 trap-uncommon 을 더함). 나머지는 흔함
   rare: 0.003          # 희귀 확률 (어부는 trap-rare 를 더함)
   per-chunk: 8         # 한 청크에 놓을 수 있는 통발·가두리 수
@@ -38,9 +38,9 @@ pen:
 # 새 상자는 더 나오지 않으니, 상자가 다 팔린 뒤에는 이 묶음을 지워도 됩니다.
 net:
   zones:               # from: 가장 가까운 항구에서 이만큼(블록) 떨어진 곳부터 · value: 위판 값 (G, 상자 하나) · weight: 어창에서의 무게
-    coast: { name: "연안", from: 0, item: economy:catch_coast, value: 50, weight: 10 }
-    near: { name: "근해", from: 600, item: economy:catch_near, value: 80, weight: 10 }
-    far: { name: "원양", from: 2000, item: economy:catch_far, value: 110, weight: 10 }
+    coast: { name: "연안", from: 0, item: economy:catch_coast, value: 100, weight: 10 }
+    near: { name: "근해", from: 600, item: economy:catch_near, value: 160, weight: 10 }
+    far: { name: "원양", from: 2000, item: economy:catch_far, value: 220, weight: 10 }
   boats:               # 그 배의 그물이 닿는 가장 먼 바다 (코어 탈것 아이템 id)
     stsv:fishing_boat: coast
     stsv:coastal_boat: near
@@ -64,28 +64,28 @@ schools:
   biomes: [ocean]           # 떼가 생기는 바이옴 (이름에 이 글자가 들어가는 것: ocean = 모든 바다). 큰 강도 넣으려면 river
   see-day: 64               # 떼(물이 끓고 물고기가 튀고 갈매기가 돎)가 보이는 거리 (낮, 칸)
   see-night: 32             # 밤
-  xp-value: 50              # 그물로 떼에서 잡은 값(기준가 G) 이만큼마다 어부 경험치 = 통발 물고기 한 마리 (jobs.yml fisher xp trap)
+  xp-value: 100             # 그물로 떼에서 잡은 값(기준가 G) 이만큼마다 어부 경험치 = 통발 물고기 한 마리 (jobs.yml fisher xp trap)
   sizes: { small: "작은 떼", medium: "보통 떼", big: "큰 떼" }
-  size-cuts: [2000, 4000]   # 떼에 남은 값(기준가 × 마릿수, G)이 이만큼 아래면 작은 떼 · 보통 떼, 그 위는 큰 떼
+  size-cuts: [4000, 8000]   # 떼에 남은 값(기준가 × 마릿수, G)이 이만큼 아래면 작은 떼 · 보통 떼, 그 위는 큰 떼
   board-range: 2000         # 항구 어황판이 알려 주는 떼 (그 항구에서 이만큼 안)
   board-lines: 6            # 어황판에 적는 떼 수 (가까운 것부터)
   compass: ["북쪽", "북동쪽", "동쪽", "남동쪽", "남쪽", "남서쪽", "서쪽", "북서쪽"]
   # 가장 가까운 항구 하역장에서의 거리로 나뉜 바다 (from 칸부터): 멀수록 큰 떼(value: 새 떼에 든 값, 기준가 G), 비싼 떼물고기
   # (fish: 뽑힐 비율), 그물 한 번에 더 (bonus: 배의 haul × bonus). 그 월드에 항구가 없으면 첫 바다
   bands:
-    near: { name: "앞바다", from: 0, bonus: 1.0, value: [1000, 2000], fish: { anchovy: 6, squid: 3, spanish_mackerel: 1 } }
-    mid: { name: "먼바다", from: 400, bonus: 1.2, value: [2500, 4500], fish: { squid: 3, spanish_mackerel: 3, flying_fish: 3, skipjack: 1 } }
-    far: { name: "원양", from: 1200, bonus: 1.4, value: [4000, 7000], fish: { flying_fish: 2, skipjack: 5, school_tuna: 3 } }
+    near: { name: "앞바다", from: 0, bonus: 1.0, value: [2000, 4000], fish: { anchovy: 6, squid: 3, spanish_mackerel: 1 } }
+    mid: { name: "먼바다", from: 400, bonus: 1.2, value: [5000, 9000], fish: { squid: 3, spanish_mackerel: 3, flying_fish: 3, skipjack: 1 } }
+    far: { name: "원양", from: 1200, bonus: 1.4, value: [8000, 14000], fish: { flying_fish: 2, skipjack: 5, school_tuna: 3 } }
   # 배마다 (코어 탈것 아이템 id). detect: 어군 탐지기 거리 (0 = 없음, 눈으로만) · show: direction 방향만 · distance 방향과 거리 ·
   # full 방향 · 거리 · 떼 크기 · 어종 (떼 위에서는 모두 남은 양까지) · haul: 그물 한 번에 떼에서 올리는 값 (기준가 G, × 바다의 bonus,
   # 그 떼물고기 값으로 마릿수를 셈, 한 번에 64마리까지). 수입 셈은 README "어군 조업": 쉬지 않고 떼를 찾아 털면 기준가로
-  # 통통배 시간당 약 1.6만 G (어부 Lv20 낚싯대 한 시간과 같음) · 연안 어선 약 4만 · 트롤 어선 약 7.8만
+  # 통통배 시간당 약 3.2만 G (어부 Lv20 낚싯대 한 시간과 같음) · 연안 어선 약 8만 · 트롤 어선 약 15.6만
   boats:
-    stsv:raft: { detect: 0, haul: 60 }
-    stsv:rowboat: { detect: 0, haul: 100 }
-    stsv:fishing_boat: { detect: 150, show: direction, haul: 200 }
-    stsv:coastal_boat: { detect: 300, show: distance, haul: 270 }
-    stsv:trawler: { detect: 500, show: full, haul: 300 }
+    stsv:raft: { detect: 0, haul: 120 }
+    stsv:rowboat: { detect: 0, haul: 200 }
+    stsv:fishing_boat: { detect: 150, show: direction, haul: 400 }
+    stsv:coastal_boat: { detect: 300, show: distance, haul: 540 }
+    stsv:trawler: { detect: 500, show: full, haul: 600 }
 
 rarities:
   common: { name: "흔함", color: "#ffffff" }
@@ -123,107 +123,107 @@ groups:
 #   school (떼물고기: 배의 그물이 어군에서만 올림, 낚싯대 · 통발 · 가두리로는 안 됨)
 # when: night, dawn, dusk, rain, thunder, fullmoon
 species:
-  mackerel: { name: "고등어", habitat: sea, rarity: common, size: [25, 45], price: 5, shape: f, color: blue }
-  horse_mackerel: { name: "전갱이", habitat: sea, rarity: common, size: [15, 35], price: 5, shape: f, color: silver }
-  sardine: { name: "정어리", habitat: sea, rarity: common, size: [12, 25], price: 5, shape: f, color: blue }
-  saury: { name: "꽁치", habitat: sea, rarity: common, size: [25, 40], price: 5, shape: l, color: blue }
-  rockfish: { name: "우럭", habitat: sea, rarity: uncommon, size: [20, 45], price: 14, shape: f, color: dark }
-  flatfish: { name: "광어", habitat: sea, rarity: uncommon, size: [30, 80], price: 18, shape: p, color: brown }
-  greenling: { name: "노래미", habitat: sea, rarity: uncommon, size: [20, 40], price: 11, shape: f, color: brown }
-  filefish: { name: "쥐치", habitat: sea, rarity: uncommon, size: [15, 30], price: 12, shape: f, color: yellow }
-  red_seabream: { name: "참돔", habitat: sea, rarity: rare, size: [30, 90], price: 60, shape: f, color: red }
-  yellowtail: { name: "방어", habitat: sea, rarity: rare, size: [50, 100], price: 60, shape: f, color: blue }
-  hairtail: { name: "갈치", habitat: sea, rarity: rare, size: [60, 150], price: 53, shape: l, color: silver }
-  bluefin_tuna: { name: "참다랑어", habitat: sea, rarity: legend, size: [120, 300], price: 375, shape: f, color: blue }
-  cod: { name: "대구", habitat: deep, rarity: common, size: [40, 90], price: 5, shape: f, item: minecraft:cod, color: brown }
-  pollack: { name: "명태", habitat: deep, rarity: common, size: [30, 60], price: 5, shape: f, color: silver }
-  monkfish: { name: "아귀", habitat: deep, rarity: uncommon, size: [40, 100], price: 21, shape: p, color: brown }
-  black_rockfish: { name: "볼락", habitat: deep, rarity: uncommon, size: [15, 30], price: 12, shape: f, color: red }
-  skate: { name: "홍어", habitat: deep, rarity: uncommon, size: [50, 120], price: 23, shape: p, color: brown }
-  croaker: { name: "민어", habitat: deep, rarity: rare, size: [50, 110], price: 90, shape: f, color: brown }
-  octopus: { name: "문어", habitat: deep, rarity: rare, size: [40, 150], price: 83, shape: q, color: red }
-  giant_squid: { name: "대왕오징어", habitat: deep, rarity: rare, size: [200, 600], price: 120, shape: q, color: red }
-  marlin: { name: "청새치", habitat: deep, rarity: legend, size: [180, 400], price: 780, shape: f, color: blue }
-  lantern_angler: { name: "초롱아귀", habitat: deep, rarity: legend, size: [20, 60], price: 720, shape: p, color: dark }
-  damselfish: { name: "자리돔", habitat: warm, rarity: common, size: [8, 18], price: 5, shape: f, color: blue }
-  clownfish: { name: "흰동가리", habitat: warm, rarity: common, size: [6, 12], price: 6, shape: f, color: red }
-  pufferfish: { name: "복어", habitat: warm, rarity: common, size: [10, 30], price: 6, shape: p, item: minecraft:pufferfish, color: yellow }
-  butterflyfish: { name: "나비고기", habitat: warm, rarity: uncommon, size: [10, 20], price: 12, shape: p, color: yellow }
-  tang: { name: "쥐돔", habitat: warm, rarity: uncommon, size: [15, 35], price: 14, shape: p, color: blue }
-  lionfish: { name: "쏠배감펭", habitat: warm, rarity: uncommon, size: [20, 38], price: 20, shape: f, color: red }
-  mahi_mahi: { name: "만새기", habitat: warm, rarity: rare, size: [60, 150], price: 75, shape: f, color: green }
-  sunfish: { name: "개복치", habitat: warm, rarity: rare, size: [100, 300], price: 113, shape: p, color: silver }
-  yellowfin_tuna: { name: "황다랑어", habitat: warm, rarity: rare, size: [80, 200], price: 98, shape: f, color: yellow }
-  sailfish: { name: "돛새치", habitat: warm, rarity: legend, size: [150, 340], price: 750, shape: f, color: blue }
-  whale_shark: { name: "고래상어", habitat: warm, rarity: legend, size: [500, 1200], price: 900, shape: f, color: blue }
-  herring: { name: "청어", habitat: cold, rarity: common, size: [20, 40], price: 5, shape: f, color: blue }
-  sandfish: { name: "도루묵", habitat: cold, rarity: common, size: [15, 26], price: 5, shape: f, color: brown }
-  salmon: { name: "연어", habitat: cold, rarity: common, size: [50, 100], price: 5, shape: f, item: minecraft:salmon, color: red }
-  atka_mackerel: { name: "임연수어", habitat: cold, rarity: uncommon, size: [30, 50], price: 12, shape: f, color: brown }
-  sand_lance: { name: "양미리", habitat: cold, rarity: uncommon, size: [10, 20], price: 9, shape: l, color: silver }
-  snow_crab: { name: "대게", habitat: cold, rarity: rare, size: [20, 40], price: 90, shape: c, color: red }
-  king_crab: { name: "킹크랩", habitat: cold, rarity: rare, size: [40, 90], price: 120, shape: c, color: red }
-  greenland_shark: { name: "그린란드상어", habitat: cold, rarity: legend, size: [250, 600], price: 825, shape: f, color: silver }
-  pale_chub: { name: "피라미", habitat: river, rarity: common, size: [8, 15], price: 3, shape: f, color: silver }
-  crucian_carp: { name: "붕어", habitat: river, rarity: common, size: [10, 35], price: 5, shape: f, color: brown }
-  carp: { name: "잉어", habitat: river, rarity: uncommon, size: [30, 90], price: 15, shape: f, color: yellow }
-  catfish: { name: "메기", habitat: river, rarity: uncommon, size: [30, 100], price: 17, shape: l, color: dark }
-  bitterling: { name: "납자루", habitat: river, rarity: uncommon, size: [5, 10], price: 9, shape: f, color: silver }
-  mandarin_fish: { name: "쏘가리", habitat: river, rarity: rare, size: [20, 50], price: 68, shape: f, color: yellow }
-  kkeokji: { name: "꺽지", habitat: river, rarity: rare, size: [10, 20], price: 45, shape: f, color: green }
-  bagrid_catfish: { name: "동자개", habitat: river, rarity: rare, size: [15, 30], price: 42, shape: l, color: yellow }
-  sturgeon: { name: "철갑상어", habitat: river, rarity: legend, size: [100, 300], price: 450, shape: l, color: silver }
-  dragon_carp: { name: "용잉어", habitat: river, rarity: legend, size: [90, 140], price: 675, shape: f, color: yellow }
-  smelt: { name: "빙어", habitat: coldriver, rarity: common, size: [7, 15], price: 3, shape: f, color: silver }
-  lenok: { name: "열목어", habitat: coldriver, rarity: uncommon, size: [30, 70], price: 18, shape: f, color: brown }
-  dace: { name: "황어", habitat: coldriver, rarity: uncommon, size: [25, 45], price: 12, shape: f, color: brown }
-  masu_salmon: { name: "산천어", habitat: coldriver, rarity: rare, size: [20, 40], price: 57, shape: f, color: green }
-  trout: { name: "송어", habitat: coldriver, rarity: rare, size: [30, 70], price: 60, shape: f, color: green }
-  char: { name: "곤들매기", habitat: coldriver, rarity: rare, size: [30, 70], price: 72, shape: f, color: silver }
-  taimen: { name: "타이멘", habitat: coldriver, rarity: legend, size: [100, 200], price: 780, shape: f, color: red }
-  loach: { name: "미꾸라지", habitat: swamp, rarity: common, size: [8, 18], price: 3, shape: l, color: brown }
-  paradise_fish: { name: "버들붕어", habitat: swamp, rarity: common, size: [6, 12], price: 5, shape: f, color: green }
-  snakehead: { name: "가물치", habitat: swamp, rarity: uncommon, size: [40, 90], price: 20, shape: l, color: dark }
-  swamp_eel: { name: "드렁허리", habitat: swamp, rarity: uncommon, size: [30, 60], price: 14, shape: l, color: brown }
-  softshell_turtle: { name: "자라", habitat: swamp, rarity: rare, size: [15, 40], price: 83, shape: p, color: green }
-  eel: { name: "뱀장어", habitat: swamp, rarity: rare, size: [40, 100], price: 75, shape: l, color: green }
-  giant_snakehead: { name: "거대 가물치", habitat: swamp, rarity: legend, size: [100, 180], price: 720, shape: l, color: dark }
-  goby: { name: "망둥어", habitat: mangrove, rarity: common, size: [8, 20], price: 5, shape: f, color: brown }
-  mudskipper: { name: "짱뚱어", habitat: mangrove, rarity: uncommon, size: [10, 20], price: 14, shape: f, color: dark }
-  mullet: { name: "숭어", habitat: mangrove, rarity: uncommon, size: [30, 70], price: 12, shape: f, color: silver }
-  mud_crab: { name: "머드크랩", habitat: mangrove, rarity: rare, size: [15, 25], price: 72, shape: c, color: green }
-  barramundi: { name: "바라문디", habitat: mangrove, rarity: rare, size: [60, 150], price: 83, shape: f, color: silver }
-  king_mudskipper: { name: "왕짱뚱어", habitat: mangrove, rarity: legend, size: [30, 50], price: 630, shape: f, color: dark }
-  guppy: { name: "구피", habitat: jungle, rarity: common, size: [3, 6], price: 5, shape: f, color: red }
-  neon_tetra: { name: "네온테트라", habitat: jungle, rarity: common, size: [3, 4], price: 6, shape: f, color: blue }
-  tilapia: { name: "틸라피아", habitat: jungle, rarity: uncommon, size: [20, 45], price: 11, shape: f, color: silver }
-  angelfish: { name: "엔젤피시", habitat: jungle, rarity: uncommon, size: [10, 20], price: 18, shape: p, color: silver }
-  piranha: { name: "피라냐", habitat: jungle, rarity: rare, size: [20, 35], price: 68, shape: f, color: silver }
-  discus: { name: "디스커스", habitat: jungle, rarity: rare, size: [15, 25], price: 90, shape: p, color: red }
-  arowana: { name: "아로와나", habitat: jungle, rarity: legend, size: [60, 120], price: 840, shape: l, color: yellow }
-  arapaima: { name: "피라루쿠", habitat: jungle, rarity: legend, size: [200, 450], price: 900, shape: l, color: dark }
-  cavefish: { name: "장님물고기", habitat: cave, rarity: common, size: [6, 12], price: 5, shape: f, color: silver }
-  cave_shrimp: { name: "동굴 새우", habitat: cave, rarity: common, size: [4, 8], price: 5, shape: c, color: silver }
-  cave_crayfish: { name: "동굴 가재", habitat: cave, rarity: uncommon, size: [8, 15], price: 15, shape: c, color: silver }
-  moss_minnow: { name: "이끼 피라미", habitat: cave, rarity: uncommon, size: [8, 15], price: 12, shape: f, color: green }
-  crystal_trout: { name: "수정 송어", habitat: cave, rarity: rare, size: [25, 50], price: 105, shape: f, color: blue }
-  glow_jellyfish: { name: "발광 해파리", habitat: cave, rarity: rare, size: [10, 30], price: 98, shape: q, color: blue }
-  abyssfish: { name: "심연어", habitat: cave, rarity: legend, size: [80, 160], price: 870, shape: l, color: dark }
-  petal_carp: { name: "꽃잎 잉어", habitat: cave, rarity: legend, size: [40, 80], price: 750, shape: f, color: red }
-  spore_goby: { name: "포자 망둥어", habitat: mushroom, rarity: uncommon, size: [10, 20], price: 23, shape: f, color: brown }
-  mushroom_puffer: { name: "버섯 복어", habitat: mushroom, rarity: rare, size: [15, 30], price: 105, shape: p, color: red }
-  mycelium_ray: { name: "균사 가오리", habitat: mushroom, rarity: legend, size: [80, 160], price: 780, shape: p, color: brown }
-  sweetfish: { name: "은어", habitat: fresh, rarity: uncommon, size: [15, 30], price: 15, shape: f, when: night, color: silver }
-  pike_conger: { name: "갯장어", habitat: salt, rarity: uncommon, size: [60, 150], price: 18, shape: l, when: night, color: dark }
-  golden_crucian: { name: "황금 붕어", habitat: fresh, rarity: rare, size: [20, 40], price: 90, shape: f, when: dawn, color: yellow }
-  sunset_bream: { name: "노을 도미", habitat: salt, rarity: rare, size: [30, 70], price: 83, shape: f, when: dusk, color: red }
-  rainbow_trout: { name: "무지개송어", habitat: fresh, rarity: rare, size: [30, 70], price: 75, shape: f, when: rain, color: green }
-  moonlight_ray: { name: "달빛 가오리", habitat: salt, rarity: legend, size: [80, 200], price: 720, shape: p, when: night, color: blue }
-  thunder_catfish: { name: "천둥 메기", habitat: fresh, rarity: legend, size: [100, 250], price: 780, shape: l, when: thunder, color: dark }
-  moon_goldfish: { name: "달 금붕어", habitat: fresh, rarity: legend, size: [15, 40], price: 750, shape: f, when: fullmoon, color: yellow }
-  anchovy: { name: "멸치", habitat: school, rarity: common, size: [5, 15], price: 3, shape: f, color: silver }
-  squid: { name: "오징어", habitat: school, rarity: common, size: [20, 40], price: 6, shape: q, color: brown }
-  spanish_mackerel: { name: "삼치", habitat: school, rarity: uncommon, size: [50, 100], price: 11, shape: f, color: blue }
-  flying_fish: { name: "날치", habitat: school, rarity: uncommon, size: [20, 35], price: 14, shape: f, color: blue }
-  skipjack: { name: "가다랑어", habitat: school, rarity: uncommon, size: [40, 80], price: 20, shape: f, color: dark }
-  school_tuna: { name: "참치", habitat: school, rarity: rare, size: [80, 180], price: 45, shape: f, color: blue }
+  mackerel: { name: "고등어", habitat: sea, rarity: common, size: [25, 45], price: 10, shape: f, color: blue }
+  horse_mackerel: { name: "전갱이", habitat: sea, rarity: common, size: [15, 35], price: 10, shape: f, color: silver }
+  sardine: { name: "정어리", habitat: sea, rarity: common, size: [12, 25], price: 10, shape: f, color: blue }
+  saury: { name: "꽁치", habitat: sea, rarity: common, size: [25, 40], price: 10, shape: l, color: blue }
+  rockfish: { name: "우럭", habitat: sea, rarity: uncommon, size: [20, 45], price: 28, shape: f, color: dark }
+  flatfish: { name: "광어", habitat: sea, rarity: uncommon, size: [30, 80], price: 36, shape: p, color: brown }
+  greenling: { name: "노래미", habitat: sea, rarity: uncommon, size: [20, 40], price: 22, shape: f, color: brown }
+  filefish: { name: "쥐치", habitat: sea, rarity: uncommon, size: [15, 30], price: 24, shape: f, color: yellow }
+  red_seabream: { name: "참돔", habitat: sea, rarity: rare, size: [30, 90], price: 120, shape: f, color: red }
+  yellowtail: { name: "방어", habitat: sea, rarity: rare, size: [50, 100], price: 120, shape: f, color: blue }
+  hairtail: { name: "갈치", habitat: sea, rarity: rare, size: [60, 150], price: 106, shape: l, color: silver }
+  bluefin_tuna: { name: "참다랑어", habitat: sea, rarity: legend, size: [120, 300], price: 750, shape: f, color: blue }
+  cod: { name: "대구", habitat: deep, rarity: common, size: [40, 90], price: 10, shape: f, item: minecraft:cod, color: brown }
+  pollack: { name: "명태", habitat: deep, rarity: common, size: [30, 60], price: 10, shape: f, color: silver }
+  monkfish: { name: "아귀", habitat: deep, rarity: uncommon, size: [40, 100], price: 42, shape: p, color: brown }
+  black_rockfish: { name: "볼락", habitat: deep, rarity: uncommon, size: [15, 30], price: 24, shape: f, color: red }
+  skate: { name: "홍어", habitat: deep, rarity: uncommon, size: [50, 120], price: 46, shape: p, color: brown }
+  croaker: { name: "민어", habitat: deep, rarity: rare, size: [50, 110], price: 180, shape: f, color: brown }
+  octopus: { name: "문어", habitat: deep, rarity: rare, size: [40, 150], price: 166, shape: q, color: red }
+  giant_squid: { name: "대왕오징어", habitat: deep, rarity: rare, size: [200, 600], price: 240, shape: q, color: red }
+  marlin: { name: "청새치", habitat: deep, rarity: legend, size: [180, 400], price: 1560, shape: f, color: blue }
+  lantern_angler: { name: "초롱아귀", habitat: deep, rarity: legend, size: [20, 60], price: 1440, shape: p, color: dark }
+  damselfish: { name: "자리돔", habitat: warm, rarity: common, size: [8, 18], price: 10, shape: f, color: blue }
+  clownfish: { name: "흰동가리", habitat: warm, rarity: common, size: [6, 12], price: 12, shape: f, color: red }
+  pufferfish: { name: "복어", habitat: warm, rarity: common, size: [10, 30], price: 12, shape: p, item: minecraft:pufferfish, color: yellow }
+  butterflyfish: { name: "나비고기", habitat: warm, rarity: uncommon, size: [10, 20], price: 24, shape: p, color: yellow }
+  tang: { name: "쥐돔", habitat: warm, rarity: uncommon, size: [15, 35], price: 28, shape: p, color: blue }
+  lionfish: { name: "쏠배감펭", habitat: warm, rarity: uncommon, size: [20, 38], price: 40, shape: f, color: red }
+  mahi_mahi: { name: "만새기", habitat: warm, rarity: rare, size: [60, 150], price: 150, shape: f, color: green }
+  sunfish: { name: "개복치", habitat: warm, rarity: rare, size: [100, 300], price: 226, shape: p, color: silver }
+  yellowfin_tuna: { name: "황다랑어", habitat: warm, rarity: rare, size: [80, 200], price: 196, shape: f, color: yellow }
+  sailfish: { name: "돛새치", habitat: warm, rarity: legend, size: [150, 340], price: 1500, shape: f, color: blue }
+  whale_shark: { name: "고래상어", habitat: warm, rarity: legend, size: [500, 1200], price: 1800, shape: f, color: blue }
+  herring: { name: "청어", habitat: cold, rarity: common, size: [20, 40], price: 10, shape: f, color: blue }
+  sandfish: { name: "도루묵", habitat: cold, rarity: common, size: [15, 26], price: 10, shape: f, color: brown }
+  salmon: { name: "연어", habitat: cold, rarity: common, size: [50, 100], price: 10, shape: f, item: minecraft:salmon, color: red }
+  atka_mackerel: { name: "임연수어", habitat: cold, rarity: uncommon, size: [30, 50], price: 24, shape: f, color: brown }
+  sand_lance: { name: "양미리", habitat: cold, rarity: uncommon, size: [10, 20], price: 18, shape: l, color: silver }
+  snow_crab: { name: "대게", habitat: cold, rarity: rare, size: [20, 40], price: 180, shape: c, color: red }
+  king_crab: { name: "킹크랩", habitat: cold, rarity: rare, size: [40, 90], price: 240, shape: c, color: red }
+  greenland_shark: { name: "그린란드상어", habitat: cold, rarity: legend, size: [250, 600], price: 1650, shape: f, color: silver }
+  pale_chub: { name: "피라미", habitat: river, rarity: common, size: [8, 15], price: 6, shape: f, color: silver }
+  crucian_carp: { name: "붕어", habitat: river, rarity: common, size: [10, 35], price: 10, shape: f, color: brown }
+  carp: { name: "잉어", habitat: river, rarity: uncommon, size: [30, 90], price: 30, shape: f, color: yellow }
+  catfish: { name: "메기", habitat: river, rarity: uncommon, size: [30, 100], price: 34, shape: l, color: dark }
+  bitterling: { name: "납자루", habitat: river, rarity: uncommon, size: [5, 10], price: 18, shape: f, color: silver }
+  mandarin_fish: { name: "쏘가리", habitat: river, rarity: rare, size: [20, 50], price: 136, shape: f, color: yellow }
+  kkeokji: { name: "꺽지", habitat: river, rarity: rare, size: [10, 20], price: 90, shape: f, color: green }
+  bagrid_catfish: { name: "동자개", habitat: river, rarity: rare, size: [15, 30], price: 84, shape: l, color: yellow }
+  sturgeon: { name: "철갑상어", habitat: river, rarity: legend, size: [100, 300], price: 900, shape: l, color: silver }
+  dragon_carp: { name: "용잉어", habitat: river, rarity: legend, size: [90, 140], price: 1350, shape: f, color: yellow }
+  smelt: { name: "빙어", habitat: coldriver, rarity: common, size: [7, 15], price: 6, shape: f, color: silver }
+  lenok: { name: "열목어", habitat: coldriver, rarity: uncommon, size: [30, 70], price: 36, shape: f, color: brown }
+  dace: { name: "황어", habitat: coldriver, rarity: uncommon, size: [25, 45], price: 24, shape: f, color: brown }
+  masu_salmon: { name: "산천어", habitat: coldriver, rarity: rare, size: [20, 40], price: 114, shape: f, color: green }
+  trout: { name: "송어", habitat: coldriver, rarity: rare, size: [30, 70], price: 120, shape: f, color: green }
+  char: { name: "곤들매기", habitat: coldriver, rarity: rare, size: [30, 70], price: 144, shape: f, color: silver }
+  taimen: { name: "타이멘", habitat: coldriver, rarity: legend, size: [100, 200], price: 1560, shape: f, color: red }
+  loach: { name: "미꾸라지", habitat: swamp, rarity: common, size: [8, 18], price: 6, shape: l, color: brown }
+  paradise_fish: { name: "버들붕어", habitat: swamp, rarity: common, size: [6, 12], price: 10, shape: f, color: green }
+  snakehead: { name: "가물치", habitat: swamp, rarity: uncommon, size: [40, 90], price: 40, shape: l, color: dark }
+  swamp_eel: { name: "드렁허리", habitat: swamp, rarity: uncommon, size: [30, 60], price: 28, shape: l, color: brown }
+  softshell_turtle: { name: "자라", habitat: swamp, rarity: rare, size: [15, 40], price: 166, shape: p, color: green }
+  eel: { name: "뱀장어", habitat: swamp, rarity: rare, size: [40, 100], price: 150, shape: l, color: green }
+  giant_snakehead: { name: "거대 가물치", habitat: swamp, rarity: legend, size: [100, 180], price: 1440, shape: l, color: dark }
+  goby: { name: "망둥어", habitat: mangrove, rarity: common, size: [8, 20], price: 10, shape: f, color: brown }
+  mudskipper: { name: "짱뚱어", habitat: mangrove, rarity: uncommon, size: [10, 20], price: 28, shape: f, color: dark }
+  mullet: { name: "숭어", habitat: mangrove, rarity: uncommon, size: [30, 70], price: 24, shape: f, color: silver }
+  mud_crab: { name: "머드크랩", habitat: mangrove, rarity: rare, size: [15, 25], price: 144, shape: c, color: green }
+  barramundi: { name: "바라문디", habitat: mangrove, rarity: rare, size: [60, 150], price: 166, shape: f, color: silver }
+  king_mudskipper: { name: "왕짱뚱어", habitat: mangrove, rarity: legend, size: [30, 50], price: 1260, shape: f, color: dark }
+  guppy: { name: "구피", habitat: jungle, rarity: common, size: [3, 6], price: 10, shape: f, color: red }
+  neon_tetra: { name: "네온테트라", habitat: jungle, rarity: common, size: [3, 4], price: 12, shape: f, color: blue }
+  tilapia: { name: "틸라피아", habitat: jungle, rarity: uncommon, size: [20, 45], price: 22, shape: f, color: silver }
+  angelfish: { name: "엔젤피시", habitat: jungle, rarity: uncommon, size: [10, 20], price: 36, shape: p, color: silver }
+  piranha: { name: "피라냐", habitat: jungle, rarity: rare, size: [20, 35], price: 136, shape: f, color: silver }
+  discus: { name: "디스커스", habitat: jungle, rarity: rare, size: [15, 25], price: 180, shape: p, color: red }
+  arowana: { name: "아로와나", habitat: jungle, rarity: legend, size: [60, 120], price: 1680, shape: l, color: yellow }
+  arapaima: { name: "피라루쿠", habitat: jungle, rarity: legend, size: [200, 450], price: 1800, shape: l, color: dark }
+  cavefish: { name: "장님물고기", habitat: cave, rarity: common, size: [6, 12], price: 10, shape: f, color: silver }
+  cave_shrimp: { name: "동굴 새우", habitat: cave, rarity: common, size: [4, 8], price: 10, shape: c, color: silver }
+  cave_crayfish: { name: "동굴 가재", habitat: cave, rarity: uncommon, size: [8, 15], price: 30, shape: c, color: silver }
+  moss_minnow: { name: "이끼 피라미", habitat: cave, rarity: uncommon, size: [8, 15], price: 24, shape: f, color: green }
+  crystal_trout: { name: "수정 송어", habitat: cave, rarity: rare, size: [25, 50], price: 210, shape: f, color: blue }
+  glow_jellyfish: { name: "발광 해파리", habitat: cave, rarity: rare, size: [10, 30], price: 196, shape: q, color: blue }
+  abyssfish: { name: "심연어", habitat: cave, rarity: legend, size: [80, 160], price: 1740, shape: l, color: dark }
+  petal_carp: { name: "꽃잎 잉어", habitat: cave, rarity: legend, size: [40, 80], price: 1500, shape: f, color: red }
+  spore_goby: { name: "포자 망둥어", habitat: mushroom, rarity: uncommon, size: [10, 20], price: 46, shape: f, color: brown }
+  mushroom_puffer: { name: "버섯 복어", habitat: mushroom, rarity: rare, size: [15, 30], price: 210, shape: p, color: red }
+  mycelium_ray: { name: "균사 가오리", habitat: mushroom, rarity: legend, size: [80, 160], price: 1560, shape: p, color: brown }
+  sweetfish: { name: "은어", habitat: fresh, rarity: uncommon, size: [15, 30], price: 30, shape: f, when: night, color: silver }
+  pike_conger: { name: "갯장어", habitat: salt, rarity: uncommon, size: [60, 150], price: 36, shape: l, when: night, color: dark }
+  golden_crucian: { name: "황금 붕어", habitat: fresh, rarity: rare, size: [20, 40], price: 180, shape: f, when: dawn, color: yellow }
+  sunset_bream: { name: "노을 도미", habitat: salt, rarity: rare, size: [30, 70], price: 166, shape: f, when: dusk, color: red }
+  rainbow_trout: { name: "무지개송어", habitat: fresh, rarity: rare, size: [30, 70], price: 150, shape: f, when: rain, color: green }
+  moonlight_ray: { name: "달빛 가오리", habitat: salt, rarity: legend, size: [80, 200], price: 1440, shape: p, when: night, color: blue }
+  thunder_catfish: { name: "천둥 메기", habitat: fresh, rarity: legend, size: [100, 250], price: 1560, shape: l, when: thunder, color: dark }
+  moon_goldfish: { name: "달 금붕어", habitat: fresh, rarity: legend, size: [15, 40], price: 1500, shape: f, when: fullmoon, color: yellow }
+  anchovy: { name: "멸치", habitat: school, rarity: common, size: [5, 15], price: 6, shape: f, color: silver }
+  squid: { name: "오징어", habitat: school, rarity: common, size: [20, 40], price: 12, shape: q, color: brown }
+  spanish_mackerel: { name: "삼치", habitat: school, rarity: uncommon, size: [50, 100], price: 22, shape: f, color: blue }
+  flying_fish: { name: "날치", habitat: school, rarity: uncommon, size: [20, 35], price: 28, shape: f, color: blue }
+  skipjack: { name: "가다랑어", habitat: school, rarity: uncommon, size: [40, 80], price: 40, shape: f, color: dark }
+  school_tuna: { name: "참치", habitat: school, rarity: rare, size: [80, 180], price: 90, shape: f, color: blue }

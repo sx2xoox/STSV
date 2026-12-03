@@ -321,6 +321,7 @@ public final class EventModule extends EcoModule {
         runGatherings(now);
         // 태풍 · 만선: the nets at sea and the extra schools
         dev.stsv.economy.fishing.SeaEvents.tick(eco, EventNews.schoolFactor(store.active(), now), now);
+        dev.stsv.economy.fishing.SeaEvents.rod(EventNews.rodBite(store.active(), now), EventNews.rodDouble(store.active(), now));
         // running events are shown in the sidebar (see start), not as boss bars any more
     }
 

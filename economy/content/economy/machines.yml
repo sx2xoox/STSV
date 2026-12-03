@@ -18,51 +18,51 @@ groups:
   # 손질대 (어부): 아무 물고기나 등급별로 손질. 같은 등급 안에서 값이 비슷한 것끼리 묶어 개수를 다르게 (가장 비싼 것을 넣어도
   # 1.2배 이상, 가장 싼 것을 넣어도 1.76배 이하). 새 물고기는 등급·값에 맞는 묶음에 넣을 것 (RulesTest 가 확인)
   fish_common_small:
-    name: "흔한 물고기 · 3G"
+    name: "흔한 물고기 · 6G"
     items: [economy:loach, economy:pale_chub, economy:smelt, economy:anchovy]
   fish_common:
-    name: "흔한 물고기 · 5~6G"
+    name: "흔한 물고기 · 10~12G"
     items: [cod, economy:cave_shrimp, economy:cavefish, economy:crucian_carp, economy:damselfish, economy:goby, economy:guppy,
             economy:herring, economy:horse_mackerel, economy:mackerel, economy:paradise_fish, economy:pollack, economy:sandfish,
             economy:sardine, economy:saury, salmon, economy:clownfish, economy:neon_tetra, pufferfish, tropical_fish, economy:squid]
   fish_uncommon_low:
-    name: "보통 물고기 · 9~11G"
+    name: "보통 물고기 · 18~22G"
     items: [economy:bitterling, economy:sand_lance, economy:greenling, economy:tilapia, economy:spanish_mackerel]
   fish_uncommon:
-    name: "보통 물고기 · 12~17G"
+    name: "보통 물고기 · 24~34G"
     items: [economy:atka_mackerel, economy:black_rockfish, economy:butterflyfish, economy:dace, economy:filefish,
             economy:moss_minnow, economy:mullet, economy:mudskipper, economy:rockfish, economy:swamp_eel, economy:tang,
             economy:carp, economy:cave_crayfish, economy:sweetfish, economy:catfish, economy:flying_fish]
   fish_uncommon_high:
-    name: "보통 물고기 · 18~23G"
+    name: "보통 물고기 · 36~46G"
     items: [economy:angelfish, economy:flatfish, economy:lenok, economy:pike_conger, economy:lionfish, economy:snakehead,
             economy:monkfish, economy:skate, economy:spore_goby, economy:skipjack]
   fish_rare_1:
-    name: "희귀 물고기 · 42~45G"
+    name: "희귀 물고기 · 84~90G"
     items: [economy:bagrid_catfish, economy:kkeokji, economy:school_tuna]
   fish_rare_2:
-    name: "희귀 물고기 · 53~60G"
+    name: "희귀 물고기 · 106~120G"
     items: [economy:hairtail, economy:masu_salmon, economy:red_seabream, economy:trout, economy:yellowtail]
   fish_rare_3:
-    name: "희귀 물고기 · 68~75G"
+    name: "희귀 물고기 · 136~150G"
     items: [economy:mandarin_fish, economy:piranha, economy:char, economy:mud_crab, economy:eel, economy:mahi_mahi,
             economy:rainbow_trout]
   fish_rare_4:
-    name: "희귀 물고기 · 83~98G"
+    name: "희귀 물고기 · 166~196G"
     items: [economy:barramundi, economy:octopus, economy:softshell_turtle, economy:sunset_bream, economy:croaker, economy:discus,
             economy:golden_crucian, economy:snow_crab, economy:glow_jellyfish, economy:yellowfin_tuna]
   fish_rare_5:
-    name: "희귀 물고기 · 105~120G"
+    name: "희귀 물고기 · 210~240G"
     items: [economy:crystal_trout, economy:mushroom_puffer, economy:sunfish, economy:giant_squid, economy:king_crab]
   fish_legend_1:
-    name: "전설 물고기 · 375~450G"
+    name: "전설 물고기 · 750~900G"
     items: [economy:bluefin_tuna, economy:sturgeon]
   fish_legend_2:
-    name: "전설 물고기 · 630~750G"
+    name: "전설 물고기 · 1,260~1,500G"
     items: [economy:king_mudskipper, economy:dragon_carp, economy:giant_snakehead, economy:lantern_angler, economy:moonlight_ray,
             economy:moon_goldfish, economy:petal_carp, economy:sailfish]
   fish_legend_3:
-    name: "전설 물고기 · 780~900G"
+    name: "전설 물고기 · 1,560~1,800G"
     items: [economy:marlin, economy:mycelium_ray, economy:taimen, economy:thunder_catfish, economy:greenland_shark,
             economy:arowana, economy:abyssfish, economy:arapaima, economy:whale_shark]
 
@@ -109,8 +109,8 @@ gem_bench:
     - { in: { economy:rough_ruby: 4 }, out: economy:ruby, amount: 4, seconds: 225, tier: 1 }   # 루비 35G
     - { in: { economy:rough_sapphire: 4 }, out: economy:sapphire, amount: 4, seconds: 450, tier: 1 }   # 사파이어 76G
     - { in: { economy:ruby: 1, economy:gold_ring: 1 }, out: economy:ruby_ring, seconds: 480, tier: 1 }   # 루비 반지 231G (다이아 반지처럼 금반지에 보석을 박음)
-    - { in: { economy:polished_pearl: 1, gold_ingot: 2, economy:sapphire: 1 }, out: economy:pearl_necklace, seconds: 165, tier: 2 }   # 진주 목걸이 651G
-    - { in: { gold_ingot: 8, economy:ruby_ring: 2, economy:pearl_necklace: 1 }, out: economy:jeweled_crown, seconds: 1080, tier: 3 }   # 보석 왕관 2836G
+    - { in: { economy:polished_pearl: 1, gold_ingot: 2, economy:sapphire: 1 }, out: economy:pearl_necklace, seconds: 264, tier: 2 }   # 진주 목걸이 1040G
+    - { in: { gold_ingot: 8, economy:ruby_ring: 2, economy:pearl_necklace: 1 }, out: economy:jeweled_crown, seconds: 1407, tier: 3 }   # 보석 왕관 3695G
     # ── 추가 (원석·광물만으로: 다른 기계를 거치지 않음) ──
     - { in: { emerald: 1 }, out: economy:cut_emerald, seconds: 60 }   # 세공 에메랄드 36G
     - { in: { lapis_lazuli: 16 }, out: economy:lapis_beads, seconds: 110 }   # 청금석 구슬 45G
@@ -124,12 +124,12 @@ gem_bench:
     - { in: { quartz: 16 }, out: economy:quartz_figurine, seconds: 225, tier: 1 }   # 석영 조각상 51G
     # ── 새 레시피 (특별 재료: 다른 직업이 자주 얻는 재료 · 어부가 많이 잡는 생선) ──
     - { in: { economy:rough_crystal: 1 }, out: economy:cut_crystal, seconds: 110 }   # 세공 수정 68G
-    - { in: { economy:red_coral: 1, gold_ingot: 2 }, out: economy:coral_brooch, seconds: 360, tier: 1 }   # 산호 브로치 208G
-    - { in: { economy:polished_pearl: 1, economy:silk_cocoon: 2, economy:sapphire: 1 }, out: economy:silk_pearl_necklace, seconds: 960, tier: 2 }   # 명주 진주 목걸이 825G
-    - { in: { economy:ambergris: 1, economy:gold_ring: 1, economy:silk_cocoon: 1 }, out: economy:ambergris_norigae, seconds: 600, tier: 2 }   # 용연향 노리개 702G
+    - { in: { economy:red_coral: 1, gold_ingot: 2 }, out: economy:coral_brooch, seconds: 602, tier: 1 }   # 산호 브로치 348G
+    - { in: { economy:polished_pearl: 1, economy:silk_cocoon: 2, economy:sapphire: 1 }, out: economy:silk_pearl_necklace, seconds: 1420, tier: 2 }   # 명주 진주 목걸이 1220G
+    - { in: { economy:ambergris: 1, economy:gold_ring: 1, economy:silk_cocoon: 1 }, out: economy:ambergris_norigae, seconds: 1000, tier: 2 }   # 용연향 노리개 1170G
     # ── 4세대 재료(승급 재료)는 3강부터 (Lv35 승급에 필요하니 4강이 아님), 4세대 고급품은 4강에서만 (Lv35 승급 뒤) ──
     - { in: { economy:ruby: 2, economy:sapphire: 1 }, out: economy:gem_dust, amount: 4, seconds: 300, tier: 3 }   # 보석 가루 (4세대 재료: 루비·사파이어를 곱게 갈아) · 거래 참고가 82G
-    - { in: { economy:silk_pearl_necklace: 2, economy:gem_dust: 8, economy:abalone: 8 }, out: economy:najeon_jewel_box, seconds: 1500, tier: 4 }   # 자개 보석함 (전복 껍데기 자개에 보석 가루, 명주 진주 목걸이를 담아) 5740G
+    - { in: { economy:silk_pearl_necklace: 2, economy:gem_dust: 8, economy:abalone: 8 }, out: economy:najeon_jewel_box, seconds: 2040, tier: 4 }   # 자개 보석함 (전복 껍데기 자개에 보석 가루, 명주 진주 목걸이를 담아) 8160G
     - { in: { economy:steel_ingot: 8, economy:gold_leaf: 32, economy:gem_dust: 8 }, out: economy:gilded_spoon_set, seconds: 1400, tier: 4 }   # 금박 은수저 세트 (대장장이의 강철을 두드려 금박·보석 가루로 상감) 5320G
 
 mill:
@@ -180,42 +180,42 @@ fish_bench:
     # 아무 물고기나 등급별로: 흔함 -> 생선살, 보통 -> 고급 생선살 (기본), 희귀 -> 특선 생선살 (1강), 전설 -> 진귀한 생선살 (2강).
     # 2026-11: 어종별 손질을 이것으로 바꿈 (예전 손질감은 shop.yml 의 예전 물건으로 팔 수만 있음). 같은 등급 안에서 값이 비슷한
     # 물고기끼리 묶어 개수만 다름.
-    - { in: { "#economy:fish_common_small": 4 }, out: economy:fish_meat, seconds: 18 }   # 생선살 15G x 1 = 15G
-    - { in: { "#economy:fish_common": 2 }, out: economy:fish_meat, seconds: 30 }   # 생선살 15G x 1 = 15G
-    - { in: { "#economy:fish_uncommon_low": 2 }, out: economy:fine_fish_meat, seconds: 60 }   # 고급 생선살 28G x 1 = 28G
-    - { in: { "#economy:fish_uncommon": 4 }, out: economy:fine_fish_meat, amount: 3, seconds: 216 }   # 고급 생선살 28G x 3 = 84G
-    - { in: { "#economy:fish_uncommon_high": 1 }, out: economy:fine_fish_meat, seconds: 60 }   # 고급 생선살 28G x 1 = 28G
-    - { in: { "#economy:fish_rare_1": 2 }, out: economy:prime_fish_meat, amount: 3, seconds: 180, tier: 1 }   # 특선 생선살 46G x 3 = 138G
-    - { in: { "#economy:fish_rare_2": 1 }, out: economy:prime_fish_meat, amount: 2, seconds: 132, tier: 1 }   # 특선 생선살 46G x 2 = 92G
-    - { in: { "#economy:fish_rare_3": 2 }, out: economy:prime_fish_meat, amount: 5, seconds: 312, tier: 1 }   # 특선 생선살 46G x 5 = 230G
-    - { in: { "#economy:fish_rare_4": 1 }, out: economy:prime_fish_meat, amount: 3, seconds: 177, tier: 1 }   # 특선 생선살 46G x 3 = 138G
-    - { in: { "#economy:fish_rare_5": 4 }, out: economy:prime_fish_meat, amount: 15, seconds: 930, tier: 1 }   # 특선 생선살 46G x 15 = 690G
-    - { in: { "#economy:fish_legend_1": 1 }, out: economy:treasure_fish_meat, amount: 3, seconds: 540, tier: 2 }   # 진귀한 생선살 216G x 3 = 648G
-    - { in: { "#economy:fish_legend_2": 1 }, out: economy:treasure_fish_meat, amount: 5, seconds: 780, tier: 2 }   # 진귀한 생선살 216G x 5 = 1080G
-    - { in: { "#economy:fish_legend_3": 1 }, out: economy:treasure_fish_meat, amount: 6, seconds: 1080, tier: 2 }   # 진귀한 생선살 216G x 6 = 1296G
+    - { in: { "#economy:fish_common_small": 4 }, out: economy:fish_meat, seconds: 18 }   # 생선살 30G x 1 = 30G
+    - { in: { "#economy:fish_common": 2 }, out: economy:fish_meat, seconds: 30 }   # 생선살 30G x 1 = 30G
+    - { in: { "#economy:fish_uncommon_low": 2 }, out: economy:fine_fish_meat, seconds: 60 }   # 고급 생선살 56G x 1 = 56G
+    - { in: { "#economy:fish_uncommon": 4 }, out: economy:fine_fish_meat, amount: 3, seconds: 216 }   # 고급 생선살 56G x 3 = 168G
+    - { in: { "#economy:fish_uncommon_high": 1 }, out: economy:fine_fish_meat, seconds: 60 }   # 고급 생선살 56G x 1 = 56G
+    - { in: { "#economy:fish_rare_1": 2 }, out: economy:prime_fish_meat, amount: 3, seconds: 180, tier: 1 }   # 특선 생선살 92G x 3 = 276G
+    - { in: { "#economy:fish_rare_2": 1 }, out: economy:prime_fish_meat, amount: 2, seconds: 132, tier: 1 }   # 특선 생선살 92G x 2 = 184G
+    - { in: { "#economy:fish_rare_3": 2 }, out: economy:prime_fish_meat, amount: 5, seconds: 312, tier: 1 }   # 특선 생선살 92G x 5 = 460G
+    - { in: { "#economy:fish_rare_4": 1 }, out: economy:prime_fish_meat, amount: 3, seconds: 177, tier: 1 }   # 특선 생선살 92G x 3 = 276G
+    - { in: { "#economy:fish_rare_5": 4 }, out: economy:prime_fish_meat, amount: 15, seconds: 930, tier: 1 }   # 특선 생선살 92G x 15 = 1380G
+    - { in: { "#economy:fish_legend_1": 1 }, out: economy:treasure_fish_meat, amount: 3, seconds: 540, tier: 2 }   # 진귀한 생선살 432G x 3 = 1296G
+    - { in: { "#economy:fish_legend_2": 1 }, out: economy:treasure_fish_meat, amount: 5, seconds: 780, tier: 2 }   # 진귀한 생선살 432G x 5 = 2160G
+    - { in: { "#economy:fish_legend_3": 1 }, out: economy:treasure_fish_meat, amount: 6, seconds: 1080, tier: 2 }   # 진귀한 생선살 432G x 6 = 2592G
     # 북어포: 명태 네 마리를 꼬챙이(막대기)에 꿰어 말림. 막대기가 있어야 이 레시피 (명태만 넣으면 위의 생선살). 생선살보다 마리당 조금 더 받지만
-    # 말리는 데 오래 걸려 1분에 버는 것은 훨씬 적음 (명태 20G + 막대기 -> 31G, 1.54배 · 4분 · 1분 2.7G; 생선살은 마리당 7.5G · 1분 8G).
+    # 말리는 데 오래 걸려 1분에 버는 것은 훨씬 적음 (명태 40G + 막대기 -> 61.75G, 1.54배 · 4분 · 1분 5.4G; 생선살은 마리당 15G · 1분 16G).
     # 시간 · 값을 바꾸면 어부 수입이 달라져 BalanceTest R17 (tools/parity) 을 다시 맞춰야 함: 지금 값은 직업 균형 15% 안에 겨우 드는 값
-    - { in: { economy:pollack: 4, stick: 1 }, out: economy:dried_pollack, seconds: 240 }   # 북어포 31G
-    - { in: { economy:pearl: 1 }, out: economy:polished_pearl, seconds: 180, tier: 2 }   # 연마 진주 179G
+    - { in: { economy:pollack: 4, stick: 1 }, out: economy:dried_pollack, seconds: 240 }   # 북어포 61.75G
+    - { in: { economy:pearl: 1 }, out: economy:polished_pearl, seconds: 180, tier: 2 }   # 연마 진주 358G
     # ── 4세대 재료(승급 재료)는 3강부터 (Lv35 승급에 필요하니 4강이 아님), 4세대 고급품은 4강에서만 (Lv35 승급 뒤) ──
-    - { in: { economy:fine_fish_meat: 4 }, out: economy:fish_glue, amount: 3, seconds: 240, tier: 3 }   # 부레풀 (4세대 재료: 고급 생선살의 부레를 고아) · 거래 참고가 68G
-    - { in: { economy:treasure_fish_meat: 2, economy:jang_set: 1, economy:hanji: 2 }, out: economy:royal_eoran, seconds: 1080, tier: 4 }   # 진상 어란 (진귀한 생선살의 알을 전통 장에 재워 한지에 싸 말림) 2860G
-    - { in: { economy:prime_fish_meat: 16, economy:paddy: 32 }, out: economy:gulbi_dureum, seconds: 720, tier: 4 }   # 굴비 두름 (특선 생선살을 엮어 볏짚으로 두름) 1380G
+    - { in: { economy:fine_fish_meat: 4 }, out: economy:fish_glue, amount: 3, seconds: 240, tier: 3 }   # 부레풀 (4세대 재료: 고급 생선살의 부레를 고아) · 거래 참고가 136G
+    - { in: { economy:treasure_fish_meat: 2, economy:jang_set: 1, economy:hanji: 2 }, out: economy:royal_eoran, seconds: 1080, tier: 4 }   # 진상 어란 (진귀한 생선살의 알을 전통 장에 재워 한지에 싸 말림) 3810G
+    - { in: { economy:prime_fish_meat: 16, economy:paddy: 32 }, out: economy:gulbi_dureum, seconds: 720, tier: 4 }   # 굴비 두름 (특선 생선살을 엮어 볏짚으로 두름) 2700G
     # ── 어부 혼자 만드는 줄 (2026-11 말): 어묵 · 젓갈 · 회. 물고기 · 생선살과 다시마 · 막대기 · 통나무만 들어가 농부 없이도 이어 만듦 ──
     # 요리사에게 넘겨 만드는 요리보다 생선살 하나당 값은 낮고 (같은 생선살이면 요리가 더 받음), 오래 걸림. 예전 물건이던 아이템을 다시 씀.
     # 어묵 반죽은 흔한 물고기를 통째로 갈아 만듦 (다시마가 있어야 이 레시피: 물고기만 넣으면 위의 생선살). 생선살보다 조금 더 받고 느림.
     # 시간 · 값 · 단계를 바꾸면 어부 수입이 달라져 BalanceTest R17 (tools/parity) 을 다시 맞춰야 함: 지금 값은 1시간 Lv15 어부가 직업 균형
     # 15% 안에 겨우 드는 값 (jobs.yml 어부 희귀 입질 5~26% 와 한 묶음). 맨 뒤에 붙임 (줄에 고정한 레시피 번호 유지)
-    - { in: { "#economy:fish_common": 4, kelp: 2 }, out: economy:fish_paste, amount: 2, seconds: 80 }   # 어묵 반죽 15.5G x 2 = 31G
-    - { in: { economy:prime_fish_meat: 2, kelp: 4 }, out: economy:seabream_sashimi, amount: 3, seconds: 1200, tier: 1 }   # 모둠회 55G x 3 = 165G
-    - { in: { "#economy:fish_common_small": 32, kelp: 4 }, out: economy:fish_sauce, amount: 3, seconds: 2500, tier: 2, aging: true }   # 액젓 75G x 3 = 225G (숙성)
-    - { in: { economy:fish_paste: 2, economy:fine_fish_meat: 1, stick: 1 }, out: economy:fishcake, amount: 4, seconds: 1080, tier: 2 }   # 어묵 34G x 4 = 136G
-    - { in: { economy:fine_fish_meat: 2, "#logs": 2 }, out: economy:smoked_salmon, amount: 2, seconds: 480, tier: 2 }   # 훈제 생선 53G x 2 = 106G
-    - { in: { economy:abalone: 1, economy:fine_fish_meat: 1 }, out: economy:sukhoe, amount: 2, seconds: 480, tier: 2 }   # 숙회 62G x 2 = 124G (전복)
-    - { in: { economy:fish_meat: 8, economy:fish_sauce: 1 }, out: economy:jeotgal, amount: 5, seconds: 2340, tier: 2, aging: true }   # 젓갈 133G x 5 = 665G (숙성)
-    - { in: { economy:treasure_fish_meat: 4, kelp: 2 }, out: economy:caviar, amount: 7, seconds: 1120, tier: 3 }   # 캐비아 228G x 7 = 1596G
-    - { in: { economy:jeotgal: 2, economy:caviar: 2, economy:fish_glue: 2 }, out: economy:seafood_feast, seconds: 900, tier: 4 }   # 해물 한상 1900G (4강)
+    - { in: { "#economy:fish_common": 4, kelp: 2 }, out: economy:fish_paste, amount: 2, seconds: 80 }   # 어묵 반죽 30.75G x 2 = 61.5G
+    - { in: { economy:prime_fish_meat: 2, kelp: 4 }, out: economy:seabream_sashimi, amount: 3, seconds: 1200, tier: 1 }   # 모둠회 110G x 3 = 330G
+    - { in: { "#economy:fish_common_small": 32, kelp: 4 }, out: economy:fish_sauce, amount: 3, seconds: 2500, tier: 2, aging: true }   # 액젓 149G x 3 = 447G (숙성)
+    - { in: { economy:fish_paste: 2, economy:fine_fish_meat: 1, stick: 1 }, out: economy:fishcake, amount: 4, seconds: 1080, tier: 2 }   # 어묵 67.5G x 4 = 270G
+    - { in: { economy:fine_fish_meat: 2, "#logs": 2 }, out: economy:smoked_salmon, amount: 2, seconds: 480, tier: 2 }   # 훈제 생선 104G x 2 = 208G
+    - { in: { economy:abalone: 1, economy:fine_fish_meat: 1 }, out: economy:sukhoe, amount: 2, seconds: 480, tier: 2 }   # 숙회 124G x 2 = 248G (전복)
+    - { in: { economy:fish_meat: 8, economy:fish_sauce: 1 }, out: economy:jeotgal, amount: 5, seconds: 2340, tier: 2, aging: true }   # 젓갈 266G x 5 = 1330G (숙성)
+    - { in: { economy:treasure_fish_meat: 4, kelp: 2 }, out: economy:caviar, amount: 7, seconds: 1120, tier: 3 }   # 캐비아 456G x 7 = 3192G
+    - { in: { economy:jeotgal: 2, economy:caviar: 2, economy:fish_glue: 2 }, out: economy:seafood_feast, seconds: 900, tier: 4 }   # 해물 한상 3800G (4강)
 
 forge:
   name: "대장간"
@@ -248,7 +248,7 @@ forge:
     - { in: { leather: 3, economy:iron_nails: 4 }, out: economy:sheath, seconds: 75 }   # 칼집 56G (가죽에 쇠못)
     - { in: { economy:iron_plate: 1, economy:gold_leaf: 2 }, out: economy:padlock, seconds: 285, tier: 1 }   # 금박 자물쇠 248G
     - { in: { economy:cut_crystal: 1, economy:iron_plate: 1 }, out: economy:crystal_lantern, seconds: 395, tier: 1 }   # 수정 랜턴 325G
-    - { in: { economy:red_coral: 1, economy:abalone: 2, economy:iron_plate: 1 }, out: economy:coral_inlay_box, seconds: 360, tier: 2 }   # 산호 자개함 449G (전복 껍데기 자개)
+    - { in: { economy:red_coral: 1, economy:abalone: 2, economy:iron_plate: 1 }, out: economy:coral_inlay_box, seconds: 608, tier: 2 }   # 산호 자개함 758G (전복 껍데기 자개)
     - { in: { economy:meteoric_iron: 3, economy:steel_ingot: 2, economy:silk_cocoon: 2 }, out: economy:meteor_sword, seconds: 720, tier: 3 }   # 운철검 1760G
     # ── 4세대 재료(승급 재료)는 3강부터 (Lv35 승급에 필요하니 4강이 아님), 4세대 고급품은 4강에서만 (Lv35 승급 뒤) ──
     - { in: { economy:steel_ingot: 3, economy:cut_crystal: 1, economy:meteoric_iron: 1 }, out: economy:tempering_stone, amount: 2, seconds: 400, tier: 3 }   # 단련석 (4세대 재료: 강철에 운철·세공 수정을 녹여 붙인 숫돌) · 거래 참고가 780G
@@ -270,17 +270,17 @@ kitchen:
     - { in: { economy:eggplant: 16, economy:onion: 8, economy:garlic: 8 }, out: economy:eggplant_stirfry, amount: 4, seconds: 200 }   # 가지볶음 22G
     - { in: { economy:flour: 2, economy:zucchini: 8, egg: 1 }, out: economy:hobakjeon, amount: 4, seconds: 200 }   # 호박전 19G
     - { in: { economy:tofu: 1, economy:chili_powder: 1, egg: 1 }, out: economy:sundubu_jjigae, amount: 2, seconds: 405 }   # 순두부찌개 69G
-    - { in: { economy:rice: 1, economy:treasure_fish_meat: 1 }, out: economy:tuna_sushi, amount: 3, seconds: 460, tier: 1 }   # 특선 생선 초밥 176G (진귀한 생선살)
-    - { in: { economy:fish_meat: 1, economy:chili_powder: 1, economy:soy_sauce: 1 }, out: economy:braised_mackerel, seconds: 490, tier: 1 }   # 생선조림 186G
-    - { in: { economy:fish_meat: 1, economy:chili_powder: 1, economy:tofu: 1 }, out: economy:maeuntang, seconds: 225, tier: 1 }   # 매운탕 164G
+    - { in: { economy:rice: 1, economy:treasure_fish_meat: 1 }, out: economy:tuna_sushi, amount: 3, seconds: 878, tier: 1 }   # 특선 생선 초밥 336G (진귀한 생선살)
+    - { in: { economy:fish_meat: 1, economy:chili_powder: 1, economy:soy_sauce: 1 }, out: economy:braised_mackerel, seconds: 574, tier: 1 }   # 생선조림 218G
+    - { in: { economy:fish_meat: 1, economy:chili_powder: 1, economy:tofu: 1 }, out: economy:maeuntang, seconds: 485, tier: 1 }   # 매운탕 196G
     - { in: { economy:flour: 1, economy:strawberry: 16, egg: 1 }, out: economy:strawberry_cake, seconds: 130, tier: 1 }   # 딸기 케이크 92G
     - { in: { economy:flour: 2, economy:tomato_sauce: 2, economy:onion: 8 }, out: economy:tomato_pasta, amount: 2, seconds: 410, tier: 1 }   # 토마토 파스타 117G
     - { in: { economy:corn_flour: 2, egg: 1, sugar: 1 }, out: economy:corn_bread, amount: 2, seconds: 225, tier: 1 }   # 옥수수빵 53G
     - { in: { economy:rice: 1, economy:gochujang: 1, economy:lettuce: 8 }, out: economy:bibimbap, seconds: 340, tier: 2 }   # 비빔밥 402G
-    - { in: { economy:fish_meat: 2, economy:rice: 1, economy:kimchi: 1 }, out: economy:grilled_fish_set, seconds: 350, tier: 2 }   # 생선구이 정식 294G
-    - { in: { economy:prime_fish_meat: 4, economy:green_onion: 16, economy:garlic: 8 }, out: economy:steamed_crab, amount: 2, seconds: 240, tier: 2 }   # 해물찜 190G (특선 생선살: 게는 희귀)
-    - { in: { economy:fine_fish_meat: 1, economy:gochujang: 1, economy:rice: 1 }, out: economy:grilled_eel, seconds: 400, tier: 2 }   # 생선 양념구이 458G
-    - { in: { economy:bibimbap: 1, economy:grilled_fish_set: 1, economy:doenjang: 1 }, out: economy:hanjeongsik, seconds: 1200, tier: 3 }   # 한정식 1584G
+    - { in: { economy:fish_meat: 2, economy:rice: 1, economy:kimchi: 1 }, out: economy:grilled_fish_set, seconds: 431, tier: 2 }   # 생선구이 정식 362G
+    - { in: { economy:prime_fish_meat: 4, economy:green_onion: 16, economy:garlic: 8 }, out: economy:steamed_crab, amount: 2, seconds: 446, tier: 2 }   # 해물찜 353G (특선 생선살: 게는 희귀)
+    - { in: { economy:fine_fish_meat: 1, economy:gochujang: 1, economy:rice: 1 }, out: economy:grilled_eel, seconds: 455, tier: 2 }   # 생선 양념구이 521G
+    - { in: { economy:bibimbap: 1, economy:grilled_fish_set: 1, economy:doenjang: 1 }, out: economy:hanjeongsik, seconds: 1314, tier: 3 }   # 한정식 1735G
     # ── 추가 ──
     - { in: { egg: 4, economy:green_onion: 32 }, out: economy:gyeranmari, amount: 5, seconds: 255 }   # 계란말이 13G
     - { in: { economy:flour: 1, sugar: 1 }, out: economy:hotteok, amount: 2, seconds: 50 }   # 호떡 11G (호박전처럼 밀가루 반죽)
@@ -290,9 +290,9 @@ kitchen:
     - { in: { chicken: 1, economy:paddy: 8, economy:garlic: 8 }, out: economy:samgyetang, seconds: 460, tier: 1 }   # 삼계탕 32G (오래 끓임)
     - { in: { economy:doenjang: 1, economy:tofu: 2, economy:zucchini: 16 }, out: economy:doenjang_jjigae, amount: 4, seconds: 445, tier: 1 }   # 된장찌개 54G
     - { in: { economy:kimchi: 1, economy:tofu: 1, porkchop: 1 }, out: economy:kimchi_jjigae, amount: 2, seconds: 225, tier: 1 }   # 김치찌개 116G
-    - { in: { economy:rice: 2, economy:gochujang: 1, economy:fish_meat: 2 }, out: economy:tteokbokki, amount: 2, seconds: 620, tier: 2 }   # 떡볶이 259G (생선살 어묵)
+    - { in: { economy:rice: 2, economy:gochujang: 1, economy:fish_meat: 2 }, out: economy:tteokbokki, amount: 2, seconds: 701, tier: 2 }   # 떡볶이 293G (생선살 어묵)
     # 원재료만으로 (다른 기계의 생산품 없이: 효율은 낮음)
-    - { in: { economy:fish_meat: 1 }, out: economy:godeungeo_gui, amount: 2, seconds: 42 }   # 생선구이 13.5G (생선살을 구움: 원재료만이 아님, 기계 생산품 하나)
+    - { in: { economy:fish_meat: 1 }, out: economy:godeungeo_gui, amount: 2, seconds: 84 }   # 생선구이 27G (생선살을 구움: 원재료만이 아님, 기계 생산품 하나)
     - { in: { economy:cucumber: 16, economy:chili_pepper: 16, economy:garlic: 16 }, out: economy:oi_muchim, amount: 3, seconds: 360 }   # 오이무침 36G
     - { in: { brown_mushroom: 4, economy:onion: 8, economy:garlic: 8 }, out: economy:beoseot_bokkeum, amount: 2, seconds: 180 }   # 버섯볶음 22G
     - { in: { potato: 16, economy:garlic: 8 }, out: economy:gamja_jorim, amount: 2, seconds: 95 }   # 감자조림 12G
@@ -303,25 +303,25 @@ kitchen:
     - { in: { chicken: 4, potato: 16, economy:chili_pepper: 8 }, out: economy:dakbokkeumtang, seconds: 380, tier: 1 }   # 닭볶음탕 46G
     - { in: { porkchop: 2, potato: 16, economy:chili_pepper: 8 }, out: economy:gamjatang, seconds: 380, tier: 1 }   # 감자탕 44G (오래 끓임)
     # ── 새 레시피: 줄에 고정한 레시피는 목록 순서(번호)로 저장되므로, 새 레시피는 항상 맨 뒤에 붙임 ──
-    - { in: { economy:fish_meat: 2, economy:flour: 1, egg: 1 }, out: economy:saengseonjeon, amount: 3, seconds: 278 }   # 생선전 31G (생선살을 부침)
+    - { in: { economy:fish_meat: 2, economy:flour: 1, egg: 1 }, out: economy:saengseonjeon, amount: 3, seconds: 478 }   # 생선전 53.25G (생선살을 부침)
     # ── 새 레시피 (특별 재료: 다른 직업이 자주 얻는 재료 · 어부가 많이 잡는 생선) ──
-    - { in: { economy:fish_meat: 4 }, out: economy:fish_platter, amount: 4, seconds: 155 }   # 모둠 생선구이 26.5G
-    - { in: { economy:fish_meat: 2, economy:green_onion: 8, economy:radish: 16 }, out: economy:bogeo_jiri, amount: 4, seconds: 350 }   # 생선 지리 31G
-    - { in: { economy:fish_meat: 1, economy:radish: 8, economy:tofu: 1 }, out: economy:pollack_stew, amount: 2, seconds: 240, tier: 1 }   # 생선찌개 56G (다른 찌개처럼 오래 끓임)
-    - { in: { economy:fine_fish_meat: 1, economy:chili_powder: 1, economy:green_onion: 8 }, out: economy:agujjim, amount: 3, seconds: 270, tier: 1 }   # 매운 생선찜 58G
+    - { in: { economy:fish_meat: 4 }, out: economy:fish_platter, amount: 4, seconds: 310 }   # 모둠 생선구이 53G
+    - { in: { economy:fish_meat: 2, economy:green_onion: 8, economy:radish: 16 }, out: economy:bogeo_jiri, amount: 4, seconds: 440 }   # 생선 지리 44.75G
+    - { in: { economy:fish_meat: 1, economy:radish: 8, economy:tofu: 1 }, out: economy:pollack_stew, amount: 2, seconds: 311, tier: 1 }   # 생선찌개 72.5G (다른 찌개처럼 오래 끓임)
+    - { in: { economy:fine_fish_meat: 1, economy:chili_powder: 2, economy:green_onion: 8 }, out: economy:agujjim, amount: 3, seconds: 368, tier: 1 }   # 매운 생선찜 108G (고춧가루가 주재료)
     - { in: { economy:rice: 2, economy:golden_ear: 1 }, out: economy:golden_injeolmi, amount: 4, seconds: 555 }   # 황금 인절미 52G
     - { in: { chicken: 1, economy:wild_ginseng: 1, economy:garlic: 8 }, out: economy:ginseng_samgyetang, amount: 2, seconds: 520, tier: 1 }   # 산삼 삼계탕 131G
-    - { in: { economy:abalone: 1, economy:rice: 1 }, out: economy:abalone_porridge, amount: 2, seconds: 75, tier: 1 }   # 전복죽 56G
+    - { in: { economy:abalone: 1, economy:rice: 1 }, out: economy:abalone_porridge, amount: 2, seconds: 124, tier: 1 }   # 전복죽 92.25G
     - { in: { economy:potato_starch: 2, economy:onion: 16, carrot: 8 }, out: economy:japchae, amount: 3, seconds: 225 }   # 잡채 42G (감자 전분 당면)
     # ── 새 레시피 (어부의 손질감으로: 2026-11 부터 손질대의 등급별 생선살, 요리사가 어부에게서 삼) ──
-    - { in: { economy:prime_fish_meat: 1, economy:cucumber: 8, economy:chili_powder: 2 }, out: economy:mulhoe, amount: 3, seconds: 430, tier: 1 }   # 물회 103G
-    - { in: { economy:fish_meat: 2, economy:radish: 16, economy:green_onion: 16 }, out: economy:eomuktang, amount: 2, seconds: 420 }   # 어묵탕 72G
-    - { in: { economy:prime_fish_meat: 2, economy:kimchi: 1, porkchop: 4 }, out: economy:bossam, amount: 2, seconds: 360, tier: 2 }   # 보쌈 206G (김치에 수육, 회 곁들임)
-    - { in: { economy:fish_meat: 4, economy:soy_sauce: 1, sugar: 2 }, out: economy:dried_fish_stirfry, amount: 2, seconds: 240, tier: 1 }   # 건어물 볶음 106G
+    - { in: { economy:prime_fish_meat: 1, economy:cucumber: 8, economy:chili_powder: 3 }, out: economy:mulhoe, amount: 3, seconds: 572, tier: 1 }   # 물회 166G (고춧가루가 주재료)
+    - { in: { economy:fish_meat: 2, economy:radish: 16, economy:green_onion: 16 }, out: economy:eomuktang, amount: 2, seconds: 582 }   # 어묵탕 99.75G
+    - { in: { economy:prime_fish_meat: 2, economy:kimchi: 1, porkchop: 4 }, out: economy:bossam, amount: 2, seconds: 543, tier: 2 }   # 보쌈 311G (김치에 수육, 회 곁들임)
+    - { in: { economy:fish_meat: 4, economy:soy_sauce: 1, sugar: 2 }, out: economy:dried_fish_stirfry, amount: 2, seconds: 394, tier: 1 }   # 건어물 볶음 174G
     # ── 4세대 재료(승급 재료)는 3강부터 (Lv35 승급에 필요하니 4강이 아님), 4세대 고급품은 4강에서만 (Lv35 승급 뒤) ──
     - { in: { economy:rice: 8, economy:soybean: 8, economy:brown_sugar: 2 }, out: economy:gosa_tteok, amount: 2, seconds: 300, tier: 3 }   # 고사떡 (4세대 재료: 쌀가루에 콩고물·흑설탕 시루떡) · 거래 참고가 220G
-    - { in: { economy:hanjeongsik: 1, economy:gosa_tteok: 1, economy:abalone: 2 }, out: economy:royal_surasang, seconds: 1500, tier: 4 }   # 궁중 수라상 (한정식에 전복·고사떡) 4140G
-    - { in: { economy:gosa_tteok: 4, economy:bossam: 2, economy:japchae: 4 }, out: economy:gujeolpan, seconds: 1200, tier: 4 }   # 구절판 (아홉 칸 찬합) 3210G
+    - { in: { economy:hanjeongsik: 1, economy:gosa_tteok: 1, economy:abalone: 2 }, out: economy:royal_surasang, seconds: 1685, tier: 4 }   # 궁중 수라상 (한정식에 전복·고사떡) 4650G
+    - { in: { economy:gosa_tteok: 4, economy:bossam: 2, economy:japchae: 4 }, out: economy:gujeolpan, seconds: 1372, tier: 4 }   # 구절판 (아홉 칸 찬합) 3670G
 
 still:
   name: "증류기"
@@ -335,8 +335,8 @@ still:
     - { in: { economy:makgeolli: 2 }, out: economy:soju, seconds: 90 }   # 소주 175G
     - { in: { economy:muskmelon: 8, sugar: 4 }, out: economy:melon_syrup, amount: 2, seconds: 55 }   # 멜론 시럽 20G (설탕에 졸임)
     - { in: { economy:grape_juice: 4 }, out: economy:wine, amount: 5, seconds: 1650, tier: 1, aging: true }   # 포도주 115G (포도즙 4개로 5병)
-    - { in: { economy:melon_syrup: 1, economy:soju: 1 }, out: economy:melon_liqueur, seconds: 1530, tier: 1, aging: true }   # 멜론 리큐어 546G
-    - { in: { economy:soju: 1, economy:polished_pearl: 1, "#small_flowers": 4 }, out: economy:pearl_perfume, seconds: 860, tier: 2 }   # 진주 향수 776G
+    - { in: { economy:melon_syrup: 1, economy:soju: 1 }, out: economy:melon_liqueur, seconds: 1530, tier: 1, aging: true }   # 멜론 리큐어 518G
+    - { in: { economy:soju: 1, economy:polished_pearl: 1, "#small_flowers": 4 }, out: economy:pearl_perfume, seconds: 1291, tier: 2 }   # 진주 향수 1165G
     - { in: { economy:wine: 4, economy:oak_barrel: 1 }, out: economy:vintage_wine, amount: 3, seconds: 4580, tier: 3, aging: true }   # 빈티지 포도주 593G (포도주 4병을 참나무통에 숙성해 3병)
     # ── 추가 (숙성은 오래 걸리는 만큼 남음) ──
     - { in: { "#small_flowers": 4, sugar: 1 }, out: economy:flower_tea, seconds: 70 }   # 꽃잎 차 14G
@@ -355,11 +355,11 @@ still:
     - { in: { economy:soju: 1, economy:wild_ginseng: 1 }, out: economy:ginseng_liquor, seconds: 2640, tier: 2, aging: true }   # 인삼주 1005G
     - { in: { economy:makgeolli: 4, economy:golden_ear: 1 }, out: economy:golden_cheongju, amount: 2, seconds: 2310, tier: 2, aging: true }   # 황금 청주 399G
     - { in: { economy:soju: 1, economy:meteoric_iron: 1, honey_bottle: 2 }, out: economy:meteor_elixir, seconds: 2670, tier: 3, aging: true }   # 운철 단약 1089G (꿀에 개어 빚은 환약)
-    - { in: { economy:soju: 1, economy:ambergris: 1, "#small_flowers": 4 }, out: economy:ambergris_perfume, seconds: 3210, tier: 3, aging: true }   # 용연향 향수 1307G
+    - { in: { economy:soju: 1, economy:ambergris: 1, "#small_flowers": 4 }, out: economy:ambergris_perfume, seconds: 3480, tier: 3, aging: true }   # 용연향 향수 2085G
     - { in: { economy:wine: 5, economy:cut_crystal: 1 }, out: economy:crystal_vintage, amount: 2, seconds: 4945, tier: 3, aging: true }   # 수정병 빈티지 960G (참나무통 대신 수정병에 포도주를 더 넣어 숙성)
     # ── 4세대 재료(승급 재료)는 3강부터 (Lv35 승급에 필요하니 4강이 아님), 4세대 고급품은 4강에서만 (Lv35 승급 뒤) ──
-    - { in: { economy:lapis_beads: 2, economy:soju: 2, economy:fish_glue: 1 }, out: economy:mana_ink, amount: 6, seconds: 2400, tier: 3, aging: true }   # 마력 잉크 (4세대 재료: 청금석 구슬을 소주에 풀고 부레풀로 개어 숙성) · 거래 참고가 245G
-    - { in: { economy:tempering_stone: 2, economy:mana_ink: 2 }, out: economy:guard_charm, seconds: 900, tier: 4 }   # 보호 부적 (4세대 재료: 단련석에 마력 잉크로 새긴 부적) · 거래 참고가 4560G
+    - { in: { economy:lapis_beads: 2, economy:soju: 2, economy:fish_glue: 1 }, out: economy:mana_ink, amount: 6, seconds: 2730, tier: 3, aging: true }   # 마력 잉크 (4세대 재료: 청금석 구슬을 소주에 풀고 부레풀로 개어 숙성) · 거래 참고가 278G
+    - { in: { economy:tempering_stone: 2, economy:mana_ink: 2 }, out: economy:guard_charm, seconds: 929, tier: 4 }   # 보호 부적 (4세대 재료: 단련석에 마력 잉크로 새긴 부적) · 거래 참고가 4705G
     - { in: { economy:cheongju: 3, economy:wild_ginseng: 1, honey_bottle: 4 }, out: economy:century_yakju, seconds: 4620, tier: 4, aging: true }   # 백년 약주 (청주에 산삼·꿀을 넣어 오래 숙성) 2990G
     - { in: { economy:wild_ginseng: 2, economy:jocheong: 4, economy:soju: 1 }, out: economy:gyeongokgo, seconds: 900, tier: 4 }   # 경옥고 (산삼을 조청·소주에 고아 빚은 약) 2090G
 

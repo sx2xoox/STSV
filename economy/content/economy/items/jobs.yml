@@ -847,19 +847,19 @@ silk_cocoon:
 red_coral:
   material: paper
   name: "<#4fc3f7>붉은 산호"
-  lore: ["<light_purple>특별 재료</light_purple> <gray>· 낚시 (어부가 자주)", "<gray>거래 참고가 <white>90G</white> <dark_gray>· 상점 안 삼", "<gray>쓰임: 광부 산호 브로치 · 대장장이 산호 자개함"]
+  lore: ["<light_purple>특별 재료</light_purple> <gray>· 낚시 (어부가 자주)", "<gray>거래 참고가 <white>180G</white> <dark_gray>· 상점 안 삼", "<gray>쓰임: 광부 산호 브로치 · 대장장이 산호 자개함"]
   texture: red_coral
 
 ambergris:
   material: paper
   name: "<#4fc3f7>용연향"
-  lore: ["<light_purple>특별 재료</light_purple> <gray>· 낚시 (어부가 자주)", "<gray>거래 참고가 <white>260G</white> <dark_gray>· 상점 안 삼", "<gray>쓰임: 연금술사 용연향 향수 · 광부 용연향 노리개"]
+  lore: ["<light_purple>특별 재료</light_purple> <gray>· 낚시 (어부가 자주)", "<gray>거래 참고가 <white>520G</white> <dark_gray>· 상점 안 삼", "<gray>쓰임: 연금술사 용연향 향수 · 광부 용연향 노리개"]
   texture: ambergris
 
 abalone:
   material: paper
   name: "<#4fc3f7>전복"
-  lore: ["<light_purple>특별 재료</light_purple> <gray>· 낚시 (어부가 자주)", "<gray>거래 참고가 <white>40G</white> <dark_gray>· 상점 안 삼", "<gray>쓰임: 요리사 전복죽 · 대장장이 산호 자개함"]
+  lore: ["<light_purple>특별 재료</light_purple> <gray>· 낚시 (어부가 자주)", "<gray>거래 참고가 <white>80G</white> <dark_gray>· 상점 안 삼", "<gray>쓰임: 요리사 전복죽 · 대장장이 산호 자개함"]
   texture: abalone
 
 meteoric_iron:
@@ -1276,7 +1276,7 @@ hanji:
 fish_glue:
   material: paper
   name: "<#4fc3f7>부레풀"
-  lore: ["<gold>4세대 재료</gold> <gray>· 어부 손질대 4강", "<gray>거래 참고가 <white>68G</white> <dark_gray>· 상점 안 삼", "<gray>쓰임: 어부 승급 · 연금술사 마력 잉크"]
+  lore: ["<gold>4세대 재료</gold> <gray>· 어부 손질대 4강", "<gray>거래 참고가 <white>136G</white> <dark_gray>· 상점 안 삼", "<gray>쓰임: 어부 승급 · 연금술사 마력 잉크"]
   texture: fish_glue
 
 tempering_stone:
@@ -1294,13 +1294,13 @@ gosa_tteok:
 mana_ink:
   material: paper
   name: "<#ba68c8>마력 잉크"
-  lore: ["<gold>4세대 재료</gold> <gray>· 연금술사 증류기 4강 (숙성)", "<gray>거래 참고가 <white>245G</white> <dark_gray>· 상점 안 삼", "<gray>쓰임: 연금술사 승급 · 보호 부적"]
+  lore: ["<gold>4세대 재료</gold> <gray>· 연금술사 증류기 4강 (숙성)", "<gray>거래 참고가 <white>278G</white> <dark_gray>· 상점 안 삼", "<gray>쓰임: 연금술사 승급 · 보호 부적"]
   texture: mana_ink
 
 guard_charm:
   material: paper
   name: "<#ba68c8>보호 부적"
-  lore: ["<gold>4세대 재료</gold> <gray>· 연금술사 증류기 4강", "<gray>거래 참고가 <white>4,560G</white> <dark_gray>· 상점 안 삼", "<gray>쓰임: 장신구 강화가 떨어질 때 한 번 막음"]
+  lore: ["<gold>4세대 재료</gold> <gray>· 연금술사 증류기 4강", "<gray>거래 참고가 <white>4,705G</white> <dark_gray>· 상점 안 삼", "<gray>쓰임: 장신구 강화가 떨어질 때 한 번 막음"]
   texture: guard_charm
 
 # ── 4세대 고급품 (4강 기계에서만, Lv35 승급 뒤. 상점·하역장에 팔 수 있음) ─────────────────────────

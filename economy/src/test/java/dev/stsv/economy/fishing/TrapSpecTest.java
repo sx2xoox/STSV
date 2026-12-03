@@ -88,7 +88,9 @@ class TrapSpecTest {
         assertTrue(lv30 < lv1 && lv1 < anyone, "a fisher's trap is faster, more so with the level");
         assertEquals(Math.round(s.trap().minutes() * MIN), anyone, "anyone else: the plain cycle");
         assertTrue(s.trap().storage() * lv30 >= 60 * MIN, "a Lv30 fisher emptying it every hour never finds it full (storage >= an hour)");
-        assertTrue(s.trap().storage() * anyone <= 3 * 60 * MIN, "left alone it stops within a few hours: tending pays");
+        // storage 24 (was 8): a trap left overnight is worth coming back to; it still stops when full, so tending pays
+        assertTrue(s.trap().storage() * lv30 >= 3 * 60 * MIN, "a Lv30 fisher's trap keeps catching about three hours");
+        assertTrue(s.trap().storage() * anyone <= 8 * 60 * MIN, "left alone it fills within a night and stops there");
         assertEquals(1000L, TrapSpec.cycleMs(0.001, 0), "never under a second");
         assertEquals(Math.round(10 * MIN * 0.2), TrapSpec.cycleMs(10, 5), "the speed cut stops at 80%");
     }
@@ -139,12 +141,13 @@ class TrapSpecTest {
     void anyoneCanTrapButAFisherEarnsClearlyMore() {
         TrapSpec s = spec();
         JobSpec.Job f = fisher();
-        // the sea's prices (fish.yml): commons 5 G, uncommons about 14 G, rares about 58 G
-        double anyone = dayValue(s, 0, s.odds(0, 0), 3, 5, 14, 58);
-        double lv1 = dayValue(s, f.range("trap-speed", 1, 30), s.odds(f.range("trap-uncommon", 1, 30), f.range("trap-rare", 1, 30)), 3, 5, 14, 58);
-        double lv30 = dayValue(s, f.range("trap-speed", 30, 30), s.odds(f.range("trap-uncommon", 30, 30), f.range("trap-rare", 30, 30)), 3, 5, 14, 58);
+        // the sea's prices (fish.yml): commons 10 G, uncommons about 28 G, rares about 116 G
+        double anyone = dayValue(s, 0, s.odds(0, 0), 3, 10, 28, 116);
+        double lv1 = dayValue(s, f.range("trap-speed", 1, 30), s.odds(f.range("trap-uncommon", 1, 30), f.range("trap-rare", 1, 30)), 3, 10, 28, 116);
+        double lv30 = dayValue(s, f.range("trap-speed", 30, 30), s.odds(f.range("trap-uncommon", 30, 30), f.range("trap-rare", 30, 30)), 3, 10, 28, 116);
         assertTrue(anyone > 0);
-        assertTrue(lv1 >= 1.4 * anyone, "a new fisher's trap already pays 40% more: " + lv1 + " vs " + anyone);
+        // the night's catch (a full trap) is the same for anyone, so the edge is in the tended hours and the better fish: 30%+
+        assertTrue(lv1 >= 1.3 * anyone, "a new fisher's trap already pays 30% more: " + lv1 + " vs " + anyone);
         assertTrue(lv30 >= 2 * anyone, "a Lv30 fisher's trap pays at least twice anyone's: " + lv30 + " vs " + anyone);
         // more traps, more fish: a trap's day does not depend on how many others there are (no cap but the chunk's, for lag)
         assertTrue(s.trap().perChunk() >= 4 && s.trap().perChunk() <= 16, "a chunk holds a handful, not hundreds");

@@ -168,7 +168,7 @@ jobs:
       - "@30 결과 +1 확률 15 → 25%"
       - "# 승급 (/직업 승급)"
       - "@35 결과 +1 확률 +10% · 4강 기계"
-      - "@40 기계 시간 −10% · 통발 12마리 · 가두리 48마리"
+      - "@40 기계 시간 −10% · 통발 36마리 · 가두리 48마리"
       - "@45 재료 한 번 더 아낌 15%"
       - "@50 결과 +1 확률 +5% · 칭호 [어부 명인]"
     bite: [0.32, 0.50]           # 입질 대기 시간(바닐라 5~30초, 미끼 한 단계마다 5초 덜)이 줄어드는 비율. 2026-11 낚시 링을 없애며 10 -> 32%
@@ -293,18 +293,18 @@ jobs:
 materials:
   economy:gem_dust: { job: miner, value: 82 }
   economy:hanji: { job: farmer, value: 54 }
-  economy:fish_glue: { job: fisher, value: 68 }
+  economy:fish_glue: { job: fisher, value: 136 }
   economy:tempering_stone: { job: blacksmith, value: 780 }
   economy:gosa_tteok: { job: cook, value: 220 }
-  economy:mana_ink: { job: alchemist, value: 245 }
-  economy:guard_charm: { job: alchemist, value: 4560 }
+  economy:mana_ink: { job: alchemist, value: 278 }
+  economy:guard_charm: { job: alchemist, value: 4705 }
 
 specials:
   economy:wild_ginseng: { job: farmer, from: harvest, chance: [0.000104, 0.003125], outsider: 0.000026, value: 160 }   # 산삼
   economy:golden_ear: { job: farmer, from: harvest, chance: [0.000238, 0.007143], outsider: 0.00006, value: 70 }   # 황금 이삭
   economy:silk_cocoon: { job: farmer, from: harvest, chance: [0.000278, 0.008333], outsider: 0.000069, value: 60 }   # 누에고치
-  economy:red_coral: { job: fisher, from: catch, chance: [0.002593, 0.033333], outsider: 0.000648, value: 90 }   # 붉은 산호
-  economy:ambergris: { job: fisher, from: catch, chance: [0.000897, 0.011538], outsider: 0.000224, value: 260 }   # 용연향
-  economy:abalone: { job: fisher, from: catch, chance: [0.005833, 0.075], outsider: 0.001458, value: 40 }   # 전복
+  economy:red_coral: { job: fisher, from: catch, chance: [0.002593, 0.033333], outsider: 0.000648, value: 180 }   # 붉은 산호
+  economy:ambergris: { job: fisher, from: catch, chance: [0.000897, 0.011538], outsider: 0.000224, value: 520 }   # 용연향
+  economy:abalone: { job: fisher, from: catch, chance: [0.005833, 0.075], outsider: 0.001458, value: 80 }   # 전복
   economy:meteoric_iron: { job: miner, from: break, chance: [0.033333, 0.111111], outsider: 0.008333, value: 180 }   # 운철
   economy:rough_crystal: { job: miner, from: break, chance: [0.05, 0.30], outsider: 0.0125, value: 45 }   # 수정 원석

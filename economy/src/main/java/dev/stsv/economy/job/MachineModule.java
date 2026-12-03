@@ -528,7 +528,41 @@ public final class MachineModule extends EcoModule {
     }
 
     private static void normalizeMakers(org.bukkit.inventory.Inventory inv) {
-        for (ItemStack it : inv.getContents()) normalizeMaker(it);
+        for (ItemStack it : inv.getContents()) {
+            normalizeMaker(it);
+            refreshRefPrice(it);
+        }
+    }
+
+    /** The lore line of a special or a 4세대 material that names its trade reference value ("거래 참고가 180G · 상점 안 삼"). */
+    static final String REF_PREFIX = "거래 참고가";
+
+    /** The index of the reference value line among an item's lore lines (plain text), or -1. */
+    static int refLine(List<String> plainLore) {
+        for (int i = 0; i < plainLore.size(); i++) if (plainLore.get(i).startsWith(REF_PREFIX)) return i;
+        return -1;
+    }
+
+    /**
+     * An item made before its reference value changed (jobs.yml specials / materials) still names the old one: its line is set to
+     * the content's again, so it reads right and stacks with new ones. Returns true if the item was changed.
+     */
+    static boolean refreshRefPrice(ItemStack it) {
+        if (it == null || it.isEmpty() || !it.hasItemMeta() || !it.getItemMeta().hasLore()) return false;
+        var plain = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText();
+        var meta = it.getItemMeta();
+        List<Component> lore = new ArrayList<>(meta.lore());
+        int i = refLine(lore.stream().map(plain::serialize).toList());
+        if (i < 0) return false;
+        ItemStack fresh = Items.create(Items.key(it), 1).orElse(null);
+        if (fresh == null || !fresh.hasItemMeta() || !fresh.getItemMeta().hasLore()) return false;
+        List<Component> now = fresh.getItemMeta().lore();
+        int j = refLine(now.stream().map(plain::serialize).toList());
+        if (j < 0 || plain.serialize(now.get(j)).equals(plain.serialize(lore.get(i)))) return false;
+        lore.set(i, now.get(j));
+        meta.lore(lore);
+        it.setItemMeta(meta);
+        return true;
     }
 
     @org.bukkit.event.EventHandler
@@ -545,7 +579,7 @@ public final class MachineModule extends EcoModule {
     @org.bukkit.event.EventHandler(ignoreCancelled = true)
     public void onPickupMakers(org.bukkit.event.entity.EntityPickupItemEvent e) {
         ItemStack it = e.getItem().getItemStack();
-        if (normalizeMaker(it)) e.getItem().setItemStack(it);
+        if (normalizeMaker(it) | refreshRefPrice(it)) e.getItem().setItemStack(it);
     }
 
     /** Shop base price of an item (0 if the shop does not buy it): what machine XP is counted from. */
