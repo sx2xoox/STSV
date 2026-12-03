@@ -114,7 +114,7 @@ footer{color:var(--text-3);font-size:12px;margin:6px 0 24px}
       <div class="seg" role="group" aria-label="기간">
         <button data-days="7" aria-pressed="true">7일</button><button data-days="14" aria-pressed="false">14일</button><button data-days="30" aria-pressed="false">30일</button>
       </div>
-      <button class="btn" id="theme" title="밝게 / 어둡게">◐</button>
+      <button class="btn" id="theme" title="밝은 화면 / 어두운 화면">어둡게</button>
     </div>
   </header>
   <div class="notice" id="notice" hidden></div>
@@ -165,11 +165,14 @@ var PCOL = ["var(--s1)","var(--s2)","var(--s3)","var(--s4)","var(--s5)","var(--s
 (function(){
   var t = null; try { t = localStorage.getItem("stsv-admin-theme"); } catch (e) {}
   if (t) document.documentElement.setAttribute("data-theme", t);
+  var label = function(){ var cur = document.documentElement.getAttribute("data-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); $("theme").textContent = cur === "dark" ? "밝게" : "어둡게"; };
+  label();
   $("theme").onclick = function(){
     var cur = document.documentElement.getAttribute("data-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
     var next = cur === "dark" ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", next);
     try { localStorage.setItem("stsv-admin-theme", next); } catch (e) {}
+    label();
   };
 })();
 
@@ -310,6 +313,10 @@ function charts(){
 }
 
 var W = 640, H = 260, M = {l: 44, r: 12, t: 12, b: 34};
+/* the chart's own width in CSS pixels, so its text stays 11px on a phone too */
+function size(el){ W = Math.max(280, Math.round(el.clientWidth || 640)); H = W < 520 ? 210 : 260; }
+var resizeTimer = null;
+window.addEventListener("resize", function(){ clearTimeout(resizeTimer); resizeTimer = setTimeout(charts, 150); });
 function niceMax(v){ if (v <= 0) return 1; var p = Math.pow(10, Math.floor(Math.log10(v))), n = v / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p; }
 function frame(max, days, fmt){
   var s = "<defs><pattern id='hatch' width='6' height='6' patternUnits='userSpaceOnUse' patternTransform='rotate(45)'><rect width='2' height='6' fill='var(--hatch)'/></pattern></defs>";
@@ -318,7 +325,7 @@ function frame(max, days, fmt){
     s += "<line class='gl' x1='" + M.l + "' x2='" + (W - M.r) + "' y1='" + y + "' y2='" + y + "'/>";
     s += "<text class='ax' x='" + (M.l - 6) + "' y='" + (y + 4) + "' text-anchor='end'>" + fmt(max * i / 4) + "</text>";
   }
-  var step = Math.ceil(days.length / 10), bw = (W - M.l - M.r) / days.length;
+  var step = Math.ceil(days.length / Math.max(2, Math.floor((W - M.l - M.r) / 52))), bw = (W - M.l - M.r) / days.length;
   days.forEach(function(x, i){ if (i % step === 0 || i === days.length - 1) s += "<text class='ax' x='" + (M.l + bw * (i + .5)) + "' y='" + (H - M.b + 16) + "' text-anchor='middle'>" + x.date + "</text>"; });
   return s;
 }
@@ -345,6 +352,7 @@ function wire(el, days, tipHtml){
 
 function chart1(players, sel){
   var days = perDay(players), el = $("c1");
+  size(el);
   var single = sel.indexOf("p:") === 0;
   /* series: one player = 활동 + AFK; many = the 7 most active players + 그 외 */
   var series;
@@ -355,9 +363,11 @@ function chart1(players, sel){
     series = top.map(function(p, i){ return {id: p.id, name: p.name, col: PCOL[i], v: function(x){ return x.by[p.id] || 0; }}; });
     if (players.filter(tracked).length > top.length) series.push({id: "rest", name: "그 외", col: "var(--other)", v: function(x){ var s = x.active; ids.forEach(function(id){ s -= x.by[id] || 0; }); return s; }});
   }
-  var max = niceMax(Math.max.apply(null, days.map(function(x){ return x.tracked ? series.reduce(function(a, s){ return a + s.v(x); }, 0) : x.online; }).concat([1])) / 3600) * 3600;
+  var raw = Math.max.apply(null, days.map(function(x){ return x.tracked ? series.reduce(function(a, s){ return a + s.v(x); }, 0) : x.online; }).concat([60]));
+  /* under an hour: whole 5-minute steps; else nice hours */
+  var max = raw <= 3600 ? Math.ceil(raw / 1200) * 1200 : niceMax(raw / 3600) * 3600;
   var ph = H - M.t - M.b, bw = (W - M.l - M.r) / days.length, gap = Math.min(8, bw * .25);
-  var s = frame(max, days, function(v){ return (v / 3600).toFixed(v / 3600 < 10 && max / 3600 < 10 ? 1 : 0) + "h"; });
+  var s = frame(max, days, function(v){ return max <= 3600 ? Math.round(v / 60) + "분" : (Math.round(v / 360) / 10) + "h"; });
   s += "<rect class='cross' y='" + M.t + "' height='" + ph + "' fill='var(--surface-2)' style='display:none'/>";
   days.forEach(function(x, i){
     var x0 = M.l + bw * i + gap / 2, w = Math.max(1, bw - gap);
@@ -387,8 +397,9 @@ function chart1(players, sel){
 
 function chart2(players){
   var days = perDay(players), el = $("c2");
+  size(el);
   var pts = days.map(function(x){ return x.tracked && x.active >= 300 ? x.income * 3600 / x.active : null; });
-  var max = niceMax(Math.max.apply(null, pts.filter(function(v){ return v != null; }).concat([1])));
+  var max = niceMax(Math.max.apply(null, pts.filter(function(v){ return v != null; }).concat([100])));
   var ph = H - M.t - M.b, bw = (W - M.l - M.r) / days.length;
   var s = frame(max, days, function(v){ return v >= 10000 ? Math.round(v / 1000) + "k" : nf.format(Math.round(v)); });
   s += "<rect class='cross' y='" + M.t + "' height='" + ph + "' fill='var(--surface-2)' style='display:none'/>";
