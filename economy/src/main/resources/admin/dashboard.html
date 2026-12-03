@@ -129,6 +129,7 @@ td.wrap,th.wrap{white-space:normal;min-width:180px}
       <button class="btn" id="theme" title="밝은 화면 / 어두운 화면">어둡게</button>
     </div>
   </header>
+  <div class="notice" id="calnote" hidden></div>
   <div id="v-scores">
   <div class="notice" id="notice" hidden></div>
   <div class="kpis" id="kpis"></div>
@@ -194,6 +195,9 @@ td.wrap,th.wrap{white-space:normal;min-width:180px}
 (function(){
 "use strict";
 var EMBED = window.STSV_DATA || null;
+/* a day: its economy day number and its REAL date (the server calendar can run ahead of it) */
+function dlab(day, date){ return day + "일차 · 실제 " + (date == null ? "?" : date); }
+function calnote(note){ var c = document.getElementById("calnote"); if (!c) return; c.hidden = !note; c.textContent = note ? note + ". 이 페이지의 날짜는 실제 날짜입니다." : ""; }
 var state = {days: 7, data: null, sort: {key: "income", dir: -1}, jsort: {key: "players", dir: -1}};
 try { var saved = localStorage.getItem("stsv-admin-days"); if (saved && ["7","14","30"].indexOf(saved) >= 0) state.days = +saved; } catch (e) {}
 var $ = function (id) { return document.getElementById(id); };
@@ -243,7 +247,8 @@ function show(d){
   if (!d) { $("range").textContent = "자료 없음"; return; }
   state.data = d;
   var dates = d.dates;
-  $("range").textContent = "최근 " + d.days + "일 · " + d.from + "~" + d.to + "일차 (" + dates[0] + " ~ " + dates[dates.length - 1] + ") · " + new Date(d.generated).toLocaleString("ko-KR") + " 기준";
+  $("range").textContent = "최근 " + d.days + "일 · " + dlab(d.from, dates[0]) + " ~ " + dlab(d.to, dates[dates.length - 1]) + " · " + new Date(d.generated).toLocaleString("ko-KR") + " 기준";
+  calnote(d.calendarNote);
   var n = $("notice");
   n.innerHTML = "";
   if (d.trackedSince > d.from) {
@@ -448,7 +453,7 @@ function chart1(players, sel){
   $("leg1").innerHTML = series.map(function(se){ return "<span><i style='background:" + se.col + "'></i>" + esc(se.name) + "</span>"; }).join("")
     + (days.some(function(x){ return !x.tracked; }) ? "<span><i style='background-image:repeating-linear-gradient(45deg,var(--hatch) 0 2px,transparent 2px 5px)'></i>기록 없음 (접속 시간만)</span>" : "");
   wire(el, days, function(x){
-    var head = "<b>" + x.day + "일차 · " + x.date + "</b>";
+    var head = "<b>" + dlab(x.day, x.date) + "</b>";
     if (!x.tracked) return head + "<div class='r'><span>접속</span><span>" + (x.online / 3600).toFixed(1) + "h</span></div><div class='muted'>활동 기록 없음</div>";
     return head + series.map(function(se){ var v = se.v(x); return v > 0 ? "<div class='r'><span><i style='background:" + se.col + "'></i>" + esc(se.name) + "</span><span>" + (v / 3600).toFixed(1) + "h</span></div>" : ""; }).join("")
       + "<div class='r muted'><span>접속</span><span>" + (x.online / 3600).toFixed(1) + "h</span></div>";
@@ -478,7 +483,7 @@ function chart2(players){
   $("leg2").innerHTML = "<span class='muted'>그날 수입 ÷ 그날 활동 시간 (활동 5분 미만인 날은 빼고)</span>";
   wire(el, days, function(x){
     var v = x.tracked && x.active >= 300 ? x.income * 3600 / x.active : null;
-    return "<b>" + x.day + "일차 · " + x.date + "</b><div class='r'><span>활동h당</span><span>" + (v == null ? (x.tracked ? "-" : "기록 없음") : nf.format(Math.round(v)) + " G") + "</span></div>"
+    return "<b>" + dlab(x.day, x.date) + "</b><div class='r'><span>활동h당</span><span>" + (v == null ? (x.tracked ? "-" : "기록 없음") : nf.format(Math.round(v)) + " G") + "</span></div>"
       + "<div class='r muted'><span>수입</span><span>" + nf.format(x.income) + " G</span></div><div class='r muted'><span>활동</span><span>" + (x.tracked ? (x.active / 3600).toFixed(1) + "h" : "기록 없음") + "</span></div>";
   });
 }
@@ -507,7 +512,7 @@ function detail(p){
   }
   for (var i = d.dates.length - 1; i >= 0; i--) {
     var day = d.from + i, x = p.daily.filter(function(q){ return q.day === day; })[0];
-    var lab = "<td class='l'>" + day + "일차 <span class='muted'>" + d.dates[i] + "</span></td>";
+    var lab = "<td class='l'>" + day + "일차 <span class='muted'>· 실제 " + d.dates[i] + "</span></td>";
     if (!x) { t += "<tr>" + lab + "<td colspan='12' class='l none'>접속 안 함</td></tr>"; continue; }
     if (!x.tracked) { t += "<tr>" + lab + money(x) + "<td>" + h(x.online) + "</td><td colspan='3' class='l none'>활동 기록 없음 (기록 시작 전)</td><td>" + g(x.income) + "</td><td colspan='4'></td></tr>"; continue; }
     var tot = x.active + x.afk;
@@ -529,6 +534,8 @@ load();
 (function(){
 "use strict";
 var EMBED = window.STSV_ASSETS || null;
+function dlab(day, date){ return day + "일차 · 실제 " + (date == null ? "?" : date); }
+function calnote(note){ var c = document.getElementById("calnote"); if (!c) return; c.hidden = !note; c.textContent = note ? note + ". 이 페이지의 날짜는 실제 날짜입니다." : ""; }
 var $ = function (id) { return document.getElementById(id); };
 var nf = new Intl.NumberFormat("ko-KR");
 function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]; }); }
@@ -570,7 +577,8 @@ function show(d){
   if (!d) { $("asub").textContent = "자료 없음"; return; }
   st.list = d;
   var dd = d.days;
-  $("asub").textContent = "기록 " + dd[0].date + " ~ " + dd[dd.length - 1].date + " (" + dd.length + "일) · " + new Date(d.generated).toLocaleString("ko-KR") + " 기준";
+  $("asub").textContent = "기록 " + dlab(dd[0].day, dd[0].date) + " ~ " + dlab(dd[dd.length - 1].day, dd[dd.length - 1].date) + " (" + dd.length + "일) · " + new Date(d.generated).toLocaleString("ko-KR") + " 기준";
+  calnote(d.calendarNote);
   /* category columns: those anyone has */
   var used = {};
   d.players.forEach(function(p){ Object.keys(p.cats).forEach(function(k){ if (p.cats[k]) used[k] = (used[k] || 0) + Math.abs(p.cats[k]); }); });
@@ -643,7 +651,7 @@ function jumps(d){
   $("jumpnote").textContent = "전날 05시 기록보다 크게 늘거나 준 사람 (가장 크게 바뀐 분류). 줄을 누르면 그 사람.";
   var list = d.jumps.slice(0, 60);
   simple($("jtable2"), [["날", 1], ["이름", 1], ["전날", 0], ["그날", 0], ["변화", 0], ["%", 0], ["가장 크게", 1]], list.map(function(j){
-    return ["<span class='muted'>" + esc(j.date) + "</span>", "<span class='name'>" + esc(j.name) + "</span>", g(j.before), g(j.after), signed(j.delta),
+    return ["<span class='muted'>" + esc(dlab(j.day, j.date)) + "</span>", "<span class='name'>" + esc(j.name) + "</span>", g(j.before), g(j.after), signed(j.delta),
       j.pct == null ? "<span class='flag'>새로</span>" : (j.pct > 0 ? "+" : "") + Math.round(j.pct) + "%", esc(j.biggest || "-") + " " + signed(j.biggestDelta)];
   }), "급변 없음", function(i){ detail(byId(list[i].id)); });
 }
@@ -652,7 +660,7 @@ function moves(d){
   $("movenote").textContent = "/관리자 부계정 허용 으로 허용한 계정이 보내거나 받은 송금 (하루 합). 같은 IP 의 다른 계정은 서버가 기록하지 않아 알 수 없습니다. IP 는 쓰지 않습니다.";
   var list = d.moves.slice(0, 60);
   simple($("mtable"), [["날", 1], ["보낸 사람", 1], ["받은 사람", 1], ["금액", 0], ["번", 0]], list.map(function(m){
-    return ["<span class='muted'>" + esc(m.date) + "</span>", esc(m.fromName) + (m.fromAlt ? " <span class='flag'>부계정</span>" : ""),
+    return ["<span class='muted'>" + esc(dlab(m.day, m.date)) + "</span>", esc(m.fromName) + (m.fromAlt ? " <span class='flag'>부계정</span>" : ""),
       esc(m.toName) + (m.toAlt ? " <span class='flag'>부계정</span>" : ""), "<b>" + g(m.amount) + "</b>", g(m.times)];
   }), d.alts ? "표시할 송금 없음" : "허용된 부계정이 없습니다", null);
 }
@@ -686,7 +694,7 @@ function chart(){
   var path = "", pen = false;
   pts.forEach(function(v, i){ if (v == null) { pen = false; return; } path += (pen ? "L" : "M") + (M.l + bw * (i + .5)).toFixed(1) + " " + Y(v).toFixed(1); pen = true; });
   if (path) s += "<path d='" + path + "' fill='none' stroke='var(--s1)' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'/>";
-  pts.forEach(function(v, i){ if (v != null) s += "<circle cx='" + (M.l + bw * (i + .5)) + "' cy='" + Y(v) + "' r='3.5' fill='var(--s1)' stroke='var(--surface)' stroke-width='2'><title>" + d.days[i].date + " " + nf.format(v) + " G</title></circle>"; });
+  pts.forEach(function(v, i){ if (v != null) s += "<circle cx='" + (M.l + bw * (i + .5)) + "' cy='" + Y(v) + "' r='3.5' fill='var(--s1)' stroke='var(--surface)' stroke-width='2'><title>" + dlab(d.days[i].day, d.days[i].date) + " " + nf.format(v) + " G</title></circle>"; });
   if (!vals.length) s += "<text class='ax' x='" + (W / 2) + "' y='" + (M.t + ph / 2) + "' text-anchor='middle'>아직 하루 기록이 없습니다 (매일 05시)</text>";
   el.innerHTML = "<svg viewBox='0 0 " + W + " " + H + "' role='img' aria-label='날마다 총자산'>" + s + "</svg>";
   $("aleg").innerHTML = "<span class='muted'>" + (sel === "all" ? "기록된 모든 사람의 총자산 합" : esc(byId(sel).name) + " 의 총자산") + " · 점에 마우스를 올리면 값</span>";
@@ -740,7 +748,7 @@ function render(x){
     hist = "<h2 style='margin-top:14px'>날마다 (05시 기록)</h2><div class='tablebox'><table><thead><tr><th class='l'>날</th><th>총자산 G</th><th>변화</th><th class='l'>가장 큰 분류</th></tr></thead><tbody>"
       + rows.map(function(h, i){
         var prev = rows[i + 1], big = Object.keys(h.cats).sort(function(a, b){ return h.cats[b] - h.cats[a]; })[0];
-        return "<tr style='cursor:default'><td class='l muted'>" + esc(h.date) + "</td><td>" + g(h.total) + "</td><td>" + (prev ? signed(h.total - prev.total) : "<span class='none'>-</span>") + "</td><td class='l'>" + (big ? esc(catName(big)) + " " + g(h.cats[big]) : "-") + "</td></tr>";
+        return "<tr style='cursor:default'><td class='l muted'>" + esc(dlab(h.day, h.date)) + "</td><td>" + g(h.total) + "</td><td>" + (prev ? signed(h.total - prev.total) : "<span class='none'>-</span>") + "</td><td class='l'>" + (big ? esc(catName(big)) + " " + g(h.cats[big]) : "-") + "</td></tr>";
       }).join("") + "</tbody></table></div>";
   }
   $("dbody").innerHTML = "<div class='chips'>" + chips + "</div><h2>분류</h2>" + t + "<h2 style='margin-top:14px'>보관하는 곳 (가치 순)</h2>" + boxes + "<h2 style='margin-top:14px'>값이 큰 물건</h2>" + top + hist;

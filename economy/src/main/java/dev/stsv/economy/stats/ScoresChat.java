@@ -52,7 +52,10 @@ final class ScoresChat {
     }
 
     private static void header(CommandSender s, Scores.Board b, int days, String what) {
-        s.sendMessage(Text.mm("<gold><b>관리자 성적</b></gold> <white>" + what + "</white> <gray>최근 " + days + "일 (" + b.from() + "~" + b.to() + "일차)"));
+        s.sendMessage(Text.mm("<gold><b>관리자 성적</b></gold> <white>" + what + "</white> <gray>최근 " + days + "일 (" + esc(b.label(b.from())) + " ~ "
+                + esc(b.label(b.to())) + ")"));
+        String note = RealDates.note(b.calendarOffset());
+        if (note != null) s.sendMessage(Text.mm("<yellow>" + esc(note) + "</yellow> <dark_gray>(여기 날짜는 실제 날짜)"));
         if (b.trackedSince() > b.from()) {
             s.sendMessage(Text.mm("<dark_gray>활동(AFK 제외) 기록은 " + b.trackedSince() + "일차부터: 그 전 날은 접속·수입만, 활동 시간은 기록 없음"));
         }
@@ -160,8 +163,7 @@ final class ScoresChat {
         list(s, "기계", p.info().machines());
         list(s, "장신구", p.info().accessories());
         for (Scores.Day d : p.days()) {
-            String date = d.day() - b.from() < b.dates().size() ? b.dates().get(d.day() - b.from()) : "";
-            String line = " <white>" + d.day() + "일차</white> <dark_gray>" + date + "</dark_gray> <gray>접속 " + h(d.online()) + " · ";
+            String line = " <white>" + esc(b.label(d.day())) + "</white> <gray>접속 " + h(d.online()) + " · ";
             if (!d.tracked()) line += "<dark_gray>활동 기록 없음</dark_gray>";
             else {
                 long act = d.v()[DetailStore.ACTIVE], afk = d.v()[DetailStore.AFK];

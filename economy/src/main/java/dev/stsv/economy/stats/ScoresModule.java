@@ -18,13 +18,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -104,7 +102,7 @@ public final class ScoresModule extends EcoModule {
     /** What is read on the main thread first: the day numbers, and today's rows as they are in memory. */
     private record Snap(int from, int to, int since, long now, long todayStart, List<Scores.Act> todayAct, List<DetailStore.Row> todayRows,
                         List<DetailStore.JobRow> todayIncome, Map<String, String> jobNames, List<String> dates, int prodSince,
-                        List<DetailStore.ProdRow> todayProd, Map<String, Long> dayCaps, long dayDefault) {}
+                        List<DetailStore.ProdRow> todayProd, Map<String, Long> dayCaps, long dayDefault, int calendarOffset) {}
 
     private Snap snapshot(int days) {
         long now = System.currentTimeMillis();
@@ -115,10 +113,10 @@ public final class ScoresModule extends EcoModule {
         eco.activity().store().todayRows().forEach((u, r) -> act.add(new Scores.Act(today, u, r.seconds(), r.income())));
         Map<String, String> jobNames = new LinkedHashMap<>();
         eco.jobs().spec().jobs().forEach((id, j) -> jobNames.put(id, j.name()));
-        List<String> dates = new ArrayList<>();
-        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("MM.dd", Locale.KOREAN);
-        for (int i = from; i <= today; i++) dates.add(fmt.format(d.date(now).minusDays(today - i)));
         WorkModule w = eco.work();
+        // the REAL date of each day (the calendar can run ahead of it: calendar.offset), "?" when it cannot be told
+        List<String> dates = new ArrayList<>();
+        for (int i = from; i <= today; i++) dates.add(RealDates.date(w == null ? null : w.realDate(i)));
         Map<String, Long> dayCaps = new HashMap<>();
         long dayDefault = 0;
         if (w != null) {
@@ -128,7 +126,8 @@ public final class ScoresModule extends EcoModule {
         }
         return new Snap(from, today, w == null ? today + 1 : w.trackedSince(), now, d.dayStart(now), act,
                 w == null ? List.of() : w.store().todayRows(), w == null ? List.of() : w.store().todayIncome(), jobNames, dates,
-                w == null ? today + 1 : w.productionSince(), w == null ? List.of() : w.store().todayProduction(), dayCaps, dayDefault);
+                w == null ? today + 1 : w.productionSince(), w == null ? List.of() : w.store().todayProduction(), dayCaps, dayDefault,
+                (int) eco.kv().getLong("calendar.offset", 0));
     }
 
     private record Loaded(List<Scores.Act> act, List<DetailStore.Row> rows, List<DetailStore.JobRow> income, List<DetailStore.ProdRow> prod,
@@ -203,7 +202,7 @@ public final class ScoresModule extends EcoModule {
             l.prod().forEach(r -> who.add(r.player()));
             Scores.ProdData pd = new Scores.ProdData(s.prodSince(), l.prod(), s.dayCaps(), s.dayDefault(), l.assets());
             return onMain(() -> infos(who)).thenApplyAsync(infos -> Scores.build(s.from(), s.to(), s.since(), l.act(), l.rows(), l.income(),
-                    infos, s.jobNames(), s.dates(), s.now(), pd));
+                    infos, s.jobNames(), s.dates(), s.now(), pd).withOffset(s.calendarOffset()));
         });
     }
 

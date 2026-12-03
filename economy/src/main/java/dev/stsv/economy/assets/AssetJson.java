@@ -30,7 +30,8 @@ public final class AssetJson {
 
     static String list(List<AssetModule.Summary> sums, Map<UUID, String> names, AssetModule.History h, int today, AssetModule m) {
         Json j = new Json().o();
-        j.put("generated", System.currentTimeMillis()).put("today", today).put("from", h.from());
+        j.put("generated", System.currentTimeMillis()).put("today", today).put("from", h.from())
+                .put("calendarNote", dev.stsv.economy.stats.RealDates.note(m.calendarOffset()));
         categories(j);
         j.key("days").a();
         for (int d = h.from(); d <= today; d++) j.o().put("day", d).put("date", m.dayLabel(d)).close();

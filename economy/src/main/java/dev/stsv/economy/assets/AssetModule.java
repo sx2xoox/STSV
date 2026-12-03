@@ -794,8 +794,14 @@ public final class AssetModule extends EcoModule implements DailyListener {
         return ms <= 0 ? "-" : DateTimeFormatter.ofPattern("MM.dd HH:mm", Locale.KOREAN).format(Instant.ofEpochMilli(ms).atZone(eco.calendar().days().zone()));
     }
 
+    /** How many days the server calendar runs ahead of real time (the testing skip-day). */
+    int calendarOffset() {
+        return (int) eco.kv().getLong("calendar.offset", 0);
+    }
+
+    /** The REAL date of an economy day ("MM.dd", "?" = cannot be told): the calendar can run ahead of it (calendar.offset). */
     String dayLabel(int day) {
-        return DateTimeFormatter.ofPattern("MM.dd", Locale.KOREAN).format(Instant.ofEpochMilli(startOf(day)).atZone(eco.calendar().days().zone()));
+        return dev.stsv.economy.stats.RealDates.date(eco.work() == null ? null : eco.work().realDate(day));
     }
 
     public List<Summary> ranking() {

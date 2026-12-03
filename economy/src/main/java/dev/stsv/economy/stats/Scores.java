@@ -363,10 +363,7 @@ public final class Scores {
         Json j = new Json().o();
         j.put("from", b.from()).put("to", b.to()).put("days", b.days()).put("trackedSince", b.trackedSince()).put("generated", b.generated())
                 .put("prodSince", b.prodSince()).put("calendarOffset", b.calendarOffset());
-        j.key("calendarNote");
-        String note = RealDates.note(b.calendarOffset());
-        if (note == null) j.val((String) null);
-        else j.val(note);
+        j.put("calendarNote", RealDates.note(b.calendarOffset()));
         j.strings("dates", b.dates());
         j.key("work").a();
         for (Work w : Work.values()) j.o().put("id", w.id).put("name", w.ko).close();
