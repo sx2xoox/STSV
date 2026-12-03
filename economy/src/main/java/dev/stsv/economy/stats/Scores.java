@@ -145,10 +145,29 @@ public final class Scores {
         }
     }
 
+    /**
+     * dates = the REAL date of each day ("MM.dd", "?" = unknown, {@link RealDates}); calendarOffset = how many days the server
+     * calendar runs ahead of real time (0 = none).
+     */
     public record Board(int from, int to, int trackedSince, long generated, List<String> dates, List<PlayerScore> players,
-                        List<JobScore> jobs, Map<String, String> jobNames, int prodSince) {
+                        List<JobScore> jobs, Map<String, String> jobNames, int prodSince, int calendarOffset) {
+        public Board(int from, int to, int trackedSince, long generated, List<String> dates, List<PlayerScore> players,
+                     List<JobScore> jobs, Map<String, String> jobNames, int prodSince) {
+            this(from, to, trackedSince, generated, dates, players, jobs, jobNames, prodSince, 0);
+        }
+
         public int days() {
             return to - from + 1;
+        }
+
+        /** "N일차 · 실제 MM.dd" for a day of this board ("?" outside it or unknown). */
+        public String label(int day) {
+            int i = day - from;
+            return day + "일차 · 실제 " + (i >= 0 && i < dates.size() ? dates.get(i) : "?");
+        }
+
+        public Board withOffset(int offset) {
+            return new Board(from, to, trackedSince, generated, dates, players, jobs, jobNames, prodSince, offset);
         }
     }
 
@@ -343,7 +362,11 @@ public final class Scores {
     public static String json(Board b) {
         Json j = new Json().o();
         j.put("from", b.from()).put("to", b.to()).put("days", b.days()).put("trackedSince", b.trackedSince()).put("generated", b.generated())
-                .put("prodSince", b.prodSince());
+                .put("prodSince", b.prodSince()).put("calendarOffset", b.calendarOffset());
+        j.key("calendarNote");
+        String note = RealDates.note(b.calendarOffset());
+        if (note == null) j.val((String) null);
+        else j.val(note);
         j.strings("dates", b.dates());
         j.key("work").a();
         for (Work w : Work.values()) j.o().put("id", w.id).put("name", w.ko).close();

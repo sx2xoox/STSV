@@ -97,7 +97,10 @@ public final class WorkModule extends EcoModule implements DailyListener {
             store.reset();
             overDay.clear();
             sessions.replaceAll((k, v) -> new Session());
+            realDates = Map.of();
+            realDatesAt = 0;
         });
+        refreshRealDates();
     }
 
     @Override
@@ -145,6 +148,99 @@ public final class WorkModule extends EcoModule implements DailyListener {
             s.samples = 0;
         }
         store.newDay(day);
+        realDatesAt = 0;
+        refreshRealDates();
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // Real dates (관리자 성적 only: the calendar can run ahead of real time, calendar.offset)
+    // ------------------------------------------------------------------------------------------
+
+    private volatile Map<Integer, java.time.LocalDate> realDates = Map.of();
+    private volatile long realDatesAt;
+
+    private java.time.ZoneId zone() {
+        return eco.calendar().days().zone();
+    }
+
+    private int resetHour() {
+        return eco.getConfig().getInt("time.reset-hour");
+    }
+
+    /** How many days the calendar runs ahead of real time (the testing skip-day); 0 = none. */
+    public int calendarOffset() {
+        return (int) eco.kv().getLong("calendar.offset", 0);
+    }
+
+    /** The real date of an economy day, null if it cannot be told for sure ({@link RealDates}). */
+    public java.time.LocalDate realDate(int day) {
+        if (System.currentTimeMillis() - realDatesAt > 10 * 60_000L) refreshRealDates();
+        if (day == eco.calendar().day()) return RealDates.realDate(System.currentTimeMillis(), zone(), resetHour());
+        return realDates.get(day);
+    }
+
+    /** "N일차 · 실제 MM.dd" */
+    public String dayLabel(int day) {
+        return RealDates.label(day, realDate(day));
+    }
+
+    /**
+     * Writes today's real date (first write wins) and works the whole table out again, off the main thread: the stored dates,
+     * and for the days before they were stored, what the database tells ({@link RealDates}).
+     */
+    public void refreshRealDates() {
+        realDatesAt = System.currentTimeMillis();
+        long now = System.currentTimeMillis();
+        java.time.ZoneId zone = zone();
+        int hour = resetHour();
+        int today = eco.calendar().day();
+        java.time.LocalDate real = RealDates.realDate(now, zone, hour);
+        long epoch = eco.calendar().days().epoch();
+        java.time.LocalDate first = epoch > 0 ? RealDates.realDate(epoch, zone, hour) : null;
+        store.realDate(today, real);
+        core.db().async(c -> {
+            Map<Integer, java.time.LocalDate> stored = new java.util.HashMap<>();
+            for (Object[] r : dev.stsv.core.data.Db.query(c, "SELECT day, real_date FROM eco_day_real", rs -> new Object[]{rs.getInt(1), rs.getString(2)})) {
+                try {
+                    stored.put((Integer) r[0], java.time.LocalDate.parse((String) r[1]));
+                } catch (java.time.format.DateTimeParseException e) {
+                    // a bad row: that day is worked out like the rest
+                }
+            }
+            Map<Integer, java.util.Set<java.time.LocalDate>> exact = Map.of();
+            Map<Integer, java.time.LocalDate> notBefore = Map.of();
+            try {
+                Map<String, List<Integer>> delivered = new java.util.HashMap<>();
+                for (Object[] r : dev.stsv.core.data.Db.query(c, "SELECT day, player FROM eco_request_done ORDER BY day, idx",
+                        rs -> new Object[]{rs.getInt(1), rs.getString(2)})) {
+                    delivered.computeIfAbsent((String) r[1], k -> new java.util.ArrayList<>()).add((Integer) r[0]);
+                }
+                Map<String, List<java.time.LocalDate>> paid = new java.util.HashMap<>();
+                for (Object[] r : dev.stsv.core.data.Db.query(c, "SELECT at, to_player FROM ledger WHERE reason = 'request' AND to_player IS NOT NULL ORDER BY at, id",
+                        rs -> new Object[]{rs.getLong(1), rs.getString(2)})) {
+                    paid.computeIfAbsent((String) r[1], k -> new java.util.ArrayList<>()).add(RealDates.realDate((Long) r[0], zone, hour));
+                }
+                exact = RealDates.pairRequests(delivered, paid);
+            } catch (java.sql.SQLException | RuntimeException e) {
+                // no requests table: no exact dates from it
+            }
+            try {
+                Map<String, java.time.LocalDate> joined = new java.util.HashMap<>();
+                for (Object[] r : dev.stsv.core.data.Db.query(c, "SELECT to_player, MIN(at) FROM ledger WHERE reason = 'start' AND to_player IS NOT NULL GROUP BY to_player",
+                        rs -> new Object[]{rs.getString(1), rs.getLong(2)})) {
+                    joined.put((String) r[0], RealDates.realDate((Long) r[1], zone, hour));
+                }
+                List<Map.Entry<Integer, String>> seen = dev.stsv.core.data.Db.query(c, "SELECT DISTINCT day, player FROM eco_activity",
+                        rs -> Map.entry(rs.getInt(1), rs.getString(2)));
+                notBefore = RealDates.notBefore(seen, joined);
+            } catch (java.sql.SQLException | RuntimeException e) {
+                // no bounds from it
+            }
+            return RealDates.resolve(today, first, real, stored, exact, notBefore);
+        }).whenComplete((m, err) -> {
+            if (err != null) eco.getLogger().log(java.util.logging.Level.WARNING, "[관리자 성적] 실제 날짜 계산 실패", err);
+            else realDates = Map.copyOf(m);
+        });
     }
 
     private void resolve(UUID u, List<ActivityTrack.Minute> minutes) {
