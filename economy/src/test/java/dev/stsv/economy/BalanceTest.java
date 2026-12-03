@@ -1231,6 +1231,12 @@ class BalanceTest {
     static final double PARITY_BAND = 0.15, PARITY_BAND_WIDE = 0.35;
     /** R17: more hours pay more: 3h / 1h and 6h / 3h before the sales tax, and after it. */
     static final double[] HOURS_RATIO = {2.0, 1.5}, HOURS_AFTER_TAX = {1.8, 1.3};
+    /**
+     * R17: 6h / 3h after the sales tax for a job on parity.json's owner list (priced above the band on purpose). 2026-12: the
+     * blacksmith's chain x1.7 puts a Lv1 6h day's shop sales (mostly the bought ore's value passed through) deep into the progressive
+     * sales tax (9.1k of 39k), so 6h / 3h falls to 1.28 after it (1.53 before it, which keeps its own 1.5 floor).
+     */
+    static final double HOURS_AFTER_TAX_OWNER_6H = 1.25;
     /** R17: the Lv30 3h jobs' mean, G a day (balance2's money supply ~100k; 4세대: the Lv30 machine yield 20 -> 10% moved to the Lv35 승급, ~81k). */
     static final Range MONEY_SUPPLY = new Range(75000, 115000);
 
@@ -1394,7 +1400,8 @@ class BalanceTest {
      * job's day is within 15% of the jobs' mean (the exceptions parity.json names, each with its reason, within 35%; a job on
      * parity.json's {@code owner} list, set apart by the owner on live data, is left out of the mean and sits between 15% under it
      * and its {@code max} over it); more hours pay
-     * more for every job (3h >= 2 x 1h and 6h >= 1.5 x 3h before the sales tax, 1.8 / 1.3 after it); the Lv30 3h mean stays near the
+     * more for every job (3h >= 2 x 1h and 6h >= 1.5 x 3h before the sales tax, 1.8 / 1.3 after it; an owner job's 6h / 3h 1.25 after it, see
+     * HOURS_AFTER_TAX_OWNER_6H); the Lv30 3h mean stays near the
      * money supply balance2 set; parity.json is current.
      */
     @Test
@@ -1445,8 +1452,9 @@ class BalanceTest {
         for (var lv : t.getAsJsonObject("hours").entrySet()) {
             for (var e : lv.getValue().getAsJsonObject().entrySet()) {
                 var a = e.getValue().getAsJsonArray();
+                double sixAfterTax = owner.containsKey(e.getKey()) ? HOURS_AFTER_TAX_OWNER_6H : HOURS_AFTER_TAX[1];
                 if (a.get(0).getAsDouble() < HOURS_RATIO[0] - 1e-9 || a.get(1).getAsDouble() < HOURS_RATIO[1] - 1e-9
-                        || a.get(2).getAsDouble() < HOURS_AFTER_TAX[0] - 1e-9 || a.get(3).getAsDouble() < HOURS_AFTER_TAX[1] - 1e-9) {
+                        || a.get(2).getAsDouble() < HOURS_AFTER_TAX[0] - 1e-9 || a.get(3).getAsDouble() < sixAfterTax - 1e-9) {
                     bad.add("Lv" + lv.getKey() + " " + e.getKey() + ": hours " + a);
                 }
             }

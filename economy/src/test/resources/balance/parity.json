@@ -1,135 +1,135 @@
 {
  "about": "Parity model (tools/parity: pm2.py + trade2.py, mk_parity.py writes this file) on this content: net G a day per job, level and hours (casual 1h 1 machine, regular 3h 2 machines, hardcore 6h 4 machines); hours = [3h/1h, 6h/3h before the sales tax, the same after it]; trade = one player a job, gatherer goods at p x base; exceptions = curated cells allowed outside 15% (up to 35%), each with its reason. BalanceTest R17 / R18 recompute it from the content and check it.",
- "content_sha1": "f8d34b41516fa4fb4222cc056cd2ea83a5304860",
+ "content_sha1": "fb713feed223c501a5046b95c3247456cd4e2108",
  "net": {
   "casual|1": {
-   "miner": 6923,
+   "miner": 11374,
    "farmer": 5843,
    "fisher": 14614,
-   "blacksmith": 5232,
+   "blacksmith": 8644,
    "cook": 5372,
    "alchemist": 6473
   },
   "casual|10": {
-   "miner": 12105,
+   "miner": 20150,
    "farmer": 10488,
    "fisher": 26790,
-   "blacksmith": 9962,
+   "blacksmith": 16905,
    "cook": 10898,
    "alchemist": 14759
   },
   "casual|15": {
-   "miner": 12885,
+   "miner": 21381,
    "farmer": 11890,
    "fisher": 30487,
-   "blacksmith": 9962,
+   "blacksmith": 16905,
    "cook": 11181,
    "alchemist": 14966
   },
   "casual|20": {
-   "miner": 21794,
+   "miner": 32615,
    "farmer": 20299,
    "fisher": 47749,
-   "blacksmith": 30596,
+   "blacksmith": 39864,
    "cook": 22685,
-   "alchemist": 19879
+   "alchemist": 19878
   },
   "casual|30": {
-   "miner": 29788,
+   "miner": 45272,
    "farmer": 33444,
    "fisher": 73817,
-   "blacksmith": 47739,
+   "blacksmith": 55860,
    "cook": 36003,
-   "alchemist": 41155
+   "alchemist": 42564
   },
   "regular|1": {
-   "miner": 17753,
+   "miner": 27225,
    "farmer": 16818,
    "fisher": 36434,
-   "blacksmith": 16354,
+   "blacksmith": 23322,
    "cook": 14262,
    "alchemist": 16411
   },
   "regular|10": {
-   "miner": 33507,
+   "miner": 50397,
    "farmer": 37170,
    "fisher": 63944,
-   "blacksmith": 28708,
+   "blacksmith": 42179,
    "cook": 31349,
    "alchemist": 34012
   },
   "regular|15": {
-   "miner": 35345,
+   "miner": 53558,
    "farmer": 41030,
    "fisher": 73644,
-   "blacksmith": 28708,
+   "blacksmith": 42179,
    "cook": 32189,
    "alchemist": 34863
   },
   "regular|20": {
-   "miner": 56005,
+   "miner": 79615,
    "farmer": 55949,
    "fisher": 112713,
-   "blacksmith": 63769,
+   "blacksmith": 76757,
    "cook": 55461,
-   "alchemist": 50931
+   "alchemist": 51006
   },
   "regular|30": {
-   "miner": 77999,
+   "miner": 112713,
    "farmer": 80817,
    "fisher": 163030,
-   "blacksmith": 86870,
+   "blacksmith": 107574,
    "cook": 79184,
-   "alchemist": 93597
+   "alchemist": 94137
   },
   "hardcore|1": {
-   "miner": 31127,
+   "miner": 42769,
    "farmer": 38739,
    "fisher": 65196,
-   "blacksmith": 23519,
+   "blacksmith": 29812,
    "cook": 24515,
    "alchemist": 32627
   },
   "hardcore|10": {
-   "miner": 59190,
+   "miner": 81408,
    "farmer": 71395,
    "fisher": 106429,
-   "blacksmith": 44877,
+   "blacksmith": 59068,
    "cook": 54767,
    "alchemist": 62474
   },
   "hardcore|15": {
-   "miner": 62498,
+   "miner": 87610,
    "farmer": 75688,
    "fisher": 122533,
-   "blacksmith": 44877,
+   "blacksmith": 59068,
    "cook": 55012,
    "alchemist": 63138
   },
   "hardcore|20": {
-   "miner": 96923,
+   "miner": 134768,
    "farmer": 107940,
    "fisher": 200453,
-   "blacksmith": 89213,
+   "blacksmith": 108749,
    "cook": 89307,
-   "alchemist": 96720
+   "alchemist": 96918
   },
   "hardcore|30": {
-   "miner": 129039,
+   "miner": 188822,
    "farmer": 140567,
    "fisher": 273235,
-   "blacksmith": 121372,
+   "blacksmith": 154284,
    "cook": 122818,
-   "alchemist": 178575
+   "alchemist": 176088
   }
  },
  "hours": {
   "1": {
    "miner": [
-    2.564,
-    1.879,
-    2.564,
-    1.753
+    2.454,
+    1.761,
+    2.394,
+    1.571
    ],
    "farmer": [
     2.878,
@@ -144,10 +144,10 @@
     1.789
    ],
    "blacksmith": [
-    3.155,
-    1.583,
-    3.126,
-    1.438
+    2.943,
+    1.529,
+    2.698,
+    1.278
    ],
    "cook": [
     2.655,
@@ -164,10 +164,10 @@
   },
   "10": {
    "miner": [
-    2.872,
-    2.024,
-    2.768,
-    1.766
+    2.698,
+    1.964,
+    2.501,
+    1.615
    ],
    "farmer": [
     3.565,
@@ -182,10 +182,10 @@
     1.664
    ],
    "blacksmith": [
-    3.067,
-    1.745,
-    2.882,
-    1.563
+    2.908,
+    1.668,
+    2.495,
+    1.4
    ],
    "cook": [
     3.124,
@@ -202,10 +202,10 @@
   },
   "15": {
    "miner": [
-    2.849,
-    2.034,
-    2.743,
-    1.768
+    2.701,
+    1.976,
+    2.505,
+    1.636
    ],
    "farmer": [
     3.479,
@@ -220,10 +220,10 @@
     1.664
    ],
    "blacksmith": [
-    3.067,
-    1.745,
-    2.882,
-    1.563
+    2.908,
+    1.668,
+    2.495,
+    1.4
    ],
    "cook": [
     3.142,
@@ -240,10 +240,10 @@
   },
   "20": {
    "miner": [
-    2.855,
-    2.078,
-    2.57,
-    1.731
+    2.781,
+    2.01,
+    2.441,
+    1.693
    ],
    "farmer": [
     2.846,
@@ -258,10 +258,10 @@
     1.778
    ],
    "blacksmith": [
-    2.379,
-    1.609,
-    2.084,
-    1.399
+    2.346,
+    1.607,
+    1.925,
+    1.417
    ],
    "cook": [
     2.97,
@@ -270,18 +270,18 @@
     1.61
    ],
    "alchemist": [
-    2.872,
+    2.876,
     2.328,
-    2.562,
-    1.899
+    2.566,
+    1.9
    ]
   },
   "30": {
    "miner": [
-    3.039,
-    1.997,
-    2.618,
-    1.654
+    2.984,
+    1.935,
+    2.49,
+    1.675
    ],
    "farmer": [
     2.59,
@@ -296,10 +296,10 @@
     1.676
    ],
    "blacksmith": [
-    2.189,
-    1.541,
-    1.82,
-    1.397
+    2.335,
+    1.569,
+    1.926,
+    1.434
    ],
    "cook": [
     2.864,
@@ -308,18 +308,18 @@
     1.551
    ],
    "alchemist": [
-    2.751,
-    2.211,
-    2.274,
-    1.908
+    2.693,
+    2.177,
+    2.212,
+    1.871
    ]
   }
  },
  "trade": {
   "0.7|regular|15": {
    "miner": {
-    "solo": 29920,
-    "trade": 30475
+    "solo": 44811,
+    "trade": 45593
    },
    "farmer": {
     "solo": 33042,
@@ -330,8 +330,8 @@
     "trade": 70523
    },
    "blacksmith": {
-    "solo": 15177,
-    "trade": 29474
+    "solo": 24151,
+    "trade": 42891
    },
    "cook": {
     "solo": 16059,
@@ -344,20 +344,20 @@
   },
   "0.7|regular|30": {
    "miner": {
-    "solo": 68216,
-    "trade": 74020
+    "solo": 97243,
+    "trade": 106737
    },
    "farmer": {
     "solo": 68164,
-    "trade": 112373
+    "trade": 112394
    },
    "fisher": {
     "solo": 150410,
     "trade": 160897
    },
    "blacksmith": {
-    "solo": 18833,
-    "trade": 89687
+    "solo": 30070,
+    "trade": 111075
    },
    "cook": {
     "solo": 29968,
@@ -365,13 +365,13 @@
    },
    "alchemist": {
     "solo": 36153,
-    "trade": 96259
+    "trade": 97190
    }
   },
   "1.0|regular|15": {
    "miner": {
-    "solo": 29920,
-    "trade": 31479
+    "solo": 44811,
+    "trade": 49016
    },
    "farmer": {
     "solo": 33042,
@@ -382,8 +382,8 @@
     "trade": 72133
    },
    "blacksmith": {
-    "solo": 15177,
-    "trade": 26271
+    "solo": 24151,
+    "trade": 37099
    },
    "cook": {
     "solo": 16059,
@@ -396,20 +396,20 @@
   },
   "1.0|regular|30": {
    "miner": {
-    "solo": 68216,
-    "trade": 77677
+    "solo": 97243,
+    "trade": 115101
    },
    "farmer": {
     "solo": 68164,
-    "trade": 128347
+    "trade": 128897
    },
    "fisher": {
     "solo": 150410,
     "trade": 165124
    },
    "blacksmith": {
-    "solo": 18833,
-    "trade": 80923
+    "solo": 30070,
+    "trade": 99442
    },
    "cook": {
     "solo": 29968,
@@ -417,13 +417,13 @@
    },
    "alchemist": {
     "solo": 36153,
-    "trade": 86890
+    "trade": 87451
    }
   },
   "1.3|regular|15": {
    "miner": {
-    "solo": 29920,
-    "trade": 34739
+    "solo": 44811,
+    "trade": 53212
    },
    "farmer": {
     "solo": 33042,
@@ -434,8 +434,8 @@
     "trade": 73743
    },
    "blacksmith": {
-    "solo": 15177,
-    "trade": 20706
+    "solo": 24151,
+    "trade": 27173
    },
    "cook": {
     "solo": 16059,
@@ -448,20 +448,20 @@
   },
   "1.3|regular|30": {
    "miner": {
-    "solo": 68216,
-    "trade": 83679
+    "solo": 97243,
+    "trade": 124843
    },
    "farmer": {
     "solo": 68164,
-    "trade": 138140
+    "trade": 139415
    },
    "fisher": {
     "solo": 150410,
-    "trade": 169040
+    "trade": 168923
    },
    "blacksmith": {
-    "solo": 18833,
-    "trade": 71575
+    "solo": 30070,
+    "trade": 85479
    },
    "cook": {
     "solo": 29968,
@@ -469,95 +469,45 @@
    },
    "alchemist": {
     "solo": 36153,
-    "trade": 79848
+    "trade": 79661
    }
   }
  },
  "exceptions": [
   {
-   "point": "casual|1|miner",
-   "dev": 0.16,
-   "reason": "Lv1 1시간: 기계가 거의 놀아 바로 파는 광석·원석 몫이 큼 (전에도 +15%; 2026-12 어부를 평균에서 뺀 뒤 +16%)"
-  },
-  {
    "point": "casual|10|alchemist",
-   "dev": 0.268,
+   "dev": 0.225,
    "reason": "1시간만 해도 밤새 숙성되는 몫(기계 몫)은 그대로라 짧게 하는 날 상대적으로 큼"
-  },
-  {
-   "point": "casual|15|blacksmith",
-   "dev": -0.182,
-   "reason": "1h·기계 1대: 대장간 0~1강 2~3줄이 철판 연쇄 제품을 다 못 돌림"
   },
   {
    "point": "casual|15|alchemist",
-   "dev": 0.229,
+   "dev": 0.18,
    "reason": "1시간만 해도 밤새 숙성되는 몫(기계 몫)은 그대로라 짧게 하는 날 상대적으로 큼"
   },
   {
-   "point": "casual|20|blacksmith",
-   "dev": 0.327,
-   "reason": "1시간만 해도 강화된 대장간 줄이 비싼 연쇄 제품을 만듦"
-  },
-  {
-   "point": "casual|30|miner",
-   "dev": -0.208,
-   "reason": "1h: 세공대 재료(석탄·구리·금)를 산 양이 적어 3강 세공대가 놂"
-  },
-  {
-   "point": "casual|30|blacksmith",
-   "dev": 0.269,
-   "reason": "1시간만 해도 3강 대장간 4줄이 비싼 연쇄 제품(장식용 갑옷·운철검)을 만듦"
-  },
-  {
-   "point": "regular|15|farmer",
-   "dev": 0.192,
-   "reason": "보통 규모 밭(1,200~2,000칸)이 Lv10~15 에 줍는 양 한도에 닿음"
-  },
-  {
-   "point": "regular|15|blacksmith",
-   "dev": -0.166,
-   "reason": "철·구리를 하루에 살 수 있는 양에 묶임"
-  },
-  {
    "point": "hardcore|1|farmer",
-   "dev": 0.287,
+   "dev": 0.212,
    "reason": "6h 큰 밭(1,000~5,000칸): 밭이 클수록 시간당 수확이 늘어남 (다른 직업은 기계만 늘고 재료·곡선에 묶임)"
-  },
-  {
-   "point": "hardcore|1|blacksmith",
-   "dev": -0.219,
-   "reason": "철·구리·금을 하루에 살 수 있는 양에 묶임 (6시간에도 사는 양이 2배까지만)"
   },
   {
    "point": "hardcore|1|cook",
-   "dev": -0.186,
+   "dev": -0.233,
    "reason": "0강 요리가 상점 곡선에 먼저 닿음 (6시간 × 기계 4대)"
   },
   {
-   "point": "hardcore|10|farmer",
-   "dev": 0.22,
-   "reason": "6h 큰 밭(1,000~5,000칸): 밭이 클수록 시간당 수확이 늘어남 (다른 직업은 기계만 늘고 재료·곡선에 묶임)"
-  },
-  {
-   "point": "hardcore|10|blacksmith",
-   "dev": -0.233,
-   "reason": "철·구리·금을 하루에 살 수 있는 양에 묶임 (6시간에도 사는 양이 2배까지만)"
-  },
-  {
    "point": "hardcore|15|farmer",
-   "dev": 0.256,
+   "dev": 0.171,
    "reason": "6h 큰 밭(1,000~5,000칸): 밭이 클수록 시간당 수확이 늘어남 (다른 직업은 기계만 늘고 재료·곡선에 묶임)"
-  },
-  {
-   "point": "hardcore|15|blacksmith",
-   "dev": -0.255,
-   "reason": "철·구리·금을 하루에 살 수 있는 양에 묶임 (6시간에도 사는 양이 2배까지만)"
   },
   {
    "point": "hardcore|30|alchemist",
-   "dev": 0.29,
+   "dev": 0.202,
    "reason": "증류기 4대 × 3강 4줄이 밤새 비싼 숙성주를 채움 (기계 대수에 가장 많이 늘어나는 직업)"
+  },
+  {
+   "point": "hardcore|30|cook",
+   "dev": -0.162,
+   "reason": "6h·기계 4대: 증류기 4대 × 3강 4줄이 밤새 채우는 숙성주(연금술사 +20%, 예외)가 비교 평균을 끌어올림. 2026-12 광부·대장장이를 owner 로 평균에서 뺀 뒤 −16% (전에는 −11%; 요리사 수입 자체는 그대로)"
   }
  ],
  "owner": [
