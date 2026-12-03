@@ -31,6 +31,8 @@ public final class AdminWeb {
     private final Logger log;
     private HttpServer server;
     private ExecutorService pool;
+    /** more JSON addresses (the 자산 tab): path -> what answers it, given the raw query */
+    private final java.util.Map<String, java.util.function.Function<String, CompletableFuture<String>>> routes = new java.util.concurrent.ConcurrentHashMap<>();
 
     public AdminWeb(String bind, int port, WebAuth auth, IntFunction<CompletableFuture<String>> data, Supplier<String> page, Logger log) {
         this.bind = bind;
@@ -39,6 +41,12 @@ public final class AdminWeb {
         this.data = data;
         this.page = page;
         this.log = log;
+    }
+
+    /** Adds a read-only JSON address (before {@link #start}). A handler answering null means 404. */
+    public AdminWeb route(String path, java.util.function.Function<String, CompletableFuture<String>> handler) {
+        routes.put(path, handler);
+        return this;
     }
 
     public void start() throws IOException {
@@ -106,7 +114,24 @@ public final class AdminWeb {
                     }
                     send(ex, 200, "application/json; charset=utf-8", json);
                 }
-                default -> send(ex, 404, "text/plain; charset=utf-8", "없는 주소");
+                default -> {
+                    var r = routes.get(path);
+                    if (r == null) {
+                        send(ex, 404, "text/plain; charset=utf-8", "없는 주소");
+                        return;
+                    }
+                    String json;
+                    try {
+                        CompletableFuture<String> f = r.apply(query);
+                        json = f == null ? null : f.get(60, TimeUnit.SECONDS);
+                    } catch (Exception e) {
+                        log.log(Level.WARNING, "[관리자 웹] 자료 만들기 실패 (" + path + ")", e);
+                        send(ex, 503, "application/json; charset=utf-8", "{\"error\":\"자료를 만들지 못했습니다\"}");
+                        return;
+                    }
+                    if (json == null) send(ex, 404, "application/json; charset=utf-8", "{\"error\":\"없음\"}");
+                    else send(ex, 200, "application/json; charset=utf-8", json);
+                }
             }
         } catch (RuntimeException e) {
             log.log(Level.WARNING, "[관리자 웹] 요청 처리 오류", e);

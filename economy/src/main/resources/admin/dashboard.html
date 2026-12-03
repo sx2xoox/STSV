@@ -99,6 +99,12 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .empty{color:var(--text-3);padding:18px;text-align:center}
 .err{color:#c0392b}
 footer{color:var(--text-3);font-size:12px;margin:6px 0 24px}
+.tabs{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.flag{display:inline-block;border-radius:6px;padding:1px 6px;font-size:11.5px;background:var(--warn-bg);color:var(--warn-ink);border:1px solid var(--warn-border)}
+.up{color:var(--s6)}.down{color:var(--s8)}
+.cats{display:flex;height:10px;width:160px;border-radius:5px;overflow:hidden;background:var(--surface-2);gap:2px}
+.cats span{display:block;height:100%}
+td.wrap,th.wrap{white-space:normal;min-width:180px}
 @media (max-width:900px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.grid2{grid-template-columns:minmax(0,1fr)}.facts{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:520px){.wrap{padding:12px 16px}.kpi .v{font-size:18px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}h1{font-size:18px}th,td{padding:7px 8px}.bar{width:96px}}
 </style>
@@ -107,16 +113,19 @@ footer{color:var(--text-3);font-size:12px;margin:6px 0 24px}
 <div class="wrap">
   <header class="top">
     <div>
-      <h1>STSV 관리자 성적</h1>
+      <h1 id="title">STSV 관리자 성적</h1>
       <div class="sub" id="range">불러오는 중...</div>
+      <div class="sub" id="asub" hidden>불러오는 중...</div>
     </div>
     <div class="controls">
-      <div class="seg" role="group" aria-label="기간">
+      <div class="seg" role="tablist" aria-label="보기" id="tabs"><button data-tab="scores" aria-pressed="true">성적</button><button data-tab="assets" aria-pressed="false">자산</button></div>
+      <div class="seg" role="group" aria-label="기간" id="period">
         <button data-days="7" aria-pressed="true">7일</button><button data-days="14" aria-pressed="false">14일</button><button data-days="30" aria-pressed="false">30일</button>
       </div>
       <button class="btn" id="theme" title="밝은 화면 / 어두운 화면">어둡게</button>
     </div>
   </header>
+  <div id="v-scores">
   <div class="notice" id="notice" hidden></div>
   <div class="kpis" id="kpis"></div>
   <section class="card">
@@ -140,6 +149,36 @@ footer{color:var(--text-3);font-size:12px;margin:6px 0 24px}
       <div class="charthead"><h2>날마다 활동 시간당 수입 (G)</h2><select id="who2" aria-label="플레이어"></select></div>
       <div class="legend" id="leg2"></div>
       <div class="chart" id="c2"></div>
+    </section>
+  </div>
+  </div>
+  <div id="v-assets" hidden>
+    <div class="notice" id="anotice">값 = 상점 매입 기준가 × 개수 (상점이 안 사는 것은 개수만 셈). 장신구 = 강화·재련에 든 골드 + 분해하면 나올 것의 값 (추정). 셜커 상자·꾸러미·장신구 가방 안은 한 겹까지 셈.
+      접속 안 한 사람의 인벤토리·엔더 상자는 저장 파일 기준. 땅의 보관함은 마지막으로 본 때 기준 (청크를 일부러 불러오지 않음).
+      <b>땅 밖에 이 기능 전에 놓은 보관함은 누구 것인지 알 수 없어 빠집니다.</b></div>
+    <div class="kpis" id="akpis"></div>
+    <section class="card">
+      <h2>총자산 순위</h2>
+      <div class="sub" style="margin:-6px 0 8px">줄을 누르면 지금 다시 모은 자세한 내용. 머리글을 누르면 정렬. 하루 = 전날 05시 기록과의 차이. 기준 = 매일 05시 기록, 그 뒤에 관리자가 본 사람은 그때 값.</div>
+      <div class="legend" id="alegend"></div>
+      <div class="tablebox"><table id="atable"></table></div>
+    </section>
+    <div class="grid2">
+      <section class="card">
+        <h2>하루 사이 급변</h2>
+        <div class="sub" style="margin:-6px 0 8px" id="jumpnote"></div>
+        <div class="tablebox"><table id="jtable2"></table></div>
+      </section>
+      <section class="card">
+        <h2>부계정이 낀 큰 송금</h2>
+        <div class="sub" style="margin:-6px 0 8px" id="movenote"></div>
+        <div class="tablebox"><table id="mtable"></table></div>
+      </section>
+    </div>
+    <section class="card">
+      <div class="charthead"><h2>날마다 총자산 (매일 05시)</h2><select id="awho" aria-label="플레이어"></select></div>
+      <div class="legend" id="aleg"></div>
+      <div class="chart" id="ac"></div>
     </section>
   </div>
   <footer id="foot"></footer>
@@ -176,14 +215,14 @@ var PCOL = ["var(--s1)","var(--s2)","var(--s3)","var(--s4)","var(--s5)","var(--s
   };
 })();
 
-Array.prototype.forEach.call(document.querySelectorAll(".seg button"), function(b){
+Array.prototype.forEach.call(document.querySelectorAll("#period button"), function(b){
   b.onclick = function(){ state.days = +b.dataset.days; try { localStorage.setItem("stsv-admin-days", b.dataset.days); } catch (e) {} load(); };
 });
 $("dclose").onclick = function(){ $("detail").close(); };
 $("detail").addEventListener("click", function(e){ if (e.target === $("detail")) $("detail").close(); });
 
 function load(){
-  Array.prototype.forEach.call(document.querySelectorAll(".seg button"), function(b){ b.setAttribute("aria-pressed", String(+b.dataset.days === state.days)); });
+  Array.prototype.forEach.call(document.querySelectorAll("#period button"), function(b){ b.setAttribute("aria-pressed", String(+b.dataset.days === state.days)); });
   if (EMBED) { show(EMBED[String(state.days)]); return; }
   $("range").textContent = "불러오는 중...";
   fetch("data.json?days=" + state.days, {credentials: "same-origin", cache: "no-store"}).then(function(r){
@@ -452,6 +491,232 @@ function detail(p){
 }
 
 load();
+})();
+</script>
+<script>
+/* 관리자 자산: the 자산 tab (its data: assets.json, one player: asset.json?id=; the exported file has them inside) */
+(function(){
+"use strict";
+var EMBED = window.STSV_ASSETS || null;
+var $ = function (id) { return document.getElementById(id); };
+var nf = new Intl.NumberFormat("ko-KR");
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]; }); }
+function g(n){ return n == null ? "<span class='none'>-</span>" : nf.format(Math.round(n)); }
+function short(n){ var a = Math.abs(n); return a >= 1e8 ? (n / 1e8).toFixed(1) + "억" : a >= 1e4 ? Math.round(n / 1e4) + "만" : nf.format(Math.round(n)); }
+function signed(n){ if (n == null) return "<span class='none'>-</span>"; return "<span class='" + (n > 0 ? "up" : n < 0 ? "down" : "muted") + "'>" + (n > 0 ? "+" : "") + nf.format(Math.round(n)) + "</span>"; }
+function when(ms){ return ms ? new Date(ms).toLocaleString("ko-KR", {month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit"}) : "-"; }
+var CCOL = ["var(--s1)","var(--s2)","var(--s3)","var(--s4)","var(--s5)","var(--s6)","var(--s7)","var(--s8)"];
+var st = {list: null, sort: {key: "total", dir: -1}, loaded: false, cols: []};
+
+/* tabs: 성적 | 자산 (remembered) */
+function tab(t){
+  Array.prototype.forEach.call(document.querySelectorAll("#tabs button"), function(b){ b.setAttribute("aria-pressed", String(b.dataset.tab === t)); });
+  $("v-scores").hidden = t !== "scores"; $("v-assets").hidden = t !== "assets";
+  $("period").style.display = t === "scores" ? "" : "none";
+  $("range").hidden = t !== "scores"; $("asub").hidden = t !== "assets";
+  $("title").textContent = t === "assets" ? "STSV 관리자 자산" : "STSV 관리자 성적";
+  document.title = t === "assets" ? "관리자 자산" : "관리자 성적";
+  try { localStorage.setItem("stsv-admin-tab", t); } catch (e) {}
+  if (t === "assets" && !st.loaded) load();
+}
+Array.prototype.forEach.call(document.querySelectorAll("#tabs button"), function(b){ b.onclick = function(){ tab(b.dataset.tab); }; });
+
+function load(){
+  st.loaded = true;
+  if (EMBED) { show(EMBED.list); return; }
+  $("asub").textContent = "불러오는 중...";
+  fetch("assets.json", {credentials: "same-origin", cache: "no-store"}).then(function(r){
+    if (r.status === 401) { location.href = "/"; throw new Error("로그인 필요"); }
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  }).then(show).catch(function(e){ st.loaded = false; $("asub").innerHTML = "<span class='err'>자료를 불러오지 못했습니다: " + esc(e.message) + "</span>"; });
+}
+
+function catName(id){ var c = st.list.categories.filter(function(x){ return x.id === id; })[0]; return c ? c.name : id; }
+function dayDelta(p){ var h = p.hist, n = h.length; if (n < 2 || h[n - 1] == null || h[n - 2] == null) return null; return h[n - 1] - h[n - 2]; }
+
+function show(d){
+  if (!d) { $("asub").textContent = "자료 없음"; return; }
+  st.list = d;
+  var dd = d.days;
+  $("asub").textContent = "기록 " + dd[0].date + " ~ " + dd[dd.length - 1].date + " (" + dd.length + "일) · " + new Date(d.generated).toLocaleString("ko-KR") + " 기준";
+  /* category columns: those anyone has */
+  var used = {};
+  d.players.forEach(function(p){ Object.keys(p.cats).forEach(function(k){ if (p.cats[k]) used[k] = (used[k] || 0) + Math.abs(p.cats[k]); }); });
+  var cats = d.categories.filter(function(c){ return used[c.id]; });
+  st.colors = {}; cats.slice().sort(function(a, b){ return used[b.id] - used[a.id]; }).forEach(function(c, i){ st.colors[c.id] = i < CCOL.length - 1 ? CCOL[i] : "var(--other)"; });
+  st.cats = cats;
+  kpis(d); table(); jumps(d); moves(d); selectAll(d); chart();
+  $("alegend").innerHTML = cats.map(function(c){ return "<span><i style='background:" + st.colors[c.id] + "'></i>" + esc(c.name) + "</span>"; }).join("");
+}
+
+function kpis(d){
+  var total = 0, cash = 0, hidden = 0;
+  d.players.forEach(function(p){ total += p.total; cash += p.cats.balance || 0; });
+  hidden = total - cash;
+  var top = d.players.slice().sort(function(a, b){ return b.total - a.total; })[0];
+  var items = [
+    ["플레이어", nf.format(d.players.length), "기록이 있는 사람"],
+    ["총자산 합", short(total) + " G", "모든 분류"],
+    ["잔고 밖", total ? Math.round(hidden * 100 / total) + "%" : "-", "물건·묶인 돈·주식·땅 등"],
+    ["1위", top ? esc(top.name) : "-", top ? short(top.total) + " G" : ""],
+    ["하루 급변", nf.format(d.jumps.length), "최근 " + d.days.length + "일"],
+    ["부계정 송금", nf.format(d.moves.length), "허용된 부계정 " + d.alts + "개"]
+  ];
+  $("akpis").innerHTML = items.map(function(k){ return "<div class='kpi'><div class='l'>" + k[0] + "</div><div class='v'>" + k[1] + "</div><div class='n'>" + k[2] + "</div></div>"; }).join("");
+}
+
+function bar(p){
+  if (!p.total) return "<span class='none'>-</span>";
+  var pos = st.cats.filter(function(c){ return (p.cats[c.id] || 0) > 0; }), sum = pos.reduce(function(a, c){ return a + p.cats[c.id]; }, 0) || 1;
+  var title = pos.map(function(c){ return c.name + " " + Math.round(p.cats[c.id] * 100 / sum) + "%"; }).join(", ");
+  return "<div class='cats' title='" + esc(title) + "'>" + pos.map(function(c){ return "<span style='width:" + (p.cats[c.id] * 100 / sum) + "%;background:" + st.colors[c.id] + "'></span>"; }).join("") + "</div>";
+}
+
+function table(){
+  var d = st.list, sort = st.sort;
+  var cols = [
+    {k: "name", t: "이름", l: true, v: function(p){ return p.name.toLowerCase(); }, f: function(p){ return "<span class='name'>" + esc(p.name) + "</span>" + (p.alt ? " <span class='flag'>부계정</span>" : ""); }},
+    {k: "total", t: "총자산 G", v: function(p){ return p.total; }, f: function(p){ return "<b>" + g(p.total) + "</b>"; }},
+    {k: "day", t: "하루", v: function(p){ var x = dayDelta(p); return x == null ? -1e18 : x; }, f: function(p){ return signed(dayDelta(p)); }},
+    {k: "mix", t: "구성", l: true, v: function(p){ return p.total; }, f: bar}
+  ];
+  st.cats.forEach(function(c){ cols.push({k: "c:" + c.id, t: esc(c.name), v: function(p){ return p.cats[c.id] || 0; }, f: function(p){ return p.cats[c.id] ? g(p.cats[c.id]) : "<span class='none'>-</span>"; }}); });
+  cols.push({k: "at", t: "기준", l: true, v: function(p){ return p.at; }, f: function(p){ return "<span class='muted'>" + when(p.at) + (p.fresh ? "" : " · 05시") + "</span>"; }});
+  var col = cols.filter(function(c){ return c.k === sort.key; })[0] || cols[1];
+  var rows = d.players.slice().sort(function(a, b){ var x = col.v(a), y = col.v(b); return (x < y ? -1 : x > y ? 1 : 0) * sort.dir; });
+  var el = $("atable");
+  var head = "<thead><tr>" + cols.map(function(c, i){
+    return "<th class='s" + (c.l ? " l" : "") + (i === 0 ? " sticky" : "") + "' data-k='" + c.k + "' scope='col'>" + c.t + (c.k === sort.key ? "<span class='ar'>" + (sort.dir < 0 ? "▼" : "▲") + "</span>" : "") + "</th>";
+  }).join("") + "</tr></thead>";
+  var body = rows.length ? rows.map(function(r, i){
+    return "<tr data-i='" + i + "'>" + cols.map(function(c, j){ return "<td class='" + (c.l ? "l" : "") + (j === 0 ? " sticky" : "") + "'>" + c.f(r) + "</td>"; }).join("") + "</tr>";
+  }).join("") : "<tr><td colspan='" + cols.length + "' class='empty'>아직 기록이 없습니다. 게임에서 /관리자 자산 갱신</td></tr>";
+  el.innerHTML = head + "<tbody>" + body + "</tbody>";
+  Array.prototype.forEach.call(el.querySelectorAll("th"), function(th){
+    th.onclick = function(){ var k = th.dataset.k; if (sort.key === k) sort.dir = -sort.dir; else { sort.key = k; sort.dir = (k === "name" || k === "mix") ? 1 : -1; } table(); };
+  });
+  Array.prototype.forEach.call(el.querySelectorAll("tbody tr[data-i]"), function(tr){ tr.onclick = function(){ detail(rows[+tr.dataset.i]); }; });
+}
+
+function simple(el, head, rows, empty, onRow){
+  el.innerHTML = "<thead><tr>" + head.map(function(h){ return "<th class='" + (h[1] ? "l" : "") + "'>" + h[0] + "</th>"; }).join("") + "</tr></thead><tbody>"
+    + (rows.length ? rows.map(function(r, i){ return "<tr data-i='" + i + "'>" + r.map(function(c, j){ return "<td class='" + (head[j][1] ? "l" : "") + "'>" + c + "</td>"; }).join("") + "</tr>"; }).join("")
+      : "<tr><td colspan='" + head.length + "' class='empty'>" + empty + "</td></tr>") + "</tbody>";
+  if (onRow) Array.prototype.forEach.call(el.querySelectorAll("tbody tr[data-i]"), function(tr){ tr.onclick = function(){ onRow(+tr.dataset.i); }; });
+  else Array.prototype.forEach.call(el.querySelectorAll("tbody tr"), function(tr){ tr.style.cursor = "default"; });
+}
+function byId(id){ return st.list.players.filter(function(p){ return p.id === id; })[0] || {id: id, name: "?"}; }
+
+function jumps(d){
+  $("jumpnote").textContent = "전날 05시 기록보다 크게 늘거나 준 사람 (가장 크게 바뀐 분류). 줄을 누르면 그 사람.";
+  var list = d.jumps.slice(0, 60);
+  simple($("jtable2"), [["날", 1], ["이름", 1], ["전날", 0], ["그날", 0], ["변화", 0], ["%", 0], ["가장 크게", 1]], list.map(function(j){
+    return ["<span class='muted'>" + esc(j.date) + "</span>", "<span class='name'>" + esc(j.name) + "</span>", g(j.before), g(j.after), signed(j.delta),
+      j.pct == null ? "<span class='flag'>새로</span>" : (j.pct > 0 ? "+" : "") + Math.round(j.pct) + "%", esc(j.biggest || "-") + " " + signed(j.biggestDelta)];
+  }), "급변 없음", function(i){ detail(byId(list[i].id)); });
+}
+
+function moves(d){
+  $("movenote").textContent = "/관리자 부계정 허용 으로 허용한 계정이 보내거나 받은 송금 (하루 합). 같은 IP 의 다른 계정은 서버가 기록하지 않아 알 수 없습니다. IP 는 쓰지 않습니다.";
+  var list = d.moves.slice(0, 60);
+  simple($("mtable"), [["날", 1], ["보낸 사람", 1], ["받은 사람", 1], ["금액", 0], ["번", 0]], list.map(function(m){
+    return ["<span class='muted'>" + esc(m.date) + "</span>", esc(m.fromName) + (m.fromAlt ? " <span class='flag'>부계정</span>" : ""),
+      esc(m.toName) + (m.toAlt ? " <span class='flag'>부계정</span>" : ""), "<b>" + g(m.amount) + "</b>", g(m.times)];
+  }), d.alts ? "표시할 송금 없음" : "허용된 부계정이 없습니다", null);
+}
+
+/* the chart: everyone's sum, or one player */
+function selectAll(d){
+  var s = $("awho"), v = s.value;
+  s.innerHTML = "<option value='all'>전체 합</option>" + d.players.slice().sort(function(a, b){ return b.total - a.total; }).map(function(p){ return "<option value='" + esc(p.id) + "'>" + esc(p.name) + "</option>"; }).join("");
+  if (v) s.value = v;
+  if (!s.value) s.value = "all";
+  s.onchange = chart;
+}
+var W = 640, H = 240, M = {l: 52, r: 12, t: 12, b: 30};
+function chart(){
+  var d = st.list; if (!d) return;
+  var el = $("ac"); W = Math.max(280, Math.round(el.clientWidth || 640)); H = W < 520 ? 200 : 240;
+  var sel = $("awho").value || "all";
+  var pts = d.days.map(function(x, i){
+    if (sel === "all") { var t = null; d.players.forEach(function(p){ if (p.hist[i] != null) t = (t || 0) + p.hist[i]; }); return t; }
+    var p = byId(sel); return p.hist ? p.hist[i] : null;
+  });
+  var vals = pts.filter(function(v){ return v != null; });
+  var hi = Math.max.apply(null, vals.concat([1])), lo = Math.min.apply(null, vals.concat([0]));
+  lo = Math.min(0, lo);
+  var p10 = Math.pow(10, Math.floor(Math.log10(hi - lo || 1))), n = (hi - lo) / p10, max = lo + (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p10;
+  var ph = H - M.t - M.b, bw = (W - M.l - M.r) / pts.length, s = "";
+  for (var k = 0; k <= 4; k++) { var y = M.t + ph * (1 - k / 4); s += "<line class='gl' x1='" + M.l + "' x2='" + (W - M.r) + "' y1='" + y + "' y2='" + y + "'/><text class='ax' x='" + (M.l - 6) + "' y='" + (y + 4) + "' text-anchor='end'>" + short(lo + (max - lo) * k / 4) + "</text>"; }
+  var step = Math.ceil(pts.length / Math.max(2, Math.floor((W - M.l - M.r) / 52)));
+  d.days.forEach(function(x, i){ if (i % step === 0 || i === pts.length - 1) s += "<text class='ax' x='" + (M.l + bw * (i + .5)) + "' y='" + (H - M.b + 16) + "' text-anchor='middle'>" + x.date + "</text>"; });
+  var Y = function(v){ return M.t + ph * (1 - (v - lo) / (max - lo || 1)); };
+  var path = "", pen = false;
+  pts.forEach(function(v, i){ if (v == null) { pen = false; return; } path += (pen ? "L" : "M") + (M.l + bw * (i + .5)).toFixed(1) + " " + Y(v).toFixed(1); pen = true; });
+  if (path) s += "<path d='" + path + "' fill='none' stroke='var(--s1)' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'/>";
+  pts.forEach(function(v, i){ if (v != null) s += "<circle cx='" + (M.l + bw * (i + .5)) + "' cy='" + Y(v) + "' r='3.5' fill='var(--s1)' stroke='var(--surface)' stroke-width='2'><title>" + d.days[i].date + " " + nf.format(v) + " G</title></circle>"; });
+  if (!vals.length) s += "<text class='ax' x='" + (W / 2) + "' y='" + (M.t + ph / 2) + "' text-anchor='middle'>아직 하루 기록이 없습니다 (매일 05시)</text>";
+  el.innerHTML = "<svg viewBox='0 0 " + W + " " + H + "' role='img' aria-label='날마다 총자산'>" + s + "</svg>";
+  $("aleg").innerHTML = "<span class='muted'>" + (sel === "all" ? "기록된 모든 사람의 총자산 합" : esc(byId(sel).name) + " 의 총자산") + " · 점에 마우스를 올리면 값</span>";
+}
+var rt = null;
+window.addEventListener("resize", function(){ clearTimeout(rt); rt = setTimeout(chart, 150); });
+
+/* one player: the detail (looked at now on the live page; as last made in the exported file) */
+function detail(p){
+  $("dname").textContent = p.name;
+  $("dsub").textContent = "불러오는 중...";
+  $("dbody").innerHTML = "<div class='empty'>자산을 모으는 중... (접속 안 한 사람은 저장 파일을 읽습니다)</div>";
+  $("detail").showModal();
+  if (EMBED) {
+    var x = EMBED.players[p.id];
+    if (x) render(x); else { $("dsub").textContent = ""; $("dbody").innerHTML = "<div class='empty'>내보낸 파일에는 이 사람의 자세한 내용이 아직 없습니다 (05시 기록이나 관리자가 본 뒤에 생김).</div>"; }
+    return;
+  }
+  fetch("asset.json?id=" + encodeURIComponent(p.id), {credentials: "same-origin", cache: "no-store"}).then(function(r){
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  }).then(render).catch(function(e){ $("dsub").textContent = ""; $("dbody").innerHTML = "<div class='empty err'>불러오지 못했습니다: " + esc(e.message) + "</div>"; });
+}
+
+function render(x){
+  $("dname").textContent = x.name;
+  $("dsub").textContent = (x.online ? "접속 중 · " : "접속 안 함 (저장 파일) · ") + x.atText + " 에 모음";
+  var chips = [["총자산", g(x.total) + " G"], ["물건", g(x.items) + "개"], ["상점 값 없음", g(x.unpriced) + "개"], ["보관하는 곳", g(x.boxCount) + "곳"]]
+    .map(function(c){ return "<span class='chip'>" + c[0] + " <b>" + c[1] + "</b></span>"; }).join("");
+  var parts = x.parts.filter(function(p){ return p.value || p.items; });
+  var t = "<div class='tablebox'><table><thead><tr><th class='l'>분류</th><th>가치 G</th><th>물건</th><th>값 없음</th><th class='l'>확인</th></tr></thead><tbody>"
+    + (parts.length ? parts.map(function(p){
+      var sub = p.money && p.lines && p.lines.length > 1 ? "<div class='muted' style='font-size:12px'>" + p.lines.map(function(l){ return esc(l.name) + " " + g(l.value); }).join(" · ") + "</div>" : "";
+      return "<tr style='cursor:default'><td class='l wrap'><span class='name'>" + esc(p.name) + "</span>" + (p.boxes ? " <span class='muted'>" + p.boxes + "곳</span>" : "")
+        + (p.note ? "<div class='muted' style='font-size:12px'>" + esc(p.note) + "</div>" : "") + sub + "</td><td><b>" + g(p.value) + "</b></td><td>"
+        + (p.money ? "<span class='none'>-</span>" : g(p.items)) + "</td><td>" + (p.unpriced ? g(p.unpriced) : "<span class='none'>-</span>") + "</td><td class='l muted'>" + esc(p.checkedText) + "</td></tr>";
+    }).join("") : "<tr><td colspan='5' class='empty'>가진 것이 없습니다</td></tr>") + "</tbody></table></div>";
+  var top = "<div class='tablebox'><table><thead><tr><th class='l'>물건</th><th>개수</th><th>가치 G</th></tr></thead><tbody>"
+    + (x.top.length ? x.top.map(function(i){ return "<tr style='cursor:default'><td class='l'>" + esc(i.name) + " <span class='muted'>" + esc(i.key) + "</span></td><td>" + g(i.count) + "</td><td>" + (i.value ? g(i.value) : "<span class='none'>값 없음</span>") + "</td></tr>"; }).join("")
+      : "<tr><td colspan='3' class='empty'>물건 없음</td></tr>") + "</tbody></table></div>";
+  var boxes = "<div class='tablebox'><table><thead><tr><th class='l wrap'>곳 · 좌표</th><th>가치 G</th><th>물건</th><th class='l'>마지막으로 본 때</th><th class='l wrap'>주요 물건</th></tr></thead><tbody>"
+    + (x.boxes.length ? x.boxes.map(function(b){
+      var coord = b.world === "?" ? "<span class='none'>들고 다님</span>" : esc(b.world) + " " + b.x + ", " + b.y + ", " + b.z;
+      return "<tr style='cursor:default'><td class='l wrap'>" + esc(b.kind) + (b.wild ? " <span class='flag'>땅 밖</span>" : "") + " <span class='muted'>" + esc(b.catName) + "</span><div style='font-size:12px'>" + coord + "</div></td><td><b>" + g(b.value) + "</b></td><td>" + g(b.items)
+        + "</td><td class='l muted'>" + esc(b.seenText) + "</td><td class='l wrap muted'>" + (b.top ? b.top.map(function(t){ return esc(t.name) + " ×" + t.count; }).join(", ") : "") + "</td></tr>";
+    }).join("") : "<tr><td colspan='5' class='empty'>없음</td></tr>") + "</tbody></table></div>"
+    + (x.boxCount > x.boxes.length ? "<div class='sub'>가치가 큰 " + x.boxes.length + "곳만 (모두 " + x.boxCount + "곳). 모두 보기: 게임에서 /관리자 자산 " + esc(x.name) + "</div>" : "");
+  var hist = "";
+  if (x.history && x.history.length) {
+    var rows = x.history.slice().reverse();
+    hist = "<h2 style='margin-top:14px'>날마다 (05시 기록)</h2><div class='tablebox'><table><thead><tr><th class='l'>날</th><th>총자산 G</th><th>변화</th><th class='l'>가장 큰 분류</th></tr></thead><tbody>"
+      + rows.map(function(h, i){
+        var prev = rows[i + 1], big = Object.keys(h.cats).sort(function(a, b){ return h.cats[b] - h.cats[a]; })[0];
+        return "<tr style='cursor:default'><td class='l muted'>" + esc(h.date) + "</td><td>" + g(h.total) + "</td><td>" + (prev ? signed(h.total - prev.total) : "<span class='none'>-</span>") + "</td><td class='l'>" + (big ? esc(catName(big)) + " " + g(h.cats[big]) : "-") + "</td></tr>";
+      }).join("") + "</tbody></table></div>";
+  }
+  $("dbody").innerHTML = "<div class='chips'>" + chips + "</div><h2>분류</h2>" + t + "<h2 style='margin-top:14px'>보관하는 곳 (가치 순)</h2>" + boxes + "<h2 style='margin-top:14px'>값이 큰 물건</h2>" + top + hist;
+}
+
+var saved = null; try { saved = localStorage.getItem("stsv-admin-tab"); } catch (e) {}
+if (saved === "assets") tab("assets");
 })();
 </script>
 </body>

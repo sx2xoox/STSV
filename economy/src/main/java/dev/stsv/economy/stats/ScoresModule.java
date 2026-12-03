@@ -269,6 +269,18 @@ public final class ScoresModule extends EcoModule {
         String bind = eco.getConfig().getString("admin-web.bind");
         int port = eco.getConfig().getInt("admin-web.port");
         AdminWeb w = new AdminWeb(bind, port, new WebAuth(token(true)), days -> board(days).thenApply(Scores::json), this::livePage, eco.getLogger());
+        if (eco.assets() != null) {
+            // 관리자 자산 (the 자산 tab): the ranking and history, and one player looked at now
+            w.route("/assets.json", q -> eco.assets().listJson());
+            w.route("/asset.json", q -> {
+                String id = WebAuth.param(q, "id");
+                try {
+                    return id == null ? null : eco.assets().playerJson(java.util.UUID.fromString(id));
+                } catch (IllegalArgumentException e) {
+                    return null;
+                }
+            });
+        }
         try {
             w.start();
             web = w;
@@ -286,8 +298,14 @@ public final class ScoresModule extends EcoModule {
     /** Writes the page with the data of 7, 14 and 30 days inside (opens without the server). */
     private void export() {
         CompletableFuture<Scores.Board> a = board(7), b = board(14), c = board(30);
-        CompletableFuture.allOf(a, b, c).thenAcceptAsync(x -> {
-            String data = "window.STSV_DATA={\"7\":" + Scores.json(a.join()) + ",\"14\":" + Scores.json(b.join()) + ",\"30\":" + Scores.json(c.join()) + "};";
+        CompletableFuture<String> assets = eco.assets() == null ? CompletableFuture.completedFuture("")
+                : eco.assets().exportScript().exceptionally(t -> {
+                    eco.getLogger().log(Level.WARNING, "[관리자 자산] 내보내기 자료 실패", t);
+                    return "";
+                });
+        CompletableFuture.allOf(a, b, c, assets).thenAcceptAsync(x -> {
+            String data = "window.STSV_DATA={\"7\":" + Scores.json(a.join()) + ",\"14\":" + Scores.json(b.join()) + ",\"30\":" + Scores.json(c.join()) + "};"
+                    + assets.join();
             try {
                 Path out = exportPath();
                 Files.createDirectories(out.getParent());

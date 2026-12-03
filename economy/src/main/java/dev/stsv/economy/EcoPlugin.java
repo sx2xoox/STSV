@@ -59,6 +59,7 @@ public final class EcoPlugin extends JavaPlugin {
     private ActivityModule activity;
     private dev.stsv.economy.stats.WorkModule work;
     private dev.stsv.economy.stats.ScoresModule scores;
+    private dev.stsv.economy.assets.AssetModule assets;
     private ShopModule shop;
     private MarketModule market;
     private dev.stsv.economy.market.BuyOrderModule orders;
@@ -154,6 +155,7 @@ public final class EcoPlugin extends JavaPlugin {
         add(hwatu = new dev.stsv.economy.hwatu.HwatuModule(this));   // before the ranking: chips are part of net worth
         add(rank = new RankModule(this));
         add(metrics = new MetricsModule(this));   // last: its daily report reads what the others did
+        add(assets = new dev.stsv.economy.assets.AssetModule(this));   // 관리자 자산: reads them all (before the scores page that shows it)
         add(scores = new dev.stsv.economy.stats.ScoresModule(this));   // 관리자 성적 (command, web page): reads them all
         StallRemoval.run(this, core.db());
         core.economy().feeWaiver(this::feesWaived);   // 수수료 면제 covers /송금 too
@@ -258,6 +260,7 @@ public final class EcoPlugin extends JavaPlugin {
     public ActivityModule activity() { return activity; }
     public dev.stsv.economy.stats.WorkModule work() { return work; }
     public dev.stsv.economy.stats.ScoresModule scores() { return scores; }
+    public dev.stsv.economy.assets.AssetModule assets() { return assets; }
     public ShopModule shop() { return shop; }
     public StockModule stocks() { return stocks; }
     public FishingModule fishing() { return fishing; }

@@ -35,9 +35,15 @@ public final class PlayerFile {
                 worldFolder.resolve("playerdata").resolve(player + ".dat"));
     }
 
-    /** The first existing candidate, or null. */
+    /**
+     * The first existing candidate, or null. Looked for in the world folder and up to three folders above it: on newer
+     * servers the main world's folder is world/dimensions/minecraft/overworld while the players are in world/players/data.
+     */
     public static Path find(Path worldFolder, UUID player) {
-        for (Path p : candidates(worldFolder, player)) if (Files.isRegularFile(p)) return p;
+        Path dir = worldFolder;
+        for (int up = 0; up <= 3 && dir != null; up++, dir = dir.getParent()) {
+            for (Path p : candidates(dir, player)) if (Files.isRegularFile(p)) return p;
+        }
         return null;
     }
 

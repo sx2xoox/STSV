@@ -131,6 +131,15 @@ public final class AccessoryModule extends EcoModule {
         return store;
     }
 
+    /** 관리자 자산: copies of the six worn slots of a player (null when they wear nothing). Main thread. */
+    public org.bukkit.inventory.ItemStack[] wornCopy(java.util.UUID player) {
+        org.bukkit.inventory.ItemStack[] w = store.allWorn().get(player);
+        if (w == null) return null;
+        org.bukkit.inventory.ItemStack[] out = new org.bukkit.inventory.ItemStack[w.length];
+        for (int i = 0; i < w.length; i++) out[i] = w[i] == null || w[i].isEmpty() ? null : w[i].clone();
+        return out;
+    }
+
     // ------------------------------------------------------------------------------------------
     // What other modules ask
     // ------------------------------------------------------------------------------------------

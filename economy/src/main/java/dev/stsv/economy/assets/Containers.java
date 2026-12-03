@@ -82,6 +82,7 @@ public final class Containers implements Listener {
     private final Supplier<LandIndex> lands;
     private final Consumer<Copy> valuer;
     private final java.util.logging.Logger log;
+    private final java.util.function.LongConsumer timing;
 
     final Map<Pos, UUID> placed = new ConcurrentHashMap<>();
     private final Map<String, Map<Long, Set<Pos>>> placedByChunk = new HashMap<>();   // main thread
@@ -93,7 +94,9 @@ public final class Containers implements Listener {
 
     private long looked, written, skipped;
 
-    Containers(AssetStore store, TickBudget budget, Executor worker, Supplier<LandIndex> lands, Consumer<Copy> valuer, java.util.logging.Logger log) {
+    Containers(AssetStore store, TickBudget budget, Executor worker, Supplier<LandIndex> lands, Consumer<Copy> valuer, java.util.logging.Logger log,
+               java.util.function.LongConsumer timing) {
+        this.timing = timing;
         this.store = store;
         this.budget = budget;
         this.worker = worker;
@@ -289,6 +292,15 @@ public final class Containers implements Listener {
 
     /** Copies a loaded container's items for the assets thread; forgets it when it is no container any more. */
     void look(Pos p, boolean urgent) {
+        long t0 = System.nanoTime();
+        try {
+            lookNow(p, urgent);
+        } finally {
+            timing.accept(System.nanoTime() - t0);
+        }
+    }
+
+    private void lookNow(Pos p, boolean urgent) {
         World w = Bukkit.getWorld(p.world());
         if (w == null || !w.isChunkLoaded(p.x() >> 4, p.z() >> 4)) return;
         long now = System.currentTimeMillis();
