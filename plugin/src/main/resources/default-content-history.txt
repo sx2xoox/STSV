@@ -730,6 +730,7 @@ ded55c2cde02abf1a2c062c32ffb8da94c1bceaa stsv/circuit/tracks/forest.yml
 b2b8ce9ab35bde5f4fec51ee2777e9f9a108d4c2 stsv/circuit/tracks/glacier.yml
 f3e3448f85aeb8d3c949cc4aa59e4dbcc251f70b stsv/circuit/tracks/village.yml
 7fef63e6c636190bd886d50876d7073bfc816ef6 stsv/cosmetic_sets.yml
+57afa24360e867458458a4c9d3884ac9debbe40b stsv/donation_shop.yml
 5ed16f884d535eb7abc8086ad1e5ad2a147cf533 stsv/donation_shop.yml
 e743c525f0b1506b53a75bcb006f348e0db35f3b stsv/emotes.yml
 1eb2c3dc4c2ce00fd9f73d723181e038d498872c stsv/gacha.yml
