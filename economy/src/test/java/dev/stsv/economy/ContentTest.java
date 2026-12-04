@@ -158,9 +158,13 @@ class ContentTest {
         for (String g : List.of("room", "kitchen", "yard")) retro.addAll(ids.apply("furniture_retro_" + g + ".yml"));
         assertEquals(30, japanese.size());
         assertEquals(30, retro.size());
+        List<String> brisbane = new ArrayList<>();
+        for (String g : List.of("veranda", "yard", "room")) brisbane.addAll(ids.apply("furniture_brisbane_" + g + ".yml"));
+        assertEquals(30, brisbane.size());
         List<String> pieces = new ArrayList<>(japanese);
         pieces.addAll(retro);
-        // then the 그림 그리기 easel on a third page (the canvas and the brush are 생활 용품, many at a time)
+        pieces.addAll(brisbane);
+        // then the 그림 그리기 easel on a fourth page (after the Brisbane set on the third) (the canvas and the brush are 생활 용품, many at a time)
         List<String> easel = ids.apply("furniture_easel.yml");
         assertEquals(List.of("stsv:easel"), easel);
         pieces.addAll(easel);
@@ -170,14 +174,16 @@ class ContentTest {
         assertTrue(shop.buyCategories().stream().filter(c -> !c.id().equals("furniture") && !c.id().equals("vehicles"))
                 .noneMatch(ShopCatalog.BuyCategory::single), "only the furniture and the vehicles");
         // each set on a page of its own (36 list cells a page): the retro set starts the second page
-        assertEquals(List.of(30, 60), furniture.pages());
+        assertEquals(List.of(30, 60, 90), furniture.pages());
         List<Integer> cells = furniture.cells(36);
-        assertEquals(36 + 36 + 1, cells.size(), "30 + 6 empty cells on the first page, 30 + 6 on the second, then the easel");
+        assertEquals(36 + 36 + 36 + 1, cells.size(), "30 + 6 empty cells on each of the first three pages, then the easel");
         assertEquals(0, (int) cells.get(0));
         for (int i = 30; i < 36; i++) assertEquals(-1, (int) cells.get(i), "the rest of the first page is empty");
         assertEquals(30, (int) cells.get(36), "the retro set from the second page's first cell");
         for (int i = 66; i < 72; i++) assertEquals(-1, (int) cells.get(i), "the rest of the second page is empty");
-        assertEquals(60, (int) cells.get(72), "the easel on the third page");
+        assertEquals(60, (int) cells.get(72), "the Brisbane set from the third page's first cell");
+        for (int i = 102; i < 108; i++) assertEquals(-1, (int) cells.get(i), "the rest of the third page is empty");
+        assertEquals(90, (int) cells.get(108), "the easel on the fourth page");
         ShopCatalog.BuyCategory supplies = shop.buyCategories().stream().filter(c -> c.id().equals("supplies")).findFirst().orElseThrow();
         assertTrue(supplies.goods().stream().anyMatch(g -> g.id().equals("stsv:blank_canvas") && g.price() <= 500), "a canvas is cheap");
         assertTrue(supplies.goods().stream().anyMatch(g -> g.id().equals("stsv:paint_brush")));
