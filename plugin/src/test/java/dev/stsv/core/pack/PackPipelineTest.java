@@ -71,6 +71,7 @@ class PackPipelineTest {
             // the rice cooker's warm lamp, the mosquito coil on the 평상, the phone's amber window, the street lamp's bulb
             "crt_tv", "arcade_machine", "yeontan_stove", "kerosene_stove", "dalgona_stand", "rice_cooker", "pyeongsang", "public_phone",
             "street_lamp",
+            "ceiling_fan", "kettle_bbq", "rattan_pendant",   // 브리즈번 가구: the fan's glass bowl, the charcoal, the pendant's bulb
             "kart_storm", "kart_bubble", "kart_drifter", "kart_buffalo",    // 서킷 karts: head and tail lamps, the antenna ball, neon
             "retro_camper", "sidecar_bike", "muscle_car", "concept_ev",   // 후원 차 5종: dash lamps, the camper's porch lamp, LED bars
             // 후원 도구 스킨: every piece shines (jade eyes and pearls, stars, embers; the 장난감 series' lamps) — the gold ones never
@@ -166,6 +167,10 @@ class PackPipelineTest {
             // mirrors, the fan's tilted head, the lid leant on the small jar, the washboard in the tub, the TV's rabbit ears, the lamp's arm
             "brass_kettle", "cassette_radio", "clothesline", "dial_phone", "dresser", "electric_fan", "jangdokdae", "washtub",
             "crt_tv", "street_lamp",
+            // 브리즈번 가구: leaning backs and cushions, lattice laths, raked stand arms, louvres, the hoist's arms, A-frame legs,
+            // the lounger's backrest, the monobloc's legs, frangipani limbs and leaves, the pineapple's crown, monstera leaves
+            "cane_rocker", "rattan_loveseat", "lattice_screen", "veranda_hammock", "louvre_shutter", "hills_hoist", "picnic_table",
+            "sun_lounger", "plastic_chair", "frangipani_tree", "timber_table", "monstera_pot",
             "meal_table",                                      // the round 양은 table top: slabs turned in steps of 22.5 degrees
             "police_car", "light_truck", "sports_car", "tuner_car",   // raked windscreens (45 / 22.5 degrees)
             "kart_storm", "kart_bubble", "kart_drifter", "kart_buffalo", "kart_tub",   // 서킷 karts: the steering column, raked 45 degrees

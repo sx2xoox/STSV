@@ -46,14 +46,15 @@ def glow(ramp, step, decal=None):
     return Paint(ramp, step, glow=True, light=False, noise=0, decal=decal)
 
 
-def rod(m, name, pts, w, paint, d=None):
+def rod(m, name, pts, w, paint, d=None, tol=None):
     """A thin bent rod (a stem, a chain, a rope, a curved iron) through pts [(x, y, z)]: one box per segment, w across
-    (d across in z when given); every other box a hair thinner so the overlapping ends never share a face plane."""
+    (d across in z when given); every other box a hair thinner so the overlapping ends never share a face plane.
+    Slanted segments are cut into steps that drift at most tol across (default 3/4 of the rod's width)."""
     d = w if d is None else d
     fine = [pts[0]]
     for a, b in zip(pts, pts[1:]):
         ext = sorted(abs(b[i] - a[i]) for i in range(3))
-        n = max(1, math.ceil(ext[1] / (0.75 * min(w, d))))
+        n = max(1, math.ceil(ext[1] / (tol or 0.75 * min(w, d))))
         fine += [tuple(a[i] + (b[i] - a[i]) * j / n for i in range(3)) for j in range(1, n + 1)]
     pts = fine
     for k, (a, b) in enumerate(zip(pts, pts[1:])):
@@ -470,8 +471,18 @@ def fern_basket():
         rod(m, "scroll", sc, 0.5, IRON_WHITE)
     m.box("hook", (7.625, 26.25, 7.625), (8.375, 28.25, 8.375), flat("steel", 3))
     m.group("chains")
-    for j, (x, z) in enumerate(((8, 3.5), (4.1, 10.25), (11.9, 10.25))):
-        rod(m, "chain", [(x, 17, z), (8, 26.5, 8)], 0.25 + 0.015625 * j, flat("steel", 3))
+    # four chains from the rim to the hook: drawn on two crossing planes (left-right and front-back)
+    def chains(axis):
+        def decal(c):
+            u = c.p[0] if axis == "x" else c.p[2]
+            t = (c.p[1] - 17) / (26.5 - 17)
+            for u0 in (3.5, 12.5):
+                if 0 <= t <= 1 and abs(u - (u0 + (8 - u0) * t)) < 0.55:
+                    return ("steel", 3 if math.floor(c.p[1]) % 2 else 2)
+            return CLEAR
+        return decal
+    m.box("chains", (3, 17, 7.875), (13, 26.5, 8.125), Paint("steel", 3, noise=0, decal=chains("x")))
+    m.box("chains", (7.875, 17, 3), (8.125, 26.25, 13), Paint("steel", 3, noise=0, decal=chains("z")))
     m.group("basket")
     coir = Paint("burlap", 1, noise=0.15, decal=lambda c: ("steel", 3) if c.face in SIDE_FACES and int(c.p[1] * 2) % 4 == 0 else None)
     for (d, lo, hi) in ((5, 11, 12), (8, 12, 13.5), (10, 13.5, 15.5), (11, 15.5, 17)):
@@ -486,15 +497,15 @@ def fern_basket():
     cyl(m, "crown", (8, 8), 9, 17, 18.5, Paint("leaf", 2, noise=0.15))
     cyl(m, "crown", (8, 8), 6, 18.5, 19.75, Paint("leaf", 3, noise=0.15))
     # fronds: arching up and out over the rim, then hanging down; long and short ones in turn
-    for k in range(12):
-        a = 2 * math.pi * k / 12 + 0.25 * (k % 3)
+    for k in range(10):
+        a = 2 * math.pi * k / 10 + 0.25 * (k % 3)
         dx, dz = math.cos(a), math.sin(a)
         reach = 5.5 if k % 2 == 0 else 4.75
         prof = [(1.5, 19.5), (3.25, 20.75 - 0.5 * (k % 3)), (5, 20), (reach, 17.5), (reach + 0.5, 14.5), (reach + 0.25, 11.5),
                 (reach - 0.25, 9)]
         prof = prof[:7 if k % 2 == 0 else (5 if k % 3 else 6)]
         e = 0.015625 * k
-        rod(m, "frond", [(8 + dx * r, y + e, 8 + dz * r) for (r, y) in prof], 0.875 + e, frond)
+        rod(m, "frond", [(8 + dx * r, y + e, 8 + dz * r) for (r, y) in prof], 0.875 + e, frond, tol=1.25)
     for (x, z, h) in ((8, 8, 22), (6.75, 9, 21), (9.25, 7, 21.5)):        # young fronds in the middle
         m.box("frond_young", (x - 0.375, 19.75, z - 0.375), (x + 0.375, h, z + 0.375), Paint("sprout", 3, noise=0.1))
     return display(centre(m), (1, 2, 1), 0)
