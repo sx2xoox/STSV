@@ -262,21 +262,21 @@ sell:
       economy:gold_leaf: { base: 29, q: 16 }   # 금박
       economy:steel_ingot: { base: 262, q: 4 }   # 강철괴
       economy:oak_barrel: { base: 249, q: 4 }   # 참나무통
-      economy:steel_toolset: { base: 1430, q: 1 }   # 강철 공구 세트
+      economy:steel_toolset: { base: 1405, q: 1 }   # 강철 공구 세트
       economy:ornate_armor: { base: 2935, q: 1 }   # 장식용 갑옷
       economy:iron_nails: { base: 6.55, q: 32 }   # 쇠못
       economy:copper_pot: { base: 128, q: 8 }   # 구리 냄비
       economy:gamasot: { base: 328, q: 4 }   # 가마솥
       economy:iron_lantern: { base: 242, q: 4 }   # 철 랜턴
-      economy:ornamental_sword: { base: 1335, q: 1 }   # 장식용 도검
+      economy:ornamental_sword: { base: 1275, q: 1 }   # 장식용 도검
       economy:homi: { base: 66.25, q: 8 }   # 호미 (원재료만)
       economy:sickle: { base: 103, q: 8 }   # 낫 (원재료만)
       economy:wind_chime: { base: 67, q: 8 }   # 풍경 (원재료만)
       economy:iron_pan: { base: 240, q: 4 }   # 무쇠 팬
       economy:iron_brazier: { base: 362, q: 4 }   # 무쇠 화로
       economy:sheath: { base: 75.75, q: 8 }   # 칼집 (가죽에 쇠못)
-      economy:padlock: { base: 422, q: 4 }   # 금박 자물쇠
-      economy:crystal_lantern: { base: 554, q: 2 }   # 수정 랜턴
+      economy:padlock: { base: 406, q: 4 }   # 금박 자물쇠
+      economy:crystal_lantern: { base: 531, q: 2 }   # 수정 랜턴
       economy:coral_inlay_box: { base: 866, q: 2 }   # 산호 자개함 (전복 껍데기 자개)
       economy:meteor_sword: { base: 2875, q: 1 }   # 운철검
       economy:master_jangdo: { base: 6840, q: 1 }   # 명장 장도 (4강)

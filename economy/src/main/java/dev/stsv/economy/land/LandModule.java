@@ -990,11 +990,12 @@ public final class LandModule extends EcoModule implements DailyListener {
 
     /**
      * Right-clicking these is fine anywhere (players, villagers: trading is the villager rule's business, hostile mobs,
-     * vehicles: anyone may drive through any land, and the core's vehicle rules say who may drive, open or pick up one).
+     * vehicles: anyone may drive through any land, and the core's vehicle rules say who may drive, open or pick up one;
+     * the 터미널 · 하역장 clerks: they stand on the server's land and are there for everyone, see {@link dev.stsv.economy.dock.DockClerks#isClerk}).
      */
-    private static boolean freeToTouch(Entity en) {
+    static boolean freeToTouch(Entity en) {
         return en instanceof Player || en instanceof Villager || en instanceof WanderingTrader || en instanceof Enemy
-                || dev.stsv.core.vehicle.VehicleModule.isVehiclePart(en);
+                || dev.stsv.core.vehicle.VehicleModule.isVehiclePart(en) || dev.stsv.economy.dock.DockClerks.isClerk(en);
     }
 
     /**

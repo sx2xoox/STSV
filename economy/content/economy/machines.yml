@@ -233,14 +233,14 @@ forge:
     - { in: { gold_ingot: 2 }, out: economy:gold_leaf, amount: 4, seconds: 60 }   # 금박 29G
     - { in: { iron_ingot: 2, economy:coke: 1 }, out: economy:steel_ingot, seconds: 135, tier: 1 }   # 강철괴 262G
     - { in: { oak_log: 6, economy:iron_plate: 1 }, out: economy:oak_barrel, seconds: 135, tier: 1 }   # 참나무통 249G
-    - { in: { economy:steel_ingot: 2, economy:iron_chain: 1, "#logs": 2 }, out: economy:steel_toolset, seconds: 360, tier: 2 }   # 강철 공구 세트 1430G
+    - { in: { economy:steel_ingot: 2, economy:iron_chain: 1, "#logs": 2 }, out: economy:steel_toolset, seconds: 460, tier: 2 }   # 강철 공구 세트 1405G (2026-12 단계 정리: 1430G·360초 → 1405G·460초, 3강 운철검·장식용 갑옷 아래로)
     - { in: { economy:steel_ingot: 4, economy:gold_leaf: 4, economy:ruby: 2 }, out: economy:ornate_armor, seconds: 655, tier: 3 }   # 장식용 갑옷 2935G
     # ── 추가 ──
     - { in: { iron_ingot: 1 }, out: economy:iron_nails, amount: 5, seconds: 15 }   # 쇠못 6.55G
     - { in: { copper_ingot: 12 }, out: economy:copper_pot, seconds: 135 }   # 구리 냄비 128G
     - { in: { iron_ingot: 8, coal: 4, clay_ball: 4 }, out: economy:gamasot, seconds: 360, tier: 1 }   # 가마솥 328G (점토 틀에 부어 만듦)
     - { in: { economy:iron_plate: 1, glowstone_dust: 2, torch: 1 }, out: economy:iron_lantern, seconds: 120, tier: 1 }   # 철 랜턴 242G
-    - { in: { economy:steel_ingot: 2, economy:gold_leaf: 2, "#logs": 1 }, out: economy:ornamental_sword, seconds: 320, tier: 2 }   # 장식용 도검 1335G
+    - { in: { economy:steel_ingot: 2, economy:gold_leaf: 2, "#logs": 1 }, out: economy:ornamental_sword, seconds: 400, tier: 2 }   # 장식용 도검 1275G (2026-12 단계 정리: 1335G·320초 → 1275G·400초, 3강 운철검·장식용 갑옷 아래로)
     # 원재료만으로 (다른 기계의 생산품 없이: 효율은 낮음)
     - { in: { iron_ingot: 2, stick: 1 }, out: economy:homi, seconds: 70 }   # 호미 66.25G
     - { in: { iron_ingot: 3, "#logs": 1 }, out: economy:sickle, seconds: 105, tier: 1 }   # 낫 103G
@@ -249,8 +249,8 @@ forge:
     - { in: { economy:iron_plate: 1, "#logs": 1 }, out: economy:iron_pan, seconds: 135 }   # 무쇠 팬 240G
     - { in: { coal: 8, economy:iron_plate: 1 }, out: economy:iron_brazier, seconds: 220 }   # 무쇠 화로 362G
     - { in: { leather: 3, economy:iron_nails: 4 }, out: economy:sheath, seconds: 75 }   # 칼집 75.75G (가죽에 쇠못)
-    - { in: { economy:iron_plate: 1, economy:gold_leaf: 2 }, out: economy:padlock, seconds: 285, tier: 1 }   # 금박 자물쇠 422G
-    - { in: { economy:cut_crystal: 1, economy:iron_plate: 1 }, out: economy:crystal_lantern, seconds: 395, tier: 1 }   # 수정 랜턴 554G
+    - { in: { economy:iron_plate: 1, economy:gold_leaf: 2 }, out: economy:padlock, seconds: 285, tier: 1 }   # 금박 자물쇠 406G (2026-12 단계 정리: 422G → 406G, 1강 C2 는 띠 바닥 2.15)
+    - { in: { economy:cut_crystal: 1, economy:iron_plate: 1 }, out: economy:crystal_lantern, seconds: 395, tier: 1 }   # 수정 랜턴 531G (2026-12 단계 정리: 554G → 531G, 1강 C2 는 띠 바닥 2.15)
     - { in: { economy:red_coral: 1, economy:abalone: 2, economy:iron_plate: 1 }, out: economy:coral_inlay_box, seconds: 608, tier: 2 }   # 산호 자개함 866G (전복 껍데기 자개)
     - { in: { economy:meteoric_iron: 3, economy:steel_ingot: 2, economy:silk_cocoon: 2 }, out: economy:meteor_sword, seconds: 720, tier: 3 }   # 운철검 2875G
     # ── 4세대 재료(승급 재료)는 3강부터 (Lv35 승급에 필요하니 4강이 아님), 4세대 고급품은 4강에서만 (Lv35 승급 뒤) ──

@@ -15,6 +15,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 
 import java.util.Collection;
@@ -30,7 +31,7 @@ import java.util.Set;
  * never saved: there only while someone is near ({@link #NEAR}), so docks built before them have them too and nothing is
  * left behind. The floating name of a dock built before them is rewritten to tell of the clerk.
  */
-final class DockClerks implements Listener {
+public final class DockClerks implements Listener {
 
     /** A clerk's mark: "t:name" (a terminal's) or "d:name" (a dock's). */
     static final NamespacedKey KEY = new NamespacedKey("economy", "dock_clerk");
@@ -124,6 +125,23 @@ final class DockClerks implements Listener {
         }
     }
 
+    /**
+     * One of our clerks (by its mark, {@link #KEY}): what land protection lets anyone talk to on anyone's land, the
+     * server's (터미널 · 하역장) included. Nothing else is let through by this.
+     */
+    public static boolean isClerk(Entity e) {
+        return e != null && isClerk(e.getPersistentDataContainer());
+    }
+
+    static boolean isClerk(PersistentDataContainer pdc) {
+        return clerkId(pdc.get(KEY, PersistentDataType.STRING)) != null;
+    }
+
+    /** A clerk's mark when it is one ("t:name" / "d:name"), else null. */
+    static String clerkId(String id) {
+        return id != null && id.length() > 2 && (id.startsWith("t:") || id.startsWith("d:")) ? id : null;
+    }
+
     void clear() {
         for (Mannequin m : shown.values()) if (m.isValid()) m.remove();
         shown.clear();
@@ -132,7 +150,7 @@ final class DockClerks implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onClick(PlayerInteractEntityEvent e) {
-        String id = e.getRightClicked().getPersistentDataContainer().get(KEY, PersistentDataType.STRING);
+        String id = clerkId(e.getRightClicked().getPersistentDataContainer().get(KEY, PersistentDataType.STRING));
         if (id == null) return;
         e.setCancelled(true);
         if (e.getHand() != EquipmentSlot.HAND) return;
@@ -142,7 +160,7 @@ final class DockClerks implements Listener {
     /** A punch is a word too (someone who does not know to right-click). */
     @EventHandler(ignoreCancelled = true)
     public void onHit(io.papermc.paper.event.player.PrePlayerAttackEntityEvent e) {
-        String id = e.getAttacked().getPersistentDataContainer().get(KEY, PersistentDataType.STRING);
+        String id = clerkId(e.getAttacked().getPersistentDataContainer().get(KEY, PersistentDataType.STRING));
         if (id == null) return;
         e.setCancelled(true);
         docks.clerk(e.getPlayer(), id.startsWith("t:"), id.substring(2));
