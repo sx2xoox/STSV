@@ -1,0 +1,131 @@
+# 꾸미기 가구 · 브리즈번 (뒷마당, 10종). 모델: tools/assetgen/models/furniture_brisbane_yard.py,
+# 아이콘: tools/assetgen/furniture_icons_brisbane_yard.py, 미리보기: python3 furniture_preview.py --set brisbane
+# 쓰는 법은 furniture_japanese.yml 맨 위 설명과 같습니다 (model, icon, cells, solid, light, seats, translation, scale).
+# 빛이 있는 칸에는 방벽이 들어가지 않습니다: 바비큐 그릴은 지나갈 수 있는 가구라 방벽이 없습니다.
+# 높이 3인 것(빨래건조대, 프랜지파니)은 모델을 한 칸 내려 굽고 translation 으로 다시 올립니다 (전봇대 가로등과 같음).
+
+hills_hoist:
+  material: paper
+  name: "<#c9ced6>Hills Hoist 회전 빨래건조대"
+  lore: ["<gray>브리즈번 가구 · 3×3칸, 높이 3 · 지나갈 수 있음", "<gray>빨래가 널린 뒷마당 회전 건조대"]
+  model: hills_hoist
+  icon: hills_hoist_icon
+  max-stack: 16
+  furniture:
+    # 놓은 칸이 기둥 (위 두 층은 사방으로 한 칸씩)
+    cells: [[0, 0, 0],
+            [-1, 1, -1], [0, 1, -1], [1, 1, -1], [-1, 1, 0], [0, 1, 0], [1, 1, 0], [-1, 1, 1], [0, 1, 1], [1, 1, 1],
+            [-1, 2, -1], [0, 2, -1], [1, 2, -1], [-1, 2, 0], [0, 2, 0], [1, 2, 0], [-1, 2, 1], [0, 2, 1], [1, 2, 1]]
+    solid: false
+    translation: [0, 1, 0]
+
+kettle_bbq:
+  material: paper
+  name: "<#f28c28>Weber 둥근 바비큐 그릴"
+  lore: ["<gray>브리즈번 가구 · 1×1칸 · 지나갈 수 있음", "<gray>숯불에 소시지를 굽는 둥근 그릴", "<white>빛 6"]
+  model: kettle_bbq
+  icon: kettle_bbq_icon
+  max-stack: 16
+  furniture:
+    cells: [[0, 0, 0]]
+    solid: false
+    light: 6
+
+esky:
+  material: paper
+  name: "<#2f74d0>Esky 아이스박스"
+  lore: ["<gray>브리즈번 가구 · 1×1칸", "<gray>파란 몸통에 흰 뚜껑, 음료가 가득", "<yellow>우클릭: 앉기"]
+  model: esky
+  icon: esky_icon
+  max-stack: 16
+  furniture:
+    cells: [[0, 0, 0]]
+    solid: false
+    seats:
+      - { cell: [0, 0, 0], height: 0.5 }
+
+picnic_table:
+  material: paper
+  name: "<#d9b77e>피크닉 테이블"
+  lore: ["<gray>브리즈번 가구 · 2×3칸", "<gray>소시지 빵과 레모네이드를 차린 나무 테이블", "<yellow>우클릭: 앉기 (넷)"]
+  model: picnic_table
+  icon: picnic_table_icon
+  max-stack: 16
+  furniture:
+    # 놓은 칸이 테이블 가운데 줄 (앞뒤로 의자 한 칸씩)
+    cells: [[0, 0, -1], [1, 0, -1], [0, 0, 0], [1, 0, 0], [0, 0, 1], [1, 0, 1]]
+    seats:
+      - { cell: [0, 0, -1], height: 0.47, facing: 180 }
+      - { cell: [1, 0, -1], height: 0.47, facing: 180 }
+      - { cell: [0, 0, 1], height: 0.47 }
+      - { cell: [1, 0, 1], height: 0.47 }
+
+sun_lounger:
+  material: paper
+  name: "<#f6d77a>선베드와 파라솔"
+  lore: ["<gray>브리즈번 가구 · 2×2칸, 높이 2 · 지나갈 수 있음", "<gray>노란 줄무늬 파라솔 아래 선베드", "<yellow>우클릭: 앉기"]
+  model: sun_lounger
+  icon: sun_lounger_icon
+  max-stack: 16
+  furniture:
+    cells: [[0, 0, 0], [1, 0, 0], [0, 0, 1], [1, 0, 1], [0, 1, 0], [1, 1, 0], [0, 1, 1], [1, 1, 1]]
+    solid: false
+    seats:
+      - { cell: [1, 0, 0], height: 0.4, facing: -90 }
+
+surfboard_rack:
+  material: paper
+  name: "<#5bc8d6>서핑보드 거치대"
+  lore: ["<gray>브리즈번 가구 · 2×1칸, 높이 2", "<gray>알록달록한 보드 세 장을 세운 나무 거치대"]
+  model: surfboard_rack
+  icon: surfboard_rack_icon
+  max-stack: 16
+  furniture:
+    cells: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0]]
+
+plastic_chair:
+  material: paper
+  name: "<#eef3f7>흰 플라스틱 정원 의자"
+  lore: ["<gray>브리즈번 가구 · 1×1칸", "<gray>어느 집 마당에나 있는 흰 의자", "<yellow>우클릭: 앉기"]
+  model: plastic_chair
+  icon: plastic_chair_icon
+  max-stack: 16
+  furniture:
+    cells: [[0, 0, 0]]
+    solid: false
+    seats:
+      - { cell: [0, 0, 0], height: 0.47 }
+
+rainwater_tank:
+  material: paper
+  name: "<#a9b4bd>골함석 빗물 탱크"
+  lore: ["<gray>브리즈번 가구 · 1×1칸, 높이 2", "<gray>물결무늬 함석을 두른 둥근 빗물 탱크"]
+  model: rainwater_tank
+  icon: rainwater_tank_icon
+  max-stack: 16
+  furniture:
+    cells: [[0, 0, 0], [0, 1, 0]]
+
+post_letterbox:
+  material: paper
+  name: "<#9fd3b5>기둥 위 마당 우편함"
+  lore: ["<gray>브리즈번 가구 · 1×1칸, 높이 2", "<gray>퀸즐랜더 집을 닮은 작은 우편함"]
+  model: post_letterbox
+  icon: post_letterbox_icon
+  max-stack: 16
+  furniture:
+    cells: [[0, 0, 0], [0, 1, 0]]
+
+frangipani_tree:
+  material: paper
+  name: "<#fff3c4>프랜지파니 나무"
+  lore: ["<gray>브리즈번 가구 · 3×3칸, 높이 3", "<gray>하얀 꽃이 핀 프랜지파니 나무"]
+  model: frangipani_tree
+  icon: frangipani_tree_icon
+  max-stack: 16
+  furniture:
+    # 놓은 칸이 줄기 (위 두 층은 사방으로 한 칸씩)
+    cells: [[0, 0, 0],
+            [-1, 1, -1], [0, 1, -1], [1, 1, -1], [-1, 1, 0], [0, 1, 0], [1, 1, 0], [-1, 1, 1], [0, 1, 1], [1, 1, 1],
+            [-1, 2, -1], [0, 2, -1], [1, 2, -1], [-1, 2, 0], [0, 2, 0], [1, 2, 0], [-1, 2, 1], [0, 2, 1], [1, 2, 1]]
+    translation: [0, 1, 0]

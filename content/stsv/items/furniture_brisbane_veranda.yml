@@ -1,0 +1,119 @@
+# 꾸미기 가구 · 브리즈번 (베란다, 10종). 모델: tools/assetgen/models/furniture_brisbane_veranda.py,
+# 아이콘: tools/assetgen/furniture_icons_brisbane_veranda.py, 미리보기: python3 furniture_preview.py --set brisbane
+# 쓰는 법은 furniture_japanese.yml 맨 위 설명과 같습니다 (model, icon, cells, solid, light, seats, translation, scale).
+# 천장 선풍기는 천장 아래를 우클릭하면 그 바로 아래 칸에 매달립니다 (모델이 칸의 위쪽에 있음, 방벽 없음, 빛은 그 칸).
+# 루버 덧창은 벽에 우클릭하면 그 칸 뒤쪽 벽에 납작하게 걸립니다. 난간은 옆으로 이어 놓으면 이음매 없이 이어집니다.
+
+cane_rocker:
+  material: paper
+  name: "<#d9b26a>등나무 흔들의자"
+  lore: ["<gray>브리즈번 가구 · 1×1칸", "<gray>등나무로 엮은 흔들의자", "<yellow>우클릭: 앉기"]
+  model: cane_rocker
+  icon: cane_rocker_icon
+  max-stack: 16
+  furniture:
+    cells: [[0, 0, 0]]
+    solid: false
+    seats:
+      - { cell: [0, 0, 0], height: 0.5 }
+
+rattan_loveseat:
+  material: paper
+  name: "<#d9b26a>라탄 2인 소파"
+  lore: ["<gray>브리즈번 가구 · 2×1칸", "<gray>야자잎 무늬 쿠션을 얹은 라탄 소파", "<yellow>우클릭: 앉기 (둘)"]
+  model: rattan_loveseat
+  icon: rattan_loveseat_icon
+  max-stack: 16
+  furniture:
+    cells: [[0, 0, 0], [1, 0, 0]]
+    solid: false
+    seats:
+      - { cell: [0, 0, 0], height: 0.53 }
+      - { cell: [1, 0, 0], height: 0.53 }
+
+ceiling_fan:
+  material: paper
+  name: "<#f4f1e8>천장 선풍기"
+  lore: ["<gray>브리즈번 가구 · 1×1칸 · 지나갈 수 있음", "<gray>나무 날개 넷, 불 켜진 유리 갓", "<white>빛 12", "<yellow>천장 아래 우클릭: 매달기"]
+  model: ceiling_fan
+  icon: ceiling_fan_icon
+  max-stack: 16
+  furniture:
+    cells: [[0, 0, 0]]
+    solid: false
+    light: 12
+
+lattice_screen:
+  material: paper
+  name: "<#f4f1e8>흰 격자 칸막이"
+  lore: ["<gray>브리즈번 가구 · 1×1칸, 높이 2", "<gray>재스민이 타고 오르는 흰 격자"]
+  model: lattice_screen
+  icon: lattice_screen_icon
+  max-stack: 16
+  furniture:
+    cells: [[0, 0, 0], [0, 1, 0]]
+
+veranda_railing:
+  material: paper
+  name: "<#f4f1e8>레이스 장식 베란다 난간"
+  lore: ["<gray>브리즈번 가구 · 1×1칸", "<gray>레이스 무늬 흰 난간 · 이어 놓기"]
+  model: veranda_railing
+  icon: veranda_railing_icon
+  max-stack: 16
+  furniture:
+    cells: [[0, 0, 0]]
+
+veranda_hammock:
+  material: paper
+  name: "<#e8836a>베란다 해먹"
+  lore: ["<gray>브리즈번 가구 · 2×1칸", "<gray>나무 스탠드에 건 줄무늬 해먹", "<yellow>우클릭: 눕듯이 앉기 (둘)"]
+  model: veranda_hammock
+  icon: veranda_hammock_icon
+  max-stack: 16
+  furniture:
+    cells: [[0, 0, 0], [1, 0, 0]]
+    solid: false
+    seats:
+      - { cell: [0, 0, 0], height: 0.45 }
+      - { cell: [1, 0, 0], height: 0.45 }
+
+fern_basket:
+  material: paper
+  name: "<#7fae3c>고사리 행잉 바구니"
+  lore: ["<gray>브리즈번 가구 · 1×1칸, 높이 2", "<gray>흰 철제 아치에 매단 고사리 바구니"]
+  model: fern_basket
+  icon: fern_basket_icon
+  max-stack: 16
+  furniture:
+    cells: [[0, 0, 0], [0, 1, 0]]
+
+louvre_shutter:
+  material: paper
+  name: "<#82b299>루버 덧창"
+  lore: ["<gray>브리즈번 가구 · 1×1칸, 높이 2 · 지나갈 수 있음", "<gray>연둣빛 나무 루버 덧창", "<yellow>벽에 우클릭: 걸기"]
+  model: louvre_shutter
+  icon: louvre_shutter_icon
+  max-stack: 16
+  furniture:
+    cells: [[0, 0, 0], [0, 1, 0]]
+    solid: false
+
+bougainvillea_pot:
+  material: paper
+  name: "<#df345b>부겐빌레아 큰 화분"
+  lore: ["<gray>브리즈번 가구 · 1×1칸, 높이 2", "<gray>자홍색 꽃이 흐드러진 토분"]
+  model: bougainvillea_pot
+  icon: bougainvillea_pot_icon
+  max-stack: 16
+  furniture:
+    cells: [[0, 0, 0], [0, 1, 0]]
+
+screen_door:
+  material: paper
+  name: "<#f4f1e8>방충망 문"
+  lore: ["<gray>브리즈번 가구 · 1×1칸, 높이 2", "<gray>장식 까치발을 단 흰 방충망 문"]
+  model: screen_door
+  icon: screen_door_icon
+  max-stack: 16
+  furniture:
+    cells: [[0, 0, 0], [0, 1, 0]]

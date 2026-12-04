@@ -1,0 +1,117 @@
+# 꾸미기 가구 · 브리즈번 (실내, 10종). 모델: tools/assetgen/models/furniture_brisbane_room.py,
+# 아이콘: tools/assetgen/furniture_icons_brisbane_room.py, 미리보기: python3 furniture_preview.py --set brisbane
+# 쓰는 법은 furniture_japanese.yml 맨 위 설명과 같습니다 (model, icon, cells, solid, light, seats, translation, scale).
+
+vj_dresser:
+  material: paper
+  name: "<#c6e4e4>판자벽(VJ) 찬장"
+  lore: ["<gray>브리즈번 가구 · 1×1칸, 높이 2", "<gray>유리문 너머 파스텔 접시가 보이는 찬장"]
+  model: vj_dresser
+  icon: vj_dresser_icon
+  max-stack: 16
+  furniture:
+    cells: [[0, 0, 0], [0, 1, 0]]
+
+canopy_bed:
+  material: paper
+  name: "<#fdc4d6>모기장 캐노피 침대"
+  lore: ["<gray>브리즈번 가구 · 2×2칸, 높이 2", "<gray>하얀 모기장을 드리운 원목 침대", "<yellow>우클릭: 앉기 (둘)"]
+  model: canopy_bed
+  icon: canopy_bed_icon
+  max-stack: 16
+  furniture:
+    cells: [[0, 0, 0], [1, 0, 0], [0, 0, 1], [1, 0, 1], [0, 1, 0], [1, 1, 0], [0, 1, 1], [1, 1, 1]]
+    solid: false
+    seats:
+      - { cell: [0, 0, 0], height: 0.6 }
+      - { cell: [1, 0, 0], height: 0.6 }
+
+rattan_pendant:
+  material: paper
+  name: "<#ddb764>등나무 펜던트 조명"
+  lore: ["<gray>브리즈번 가구 · 1×1칸 · 지나갈 수 있음", "<gray>엮은 틈으로 불빛이 새는 등나무 갓", "<yellow>천장에 우클릭: 달기", "<white>빛 13"]
+  model: rattan_pendant
+  icon: rattan_pendant_icon
+  max-stack: 16
+  furniture:
+    cells: [[0, 0, 0]]
+    solid: false
+    light: 13
+
+bamboo_shelf:
+  material: paper
+  name: "<#ca9c40>대나무 책장"
+  lore: ["<gray>브리즈번 가구 · 1×1칸, 높이 2", "<gray>책과 화분, 늘어진 스킨답서스"]
+  model: bamboo_shelf
+  icon: bamboo_shelf_icon
+  max-stack: 16
+  furniture:
+    cells: [[0, 0, 0], [0, 1, 0]]
+
+rattan_armchair:
+  material: paper
+  name: "<#ddb764>라탄 암체어"
+  lore: ["<gray>브리즈번 가구 · 1×1칸, 높이 2", "<gray>공작 꼬리처럼 펼친 등받이", "<yellow>우클릭: 앉기"]
+  model: rattan_armchair
+  icon: rattan_armchair_icon
+  max-stack: 16
+  furniture:
+    cells: [[0, 0, 0], [0, 1, 0]]
+    solid: false
+    seats:
+      - { cell: [0, 0, 0], height: 0.5 }
+
+timber_table:
+  material: paper
+  name: "<#cfb27e>원목 식탁"
+  lore: ["<gray>브리즈번 가구 · 2×1칸", "<gray>망고와 파인애플을 담은 원목 식탁"]
+  model: timber_table
+  icon: timber_table_icon
+  max-stack: 16
+  furniture:
+    cells: [[0, 0, 0], [1, 0, 0]]
+
+daybed:
+  material: paper
+  name: "<#b7ecf9>데이베드"
+  lore: ["<gray>브리즈번 가구 · 2×1칸", "<gray>등나무 틀에 쿠션을 늘어놓은 낮잠 침대", "<yellow>우클릭: 앉기 (둘)"]
+  model: daybed
+  icon: daybed_icon
+  max-stack: 16
+  furniture:
+    cells: [[0, 0, 0], [1, 0, 0]]
+    solid: false
+    seats:
+      - { cell: [0, 0, 0], height: 0.5 }
+      - { cell: [1, 0, 0], height: 0.5 }
+
+palm_leaf_rug:
+  material: paper
+  name: "<#85ac70>열대 잎 무늬 러그"
+  lore: ["<gray>브리즈번 가구 · 2×2칸 · 지나갈 수 있음", "<gray>야자잎과 프랜지파니 무늬 러그"]
+  model: palm_leaf_rug
+  icon: palm_leaf_rug_icon
+  max-stack: 16
+  furniture:
+    cells: [[0, 0, 0], [1, 0, 0], [0, 0, 1], [1, 0, 1]]
+    solid: false
+
+pedestal_fan:
+  material: paper
+  name: "<#e1fcf9>스탠드 선풍기"
+  lore: ["<gray>브리즈번 가구 · 1×1칸, 높이 2", "<gray>민트빛 날개의 하얀 스탠드 선풍기"]
+  model: pedestal_fan
+  icon: pedestal_fan_icon
+  max-stack: 16
+  furniture:
+    cells: [[0, 0, 0], [0, 1, 0]]
+
+monstera_pot:
+  material: paper
+  name: "<#1d6a32>몬스테라 화분"
+  lore: ["<gray>브리즈번 가구 · 1×1칸, 높이 2", "<gray>해초 바구니에 심은 몬스테라"]
+  model: monstera_pot
+  icon: monstera_pot_icon
+  max-stack: 16
+  furniture:
+    cells: [[0, 0, 0], [0, 1, 0]]
