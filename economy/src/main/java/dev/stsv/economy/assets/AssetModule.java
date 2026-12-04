@@ -5,7 +5,6 @@ import dev.stsv.core.nickname.Names;
 import dev.stsv.core.util.Text;
 import dev.stsv.economy.EcoModule;
 import dev.stsv.economy.EcoPlugin;
-import dev.stsv.economy.accessory.AccessorySpec;
 import dev.stsv.economy.auction.Auction;
 import dev.stsv.economy.calendar.DailyListener;
 import dev.stsv.economy.land.Land;
@@ -273,8 +272,7 @@ public final class AssetModule extends EcoModule implements DailyListener {
     }
 
     private ItemLines lines() {
-        AccessorySpec spec = eco.accessories() == null ? null : eco.accessories().spec();
-        return new ItemLines(this::unit, spec);
+        return new ItemLines(this::unit);
     }
 
     // ------------------------------------------------------------------------------------------

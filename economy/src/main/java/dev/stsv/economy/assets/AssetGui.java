@@ -120,7 +120,7 @@ final class AssetGui implements Listener {
         lore.add("<gray>물건 <white>" + String.format("%,d", s.items()) + "개");
         lore.add("<gray>모은 때 <white>" + m.date(s.at()) + (s.online() ? " <green>(접속 중)" : " <gray>(접속 안 함: 저장 파일)"));
         lore.add("<dark_gray>값 = 상점 매입 기준가 × 개수. 상점이 안 사는 것은 개수만.");
-        lore.add("<dark_gray>장신구 = 강화·재련에 든 골드 + 분해하면 나올 것의 값 (추정).");
+        lore.add("<dark_gray>장신구는 개수만 셈 (값 없음).");
         lore.add("<dark_gray>셜커 상자·꾸러미·가방 안도 한 겹까지 셈.");
         lore.add("<dark_gray>읽기 전용: 아무것도 꺼낼 수 없음.");
         set(v, 49, icon(Material.NETHER_STAR, "<#9fe0a0>총자산 " + gold(s.total()), lore), null);

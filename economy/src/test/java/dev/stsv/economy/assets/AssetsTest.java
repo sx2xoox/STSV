@@ -1,9 +1,5 @@
 package dev.stsv.economy.assets;
 
-import dev.stsv.economy.accessory.Accessory;
-import dev.stsv.economy.accessory.AccessorySpec;
-import dev.stsv.economy.shop.ShopCatalog;
-import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
@@ -93,31 +89,6 @@ class AssetsTest {
             assertSame(c, Assets.Category.of(c.id()));
             assertTrue(c.id().length() <= 16, "fits eco_asset_daily.category");
         }
-    }
-
-    @Test
-    void accessoryEstimateIsWhatWasPutIn() {
-        List<String> problems = new ArrayList<>();
-        AccessorySpec spec = AccessorySpec.parse(YamlConfiguration.loadConfiguration(Path.of("content/economy/accessories.yml").toFile()), problems);
-        ShopCatalog shop = ShopCatalog.parse(YamlConfiguration.loadConfiguration(Path.of("content/economy/shop.yml").toFile()), problems);
-        Map<String, ShopCatalog.SellEntry> sell = shop.sell();
-        ItemLines il = new ItemLines(k -> sell.containsKey(k) ? sell.get(k).base() : 0, spec);
-        AccessorySpec.Grade g = spec.grades().get("treasure");
-        assertNotNull(g);
-        Accessory a = new Accessory(UUID.randomUUID(), spec.effects().keySet().iterator().next(), "treasure", 0.9);
-        a.enhance = 5;
-        a.refines = 1;
-        long expect = 0;
-        for (int to = 1; to <= 5; to++) expect += spec.enhanceCost(g, to);
-        expect += g.refine();
-        double frag = sell.containsKey(spec.fragmentItem()) ? sell.get(spec.fragmentItem()).base() : 0;
-        double stone = sell.containsKey(spec.stone()) ? sell.get(spec.stone()).base() : 0;
-        expect += Math.round(spec.dismantleFragments(g) * frag) + Math.round(spec.dismantleStones(g, 5) * stone);
-        assertEquals(expect, il.accessoryValue(a));
-        assertTrue(il.accessoryValue(a) > g.refine());
-        Accessory plain = new Accessory(UUID.randomUUID(), a.effect, "treasure", 0.5);
-        assertTrue(il.accessoryValue(plain) < il.accessoryValue(a), "+0 is worth less than +5");
-        assertEquals(0, il.accessoryValue(new Accessory(UUID.randomUUID(), a.effect, "nope", 0.5)), "an unknown grade");
     }
 
     @Test

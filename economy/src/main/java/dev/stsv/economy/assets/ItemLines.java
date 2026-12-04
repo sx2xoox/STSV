@@ -2,7 +2,6 @@ package dev.stsv.economy.assets;
 
 import dev.stsv.economy.accessory.Accessory;
 import dev.stsv.economy.accessory.AccessoryModule;
-import dev.stsv.economy.accessory.AccessorySpec;
 import dev.stsv.economy.util.Items;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.BundleContents;
@@ -25,9 +24,7 @@ import java.util.function.ToDoubleFunction;
  * value comes from the database afterwards, {@link #resolveCheques}) and the accessory bags (their contents are read by
  * serial).
  *
- * <p>Accessories (no shop price) are estimated: the gold their enhance steps cost (accessories.yml enhance.steps × the grade's
- * enhance factor, every step up to the current +N, failures not counted) + their 재련 count × the grade's refine cost + what
- * dismantling would give (장신구 조각, 단련석) at those items' shop price. A lower bound of what was put in, not a market price.
+ * <p>Accessories have no shop price and are counted, not valued (the owner, 2026-12: an estimate in the total only confused).
  */
 public final class ItemLines {
 
@@ -36,15 +33,13 @@ public final class ItemLines {
     static final NamespacedKey STORE_KEPT = new NamespacedKey("economy", "store_own_chest");
 
     private final ToDoubleFunction<String> unit;
-    private final AccessorySpec spec;
     /** cheque ids seen */
     public final Set<String> cheques = new java.util.LinkedHashSet<>();
     /** accessory bag serials seen (worn or carried) */
     public final Set<UUID> bags = new java.util.LinkedHashSet<>();
 
-    public ItemLines(ToDoubleFunction<String> unit, AccessorySpec spec) {
+    public ItemLines(ToDoubleFunction<String> unit) {
         this.unit = unit;
-        this.spec = spec;
     }
 
     public List<Assets.Line> lines(Collection<ItemStack> items) {
@@ -80,7 +75,7 @@ public final class ItemLines {
         Accessory acc = AccessoryModule.read(it);
         if (acc != null) {
             if ("bag".equals(acc.effect)) bags.add(acc.serial);
-            return new Assets.Line(key, name, n, 0, accessoryValue(acc) * n, List.of(), it);
+            return new Assets.Line(key, name, n, 0, 0, List.of(), it);
         }
         List<Assets.Line> inside = depth == 0 ? inside(it) : List.of();
         return new Assets.Line(key, name, n, Math.max(0, unit.applyAsDouble(key)), 0, inside, it);
@@ -106,19 +101,6 @@ public final class ItemLines {
             if (l != null) out.add(l);
         }
         return out;
-    }
-
-    /** The estimate of one accessory (see the class comment). 0 when its grade is unknown. */
-    public long accessoryValue(Accessory a) {
-        if (spec == null) return 0;
-        AccessorySpec.Grade g = spec.grades().get(a.grade);
-        if (g == null) return 0;
-        long v = 0;
-        for (int to = 1; to <= Math.min(a.enhance, spec.steps().size()); to++) v += spec.enhanceCost(g, to);
-        v += (long) a.refines * g.refine();
-        v += Math.round(spec.dismantleFragments(g) * Math.max(0, unit.applyAsDouble(spec.fragmentItem())));
-        v += Math.round(spec.dismantleStones(g, a.enhance) * Math.max(0, unit.applyAsDouble(spec.stone())));
-        return v;
     }
 
     static String name(ItemStack it, String key) {
