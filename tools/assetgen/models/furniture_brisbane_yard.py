@@ -93,30 +93,29 @@ def peg(m, x, y, z, along="x"):
 # ================================================================================================
 
 def hills_hoist():
-    """Hills Hoist (3 blocks, 3 x 3 wide): a galvanised mast in a little concrete footing with its winding gearbox
-    and crank, the head on top and four arms rising from it along the diagonals (stepped, turned 45 degrees about
-    y), each held by a thin strut from lower on the mast; four squares of grey line strung across the arms, each
-    higher than the one inside it. On the lines, with pastel pegs: a white sheet, a striped beach towel, a pink
-    shirt, board shorts, a yellow singlet, a little blue shirt and a pair of socks; a blue plastic laundry basket
-    at the foot of the mast."""
+    """Hills Hoist (3 blocks, 3 x 3 wide): a galvanised mast on a little concrete footing with its winding gearbox
+    and crank, the head on top and four arms rising from it along the diagonals in three steps (turned 45 degrees
+    about y); three squares of grey line strung across the arms, each higher than the one inside it. On the lines,
+    with pastel pegs: a white sheet, a pink shirt, a striped beach towel, board shorts and a yellow singlet; a blue
+    plastic laundry basket at the foot of the mast. Kept light for the render budget (a multi-cell piece)."""
     def h_at(r):
         return round((37.5 + r * 0.21) * 4) / 4     # the arms' height r px out along the diagonal (on the 1/4 px grid)
 
     def draw(m):
         m.group("mast")
-        cyl(m, "footing", (8, 8), 6, 0, 1, STONE_LIGHT)
-        m.box("mast", (7, 1, 7), (9, 38, 9), GALV(axis="y"))
+        m.box("footing", (5.5, 0, 5.5), (10.5, 1, 10.5), STONE_LIGHT)
+        m.box("mast", (7, 5, 7), (9, 37, 9), GALV(axis="y"))
         m.box("sleeve", (6.75, 1, 6.75), (9.25, 5, 9.25), GALV_DARK)
         # the winding gearbox and its crank handle, out at the front
         m.box("gearbox", (6.5, 13, 6), (9.5, 17, 10), Paint("steel", 3, "metal", rim=1.2))
         m.box("crank", (7.75, 14.5, 3.5), (8.25, 15.5, 6), flat("steel", 2))
-        m.box("crank", (7.75, 11.5, 3.5), (8.25, 14.5, 4), flat("steel", 2))
-        m.box("crank_grip", (7.5, 11, 2.25), (8.5, 12.5, 3.5), flat("rubber", 2))
+        m.box("crank_grip", (7.5, 11, 2.5), (8.5, 15.5, 3.5), flat("rubber", 2))
         m.group("head")
-        cyl(m, "head", (8, 8), 4, 36, 39.5, Paint("steel", 3, "metal", rim=1.2))
-        cyl(m, "cap", (8, 8), 3, 39.5, 40.5, GALV)
+        m.box("head", (6, 36, 6), (10, 39.5, 10), Paint("steel", 3, "metal", rim=1.2))
+        m.box("cap", (6.5, 39.5, 6.5), (9.5, 40.5, 9.5), GALV)
         m.group("arms")
         arm = Paint("steel", 4, "metal", noise=0.02, rim=1.2)
+
         def diag(name, r0, r1, y0, y1, half, paint):
             """A piece of arm from r0 to r1 px out along each of the four diagonals (turned about its own middle)."""
             rm, ln = (r0 + r1) / 2, r1 - r0
@@ -125,21 +124,14 @@ def hills_hoist():
                 ang = 45 if dx * dz < 0 else -45
                 m.box(name, (cx - ln / 2, y0, cz - half), (cx + ln / 2, y1, cz + half), paint,
                       rotation=("y", ang, (cx, (y0 + y1) / 2, cz)))
-        r = 1.5
-        while r < 31:
-            r1 = min(r + 4, 31)
-            y = h_at((r + r1) / 2)
-            diag("arm", r - 0.3, r1 + 0.3, y - 0.5, y + 0.75, 0.5, arm)
-            r = r1
-        # the struts: from the mast at y 27 up to each arm 12 px out, in 1 px steps
-        for k in range(11):
-            rr = 1 + k * 1.1
-            diag("strut", rr, rr + 1.3, 27.5 + k, 28.5 + k, 0.25, flat("steel", 3))
-        m.box("strut_collar", (6.75, 26.5, 6.75), (9.25, 28, 9.25), GALV_DARK)
+        # three rising steps along each diagonal
+        for (r0, r1) in ((2, 12), (12, 22), (22, 31)):
+            y = h_at((r0 + r1) / 2)
+            diag("arm", r0 - 0.3, r1 + 0.3, y - 0.5, y + 0.75, 0.5, arm)
         m.group("lines")
         cord = flat("steel", 5)
         lines = {}
-        for s in (7, 12, 17, 21):
+        for s in (9, 15, 21):
             h = h_at(s * math.sqrt(2))
             lines[s] = h
             m.box("line", (8 - s, h - 0.5, 8 - s - 0.25), (8 + s, h, 8 - s + 0.25), cord)
@@ -148,15 +140,15 @@ def hills_hoist():
             m.box("line", (8 + s - 0.25, h - 0.5, 8 - s + 0.25), (8 + s + 0.25, h, 8 + s - 0.25), cord)
 
         m.group("washing")
-        # the white sheet on the outer line at the front, folded over it, a faint blue stripe near its hem
+        # the white sheet on the outer line at the front, a faint blue stripe near its hem
         h, z = lines[21], 8 - 21
+
         def sheet(c):
             if c.face in ("north", "south") and c.i[1] == int(h - 13):
                 return ("ice", 3)
             return None
         m.box("sheet", (-11, h - 15, z - 0.5), (5, h - 0.25, z), Paint("porcelain", 4, "weave", decal=sheet, rim=0.4))
-        m.box("sheet", (-11, h - 6, z), (5, h - 0.25, z + 0.5), Paint("porcelain", 3, "weave"))
-        for x in (-10, -2, 4):
+        for x in (-10, 4):
             peg(m, x, h, z)
         # a pink shirt next to it
         x0 = 9
@@ -164,18 +156,17 @@ def hills_hoist():
         m.box("shirt", (x0, h - 10, z - 0.25), (x0 + 7, h - 0.5, z + 0.25), shirt)
         m.box("sleeve", (x0 - 2, h - 4, z - 0.25), (x0, h - 0.5, z + 0.25), shirt)
         m.box("sleeve", (x0 + 7, h - 4, z - 0.25), (x0 + 9, h - 0.5, z + 0.25), shirt)
-        m.box("collar", (x0 + 2.5, h - 1, z - 0.35), (x0 + 4.5, h - 0.5, z + 0.35), flat("porcelain", 4))
         peg(m, x0 + 0.5, h, z)
         peg(m, x0 + 6.5, h, z)
         # the striped beach towel on the middle line at the front
-        h, z = lines[17], 8 - 17
+        h, z = lines[15], 8 - 15
 
         def towel(c):
             band = int(math.floor((c.p[1] - (h - 13)) / 2)) % 4
             return [("ice", 3), ("petal_yellow", 2), ("salmon", 3), ("porcelain", 4)][band]
-        m.box("towel", (14, h - 13, z - 0.25), (22, h - 0.5, z + 0.25), Paint("ice", 3, "weave", decal=towel, rim=0.4))
+        m.box("towel", (14, h - 13, z - 0.25), (21, h - 0.5, z + 0.25), Paint("ice", 3, "weave", decal=towel, rim=0.4))
         peg(m, 15, h, z)
-        peg(m, 21, h, z)
+        peg(m, 20, h, z)
         # board shorts on the outer line at the viewer's left (+x)
         h, x = lines[21], 8 + 21
         shorts = Paint("water", 3, "weave", decal=lambda c: ("petal_yellow", 2) if c.i[2] % 4 == 0 else None, rim=0.5)
@@ -184,29 +175,17 @@ def hills_hoist():
         m.box("shorts_leg", (x - 0.25, h - 9, 1.5), (x + 0.25, h - 4, 5), shorts)
         peg(m, x, h, -2.5, along="z")
         peg(m, x, h, 4.5, along="z")
-        # a yellow singlet on the inner line at the viewer's right (-x)
-        h, x = lines[12], 8 - 12
+        # a yellow singlet on the middle line at the viewer's right (-x)
+        h, x = lines[15], 8 - 15
         singlet = Paint("petal_yellow", 2, "weave", rim=0.5)
         m.box("singlet", (x - 0.25, h - 8, 4), (x + 0.25, h - 3, 10), singlet)
         m.box("strap", (x - 0.25, h - 3, 4), (x + 0.25, h - 0.5, 5.5), singlet)
         m.box("strap", (x - 0.25, h - 3, 8.5), (x + 0.25, h - 0.5, 10), singlet)
         peg(m, x, h, 4.75, along="z")
         peg(m, x, h, 9.25, along="z")
-        # a little blue shirt and a pair of socks on the outer line at the back
-        h, z = lines[21], 8 + 21
-        kid = Paint("ice", 2, "weave", rim=0.5)
-        m.box("kid_shirt", (-2, h - 6, z - 0.25), (3, h - 0.5, z + 0.25), kid)
-        m.box("kid_sleeve", (-3.5, h - 3, z - 0.25), (-2, h - 0.5, z + 0.25), kid)
-        m.box("kid_sleeve", (3, h - 3, z - 0.25), (4.5, h - 0.5, z + 0.25), kid)
-        peg(m, -1.5, h, z)
-        peg(m, 2.5, h, z)
-        for x in (12, 15):
-            sock = Paint("porcelain", 4, "weave", decal=lambda c: ("salmon", 3) if c.p[1] > h - 2 else None)
-            m.box("sock", (x, h - 4.5, z - 0.25), (x + 1.25, h - 0.5, z + 0.25), sock)
-            m.box("sock_foot", (x - 1, h - 4.5, z - 0.2), (x, h - 3.25, z + 0.2), sock)
-            peg(m, x + 0.6, h, z)
         m.group("basket")
         # the laundry basket at the mast's foot, its sides a grid of holes, a towel heaped in it
+
         def holes(c):
             if c.face in SIDE_FACES and 1 <= c.i[1] <= 2:
                 u = c.i[0] if c.face in ("north", "south") else c.i[2]
@@ -214,8 +193,7 @@ def hills_hoist():
             return None
         m.box("basket", (10.5, 0, 10.5), (15.5, 3.5, 15.5), Paint("water", 4, noise=0, rim=0.8, decal=holes))
         m.box("basket_rim", (10.25, 3.5, 10.25), (15.75, 4, 15.75), Paint("ice", 2, noise=0, rim=1.2))
-        m.box("wash", (11, 4, 11), (15, 4.75, 15), Paint("porcelain", 3, "weave"))
-        m.box("wash", (11.5, 4.75, 11.5), (14, 5.5, 14), Paint("sakura", 2, "weave"))
+        m.box("wash", (11, 4, 11), (15, 5, 15), Paint("sakura", 2, "weave"))
 
     m = centred("hills_hoist", draw, (-1, 1), (-1, 1), dy=-16)
     return display(m, (3, 2.95, 3), -16)
@@ -226,10 +204,10 @@ def hills_hoist():
 # ================================================================================================
 
 def kettle_bbq():
-    """Weber kettle grill: a round black enamel bowl on three legs (two with little wheels), an aluminium ash
-    catcher and a triangle rack between them, the vents at the bottom; inside, the charcoal glowing (it breathes,
-    animated) under the steel grate with four sausages and two onion rings on it; the domed lid hung open on the
-    side by its hook (at the viewer's right), its handle out, a pair of tongs hooked on the bowl's rim."""
+    """Weber kettle grill: a round black enamel bowl in three rings on three legs (two with little wheels), an
+    aluminium ash catcher, the vents at the bottom; on top the charcoal glowing (it breathes, animated) under four
+    grate bars with three sausages; the domed lid hung open behind on its hook, its grey inside towards the grill,
+    the handle across its back. Kept light for the render budget (a one-cell piece)."""
     def draw(m):
         m.group("legs")
         leg = Paint("steel", 4, "metal", noise=0.02, rim=1.2)
@@ -241,22 +219,18 @@ def kettle_bbq():
             m.box("leg", (x - 0.5, 0, z - 0.5), (x + 0.5, 7, z + 0.5), leg)
         # the two back legs ride on wheels
         for (x, z) in feet[1:]:
-            cyl(m, "wheel", (1.25, z), 2.5, x - 1.25, x - 0.5, flat("rubber", 2), axis="x")
-            cyl(m, "hub", (1.25, z), 1, x - 1.5, x - 1.25, flat("steel", 4), axis="x")
+            m.box("wheel", (x - 1.25, 0, z - 1.25), (x - 0.5, 2.5, z + 1.25), flat("rubber", 2))
         cyl(m, "ash_catcher", (8, 8), 6, 2.5, 3, Paint("steel", 5, "metal", rim=1.2))
-        ring(m, "ash_rim", (8, 8), 6, 5, 3, 3.5, Paint("steel", 5, "metal"))
         m.group("bowl")
         enamel = Paint("rubber", 2, "lacquer", noise=0.02, rim=1.4)
 
         def vents(c):
-            if c.face in SIDE_FACES and c.p[1] < 9.5 and int(math.floor(math.atan2(c.p[2] - 8, c.p[0] - 8) * 3)) % 3 == 0:
+            if c.face in SIDE_FACES and c.p[1] < 9 and int(math.floor(math.atan2(c.p[2] - 8, c.p[0] - 8) * 3)) % 3 == 0:
                 return ("steel", 4)                         # the vent dampers' little plates
             return None
-        cyl(m, "bowl", (8, 8), 5, 5, 6, enamel(decal=vents))
-        cyl(m, "bowl", (8, 8), 8, 6, 7, enamel(decal=vents))
-        cyl(m, "bowl", (8, 8), 10, 7, 8.5, enamel(decal=vents))
-        cyl(m, "bowl", (8, 8), 11, 8.5, 10.5, enamel)
-        ring(m, "bowl", (8, 8), 12, 10, 10.5, 13, enamel)
+        cyl(m, "bowl", (8, 8), 7, 5.5, 7, enamel(decal=vents))
+        cyl(m, "bowl", (8, 8), 10, 7, 9, enamel(decal=vents))
+        cyl(m, "bowl", (8, 8), 12, 9, 12.5, enamel(decal=lambda c: ("rubber", 1) if c.face == "up" else None))
         m.group("fire")
 
         def coals(c):
@@ -265,32 +239,24 @@ def kettle_bbq():
             if r < 0.3:
                 return ("soot", 1)                          # a coal gone grey
             return ("fire", int(round(3 + breath + (1 if r > 0.8 else 0))))
-        cyl(m, "coals", (8, 8), 9, 10.5, 11.25, glow("fire", 3, decal=coals, frames=12, frametime=4))
+        cyl(m, "coals", (8, 8), 10, 12.5, 12.6, glow("fire", 3, decal=coals, frames=12, frametime=4))
         m.group("grate")
         grate = flat("steel", 4, rim=0.6)
-        for x in (4, 5.5, 7, 8.5, 10, 11.5):
+        for x in (4.5, 6.5, 8.5, 10.5):
             half = math.floor(math.sqrt(max(0.0, 4.9 ** 2 - (abs(x + 0.25 - 8) + 0.25) ** 2)) * 4) / 4
-            m.box("grate_bar", (x, 12, 8 - half), (x + 0.5, 12.25, 8 + half), grate)
+            m.box("grate_bar", (x, 12.75, 8 - half), (x + 0.5, 13, 8 + half), grate)
         m.group("food")
         snag = Paint("clay", 1, noise=0.03, rim=1.2, decal=lambda c: ("clay", 0) if c.i[2] % 3 == 0 and c.face == "up" else None)
-        for (x, z) in ((4.5, 5.5), (6.5, 4.5), (9.5, 6.5)):
-            m.box("sausage", (x, 12.25, z), (x + 1, 13.25, z + 4), snag)
+        for (x, z) in ((5, 5.5), (7.25, 4.5), (9.5, 6.5)):
+            m.box("sausage", (x, 13, z), (x + 1, 14, z + 4), snag)
         m.group("lid")
-        # the lid hung open behind the bowl on its hook, its dome facing out (back), the handle across it
-        lid = Paint("rubber", 2, "lacquer", noise=0.02, rim=1.4)
-        m.box("lid_hook", (7.5, 12.5, 13.5), (8.5, 13.5, 14.75), flat("steel", 4))
-        cyl(m, "lid", (8, 12), 12, 14.75, 15.75, lid, axis="z")
-        cyl(m, "lid", (8, 12), 10, 15.75, 16.75, lid, axis="z")
-        cyl(m, "lid", (8, 12), 7, 16.75, 17.5, lid, axis="z")
-        cyl(m, "lid_vent", (8, 15), 2, 17.5, 17.75, flat("steel", 4), axis="z")
-        m.box("lid_handle_post", (4.5, 11.5, 17.5), (5.5, 12.5, 18.5), flat("steel", 4))
-        m.box("lid_handle_post", (10.5, 11.5, 17.5), (11.5, 12.5, 18.5), flat("steel", 4))
-        m.box("lid_handle", (4, 11.25, 18.5), (12, 12.75, 19.5), Paint("rubber", 3, "lacquer", rim=1.2))
-        cyl(m, "lid_inside", (8, 12), 10, 14.5, 14.75, flat("steel", 2), axis="z")
-        m.group("tongs")
-        m.box("tongs", (13.25, 7, 10.5), (13.75, 13, 11), flat("steel", 5))
-        m.box("tongs", (13.75, 7, 11), (14.25, 13, 11.5), flat("steel", 5))
-        m.box("tongs_hook", (12.25, 13, 10.5), (14.25, 13.5, 11.5), flat("steel", 5))
+        # the lid hung open behind the bowl on its hook, its grey inside facing the grill, the handle across its back
+        lid = Paint("rubber", 2, "lacquer", noise=0.02, rim=1.4,
+                    decal=lambda c: ("steel", 2) if c.face == "north" and c.p[2] < 14.6 else None)
+        m.box("lid_hook", (7.5, 12.5, 13.5), (8.5, 13.5, 14.5), flat("steel", 4))
+        cyl(m, "lid", (8, 12), 12, 14.5, 16, lid, axis="z")
+        cyl(m, "lid", (8, 12), 8, 16, 17.25, lid, axis="z")
+        m.box("lid_handle", (4.5, 11.25, 17.25), (11.5, 12.75, 18.5), Paint("rubber", 3, "lacquer", rim=1.2))
 
     m = centred("kettle_bbq", draw, (0, 0), (0, 0))
     return display(m, (1, 1, 1), 0)
@@ -675,8 +641,9 @@ def post_letterbox():
 
 def frangipani_tree():
     """프랜지파니 나무 (3 blocks, a canopy 3 x 3 wide): a smooth grey trunk forking low into thick blunt branches
-    that turn up like a candelabra (turned 22.5 / 45 degrees), each ending in a rosette of long dark leaves with a
-    cluster of white flowers with yellow hearts on top; a few fallen flowers in the mulch round its foot."""
+    that turn up like a candelabra (turned 22.5 / 45 degrees), each ending in a rosette of four long leaves with two
+    white flowers with yellow hearts on top; two fallen flowers in the mulch round its foot. Kept light for the
+    render budget (six rosettes, each flower one box with its heart painted)."""
     bark = Paint("millstone", 3, noise=0.03, rim=1.0,
                  decal=lambda c: ("millstone", 2) if h3(c.i[0], c.i[1] // 3, c.i[2], 91) < 0.15 else None)
 
@@ -690,35 +657,33 @@ def frangipani_tree():
 
     def rosette(m, tx, ty, tz, seed):
         leaf = Paint("leaf", 1, noise=0.03, rim=0.8, decal=lambda c: ("leaf", 2) if c.face == "up" and c.i[0] % 3 == 0 else None)
-        m.box("tip", (tx - 1.25, ty - 1, tz - 1.25), (tx + 1.25, ty + 1.5, tz + 1.25), bark)
         for k, (dx, dz) in enumerate(((1, 0), (-1, 0), (0, 1), (0, -1))):
             ln = 6 + int(h3(seed, k, 0, 3) * 2)
             y = ty + 0.5 + (k % 2) * 0.5
             if dx:
                 x0, x1 = (tx + 0.5, tx + 0.5 + ln) if dx > 0 else (tx - 0.5 - ln, tx - 0.5)
-                m.box("leaf", (x0, y, tz - 1.25), (x1, y + 0.75, tz + 1.25), leaf,
+                m.box("leaf", (x0, y, tz - 1.5), (x1, y + 0.75, tz + 1.5), leaf,
                       rotation=("z", 22.5 * -dx, (tx, y, tz)))
             else:
                 z0, z1 = (tz + 0.5, tz + 0.5 + ln) if dz > 0 else (tz - 0.5 - ln, tz - 0.5)
-                m.box("leaf", (tx - 1.25, y, z0), (tx + 1.25, y + 0.75, z1), leaf,
+                m.box("leaf", (tx - 1.5, y, z0), (tx + 1.5, y + 0.75, z1), leaf,
                       rotation=("x", 22.5 * dz, (tx, y, tz)))
-        for ang in (45, -45):
-            ln = 5
-            m.box("leaf", (tx - ln, ty + 1.25, tz - 1), (tx + ln, ty + 2, tz + 1), leaf, rotation=("y", ang, (tx, ty, tz)))
-        # the flowers on top: five-petalled white stars with yellow hearts, a few to a cluster
-        petal = Paint("porcelain", 4, noise=0, rim=0.8)
-        heart = flat("corn", 3)
-        for (dx, dz, dy) in ((0, 0, 0.75), (1.75, 1, 0), (-1.75, 0.75, 0.25), (0.5, -1.75, 0), (-0.75, 1.75, 1.0)):
+        # the flowers on top: white stars with yellow hearts, two to a cluster (one box each, the heart painted)
+        for (dx, dz, dy) in ((1, 0.75, 0), (-1.25, -1, 0.25)):
             fx, fy, fz = tx + dx, ty + 1.75 + dy, tz + dz
-            m.box("petals", (fx - 1, fy, fz - 0.5), (fx + 1, fy + 0.5, fz + 0.5), petal)
-            m.box("petals", (fx - 0.5, fy + 0.25, fz - 1), (fx + 0.5, fy + 0.75, fz + 1), petal)
-            m.box("heart", (fx - 0.5, fy + 0.75, fz - 0.5), (fx + 0.5, fy + 1, fz + 0.5), heart)
+
+            def bloom(c, fx=fx, fz=fz):
+                if c.face == "up" and math.floor(c.p[0]) == math.floor(fx) and math.floor(c.p[2]) == math.floor(fz):
+                    return ("corn", 3)
+                return None
+            m.box("flower", (fx - 1.25, fy, fz - 1.25), (fx + 1.25, fy + 0.5, fz + 1.25),
+                  Paint("porcelain", 4, noise=0, rim=0.8, decal=bloom))
 
     def draw(m):
         m.group("ground")
-        cyl(m, "mulch", (8, 8), 9, 0, 0.75, Paint("soil", 2, "speckle"))
-        for (x, z) in ((4, 11), (12, 5), (11, 12)):
-            m.box("fallen", (x, 0.75, z), (x + 1.5, 1, z + 1.5), flat("porcelain", 4, decal=lambda c: ("corn", 3) if c.face == "up" and c.i[0] % 2 == 0 else None))
+        m.box("mulch", (3.5, 0, 3.5), (12.5, 0.75, 12.5), Paint("soil", 2, "speckle", rim=0.6))
+        for (x, z) in ((4, 10.5), (11, 4.5)):
+            m.box("fallen", (x, 0.75, z), (x + 1.5, 1, z + 1.5), paint=flat("porcelain", 4, decal=lambda c: ("corn", 3) if c.face == "up" and c.i[0] % 2 == 0 else None))
         m.group("trunk")
         m.box("trunk", (6.5, 0.75, 6.5), (9.5, 12, 9.5), bark)
         m.box("trunk_foot", (6, 0.75, 6), (10, 2.5, 10), bark)
@@ -739,11 +704,10 @@ def frangipani_tree():
         up_to(limb(m, 8, 12, 8.5, 12, "x", 45), 33.5, 2)
         # -z (front)
         up_to(limb(m, 7.5, 11.5, 7.5, 12.5, "x", -45), 30.5, 3)
-        # the leader up the middle, forking twice more near the top
+        # the leader up the middle, forking once more near the top
         m.box("leader", (7, 11, 7), (9, 36, 9), bark)
         tips.append((8, 36, 8, 4))
         up_to(limb(m, 8.5, 24, 8, 9, "z", -45), 35, 5)
-        up_to(limb(m, 7.5, 24, 8, 9, "z", 45), 35.5, 6)
         m.group("leaves")
         for (tx, ty, tz, s) in tips:
             rosette(m, tx, ty, tz, s)

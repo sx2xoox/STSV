@@ -129,16 +129,15 @@ def cane_rocker():
     m.group("rockers")
     run = Paint("hinoki", 1, "grain", axis="z")
     for x in (2.5, 12.5):
-        for k in range(18):
-            z0 = -1 + k
-            zc = z0 + 0.5
+        for (z0, z1) in ((-1, 1), (1, 4), (4, 12), (12, 15), (15, 17)):
+            zc = (z0 + z1) / 2
             y0 = round(3.2 * ((zc - 8) / 9) ** 2 * 4) / 4
-            m.box("runner", (x, y0, z0), (x + 1, y0 + 1.25, z0 + 1), run)
+            m.box("runner", (x, y0, z0), (x + 1, y0 + 1.25, z1), run)
     m.group("frame")
     post = Paint("hinoki", 2, "grain", axis="y")
     for x in (2.5, 12.5):
-        m.box("front_leg", (x + 0.125, 1.25, 3.125), (x + 0.875, 6.5, 4.25), post)
-        m.box("back_leg", (x + 0.125, 1.25, 11.5), (x + 0.875, 6.5, 12.75), post)
+        m.box("front_leg", (x + 0.125, 1.375, 3.125), (x + 0.875, 6.5, 4.25), post)
+        m.box("back_leg", (x + 0.125, 1.375, 11.5), (x + 0.875, 6.5, 12.75), post)
         m.box("stretcher", (x + 0.0625, 3, 4.25), (x + 0.9375, 3.75, 11.5), TIMBER_DARK)
         m.box("arm_post", (x + 0.125, 7.5, 3.25), (x + 0.875, 11.5, 4.25), post)
         m.box("arm", (x - 0.5, 11.5, 2.5), (x + 1.5, 12.5, 11.5), Paint("hinoki", 2, "grain", axis="z"))
@@ -321,18 +320,15 @@ def lattice_screen():
             c += 3
     m.group("jasmine")
     leaf = Paint("leaf_dark", 2, noise=0.1)
-    vine = [(3.5, 3.5), (4.5, 6), (6, 8), (7, 10.5), (6.5, 13), (8, 15), (9.5, 17), (10, 19.5), (9, 21.5), (7.5, 22.5)]
-    rod(m, "stem", [(x + 0.03125, y + 0.09375, 6.75) for (x, y) in vine], 0.5, flat("bark", 3))
+    vine = [(3.5, 3.5), (5, 7), (7, 10.5), (6.5, 13.5), (9, 17), (10, 19.5), (8, 22.5)]
+    rod(m, "stem", [(x + 0.03125, y + 0.09375, 6.75) for (x, y) in vine], 0.5, flat("bark", 3), tol=1.5)
     for k, (x, y) in enumerate(vine[1:]):
         e = 0.0625 * (k % 3)
         side = -1 if k % 2 else 1
-        m.box("leaf", (x + 0.25 * side - 0.625 + e, y - 0.25, 6.25 + e), (x + 0.25 * side + 0.625 + e, y + 0.625, 7.125), leaf)
-        m.box("leaf", (x - 0.75 * side - 0.5 - e, y + 0.75, 8.875), (x - 0.75 * side + 0.5 - e, y + 1.5 + e, 9.75 - e), leaf)
-        if k % 3 != 1:
-            m.box("flower", (x + 0.75 * side - 0.375 + e, y + 0.5, 6), (x + 0.75 * side + 0.375 + e, y + 1.25, 6.75),
+        m.box("leaf", (x + 0.25 * side - 0.75 + e, y - 0.25, 6.125 + e), (x + 0.25 * side + 0.75 + e, y + 0.75, 7.125), leaf)
+        if k % 2 == 0:
+            m.box("flower", (x + 0.75 * side - 0.375 + e, y + 0.75, 5.875), (x + 0.75 * side + 0.375 + e, y + 1.5, 6.5),
                   flat("feather", 3, rim=0.4))
-    for (x, y) in ((5.25, 7), (8.75, 16), (8.25, 22)):
-        m.box("flower", (x, y, 9.125), (x + 0.75, y + 0.75, 9.875), flat("feather", 3, rim=0.4))
     return display(centre(m), (1, 2, 1), 0)
 
 
@@ -411,16 +407,19 @@ def veranda_hammock():
             return ("cream", 2)
         return stripes[int(math.floor(c.p[2] - 3.75)) % len(stripes)]
     fabric = Paint("cream", 3, noise=0.03, rim=0.6, decal=cloth)
+    def edge(c):
+        # the side of the cloth, its knotted fringe hanging below it (every other pixel a cord)
+        if c.p[1] < c.lo[1] + 1.75:
+            return ("cream", 2) if math.floor(c.p[0]) % 2 == 0 and c.face in ("north", "south") else CLEAR
+        return cloth(c)
     x = L
     while x < R:
-        y = round(sag(x + 0.5) * 4) / 4
-        m.box("cloth", (x, y - 0.5, 4), (x + 1, y, 12), fabric)
-        m.box("cloth_edge", (x, y - 0.5, 3.5), (x + 1, y + 1.25, 4), fabric)
-        m.box("cloth_edge", (x, y - 0.5, 12), (x + 1, y + 1.25, 12.5), fabric)
-        if int(x) % 2 == 0 and L + 2 < x < R - 3:           # the knotted fringe down both sides
-            m.box("fringe", (x + 0.25, y - 2.25, 3.25), (x + 0.75, y - 0.5, 3.5), flat("cream", 2))
-            m.box("fringe", (x + 0.25, y - 2.25, 12.5), (x + 0.75, y - 0.5, 12.75), flat("cream", 2))
-        x += 1
+        w = 2 if R - x >= 2 else R - x
+        y = round(sag(x + w / 2) * 4) / 4
+        m.box("cloth", (x, y - 0.5, 4), (x + w, y, 12), fabric)
+        for (z0, z1) in ((3.5, 4), (12, 12.5)):
+            m.box("cloth_edge", (x, y - 2.25, z0), (x + w, y + 1.25, z1), Paint("cream", 3, noise=0.03, rim=0.6, decal=edge))
+        x += w
     ys = sag(L) + 0.25
     for xs in (L - 1, R):
         m.box("spreader", (xs, ys - 0.5, 3), (xs + 1, ys + 0.5, 13), TIMBER)
@@ -460,15 +459,19 @@ def fern_basket():
     for x in (0.75, 14.25):
         m.box("leg", (x + 0.0625, 0.75, 7.5625), (x + 0.9375, 25.5, 8.4375), iron)
         m.box("foot", (x - 0.25, 0, 3.5), (x + 1.25, 0.75, 12.5), IRON_WHITE)
-        for z in (3, 12):
-            m.box("ball", (x - 0.375, 0.25, z), (x + 1.375, 1.25, z + 1), IRON_WHITE)
-    # the arch: a half ellipse from leg to leg, the hook at its crown
-    pts = [(8 - 6.75 * math.cos(math.pi * k / 12), 25.5 + 3 * math.sin(math.pi * k / 12), 8) for k in range(13)]
-    rod(m, "arch", pts, 1, iron)
-    for (cx, sgn) in ((4.25, 1), (11.75, -1)):               # a C scroll in each shoulder
-        sc = [(cx + sgn * 1.3 * math.cos(a), 25.25 + 1.3 * math.sin(a), 8) for a in
-              [math.pi * (0.5 + 1.5 * k / 8) for k in range(9)]]
-        rod(m, "scroll", sc, 0.5, IRON_WHITE)
+    # the arch and the C scroll in each shoulder: one flat iron plate, cut out
+    def arch(c):
+        x, y = c.p[0], c.p[1]
+        e = math.hypot((x - 8) / 6.75, (y - 25.5) / 3)
+        if y >= 25.5 and abs(e - 1) * 3 < 0.6:
+            return ("snow", 2)
+        for (cx, sgn) in ((4.25, 1), (11.75, -1)):
+            r = math.hypot(x - cx, y - 25.25)
+            ang = math.atan2(y - 25.25, (x - cx) * sgn)
+            if abs(r - 1.3) < 0.5 and not (-1.3 < ang < -0.2):
+                return ("snow", 2)
+        return CLEAR
+    m.box("arch", (0.75, 25, 7.75), (15.25, 29, 8.25), Paint("snow", 2, noise=0, decal=arch))
     m.box("hook", (7.625, 26.25, 7.625), (8.375, 28.25, 8.375), flat("steel", 3))
     m.group("chains")
     # four chains from the rim to the hook: drawn on two crossing planes (left-right and front-back)
@@ -485,7 +488,7 @@ def fern_basket():
     m.box("chains", (7.875, 17, 3), (8.125, 26.25, 13), Paint("steel", 3, noise=0, decal=chains("z")))
     m.group("basket")
     coir = Paint("burlap", 1, noise=0.15, decal=lambda c: ("steel", 3) if c.face in SIDE_FACES and int(c.p[1] * 2) % 4 == 0 else None)
-    for (d, lo, hi) in ((5, 11, 12), (8, 12, 13.5), (10, 13.5, 15.5), (11, 15.5, 17)):
+    for (d, lo, hi) in ((6, 11, 12.5), (9, 12.5, 14.5), (11, 14.5, 17)):
         cyl(m, "basket", (8, 8), d, lo, hi, coir)
     ring(m, "basket_rim", (8, 8), 12, 10, 16.75, 17.25, flat("steel", 4))
     m.group("fern")
@@ -494,20 +497,17 @@ def fern_basket():
         r = h3(c.i[0], c.i[1], c.i[2], 21)
         return ("sprout", 3) if r < 0.22 else ("leaf", 1) if r > 0.85 else None
     frond = Paint("leaf", 3, noise=0.0, decal=pinnae, rim=0.7)
-    cyl(m, "crown", (8, 8), 9, 17, 18.5, Paint("leaf", 2, noise=0.15))
-    cyl(m, "crown", (8, 8), 6, 18.5, 19.75, Paint("leaf", 3, noise=0.15))
+    cyl(m, "crown", (8, 8), 9, 17, 19.5, Paint("leaf", 2, noise=0.15))
     # fronds: arching up and out over the rim, then hanging down; long and short ones in turn
-    for k in range(10):
-        a = 2 * math.pi * k / 10 + 0.25 * (k % 3)
+    for k in range(8):
+        a = 2 * math.pi * k / 8 + 0.3 * (k % 3)
         dx, dz = math.cos(a), math.sin(a)
         reach = 5.5 if k % 2 == 0 else 4.75
-        prof = [(1.5, 19.5), (3.25, 20.75 - 0.5 * (k % 3)), (5, 20), (reach, 17.5), (reach + 0.5, 14.5), (reach + 0.25, 11.5),
-                (reach - 0.25, 9)]
-        prof = prof[:7 if k % 2 == 0 else (5 if k % 3 else 6)]
+        prof = [(2, 20), (4.5, 20.5 - 0.5 * (k % 3)), (reach, 17.5), (reach + 0.5, 13.5), (reach, 9.5)]
+        prof = prof[:5 if k % 2 == 0 else 4]
         e = 0.015625 * k
-        rod(m, "frond", [(8 + dx * r, y + e, 8 + dz * r) for (r, y) in prof], 0.875 + e, frond, tol=1.25)
-    for (x, z, h) in ((8, 8, 22), (6.75, 9, 21), (9.25, 7, 21.5)):        # young fronds in the middle
-        m.box("frond_young", (x - 0.375, 19.75, z - 0.375), (x + 0.375, h, z + 0.375), Paint("sprout", 3, noise=0.1))
+        rod(m, "frond", [(8 + dx * r, y + e, 8 + dz * r) for (r, y) in prof], 1 + e, frond, tol=2)
+    m.box("frond_young", (7.625, 19.75, 7.625), (8.375, 22, 8.375), Paint("sprout", 3, noise=0.1))
     return display(centre(m), (1, 2, 1), 0)
 
 
