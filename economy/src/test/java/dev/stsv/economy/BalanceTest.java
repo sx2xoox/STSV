@@ -21,6 +21,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.TreeMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -230,6 +231,35 @@ class BalanceTest {
             }
         }
         rule("R1f", bad);
+    }
+
+    /** Machines whose tiers keep R1t's order (the owner, 2026-12: an order, not per-tier bands, so a new recipe needs no new numbers). */
+    static final Set<String> TIER_ORDER = Set.of("forge");
+
+    /**
+     * R1t: in a TIER_ORDER machine, the best ratio (2 decimals) of a class's quick chained recipes at a tier is above the best of every
+     * lower tier, so an upgrade always opens a better use of the same ore.
+     */
+    @Test
+    void r1tTierOrder() {
+        List<String> bad = new ArrayList<>();
+        for (String m : TIER_ORDER) for (String cls : List.of("C1", "C2")) {
+            TreeMap<Integer, Row> best = new TreeMap<>();
+            for (Row r : jobRows()) {
+                if (!r.m.equals(m) || !r.cls.equals(cls) || r.aging || r.typ < FREE_INPUT) continue;
+                Row b = best.get(r.tier);
+                if (b == null || r.ratio > b.ratio) best.put(r.tier, r);
+            }
+            Row below = null;
+            for (Row r : best.values()) {
+                if (below != null && r2(r.ratio) <= r2(below.ratio)) {
+                    bad.add(m + " " + cls + ": t" + r.tier + " best " + r.name + " " + py(r2(r.ratio)) + " <= t" + below.tier + " " + below.name
+                            + " " + py(r2(below.ratio)));
+                }
+                if (below == null || r.ratio > below.ratio) below = r;
+            }
+        }
+        rule("R1t", bad);
     }
 
     /** A machine whose character is aging: more of its recipes age than not (the still). */

@@ -232,9 +232,9 @@ forge:
     - { in: { iron_ingot: 3 }, out: economy:iron_chain, seconds: 45 }   # 쇠사슬 98.25G
     - { in: { gold_ingot: 2 }, out: economy:gold_leaf, amount: 4, seconds: 60 }   # 금박 29G
     - { in: { iron_ingot: 2, economy:coke: 1 }, out: economy:steel_ingot, seconds: 135, tier: 1 }   # 강철괴 262G
-    - { in: { oak_log: 6, economy:iron_plate: 1 }, out: economy:oak_barrel, seconds: 135, tier: 1 }   # 참나무통 249G
+    - { in: { oak_log: 6, economy:iron_plate: 1 }, out: economy:oak_barrel, seconds: 135, tier: 1 }   # 참나무통 251G
     - { in: { economy:steel_ingot: 2, economy:iron_chain: 1, "#logs": 2 }, out: economy:steel_toolset, seconds: 460, tier: 2 }   # 강철 공구 세트 1405G (2026-12 단계 정리: 1430G·360초 → 1405G·460초, 3강 운철검·장식용 갑옷 아래로)
-    - { in: { economy:steel_ingot: 4, economy:gold_leaf: 4, economy:ruby: 2 }, out: economy:ornate_armor, seconds: 655, tier: 3 }   # 장식용 갑옷 2935G
+    - { in: { economy:steel_ingot: 4, economy:gold_leaf: 4, economy:ruby: 2 }, out: economy:ornate_armor, seconds: 655, tier: 3 }   # 장식용 갑옷 2925G
     # ── 추가 ──
     - { in: { iron_ingot: 1 }, out: economy:iron_nails, amount: 5, seconds: 15 }   # 쇠못 6.55G
     - { in: { copper_ingot: 12 }, out: economy:copper_pot, seconds: 135 }   # 구리 냄비 128G
@@ -248,15 +248,15 @@ forge:
     # ── 새 레시피 (특별 재료: 다른 직업이 자주 얻는 재료 · 어부가 많이 잡는 생선) ──
     - { in: { economy:iron_plate: 1, "#logs": 1 }, out: economy:iron_pan, seconds: 135 }   # 무쇠 팬 240G
     - { in: { coal: 8, economy:iron_plate: 1 }, out: economy:iron_brazier, seconds: 220 }   # 무쇠 화로 362G
-    - { in: { leather: 3, economy:iron_nails: 4 }, out: economy:sheath, seconds: 75 }   # 칼집 75.75G (가죽에 쇠못)
+    - { in: { leather: 3, economy:iron_nails: 4 }, out: economy:sheath, seconds: 75 }   # 칼집 75G (가죽에 쇠못)
     - { in: { economy:iron_plate: 1, economy:gold_leaf: 2 }, out: economy:padlock, seconds: 285, tier: 1 }   # 금박 자물쇠 406G (2026-12 단계 정리: 422G → 406G, 1강 C2 는 띠 바닥 2.15)
     - { in: { economy:cut_crystal: 1, economy:iron_plate: 1 }, out: economy:crystal_lantern, seconds: 395, tier: 1 }   # 수정 랜턴 531G (2026-12 단계 정리: 554G → 531G, 1강 C2 는 띠 바닥 2.15)
     - { in: { economy:red_coral: 1, economy:abalone: 2, economy:iron_plate: 1 }, out: economy:coral_inlay_box, seconds: 608, tier: 2 }   # 산호 자개함 866G (전복 껍데기 자개)
-    - { in: { economy:meteoric_iron: 3, economy:steel_ingot: 2, economy:silk_cocoon: 2 }, out: economy:meteor_sword, seconds: 720, tier: 3 }   # 운철검 2875G
+    - { in: { economy:meteoric_iron: 3, economy:steel_ingot: 2, economy:silk_cocoon: 2 }, out: economy:meteor_sword, seconds: 720, tier: 3 }   # 운철검 2890G
     # ── 4세대 재료(승급 재료)는 3강부터 (Lv35 승급에 필요하니 4강이 아님), 4세대 고급품은 4강에서만 (Lv35 승급 뒤) ──
     - { in: { economy:steel_ingot: 3, economy:cut_crystal: 1, economy:meteoric_iron: 1 }, out: economy:tempering_stone, amount: 2, seconds: 400, tier: 3 }   # 단련석 (4세대 재료: 강철에 운철·세공 수정을 녹여 붙인 숫돌) · 거래 참고가 1325G
-    - { in: { economy:tempering_stone: 1, economy:steel_ingot: 4, economy:meteoric_iron: 2 }, out: economy:master_jangdo, seconds: 900, tier: 4 }   # 명장 장도 (단련석으로 벼린 운철 장도) 6840G
-    - { in: { economy:copper_pot: 12, economy:tempering_stone: 1 }, out: economy:bangjja_yugi, seconds: 900, tier: 4 }   # 방짜 유기 세트 (구리를 단련석 위에서 두드려) 6540G
+    - { in: { economy:tempering_stone: 1, economy:steel_ingot: 4, economy:meteoric_iron: 2 }, out: economy:master_jangdo, seconds: 900, tier: 4 }   # 명장 장도 (단련석으로 벼린 운철 장도) 6865G
+    - { in: { economy:copper_pot: 12, economy:tempering_stone: 1 }, out: economy:bangjja_yugi, seconds: 900, tier: 4 }   # 방짜 유기 세트 (구리를 단련석 위에서 두드려) 6580G
 
 kitchen:
   name: "조리대"
