@@ -310,6 +310,8 @@ class DonationTest {
                         assertTrue(emotes.contains("emotes." + thing[1]), p.id() + ": no emote " + thing[1]);
                         assertFalse(config.getStringList("emotes.free").contains(thing[1]), p.id() + ": a free emote is not sold");
                     }
+                    case dev.stsv.core.fun.InfiniteSaturationModule.KIND ->
+                            assertEquals(dev.stsv.core.fun.InfiniteSaturationModule.ID, thing[1], p.id() + ": no such " + thing[0]);
                     default -> throw new AssertionError(p.id() + ": unknown kind " + thing[0]);
                 }
             }

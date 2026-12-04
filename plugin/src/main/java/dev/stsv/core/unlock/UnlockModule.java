@@ -71,7 +71,7 @@ public final class UnlockModule implements StsvModule, Listener {
         Bukkit.getPluginManager().registerEvents(this, plugin);
         for (Player p : Bukkit.getOnlinePlayers()) load(p);
         plugin.admin().add(ADMIN_OWNER, "해금", "지급|회수 <플레이어> <종류> <id|전체> | 목록 <플레이어> | 종류",
-                "플레이어가 영구히 가지는 것(칭호 배너 · 감정표현 · 도구 스킨)을 주기 / 도로 가져가기 / 가진 것 보기", this::admin, this::complete);
+                "플레이어가 영구히 가지는 것(칭호 배너 · 감정표현 · 도구 스킨 · 무한 포화)을 주기 / 도로 가져가기 / 가진 것 보기", this::admin, this::complete);
     }
 
     @Override

@@ -95,6 +95,7 @@ public final class STSVPlugin extends JavaPlugin {
         modules.register(banners = new dev.stsv.core.banner.BannerModule());
         modules.register(emotes = new dev.stsv.core.emote.EmoteModule());
         modules.register(new dev.stsv.core.fun.PartyFireworkModule());
+        modules.register(new dev.stsv.core.fun.InfiniteSaturationModule());   // 무한 포화: after the unlocks
         modules.register(new dev.stsv.core.fun.InvisibleFrameModule());   // 투명 액자
         modules.register(achievements = new dev.stsv.core.achievement.AchievementModule());
         modules.register(gacha = new dev.stsv.core.cosmetic.GachaModule());

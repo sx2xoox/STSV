@@ -141,6 +141,11 @@ commands:
     aliases: [nightvision, nv]
     usage: /야간투시
     permission: stsv.nightvision
+  포화:
+    description: 무한 포화 켜기·끄기 (후원 상점의 무한 포화가 있을 때)
+    aliases: [무한포화, saturation]
+    usage: /포화 [켜기|끄기]
+    permission: stsv.saturation
   사이드바:
     description: 오른쪽 사이드바 켜기·끄기, 마우스로 위치·크기 바꾸기 (접속을 끊어도 유지)
     aliases: [hud, sidebar]
@@ -226,6 +231,9 @@ permissions:
     default: true
   stsv.nightvision:
     description: /야간투시
+    default: true
+  stsv.saturation:
+    description: /포화 (무한 포화 켜기·끄기)
     default: true
   stsv.trash:
     description: /ㅆ (쓰레기통)
