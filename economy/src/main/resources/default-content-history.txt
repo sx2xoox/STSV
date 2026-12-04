@@ -1279,6 +1279,7 @@ a11771f3c9d044007925d6c5cef32902329e1baf economy/secrets/scarecrow.yml
 4b378522bd2ca72ce5f6124a15426ead04c94d3e economy/shop.yml
 9c002c9cee2c20bb8430c184b160dfd6f1140299 economy/shop.yml
 b6237e31bd497eba41788b45547f6c2d34f1fae3 economy/shop.yml
+cb7aa6134814801781e8db6e5490ff7877663985 economy/shop.yml
 e850cac48293e08eed841098383a63445a476872 economy/shop.yml
 98f20c68dd536bb93b009e9bc90c74cd370fbd41 economy/skin_box.yml
 2f27dffddf14fe71e56c67c178b66be43aaa12b9 economy/stamps.yml
