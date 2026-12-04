@@ -580,6 +580,41 @@ buy:
       - { item: stsv:street_lamp, price: 9000 }       # 전봇대 가로등
       - { item: stsv:clothesline, price: 3000 }       # 빨랫줄
       - { item: stsv:jangdokdae, price: 6000 }        # 장독대
+      # ── 다음 쪽: 브리즈번 (content/stsv/items/furniture_brisbane_*.yml, 베란다 → 뒷마당 → 실내) ──
+      - { page: true }
+      # 베란다
+      - { item: stsv:cane_rocker, price: 5000 }        # 등나무 흔들의자
+      - { item: stsv:rattan_loveseat, price: 8000 }    # 라탄 2인 소파
+      - { item: stsv:ceiling_fan, price: 7000 }        # 천장 선풍기
+      - { item: stsv:lattice_screen, price: 3000 }     # 흰 격자 칸막이
+      - { item: stsv:veranda_railing, price: 1000 }    # 레이스 장식 베란다 난간
+      - { item: stsv:veranda_hammock, price: 6000 }    # 베란다 해먹
+      - { item: stsv:fern_basket, price: 2000 }        # 고사리 행잉 바구니
+      - { item: stsv:louvre_shutter, price: 2500 }     # 루버 덧창
+      - { item: stsv:bougainvillea_pot, price: 3000 }  # 부겐빌레아 큰 화분
+      - { item: stsv:screen_door, price: 3500 }        # 방충망 문
+      # 뒷마당
+      - { item: stsv:hills_hoist, price: 6000 }        # Hills Hoist 회전 빨래건조대
+      - { item: stsv:kettle_bbq, price: 7000 }         # Weber 바비큐 그릴
+      - { item: stsv:esky, price: 2500 }               # Esky 아이스박스
+      - { item: stsv:picnic_table, price: 8000 }       # 피크닉 테이블
+      - { item: stsv:sun_lounger, price: 6000 }        # 선베드와 파라솔
+      - { item: stsv:surfboard_rack, price: 5000 }     # 서핑보드 거치대
+      - { item: stsv:plastic_chair, price: 1000 }      # 흰 플라스틱 정원 의자
+      - { item: stsv:rainwater_tank, price: 5000 }     # 골함석 빗물 탱크
+      - { item: stsv:post_letterbox, price: 2500 }     # 기둥 위 마당 우편함
+      - { item: stsv:frangipani_tree, price: 9000 }    # 프랜지파니 나무
+      # 실내
+      - { item: stsv:vj_dresser, price: 8000 }         # 판자벽 찬장
+      - { item: stsv:canopy_bed, price: 10000 }        # 모기장 캐노피 침대
+      - { item: stsv:rattan_pendant, price: 4000 }     # 등나무 펜던트 조명
+      - { item: stsv:bamboo_shelf, price: 5000 }       # 대나무 책장
+      - { item: stsv:rattan_armchair, price: 5000 }    # 라탄 암체어
+      - { item: stsv:timber_table, price: 6000 }       # 원목 식탁
+      - { item: stsv:daybed, price: 8000 }             # 데이베드
+      - { item: stsv:palm_leaf_rug, price: 2000 }      # 열대 잎 무늬 러그
+      - { item: stsv:pedestal_fan, price: 3000 }       # 스탠드 선풍기
+      - { item: stsv:monstera_pot, price: 2500 }       # 몬스테라 화분
       # ── 다음 쪽: 그림 그리기 (content/stsv/items/furniture_easel.yml; 캔버스·붓은 생활 용품) ──
       - { page: true }
       - { item: stsv:easel, price: 5000 }             # 이젤 (빈 캔버스를 올려 그림을 그림)

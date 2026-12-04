@@ -34,7 +34,7 @@ HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 import yaml                                    # noqa: E402
 
-# which set: --set japanese (default) | retro
+# which set: --set japanese (default) | retro | brisbane
 SET = "japanese"
 if "--set" in sys.argv:
     _i = sys.argv.index("--set")
@@ -44,6 +44,10 @@ if SET == "retro":
     from models import furniture_retro as F    # noqa: E402
     import furniture_icons_retro as FI         # noqa: E402
     _ITEM_FILES = ["furniture_retro_room.yml", "furniture_retro_kitchen.yml", "furniture_retro_yard.yml"]
+elif SET == "brisbane":
+    from models import furniture_brisbane as F    # noqa: E402
+    import furniture_icons_brisbane as FI         # noqa: E402
+    _ITEM_FILES = ["furniture_brisbane_veranda.yml", "furniture_brisbane_yard.yml", "furniture_brisbane_room.yml"]
 else:
     from models import furniture_japanese as F     # noqa: E402
     import furniture_icons as FI                   # noqa: E402
