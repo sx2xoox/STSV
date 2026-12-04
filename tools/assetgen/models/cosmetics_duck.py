@@ -1088,7 +1088,7 @@ def rubber_duck(m, n, c, s, th=0):
     box("body", at(0.4, 0), 3.4, 1.9, 4.4, RUBBER)
     box("back", at(0.9, 1.9), 2.3, 0.6, 2.8, RUBBER_LIGHT, faces={"down": None})
     box("tail", at(2.7, 1.5), 1.6, 1.2, 0.9, RUBBER_LIGHT)
-    face = ("north", "west", "south", "east")[k]
+    face = ("south", "east", "north", "west")[k]    # the head (and bill) sit at f < 0: the face looks that way
     box("head", at(-1.2, 1.7), 2.6, 2.5, 2.4, RUBBER, faces={face: "dk_face_rubber"}, full_uv=(face,))
     box("crown", at(-1.2, 4.2), 1.9, 0.4, 1.8, RUBBER_LIGHT, faces={"down": None})
     box("bill", at(-2.85, 2.35), 1.7, 0.6, 0.9, RUBBER_BILL)
