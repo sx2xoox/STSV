@@ -14,7 +14,8 @@ is in its one cell, which is never solid. The louvre shutter hangs flat on the w
 retro wall clock (BrisbaneFurnitureTest.WALL_HUNG).
 
 Seats: the cane rocker, the rattan loveseat and the hammock are not solid (a barrier would swallow the seat).
-The railing is solid and tiles side by side without a seam (its rails run the whole cell, balusters every 4 px).
+The railing is solid and tiles side by side without a seam (its rails run the whole cell between half posts, so two
+bays side by side share one post).
 
 PIECES: id -> (builder, cells as (w, h, d) for the previews, floor offset)
 """
@@ -563,8 +564,11 @@ def fern_basket():
                 return ("snow", 2)
         return CLEAR
     m.box("arch", (0.75, 25, 7.75), (15.25, 29, 8.25), Paint("snow", 2, noise=0, decal=arch))
-    # the hanger: a white iron ring on a short stem from the arch's crest, a little finial on top
-    octagon(m, "hook_ring", (8, 25.75), 1, 0.375, (7.8125, 8.1875), IRON_WHITE)
+    # the hanger: a white iron ring (a diamond of thin bars) on a short stem from the arch's crest, a finial on top
+    for k, (p0, p1) in enumerate((((8, 24.5), (9.25, 25.75)), ((9.25, 25.75), (8, 27)), ((8, 27), (6.75, 25.75)),
+                                  ((6.75, 25.75), (8, 24.5)))):
+        e = 0.03125 * (k % 2)
+        bar(m, "hook_ring", p0, p1, 0.375, (7.8125 + e, 8.1875 - e), IRON_WHITE, ext=0.125)
     m.box("hook_stem", (7.8125, 26.75, 7.8125), (8.1875, 28.25, 8.1875), IRON_WHITE)
     m.box("finial", (7.5, 28.75, 7.6875), (8.5, 29.75, 8.3125), WHITE_LIT, rotation=("z", 45, (8, 29.25, 8)))
     m.group("chains")

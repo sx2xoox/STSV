@@ -171,6 +171,7 @@ class PackPipelineTest {
             // the lounger's backrest, the monobloc's legs, frangipani limbs and leaves, the pineapple's crown, monstera leaves
             "cane_rocker", "rattan_loveseat", "lattice_screen", "veranda_hammock", "louvre_shutter", "hills_hoist", "picnic_table",
             "sun_lounger", "plastic_chair", "frangipani_tree", "timber_table", "monstera_pot",
+            "bougainvillea_pot", "fern_basket", "screen_door", "veranda_railing",   // spray planes, the hanger ring, sunburst rays, lace bars
             "meal_table",                                      // the round 양은 table top: slabs turned in steps of 22.5 degrees
             "police_car", "light_truck", "sports_car", "tuner_car",   // raked windscreens (45 / 22.5 degrees)
             "kart_storm", "kart_bubble", "kart_drifter", "kart_buffalo", "kart_tub",   // 서킷 karts: the steering column, raked 45 degrees
