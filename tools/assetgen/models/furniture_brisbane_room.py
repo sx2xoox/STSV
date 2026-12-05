@@ -294,36 +294,44 @@ def rattan_pendant():
     m.group("rose")
     m.box("rose", (6.5, 15.5, 6.5), (9.5, 16, 9.5), white)
     m.box("rose_boss", (7.25, 15, 7.25), (8.75, 15.5, 8.75), white)
-    m.box("cord", (7.75, 12, 7.75), (8.25, 15.25, 8.25), flat("cream", 3))
+    m.box("cord", (7.75, 12, 7.75), (8.25, 15, 8.25), flat("cream", 3))
     m.group("shade")
 
     def twill(c):
-        """Rattan strands crossing on the diagonal, two texels wide (light ones up to the right over darker ones
-        up to the left); on the top, spokes running out from the middle through rounds of weaving."""
+        """Rattan woven in rounds: each round of strands one pixel tall, over and under the upright spokes (a
+        diagonal run of light where the strands cross over); on the top, rounds about the cord."""
         x, y, z = c.p
-        if c.face == "up":
-            r = math.hypot(x - 8, z - 8)
-            a = (math.atan2(z - 8, x - 8) / (2 * math.pi) * 16) % 1
-            if a < 0.25 and r > 1.5:
-                return ("wood", 1)                         # the spokes
-            return ("straw", 4 if int(r) % 2 else 2.5)
         u, v = uv(c)
-        if (u - v) % 4 == 0:
-            return ("wood", 1)                             # the shadow line under each strand
-        return ("straw", 4 if ((u + v) // 2) % 2 else 2.5)  # light and dark strands crossing on the diagonal
+        if c.face == "up":
+            r = max(abs(x - 8), abs(z - 8))
+            return ("straw", 3.6 if int(r) % 2 else 2.6)
+        if u % 3 == 0:
+            return ("straw", 2.2)                          # an upright spoke
+        if (u + v) % 3 == 1:
+            return ("straw", 4)                            # a strand passing over, catching the light
+        return ("straw", 3.2 if v % 2 else 2.8)
     shade = Paint("straw", 3, noise=0, rim=0, ao=0.4, decal=twill)
     glow_in = Paint("glow_amber", 3, glow=True, light=False, noise=0,
                     decal=lambda c: ("lamp", 4) if math.hypot(c.p[0] - 8, c.p[2] - 8) < 2.6 else
                     ("lamp", 3) if math.hypot(c.p[0] - 8, c.p[2] - 8) < 4.2 else ("glow_amber", 3))
-    cyl(m, "cap", (8, 8), 2, 11, 12, flat("straw", 2))
-    cyl(m, "shade", (8, 8), 6, 9, 11, shade)
-    cyl(m, "shade", (8, 8), 8, 8, 9, shade)
-    cyl(m, "shade", (8, 8), 10, 5, 8, shade)
-    cyl(m, "rim", (8, 8), 11, 4.25, 5, Paint("straw", 2, noise=0, rim=0,
-        decal=lambda c: ("straw", 3 if (c.i[0] + c.i[2] + c.i[1]) % 2 else 2)), faces={"down": glow_in})
-    m.box("socket", (7.5, 3.5, 7.5), (8.5, 4.25, 8.5), flat("feather", 2))
-    cyl(m, "bulb", (8, 8), 3, 1.5, 3.5, Paint("lamp", 4, glow=True, light=False, noise=0))
-    m.box("bulb_tip", (7.5, 1, 7.5), (8.5, 1.5, 8.5), Paint("lamp", 4, glow=True, light=False, noise=0))
+    def tier(name, w, lo, hi, paint, faces=None):
+        """One slab of the bell: a square w wide with its corners cut (a cross of two boxes; the narrow one a
+        little shorter so their faces never lie on each other), so the shade reads round and smooth."""
+        h = w / 2
+        k = h - (1 if w < 7 else 1.5 if w < 10 else 2)
+        m.box(name, (8 - h, lo, 8 - k), (8 + h, hi, 8 + k), paint, faces=faces)
+        m.box(name, (8 - k, lo + 0.0625, 8 - h), (8 + k, hi - 0.0625, 8 + h), paint, faces=faces)
+    m.box("cap", (7.25, 11.25, 7.25), (8.75, 12, 8.75), flat("straw", 2))
+    tier("shade", 4, 10.5, 11.25, shade)
+    tier("shade", 6.5, 9.5, 10.5, shade)
+    tier("shade", 8.5, 8.25, 9.5, shade)
+    tier("shade", 10, 6.5, 8.25, shade)
+    tier("rim", 11, 5.25, 6.5, Paint("straw", 2, noise=0, rim=0.6,
+         decal=lambda c: ("straw", 3.6) if c.face == "up" else ("straw", 2) if sum(uv(c)) % 3 == 0 else ("straw", 3.2)),
+         faces={"down": glow_in})                          # the rim, bound round and round with cane
+    m.box("socket", (7.5, 4.5, 7.5), (8.5, 5.25, 8.5), flat("feather", 2))
+    cyl(m, "bulb", (8, 8), 3, 2.5, 4.5, Paint("lamp", 4, glow=True, light=False, noise=0))
+    m.box("bulb_tip", (7.5, 2, 7.5), (8.5, 2.5, 8.5), Paint("lamp", 4, glow=True, light=False, noise=0))
     return display(m, (1, 1, 1), 0)
 
 
@@ -459,29 +467,14 @@ def rattan_armchair():
         dx, dy = x - OX, y - OY
         r = math.hypot(dx, dy)
         a = math.atan2(dx, dy)                             # 0 straight up
-        u, v = c.i[0], c.i[1]
-        if r < 9:                                          # tight weave over the seat, little diamond gaps
-            if (u + v) % 4 == 0 and (u - v) % 4 == 0 and r > 3:
-                return CLEAR
-            return ("straw", 3.4 if (u + v) % 2 else 2.4)
-        if r < 10 or 16 <= r < 17:
-            return ("straw", 3.8 if u % 2 else 3)          # rings of rolled cane
-        if r < 16:                                         # spokes fanning out, a loop between each pair
-            step = math.pi / 8
-            k = round(a / step)
-            if abs(a - k * step) * r < 0.6:
-                return ("straw", 3.2)
-            mid = (k + 0.5 if a > k * step else k - 0.5) * step
-            loop = math.hypot((a - mid) * 13, r - 13)
-            if 1.3 <= loop < 2.3:
-                return ("straw", 2.6)
-            return CLEAR
-        if 20 <= r < 21:
-            return ("straw", 3.4)
-        step = math.pi / 16                                # the outer band: close spokes
+        if r < 5:
+            return ("straw", 3.8 if (c.i[0] + c.i[1]) % 2 else 3.2)  # tight weave over the seat
+        if 9 <= r < 10 or 15 <= r < 16:
+            return ("straw", 4)                            # rings of rolled cane
+        step = math.pi / (10 if r < 9 else 14 if r < 15 else 20)    # more spokes further out
         k = round(a / step)
-        if abs(a - k * step) * r < 0.6:
-            return ("straw", 3)
+        if abs(a - k * step) * r < 0.7:
+            return ("straw", 3.4)                          # the spokes fanning out
         return CLEAR
     def inside(x, y):
         return abs(x + 0.5 - 8) < round(_fan_hw(y + 0.5) * 2) / 2

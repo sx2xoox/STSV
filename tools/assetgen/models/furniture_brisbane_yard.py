@@ -239,12 +239,12 @@ def kettle_bbq():
         enamel = Paint("rubber", 2, "lacquer", noise=0.02, rim=1.4)
 
         def vents(c):
-            if (c.face == "north" and 9 < c.p[0] < 10.5) or (c.face == "east" and 5 < c.p[2] < 6.5):
-                return ("blade", 2)                         # the shine down the enamel
+            if c.face == "north" and 9 < c.p[0] < 10.5 and c.p[1] > 7.5:
+                return ("rubber", 3)                        # a soft shine on the enamel
             if c.face == "up":
                 return ("rubber", 1)
             if c.face in SIDE_FACES and 6 < c.p[1] < 7.5 and int(math.floor(math.atan2(c.p[2] - 8, c.p[0] - 8) * 3)) % 3 == 0:
-                return ("steel", 4)                         # the vent dampers' little plates
+                return ("rubber", 3)                        # the vent dampers' little plates
             return None
         cyl(m, "bowl", (8, 8), 6, 5, 6, enamel(decal=vents))
         cyl(m, "bowl", (8, 8), 9, 6, 7.5, enamel(decal=vents))

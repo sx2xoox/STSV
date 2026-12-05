@@ -47,26 +47,24 @@ def hills_hoist():
 @icon("kettle_bbq")
 def kettle_bbq():
     c = Canvas()
+    # the domed lid hung open behind the bowl: its black rim, its grey inside towards us
+    c.ellipse(9.5, 4.5, 5.2, 4.2, "rubber", -2, lo=1, hi=2, dome=0.3, gloss=0)
+    c.ellipse(9.5, 4.7, 4.2, 3.4, "steel", -1, lo=2, hi=3, dome=0.4, gloss=0)
     # the legs and the ash catcher
-    c.line(3, 11, 2, 15, "steel", 4, z=0)
-    c.line(10, 11, 11, 15, "steel", 4, z=0)
-    c.line(6, 12, 6, 15, "steel", 3, z=0)
-    c.ellipse(6.5, 13.5, 3, 0.8, "steel", 1, dome=0.2, gloss=0)
-    # the round black bowl: its lower half, the charcoal glowing in its mouth, sausages on the grate
-    c.ellipse(6.5, 7.5, 6, 5, "rubber", 1, gloss=0.85, dome=0.9)
-    c.erase([p for p in c.where("rubber") if p[1] < 7])
-    c.ellipse(6.5, 7, 6, 2, "rubber", 2, dome=0.1, gloss=0)
-    c.ellipse(6.5, 7, 5, 1.4, "fire", 3, dome=0.2, gloss=0)
-    for (x, y) in ((3, 7), (7, 7), (9, 6)):
+    c.line(3, 12, 2, 15, "steel", 4, z=0)
+    c.line(12, 12, 13, 15, "steel", 4, z=0)
+    c.line(7.5, 13, 7.5, 15, "steel", 3, z=0)
+    c.ellipse(7.5, 14, 3, 0.8, "steel", 1, dome=0.2, gloss=0)
+    # the round black bowl, the charcoal glowing in its mouth, sausages on the grate
+    c.ellipse(7.5, 8.5, 6.5, 5, "rubber", 1, gloss=0.6, dome=0.9)
+    c.erase([p for p in c.where("rubber") if p[1] < 8.5 and c.px[p][2] == 1])
+    c.ellipse(7.5, 8.5, 6.5, 2.4, "rubber", 2, dome=0.1, gloss=0)
+    c.ellipse(7.5, 8.5, 5.5, 1.8, "fire", 3, dome=0.2, gloss=0)
+    for (x, y) in ((4, 9), (8, 9), (10, 8)):
         c.put(x, y, "fire", 5, z=4)
-    c.line(3, 6, 5, 5, "clay", 2, z=5)
-    c.line(6, 6, 8, 5, "clay", 2, z=5)
-    c.line(8, 8, 10, 7, "clay", 1, z=5)
-    # the domed lid hung on the side: glossy black enamel with a shine, the vent near its top, the handle out
-    c.ellipse(13, 7.5, 2.6, 4.8, "rubber", 6, gloss=0.95, dome=1.0)
-    c.line(12, 5, 12, 7, "blade", 3, z=7)
-    c.rect(13, 3.5, 14, 4.5, "steel", 7, step=4)
-    c.rect(15, 5.5, 16, 9.5, "rubber", 8, normal=FRONT, lo=0, hi=2)
+    c.line(4, 8, 6, 7, "clay", 2, z=5)
+    c.line(7, 8, 9, 7, "clay", 2, z=5)
+    c.line(9, 10, 11, 9, "clay", 1, z=5)
     return c.render()
 
 
