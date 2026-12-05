@@ -269,33 +269,23 @@ def kettle_bbq():
         for (x, z) in ((5, 5.5), (7.25, 4.5), (9.5, 6.5)):
             m.box("sausage", (x, 13, z), (x + 1, 14, z + 4), snag)
         m.group("lid")
-        # the domed lid hung open on the bowl's side (+x) from its hook: glossy black enamel with a light streak,
-        # the round vent near its top and the handle across its crown
-        ly, lz = 8.5, 8
+        # the domed lid hung open behind the bowl on its hook, its grey inside towards the grill and the viewer:
+        # the inside of the dome a little darker towards its middle, one soft sheen near the rim; the black enamel
+        # outside shows only round its edge, the handle hidden behind
+        ly, lx = 13, 8
 
-        def gloss(c):
-            if c.face == "east":
-                dy, dz = c.p[1] - ly, c.p[2] - lz
-                r = math.hypot(dy, dz)
-                if 2.6 < r < 3.8 and dy > 0.3 and dz < -0.3:
-                    return ("blade", 3)                     # the shine on the crown of the dome
-                if 4.0 < r < 5.0 and dy > 1.5 and dz < -1.5:
-                    return ("rubber", 3)
-            if c.face == "north" and ly + 1.5 < c.p[1] < ly + 3.5 and c.p[0] > 15.5:
-                return ("blade", 2)                         # the shine running round the dome's front
-            if c.face == "up":
-                return ("rubber", 3)
-            if c.face == "west":
-                return ("steel", 2)                         # the grey inside, towards the grill
+        def inside(c):
+            if c.face == "north":
+                r = math.hypot(c.p[0] - lx, c.p[1] - ly)
+                if 3.5 < r < 5 and c.p[0] > lx + 1 and c.p[1] > ly + 1:
+                    return ("steel", 4)                     # a soft sheen
+                return ("steel", 2) if r < 2.5 else ("steel", 3)
             return None
-        lid = Paint("rubber", 3, "lacquer", noise=0.02, rim=1.6, decal=gloss)
-        m.box("lid_hook", (13.5, 12, 7.5), (14.25, 13.5, 8.5), flat("steel", 4))
-        cyl(m, "lid", (ly, lz), 12, 14.25, 15.75, lid, axis="x")
-        cyl(m, "lid", (ly, lz), 9, 15.75, 16.75, lid, axis="x")
-        cyl(m, "lid", (ly, lz), 6, 16.75, 17.25, lid, axis="x")
-        m.box("lid_vent", (16.75, ly + 3, lz - 1.25), (17.25, ly + 4.25, lz + 1.25),
-              Paint("steel", 4, "metal", rim=1.4, decal=lambda c: ("steel", 2) if c.face == "east" and c.i[2] % 2 else None))
-        m.box("lid_handle", (17.25, ly - 0.75, lz - 3), (18.25, ly + 0.75, lz + 3), Paint("rubber", 1, "lacquer", rim=1.6))
+        lid = Paint("rubber", 2, "lacquer", noise=0.01, rim=1.4, decal=inside)
+        m.box("lid_hook", (7.5, 12, 13.5), (8.5, 13, 14.5), flat("steel", 4))
+        cyl(m, "lid", (lx, ly), 12, 14.5, 15.5, lid, axis="z")
+        cyl(m, "lid", (lx, ly), 9, 15.5, 16.5, lid, axis="z")
+        m.box("lid_handle", (5, ly - 0.75, 16.5), (11, ly + 0.75, 17.5), Paint("rubber", 1, "lacquer", rim=1.4))
 
     m = centred("kettle_bbq", draw, (0, 0), (0, 0))
     return display(m, (1, 1, 1), 0)
