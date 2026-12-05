@@ -21,14 +21,14 @@ Its look, front to back:
     two filler caps;
   * the V-twin: black crankcase and transmission, two cylinders in a 45-degree vee, black fins with polished edges,
     chrome rocker boxes and pushrod tubes, a big round chrome air cleaner on the right, a long chrome primary cover
-    and a round derby cover on the left, a chrome cam cover;
+    on the left, a chrome cam cover;
   * twin straight "shotgun" pipes: both headers down the right side into two long parallel chrome pipes running past
     the rear axle, open (dark) ends;
   * a low scooped solo saddle in black leather (stitched edge), a small pillion pad, a chrome sissy bar with a pad;
   * a long valanced rear fender with a round tail lamp, the plate under it, two bullet turn signals;
-  * black leather saddlebags with chrome studs, a round concho, two buckled straps and a fringe hanging under each;
-  * black frame and swingarm, the belt on the left, chrome forward pegs, fat tyres on black cast wheels with machined
-    chrome spoke edges (wheel_harley).
+  * black leather saddlebags with chrome studs, two buckled straps and a fringe hanging under each;
+  * black frame and swingarm, the belt on the left, chrome forward pegs, fat tyres on solid gloss black disc wheels with
+    polished chrome lips (wheel_harley).
 
 Riders: the rider low in the saddle (seat 0), the passenger on the pillion against the sissy bar (seat 1). Paint is an
 argument: colour (the tank, the fenders, the bag lids' piping is the leather), pin (the pinstripes), leather.
@@ -57,7 +57,7 @@ _ramp("hd_black", 262, 0.012, 0.50, 0.52, 9, False)     # gloss black paint: dee
 _ramp("hd_chrome", 240, 0.014, 0.60, 0.88, 10, False)   # chrome: near black to white
 _ramp("hd_engine", 255, 0.008, 0.36, 0.24, 6, False)    # the engine's satin black (crankcase, barrels)
 _ramp("hd_frame", 258, 0.010, 0.34, 0.24, 6, False)     # the frame's black
-_ramp("hd_leather", 45, 0.022, 0.37, 0.28, 7, False)    # black leather (a warm hint)
+_ramp("hd_leather", 60, 0.006, 0.38, 0.30, 7, False)    # black leather
 _ramp("hd_pin", 80, 0.010, 0.82, 0.20, 4, False)        # the silver pinstripe
 _ramp("hd_rubber", 260, 0.008, 0.31, 0.22, 6, False)
 _ramp("hd_lamp", 88, 0.070, 0.90, 0.14, 4, True)        # warm lamp glass
@@ -101,7 +101,7 @@ def fork(t, off=0.0):
 
 
 HL = (19.6, -15.0)            # the headlamp's middle (y, z)
-HR = 3.0                      # its half size
+HR = 2.6                      # its half size
 HL_FACE = -18.0               # its lens face (z): the lens box runs HL_FACE - 0.25 .. HL_FACE
 PL = (4.9, 16.0, -16.25)      # the passing lamps: x (each side), middle y, lens face z
 PLR = 1.35
@@ -118,6 +118,14 @@ BAG = (3.35, 7.35, 8.2, 13.4, 9.6, 17.8)   # each saddlebag: x in, x out, y bott
 # ================================================================================================
 # Paints
 # ================================================================================================
+
+def _outline(inside, a, b):
+    """True on the texel at (a, b) (texel centres, 1 px apart) that is inside a shape with a neighbour outside it: a
+    clean one-texel line round the shape."""
+    if not inside(a, b):
+        return False
+    return not all(inside(a + da, b + db) for da, db in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+
 
 def chrome_decal(lit=0.9, side=0.68, low=0.4, ramp="hd_chrome"):
     """Chrome: bright on top, a sky band over a dark horizon down its sides (parts tall enough), dark below."""
@@ -193,8 +201,8 @@ def gloss(C, y0, y1, streak=None):
 # ================================================================================================
 
 def wheel_harley(name="wheel_harley"):
-    """A fat round-shouldered tyre (sixteen panels) round a black cast wheel: nine spokes with machined chrome edges, a
-    polished chrome lip, a chrome hub cap; a drilled chrome brake disc on its left."""
+    """A fat round-shouldered tyre (sixteen panels) round a solid gloss black disc wheel with a polished
+    chrome lip and a chrome hub cap; a chrome brake disc on its left."""
     m = BModel(name, shift=(8, 8, 8), floor=None)
     R, RI = WRAD, 4.6
 
@@ -219,36 +227,26 @@ def wheel_harley(name="wheel_harley"):
         r = math.hypot(y, z)
         if c.face not in ("east", "west"):
             return tone("hd_chrome", 0.5)
-        if r > RI - 0.7:
-            return tone("hd_chrome", 0.95 if y > 0.8 else 0.72 if y > -0.8 else 0.45)   # the polished lip
-        if r < 0.9:
-            return tone("hd_chrome", 0.95 if y > 0 else 0.6)        # the hub cap
-        if r < 1.7:
-            return tone("hd_chrome", 0.3)                            # the hub's ring
-        a = math.atan2(z, y)
-        t = (a * 9 / (2 * math.pi)) % 1.0
-        dpx = abs(t - 0.5) * 2 * math.pi * r / 9                    # px from the spoke's middle line
-        if dpx < 0.55:
-            return tone("hd_black", 0.25)                           # the spoke's black face
-        if dpx < 1.15:
-            return tone("hd_chrome", 0.92 if y > 0.5 else 0.66)     # its machined edges
-        return tone("hd_black", 0.0)                                 # the dark between
+        if r > RI - 0.9:
+            return tone("hd_chrome", 0.98 if y > 0.5 else 0.62)        # the polished lip
+        if r < 1.0:
+            return tone("hd_chrome", 0.95)                           # the hub cap
+        if r < 1.8:
+            return tone("hd_chrome", 0.35)                           # the hub's shadow
+        return tone("hd_black", 0.3 if y > 1.5 else 0.0)           # the gloss black disc
     p = Paint("hd_chrome", 4, noise=0, rim=0, ao=0, grad=0, decal=face)
     cyl(m, "disc", (0, 0), 2 * RI + 0.6, -HW + 0.35, HW - 0.35, p, axis="x")
 
-    # the brake disc on the left: a thin drilled chrome ring just outside the wheel face
+    # the brake disc on the left: a thin chrome disc just outside the wheel face
     def rotor(c):
         y, z = c.p[1], c.p[2]
         r = math.hypot(y, z)
         if c.face not in ("east", "west"):
             return tone("hd_chrome", 0.5)
-        if r < 2.4:
+        if r < 1.8:
             return tone("hd_black", 0.1)                            # the carrier
-        a = math.atan2(z, y)
-        if 2.9 < r < 3.5 and (a * 12 / (2 * math.pi)) % 1.0 < 0.4:
-            return tone("hd_chrome", 0.15)                          # the drilled holes
-        return tone("hd_chrome", 0.86 if y > 0.6 else 0.62)
-    cyl(m, "rotor", (0, 0), 7.6, -HW - 0.25, -HW + 0.35, Paint("hd_chrome", 4, noise=0, rim=0, ao=0, grad=0, decal=rotor), axis="x")
+        return tone("hd_chrome", 0.7 if y > 0.6 else 0.5)
+    cyl(m, "rotor", (0, 0), 6.0, -HW - 0.25, -HW + 0.35, Paint("hd_chrome", 4, noise=0, rim=0, ao=0, grad=0, decal=rotor), axis="x")
     m.display = presets.furniture(gui_scale=0.6)
     return m
 
@@ -350,11 +348,11 @@ def _front(m, ctx):
             return tone("hd_chrome", 0.92)
         if c.face == "down":
             return tone("hd_chrome", 0.14)
-        if y > hy + 0.6:
-            return tone("hd_chrome", 0.84)
+        if y > hy + 0.5:
+            return tone("hd_chrome", 0.72)
         if y > hy - 0.5:
-            return tone("hd_chrome", 0.18)                              # the dark horizon round its waist
-        return tone("hd_chrome", 0.5)
+            return tone("hd_chrome", 0.12)                              # the dark horizon round its waist
+        return tone("hd_chrome", 0.38)
     octa(m, "headlamp", (0, hy), HR, HR, 1.0, HL_FACE, hz + 1.9, flat("hd_chrome", 5), bucket, t=0.8)
     # its mount: a black bracket back to the lower tree
     m.box("lamp_mount", (-0.6, hy - 1.3, hz + 1.9), (0.6, hy - 0.1, fork(12.5, -0.5)[1]), FRAME)
@@ -469,22 +467,21 @@ def _tank(m, ctx):
         if c.face == "down":
             return tone(C, 0.0)
         if c.face == "up" or y > TY1 - 0.05:
-            if 1.6 < ax < 2.3:
-                return tone(C, 0.95)                                   # the sky along its crown
-            return tone(C, 0.55 if ax < 3.0 else 0.35)
+            if 2.0 < ax < 3.0:
+                return tone(C, 0.9)                                    # the sky along its crown
+            return tone(C, 0.3)
         if c.face == "north":
-            return tone(C, 0.4 if y > TY1 - 1.6 else 0.12)
+            return tone(C, 0.3 if y > TY1 - 1.6 else 0.06)
         if c.face == "south":
             return tone(C, 0.1)
         # the sides: the pinstriped panel (an oval, two fine lines round it), the sky streak along the upper flank
-        e = ((z + 7.1) / 4.2) ** 2 + ((y - 15.85) / 1.45) ** 2
-        if 0.80 < e <= 1.0 or 0.36 < e <= 0.5:
-            return tone(P, 0.85 if y > 15.85 else 0.55)
+        if _outline(lambda zz, yy: ((zz + 7.2) / 4.3) ** 2 + ((yy - 15.5) / 1.6) ** 2 <= 1.0, z, y):
+            return tone(P, 0.8 if y > 15.5 else 0.55)
         if abs(y - (TY1 - 1.0)) < 0.5:
             return tone(C, 0.88)
         if y > TY1 - 1.0:
-            return tone(C, 0.4)
-        return tone(C, 0.03 + 0.2 * smooth((y - TY0) / (TY1 - TY0 - 1.0)))
+            return tone(C, 0.3)
+        return tone(C, 0.0 if y < TY0 + 1.5 else 0.12)
     tp = flat(C, 4)
     # the front: a core, its crown, 45-degree edges along the top, a brow at the nose, a chin under it
     m.box("tank", (-W1, TY0, TZ0), (W1, TY1 - 1, TK), tp(decal=tank))
@@ -565,7 +562,7 @@ V_BASE = {"front": (8.4, -5.6), "rear": (8.4, -1.4)}       # each cylinder's foo
 
 
 def _engine(m, ctx):
-    """The V-twin: black crankcase and transmission, the chrome primary and derby covers on the left, the cam cover on
+    """The V-twin: black crankcase and transmission, the chrome primary cover on the left, the cam cover on
     the right, two finned cylinders leaning 22.5 degrees fore and aft, chrome rocker boxes and pushrod tubes, the
     big round air cleaner on the right."""
     m.group("engine")
@@ -586,19 +583,11 @@ def _engine(m, ctx):
     plank(m, "crankcase_edge", "x", (-8.3, 3.6), (-7.3, 2.6), (-2.25, 2.25), 0.75, ep, decal=edge, below=False)
     m.box("transmission", (-2.0, 3.6, 1.6), (2.0, 8.0, 5.0), ep(decal=case))
 
-    # the primary cover on the left: a long chrome cover from the crank back past the transmission, its ends bevelled,
-    # a round derby cover and an oval inspection cover painted on its face
+    # the primary cover on the left: a long chrome cover from the crank back past the transmission, its ends bevelled
     def prim(c):
         if c.face == "west":
             y, z = c.p[1], c.p[2]
-            r = math.hypot(y - 5.9, z + 2.6)
-            if r < 1.25:
-                return tone("hd_chrome", 0.98 if y > 5.9 else 0.7)       # the derby cover
-            if r < 1.65:
-                return tone("hd_chrome", 0.2)                          # its ring of shadow
-            if ((z - 2.4) / 1.4) ** 2 + ((y - 6.9) / 0.85) ** 2 < 1:
-                return tone("hd_chrome", 0.95)                         # the inspection cover
-            return tone("hd_chrome", 0.84 if y > 7.4 else 0.18 if y > 6.6 else 0.58 if y > 4.6 else 0.42)
+            return tone("hd_chrome", 0.85 if y > 7.0 else 0.55 if y > 5.0 else 0.38)
         return chrome_decal()(c)
     pp = flat("hd_chrome", 5)
     m.box("primary", (-3.15, 3.4, -3.9), (-2.3, 8.0, 4.1), pp(decal=prim))
@@ -624,7 +613,7 @@ def _engine(m, ctx):
                 return tone("hd_engine", 0.0)
             return tone("hd_chrome", hi_t if c.face in ("north", "west") else lo_t)   # the polished edge
         return flat("hd_engine", 2)(decal=d)
-    barrel_fin, head_fin = fins(0.9, 0.62), fins(0.95, 0.7)
+    barrel_fin, head_fin = fins(0.62, 0.42), fins(0.78, 0.5)
     core = solid("hd_engine", 0.3, 0.14, 0.02)
     for cname, sgn in (("front", -1), ("rear", 1)):
         y0, z0 = V_BASE[cname]
@@ -650,13 +639,11 @@ def _engine(m, ctx):
     def cleaner(c):
         if c.face == "east":
             r = math.hypot(c.p[1] - cy, c.p[2] - cz)
-            if r < 0.55:
+            if r < 0.8:
                 return tone("hd_chrome", 0.3)                         # the bolt
-            if 1.55 < r < 1.95:
-                return tone("hd_chrome", 0.35)                        # the pressed ring
-            if r > 2.55:
-                return tone("hd_chrome", 0.98 if c.p[1] > cy else 0.6)   # the rolled rim
-            return tone("hd_chrome", 0.92 if c.p[1] > cy + 0.3 else 0.75)
+            if 1.5 < r < 2.5:
+                return tone("hd_chrome", 0.95 if c.p[1] > cy else 0.7)   # the domed ring
+            return tone("hd_chrome", 0.55 if c.p[1] > cy else 0.32)
         return chrome_decal()(c)
     octa(m, "air_cleaner", (cz, cy), 3.0, 3.0, 0.95, 2.0, 3.3, flat("hd_chrome", 5), cleaner, axis="x", t=0.8)
     m.box("cleaner_back", (1.3, cy - 1.5, cz - 1.5), (2.0, cy + 1.5, cz + 1.5), ENGINE)
@@ -807,7 +794,7 @@ def _rear(m, ctx):
 
 def _bags(m, ctx):
     """The black leather saddlebags: a box with a rounded bottom edge, a lid, two buckled straps, chrome studs along the
-    lid and a round concho, a fringe hanging under it."""
+    lid, a fringe hanging under it."""
     L = ctx.L
     m.group("bags")
     xi, xo, yb, yt, z0, z1 = BAG
@@ -818,26 +805,19 @@ def _bags(m, ctx):
             return tone(L, 0.0)
         straps = abs(z - (z0 + 2.3)) < 0.5 or abs(z - (z1 - 2.3)) < 0.5
         outer = (c.face == "east" and x > 0) or (c.face == "west" and x < 0)
-        if outer:
-            # the round chrome concho in the middle, studs in a row under the lid's edge
-            r = math.hypot(z - (z0 + z1) / 2, y - (yb + 2.4))
-            if r < 0.9:
-                return tone("hd_chrome", 0.98 if y > yb + 2.4 else 0.7)
-            if r < 1.3:
-                return tone(L, 0.05)
-            if abs(y - (yt - 1.6)) < 0.5 and math.floor(z) % 2 == 0 and not straps:
-                return tone("hd_chrome", 0.9)
+        if outer and math.floor(y) == math.floor(yt - 2.0) and math.floor(z) % 3 == 0 and not straps:
+            return tone("hd_chrome", 0.6)                               # a row of chrome studs under the lid
         if straps and c.face in ("east", "west", "up"):
-            if abs(y - (yt - 2.6)) < 0.5 and outer:
-                return tone("hd_chrome", 0.85)                          # the buckle
-            return tone(L, 0.16)
+            if outer and math.floor(y) == math.floor(yt - 2.6):
+                return tone("hd_chrome", 0.8)                           # the buckle
+            return tone(L, 0.5)
         if c.face == "up":
             return tone(L, 0.7)
         if y > yt - 1.1:
-            return tone(L, 0.55)                                        # the lid
+            return tone(L, 0.4)                                         # the lid
         if abs(y - (yt - 1.1)) < 0.5:
-            return tone(L, 0.05)
-        return tone(L, 0.32 if y > yb + 1.0 else 0.22)
+            return tone(L, 0.0)
+        return tone(L, 0.22 if y > yb + 1.0 else 0.12)
     bp = flat(L, 3)
     for s in (-1, 1):
         lo, hi = _lohi(s, xi, xo)

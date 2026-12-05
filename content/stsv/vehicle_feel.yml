@@ -205,7 +205,18 @@ vehicles:
     engine-stop: { sound: stsv:vehicle.sidecar_bike.engine_stop, volume: 0.5 }
     idle-shake: 0.01
     bounce: 0.7
-  muscle_car:               # 머슬카: 튜너카처럼 거칠게 걸리며 부릉부릉, 서 있어도 크게 떪
+  harley_cruiser:           # 할리데이비슨: 굵게 걸리며 "두둥 두둥" 서 있어도 크게 떪, 직관 배기라 시동이 우렁참
+    power: engine
+    lights: { head: harley_cruiser_lamp_head, tail: harley_cruiser_lamp_tail, brake: harley_cruiser_lamp_brake }
+    engine-start: { sound: stsv:vehicle.harley_cruiser.engine_start, volume: 0.85, ticks: 24 }
+    engine-stop: { sound: stsv:vehicle.harley_cruiser.engine_stop, volume: 0.6 }
+    idle-shake: 0.018
+    bounce: 0.6
+    sport:                  # 쌍발 직관 끝에서 가속을 떼면 "팡팡" 불꽃 (스키드 · 연기는 없음)
+      fov: 0.15
+      exhaust: [[0.28, 0.27, -1.27], [0.28, 0.4, -1.27]]
+      backfire: { sound: stsv:vehicle.sports_car.backfire, volume: 1.0, min-speed: 6 }
+  muscle_car:              # 머슬카: 튜너카처럼 거칠게 걸리며 부릉부릉, 서 있어도 크게 떪
     power: engine
     lights: { head: muscle_car_lamp_head, tail: muscle_car_lamp_tail, brake: muscle_car_lamp_brake }
     engine-start: { sound: stsv:vehicle.muscle_car.engine_start, volume: 0.8, ticks: 26 }

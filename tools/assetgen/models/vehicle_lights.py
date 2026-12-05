@@ -124,6 +124,12 @@ LAMPS = {
                          + lens(13.9, 15.1, 13.4, 14.6, 0.8, True, False),
                          tail=lens(-8.45, -6.55, 10.05, 11.95, 20.7, True, False) + lens(13.95, 15.05, 10.65, 11.75, 12.1, True, False),
                          body=("vehicles_donation_sidecar_bike", "sidecar_bike")),
+    # vehicles_donation_harley_cruiser.py harley_cruiser: the big round headlamp between two round passing lamps, the round
+    # tail lamp on the rear fender's back
+    "harley_cruiser": dict(scale=2.0, head=lens(-2.25, 2.25, 17.35, 21.85, -18.25, True, False)
+                           + lens(3.75, 6.05, 14.85, 17.15, -16.45, True),
+                           tail=lens(-1.2, 1.2, 10.8, 13.2, 21.2, True, False),
+                           body=("vehicles_donation_harley_cruiser", "harley_cruiser")),
     # the tail, each on its own 3D bar in front of a black visor / frame
     "concept_ev": dict(scale=2.0, head=lens(-15, 15, 5, 6, -39.5, False, False),
                        tail=lens(-15, 15, 11.5, 12.5, 39.5, False, False),

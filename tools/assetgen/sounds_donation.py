@@ -1,6 +1,6 @@
 """
 The donation cars' own sounds (content/stsv/items/vehicles.yml classic_roadster, retro_camper, sidecar_bike,
-muscle_car, concept_ev, sushi_carnival), synthesized like sounds.py (numpy, original, nothing sampled) and written by it (sounds.py
+muscle_car, concept_ev, sushi_carnival, harley_cruiser), synthesized like sounds.py (numpy, original, nothing sampled) and written by it (sounds.py
 EXTRA). Until now they borrowed other vehicles' horns, hums and starts; each gets its own here:
 
   <v>_horn, <v>_horn_end        the horn held (sounds.py horn_hold: HORN_HOLD s) and its release tail
@@ -28,6 +28,10 @@ Characters:
                     two-tone.
   sidecar_bike      a vintage twin: a loping "투둥투둥" (two firings close together, then a gap) through open pipes,
                     each beat a low knock with the pipe ringing and a short bark. Horn: a small bike horn "빵빵".
+  harley_cruiser    a big American 45-degree V-twin through open straight pipes, the loudest thing on the road: the
+                    lumpy "potato-potato" idle (two firings close together, a long gap: the uneven 315 / 405 degree
+                    firing), each firing a deep chesty thump with the pipes booming and a hard crack of exhaust; it
+                    rises into a roar with the speed's pitch. Horn: a loud flat dual-tone "빵빵".
   agent_sedan       검은 세단 · 요원 K (the 마을버스 secret mission's reward, not a donation car; its sounds live here
                     with the other cars'): the minivan's smooth quiet V6 (minivan_body), a little lower and quieter.
                     Horn: no horn at all but a radio: pressing keys the mic ("칙" a click and a burst of squelch, then
@@ -47,16 +51,17 @@ import sounds_feel as F
 SR = S.SR
 FADE = S.ENGINE_FADE
 
-CARS = ("muscle_car", "concept_ev", "retro_camper", "classic_roadster", "sidecar_bike", "sushi_carnival", "agent_sedan")
+CARS = ("muscle_car", "concept_ev", "retro_camper", "classic_roadster", "sidecar_bike", "sushi_carnival", "agent_sedan",
+        "harley_cruiser")
 NAMES = [(v, k) for v in CARS for k in ("horn", "horn_end", "engine", "engine_start", "engine_stop")]
 
 # the idle pitch each hum is played at (vehicles.yml engine.idle-pitch): the start ends on, the stop begins from, it
 IDLE_PITCH = {"muscle_car": 0.5, "concept_ev": 0.7, "retro_camper": 0.6, "classic_roadster": 0.6, "sidecar_bike": 0.5,
-              "sushi_carnival": 0.6, "agent_sedan": 0.6}
+              "sushi_carnival": 0.6, "agent_sedan": 0.6, "harley_cruiser": 0.5}
 
 # loudness of the files (RMS, dBFS; peaks kept under 0.95): the other cars' hums sit at -12 .. -15 dB
 ENGINE_RMS_DB = {"muscle_car": -11.5, "concept_ev": -21.0, "retro_camper": -14.5, "classic_roadster": -14.0,
-                 "sidecar_bike": -13.0, "sushi_carnival": -17.0, "agent_sedan": -18.0}
+                 "sidecar_bike": -13.0, "sushi_carnival": -17.0, "agent_sedan": -18.0, "harley_cruiser": -12.9}
 
 
 def _rms(x):
@@ -259,6 +264,98 @@ def sidecar_run(t, scale, rng):
     return _twin_events(times, n, lambda i: np.random.default_rng(base + i))
 
 
+# the cruiser's twin: potato cycles (two firings each) per ENGINE_PERIOD at pitch 1 (12 a second; 6 idling at 0.5),
+# the second firing this far into the cycle (315 of 720 degrees): "포-테이토", then the long gap
+HD_CYCLES = 6
+HD_GAP = 0.4375
+
+
+def _hd_shot(rng, length, second):
+    """One firing out of an open straight pipe: a deep chesty thump falling in pitch, the pipe booming, a hard crack of
+    exhaust noise on its front and a short ragged tail of rumble."""
+    d = np.arange(length) / SR
+    f0 = 118.0 if not second else 104.0
+    f = f0 * (0.62 + 0.38 * np.exp(-d / 0.03))                      # the thump drops as the pressure wave leaves
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    thump = (np.sin(ph) + 0.45 * np.sin(2 * ph + 0.3)) * np.exp(-d / 0.032)
+    boom = S.eq(rng.standard_normal(length), lambda fr: S.peak(fr, 170, 45, 3.0) * S.peak(fr, 330, 80, 1.2)
+                * S.lowpass(fr, 700, 2) * S.highpass(fr, 60, 2))
+    boom = 0.55 * boom / _rms(boom) * np.exp(-d / 0.024)
+    crack = S.eq(rng.standard_normal(length), lambda fr: S.peak(fr, 1100, 600, 1.4) * S.highpass(fr, 300, 2) * S.lowpass(fr, 4200, 2))
+    crack = 0.6 * crack / _rms(crack) * np.exp(-d / 0.012)
+    tail = S.eq(rng.standard_normal(length), lambda fr: S.lowpass(fr, 260, 2) * S.highpass(fr, 40, 2))
+    tail = 0.25 * tail / _rms(tail) * np.exp(-d / 0.028)
+    attack = np.clip(d / 0.0015, 0, 1)
+    return (thump + boom + crack + tail) * attack * (1.15 if second else 1.0)
+
+
+def _hd_events(times, n, rng_for, length=None):
+    length = length or int(0.12 * SR)
+    out = np.zeros(n)
+    for i, at in enumerate(times):
+        j = int(round(at * SR))
+        if j >= n:
+            break
+        shot = _hd_shot(rng_for(i), length, i % 2 == 1)
+        out[j:j + length] += shot[: max(0, min(length, n - j))]
+    return out
+
+
+def _hd_compress(x, ratio=3.0, over_db=4.0):
+    """A clean, smooth compressor (no clipping): the level over (RMS + over_db) brought down by `ratio`, the gain
+    following a 4 ms peak envelope smoothed over 12 ms both ways (zero phase, so a firing is shaped the same wherever
+    it falls). It tames the thump's peaks so the pipes can be loud without the limiter rounding them off."""
+    w = int(0.004 * SR)
+    pad = np.pad(np.abs(x), (w, w), mode="edge")
+    env = np.lib.stride_tricks.sliding_window_view(pad, 2 * w + 1).max(axis=1)
+    k = np.ones(int(0.012 * SR)) / int(0.012 * SR)
+    env = np.convolve(env, k, mode="same")
+    thr = _rms(x) * 10 ** (over_db / 20)
+    gain = np.where(env > thr, (env / thr) ** (1 / ratio - 1), 1.0)
+    return x * gain
+
+
+def _hd_eq(x):
+    return S.eq(x, lambda f: S.highpass(f, 32, 2) * S.lowpass(f, 4500, 2))
+
+
+def harley_segment():
+    """The cruiser's segment, built like the sidecar's (same firing beat and the same shot on the same beat in every
+    segment, linear fades, so two segments overlapping in step add up to one firing), a low rumble under it."""
+    seconds = S.ENGINE_PERIOD + S.ENGINE_FADE
+    n = int(round(seconds * SR))
+    cycle = S.ENGINE_PERIOD / HD_CYCLES
+    times = []
+    k = 0
+    while k * cycle < seconds:
+        times += [(k + 0.2) * cycle, (k + 0.2 + HD_GAP) * cycle]
+        k += 1
+    per = 2 * HD_CYCLES
+    out = _hd_events(times, n, lambda i: np.random.default_rng(120 + (i % per)))
+    out /= np.max(np.abs(out)) + 1e-9
+    rng = np.random.default_rng(121)
+    rumble = S.resonant_noise(rng, n, [(24.0, 5.0, 1.0), (48.0, 7.0, 0.6), (72.0, 8.0, 0.3)], floor=0.4)
+    out += 0.05 * rumble / (np.max(np.abs(rumble)) + 1e-9)
+    out = _hd_compress(_hd_eq(out))
+    t = S.t_axis(seconds)
+    return out * np.clip(t / S.ENGINE_FADE, 0, 1) * np.clip((seconds - t) / S.ENGINE_FADE, 0, 1)
+
+
+def harley_run(t, scale, rng):
+    """The cruiser's twin at a firing rate that changes (start / stop): the cycle phase integrated from scale."""
+    n = len(t)
+    cyc = np.cumsum(HD_CYCLES / S.ENGINE_PERIOD * scale) / SR
+    times = []
+    for k in range(int(cyc[-1]) + 1):
+        for off in (0.0, HD_GAP):
+            i = np.searchsorted(cyc, k + off)
+            if 0 < i < n:
+                times.append(i / SR)
+    times.sort()
+    base = int(rng.integers(1 << 30))
+    return _hd_events(times, n, lambda i: np.random.default_rng(base + i))
+
+
 BODIES = {"muscle_car": muscle_body, "concept_ev": ev_body, "retro_camper": camper_body,
           "classic_roadster": roadster_body, "sushi_carnival": minivan_body, "agent_sedan": minivan_body}
 
@@ -269,6 +366,8 @@ def engine(v):
              "agent_sedan": 87}
     if v == "sidecar_bike":
         x = sidecar_segment()
+    elif v == "harley_cruiser":
+        x = harley_segment()
     else:
         rng = np.random.default_rng(seeds[v])
         x = S.engine_segment(lambda n, t: BODIES[v](t, np.ones(n), rng))
@@ -295,6 +394,9 @@ STARTS = {
     # a short starter, then the twin catches and blips
     "sidecar_bike": dict(crank=(13.0, 0.28, 300.0), start=0.9 + FADE, stop=0.6, seed=105,
                          rev=lambda r: 1 + 1.1 * (r / 0.12) * np.exp(1 - r / 0.12)),
+    # a heavy clunking starter, the twin catches with a bang, a big blip of the throttle, a second one, the lumpy idle
+    "harley_cruiser": dict(crank=(9.0, 0.45, 170.0), start=1.2 + FADE, stop=0.9, seed=108, thud=0.9,
+                           rev=lambda r: 1 + 1.9 * (r / 0.13) * np.exp(1 - r / 0.13) + 0.9 * np.exp(-((r - 0.55) / 0.08) ** 2)),
     # a short smooth starter whirr, it catches at once and eases up into the idle with hardly a rise; a gentle stop
     "sushi_carnival": dict(crank=(12.5, 0.3, 250.0), start=0.8 + FADE, stop=0.8, seed=106, thud=0.18,
                            rev=lambda r: 1 + 0.35 * (r / 0.2) * np.exp(1 - r / 0.2)),
@@ -315,6 +417,8 @@ def _run_as_played(v, t, rate, rng):
     if v == "sidecar_bike":
         x = sidecar_run(tt, r, rng)
         x = S.eq(x, lambda f: S.highpass(f, 30, 2) * S.lowpass(f, 3000, 2))
+    elif v == "harley_cruiser":
+        x = _hd_compress(_hd_eq(harley_run(tt, r, rng)))
     else:
         x = BODIES[v](tt, r, rng)
     return _resample(x, n)
@@ -333,7 +437,7 @@ def start_clip(v):
     run_env = np.clip((t - catch) / 0.03, 0, 1) * (0.8 + 0.4 * np.exp(-run_t / 0.3))
     crank = F.starter(t, rate_hz, rng, whine=whine) * np.clip(1 - (t - catch) / 0.08, 0, 1) * np.clip(t / 0.04, 0, 1)
     x = 1.6 * crank + run * run_env
-    return F._finish(x * F.envelope(t, 0.01, length, FADE), 0.85 if v == "muscle_car" else 0.8)
+    return F._finish(x * F.envelope(t, 0.01, length, FADE), 0.85 if v in ("muscle_car", "harley_cruiser") else 0.8)
 
 
 def stop_clip(v):
@@ -350,7 +454,7 @@ def stop_clip(v):
     thud = np.sin(2 * np.pi * 46 * thud_t) * np.exp(-thud_t / 0.06) * (t >= length * 0.72)
     x = run * env + e.get("thud", 0.7) * thud
     x *= np.clip((length - t) / 0.03, 0, 1)
-    return F._finish(x, 0.75 if v == "muscle_car" else 0.7)
+    return F._finish(x, 0.75 if v in ("muscle_car", "harley_cruiser") else 0.7)
 
 
 EV = dict(start=1.0 + FADE, stop=0.8, seed=102)
@@ -415,6 +519,8 @@ CAMPER_HORN = (dict(tones=(392.0,), rolloff=0.75, drive=2.0, formant=(1150.0, 45
                dict(tones=(523.3,), rolloff=0.75, drive=2.0, formant=(1150.0, 450.0, 2.0), top=4500, seed=115))
 # the bike's small horn "빵빵": one buzzy tone, two blasts
 SIDECAR_HORN = dict(tones=(440.0,), rolloff=0.95, drive=2.8, formant=(1700.0, 600.0, 1.3), top=5000, seed=116)
+# the cruiser's loud flat dual-tone "빵빵": two buzzy tones a major third apart, lower and heavier than the sidecar's
+HARLEY_HORN = dict(tones=(349.2, 440.0), rolloff=0.85, drive=3.0, formant=(1500.0, 650.0, 1.5), top=5200, seed=122)
 
 
 def blast_hold(first, second, blast=0.14, gap=0.06):
@@ -484,6 +590,8 @@ def horn(v):
         return blast_hold(*CAMPER_HORN, blast=0.17, gap=0.07), S.horn_tail(CAMPER_HORN[1])
     if v == "sidecar_bike":
         return blast_hold(SIDECAR_HORN, SIDECAR_HORN, blast=0.12, gap=0.07), S.horn_tail(SIDECAR_HORN)
+    if v == "harley_cruiser":
+        return blast_hold(HARLEY_HORN, HARLEY_HORN, blast=0.14, gap=0.07), S.horn_tail(HARLEY_HORN)
     soft = 0.6 if v == "concept_ev" else 1.0      # the EV's beep a good deal softer than the other horns
     return soft * S.horn_hold(HORNS[v]), soft * S.horn_tail(HORNS[v])
 
