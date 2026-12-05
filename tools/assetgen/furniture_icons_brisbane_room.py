@@ -85,19 +85,17 @@ def rattan_pendant():
     c = Canvas()
     c.rect(6, 0, 10, 1, "feather", 3, normal=FRONT)                  # the ceiling rose
     c.line(8, 1, 8, 4, "cream", 3, z=2)                              # the cord
-    c.ellipse(8, 11, 7, 7, "straw", 3, dome=0.8)                     # the woven dome
-    c.erase([(x, y) for x in range(16) for y in range(12, 16)])
-    c.rect(1, 11, 15, 12, "straw", 4, normal=FRONT)                  # the wrapped rim
-    for y in (6, 8, 10):
-        for x in range(2, 15):
-            if (x, y) in c.px:
-                c.put(x, y, "glow_amber", 3 if (x + y) % 3 else 4, z=6)   # light through the weave
-    for x in (4, 6, 8, 10, 12):
-        for y in range(4, 11):
-            if (x, y) in c.px:
-                c.put(x, y, "straw", 4, z=7)                         # the spokes
-    c.ellipse(8, 12.5, 5, 1.2, "lamp", 4, dome=0, gloss=0)           # the glow under it
-    c.put(8, 13, "lamp", 5, z=9)                                     # the bulb
+    c.ellipse(8, 11, 5.6, 6.4, "straw", 3, dome=0.7)                 # the woven bell
+    c.erase([(x, y) for x in range(16) for y in range(11, 16)])
+    for (x, y) in c.where("straw"):
+        if (x + y) % 3 == 0:
+            c.put(x, y, "wood", 1, z=5)                              # dark strands on the diagonal
+        elif (x - y) % 3 == 0:
+            c.put(x, y, "straw", 4, z=5)                             # light strands crossing them
+    c.rect(2, 10.5, 14, 11.5, "straw", 6, normal=FRONT)              # the wrapped rim
+    c.ellipse(8, 11.8, 4.6, 0.9, "glow_amber", 7, dome=0, gloss=0)   # the glow inside
+    c.ellipse(8, 13, 1.4, 1.5, "lamp", 8, dome=0.4)                  # the bulb
+    c.put(8, 13, "lamp", 3, z=9)
     return c.render()
 
 
@@ -243,16 +241,20 @@ def pedestal_fan():
         c.put(x, 15, m, 4, z=3)                                      # its buttons
     c.rect(7.3, 9, 8.7, 14.5, "car_white", 2, normal=FRONT)          # the stem
     c.rect(7.6, 7, 8.4, 9, "blade", 3, normal=FRONT)                 # the chrome extension
-    c.ellipse(8, 5, 5.6, 5, "car_white", 3, dome=0.2, gloss=0)       # the cage's rim
-    c.ellipse(8, 5, 4.6, 4.1, "celadon", 4, dome=0.1, gloss=0)
-    for k in range(3):                                               # three still blades
-        a = k * 2 * math.pi / 3 + 0.4
-        for r in (1.5, 2.5, 3.4):
-            c.put(round(8 + r * math.cos(a)), round(5 + r * math.sin(a) * 0.9), "celadon", 2, z=5)
-    for (dx, dy) in ((-3, -3), (3, -3), (-3, 3), (3, 3)):
-        c.put(8 + dx, 5 + dy, "car_white", 1, z=6)                   # the cage's wires
-    c.line(4, 5, 12, 5, "car_white", 3, z=6)
-    c.ellipse(8, 5, 1.2, 1.2, "musk", 7, dome=0.4)                   # the badge
+    c.ellipse(8, 5.5, 5.8, 5.4, "car_white", 1, dome=0.2, gloss=0)   # the cage's rim
+    c.ellipse(8, 5.5, 4.7, 4.3, "iron", 3, dome=0, gloss=0)          # dark behind the blades
+    for k in range(3):                                               # three celadon blades
+        a0 = k * 2 * math.pi / 3 - 0.9
+        pts = [(8 + 0.8 * math.cos(a0 + 0.9), 5.5 + 0.8 * math.sin(a0 + 0.9))]
+        for t in (-0.25, 0.35, 0.75):
+            pts.append((8 + 4.4 * math.cos(a0 + t), 5.5 + 4.1 * math.sin(a0 + t)))
+        c.poly(pts, "celadon", 5, normal=(math.cos(a0) * 0.5, math.sin(a0) * 0.5, 0.8), lo=1, hi=3)
+    for x in range(3, 14):
+        c.put(x, 5, "car_white", 2, z=7)                             # the grille's spokes
+    for y in range(1, 11):
+        c.put(8, y, "car_white", 2, z=7)
+    c.ellipse(8, 5.5, 1.3, 1.3, "car_white", 8, dome=0.4)            # the badge
+    c.put(8, 5, "musk", 3, z=9)
     return c.render()
 
 

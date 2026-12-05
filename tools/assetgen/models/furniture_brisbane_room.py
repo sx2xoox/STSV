@@ -165,8 +165,8 @@ def vj_dresser():
     m.group("china")
     # plates standing on the plate rails: pale pink, mint and blue with white rims
     for (x, ramp) in ((12, "sakura"), (8, "musk"), (4, "ice")):
-        cyl(m, "plate", (x, 27.5), 3.5, 10.75, 11.25, Paint(ramp, 3, noise=0, decal=lambda c, x=x: ("feather", 3) if c.face == "north" and
-                                                                math.hypot(c.p[0] - x, c.p[1] - 27.5) > 1.4 else None), axis="z")
+        cyl(m, "plate", (x, 27.25), 4, 10.75, 11.25, Paint(ramp, 3, noise=0, decal=lambda c, x=x: ("feather", 3) if c.face == "north" and
+                                                                math.hypot(c.p[0] - x, c.p[1] - 27.25) > 1.4 else None), axis="z")
     for (x, ramp) in ((10.5, "ice"), (5.5, "sakura")):
         m.box("cup", (x - 0.75, 20, 8.75), (x + 0.75, 21.25, 10.25), Paint(ramp, 3, noise=0, rim=1.0))
         m.box("cup_handle", (x + 0.75, 20.25, 9.25), (x + 1.25, 21, 9.75), flat(ramp, 3))
@@ -177,10 +177,11 @@ def vj_dresser():
               decal=lambda c: ("glass", 3) if c.face == "north" and c.i[1] == 17 else None))
         m.box("jar_lid", (x - 1, 18, 9), (x + 1, 18.75, 11), flat(lid, 3, rim=1.0))
     m.group("canisters")
-    for (x, ramp, h) in ((12.25, "sakura", 2.75), (8.75, "musk", 2.25), (5.25, "ice", 1.75)):
-        cyl(m, "canister", (x, 5), 3, 14.5, 14.5 + h, Paint(ramp, 3, noise=0, rim=0.8))
-        cyl(m, "canister_lid", (x, 5), 3, 14.5 + h, 15 + h, flat("feather", 3, rim=0.8))
-        m.box("lid_knob", (x - 0.375, 15 + h, 4.625), (x + 0.375, 15.5 + h, 5.375), flat("feather", 3))
+    for (x, ramp, h) in ((12.5, "sakura", 2), (9.75, "musk", 1.5)):
+        cyl(m, "canister", (x, 5), 2, 14.5, 14.5 + h, Paint(ramp, 3, noise=0, rim=0.8))
+        cyl(m, "canister_lid", (x, 5), 2, 14.5 + h, 15 + h, flat("feather", 3, rim=0.8))
+    m.box("tea_towel", (3, 13, 2.25), (5.5, 13.5, 2.5), flat("cream", 3))          # a tea towel over the bench's edge
+    m.box("tea_towel", (3, 10.5, 2), (5.5, 13, 2.25), flat("cream", 3, decal=lambda c: ("sakura", 3) if c.i[1] % 2 == 0 else None))
     return display(m, (1, 2, 1), 0)
 
 
@@ -285,38 +286,44 @@ def canopy_bed():
 # ================================================================================================
 
 def rattan_pendant():
-    """등나무 펜던트 조명 1x1: a woven rattan dome shade hung from the ceiling on a white braided cord from a round
-    ceiling rose; the weave shows the warm light in its gaps, the inside glows and the bulb peeps under the rim.
-    Drawn hanging from the top of its cell (see the module doc)."""
+    """등나무 펜던트 조명 1x1: a bell of woven rattan (light and dark strands crossing on the diagonal) about 11 px
+    wide, hung on a thin cream cord from a round white ceiling rose. The bottom is open: inside it glows warm and the
+    bulb hangs just below the wrapped rim. Drawn hanging from the top of its cell (see the module doc)."""
     m = BModel("rattan_pendant", floor=None, planes=(("y>", 16),))
+    white = Paint("feather", 3, noise=0, rim=1.0)
     m.group("rose")
-    m.box("rose", (5.5, 15.5, 5.5), (10.5, 16, 10.5), Paint("feather", 3, noise=0, rim=1.0))
-    m.box("rose_boss", (6.75, 15, 6.75), (9.25, 15.5, 9.25), Paint("feather", 3, noise=0, rim=1.0))
-    m.box("cord", (7.75, 11.25, 7.75), (8.25, 15, 8.25), Paint("cream", 3, noise=0,
-          decal=lambda c: ("cream", 2) if c.i[1] % 2 else None))
+    m.box("rose", (6.5, 15.5, 6.5), (9.5, 16, 9.5), white)
+    m.box("rose_boss", (7.25, 15, 7.25), (8.75, 15.5, 8.75), white)
+    m.box("cord", (7.75, 12, 7.75), (8.25, 15.25, 8.25), flat("cream", 3))
     m.group("shade")
 
-    def basket(c):
+    def twill(c):
+        """Rattan strands crossing on the diagonal, two texels wide (light ones up to the right over darker ones
+        up to the left); on the top, spokes running out from the middle through rounds of weaving."""
         x, y, z = c.p
-        if y < 5.25 and c.face != "up":
-            return ("straw", 2.2 if (c.i[0] + c.i[2] + c.i[1]) % 2 else 2.8)    # the wrapped rim
         if c.face == "up":
-            return ("straw", 3 if int(math.hypot(x - 8, z - 8) * 1.5) % 2 else 2.4)    # rounds of weaving
-        a = math.atan2(z - 8, x - 8)
-        spoke = abs(((a / (2 * math.pi) * 12) + 0.5) % 1 - 0.5) * math.hypot(x - 8, z - 8) * 6.28 / 12 < 0.5
-        if spoke:
-            return ("straw", 3.5)                          # the stiff spokes from the top to the rim
-        row = c.i[1] if c.face != "up" else int(math.hypot(x - 8, z - 8))
-        if row % 2 == 0:
-            return ("straw", 2.6 if c.face in ("east", "west") else 3)  # a round of weaving
-        return ("glow_amber", 2) if c.face != "up" else ("straw", 2)    # light through the gap under it
-    shade = Paint("straw", 3, noise=0, light=False, decal=basket)
-    inside = Paint("lamp", 3, glow=True, light=False, noise=0,
-                   decal=lambda c: ("lamp", 3) if math.hypot(c.p[0] - 8, c.p[2] - 8) < 3.5 else ("glow_amber", 2))
-    cyl(m, "binding", (8, 8), 3, 10.5, 11.25, flat("straw", 2))
-    for (d, y0, y1) in ((7, 9.75, 10.5), (10, 8.75, 9.75), (12, 4.25, 8.75)):
-        cyl(m, "shade", (8, 8), d, y0, y1, shade, faces={"down": inside} if d == 12 else None)
-    cyl(m, "bulb", (8, 8), 2, 3.5, 4.25, Paint("lamp", 3, glow=True, light=False, noise=0))
+            r = math.hypot(x - 8, z - 8)
+            a = (math.atan2(z - 8, x - 8) / (2 * math.pi) * 16) % 1
+            if a < 0.25 and r > 1.5:
+                return ("wood", 1)                         # the spokes
+            return ("straw", 4 if int(r) % 2 else 2.5)
+        u, v = uv(c)
+        if (u - v) % 4 == 0:
+            return ("wood", 1)                             # the shadow line under each strand
+        return ("straw", 4 if ((u + v) // 2) % 2 else 2.5)  # light and dark strands crossing on the diagonal
+    shade = Paint("straw", 3, noise=0, rim=0, ao=0.4, decal=twill)
+    glow_in = Paint("glow_amber", 3, glow=True, light=False, noise=0,
+                    decal=lambda c: ("lamp", 4) if math.hypot(c.p[0] - 8, c.p[2] - 8) < 2.6 else
+                    ("lamp", 3) if math.hypot(c.p[0] - 8, c.p[2] - 8) < 4.2 else ("glow_amber", 3))
+    cyl(m, "cap", (8, 8), 2, 11, 12, flat("straw", 2))
+    cyl(m, "shade", (8, 8), 6, 9, 11, shade)
+    cyl(m, "shade", (8, 8), 8, 8, 9, shade)
+    cyl(m, "shade", (8, 8), 10, 5, 8, shade)
+    cyl(m, "rim", (8, 8), 11, 4.25, 5, Paint("straw", 2, noise=0, rim=0,
+        decal=lambda c: ("straw", 3 if (c.i[0] + c.i[2] + c.i[1]) % 2 else 2)), faces={"down": glow_in})
+    m.box("socket", (7.5, 3.5, 7.5), (8.5, 4.25, 8.5), flat("feather", 2))
+    cyl(m, "bulb", (8, 8), 3, 1.5, 3.5, Paint("lamp", 4, glow=True, light=False, noise=0))
+    m.box("bulb_tip", (7.5, 1, 7.5), (8.5, 1.5, 8.5), Paint("lamp", 4, glow=True, light=False, noise=0))
     return display(m, (1, 1, 1), 0)
 
 
@@ -330,11 +337,24 @@ def bamboo_shelf():
     frangipani, a little fern and a shell, a pothos on top trailing down the front."""
     m = BModel("bamboo_shelf")
     m.group("frame")
-    culm = Paint("straw", 3, "bamboo", axis="y", node=7, noise=0)
+    def nodes(c):
+        """The culm's nodes: a dark ring with a pale swelling just above it, every 7 px (not where rails join)."""
+        if c.face in ("up", "down"):
+            return None
+        k = c.i[1] % 7
+        if k == 4:
+            return ("wood", 1.5)
+        if k == 5:
+            return ("straw", 4)
+        if k == 3:
+            return ("straw", 2)
+        return None
+    culm = Paint("straw", 3, "bamboo", axis="y", node=50, noise=0, decal=nodes)
     cut = flat("straw", 1)
     for (x, z) in ((1.5, 3.5), (13, 3.5), (1.5, 11), (13, 11)):
         m.box("post", (x, 0, z), (x + 1.5, 31, z + 1.5), culm, faces={"up": cut})
-    rod = Paint("straw", 3, "bamboo", axis="long", node=5, noise=0)
+    rod = Paint("straw", 3, "bamboo", axis="long", node=5, noise=0,
+                decal=lambda c: ("wood", 1.5) if c.face in ("north", "south", "up") and c.i[0] in (5, 10) else None)
     slats = Paint("straw", 3, "planks", axis="x", width=2, noise=0)
     for y in (1.5, 9.5, 17.5, 25):
         m.box("shelf", (3, y, 4), (13, y + 0.75, 12), slats)
@@ -439,14 +459,29 @@ def rattan_armchair():
         dx, dy = x - OX, y - OY
         r = math.hypot(dx, dy)
         a = math.atan2(dx, dy)                             # 0 straight up
-        if r < 4.5:
-            return ("straw", 3 if (c.i[0] + c.i[1]) % 2 else 2.4)    # tight weave over the seat
-        if 9.5 <= r < 10.5 or 16 <= r < 17:
-            return ("straw", 3.6)                          # rings of cane
-        step = math.pi / 10
+        u, v = c.i[0], c.i[1]
+        if r < 9:                                          # tight weave over the seat, little diamond gaps
+            if (u + v) % 4 == 0 and (u - v) % 4 == 0 and r > 3:
+                return CLEAR
+            return ("straw", 3.4 if (u + v) % 2 else 2.4)
+        if r < 10 or 16 <= r < 17:
+            return ("straw", 3.8 if u % 2 else 3)          # rings of rolled cane
+        if r < 16:                                         # spokes fanning out, a loop between each pair
+            step = math.pi / 8
+            k = round(a / step)
+            if abs(a - k * step) * r < 0.6:
+                return ("straw", 3.2)
+            mid = (k + 0.5 if a > k * step else k - 0.5) * step
+            loop = math.hypot((a - mid) * 13, r - 13)
+            if 1.3 <= loop < 2.3:
+                return ("straw", 2.6)
+            return CLEAR
+        if 20 <= r < 21:
+            return ("straw", 3.4)
+        step = math.pi / 16                                # the outer band: close spokes
         k = round(a / step)
-        if abs(a - k * step) * r < 0.55:
-            return ("straw", 3.2)                          # the spokes fanning out
+        if abs(a - k * step) * r < 0.6:
+            return ("straw", 3)
         return CLEAR
     def inside(x, y):
         return abs(x + 0.5 - 8) < round(_fan_hw(y + 0.5) * 2) / 2
@@ -510,8 +545,9 @@ def timber_table():
     cyl(m, "bowl", (16, 8), 6, 13.5, 14.25, Paint("feather", 3, noise=0, rim=0.8))
     cyl(m, "bowl", (16, 8), 8, 14.25, 15.25, Paint("feather", 3, noise=0, rim=1.0))
     for (x, z, ramp) in ((13.25, 6.625, "salmon"), (13.75, 9.375, "topaz"), (18.25, 9.375, "corn"), (18.5, 6.375, "salmon")):
-        m.box("mango", (x - 1, 15, z - 0.75), (x + 1, 16.25, z + 0.75), Paint(ramp, 3, noise=0, rim=1.2,
-              decal=lambda c: ("sprout", 3) if c.face == "up" and h3(c.i[0], 0, c.i[2], 3) < 0.35 else None))
+        mp = Paint(ramp, 3, noise=0, rim=1.2, decal=lambda c: ("sprout", 3) if c.face == "up" and h3(c.i[0], 0, c.i[2], 3) < 0.35 else None)
+        m.box("mango", (x - 1, 15.25, z - 0.75), (x + 1, 16, z + 0.75), mp)               # a plump oval:
+        m.box("mango", (x - 0.75, 15, z - 0.5), (x + 0.75, 16.25, z + 0.5), mp)           # rounder in the middle
 
     def pine(c):
         u, v = uv(c)
@@ -527,9 +563,10 @@ def timber_table():
               rotation=(ax, ang, (16, 19.5, 8)))
     m.group("carafe")
     glass = Paint("glass", 3, noise=0, rim=1.3, decal=lambda c: ("water", 3) if c.p[1] < 16.25 and c.face in SIDE_FACES else None)
-    m.box("carafe", (23.75, 13.5, 6.75), (26.25, 17.5, 9.25), glass)
-    m.box("carafe_neck", (24.5, 17.5, 7.5), (25.5, 19, 8.5), Paint("glass", 3, noise=0, rim=1.0))
-    m.box("tumbler", (21.25, 13.5, 9), (22.75, 15.25, 10.5), glass)
+    cyl(m, "carafe", (25, 8), 4, 13.5, 16.75, glass)
+    cyl(m, "carafe_shoulder", (25, 8), 2, 16.75, 18.75, Paint("glass", 3, noise=0, rim=1.0))
+    m.box("carafe_lip", (24.25, 18.75, 7.25), (25.75, 19.25, 8.75), Paint("glass", 3, noise=0, rim=1.2))
+    cyl(m, "tumbler", (21.5, 10), 2, 13.5, 15.25, glass)
     m.group("vase")
     cyl(m, "vase", (7.5, 8), 2, 13.5, 16, Paint("ice", 3, noise=0, rim=1.0))
     m.box("stem", (7.375, 16, 7.875), (7.625, 17.25, 8.125), flat("leaf", 2))
@@ -700,24 +737,30 @@ def pedestal_fan():
     see-through) round three still pale aqua blades. No maker's name."""
     m = BModel("pedestal_fan")
     WHITE = Paint("car_white", 2, noise=0.02)
+    CHROME = Paint("blade", 2, "metal", noise=0)
     CX, CY = 8, 23
     m.group("base")
-    cyl(m, "base", (8, 8), 10, 0, 1, WHITE)
-    cyl(m, "base", (8, 8), 7, 1, 1.75, WHITE)
-    for k, ramp in enumerate(("musk", "ice", "sakura", "car_white")):
-        x = 10 - k * 1.25
-        m.box("button", (x - 0.5, 1, 3.5), (x + 0.5, 1.5, 4.5), flat(ramp, 3, rim=1.0))
+    cyl(m, "base", (8, 8), 11, 0, 1, WHITE)
+    cyl(m, "base_dome", (8, 8), 8, 1, 1.75, WHITE)
+    cyl(m, "base_cap", (8, 8), 4, 1.75, 2.25, CHROME)
+    for k, ramp in enumerate(("musk", "ice", "sakura")):
+        x = 9.25 - k * 1.25
+        m.box("button", (x - 0.5, 1, 3), (x + 0.5, 1.5, 4.25), flat(ramp, 3, rim=1.0))
     m.group("stem")
-    cyl(m, "stem", (8, 8), 2, 1.75, 12, WHITE)
-    m.box("collar", (6.75, 11.5, 6.75), (9.25, 12.5, 9.25), WHITE)
-    m.box("extension", (7.5, 12.5, 7.5), (8.5, 18.5, 8.5), Paint("blade", 2, "metal"))
+    cyl(m, "stem", (8, 8), 2, 2.25, 11, WHITE)
+    m.box("collar", (6.75, 10.5, 6.75), (9.25, 11.75, 9.25), WHITE)
+    m.box("extension", (7.5, 11.75, 7.5), (8.5, 18, 8.5), CHROME)
     m.group("motor")
-    m.box("yoke", (7, 18.5, 7.5), (9, 20, 9.5), WHITE)
-    m.box("neck", (7.25, 19.75, 8.25), (8.75, 21, 9.75), WHITE)
-    cyl(m, "motor", (CX, CY), 6, 7.5, 11, WHITE, axis="z", faces={"north": Paint("test_grey", 2, noise=0)})
+    m.box("yoke", (6.75, 18, 8), (9.25, 18.75, 10), WHITE)                  # the fork holding the motor
+    m.box("yoke_arm", (6.25, 18, 8.25), (6.75, 21.5, 9.75), WHITE)
+    m.box("yoke_arm", (9.25, 18, 8.25), (9.75, 21.5, 9.75), WHITE)
+    cyl(m, "tilt_knob", (21, 9), 2.5, 9.75, 10.75, flat("car_white", 3, rim=1.0), axis="x")   # the tilt joint
+    cyl(m, "tilt_knob", (21, 9), 2.5, 5.25, 6.25, flat("car_white", 3, rim=1.0), axis="x")
+    cyl(m, "motor", (CX, CY), 6, 7.25, 11, WHITE, axis="z")
     cyl(m, "motor_back", (CX, CY), 4, 11, 12.5, WHITE, axis="z")
-    m.box("knob", (7.5, 26, 9.5), (8.5, 27, 10.5), flat("car_white", 3))
-    m.box("hub", (7.5, 22.5, 5.75), (8.5, 23.5, 7.5), Paint("blade", 2, "metal"))
+    m.box("motor_neck", (7.25, 19.25, 8.5), (8.75, 20.5, 9.5), WHITE)
+    m.box("switch", (7.5, 26, 9), (8.5, 26.75, 10), flat("musk", 3, rim=1.0))
+    m.box("hub", (7.25, 22.25, 4.5), (8.75, 23.75, 7.25), CHROME)
     m.group("blades")
 
     def blades(c):
@@ -725,17 +768,15 @@ def pedestal_fan():
         r = math.hypot(dx, dy)
         if c.face not in ("north", "south") or r > 5.4:
             return CLEAR
-        if r < 0.9:
-            return ("car_white", 3)
         a = math.atan2(dy, dx) + 0.3
         s = (a % (2 * math.pi / 3)) / (2 * math.pi / 3)    # 0..1 round each blade's sector
-        w = 0.5 * min(1.0, 0.55 + r / 6)                   # wider towards the tip
-        if s < w:
-            return ("celadon", 2 if s < w * 0.5 else 1)
+        w = 0.72 * min(1.0, 0.45 + r / 6)                  # wider towards the tip
+        if s < w and r > 0.8:
+            return ("celadon", 3 if s < w * 0.35 else 2)
         return CLEAR
     m.box("blades", (CX - 5.5, CY - 5.5, 5.25), (CX + 5.5, CY + 5.5, 5.75), Paint("glass", 2, noise=0, light=False, decal=blades))
     m.group("cage")
-    wire = ("car_white", 1)
+    wire = ("blade", 1)
 
     def grille(part):
         def decal(c):
@@ -743,28 +784,32 @@ def pedestal_fan():
                 return CLEAR
             dx, dy = c.p[0] - CX, c.p[1] - CY
             r = math.hypot(dx, dy)
-            if part == "dome":
-                if r < 1.3:
-                    return ("musk", 3) if r < 0.8 else wire
-                if 2.4 <= r < 3.2:
-                    return wire
+            if part == "badge":
+                if r < 1.6:
+                    return ("musk", 3) if r < 1 else ("car_white", 3)
                 return CLEAR
-            if part == "front" and abs(r - 4.4) < 0.4:
-                return wire                                # a ring between the dome and the rim
-            if part == "back" and 2 <= r < 6 and abs(abs(dx) - abs(dy)) < 0.3:
+            if part == "front":
+                if abs(r - 3.7) < 0.5:
+                    return wire                            # a ring round the badge
+                if 1.5 <= r < 6 and (0 <= dx < 1 or 0 <= dy < 1):
+                    return wire                            # four spokes out to the rim
+                return CLEAR
+            if 5.6 <= r < 6.5:
+                return wire
+            if 1.2 <= r < 6 and abs(abs(dx) - abs(dy)) < 0.5:
                 return wire                                # the back's spokes
             return CLEAR
         return decal
-    m.box("grille_dome", (CX - 3.5, CY - 3.5, 2.5), (CX + 3.5, CY + 3.5, 3), Paint("car_white", 3, noise=0, light=False, decal=grille("dome")))
-    m.box("grille_front", (CX - 6, CY - 6, 3.5), (CX + 6, CY + 6, 4), Paint("car_white", 3, noise=0, light=False, decal=grille("front")))
-    m.box("grille_back", (CX - 6, CY - 6, 7), (CX + 6, CY + 6, 7.5), Paint("car_white", 3, noise=0, light=False, decal=grille("back")))
+    GR = lambda part: Paint("car_white", 3, noise=0, light=False, decal=grille(part))
+    m.box("grille_badge", (CX - 2, CY - 2, 3.25), (CX + 2, CY + 2, 3.75), GR("badge"))
+    m.box("grille_front", (CX - 6.5, CY - 6.5, 3.75), (CX + 6.5, CY + 6.5, 4.25), GR("front"))
+    m.box("grille_back", (CX - 6.5, CY - 6.5, 6.75), (CX + 6.5, CY + 6.5, 7.25), GR("back"))
     rim = {}
     for i in range(0, 16):
         for j in range(15, 31):
-            if 5.5 <= math.hypot(i + 0.5 - CX, j + 0.5 - CY) < 6.5:
-                for k in (4, 5):
-                    rim[(i, j, k)] = "rim"
-    voxels(m, "rim", rim, lambda _l: Paint("car_white", 3, noise=0, rim=0.6))
+            if 5.6 <= math.hypot(i + 0.5 - CX, j + 0.5 - CY) < 6.5:
+                rim[(i, j, 5)] = "rim"
+    voxels(m, "rim", rim, lambda _l: Paint("blade", 2, noise=0, rim=0.4))
     return display(m, (1, 2, 1), 0)
 
 

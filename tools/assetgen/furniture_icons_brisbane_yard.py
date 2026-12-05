@@ -36,8 +36,9 @@ def hills_hoist():
     c.poly([(9.5, 6.8), (12.5, 5.6), (12.5, 9.6), (9.5, 10.8)], "sakura", 6, normal=FRONT, lo=2, hi=4)
     c.put(13, 6, "sakura", 3, z=6)
     c.put(9, 7, "sakura", 3, z=6)
-    c.poly([(13, 5.4), (15, 4.6), (15, 8.6), (13, 9.4)], "petal_yellow", 5, normal=FRONT, lo=2, hi=3)
-    c.line(13, 7, 15, 6, "salmon", 3, z=6)
+    c.poly([(13, 5.4), (15, 4.6), (15, 9.6), (13, 10.4)], "petal_yellow", 5, normal=FRONT, lo=2, hi=3)
+    c.line(13, 7, 15, 6, "water", 3, z=6)                           # the towel's stripes
+    c.line(13, 9, 15, 8, "tomato", 3, z=6)
     for (x, y) in ((2, 5), (5, 6), (10, 7), (12, 6), (14, 5)):
         c.put(x, y, "ice", 4, z=7)
     return c.render()
@@ -61,9 +62,11 @@ def kettle_bbq():
     c.line(3, 6, 5, 5, "clay", 2, z=5)
     c.line(6, 6, 8, 5, "clay", 2, z=5)
     c.line(8, 8, 10, 7, "clay", 1, z=5)
-    # the lid hung on the side, its handle out
-    c.ellipse(13, 7, 2.6, 4.6, "rubber", 6, gloss=0.85, dome=0.9)
-    c.rect(14.5, 5.5, 15.5, 8.5, "steel", 7, normal=FRONT)
+    # the domed lid hung on the side: glossy black enamel with a shine, the vent near its top, the handle out
+    c.ellipse(13, 7.5, 2.6, 4.8, "rubber", 6, gloss=0.95, dome=1.0)
+    c.line(12, 5, 12, 7, "blade", 3, z=7)
+    c.rect(13, 3.5, 14, 4.5, "steel", 7, step=4)
+    c.rect(15, 5.5, 16, 9.5, "rubber", 8, normal=FRONT, lo=0, hi=2)
     return c.render()
 
 
@@ -135,18 +138,24 @@ def surfboard_rack():
     c = Canvas()
     c.rect(0.5, 4, 1.5, 15.5, "hinoki", 0, normal=FRONT)
     c.rect(14.5, 4, 15.5, 15.5, "hinoki", 0, normal=FRONT)
-    c.rect(0.5, 4, 15.5, 5, "hinoki", 0, normal=FRONT)
-    # three boards standing on their tails: white fish, coral shortboard, aqua longboard
+    c.rect(0.5, 4, 15.5, 5, "water", 0, normal=FRONT, lo=2, hi=3)    # the foam-padded top rail
+    # three boards on their tails: white fish (blue pin lines), coral shortboard turned to show its fins,
+    # aqua longboard; each with one thin timber stringer up the middle
     c.ellipse(4, 9.5, 2.2, 5.5, "porcelain", 1, dome=0.6, gloss=0.5)
-    c.line(4, 5, 4, 14, "water", 3, z=2)
+    for (x, y0, y1) in ((2, 6, 13), (5, 6, 13)):
+        c.line(x, y0, x, y1, "water", 3, z=2)
+    c.line(4, 5, 4, 14, "hinoki", 1, z=2)
     c.ellipse(8, 9.5, 2, 5.5, "salmon", 2, dome=0.6, gloss=0.5)
     c.put(8, 3, "salmon", 3, z=2)
-    c.line(8, 5, 8, 14, "petal_yellow", 3, z=3)
+    c.line(8, 5, 8, 14, "hinoki", 1, z=3)
+    for (x, y) in ((7, 13), (9, 13), (8, 12)):
+        c.put(x, y, "porcelain", 4, z=4)                            # the fins
     c.ellipse(12, 8, 2.3, 7.3, "ice", 3, dome=0.6, gloss=0.5)
-    c.line(12, 2, 12, 14, "porcelain", 4, z=4)
-    c.rect(0.5, 14, 15.5, 16, "hinoki", 5, normal=FRONT, lo=1, hi=3)
+    for x in (10, 13):
+        c.line(x, 4, x, 13, "water", 2, z=4)
+    c.line(12, 2, 12, 14, "hinoki", 1, z=5)
+    c.rect(0.5, 14, 15.5, 16, "hinoki", 6, normal=FRONT, lo=1, hi=3)
     return c.render()
-
 
 @icon("plastic_chair")
 def plastic_chair():
@@ -171,20 +180,29 @@ def plastic_chair():
 @icon("rainwater_tank")
 def rainwater_tank():
     c = Canvas()
-    c.rect(2, 13.5, 14, 16, "hinoki", 0, normal=FRONT)               # the stand
-    c.cyl(3, 2.5, 13, 14, "steel", 1, gloss=0.9)                       # the tank
-    for y in range(4, 14, 2):
-        c.tone([(x, y) for x in range(3, 13)], -1)                    # the corrugations
-    c.ellipse(8, 2.5, 5, 1.6, "steel", 2, dome=0.3, gloss=0.5)
-    c.ellipse(8, 2, 2, 0.7, "steel", 3, dome=0.1, gloss=0)
-    c.rect(7, 2, 9, 3, "rubber", 4, step=2)                           # the strainer
-    c.rect(7, 11, 9, 12.5, "brass", 4, normal=FRONT)                   # the tap
-    c.put(7, 11, "tomato", 3, z=5)
-    c.put(8, 11, "tomato", 3, z=5)
-    c.put(8, 13, "water", 4, z=5)
-    c.rect(13, 5, 14, 11, "porcelain", 5, normal=FRONT)                # the overflow
+    # the treated-pine stand: a plank deck on four legs
+    c.rect(1.5, 12.5, 14.5, 13.5, "hinoki", 0, normal=UP)
+    c.rect(1.5, 13.5, 14.5, 14.5, "hinoki", 0, normal=FRONT, lo=1, hi=2)
+    for x in (2, 13):
+        c.rect(x, 14.5, x + 1, 16, "hinoki", 0, normal=FRONT, lo=1, hi=2)
+    # the corrugated zinc tank: vertical ribs, a sheen down the lit side
+    c.cyl(3, 3, 13, 13, "fish_silver", 1, lo=1, hi=4, gloss=0.9, bias=0.3)
+    for x in range(3, 13, 2):
+        c.tone([(x, y) for y in range(3, 13)], -1)
+    for y in (6, 9):
+        c.tone([(x, y) for x in range(3, 13)], -1)               # the seams
+    # the shallow cone of the lid with its rim, the strainer, the white downpipe stub coming down to it
+    c.ellipse(8, 3, 5.5, 1.5, "blade", 2, lo=1, hi=3, dome=0.3, gloss=0.6, bias=0.3)
+    c.ellipse(8, 2.2, 3, 0.9, "fish_silver", 3, lo=2, hi=4, dome=0.2, gloss=0.3, bias=0.3)
+    c.rect(7, 1.5, 9, 2.5, "rubber", 4, step=2)
+    c.rect(9, 0, 10.5, 2, "porcelain", 5, normal=FRONT, lo=1, hi=2)
+    # the brass tap with its red handle over a little blue bucket
+    c.rect(7, 9.5, 9, 10.5, "brass", 6, normal=FRONT)
+    c.rect(7.5, 10.5, 8.5, 11, "brass", 6, step=2)
+    c.rect(6.5, 9, 9.5, 9.5, "tomato", 7, step=2)
+    c.rect(6.5, 11.5, 9.5, 13, "water", 7, normal=FRONT, lo=2, hi=3)
+    c.rect(6.5, 11.5, 9.5, 12, "water", 8, step=1)
     return c.render()
-
 
 @icon("post_letterbox")
 def post_letterbox():
@@ -213,11 +231,15 @@ def frangipani_tree():
     c.line(9, 10, 13, 6, "millstone", 2, z=1)
     c.line(8, 10, 8, 5, "millstone", 3, z=1)
     c.rect(2, 15, 14, 16, "soil", 0, normal=FRONT)
-    # the leaf rosettes and the white flowers with yellow hearts on top
-    for (x, y) in ((3, 5.5), (13, 5.5), (8, 4)):
-        c.ellipse(x, y, 3.2, 1.6, "leaf", 2, dome=0.5, gloss=0)
-    for (x, y) in ((2, 4), (4, 4), (3, 5), (12, 4), (14, 4), (13, 5), (7, 2), (9, 2), (8, 3), (6, 3), (10, 3)):
-        c.put(x, y, "porcelain", 4, z=5)
-    for (x, y) in ((3, 4), (13, 4), (8, 2), (10, 4)):
+    # full rosettes of long leaves, and on top five-petalled white flowers with yellow hearts, some pink-flushed
+    for (x, y) in ((3, 6), (13, 6), (8, 4.5)):
+        c.ellipse(x, y, 3.6, 2.2, "leaf", 2, dome=0.6, gloss=0.2)
+        c.line(x - 3, y + 1, x - 4, y + 2, "leaf", 1, z=2)
+        c.line(x + 3, y + 1, x + 4, y + 2, "leaf", 1, z=2)
+    for (fx, fy, pink) in ((2, 4, False), (4.5, 5.5, True), (12, 4, False), (14, 5.5, False), (7, 2, True), (10, 2.5, False)):
+        x, y = int(fx), int(fy)
+        for (dx, dy) in ((0, -1), (-1, 0), (1, 0), (0, 1), (1, -1)):
+            c.put(x + dx, y + dy, "sakura" if pink and (dx + dy) % 2 else "porcelain", 3 if pink else 4, z=5)
         c.put(x, y, "corn", 4, z=6)
     return c.render()
+

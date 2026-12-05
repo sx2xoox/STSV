@@ -65,6 +65,44 @@ def rod(m, name, pts, w, paint, d=None, tol=None):
         m.box(name, tuple(lo[i] - half[i] + e for i in range(3)), tuple(hi[i] + half[i] - e for i in range(3)), paint)
 
 
+def octagon(m, name, c, r, w, zr, paint):
+    """An octagonal ring of thin bars in the x-y plane round c = (x, y), r to the outside of its flat sides, the
+    bars w wide and zr = (z0, z1) deep (the slanted ones a hair thinner so the corners never share a face plane)."""
+    cx, cy = c
+    side = 2 * r * math.tan(math.pi / 8) + w * 0.83
+    z0, z1 = zr
+    for k in range(8):
+        th = k * math.pi / 4
+        mx, my = cx + (r - w / 2) * math.cos(th), cy + (r - w / 2) * math.sin(th)
+        if k % 2 == 0:
+            if k in (0, 4):
+                m.box(name, (mx - w / 2, my - side / 2, z0), (mx + w / 2, my + side / 2, z1), paint)
+            else:
+                m.box(name, (mx - side / 2, my - w / 2, z0), (mx + side / 2, my + w / 2, z1), paint)
+        else:
+            m.box(name, (mx - side / 2, my - w / 2, z0 + 0.03125), (mx + side / 2, my + w / 2, z1 - 0.03125), paint,
+                  rotation=("z", -45 if k in (1, 5) else 45, (mx, my, (z0 + z1) / 2)))
+
+
+def bar(m, name, a, b, w, zr, paint, ext=0.0):
+    """A thin straight bar in the x-y plane from a to b (x, y), w wide and zr = (z0, z1) deep, run ext past both
+    ends; its slant must be one the game can turn a box by (0, 22.5, 45, 67.5 or 90 degrees either way)."""
+    (ax, ay), (bx, by) = a, b
+    ln = math.hypot(bx - ax, by - ay) + 2 * ext
+    mx, my = (ax + bx) / 2, (ay + by) / 2
+    ang = math.degrees(math.atan2(by - ay, bx - ax))
+    ang = (ang + 90) % 180 - 90                             # -90 .. 90
+    z0, z1 = zr
+    if abs(ang) <= 45:
+        lo, hi, rot = (mx - ln / 2, my - w / 2), (mx + ln / 2, my + w / 2), ang
+    else:
+        lo, hi, rot = (mx - w / 2, my - ln / 2), (mx + w / 2, my + ln / 2), ang - 90 if ang > 0 else ang + 90
+    rot = round(rot * 2) / 2
+    assert rot in (0, 22.5, -22.5, 45, -45), (name, a, b, rot)
+    m.box(name, (lo[0], lo[1], z0), (hi[0], hi[1], z1), paint,
+          rotation=("z", rot, (mx, my, (z0 + z1) / 2)) if rot else None)
+
+
 def cane_weave(seed=0):
     """Decal for a woven cane panel (0.5 thick or less): golden strands round little open holes (Vienna cane)."""
     def decal(c):
@@ -83,38 +121,52 @@ def cane_weave(seed=0):
 
 
 def rattan_weave(c):
-    """Decal for a closed rattan panel (a seat box, an arm side): a tight basket weave."""
+    """Decal for a closed rattan panel (a seat box, an arm side): a herringbone of fine cane, each 4 px band
+    slanting the other way, a dark line where the strands tuck under."""
     if c.face in ("up", "down"):
         a, b = c.i[0], c.i[2]
     elif c.face in ("north", "south"):
         a, b = c.i[0], c.i[1]
     else:
         a, b = c.i[2], c.i[1]
-    # weavers (rows) passing over and under the stakes: 3 px dashes, each row shifted, a dark gap at the stakes
-    if (a + 2 * (b % 2)) % 4 == 3:
-        return ("straw", 1)
-    return ("straw", 3 if (a + 2 * (b % 2)) % 4 == 1 else 2)
+    k = (a + b) % 4 if (a // 4) % 2 == 0 else (a - b) % 4
+    return ("straw", 1) if k == 0 else ("straw", 3.6) if k == 1 else ("straw", 2.6) if k == 2 else ("straw", 2)
 
 
 def tropical_print(c):
-    """Decal for cushion cotton: cream printed with green banana / palm leaves on the slant (a midrib down each,
-    turned the other way in every other tile) and little coral hibiscus between them."""
-    if c.face in ("up", "down"):
+    """Decal for cushion cotton: cream with a few big motifs: a palm frond on the slant (a dark midrib, its blade cut
+    into leaflets) and a coral hibiscus with a yellow stamen, in turn on a 13 px grid, each nudged a little off it.
+    Only the cushion's top and face carry the print; its sides and edges are plain cream."""
+    if c.face == "up":
         u, v = c.p[0], c.p[2]
-    elif c.face in ("north", "south"):
+    elif c.face == "north":
         u, v = c.p[0], c.p[1]
     else:
-        u, v = c.p[2], c.p[1]
-    tu, tv = math.floor(u / 7), math.floor(v / 7)
-    lu, lv = u - 7 * tu - 3.5, v - 7 * tv - 3.5
-    s = 1 if (tu + tv) % 2 == 0 else -1
-    along, across = (lu + s * lv) / 1.414, (lu - s * lv) / 1.414
-    if (along / 4.0) ** 2 + (across / 1.7) ** 2 < 1:
-        if abs(across) < 0.45:
-            return ("leaf_dark", 1)
-        return ("leaf_dark", 3) if (tu * 3 + tv) % 3 else ("musk", 1)
-    if abs(lu) > 2.6 and abs(lv) > 2.6 and (tu + 2 * tv) % 3 == 0:
+        return ("cream", 3)
+    tu, tv = math.floor(u / 13), math.floor(v / 13)
+    lu = u - 13 * tu - 6.5 - (h3(tu, tv, 0, 41) - 0.5) * 3
+    lv = v - 13 * tv - 6.5 - (h3(tu, tv, 0, 42) - 0.5) * 3
+    if (tu + tv) % 2 == 0:
+        s = 1 if tu % 2 == 0 else -1
+        along, across = (lu + s * lv) / 1.414, (lu - s * lv) / 1.414
+        if (along / 5.6) ** 2 + (across / 2.6) ** 2 < 1:
+            if abs(across) < 0.5:
+                return ("leaf_dark", 1)                     # the midrib
+            if (along - abs(across) * 0.9) % 1.9 < 0.55:
+                return ("cream", 3)                         # cut between the leaflets
+            return ("leaf_dark", 3) if across > 0 else ("leaf_dark", 2)
+        return ("cream", 3)
+    r = math.hypot(lu, lv)
+    if r < 0.8:
+        return ("ruby", 1)                                  # the flower's dark eye
+    th = math.atan2(lv, lu)
+    edge = 2.4 + 1.0 * math.cos(5 * th + tu)
+    if r < edge:
+        if abs(math.sin(2.5 * th + tu / 2)) < 0.18 and r > 1.2:
+            return ("salmon", 2)                            # the crease down each petal
         return ("salmon", 3)
+    if 0.8 < r < 3.2 and abs(th - 0.9) < 0.18:
+        return ("corn", 3)                                  # the stamen
     return ("cream", 3)
 
 
@@ -199,11 +251,13 @@ def rattan_loveseat():
         for zb in (5.5, 9.5):                               # cane bindings round the roll
             m.box("binding", (x0 - 0.125, 10.25, zb), (x1 + 0.125, 11.875, zb + 0.75), flat("straw", 1))
     m.group("cushions")
-    cush = Paint("cream", 3, noise=0, rim=0.7, decal=tropical_print)
+    cush = Paint("cream", 3, noise=0, rim=0.5, decal=tropical_print)
     for (x0, x1) in ((3.25, 15.875), (16.125, 28.75)):
-        m.box("seat_cushion", (x0, 6, 2.25), (x1, 8.5, 12), cush)
-        m.box("seat_cushion", (x0 + 0.5, 8.5, 2.75), (x1 - 0.5, 8.75, 11.5), cush)
-        m.box("piping", (x0, 8.25, 2), (x1, 8.75, 2.25), flat("leaf_dark", 2))
+        # a plump cushion: the body, a crown on top and a rolled front edge, coral piping round the front
+        m.box("seat_cushion", (x0, 6, 2.625), (x1, 8.25, 12), cush)
+        m.box("seat_cushion", (x0 + 0.5, 8.25, 3), (x1 - 0.5, 8.75, 11.5), cush)
+        m.box("cushion_roll", (x0 + 0.375, 6.25, 2), (x1 - 0.375, 8, 2.625), cush)
+        m.box("piping", (x0 + 0.25, 8, 2.25), (x1 - 0.25, 8.375, 2.625), flat("salmon", 2))
     lean = ("x", 22.5, (16, 8.5, 11.5))
     for (x0, x1) in ((4.5, 15.25), (16.75, 27.5)):
         m.box("back_cushion", (x0, 8.5, 9.5), (x1, 16, 11.75), cush, rotation=lean)
@@ -337,38 +391,44 @@ def lattice_screen():
 # ================================================================================================
 
 def veranda_railing():
-    """레이스 장식 베란다 난간: one bay of veranda railing in white: a broad handrail with a rounded cap, a bottom
-    rail on a low plinth and between them a cast-iron lace panel (a ring with a boss in the middle of the bay, arms
-    out to a bar at each bay end). No posts at the ends: side by side the rails run on, the bay-end half bars meet
-    in one and the lace repeats."""
+    """레이스 장식 베란다 난간: one bay of veranda railing: a white handrail with a rounded cap, a bottom rail on a
+    low plinth, half a pale sage post at each bay end (side by side two halves make one post) and between them a
+    see-through white cast-iron lace panel: two linked rings with a little flower in each, curls in the corners
+    and a fringe of drops under the handrail."""
     m = BModel("veranda_railing")
+    m.group("posts")
+    post = Paint("celadon", 3, "grain", axis="y", noise=0.03)
+    for (x0, x1) in ((0, 1), (15, 16)):
+        m.box("post", (x0, 0, 6.5), (x1, 16, 9.5), post)
     m.group("rails")
-    m.box("handrail", (0, 12, 6.5), (16, 13.75, 9.5), Paint("snow", 2, "grain", axis="x", noise=0.03))
-    m.box("handrail_cap", (0, 13.75, 7), (16, 14.25, 9), WHITE_LIT)
-    m.box("bottom_rail", (0, 1.5, 7), (16, 3, 9), Paint("snow", 2, "grain", axis="x"))
-    m.box("plinth", (0, 0, 7.5), (16, 1.5, 8.5), Paint("snow", 1, noise=0.02))
+    m.box("handrail", (1, 14, 6.25), (15, 15.5, 9.75), Paint("snow", 2, "grain", axis="x", noise=0.03))
+    m.box("handrail_cap", (1, 15.5, 6.75), (15, 16, 9.25), WHITE_LIT)
+    m.box("bottom_rail", (1, 1, 7), (15, 3, 9), Paint("snow", 2, "grain", axis="x"))
+    m.box("plinth", (1, 0, 7.25), (15, 1, 8.75), Paint("snow", 1, noise=0.02))
     m.group("lace")
-    RING = ["..####..", ".#....#.", "#......#", "#..##..#", "#......#", ".#....#.", "..####.."]
-    LACE = ["#" + " " * 14 + "#"]
-    for r, ring_row in enumerate(RING):
-        row = [" "] * 16
-        row[0] = row[15] = "#"                              # half a bar at each bay end (side by side: one bar)
-        for i, ch in enumerate(ring_row):
-            row[4 + i] = ch
-        k = abs(r - 3)                                      # the arms from the bars to the ring, a "<" each side
-        if 0 < k <= 3:
-            row[4 - k] = row[11 + k] = "#"
-        LACE.append("".join(row))
-    LACE.append("#" + " " * 14 + "#")
+    # the lace in thin cast iron (finer than the pixel grid): two octagonal rings linked side by side, a spoked
+    # flower with a raised boss in each, a little fleur between them above and below; the fine bits (a fringe of
+    # drops under the handrail, beads on the bottom rail, curls in the corners) are cut out of a thin plane behind
+    iron = Paint("snow", 3, noise=0, rim=0.6)
+    for cx in (4.5, 11.5):
+        octagon(m, "lace_ring", (cx, 8.5), 3.5, 0.5, (7.75, 8.25), iron)
+        m.box("lace_spoke", (cx - 3, 8.25, 7.8125), (cx + 3, 8.75, 8.1875), iron)
+        m.box("lace_spoke", (cx - 0.25, 3, 7.84375), (cx + 0.25, 14, 8.15625), iron)
+        m.box("lace_boss", (cx - 0.75, 7.75, 7.5), (cx + 0.75, 9.25, 8.5), WHITE_LIT, rotation=("z", 45, (cx, 8.5, 8)))
+    for (y0, y1, yd) in ((10.75, 14, 12.5), (3, 6.25, 4.5)):
+        m.box("lace_stem", (7.75, y0, 7.8125), (8.25, y1, 8.1875), iron)
+        m.box("lace_fleur", (7.375, yd - 0.625, 7.75), (8.625, yd + 0.625, 8.25), iron, rotation=("z", 45, (8, yd, 8)))
 
-    def lace(c):
-        # the panel y 3..12, a free row above and below the motif
-        col, row = math.floor(c.p[0]) % 16, 11 - math.floor(c.p[1])
-        if 0 <= row < len(LACE) and LACE[row][col] == "#":
-            return ("snow", 3)
+    def fine(c):
+        x, y = math.floor(c.p[0]), math.floor(c.p[1])
+        if y == 13 and x % 2 == 0 and x not in (8,):
+            return ("snow", 3)                              # drops under the handrail
+        if y == 3 and x % 2 == 1 and x not in (7,):
+            return ("snow", 3)                              # beads on the bottom rail
         return CLEAR
-    m.box("lace", (0, 3, 7.75), (16, 12, 8.25), Paint("snow", 2, noise=0, decal=lace))
+    m.box("lace_fine", (1, 3, 7.875), (15, 14, 8.125), Paint("snow", 3, noise=0, decal=fine))
     return display(m, (1, 1, 1), 0)
+
 
 
 # ================================================================================================
@@ -548,62 +608,90 @@ def louvre_shutter():
 # 부겐빌레아 큰 화분 1x1, 높이 2
 # ================================================================================================
 
+def bougainvillea_spray(seed):
+    """The picture on one of the bougainvillea's spray planes, as {(u, y): colour} (u across the plane from its
+    middle line, y up): on each half one or two canes rise out of the pot, arch over and spill down, with little
+    leaves along them and clusters of hot pink bracts (a cream flower in some), heaviest towards the tips."""
+    pix = {}
+
+    def put(u, y, col, over=True):
+        k = (int(math.floor(u)), int(math.floor(y)))
+        if over or k not in pix:
+            pix[k] = col
+    for sgn in (-1, 1):
+        n = 2 if h3(seed, sgn, 0, 3) < 0.6 else 1
+        for j in range(n):
+            r1 = h3(seed, sgn, j, 5)
+            r2 = h3(seed, sgn, j, 6)
+            H = 22 + 7 * r1 - 4 * j                         # how high the cane rises
+            R = 5.5 + 3.5 * r2                              # how far out it reaches
+            drop = H - 6 - 12 * h3(seed, sgn, j, 7) if R > 7.4 else H - 2 - 5 * r1
+            P = [(sgn * 0.5, 11), (sgn * R * 0.2, H + 2), (sgn * R * 0.85, H + 1.5), (sgn * R, drop)]
+
+            def bez(t, P=P):
+                a = [(1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t ** 2, t ** 3]
+                return (sum(a[i] * P[i][0] for i in range(4)), sum(a[i] * P[i][1] for i in range(4)))
+            for k in range(80):
+                u, y = bez(k / 79)
+                put(u, y, ("bark", 2) if k < 30 else ("leaf_dark", 2), over=False)
+            t = 0.3 + 0.06 * h3(seed, sgn, j, 8)
+            side = 1
+            while t < 1.0:
+                u, y = bez(t)
+                du = side * (1 if h3(seed, int(t * 50), j, 9) < 0.5 else 1.5)
+                bract = h3(seed, int(t * 50), sgn, 11) < 0.1 + 0.6 * t
+                if bract:
+                    # a cluster of bracts: a little round head, lit on top, darker under, maybe a cream flower
+                    cu, cy = u + du * 0.6, y + 0.6
+                    for (a, b) in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, 1)):
+                        put(cu + a, cy + b, ("pink", 1) if b > 0 else ("ruby", 1) if b == 0 else ("ruby", 0))
+                    if h3(seed, int(t * 50), sgn, 12) < 0.3:
+                        put(cu, cy, ("cream", 3))
+                    if h3(seed, int(t * 50), sgn, 13) < 0.5:
+                        put(cu + 2 * (1 if du > 0 else -1), cy, ("pink", 1))
+                else:
+                    for (a, b) in ((0, 0), (1, 0), (0, 1)):
+                        put(u + du + a * (1 if du > 0 else -1), y + b, ("leaf", 4) if b else ("leaf", 2 + a))
+                side = -side
+                t += 0.13
+    return pix
+
+
 def bougainvillea_pot():
-    """부겐빌레아 큰 화분: a bougainvillea in a big rolled-rim terracotta pot: woody stems out of the soil into a
-    loose, airy mound of green leaves with sprays of magenta bracts (each cluster with its tiny cream flowers),
-    the sprays heaviest on top and arching out over the rim."""
+    """부겐빌레아 큰 화분: a bougainvillea in a big terracotta pot with a rolled rim band: woody stems out of the
+    soil and long arching canes all round, small green leaves along them and clusters of hot pink bracts (some with
+    their tiny cream flowers), heaviest at the tips, a few spilling down over the rim."""
     m = BModel("bougainvillea_pot")
     m.group("pot")
-    pot = Paint("terracotta", 2, noise=0.06)
-    for (d, lo, hi) in ((10, 0, 1.5), (11, 1.5, 4.5), (12, 4.5, 7), (13, 7, 9)):
+    pot = Paint("terracotta", 2, noise=0.05)
+    cyl(m, "pot_foot", (8, 8), 10, 0, 1, Paint("terracotta", 1, noise=0.04))
+    for (d, lo, hi) in ((11, 1, 4.5), (12, 4.5, 8)):
         cyl(m, "pot", (8, 8), d, lo, hi, pot)
-    cyl(m, "pot_rim", (8, 8), 14, 9, 10.75, Paint("terracotta", 3, noise=0.05, rim=1.3))
-    cyl(m, "soil", (8, 8), 12, 10.5, 10.625, Paint("soil", 2, "speckle"))
+    band = Paint("terracotta", 3, noise=0.04, rim=1.2,
+                 decal=lambda c: ("terracotta", 1) if c.face in SIDE_FACES and 8.5 < c.p[1] < 9 else None)
+    ring(m, "pot_rim", (8, 8), 14, 11, 8, 10.5, band)
+    cyl(m, "soil", (8, 8), 12, 8, 9.75, Paint("soil", 2, "speckle"))
     m.group("stems")
     bark = Paint("bark", 2, "grain", axis="y")
-    for (x, z, h) in ((7, 7.5, 15), (9, 8.5, 14), (7.5, 9.5, 13)):
-        m.box("stem", (x, 10.625, z), (x + 1, h, z + 1), bark)
-    m.group("bush")
-    # an airy mound from 2 px cells: inside a few blobs (rougher at the edge), the bracts where a noise is high
-    blobs = [((8, 15.5, 8), 4.5), ((8, 20, 8), 6.2), ((5.5, 23.5, 9), 4.2), ((10.5, 24, 7), 4.2), ((8, 26.5, 8.5), 3.6),
-             ((2.5, 16.5, 6), 2.6), ((13.5, 17.5, 10), 2.6), ((7, 16.5, 2.5), 2.6), ((9.5, 15.5, 13.5), 2.6)]
-    cells = {}
-    for i in range(0, 16, 2):
-        for j in range(12, 32, 2):
-            for k in range(0, 16, 2):
-                p = (i + 1, j + 1, k + 1)
-                inside = min(math.dist(p, c) - r for (c, r) in blobs)
-                if inside + (vnoise(p[0], p[1], p[2], 3, 31) - 0.5) * 2.4 > 0:
-                    continue
-                bract = vnoise(p[0], p[1], p[2], 3, 7) + (p[1] - 20) * 0.025
-                cells[(i, j, k)] = "b" if bract > 0.62 and inside > -2.5 else "g"
+    rod(m, "trunk", [(7.5, 9.75, 7.75), (7.75, 12.5, 8), (7, 15, 7.5)], 1, bark, tol=1.5)
+    rod(m, "trunk", [(8.5, 9.75, 8.5), (9, 13, 9), (9.75, 15.5, 8.75)], 0.75, bark, tol=1.5)
+    m.group("canes")
+    # eight thin planes round the middle (a star, every 22.5 degrees), each painted with its own canes
+    for k, (axis_x, ang) in enumerate(((True, 0), (True, 22.5), (True, 45), (True, -22.5),
+                                       (False, 0), (False, 22.5), (False, -22.5), (False, -45))):
+        pix = bougainvillea_spray(k + 1)
+        e = 0.015625 * k
 
-    def bract(c):
-        r = h3(c.i[0], c.i[1], c.i[2], 9)
-        if r < 0.025:
-            return ("cream", 3)                             # the tiny true flowers
-        if c.face == "up" or r > 0.75:
-            return ("ruby", 2)
-        return None
-    paints = {"b": Paint("ruby", 1, noise=0, decal=bract, rim=0.8),
-              "g": Paint("leaf", 2, noise=0.12, rim=0.7, decal=lambda c: ("leaf", 3) if c.face == "up" or
-                             h3(c.i[0], c.i[1], c.i[2], 13) < 0.15 else ("leaf", 1) if h3(c.i[0], c.i[1], c.i[2], 14) < 0.2 else None)}
-    for label in ("g", "b"):
-        todo = {p for p, v in cells.items() if v == label}
-        for p in sorted(todo, key=lambda q: (q[1], q[2], q[0])):
-            if p not in todo:
-                continue
-            x, y, z = p
-            x1 = x + 2
-            while (x1, y, z) in todo:
-                x1 += 2
-            z1 = z + 2
-            while all((q, y, z1) in todo for q in range(x, x1, 2)):
-                z1 += 2
-            for q in range(x, x1, 2):
-                for w in range(z, z1, 2):
-                    todo.discard((q, y, w))
-            m.box("bush", (x, y, z), (x1, y + 2, z1), paints[label])
+        def spray(c, pix=pix, axis_x=axis_x):
+            u = c.p[0] - 8 if axis_x else c.p[2] - 8
+            return pix.get((int(math.floor(u)), int(math.floor(c.p[1]))), CLEAR)
+        paint = Paint("leaf", 2, noise=0, decal=spray, rim=0.4)
+        if axis_x:
+            m.box("spray", (-1.5, 4 + 2 * e, 7.875 + e), (17.5, 31.5 - 2 * e, 8.125 + e), paint,
+                  rotation=("y", ang, (8, 16, 8)) if ang else None)
+        else:
+            m.box("spray", (7.875 + e, 4 + 2 * e, -1.5), (8.125 + e, 31.5 - 2 * e, 17.5), paint,
+                  rotation=("y", ang, (8, 16, 8)) if ang else None)
     return display(centre(m), (1, 2, 1), 0)
 
 
@@ -612,54 +700,68 @@ def bougainvillea_pot():
 # ================================================================================================
 
 def screen_door():
-    """방충망 문: a Queenslander screen door in its white frame: a painted timber door with fine grey fly-screen
-    (see-through), fretwork brackets in the top corners, a turned spindle rail across the middle, a timber kick
-    panel, a brass handle and the long door spring."""
+    """방충망 문: a Queenslander screen door in its white frame: a pale sage timber door with soft grey fly-screen
+    (see-through), ornate fretwork brackets in the top corners, a band of turned spindles across the middle, a
+    raised kick panel at the bottom, a brass handle and the long door spring."""
     m = BModel("screen_door")
     m.group("frame")
     jamb = Paint("snow", 2, "grain", axis="y", noise=0.03)
     m.box("jamb", (0.5, 0.5, 6.5), (2, 31, 9.5), jamb)
     m.box("jamb", (14, 0.5, 6.5), (15.5, 31, 9.5), jamb)
-    m.box("head", (0, 31, 6), (16, 32, 10), WHITE)
+    m.box("head", (0.25, 31, 6.25), (15.75, 31.5, 9.75), WHITE)
+    m.box("head_cap", (0, 31.5, 6), (16, 32, 10), WHITE_LIT)
     m.box("sill", (0.5, 0, 6), (15.5, 0.5, 10), Paint("hinoki", 1, "grain", axis="x"))
     m.group("door")
     Z0, Z1 = 7.25, 8.75
-    m.box("stile", (2, 0.5, Z0), (3.5, 31, Z1), jamb)
-    m.box("stile", (12.5, 0.5, Z0), (14, 31, Z1), jamb)
-    m.box("rail", (3.5, 29.5, Z0), (12.5, 31, Z1), WHITE)
-    m.box("rail", (3.5, 14, Z0), (12.5, 15.5, Z1), WHITE)
-    m.box("rail", (3.5, 7.5, Z0), (12.5, 8.75, Z1), WHITE)
-    m.box("rail", (3.5, 0.5, Z0), (12.5, 2.5, Z1), WHITE)
-    # the kick panel: white tongue and groove boards
-    m.box("kick", (3.5, 2.5, 7.75), (12.5, 7.5, 8.25),
-          Paint("snow", 2, noise=0, decal=lambda c: ("snow", 0) if c.face in ("north", "south") and int(c.p[0]) % 3 == 0 else None))
+    door = Paint("celadon", 3, "grain", axis="y", noise=0.03)
+    m.box("stile", (2, 0.5, Z0), (3.5, 31, Z1), door)
+    m.box("stile", (12.5, 0.5, Z0), (14, 31, Z1), door)
+    rail = Paint("celadon", 3, "grain", axis="x", noise=0.03)
+    m.box("rail", (3.5, 29, Z0), (12.5, 31, Z1), rail)
+    m.box("rail", (3.5, 17.75, Z0), (12.5, 18.75, Z1), rail)
+    m.box("rail", (3.5, 12.5, Z0), (12.5, 14, Z1), rail)
+    m.box("rail", (3.5, 6.75, Z0), (12.5, 7.75, Z1), rail)
+    m.box("rail", (3.5, 0.5, Z0), (12.5, 1.5, Z1), rail)
+    # the kick panel: a flat board with a raised field on it
+    m.box("kick", (3.5, 1.5, 7.75), (12.5, 6.75, 8.25), Paint("celadon", 2, noise=0.02))
+    m.box("kick_field", (5, 2.5, 7.375), (11, 5.75, 7.75), Paint("celadon", 3, noise=0.02, rim=1.3))
 
     def mesh(c):
-        # fly screen: dark grey, the fine wire catching the light here and there
-        return ("steel", 2) if h3(c.i[0], c.i[1], c.i[2], 3) < 0.18 else ("steel", 1)
-    for (lo, hi) in ((8.75, 14), (15.5, 29.5)):
-        m.box("screen", (3.5, lo, 7.875), (12.5, hi, 8.125), Paint("steel", 1, noise=0, decal=mesh))
-    m.group("fretwork")
-
-    def bracket(cx, cy, sx):
-        # a corner bracket: a concave fillet (solid towards the corner, cut on a circle round the far point) with a
-        # little teardrop hanging at its tip
-        def decal(c):
-            u, v = (c.p[0] - cx) * sx, cy - c.p[1]          # u, v >= 0 into the bracket from its corner
-            if math.hypot(u - 4.5, v - 4.5) > 3.6 or math.hypot(u - 2.6, v - 2.6) < 0.8:
-                return ("snow", 2)
+        # fly screen: a fine grid of light grey wire (a clear hole in every other row and column), a soft glint
+        x, y = math.floor(c.p[0]), math.floor(c.p[1])
+        if x % 2 == 1 and y % 2 == 1:
             return CLEAR
-        return decal
-    m.box("bracket", (8.5, 25, 7.75), (12.5, 29.5, 8.25), Paint("snow", 2, noise=0, decal=bracket(12.5, 29.5, -1)))
-    m.box("bracket", (3.5, 25, 7.75), (7.5, 29.5, 8.25), Paint("snow", 2, noise=0, decal=bracket(3.5, 29.5, 1)))
-    # the spindle rail across the middle of the upper screen
-    m.box("spindle_rail", (3.5, 20.5, 7.5), (12.5, 21.25, 8.5), WHITE)
-    m.box("spindle_rail", (3.5, 18, 7.5), (12.5, 18.75, 8.5), WHITE)
-    for x in (4.75, 6.75, 8.75, 10.75):
-        m.box("spindle", (x, 18.75, 7.75), (x + 0.75, 20.5, 8.25), WHITE_LIT)
+        return ("steel", 5) if (x + y) % 9 in (0, 1) else ("steel", 4)
+    for (lo, hi) in ((7.75, 12.5), (14, 17.75), (18.75, 29)):
+        m.box("screen", (3.5, lo, 7.875), (12.5, hi, 8.125), Paint("steel", 4, noise=0, light=False, decal=mesh))
+    m.group("fretwork")
+    fret = Paint("snow", 3, noise=0, rim=0.6)
+    for (cx, sx) in ((3.5, 1), (12.5, -1)):
+        # a sunburst corner bracket: five thin rays fanning out of a little hub in the corner, a bead at each tip
+        for k, (deg, ln) in enumerate(((0, 2.5), (22.5, 3.75), (45, 4.5), (67.5, 3.75), (90, 2.5))):
+            t = math.radians(deg)
+            e = 0.03125 * k
+            tip = (cx + sx * ln * math.cos(t), 29 - ln * math.sin(t))
+            if deg in (0, 90):
+                tip = (tip[0] + 0.25 * sx, tip[1]) if deg == 0 else (tip[0], tip[1] - 0.25)
+            bar(m, "bracket_ray", (cx + sx * 0.75 * math.cos(t), 29 - 0.75 * math.sin(t)), tip, 0.5,
+                (7.5 + e, 7.875 - e), fret)
+            if deg not in (0, 90):
+                bx, by = cx + sx * (ln + 0.25) * math.cos(t), 29 - (ln + 0.25) * math.sin(t)
+                m.box("bracket_bead", (bx - 0.4375, by - 0.4375, 7.4375 + e), (bx + 0.4375, by + 0.4375, 7.9375 - e),
+                      WHITE_LIT)
+        hx0, hx1 = sorted((cx, cx + 1.25 * sx))
+        m.box("bracket_hub", (hx0, 27.75, 7.375), (hx1, 29, 8.0), WHITE_LIT)
+    # the spindle band: six turned spindles between the lock rail and the rail above it
+    for x in (4.5, 6, 7.5, 9, 10.5, 12):
+        xc = x - 0.25
+        m.box("spindle", (xc - 0.25, 14, 7.75), (xc + 0.25, 17.75, 8.25), WHITE_LIT)
+        m.box("spindle_bead", (xc - 0.4375, 15, 7.625), (xc + 0.4375, 16.75, 8.375), fret)
     m.group("hardware")
-    m.box("handle", (11, 15, 6.5), (11.75, 17.5, 7.25), BRASS)
-    m.box("handle", (11, 14.75, 8.75), (11.75, 17.75, 9.5), BRASS)
+    m.box("handle_plate", (10.875, 13.5, 6.875), (11.875, 17, 7.25), BRASS)
+    m.box("handle", (11.125, 14.25, 6.125), (11.625, 16.25, 6.5), BRASS)
+    for y in (14.25, 15.75):
+        m.box("handle_leg", (11.125, y, 6.5), (11.625, y + 0.5, 6.875), BRASS)
     m.box("spring", (2.25, 20, 6.75), (2.75, 27, 7.25), flat("steel", 3))
     for y in (4, 27):
         m.box("hinge", (1.75, y, 7), (2.25, y + 1.75, 9), flat("brass", 1))

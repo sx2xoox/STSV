@@ -104,15 +104,24 @@ def hills_hoist():
     def draw(m):
         m.group("mast")
         m.box("footing", (5.5, 0, 5.5), (10.5, 1, 10.5), STONE_LIGHT)
-        m.box("mast", (7, 5, 7), (9, 37, 9), GALV(axis="y"))
-        m.box("sleeve", (6.75, 1, 6.75), (9.25, 5, 9.25), GALV_DARK)
+        def tube(c):
+            # a round tube: the column towards the light bright, the far one shaded
+            if c.face in ("north", "east"):
+                u = c.p[0] if c.face == "north" else c.p[2]
+                return ("steel", 5) if (c.face == "north") == (u > 8) else None
+            if c.face in ("south", "west"):
+                return ("steel", 3)
+            return None
+        m.box("mast", (7, 5, 7), (9, 36, 9), Paint("steel", 4, "metal", noise=0.02, decal=tube))
+        m.box("sleeve", (6.75, 1, 6.75), (9.25, 5, 9.25), Paint("steel", 4, "metal", noise=0.02, rim=1.3))
+        m.box("collar", (6.5, 4.5, 6.5), (9.5, 5.5, 9.5), Paint("steel", 3, "metal", rim=1.3))
         # the winding gearbox and its crank handle, out at the front
         m.box("gearbox", (6.5, 13, 6), (9.5, 17, 10), Paint("steel", 3, "metal", rim=1.2))
-        m.box("crank", (7.75, 14.5, 3.5), (8.25, 15.5, 6), flat("steel", 2))
-        m.box("crank_grip", (7.5, 11, 2.5), (8.5, 15.5, 3.5), flat("rubber", 2))
+        m.box("crank", (7.75, 14.5, 3.5), (8.25, 15.5, 6), flat("steel", 5))
+        m.box("crank_grip", (7.5, 11.5, 2.5), (8.5, 15.5, 3.5), Paint("tomato", 2, "lacquer", noise=0, rim=1.3))
         m.group("head")
-        m.box("head", (6, 36, 6), (10, 39.5, 10), Paint("steel", 3, "metal", rim=1.2))
-        m.box("cap", (6.5, 39.5, 6.5), (9.5, 40.5, 9.5), GALV)
+        m.box("head", (6, 36, 6), (10, 39.5, 10), Paint("steel", 4, "metal", rim=1.4))
+        m.box("cap", (6.5, 39.5, 6.5), (9.5, 40.5, 9.5), Paint("steel", 5, "metal", rim=1.4))
         m.group("arms")
         arm = Paint("steel", 4, "metal", noise=0.02, rim=1.2)
 
@@ -144,15 +153,17 @@ def hills_hoist():
         h, z = lines[21], 8 - 21
 
         def sheet(c):
-            if c.face in ("north", "south") and c.i[1] == int(h - 13):
-                return ("ice", 3)
+            y = c.p[1] - (h - 15)
+            if c.face in ("north", "south") and (1 < y < 2 or 3 < y < 4):
+                return ("water", 3)                         # two blue stripes along the hem
             return None
-        m.box("sheet", (-11, h - 15, z - 0.5), (5, h - 0.25, z), Paint("porcelain", 4, "weave", decal=sheet, rim=0.4))
+        m.box("sheet", (-11, h - 15, z - 0.5), (5, h - 0.25, z), Paint("porcelain", 4, noise=0, decal=sheet, rim=0.6))
         for x in (-10, 4):
             peg(m, x, h, z)
         # a pink shirt next to it
         x0 = 9
-        shirt = Paint("sakura", 2, "weave", rim=0.5)
+        shirt = Paint("pink", 2, noise=0, rim=0.6,
+                      decal=lambda c: ("porcelain", 4) if c.face in ("north", "south") and abs(c.p[0] - (x0 + 3.5)) < 0.5 and c.p[1] > h - 9 else None)
         m.box("shirt", (x0, h - 10, z - 0.25), (x0 + 7, h - 0.5, z + 0.25), shirt)
         m.box("sleeve", (x0 - 2, h - 4, z - 0.25), (x0, h - 0.5, z + 0.25), shirt)
         m.box("sleeve", (x0 + 7, h - 4, z - 0.25), (x0 + 9, h - 0.5, z + 0.25), shirt)
@@ -163,13 +174,16 @@ def hills_hoist():
 
         def towel(c):
             band = int(math.floor((c.p[1] - (h - 13)) / 2)) % 4
-            return [("ice", 3), ("petal_yellow", 2), ("salmon", 3), ("porcelain", 4)][band]
-        m.box("towel", (14, h - 13, z - 0.25), (21, h - 0.5, z + 0.25), Paint("ice", 3, "weave", decal=towel, rim=0.4))
+            if c.p[1] < h - 12.5:
+                return ("porcelain", 4)                     # the fringe
+            return [("water", 3), ("petal_yellow", 2), ("tomato", 3), ("porcelain", 4)][band]
+        m.box("towel", (14, h - 13.5, z - 0.25), (21, h - 0.5, z + 0.25), Paint("water", 3, noise=0, decal=towel, rim=0.5))
         peg(m, 15, h, z)
         peg(m, 20, h, z)
         # board shorts on the outer line at the viewer's left (+x)
         h, x = lines[21], 8 + 21
-        shorts = Paint("water", 3, "weave", decal=lambda c: ("petal_yellow", 2) if c.i[2] % 4 == 0 else None, rim=0.5)
+        shorts = Paint("sapphire", 3, noise=0, rim=0.6,
+                       decal=lambda c: ("petal_yellow", 2) if c.face in ("east", "west") and abs(c.p[2] - 1) < 0.5 or (c.p[1] > h - 1.5) else None)
         m.box("shorts", (x - 0.25, h - 4, -3), (x + 0.25, h - 0.5, 5), shorts)
         m.box("shorts_leg", (x - 0.25, h - 9, -3), (x + 0.25, h - 4, 0.5), shorts)
         m.box("shorts_leg", (x - 0.25, h - 9, 1.5), (x + 0.25, h - 4, 5), shorts)
@@ -177,7 +191,7 @@ def hills_hoist():
         peg(m, x, h, 4.5, along="z")
         # a yellow singlet on the middle line at the viewer's right (-x)
         h, x = lines[15], 8 - 15
-        singlet = Paint("petal_yellow", 2, "weave", rim=0.5)
+        singlet = Paint("petal_yellow", 2, noise=0, rim=0.6)
         m.box("singlet", (x - 0.25, h - 8, 4), (x + 0.25, h - 3, 10), singlet)
         m.box("strap", (x - 0.25, h - 3, 4), (x + 0.25, h - 0.5, 5.5), singlet)
         m.box("strap", (x - 0.25, h - 3, 8.5), (x + 0.25, h - 0.5, 10), singlet)
@@ -225,12 +239,17 @@ def kettle_bbq():
         enamel = Paint("rubber", 2, "lacquer", noise=0.02, rim=1.4)
 
         def vents(c):
-            if c.face in SIDE_FACES and c.p[1] < 9 and int(math.floor(math.atan2(c.p[2] - 8, c.p[0] - 8) * 3)) % 3 == 0:
+            if (c.face == "north" and 9 < c.p[0] < 10.5) or (c.face == "east" and 5 < c.p[2] < 6.5):
+                return ("blade", 2)                         # the shine down the enamel
+            if c.face == "up":
+                return ("rubber", 1)
+            if c.face in SIDE_FACES and 6 < c.p[1] < 7.5 and int(math.floor(math.atan2(c.p[2] - 8, c.p[0] - 8) * 3)) % 3 == 0:
                 return ("steel", 4)                         # the vent dampers' little plates
             return None
-        cyl(m, "bowl", (8, 8), 7, 5.5, 7, enamel(decal=vents))
-        cyl(m, "bowl", (8, 8), 10, 7, 9, enamel(decal=vents))
-        cyl(m, "bowl", (8, 8), 12, 9, 12.5, enamel(decal=lambda c: ("rubber", 1) if c.face == "up" else None))
+        cyl(m, "bowl", (8, 8), 6, 5, 6, enamel(decal=vents))
+        cyl(m, "bowl", (8, 8), 9, 6, 7.5, enamel(decal=vents))
+        cyl(m, "bowl", (8, 8), 11, 7.5, 9.5, enamel(decal=vents))
+        cyl(m, "bowl", (8, 8), 12, 9.5, 12.5, enamel(decal=vents))
         m.group("fire")
 
         def coals(c):
@@ -250,13 +269,33 @@ def kettle_bbq():
         for (x, z) in ((5, 5.5), (7.25, 4.5), (9.5, 6.5)):
             m.box("sausage", (x, 13, z), (x + 1, 14, z + 4), snag)
         m.group("lid")
-        # the lid hung open behind the bowl on its hook, its grey inside facing the grill, the handle across its back
-        lid = Paint("rubber", 2, "lacquer", noise=0.02, rim=1.4,
-                    decal=lambda c: ("steel", 2) if c.face == "north" and c.p[2] < 14.6 else None)
-        m.box("lid_hook", (7.5, 12.5, 13.5), (8.5, 13.5, 14.5), flat("steel", 4))
-        cyl(m, "lid", (8, 12), 12, 14.5, 16, lid, axis="z")
-        cyl(m, "lid", (8, 12), 8, 16, 17.25, lid, axis="z")
-        m.box("lid_handle", (4.5, 11.25, 17.25), (11.5, 12.75, 18.5), Paint("rubber", 3, "lacquer", rim=1.2))
+        # the domed lid hung open on the bowl's side (+x) from its hook: glossy black enamel with a light streak,
+        # the round vent near its top and the handle across its crown
+        ly, lz = 8.5, 8
+
+        def gloss(c):
+            if c.face == "east":
+                dy, dz = c.p[1] - ly, c.p[2] - lz
+                r = math.hypot(dy, dz)
+                if 2.6 < r < 3.8 and dy > 0.3 and dz < -0.3:
+                    return ("blade", 3)                     # the shine on the crown of the dome
+                if 4.0 < r < 5.0 and dy > 1.5 and dz < -1.5:
+                    return ("rubber", 3)
+            if c.face == "north" and ly + 1.5 < c.p[1] < ly + 3.5 and c.p[0] > 15.5:
+                return ("blade", 2)                         # the shine running round the dome's front
+            if c.face == "up":
+                return ("rubber", 3)
+            if c.face == "west":
+                return ("steel", 2)                         # the grey inside, towards the grill
+            return None
+        lid = Paint("rubber", 3, "lacquer", noise=0.02, rim=1.6, decal=gloss)
+        m.box("lid_hook", (13.5, 12, 7.5), (14.25, 13.5, 8.5), flat("steel", 4))
+        cyl(m, "lid", (ly, lz), 12, 14.25, 15.75, lid, axis="x")
+        cyl(m, "lid", (ly, lz), 9, 15.75, 16.75, lid, axis="x")
+        cyl(m, "lid", (ly, lz), 6, 16.75, 17.25, lid, axis="x")
+        m.box("lid_vent", (16.75, ly + 3, lz - 1.25), (17.25, ly + 4.25, lz + 1.25),
+              Paint("steel", 4, "metal", rim=1.4, decal=lambda c: ("steel", 2) if c.face == "east" and c.i[2] % 2 else None))
+        m.box("lid_handle", (17.25, ly - 0.75, lz - 3), (18.25, ly + 0.75, lz + 3), Paint("rubber", 1, "lacquer", rim=1.6))
 
     m = centred("kettle_bbq", draw, (0, 0), (0, 0))
     return display(m, (1, 1, 1), 0)
@@ -426,10 +465,11 @@ def sun_lounger():
 # 서핑보드 거치대 2x1, 높이 2
 # ================================================================================================
 
-def board(m, name, cx, length, width, nose, z0, z1, base, stripe, rails, fins=3):
-    """A surfboard standing on its tail at x = cx, its deck facing the front (north), from y 1.5 up `length` px:
-    rows of boxes tapering to the nose (nose: 'round' a longboard, 'point' a shortboard), the tail rounded; base
-    colour, a stripe colour and its rail colour."""
+def board(m, name, cx, length, width, nose, z0, z1, base, stripe, rails, fins=3, flip=False):
+    """A surfboard standing on its tail at x = cx, from y 1.5 up `length` px: rows of boxes tapering to the nose
+    (nose: 'round' a longboard, 'point' a shortboard), the tail rounded. Its deck faces the front (north), with one
+    thin stringer up the middle, a pin line of the stripe colour just inside the rails and the tail dipped in it;
+    the rails (the edges) are their own colour. flip: the board turned round, its bottom and fins to the front."""
     y0 = 1.5
     hw_full = width / 2
 
@@ -441,18 +481,25 @@ def board(m, name, cx, length, width, nose, z0, z1, base, stripe, rails, fins=3)
             return hw_full * (math.sqrt(max(0.0, 1 - k * k)) if nose == "round" else (1 - k) ** 0.8)
         return hw_full
 
+    rows_hw = {}
+    face = "north"
+
     def deck(c):
         x, y = c.p[0], c.p[1]
         t = (y - y0) / length
-        if c.face in ("east", "west"):
+        if c.face in ("east", "west", "up", "down"):
             return rails
-        if c.face == "north":
-            if abs(x - cx) < 0.75 and 0.15 < t < 0.9:
-                return stripe                               # the stringer stripe
-            if 0.55 < t < 0.62:
-                return stripe
+        if c.face != face:
+            return None
+        hw = rows_hw.get(int(math.floor(y - y0)), 0)
+        if cx - 1 < x <= cx and 0.04 < t < 0.97:
+            return ("hinoki", 1)                            # the thin timber stringer
+        if t < 0.1:
+            return stripe                                   # the tail dipped in colour
+        if hw - 1.5 <= abs(x - cx) < hw - 0.5 and not flip:
+            return stripe                                   # the pin line inside the rails
         return None
-    paint = Paint(base[0], base[1], noise=0, rim=1.2, decal=deck)
+    paint = Paint(base[0], base[1], noise=0, rim=1.3, decal=deck)
     rows = int(length)
     prev = None
     start = 0
@@ -460,36 +507,45 @@ def board(m, name, cx, length, width, nose, z0, z1, base, stripe, rails, fins=3)
         if k < rows:
             hw = math.floor(hw_at((k + 0.5) / rows) * 2 + 0.5) / 2
             hw = max(0.5, hw)
+            rows_hw[k] = hw
         else:
             hw = None
         if hw != prev:
             if prev is not None:
                 m.box(name, (cx - prev, y0 + start, z0), (cx + prev, y0 + k, z1), paint)
             prev, start = hw, k
-    # the fins on the back near the tail
-    for (dx, h) in ((0, 3.5), (-2, 2.5), (2, 2.5))[:fins]:
-        m.box(name + "_fin", (cx + dx - 0.25, y0 + 1, z1), (cx + dx + 0.25, y0 + 1 + h, z1 + 1.5), flat("rubber", 3))
+    # the fins on the bottom near the tail
+    fin = Paint(rails[0], rails[1], "lacquer", noise=0, rim=1.3)
+    sets = {1: ((0, 3.5, 1),), 2: ((-2, 3, 1.5), (2, 3, 1.5)), 3: ((0, 3, 1), (-2.5, 2.5, 2.5), (2.5, 2.5, 2.5))}
+    for (dx, h, dy) in sets[fins]:
+        if flip:
+            m.box(name + "_fin", (cx + dx - 0.25, y0 + dy, z0 - 1.5), (cx + dx + 0.25, y0 + dy + h, z0), fin)
+        else:
+            m.box(name + "_fin", (cx + dx - 0.25, y0 + dy, z1), (cx + dx + 0.25, y0 + dy + h, z1 + 1.5), fin)
 
 
 def surfboard_rack():
-    """서핑보드 거치대 (2 x 1 cells, two high): a treated-pine rack, a slotted base with dividers and a top rail
-    padded with blue foam, three boards standing in it on their tails: a long aqua longboard with a white
-    stringer, a coral shortboard with a yellow band and a white fish with blue rails; a block of wax on the base."""
+    """서핑보드 거치대 (2 x 1 cells, two high): a treated-pine rack, a slotted base with dividers holding the
+    tails, two posts and a top rail padded with blue foam the boards lean on; three boards: a long aqua longboard,
+    a coral shortboard turned round to show its three fins, and a white fish with blue pin lines and twin fins;
+    a block of wax on the base."""
     def draw(m):
         m.group("rack")
-        m.box("base", (0.5, 0, 4), (31.5, 1.5, 13), TIMBER_DARK)
-        for x in (0.5, 10.5, 21, 30.5):
-            m.box("divider", (x, 1.5, 4), (x + 1, 5, 6), TIMBER)
-            m.box("divider", (x, 1.5, 9.5), (x + 1, 5, 11), TIMBER)
+        m.box("base", (0.5, 0, 4.5), (31.5, 1.5, 13), TIMBER_DARK)
+        for x in (0.5, 10.75, 21, 30.5):
+            m.box("divider", (x, 1.5, 4.5), (x + 1, 5, 6.5), TIMBER)
+            m.box("divider", (x, 1.5, 9.5), (x + 1, 4, 11), TIMBER)
         for x in (0.5, 30.5):
             m.box("post", (x, 1.5, 11), (x + 1, 24, 13), TIMBER(axis="y"))
-        m.box("top_rail", (1.5, 22, 11.25), (30.5, 23.5, 12.75), TIMBER)
-        m.box("foam", (1.5, 21.5, 10.5), (30.5, 23, 11), flat("water", 3))
-        m.box("wax", (26.5, 1.5, 11.25), (28, 2.5, 12.5), flat("cream", 3))
+            m.box("post_cap", (x - 0.25, 24, 10.75), (x + 1.25, 24.75, 13.25), TIMBER_DARK)
+        m.box("top_rail", (1.5, 21, 11.25), (30.5, 23, 12.75), TIMBER)
+        m.box("foam", (1.5, 20.5, 9.25), (30.5, 23.5, 11.25), Paint("water", 3, "weave", noise=0.02, rim=1.2))
+        m.box("low_rail", (1.5, 7, 11.5), (30.5, 8.5, 12.5), TIMBER)
+        m.box("wax", (26.5, 1.5, 11.25), (28, 2.5, 12.75), flat("cream", 3))
         m.group("boards")
-        board(m, "longboard", 26, 30, 8, "round", 7, 9, ("ice", 1), ("porcelain", 4), ("water", 3), fins=1)
-        board(m, "shortboard", 16, 24, 7, "point", 7, 8.75, ("salmon", 3), ("petal_yellow", 2), ("porcelain", 4))
-        board(m, "fish", 5.75, 21, 8, "round", 7, 8.75, ("porcelain", 4), ("water", 3), ("water", 3), fins=2)
+        board(m, "longboard", 26, 30, 8, "round", 7, 9.25, ("ice", 2), ("water", 3), ("porcelain", 3), fins=1)
+        board(m, "shortboard", 16, 24, 7, "point", 7, 9, ("salmon", 3), ("petal_yellow", 2), ("porcelain", 4), flip=True)
+        board(m, "fish", 6, 21, 8, "round", 7, 9, ("porcelain", 4), ("water", 3), ("water", 3), fins=2)
 
     m = centred("surfboard_rack", draw, (0, 1), (0, 0))
     return display(m, (2, 2, 1), 0)
@@ -537,38 +593,67 @@ def plastic_chair():
 # ================================================================================================
 
 def rainwater_tank():
-    """골함석 빗물 탱크 (two blocks): a round corrugated galvanised tank on a treated-pine stand, the corrugations
-    in light and dark rings, its domed lid with the leaf strainer of the inlet and a rolled seam; at the foot a
-    brass tap over a dripping drop, a short overflow pipe up the side, a water line of rust streaks and a green
-    hose coiled on the stand."""
+    """골함석 빗물 탱크 (two blocks): a round corrugated galvanised tank on a treated-pine stand (four legs, a
+    plank deck). The corrugation runs up the sides in light and dark ribs of pale zinc, with a soft sheen down
+    the lit side and two riveted seams; the shallow cone of the lid has a rolled rim and the round mesh strainer
+    of the inlet, where a white downpipe stub comes down from the gutter. At the foot a brass tap with a red
+    handle over a little blue bucket catching the drip, and a short overflow pipe up the side."""
+    cx, cz, d = 8, 9, 13
+
     def draw(m):
         m.group("stand")
-        m.box("stand", (1, 0, 1), (15, 2.5, 15), Paint("hinoki", 2, "planks", axis="x", width=3, joint=0.5, rim=1.2))
+        leg = TIMBER(axis="y")
+        for x in (1, 13):
+            for z in (1.5, 13.5):
+                m.box("stand_leg", (x, 0, z), (x + 2, 3, z + 2), leg)
+        m.box("stand_bearer", (0.5, 3, 2), (15.5, 4, 3), TIMBER_DARK)
+        m.box("stand_bearer", (0.5, 3, 14), (15.5, 4, 15), TIMBER_DARK)
+        m.box("stand_deck", (0.5, 4, 0.5), (15.5, 5, 15.5), Paint("hinoki", 2, "planks", axis="x", width=3, joint=0, rim=1.2))
         m.group("tank")
 
         def corrugated(c):
             if c.face in ("up", "down"):
                 return None
-            band = c.i[1] % 2
-            streak = h3(c.i[0], 0, c.i[2], 77) < 0.06 and c.p[1] < 7 + h3(c.i[0], 1, c.i[2], 78) * 5
-            if streak:
-                return ("clay", 4 if band else 3)           # a faint rust streak
-            return ("steel", 5 if band else 4)
-        tank = Paint("steel", 4, noise=0.02, decal=corrugated, grad=0)
-        cyl(m, "tank", (8, 8), 14, 2.5, 26, tank)
-        cyl(m, "seam", (8, 8), 14.5, 26, 26.75, Paint("steel", 5, "metal", rim=1.3))
-        cyl(m, "lid", (8, 8), 12, 26.75, 27.75, GALV)
-        cyl(m, "lid", (8, 8), 8, 27.75, 28.5, GALV)
-        cyl(m, "strainer", (8, 8), 5, 28.5, 29, Paint("steel", 2, decal=lambda c: ("steel", 1) if (c.i[0] + c.i[2]) % 2 else None))
-        ring(m, "strainer_rim", (8, 8), 6, 5, 28.5, 29.25, flat("steel", 4))
+            y = c.p[1]
+            if abs(y - 12.5) < 0.5 or abs(y - 19.5) < 0.5:          # a riveted seam
+                return ("fish_silver", 1 if c.i[0 if c.face in ("north", "south") else 2] % 3 else 0)
+            k = c.i[0] if c.face in ("north", "south") else c.i[2]
+            rib = k % 2
+            # a soft sheen down the lit side (the front-left as you face it)
+            u = c.p[0] - cx if c.face in ("north", "south") else cz - c.p[2]
+            sheen = (c.face in ("north", "east")) and 0.5 < u < 4.5
+            if sheen:
+                return ("blade", 3 if rib else 2)
+            return ("fish_silver", 3 if rib else 2)
+        tank = Paint("fish_silver", 3, noise=0, decal=corrugated, grad=0.6)
+        cyl(m, "tank", (cx, cz), d, 5, 25.5, tank)
+        m.group("lid")
+        cyl(m, "lid_rim", (cx, cz), d + 1, 25.5, 26.5, Paint("blade", 2, "metal", noise=0.02, rim=1.4))
+        cyl(m, "lid", (cx, cz), 11, 26.5, 27.25, Paint("fish_silver", 3, "metal", noise=0.03, rim=1.2))
+        cyl(m, "lid", (cx, cz), 8, 27.25, 28, Paint("blade", 2, "metal", noise=0.03, rim=1.2))
+        ring(m, "strainer_rim", (cx, cz), 6, 4, 28, 28.75, Paint("fish_silver", 2, "metal", rim=1.3))
+        cyl(m, "strainer", (cx, cz), 4, 28, 28.25,
+            Paint("steel", 2, noise=0, decal=lambda c: ("steel", 1) if (c.i[0] + c.i[2]) % 2 else ("steel", 3)))
+        m.group("downpipe")
+        pipe = Paint("porcelain", 3, noise=0.01, rim=1.3)
+        m.box("downpipe", (7, 29.75, 12.5), (9, 32, 14.5), pipe)
+        m.box("downpipe_shoe", (7.25, 28.75, 10.5), (8.75, 29.75, 14.25), pipe)
         m.group("tap")
-        m.box("tap_pipe", (7.5, 4, 0), (8.5, 5, 1.5), Paint("brass", 2, "metal"))
-        m.box("tap", (7.25, 3, -0.5), (8.75, 5.25, 0.5), Paint("brass", 3, "metal", rim=1.3))
-        m.box("tap_handle", (6.5, 5.25, -0.25), (9.5, 5.75, 0.25), flat("tomato", 2))
-        m.box("drip", (7.75, 2, -0.25), (8.25, 2.5, 0.25), flat("water", 4))
+        brass = Paint("brass", 3, "metal", rim=1.4)
+        front = cz - d / 2
+        m.box("tap_pipe", (7.5, 9, front - 1.5), (8.5, 10, front), Paint("brass", 2, "metal"))
+        m.box("tap", (7.25, 8.25, front - 2.5), (8.75, 10.25, front - 1.5), brass)
+        m.box("tap_spout", (7.5, 7.5, front - 2.25), (8.5, 8.25, front - 1.75), Paint("brass", 2, "metal"))
+        m.box("tap_handle", (6.25, 10.25, front - 2.25), (9.75, 10.75, front - 1.75), flat("tomato", 2, rim=1.2))
+        m.box("drip", (7.75, 6.75, front - 2.25), (8.25, 7.25, front - 1.75), flat("water", 4))
+        bucket = Paint("water", 3, "lacquer", noise=0.01, rim=1.3,
+                       decal=lambda c: ("water", 1 if (c.i[0] + c.i[2]) % 3 else 2) if c.face == "up" else None)
+        cyl(m, "bucket", (8, front - 2), 4, 5, 6.75, bucket)
+        m.box("bucket_handle", (5.75, 6.75, front - 2.25), (6.25, 7.75, front - 1.75), flat("steel", 4))
+        m.box("bucket_handle", (9.75, 6.75, front - 2.25), (10.25, 7.75, front - 1.75), flat("steel", 4))
         m.group("overflow")
-        m.box("overflow", (15, 17, 7.5), (16, 25.5, 8.5), flat("porcelain", 3, rim=1.2))
-        m.box("overflow_elbow", (15, 16, 7.5), (16.75, 17, 8.5), flat("porcelain", 3, rim=1.2))
+        m.box("overflow", (cx + d / 2, 17, cz - 0.5), (cx + d / 2 + 1, 24.5, cz + 0.5), pipe)
+        m.box("overflow_elbow", (cx + d / 2, 16, cz - 0.5), (cx + d / 2 + 1.75, 17, cz + 0.5), pipe)
 
     m = centred("rainwater_tank", draw, (0, 0), (0, 0))
     return display(m, (1, 2, 1), 0)
@@ -656,28 +741,47 @@ def frangipani_tree():
         return (x, y + length * math.cos(a), z + length * math.sin(a))
 
     def rosette(m, tx, ty, tz, seed):
-        leaf = Paint("leaf", 1, noise=0.03, rim=0.8, decal=lambda c: ("leaf", 2) if c.face == "up" and c.i[0] % 3 == 0 else None)
+        """Six long leaves round the tip (four drooping, two lying flat across the diagonals) and two flowers on
+        top: five white petals round a yellow heart (pink-flushed on some branches)."""
+        leaf = Paint("leaf", 1, noise=0.03, rim=0.9,
+                     decal=lambda c: ("leaf", 2) if c.face == "up" and (c.i[0] + c.i[2]) % 3 == 0 else
+                     ("sprout", 2) if c.face == "up" and (c.i[0] * 7 + c.i[2]) % 11 == 0 else None)
         for k, (dx, dz) in enumerate(((1, 0), (-1, 0), (0, 1), (0, -1))):
             ln = 6 + int(h3(seed, k, 0, 3) * 2)
-            y = ty + 0.5 + (k % 2) * 0.5
+            y = ty + 0.25 + (k % 2) * 0.5
             if dx:
                 x0, x1 = (tx + 0.5, tx + 0.5 + ln) if dx > 0 else (tx - 0.5 - ln, tx - 0.5)
-                m.box("leaf", (x0, y, tz - 1.5), (x1, y + 0.75, tz + 1.5), leaf,
+                m.box("leaf", (x0, y, tz - 1.75), (x1, y + 0.75, tz + 1.75), leaf,
                       rotation=("z", 22.5 * -dx, (tx, y, tz)))
             else:
                 z0, z1 = (tz + 0.5, tz + 0.5 + ln) if dz > 0 else (tz - 0.5 - ln, tz - 0.5)
-                m.box("leaf", (tx - 1.5, y, z0), (tx + 1.5, y + 0.75, z1), leaf,
+                m.box("leaf", (tx - 1.75, y, z0), (tx + 1.75, y + 0.75, z1), leaf,
                       rotation=("x", 22.5 * dz, (tx, y, tz)))
-        # the flowers on top: white stars with yellow hearts, two to a cluster (one box each, the heart painted)
-        for (dx, dz, dy) in ((1, 0.75, 0), (-1.25, -1, 0.25)):
-            fx, fy, fz = tx + dx, ty + 1.75 + dy, tz + dz
+        # two flatter leaves across the diagonals fill the gaps of the cross
+        dark = Paint("leaf_dark", 2, noise=0.03, rim=0.9)
+        ang = 45 if seed % 2 else -45
+        m.box("leaf", (tx - 5.5, ty + 1.25, tz - 1.25), (tx + 5.5, ty + 2, tz + 1.25), dark, rotation=("y", ang, (tx, ty + 1.25, tz)))
+        pink = seed % 3 == 1
+        for (dx, dz, dy) in ((1.5, 1, 0), (-1.5, -1, 0.5)):
+            fx, fz = math.floor(tx + dx) + 0.5, math.floor(tz + dz) + 0.5
+            fy = ty + 2 + dy
 
-            def bloom(c, fx=fx, fz=fz):
-                if c.face == "up" and math.floor(c.p[0]) == math.floor(fx) and math.floor(c.p[2]) == math.floor(fz):
-                    return ("corn", 3)
+            def bloom(c, fx=fx, fz=fz, fy=fy):
+                u, v = int(math.floor(c.p[0] - (fx - 1.5))), int(math.floor(c.p[2] - (fz - 1.5)))
+                if c.face == "up":
+                    if (u, v) == (1, 1):
+                        return ("corn", 3)
+                    if u == 1 or v == 1 or (u, v) == (2, 0):
+                        return ("sakura", 3) if pink and (u + v) % 2 else None
+                    return ("leaf", 2)
+                if c.face in SIDE_FACES:
+                    w = u if c.face in ("north", "south") else v
+                    if w != 1 and not (c.face in ("north", "east") and w == 2 and (u, v) in ((2, 0),)):
+                        return ("leaf", 1)                  # between the petals
+                    return ("sakura", 2) if pink else None
                 return None
-            m.box("flower", (fx - 1.25, fy, fz - 1.25), (fx + 1.25, fy + 0.5, fz + 1.25),
-                  Paint("porcelain", 4, noise=0, rim=0.8, decal=bloom))
+            m.box("flower", (fx - 1.5, fy, fz - 1.5), (fx + 1.5, fy + 0.75, fz + 1.5),
+                  Paint("porcelain", 4, noise=0, rim=0.9, decal=bloom))
 
     def draw(m):
         m.group("ground")
