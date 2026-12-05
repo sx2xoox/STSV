@@ -14,3 +14,5 @@ PIECES = {**_room.PIECES, **_kitchen.PIECES, **_yard.PIECES}
 ALL = {k: v[0] for k, v in PIECES.items()}
 SIZES = {k: v[1] for k, v in PIECES.items()}
 REAL = {**getattr(_room, "REAL", {}), **getattr(_kitchen, "REAL", {}), **getattr(_yard, "REAL", {})}
+# spinning parts (the fan's blades): name -> (builder, piece, position); their own models, not pieces
+PARTS = {**getattr(_room, "PARTS", {}), **getattr(_kitchen, "PARTS", {}), **getattr(_yard, "PARTS", {})}

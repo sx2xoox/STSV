@@ -923,7 +923,8 @@ PIECES = {
 # spinning parts of the pieces (their own models, placed and turned by the plugin: the yml's furniture.parts);
 # not furniture by themselves, so not in PIECES (the furniture list and its tests)
 PARTS = {
-    "pedestal_fan_blades": pedestal_fan_blades,
+    # name: (builder, the piece it belongs to, where its centre (8, 8, 8) goes in the piece's model)
+    "pedestal_fan_blades": (pedestal_fan_blades, "pedestal_fan", FAN_BLADES_AT),
 }
 
 ALL = {k: v[0] for k, v in PIECES.items()}

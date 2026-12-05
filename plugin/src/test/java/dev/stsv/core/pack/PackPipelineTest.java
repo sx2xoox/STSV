@@ -164,8 +164,8 @@ class PackPipelineTest {
             "duck_squeak", "duck_squeak_burst",
             "wagasa",                                           // the parasol's struts, tilted up to its canopy
             // retro furniture: the kettle's spout, the radio's aerial, the clothes prop, the phone's dial face, the dresser's wing
-            // mirrors, the fan's tilted head, the lid leant on the small jar, the washboard in the tub, the TV's rabbit ears, the lamp's arm
-            "brass_kettle", "cassette_radio", "clothesline", "dial_phone", "dresser", "electric_fan", "jangdokdae", "washtub",
+            // mirrors, the lid leant on the small jar, the washboard in the tub, the TV's rabbit ears, the lamp's arm
+            "brass_kettle", "cassette_radio", "clothesline", "dial_phone", "dresser", "jangdokdae", "washtub",
             "crt_tv", "street_lamp",
             // 브리즈번 가구: leaning backs and cushions, lattice laths, raked stand arms, louvres, the hoist's arms, A-frame legs,
             // the lounger's backrest, the monobloc's legs, frangipani limbs and leaves, the pineapple's crown, monstera leaves
