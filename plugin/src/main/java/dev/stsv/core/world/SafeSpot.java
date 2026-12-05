@@ -51,4 +51,22 @@ public final class SafeSpot {
         if (feetOccluding || headOccluding) return false;
         return !ARRIVAL_HAZARD.contains(feet) && !ARRIVAL_HAZARD.contains(head) && (below == null || !ARRIVAL_HAZARD.contains(below));
     }
+
+    /** Where a nether scan starts: below the bedrock roof (127) and the netherrack under it. */
+    public static final int NETHER_TOP = 110;
+
+    /**
+     * The ground height of a nether column for /네더, or Integer.MIN_VALUE: scanning down from top, the first block
+     * that is {@link #safe} ground with a third block of air above the head too (so not a sealed pocket in the
+     * netherrack); lava, magma and bedrock are never ground (see HAZARD).
+     */
+    public static int netherFloor(java.util.function.IntFunction<Material> at, java.util.function.IntPredicate solid,
+                                  int top, int minY, int maxY) {
+        for (int y = top; y > minY + 1; y--) {
+            Material ground = at.apply(y);
+            if (!solid.test(y)) continue;
+            if (safe(ground, true, at.apply(y + 1), at.apply(y + 2), y, minY, maxY) && AIR.contains(at.apply(y + 3))) return y;
+        }
+        return Integer.MIN_VALUE;
+    }
 }

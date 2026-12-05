@@ -86,6 +86,16 @@ commands:
     aliases: [wild, 야생]
     usage: /야생월드
     permission: stsv.travel
+  네더:
+    description: 야생월드의 지옥 무작위 위치로 이동
+    aliases: [지옥, nether]
+    usage: /네더
+    permission: stsv.travel
+  엔더:
+    description: 야생월드의 엔드 스폰(흑요석 발판)으로 이동
+    aliases: [엔드]
+    usage: /엔더
+    permission: stsv.travel
   후원:
     description: 후원 상점 (후원 재화로 사는 꾸미기 상품, 구매 내역)
     aliases: [donate, 후원상점]

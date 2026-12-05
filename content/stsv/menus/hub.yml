@@ -72,7 +72,7 @@ hub:
       material: OAK_SAPLING
       art: hub:wild
       name: "<white>야생월드로"
-      lore: ["<gray>자원 캐는 곳 · 보호 없음", "<gray>지옥 · 엔드는 포털로", "<yellow>우클릭: 다른 무작위 위치 <dark_gray>(야생월드에서)", "<dark_gray>{warmup}초 가만히 · 재사용 {cooldown}초"]
+      lore: ["<gray>자원 캐는 곳 · 보호 없음", "<gray>지옥 · 엔드: <white>/네더 · /엔더", "<yellow>우클릭: 다른 무작위 위치 <dark_gray>(야생월드에서)", "<dark_gray>{warmup}초 가만히 · 재사용 {cooldown}초"]
     t:
       action: "hub:suggest:tpa|suggest:tpahere"
       icon: stsv:gui/blank
@@ -175,7 +175,7 @@ hub_money:
       material: OAK_SAPLING
       art: hub:wild
       name: "<white>야생월드로"
-      lore: ["<gray>자원 캐는 곳 · 보호 없음", "<gray>지옥 · 엔드는 포털로", "<yellow>우클릭: 다른 무작위 위치 <dark_gray>(야생월드에서)", "<dark_gray>{warmup}초 가만히 · 재사용 {cooldown}초"]
+      lore: ["<gray>자원 캐는 곳 · 보호 없음", "<gray>지옥 · 엔드: <white>/네더 · /엔더", "<yellow>우클릭: 다른 무작위 위치 <dark_gray>(야생월드에서)", "<dark_gray>{warmup}초 가만히 · 재사용 {cooldown}초"]
     t:
       action: "hub:suggest:tpa|suggest:tpahere"
       icon: stsv:gui/blank
@@ -327,7 +327,7 @@ hub_style:
       material: OAK_SAPLING
       art: hub:wild
       name: "<white>야생월드로"
-      lore: ["<gray>자원 캐는 곳 · 보호 없음", "<gray>지옥 · 엔드는 포털로", "<yellow>우클릭: 다른 무작위 위치 <dark_gray>(야생월드에서)", "<dark_gray>{warmup}초 가만히 · 재사용 {cooldown}초"]
+      lore: ["<gray>자원 캐는 곳 · 보호 없음", "<gray>지옥 · 엔드: <white>/네더 · /엔더", "<yellow>우클릭: 다른 무작위 위치 <dark_gray>(야생월드에서)", "<dark_gray>{warmup}초 가만히 · 재사용 {cooldown}초"]
     t:
       action: "hub:suggest:tpa|suggest:tpahere"
       icon: stsv:gui/blank
@@ -437,7 +437,7 @@ hub_rank:
       material: OAK_SAPLING
       art: hub:wild
       name: "<white>야생월드로"
-      lore: ["<gray>자원 캐는 곳 · 보호 없음", "<gray>지옥 · 엔드는 포털로", "<yellow>우클릭: 다른 무작위 위치 <dark_gray>(야생월드에서)", "<dark_gray>{warmup}초 가만히 · 재사용 {cooldown}초"]
+      lore: ["<gray>자원 캐는 곳 · 보호 없음", "<gray>지옥 · 엔드: <white>/네더 · /엔더", "<yellow>우클릭: 다른 무작위 위치 <dark_gray>(야생월드에서)", "<dark_gray>{warmup}초 가만히 · 재사용 {cooldown}초"]
     t:
       action: "hub:suggest:tpa|suggest:tpahere"
       icon: stsv:gui/blank

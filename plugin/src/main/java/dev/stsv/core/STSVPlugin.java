@@ -161,11 +161,16 @@ public final class STSVPlugin extends JavaPlugin {
             else sender.sendMessage(dev.stsv.core.util.Lang.msg("common.players-only"));
             return true;
         });
-        for (String name : new String[]{"건축월드", "야생월드"}) {
+        for (String name : new String[]{"건축월드", "야생월드", "네더", "엔더"}) {
             PluginCommand travel = getCommand(name);
             if (travel != null) travel.setExecutor((sender, cmdObj, label, args) -> {
                 if (sender instanceof org.bukkit.entity.Player p) {
-                    worlds.travel(p, cmdObj.getName().equals("야생월드") ? dev.stsv.core.world.WorldRules.Kind.WILD : dev.stsv.core.world.WorldRules.Kind.BUILD);
+                    worlds.travel(p, switch (cmdObj.getName()) {
+                        case "야생월드" -> dev.stsv.core.world.WorldRules.Kind.WILD;
+                        case "네더" -> dev.stsv.core.world.WorldRules.Kind.NETHER;
+                        case "엔더" -> dev.stsv.core.world.WorldRules.Kind.END;
+                        default -> dev.stsv.core.world.WorldRules.Kind.BUILD;
+                    });
                 } else sender.sendMessage(dev.stsv.core.util.Lang.msg("common.players-only"));
                 return true;
             });

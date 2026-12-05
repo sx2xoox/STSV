@@ -443,13 +443,23 @@ public final class WorldsModule implements StsvModule, Listener {
 
 
     // ------------------------------------------------------------------------------------------
-    // Travel: /건축월드, /야생월드
+    // Travel: /건축월드, /야생월드, /네더, /엔더
     // ------------------------------------------------------------------------------------------
 
     public void travel(Player p, WorldRules.Kind to) {
-        boolean wild = to == WorldRules.Kind.WILD;
-        World target = wild ? wildWorld() : buildWorld();
-        String name = Lang.raw(wild ? "worlds.wild" : "worlds.build");
+        boolean wild = to != WorldRules.Kind.BUILD;   // the wild world, its nether or its end: one shared cooldown
+        World target = switch (to) {
+            case WILD -> wildWorld();
+            case NETHER -> world(PortalLinks.Dest.NETHER);
+            case END -> world(PortalLinks.Dest.END);
+            default -> buildWorld();
+        };
+        String name = Lang.raw(switch (to) {
+            case WILD -> "worlds.wild";
+            case NETHER -> "worlds.wild-nether";
+            case END -> "worlds.wild-end";
+            default -> "worlds.build";
+        });
         if (target == null) {
             p.sendMessage(Lang.msg(resetting ? "worlds.resetting" : "worlds.no-wild"));
             return;
@@ -469,7 +479,7 @@ public final class WorldsModule implements StsvModule, Listener {
             return;
         }
         int seconds = admin ? 0 : rules.warmup();
-        if (seconds > 0) p.sendMessage(Lang.msg(wild ? "worlds.warmup-wild" : "worlds.warmup", "world", name, "seconds", seconds));
+        if (seconds > 0) p.sendMessage(Lang.msg(wild && to != WorldRules.Kind.END ? "worlds.warmup-wild" : "worlds.warmup", "world", name, "seconds", seconds));
         warmup(p, seconds, left -> Lang.mm("worlds.countdown", "world", name, "seconds", left), () -> go(p, to), null);
     }
 
@@ -547,6 +557,34 @@ public final class WorldsModule implements StsvModule, Listener {
     }
 
     private void go(Player p, WorldRules.Kind to) {
+        if (to == WorldRules.Kind.NETHER || to == WorldRules.Kind.END) {
+            World target = world(to == WorldRules.Kind.NETHER ? PortalLinks.Dest.NETHER : PortalLinks.Dest.END);
+            if (target == null) {
+                p.sendMessage(Lang.msg(resetting ? "worlds.resetting" : "worlds.no-wild"));
+                return;
+            }
+            if (to == WorldRules.Kind.END) {
+                // the end spawn platform, as an end portal would: rebuilt where it is missing
+                endPlatform(target);
+                lastWildTrip.put(p.getUniqueId(), System.currentTimeMillis());
+                arrive(p, new Location(target, PortalLinks.ARRIVE_X, PortalLinks.ARRIVE_Y, PortalLinks.ARRIVE_Z, PortalLinks.ARRIVE_YAW, 0));
+                return;
+            }
+            HudModule.flash(p, Lang.mm("worlds.searching"));
+            netherSpot(target, 0).exceptionally(err -> {
+                plugin.getLogger().warning("[월드] 지옥 자리 찾기 실패: " + err.getMessage());
+                return null;
+            }).thenAccept(spot -> {
+                if (!p.isOnline()) return;
+                if (spot == null) {
+                    p.sendMessage(Lang.msg("worlds.no-spot"));
+                    return;
+                }
+                lastWildTrip.put(p.getUniqueId(), System.currentTimeMillis());
+                arrive(p, spot);
+            });
+            return;
+        }
         if (to == WorldRules.Kind.WILD) {
             World wild = wildWorld();
             if (wild == null) {
@@ -621,6 +659,26 @@ public final class WorldsModule implements StsvModule, Listener {
         List<int[]> plan = WildSpotRules.plan(candidates, xz -> w.isChunkGenerated(xz[0] >> 4, xz[1] >> 4), rules.tries(),
                 spots.settings().fallbackGenerate());
         return tryColumns(w, plan, 0);
+    }
+
+    /**
+     * A random safe spot in the wild nether: a column of the wild world's ring scaled down by 8 (as a nether portal
+     * would), inside the border, scanned downward from under the bedrock roof for ground with open air above
+     * (SafeSpot#netherFloor). worlds.wild-random.tries columns at most; null when none was safe.
+     */
+    private CompletableFuture<Location> netherSpot(World n, int i) {
+        if (i >= rules.tries() || resetting || !n.equals(world(PortalLinks.Dest.NETHER))) return CompletableFuture.completedFuture(null);
+        int[] xz = rules.randomColumn(ThreadLocalRandom.current(), 0, 0);
+        int x = Math.floorDiv(xz[0], 8), z = Math.floorDiv(xz[1], 8);
+        if (!n.getWorldBorder().isInside(new Location(n, x + 0.5, 64, z + 0.5))) return netherSpot(n, i + 1);
+        return n.getChunkAtAsync(x >> 4, z >> 4).thenCompose(chunk -> {
+            if (resetting || !n.equals(world(PortalLinks.Dest.NETHER))) return CompletableFuture.completedFuture(null);
+            int y = SafeSpot.netherFloor(yy -> n.getBlockAt(x, yy, z).getType(), yy -> n.getBlockAt(x, yy, z).getType().isSolid(),
+                    Math.min(SafeSpot.NETHER_TOP, n.getMaxHeight() - 4), n.getMinHeight(), n.getMaxHeight());
+            if (y == Integer.MIN_VALUE) return netherSpot(n, i + 1);
+            return CompletableFuture.completedFuture(new Location(n, x + 0.5, y + 1, z + 0.5,
+                    ThreadLocalRandom.current().nextFloat() * 360 - 180, 0));
+        });
     }
 
     private CompletableFuture<Location> tryColumns(World w, List<int[]> plan, int i) {
