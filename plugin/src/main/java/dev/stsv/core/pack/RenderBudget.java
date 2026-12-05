@@ -61,7 +61,7 @@ public final class RenderBudget {
             Map.entry("stsv:phantom_gt_door_l", new Object[]{4000, "쇼케이스 팬텀 GT 문 (예산 없음)"}),
             Map.entry("stsv:phantom_gt_door_r", new Object[]{4000, "쇼케이스 팬텀 GT 문 (예산 없음)"}),
             Map.entry("stsv:wheel_phantom", new Object[]{2000, "쇼케이스 팬텀 GT 바퀴 (예산 없음)"}),
-            // 후원 차 6종: 1블록 16픽셀에 기울인 판 + 텍스처로 디테일을 올림 (차체 1600 · 바퀴 130까지, 문은 부품 예산 안)
+            // 후원 차 7종: 1블록 16픽셀에 기울인 판 + 텍스처로 디테일을 올림 (차체 1600 · 바퀴 130까지, 문은 부품 예산 안)
             Map.entry("stsv:muscle_car", new Object[]{1600, "후원 머슬카 몸체"}),
             Map.entry("stsv:wheel_muscle", new Object[]{130, "후원 머슬카 바퀴"}),
             Map.entry("stsv:concept_ev", new Object[]{1600, "후원 콘셉트 EV 몸체"}),
@@ -74,6 +74,8 @@ public final class RenderBudget {
             Map.entry("stsv:wheel_sidecar", new Object[]{130, "후원 사이드카 바퀴"}),
             Map.entry("stsv:sushi_carnival", new Object[]{1600, "후원 초밥 카니발 몸체"}),
             Map.entry("stsv:wheel_sushi_carnival", new Object[]{130, "후원 초밥 카니발 바퀴"}),
+            Map.entry("stsv:harley_cruiser", new Object[]{1600, "후원 할리데이비슨 몸체"}),
+            Map.entry("stsv:wheel_harley", new Object[]{130, "후원 할리데이비슨 바퀴"}),
             // 비밀 임무 보상 검은 세단 · 요원 K: 후원 차와 같은 방식 (16px, 기울인 판 + 텍스처), 서버에 몇 대 없는 차
             Map.entry("stsv:agent_sedan", new Object[]{1600, "비밀 임무 보상 검은 세단 몸체"}),
             Map.entry("stsv:wheel_agent_sedan", new Object[]{130, "비밀 임무 보상 검은 세단 바퀴"}),

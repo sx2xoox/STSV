@@ -42,7 +42,7 @@ categories:
   cars:
     name: "후원 차량"
     icon: "stsv:gui/don_car"
-    products: [hyper_car, grand_sedan, luxury_suv, classic_roadster, muscle_car, concept_ev, retro_camper, sidecar_bike, sushi_carnival]
+    products: [hyper_car, grand_sedan, luxury_suv, classic_roadster, muscle_car, concept_ev, retro_camper, sidecar_bike, sushi_carnival, harley_cruiser]
   banners:
     name: "칭호 배너"
     icon: "stsv:gui/flag"
@@ -140,6 +140,13 @@ products:
       - "<gray>4인승 전기 콘셉트카 · 걸윙 도어 · 통유리 캐노피"
       - "<white>11블록/초 <gray>· 조용함 · 짐칸 없음"
     item: stsv:concept_ev
+  harley_cruiser:
+    name: "할리데이비슨"
+    price: 120          # 12,000원
+    description:
+      - "<gray>2인승 V트윈 크루저 · 쌍발 직관 배기"
+      - "<white>11블록/초 <gray>· 기울며 달림 · 짐칸 없음"
+    item: stsv:harley_cruiser
 
   # 칭호 배너: 칭호와 닉네임을 움직이는 판에 담아 채팅 · 탭 목록 · 머리 위에 보여 줌. 상점 칸에 내 이름으로 미리보기가 나옴
   banner_fire:

@@ -82,6 +82,7 @@ class PackPipelineTest {
             "sushi_carnival_roof_r_tree",
             // 비밀 임무 보상 검은 세단 · 요원 K: LED eyes, the tail bar, the blue sill lines, the dash screen
             "agent_sedan",
+            "harley_cruiser",   // 후원 할리데이비슨: the headlamp, the passing lamps, the tail lamp
             // 미완의 질주 (숨은 비밀 '폐차고의 주인' 의 차): headlamps, tail lamps
             "racer_coupe",
             // 장기알까기: the aim dot and the power ring (models/minigame_extra.py)
@@ -206,7 +207,9 @@ class PackPipelineTest {
             "police_car_lamp_head", "sports_car_lamp_head", "tuner_car_lamp_head", "hyper_car_lamp_head", "grand_sedan_lamp_head",
             "luxury_suv_lamp_head", "light_truck_lamp_head", "golf_cart_lamp_head", "power_tiller_lamp_head", "tractor_lamp_head",
             "combine_lamp_head", "classic_roadster_lamp_head", "retro_camper_lamp_head", "muscle_car_lamp_head", "concept_ev_lamp_head",
-            "sushi_carnival_lamp_head", "agent_sedan_lamp_head",
+            "sushi_carnival_lamp_head", "agent_sedan_lamp_head", "harley_cruiser_lamp_head",
+            // 후원 할리데이비슨: the raked fork, the finned cylinders in their vee, the fenders' and tyres' arcs
+            "harley_cruiser", "wheel_harley",
             // 검은 세단 · 요원 K: the screen, rear window and pillars (22.5 / 45 degrees), the doors' crease; 요원의 코트: the tails
             "agent_sedan", "agent_sedan_door_fl", "agent_sedan_door_fr", "agent_sedan_door_rl", "agent_sedan_door_rr", "agent_coat",
             // 미완의 질주: the screen, hatch glass and pillars (22.5 / 45 degrees), the doors' crease, the cage's stays, its headlamp beam

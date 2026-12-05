@@ -965,6 +965,41 @@
       }
     ]
   },
+  "vehicle.harley_cruiser.horn": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/harley_cruiser_horn"
+      }
+    ]
+  },
+  "vehicle.harley_cruiser.horn_end": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/harley_cruiser_horn_end"
+      }
+    ]
+  },
+  "vehicle.harley_cruiser.engine": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/harley_cruiser_engine"
+      }
+    ]
+  },
+  "vehicle.harley_cruiser.engine_start": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/harley_cruiser_engine_start"
+      }
+    ]
+  },
+  "vehicle.harley_cruiser.engine_stop": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/harley_cruiser_engine_stop"
+      }
+    ]
+  },
   "ability.pyro.cast": {
     "sounds": [
       {

@@ -56,7 +56,8 @@ class SportFeelTest {
                 ConfigurationSection s = y.getConfigurationSection(id + ".vehicle");
                 if (s == null || id.equals("sports_car") || id.equals("tuner_car") || id.equals("hyper_car") || id.equals("phantom_gt")
                         || id.equals("classic_roadster") || id.equals("muscle_car") || id.equals("concept_ev")
-                        || id.equals("racer_coupe")) continue;   // the fast cars (쇼케이스 팬텀 GT, 후원 차 3대, 숨은 비밀의 미완의 질주 too)
+                        || id.equals("harley_cruiser")
+                        || id.equals("racer_coupe")) continue;   // the fast cars (쇼케이스 팬텀 GT, 후원 차 4대, 숨은 비밀의 미완의 질주 too)
                 VehicleSpec v = VehicleSpec.parse(s, "stsv", m -> true);
                 assertFalse(v.extras().overCap(), id);
                 assertTrue(v.acceleration() < car.acceleration(), id + " gets going slower than the sports car");

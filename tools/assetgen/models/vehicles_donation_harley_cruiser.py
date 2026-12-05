@@ -545,17 +545,17 @@ def _frame(m, ctx):
             return bar_decal(c)
         m.box("peg", (lo, 5.2, -11.6), (hi, 6.2, -10.4), flat("hd_chrome", 5)(decal=peg))
     m.box("seat_post", (-0.6, 2.7, 4.8), (0.6, 13.0, 6.0), FRAME)
-    m.box("pivot", (-HW - 1.05, WY - 0.9, 4.2), (HW + 1.05, WY + 0.9, 5.6), FRAME)
+    m.box("pivot", (-HW - 0.95, WY - 0.9, 4.2), (HW + 0.95, WY + 0.9, 5.6), FRAME)
     # the rear calliper on the left, the brake and shift pedals
     m.box("calliper", (-HW - 0.35, WY + 0.6, ZR - 3.0), (-HW + 0.1, WY + 2.2, ZR - 1.2), solid("hd_engine", 0.6, 0.35, 0.1))
     rod(m, "brake_pedal", (5.7, -10.0), (5.7, -13.6), 0.5, BAR, x=(5.0, 5.5))
-    m.box("brake_pad", (4.7, 5.4, -14.2), (6.0, 5.95, -13.3), BAR)
+    m.box("brake_pad", (4.7, 5.4, -14.2), (6.0, 6.05, -13.3), BAR)
     rod(m, "shift_lever", (5.7, -10.0), (5.7, -13.6), 0.5, BAR, x=(-5.5, -5.0))
     m.box("shift_peg", (-6.0, 5.6, -14.0), (-4.6, 6.2, -13.4), BAR)
     # the belt on the left: a black band from the transmission's pulley to the rear wheel's, under a black guard
     m.box("belt", (-HW - 0.3, WY + 0.75, 3.0), (-HW + 0.05, WY + 1.35, ZR), solid("hd_rubber", 0.4, 0.25, 0.1))
     m.box("belt", (-HW - 0.3, WY - 1.35, 3.0), (-HW + 0.05, WY - 0.75, ZR), solid("hd_rubber", 0.4, 0.25, 0.1))
-    m.box("pulley", (-HW - 0.35, WY - 2.6, ZR - 2.6), (-HW + 0.05, WY + 2.6, ZR + 2.6), solid("hd_engine", 0.6, 0.25, 0.1))
+    m.box("pulley", (-HW - 0.4, WY - 2.6, ZR - 2.6), (-HW + 0.0, WY + 2.6, ZR + 2.6), solid("hd_engine", 0.6, 0.25, 0.1))
 
 
 V_BASE = {"front": (8.4, -5.6), "rear": (8.4, -1.4)}       # each cylinder's foot (y, z)
@@ -661,11 +661,11 @@ def _exhaust(m, ctx):
     # the front header: out of the front head's right side, then down in front of the engine to the lower pipe
     fz = -9.35
     m.box("header", (1.2, 11.2, fz - 0.6), (px + w, 12.4, fz + 0.6), pipe)
-    m.box("header", (px - w, lo_y - w, fz - w), (px + w, 11.2, fz + w), pipe)
+    m.box("header", (px - w + 0.05, lo_y, fz - w + 0.05), (px + w - 0.05, 11.2, fz + w - 0.05), pipe)
     # the rear header: out of the rear head's right side, down behind the air cleaner to the upper pipe
     rz = 1.05
     m.box("header", (1.4, 11.2, rz - 0.6), (px + w, 12.4, rz + 0.6), pipe)
-    m.box("header", (px - w, hi_y - w, rz - w), (px + w, 11.2, rz + w), pipe)
+    m.box("header", (px - w + 0.05, hi_y, rz - w + 0.05), (px + w - 0.05, 11.2, rz + w - 0.05), pipe)
     for y, z0 in ((lo_y, fz - w), (hi_y, rz - w)):
         m.box("pipe", (px - w, y - w, z0), (px + w, y + w, PIPE_END - 0.6), pipe)
 
