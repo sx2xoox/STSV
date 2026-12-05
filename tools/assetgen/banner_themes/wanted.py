@@ -342,6 +342,129 @@ CHAT_WHIP = (5, 7, 8, 8, 7, 5, 4, 6, 5, 4, 5, 4)                      # the loos
 HOLE_K = (8, 5, 4)
 
 
+SOOT = (20, 14, 10)
+WALL = (46, 30, 20)                                     # the hole's far inner side, where the light reaches
+SPARK = ((255, 250, 214), (255, 196, 84), (246, 120, 40), (184, 54, 26), (96, 30, 18))   # a spark by its age: cooling
+FLASH = ((255, 226, 130), (255, 170, 64), (246, 110, 36), (200, 56, 26))                 # the impact: centre outward
+
+
+def shot(px, G, P, dim, on_paper, x0, cx, hy, age, n):
+    """one bullet through the paper at (cx, hy), age steps after it hit. age 0: the impact (a hot flash, sparks
+    leaving it). Then a ragged hole (black, its far inner side lit), a ring of soot, petals
+    of paper bent outward by the bullet, an ember smouldering on the rim, sparks falling and cooling, shreds of
+    paper tumbling down (they flip: pale face, dark face), a puff of dust, then smoke rising and curling off; the
+    hole closes again from its rim (CHAT_LIFE). Everything behind the words is kept dark (dim)."""
+    sd = 907 + 31 * n + 7 * ((x0 - G.TILE0) // 64)
+    side = 1 if n == 0 else -1
+    inside = lambda x, y: x0 <= x < min(x0 + 64, G.R0) and 0 <= y <= 17
+    ok = lambda x, y: inside(x, y) and on_paper(x, y)
+    life = CHAT_LIFE[age]
+
+    def put(x, y, c, cap=0.14):
+        if inside(x, y): P(x, y, dim(x, y, c, cap))
+
+    def over(x, y, c, t, cap=0.14):
+        if ok(x, y): P(x, y, dim(x, y, C.lerp(px[x, y][:3], c, t), cap))
+
+    sparks = [(side * (0.6 + 1.9 * rnd(k, 0, sd)) * (1 if k % 3 else -1), -1.6 + 2.2 * rnd(k, 1, sd)) for k in range(7)]
+    if age == 0:                                                       # the impact: a hot flash, sparks leaving
+        for a in range(-4, 5):
+            for b in range(-3, 4):
+                d = math.hypot(a, b)
+                ray = (a == 0 or b == 0 or abs(a) == abs(b)) and d < 4.3 - 1.2 * (abs(a) == abs(b))
+                if d < 1.5 or ray: put(cx + a, hy + b, FLASH[min(3, int(d * 0.9))], 0.2)
+        for k, (vx, vy) in enumerate(sparks):
+            for t in (1.2, 2.0):
+                put(round(cx + vx * t * 1.3), round(hy + vy * t * 1.3), SPARK[0 if t > 1.5 else 1], 0.16)
+        return
+
+    # the soot: a scorched ring, ragged, darkest at the hole
+    for a in range(-5, 6):
+        for b in range(-5, 6):
+            d = math.hypot(a, b) - 0.9 * rnd(a + 9, b + 9, sd + 2)
+            if 1.8 < d < 4.6:
+                if ok(cx + a, hy + b):                                 # it shows on the pale paper, hardly on the print
+                    u = min(1.0, C.lum(px[cx + a, hy + b][:3]) / 0.2)
+                    over(cx + a, hy + b, SOOT, 0.75 * life * u * (1 - (d - 1.8) / 2.8) ** 1.3)
+    # the cracks: tears running out of the hole, growing for a step
+    for line in CHAT_CRACKS[:4 if n == 0 else 5][n:]:
+        for k, (a, b) in enumerate(line[:len(line) if age > 1 else 2]):
+            x, y = cx + a * side, hy + b * (1 if hy < 9 else -1)
+            if ok(x, y):
+                u = px[x, y][:3]
+                over(x, y, C.hush(PAPER_D, 0.09 if k < 2 else 0.07) if C.lum(u) < 0.12 else INK, life)
+    # the hole: ragged, black, the far inner side lit (the light comes from the upper left)
+    r = 2.5 if life == 1.0 else 2.5 * life + 0.3
+    hole = {(a, b) for a in range(-3, 4) for b in range(-3, 4)
+            if math.hypot(a, b * 1.05) <= r + 0.75 * (rnd(a + 5, b + 5, sd + 3) - 0.4)}
+    for a, b in hole:
+        x, y = cx + a, hy + b
+        if not inside(x, y) or (not on_paper(x, y) and life < 1.0): continue
+        lit = (a + 1, b + 1) not in hole                               # the inner side the light reaches
+        dark = (a - 1, b - 1) not in hole                              # the paper's shadow inside the hole
+        c = WALL if lit and not dark else HOLE_K
+        u = px[x, y][:3] if px[x, y][3] else HOLE_K
+        P(x, y, C.lerp(u, c, min(1.0, life * 1.25)))
+    # the petals: paper the bullet bent outward, pale where they catch the light
+    if life >= 0.75:
+        for k in range(5):
+            ang = 2 * math.pi * (k + 0.6 * rnd(k, 3, sd)) / 5
+            ln = 1 + int(rnd(k, 4, sd) * 2.2)
+            for j in range(ln):
+                d = r + 0.9 + j
+                x, y = round(cx + d * math.cos(ang)), round(hy + d * math.sin(ang))
+                if (x - cx, y - hy) in hole or not ok(x, y): continue
+                pale = math.cos(ang + 2.36) > -0.2                     # the side towards the light
+                put(x, y, (CORE if pale else PAPER_L) if j == 0 else PAPER_D, 0.13 if pale else 0.10)
+    # an ember on the rim, smouldering: bright, then red, then out
+    if 1 <= age <= 4:
+        for k in range(3):
+            ang = 2 * math.pi * rnd(k, 5, sd) + (0.3 if age > 2 else 0)
+            x, y = round(cx + (r + 0.6) * math.cos(ang)), round(hy + (r + 0.6) * math.sin(ang))
+            if k > 4 - age: continue
+            put(x, y, ((255, 170, 60), (236, 84, 32), (176, 44, 24), (100, 30, 20))[age - 1], 0.16)
+    # sparks: flying on, falling, cooling, with a streak behind while they are fast
+    if age <= 4:
+        for k, (vx, vy) in enumerate(sparks):
+            if age >= 3 and k % 2: continue
+            t = age + 1.2
+            x, y = cx + vx * t * 1.3, hy + vy * t * 1.3 + 0.30 * t * t
+            put(round(x), round(y), SPARK[age], 0.16)
+            if age <= 2:
+                put(round(x - vx * 0.65), round(y - vy * 0.65 - 0.3 * t), SPARK[min(4, age + 2)], 0.12)
+    # shreds of paper: thrown out, then tumbling down, a pale face and a dark one in turn
+    if age <= 6:
+        for k, (vx, vy) in enumerate(CHAT_SHREDS):
+            if age >= 5 and k % 2: continue
+            t = age + 0.5
+            drift = math.sin(t * 1.7 + k) * 0.8 if age > 2 else 0.0
+            x = round(cx + side * vx * min(t, 2.5) * 1.6 + drift)
+            y = round(hy + vy * min(t, 2.0) * 1.6 + 0.28 * t * t)
+            if not inside(x, y) or (x - cx) ** 2 + (y - hy) ** 2 < 7: continue
+            flip = (age + k) % 2
+            put(x, y, (CORE if flip else PAPER_D) if k % 3 else (PAPER_L if flip else PAPER_DD), 0.13)
+            if k % 3 == 0 and flip and inside(x + 1, y): put(x + 1, y, PAPER_D, 0.10)
+    # a puff of dust, spreading and thinning
+    if 1 <= age <= 3:
+        for k in range(9):
+            ang = 2 * math.pi * k / 9 + 0.4 * age
+            d = r + 0.8 + 1.1 * age + rnd(k, 6, sd)
+            x, y = round(cx + d * math.cos(ang)), round(hy + d * math.sin(ang) * 0.8 - 0.4 * age)
+            if inside(x, y) and px[x, y][3]:
+                C.blend(px, G, x, y, dim(x, y, PAPER_L, 0.12), (150, 100, 55)[age - 1])
+    # smoke: rising off the hole, widening, curling, thinning
+    if 2 <= age <= 7:
+        for k in range(5):
+            t = age - 2 + k * 0.7
+            if t > 5.2: continue
+            x = round(cx + side * (0.8 * t + 1.2 * math.sin(t * 1.25 + n)))
+            y = round(hy - 1.0 - 1.15 * t)
+            a = int(200 * (1 - t / 5.4) * (1 - max(0, age - 4) / 4))
+            for dx in ((0,) if t < 2 else (0, side)):
+                if inside(x + dx, y) and px[x + dx, y][3]:
+                    C.blend(px, G, x + dx, y, dim(x + dx, y, (128, 122, 116), 0.10), a)
+
+
 def chat_geo(Geo):
     return C.bar(Geo, TITLE, "scatter")
 
@@ -481,57 +604,8 @@ def chat_frame(G, i):
         for x0 in range(G.TILE0, G.R0, 64):
             for n, (hx, hy, at) in enumerate(CHAT_SHOTS):
                 age = step - at
-                cx = x0 + hx
-                if age < 0 or age >= len(CHAT_LIFE): continue
-                up = hy < 9                                         # at the head, or at the foot (drawn upside down)
-                fy = lambda b: hy + b if up else hy - b
-                ok = lambda x, y: x0 <= x < min(x0 + 64, G.R0) and 0 <= y <= 17 and on_paper(x, y)
-                if age == 0:                                        # the flash: a small star on the paper's edge
-                    ey = 1 if up else 16
-                    for a, b, c in ((0, 0, (255, 255, 244)), (-1, 0, (255, 240, 170)), (1, 0, (255, 240, 170)), (0, -1, (255, 240, 170)),
-                                    (0, 1, (255, 240, 170)), (-2, 0, (255, 190, 90)), (2, 0, (255, 190, 90)), (-3, 0, (236, 130, 50)), (3, 0, (236, 130, 50)),
-                                    (-1, -1, (255, 190, 90)), (1, 1, (255, 190, 90)), (1, -1, (255, 190, 90)), (-1, 1, (255, 190, 90))):
-                        if 0 <= ey + b <= 17 and x0 <= cx + a < G.R0:
-                            C.put(px, G, cx + a, ey + b, dim(cx + a, ey + b, c, 0.14))
-                    continue
-                life = CHAT_LIFE[age]
-                for line in CHAT_CRACKS[:4 if n == 0 else 5][n:]:   # the cracks
-                    for k, (a, b) in enumerate(line[:len(line) if age > 1 else 2]):
-                        x, y = cx + (a if n == 0 else -a), fy(b)
-                        if ok(x, y):
-                            u = px[x, y][:3]
-                            P(x, y, C.lerp(u, C.hush(PAPER_D, 0.085 if k < 2 else 0.065) if C.lum(u) < 0.12 else INK, life))
-                for a, b, lit in CHAT_RIM:                          # the torn rim: pale where the light falls
-                    x, y = cx + a, hy + b
-                    if not ok(x, y): continue
-                    u = px[x, y][:3]
-                    c = (CORE if lit else PAPER_DD) if C.lum(u) > 0.12 else C.hush(CORE, 0.10) if lit else C.hush(PAPER_D, 0.055)
-                    P(x, y, C.lerp(u, c, life))
-                for a, b in CHAT_HOLE:                              # the hole: black
-                    x, y = cx + a, hy + b
-                    if 0 <= y <= 17 and x0 <= x < G.R0 and (on_paper(x, y) or life == 1.0):
-                        u = px[x, y][:3] if px[x, y][3] else (8, 5, 4)
-                        if life < 0.5 and abs(a) + abs(b) > 1: continue          # it closes from its rim
-                        P(x, y, C.lerp(u, HOLE_K, min(1.0, life * 1.2)))
-                if age <= 4:                                        # shreds of paper and dust, flying off and falling
-                    for k, (vx, vy) in enumerate(CHAT_SHREDS):
-                        if age == 4 and k % 2: continue
-                        x = int(round(cx + vx * (age + 0.5) * (1 if n == 0 else -1)))
-                        y = int(round(hy + (vy * age + 0.22 * age * age) * (1 if up or True else -1) + (0 if up else -2 * age * (k % 2))))
-                        if not (x0 <= x < min(x0 + 64, G.R0) and 0 <= y <= 17): continue
-                        if (x - cx) ** 2 + (y - hy) ** 2 < 7: continue
-                        c = (CORE, PAPER_L, PAPER_D)[k % 3] if age < 3 else PAPER_D
-                        P(x, y, dim(x, y, c, 0.14))
-                        if k % 3 == 0 and age < 3 and x0 <= x + 1 < G.R0: P(x + 1, y, dim(x + 1, y, PAPER_D, 0.10))
-                if 2 <= age <= 6:                                   # a wisp of smoke, curling off the hole
-                    for k in range(4):
-                        t = age - 2 + k * 0.8
-                        x = int(round(cx + (3 + 1.4 * t + math.sin(t * 1.3)) * (1 if n == 0 else -1)))
-                        y = int(round(hy + (1.2 * math.sin(t * 0.9) + 0.3 * t) * (1 if up else -1) * (1 if up else 1.6)))
-                        if not (x0 <= x < min(x0 + 64, G.R0) and 2 <= y <= 15 and on_paper(x, y)): continue
-                        u = px[x, y][:3]
-                        if C.lum(u) > 0.12: continue
-                        P(x, y, C.hush(C.lerp(u, (150, 140, 128), 0.5 * (1 - (age - 2) / 6)), 0.09))
+                if 0 <= age < len(CHAT_LIFE):
+                    shot(px, G, P, dim, on_paper, x0, x0 + hx, hy, age, n)
 
     C.gem_pixels(px, {(G.DIV - 3 + k, G.MID - 3 + r): CHAT_SEAL[v] for r, row in enumerate(CHAT_DOT) for k, v in enumerate(row) if v != "."})
     return im
