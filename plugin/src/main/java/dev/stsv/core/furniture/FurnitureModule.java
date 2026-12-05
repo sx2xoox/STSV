@@ -1024,6 +1024,15 @@ public final class FurnitureModule implements StsvModule, Listener {
         }
     }
 
+    /** Switches every spinning part of a piece on or off together (on if any is off); false when it has none. */
+    boolean toggleSpin(Furniture f) {
+        List<ItemDisplay> spin = parts(f).stream().filter(d -> d.getPersistentDataContainer().has(keySpin)).toList();
+        if (spin.isEmpty()) return false;
+        boolean on = spin.stream().anyMatch(d -> !isSpinning(d));
+        for (ItemDisplay d : spin) setSpinning(d, on);
+        return true;
+    }
+
     public boolean isSpinning(ItemDisplay part) {
         return spinning.contains(part.getUniqueId());
     }
@@ -1371,6 +1380,12 @@ public final class FurnitureModule implements StsvModule, Listener {
         boolean holdingFurniture = heldFurniture(player).isPresent();
         if (f.get().item().furniture().sittable() && !player.isSneaking() && !holdingFurniture) {
             if (!player.isInsideVehicle() && !sit(player, f.get(), part.getLocation())) refuse(player, Lang.mm("furniture.seats-taken"));
+            return;
+        }
+        // a plain piece with spinning parts (a fan): a click switches it on or off (machines spin by their own rules)
+        if (f.get().item().furniture().behavior() == null && !holdingFurniture && toggleSpin(f.get())) {
+            Location at = f.get().display().getLocation();
+            at.getWorld().playSound(at, Sound.BLOCK_LEVER_CLICK, org.bukkit.SoundCategory.BLOCKS, 0.6f, 1.2f);
             return;
         }
         behavior(f.get().item()).ifPresent(b -> b.onInteract(player, f.get()));
