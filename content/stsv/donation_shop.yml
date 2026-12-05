@@ -144,7 +144,7 @@ products:
     name: "할리데이비슨"
     price: 120          # 12,000원
     description:
-      - "<gray>2인승 V트윈 크루저 · 쌍발 직관 배기"
+      - "<gray>2인승 V트윈 배거 · 배트윙 페어링 · 하드 새들백"
       - "<white>11블록/초 <gray>· 기울며 달림 · 짐칸 없음"
     item: stsv:harley_cruiser
 

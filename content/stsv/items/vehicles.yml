@@ -831,17 +831,18 @@ sushi_carnival:
             vanilla: block.note_block.didgeridoo, pitch: 1.2, times: 2, gap: 3 }
     engine: { sound: stsv:vehicle.sushi_carnival.engine, volume: 0.36, idle-volume: 0.13, idle-pitch: 0.6, top-pitch: 1.45, segment-ticks: 10 }
 
-# 후원 · 할리데이비슨: 낮고 긴 미국식 V트윈 크루저 (이름은 서버 주인이 정함, 로고·배지·글자는 그리지 않음: 탱크엔 핀스트라이프만).
-# 유광 검정 + 크롬: 길게 누운 앞 포크, 높은 에이프 행어 핸들, 물방울 탱크, 45도 V트윈, 오른쪽 크롬 쌍발 직관 배기,
-# 낮은 1인 안장 + 뒷자리 패드와 시시바, 술 달린 가죽 새들백. 2인승 (운전자 + 뒷자리), 두 바퀴라 꺾을 때 크게 기욺 (lean 15)
+# 후원 · 할리데이비슨: 크고 묵직한 미국식 V트윈 투어링 배거 (이름은 서버 주인이 정함, 로고·배지·글자는 그리지 않음: 탱크엔 핀스트라이프만).
+# 유광 검정 + 크롬: 포크에 단 배트윙 페어링과 짧은 스모크 윈드실드, 넓고 낮은 풀백 핸들, 넓고 높은 탱크 (위에 크롬 대시),
+# 깊은 펜더가 감싼 굵은 타이어, 큰 크롬 V트윈과 넓은 프라이머리 커버, 발판, 넓고 두툼한 2인 시트, 하드 새들백 + 투어팩,
+# 오른쪽 굵은 크롬 쌍발 배기. 2인승 (운전자 + 뒷자리), 두 바퀴라 꺾을 때 크게 기욺 (lean 15)
 # 모델 tools/assetgen/models/vehicles_donation_harley_cruiser.py, 아이콘 vehicle_icons_donation_harley_cruiser.py, 소리 sounds_donation.py
 harley_cruiser:
   material: paper
   name: "<#c9ced6>할리데이비슨"
   lore:
-    - "<gold>후원 한정</gold> <gray>· 2인승 V트윈 크루저"
+    - "<gold>후원 한정</gold> <gray>· 2인승 V트윈 투어링 배거"
     - "<white>11블록/초 <gray>· 짐칸 없음"
-    - "<dark_gray>유광 검정 · 크롬 · 쌍발 직관 배기"
+    - "<dark_gray>유광 검정 · 크롬 · 배트윙 페어링 · 쌍발 배기"
     - "<dark_gray>W·S·A·D 운전 · 웅크리기: 내리기"
     - "<dark_gray>스페이스: 경적 · Ctrl+A·D: 살짝 드리프트"
     - "<yellow>우클릭: 세우기 · 타기"
@@ -861,19 +862,19 @@ harley_cruiser:
     turn-rate: 74
     turn-speed: 3
     step-height: 1.0
-    size: [2.85, 1.0, 1.5]
-    click-height: 1.0
+    size: [3.6, 1.25, 1.6]
+    click-height: 1.2
     lean: 15
     wheel: wheel_harley
-    wheel-radius: 0.40625
+    wheel-radius: 0.5
     wheels:
-      - { at: [0, 0.40625, 1.0625], steer: true }
-      - { at: [0, 0.40625, -0.90625] }
+      - { at: [0, 0.5, 1.375], steer: true }
+      - { at: [0, 0.5, -1.1875] }
     seats:
-      - { at: [0, 0.975, -0.28125] }             # 운전자: 낮은 안장에 깊이 앉음
-      - { at: [0, 1.0625, -0.59375] }            # 뒷자리: 패드 위, 등은 시시바 패드에
+      - { at: [0, 1.1625, -0.40625] }            # 운전자: 낮고 넓은 시트에 깊이 앉음
+      - { at: [0, 1.2875, -0.84375] }            # 뒷자리: 한 단 높은 시트, 등은 투어팩 등받이에
     plates:
-      - { at: [0, 0.5625, -1.43125], back: true, width: 0.32, height: 0.16 }
+      - { at: [0, 0.625, -1.8125], back: true, width: 0.32, height: 0.16 }
     horn: { sound: stsv:vehicle.harley_cruiser.horn, release: stsv:vehicle.harley_cruiser.horn_end, volume: 1.6,
             vanilla: block.note_block.didgeridoo, pitch: 1.0, times: 2, gap: 3 }
     engine: { sound: stsv:vehicle.harley_cruiser.engine, volume: 0.6, idle-volume: 0.32, idle-pitch: 0.5, top-pitch: 1.35, segment-ticks: 10 }
