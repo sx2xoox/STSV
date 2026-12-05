@@ -831,6 +831,53 @@ sushi_carnival:
             vanilla: block.note_block.didgeridoo, pitch: 1.2, times: 2, gap: 3 }
     engine: { sound: stsv:vehicle.sushi_carnival.engine, volume: 0.36, idle-volume: 0.13, idle-pitch: 0.6, top-pitch: 1.45, segment-ticks: 10 }
 
+# 후원 · 할리데이비슨: 낮고 긴 미국식 V트윈 크루저 (이름은 서버 주인이 정함, 로고·배지·글자는 그리지 않음: 탱크엔 핀스트라이프만).
+# 유광 검정 + 크롬: 길게 누운 앞 포크, 높은 에이프 행어 핸들, 물방울 탱크, 45도 V트윈, 오른쪽 크롬 쌍발 직관 배기,
+# 낮은 1인 안장 + 뒷자리 패드와 시시바, 술 달린 가죽 새들백. 2인승 (운전자 + 뒷자리), 두 바퀴라 꺾을 때 크게 기욺 (lean 15)
+# 모델 tools/assetgen/models/vehicles_donation_harley_cruiser.py, 아이콘 vehicle_icons_donation_harley_cruiser.py, 소리 sounds_donation.py
+harley_cruiser:
+  material: paper
+  name: "<#c9ced6>할리데이비슨"
+  lore:
+    - "<gold>후원 한정</gold> <gray>· 2인승 V트윈 크루저"
+    - "<white>11블록/초 <gray>· 짐칸 없음"
+    - "<dark_gray>유광 검정 · 크롬 · 쌍발 직관 배기"
+    - "<dark_gray>W·S·A·D 운전 · 웅크리기: 내리기"
+    - "<dark_gray>스페이스: 경적 · Ctrl+A·D: 살짝 드리프트"
+    - "<yellow>우클릭: 세우기 · 타기"
+    - "<yellow>웅크리고 우클릭: 회수"
+  model: harley_cruiser
+  icon: harley_cruiser_icon
+  max-stack: 1
+  vehicle:
+    body-scale: 2
+    speed: 11
+    over-cap: true
+    drift: { angle: 11, min-speed: 5, build: 60, recover: 150, turn: 1.15, drag: 1.1 }
+    reverse-speed: 2.5
+    acceleration: 4.2
+    brake: 11
+    coast: 1.8
+    turn-rate: 74
+    turn-speed: 3
+    step-height: 1.0
+    size: [2.85, 1.0, 1.5]
+    click-height: 1.0
+    lean: 15
+    wheel: wheel_harley
+    wheel-radius: 0.40625
+    wheels:
+      - { at: [0, 0.40625, 1.0625], steer: true }
+      - { at: [0, 0.40625, -0.90625] }
+    seats:
+      - { at: [0, 0.975, -0.28125] }             # 운전자: 낮은 안장에 깊이 앉음
+      - { at: [0, 1.0625, -0.59375] }            # 뒷자리: 패드 위, 등은 시시바 패드에
+    plates:
+      - { at: [0, 0.5625, -1.43125], back: true, width: 0.32, height: 0.16 }
+    horn: { sound: stsv:vehicle.harley_cruiser.horn, release: stsv:vehicle.harley_cruiser.horn_end, volume: 1.6,
+            vanilla: block.note_block.didgeridoo, pitch: 1.0, times: 2, gap: 3 }
+    engine: { sound: stsv:vehicle.harley_cruiser.engine, volume: 0.6, idle-volume: 0.32, idle-pitch: 0.5, top-pitch: 1.35, segment-ticks: 10 }
+
 # 비밀 임무 보상 · 검은 세단 · 요원 K: 마을버스의 '수상한 선글라스 남자' 비밀 임무를 끝까지 해낸 사람만 받는 단 하나의 차.
 # 어느 상점에도 없고 뽑기·레시피에도 없음: 마을버스 모듈이 한 번 주고 받은 사람에게 귀속 (VehicleModule.bind). 탈것 아이템이라
 # 거래소·경매·직거래에 올릴 수 없음 (VehicleModule.noTrade). 무광 검정, 짙게 썬팅한 유리, 절제된 크롬 (그릴 · 창틀 선 · 손잡이),
