@@ -283,9 +283,9 @@ def harley_cruiser(colour="hd_black", pin="hd_pin", leather="hd_leather", name="
 
 
 def _fender(m, name, ctx, cz, half, angles, r1, r2, deep):
-    """A deep gloss fender round the wheel at (WY, cz): a crown of panels (a pinstripe each side of its middle) and a
+    """A deep gloss fender round the wheel at (WY, cz): a crown of panels (a soft sky band down its middle) and a
     valance each side down over the tyre's wall to radius `deep`."""
-    C, P = ctx.C, ctx.P
+    C = ctx.C
 
     def crown(c):
         x, y, z = c.p
@@ -294,10 +294,8 @@ def _fender(m, name, ctx, cz, half, angles, r1, r2, deep):
             return tone(C, 0.12 + 0.16 * smooth((y - 2) / 18))
         if c.face in ("down", "north", "south") and math.hypot(y - WY, z - cz) < r1 + 0.2:
             return tone(C, 0.0)                                         # its underside
-        if 1.3 < ax < 1.8:
-            return tone(P, 0.3)                                         # the pinstripes
-        if ax < 1.3:
-            return tone(C, 0.72 if ax < 0.6 else 0.42)                  # the sky down its crown
+        if ax < 1.2:
+            return tone(C, 0.6 if ax < 0.6 else 0.4)                    # the sky down its crown
         return tone(C, 0.3 if ax < half - 0.6 else 0.12)
     arc(m, name, (WY, cz), angles, r1, r2, -half, half, flat(C, 4), crown)
 
@@ -310,7 +308,7 @@ def _fender(m, name, ctx, cz, half, angles, r1, r2, deep):
         if r < deep + 0.7:
             return tone("hd_chrome", 0.8 if y > WY else 0.5)            # a chrome trim along its lower edge
         if abs(r - (r1 - 0.9)) < 0.5:
-            return tone(C, 0.78)                                        # a streak round the valance
+            return tone(C, 0.5)                                         # a streak round the valance
         return tone(C, 0.08 + 0.14 * smooth((y - 2) / 18))
     for s in (-1, 1):
         lo, hi = _x(0, s * (half - 0.45), s * half)
@@ -402,7 +400,7 @@ def _fairing(m, ctx):
         if y > fy + 3.0 and ax < 8.0:
             return tone(C, 0.82 if abs(y - (fy + 3.4)) < 0.5 else 0.42)  # the sky along its brow
         if abs(y - (fy - 0.6)) < 0.5 and ax > 4.6:
-            return tone(P_PIN, 0.6)                                     # a pinstripe out along each wing
+            return tone(C, 0.7)                                         # a sky line out along each wing
         return tone(C, 0.06 + 0.18 * smooth((y - (fy - 5)) / 8))
     # the wings: a wide octagon (its corners cut at 45 degrees), stepped forward to the nose
     octa(m, "batwing", (0, fy), 9.6, 4.6, 2.4, f0, f1, flat(C, 4), shell, t=1.7)
@@ -438,9 +436,6 @@ def _fairing(m, ctx):
     from models.vehicles_donation_sidecar_bike import world
     m.box("windshield", (-6.6, wy - 0.4, wz - 0.4), (6.6, wy + 3.2, wz), flat("hd_smoke", 2)(decal=world(smoke, rot)), rotation=rot)
     m.box("windshield", (-4.6, wy + 3.2, wz - 0.4), (4.6, wy + 4.8, wz), flat("hd_smoke", 2)(decal=world(smoke, rot)), rotation=rot)
-
-
-P_PIN = "hd_pin"
 
 
 def _bars(m, ctx):
@@ -681,18 +676,18 @@ def _engine(m, ctx):
         m.box("pushrod", (x0, y0 - 1.2, z0 - 0.7 * sgn - 0.3), (x0 + 0.6, y0 + 3.5, z0 - 0.7 * sgn + 0.3), BAR, rotation=rot)
 
     # the air cleaner: a big round chrome cover on the right in the vee (an octagon), a domed ring, a centre bolt
-    cy, cz = 13.0, -4.2
+    cy, cz = 12.4, -4.2
 
     def cleaner(c):
         if c.face == "east":
             r = math.hypot(c.p[1] - cy, c.p[2] - cz)
             if r < 0.9:
                 return tone("hd_chrome", 0.3)                         # the bolt
-            if 1.8 < r < 2.9:
+            if 1.5 < r < 2.2:
                 return tone("hd_chrome", 0.95 if c.p[1] > cy else 0.7)   # the domed ring
             return tone("hd_chrome", 0.55 if c.p[1] > cy else 0.32)
         return chrome_decal()(c)
-    octa(m, "air_cleaner", (cz, cy), 3.4, 2.4, 1.0, 2.6, 4.2, flat("hd_chrome", 5), cleaner, axis="x", t=0.8)
+    octa(m, "air_cleaner", (cz, cy), 2.8, 2.8, 0.9, 2.6, 4.2, flat("hd_chrome", 5), cleaner, axis="x", t=0.8)
 
 
 def _exhaust(m, ctx):
@@ -750,7 +745,8 @@ def _seat(m, ctx):
             return tone(L, 0.62)                                          # a stitched line round it
         return tone(L, 0.35)
     lp = flat(L, 3)
-    m.box("seat", (-2.4, yb + 0.6, s0), (2.4, SEAT + 0.9, s1), lp(decal=leather))
+    m.box("seat", (-2.4, yb + 0.6, s0), (2.4, SEAT + 0.9, s1 - 0.9), lp(decal=leather))
+    m.box("seat", (-2.4, yb + 0.6, s1 - 0.9), (2.4, SEAT, s1), lp(decal=leather))
     m.box("seat", (-(W - 0.7), yb, s1), (W - 0.7, SEAT, s2), lp(decal=leather))
     for s in (-1, 1):
         plank(m, "seat_flare", "y", (s1 - 1.9, s * 2.4), (s1, s * (W - 0.7)), (yb + 0.6, SEAT), 0.8, lp, decal=leather, below=s > 0)
@@ -761,9 +757,6 @@ def _seat(m, ctx):
     # the rider's back rises to the pillion: a 45-degree step, then the pillion's thick pad
     plank(m, "seat_step", "x", (s2 - 1.6, SEAT), (s2, PILLION - 0.4), (-(W - 0.72), W - 0.72), 0.8, lp, decal=leather)
     m.box("pillion", (-(W - 0.5), yb + 1.0, s2), (W - 0.5, PILLION, s3), lp(decal=leather))
-    for s in (-1, 1):
-        plank(m, "pillion_edge", "z", (s * (W - 1.1), PILLION), (s * (W - 0.5), PILLION - 0.6), (s2 + 0.02, s3 - 0.02), 0.5, lp,
-              decal=leather, buried=True)
 
     # the side covers under the seat: gloss black, a chrome cap on the right
     for s in (-1, 1):

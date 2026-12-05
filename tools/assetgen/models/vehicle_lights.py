@@ -124,11 +124,11 @@ LAMPS = {
                          + lens(13.9, 15.1, 13.4, 14.6, 0.8, True, False),
                          tail=lens(-8.45, -6.55, 10.05, 11.95, 20.7, True, False) + lens(13.95, 15.05, 10.65, 11.75, 12.1, True, False),
                          body=("vehicles_donation_sidecar_bike", "sidecar_bike")),
-    # vehicles_donation_harley_cruiser.py harley_cruiser: the big round headlamp between two round passing lamps, the round
-    # tail lamp on the rear fender's back
-    "harley_cruiser": dict(scale=2.0, head=lens(-2.25, 2.25, 17.35, 21.85, -18.25, True, False)
-                           + lens(3.75, 6.05, 14.85, 17.15, -16.45, True),
-                           tail=lens(-1.2, 1.2, 10.8, 13.2, 21.2, True, False),
+    # vehicles_donation_harley_cruiser.py harley_cruiser: the big round headlamp in the batwing fairing's nose, two round
+    # passing lamps under it, the round tail lamp on the rear fender's back
+    "harley_cruiser": dict(scale=2.0, head=lens(-2.65, 2.65, 20.85, 26.15, -21.65, True, False)
+                           + lens(4.6, 7.2, 15.3, 17.9, -20.8, True),
+                           tail=lens(-1.2, 1.2, 13.8, 16.2, 26.6, True, False),
                            body=("vehicles_donation_harley_cruiser", "harley_cruiser")),
     # the tail, each on its own 3D bar in front of a black visor / frame
     "concept_ev": dict(scale=2.0, head=lens(-15, 15, 5, 6, -39.5, False, False),

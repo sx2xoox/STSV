@@ -212,9 +212,9 @@ vehicles:
     engine-stop: { sound: stsv:vehicle.harley_cruiser.engine_stop, volume: 0.6 }
     idle-shake: 0.018
     bounce: 0.6
-    sport:                  # 쌍발 직관 끝에서 가속을 떼면 "팡팡" 불꽃 (스키드 · 연기는 없음)
+    sport:                  # 쌍발 배기 끝에서 가속을 떼면 "팡팡" 불꽃 (스키드 · 연기는 없음)
       fov: 0.15
-      exhaust: [[0.28, 0.27, -1.27], [0.28, 0.4, -1.27]]
+      exhaust: [[0.30, 0.27, -1.78], [0.30, 0.41, -1.78]]
       backfire: { sound: stsv:vehicle.sports_car.backfire, volume: 1.0, min-speed: 6 }
   muscle_car:              # 머슬카: 튜너카처럼 거칠게 걸리며 부릉부릉, 서 있어도 크게 떪
     power: engine
