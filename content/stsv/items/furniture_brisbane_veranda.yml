@@ -34,7 +34,7 @@ rattan_loveseat:
 ceiling_fan:
   material: paper
   name: "<#f4f1e8>천장 선풍기"
-  lore: ["<gray>브리즈번 가구 · 1×1칸 · 지나갈 수 있음", "<gray>등나무 엮은 날개 넷, 불 켜진 젖빛 유리 갓", "<white>빛 12", "<yellow>천장 아래 우클릭: 매달기"]
+  lore: ["<gray>브리즈번 가구 · 1×1칸 · 지나갈 수 있음", "<gray>등나무 엮은 날개 넷, 불 켜진 젖빛 유리 갓", "<white>빛 12", "<yellow>천장 아래 우클릭: 매달기", "<yellow>우클릭: 켜기 · 끄기"]
   model: ceiling_fan
   icon: ceiling_fan_icon
   max-stack: 16
@@ -42,6 +42,10 @@ ceiling_fan:
     cells: [[0, 0, 0]]
     solid: false
     light: 12
+    parts:                          # the blades: their own model, spinning round the fan's axis
+      - model: ceiling_fan_blades
+        position: [8, 8.375, 8]     # model coordinates of the part's centre (16 = 1 block)
+        spin: { axis: y, rpm: 60 }
 
 lattice_screen:
   material: paper

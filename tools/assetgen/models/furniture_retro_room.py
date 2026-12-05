@@ -15,6 +15,7 @@ PIECES: id -> (builder, cells as (w, h, d) for the previews, floor offset)
 import math
 
 from economy_machines import display
+from stsv_assets import presets
 from stsv_assets.bake import BModel, Paint, cyl, h3, ring, voxels
 
 # ================================================================================================
@@ -858,10 +859,10 @@ def retro_sofa():
 
 def electric_fan():
     """선풍기 1x1: a standing electric fan in ivory: a round base with a row of piano-key switches (one pressed),
-    a pole with a chrome collar, and the head tipped a little up on its neck: a round chrome wire cage (the rim, a
-    domed front of one ring and four spokes round a blue badge, open enough for the blades to show) round three
-    blue blades turning (a spin blur), the rounded motor behind with its oscillation knob on top; a timer dial on
-    the base."""
+    a pole with a chrome collar, and the head facing straight ahead on its neck: a round chrome wire cage (the rim,
+    a domed front of one ring and four spokes round a blue badge, open enough for the blades to show), the rounded
+    motor behind with its oscillation knob on top; a timer dial on the base. The three blue blades are a separate
+    part (electric_fan_blades) that the plugin spins about z."""
     # drawn round x 8.5 (so the cage's spokes fall on one pixel column), then moved back half a pixel
     m = BModel("electric_fan", shift=(-0.5, 0, 0))
     CX, CY = 8.5, 12.5                                     # the head's centre
@@ -881,13 +882,7 @@ def electric_fan():
     m.box("collar", (7.5, 5, 7.25), (9.5, 5.75, 9.25), CHROME)
     m.box("neck", (7.5, 7.5, 7.25), (9.5, 9, 9.25), CREAM)
 
-    # everything above the neck tips up together round the top of the neck
-    plain_box = m.box
-    tilt = ("x", 22.5, (CX, 9, 8.25))
-
-    def head_box(name, frm, to, paint, faces=None, rotation=None, **kw):
-        return plain_box(name, frm, to, paint, faces=faces, rotation=tilt, **kw)
-    m.box = head_box
+    # the head faces straight ahead (its blades are a separate part, electric_fan_blades, spinning about z)
     m.group("motor")
     m.box("yoke", (7.75, 9, 7.75), (9.25, 10, 9.75), CREAM)
     cyl(m, "motor", (CX, CY), 6, 7.5, 10, CREAM, axis="z")                   # the rounded motor housing
@@ -895,26 +890,7 @@ def electric_fan():
     cyl(m, "motor_cap", (CX, CY), 2, 11, 11.5, Paint("cream", 1), axis="z")
     m.box("knob_stem", (8.25, 15.5, 8.75), (8.75, 16, 9.25), flat("cream", 1))
     m.box("knob", (8, 16, 8.5), (9, 16.75, 9.5), flat("cream", 3))
-    m.box("hub", (8, 12, 6), (9, 13, 7.75), Paint("blade", 2, "metal"))
-    m.group("blades")
-    N = 12
-
-    def blades(c):
-        dx, dy = c.p[0] - CX, c.p[1] - CY
-        r = math.hypot(dx, dy)
-        if c.face not in ("north", "south") or r > 5.3:
-            return CLEAR
-        if r < 0.8:
-            return ("sapphire", 1)
-        a = math.atan2(dy, dx) + (2 * math.pi / 3) * c.frame / N
-        s = (a % (2 * math.pi / 3)) / (2 * math.pi / 3)    # 0..1 round each blade's sector
-        if s < 0.42:
-            return ("water", 3 if s < 0.22 else 2)         # the blade
-        if s < 0.58:
-            return ("water", 1)                            # its blur
-        return CLEAR
-    m.box("blades", (CX - 5.25, CY - 5.25, 5.5), (CX + 5.25, CY + 5.25, 6),
-          Paint("water", 2, noise=0, light=False, decal=blades, frames=N, frametime=1))
+    m.box("shaft", (8, 12, 6.75), (9, 13, 7.5), Paint("blade", 2, "metal"))
     m.group("cage")
     wire = ("blade", 2)
 
@@ -946,8 +922,33 @@ def electric_fan():
                     rim[(i, j, k)] = "rim"
     voxels(m, "rim", rim, lambda _l: CHROME)
     m.box("badge", (8, 12, 3.25), (9, 13, 3.75), flat("sapphire", 2))
-    m.box = plain_box
     return display(m, (1, 1, 1), 0)
+
+
+FAN_BLADES_AT = (8, 12.5, 5.75)    # where electric_fan_blades' centre (8, 8, 8) goes in electric_fan's model
+
+
+def electric_fan_blades():
+    """선풍기 날개: the electric fan's three blue blades on a chrome hub, a separate part spinning about z (front-back):
+    centred on (8, 8, 8), the shaft along z through it. Not furniture by itself (PARTS, not PIECES)."""
+    m = BModel("electric_fan_blades", floor=None)
+
+    def blades(c):
+        dx, dy = c.p[0] - 8, c.p[1] - 8
+        r = math.hypot(dx, dy)
+        if c.face not in ("north", "south") or r > 5.3:
+            return CLEAR
+        if r < 0.8:
+            return ("sapphire", 1)
+        a = math.atan2(dy, dx)
+        s = (a % (2 * math.pi / 3)) / (2 * math.pi / 3)    # 0..1 round each blade's sector
+        if s < 0.45:
+            return ("water", 3 if s < 0.22 else 2)         # the blade, lit along its leading edge
+        return CLEAR
+    m.box("blades", (2.75, 2.75, 7.75), (13.25, 13.25, 8.25), Paint("water", 2, noise=0, light=False, decal=blades))
+    m.box("hub", (7.5, 7.5, 8.25), (8.5, 8.5, 9.5), Paint("blade", 2, "metal"))
+    m.display = presets.furniture()
+    return m
 
 
 def dresser():
@@ -1142,6 +1143,12 @@ ALL = {k: v[0] for k, v in PIECES.items()}
 SIZES = {k: v[1] for k, v in PIECES.items()}
 
 # the real thing each piece stands for, roughly (1 block ~ 1 m, a player 1.8 m)
+# spinning parts of the pieces (their own models, placed and turned by the plugin: furniture.parts in the yml);
+# not furniture by themselves, so not in PIECES (the furniture list and its tests)
+PARTS = {
+    "electric_fan_blades": electric_fan_blades,
+}
+
 REAL = {
     "jagae_wardrobe": "폭 1.8 m, 높이 1.9 m", "crt_tv": "20인치 TV, 장 포함 높이 1.6 m", "dial_phone": "전화대 높이 65 cm",
     "wall_clock": "폭 50 cm, 길이 1.1 m (벽 높이)", "blanket_chest": "폭 85 cm, 높이 1.8 m", "meal_table": "지름 90 cm, 높이 35 cm",

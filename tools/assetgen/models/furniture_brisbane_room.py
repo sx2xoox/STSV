@@ -21,6 +21,7 @@ PIECES: id -> (builder, cells as (w, h, d) for the previews, floor offset)
 import math
 
 from economy_machines import display
+from stsv_assets import presets
 from stsv_assets.bake import BModel, Paint, cyl, h3, ring, voxels
 
 # ================================================================================================
@@ -753,21 +754,8 @@ def pedestal_fan():
     cyl(m, "motor_back", (CX, CY), 4, 11, 12.5, WHITE, axis="z")
     m.box("motor_neck", (7.25, 19.25, 8.5), (8.75, 20.5, 9.5), WHITE)
     m.box("switch", (7.5, 26, 9), (8.5, 26.75, 10), flat("musk", 3, rim=1.0))
-    m.box("hub", (7.25, 22.25, 4.5), (8.75, 23.75, 7.25), CHROME)
-    m.group("blades")
-
-    def blades(c):
-        dx, dy = c.p[0] - CX, c.p[1] - CY
-        r = math.hypot(dx, dy)
-        if c.face not in ("north", "south") or r > 5.4:
-            return CLEAR
-        a = math.atan2(dy, dx) + 0.3
-        s = (a % (2 * math.pi / 3)) / (2 * math.pi / 3)    # 0..1 round each blade's sector
-        w = 0.72 * min(1.0, 0.45 + r / 6)                  # wider towards the tip
-        if s < w and r > 0.8:
-            return ("celadon", 3 if s < w * 0.35 else 2)
-        return CLEAR
-    m.box("blades", (CX - 5.5, CY - 5.5, 5.25), (CX + 5.5, CY + 5.5, 5.75), Paint("glass", 2, noise=0, light=False, decal=blades))
+    m.box("shaft", (7.5, 22.5, 6), (8.5, 23.5, 7.25), CHROME)            # the motor's shaft (the blades turn on it)
+    # the blades and their hub are a separate spinning part: pedestal_fan_blades (PARTS), centred at (8, 23, 5.5)
     m.group("cage")
     wire = ("blade", 1)
 
@@ -885,6 +873,36 @@ def monstera_pot():
 
 
 # ================================================================================================
+# 스탠드 선풍기의 날개 (돌아가는 부품)
+# ================================================================================================
+
+FAN_BLADES_AT = (8, 23, 5.5)       # where the part's centre (8, 8, 8) goes in pedestal_fan's model (its yml `position`)
+
+
+def pedestal_fan_blades():
+    """The pedestal fan's three celadon blades on a chrome hub, a separate part that spins about z (front-back)
+    inside the cage: centred on (8, 8, 8) with the shaft along z through it (the plugin turns it about that
+    point). Not furniture by itself: in PARTS, not PIECES."""
+    m = BModel("pedestal_fan_blades", floor=None)
+
+    def blades(c):
+        dx, dy = c.p[0] - 8, c.p[1] - 8
+        r = math.hypot(dx, dy)
+        if c.face not in ("north", "south") or r > 5.4:
+            return CLEAR
+        a = math.atan2(dy, dx) + 0.3
+        s = (a % (2 * math.pi / 3)) / (2 * math.pi / 3)    # 0..1 round each blade's sector
+        w = 0.72 * min(1.0, 0.45 + r / 6)                  # wider towards the tip
+        if s < w and r > 0.8:
+            return ("celadon", 3 if s < w * 0.35 else 2)
+        return CLEAR
+    m.box("blades", (2.5, 2.5, 7.75), (13.5, 13.5, 8.25), Paint("glass", 2, noise=0, light=False, decal=blades))
+    m.box("hub", (7.25, 7.25, 7), (8.75, 8.75, 9.5), Paint("blade", 2, "metal", noise=0))
+    m.display = presets.furniture()
+    return m
+
+
+# ================================================================================================
 # Registry
 # ================================================================================================
 
@@ -900,6 +918,12 @@ PIECES = {
     "palm_leaf_rug": (palm_leaf_rug, (2, 1, 2), 0),
     "pedestal_fan": (pedestal_fan, (1, 2, 1), 0),
     "monstera_pot": (monstera_pot, (1, 2, 1), 0),
+}
+
+# spinning parts of the pieces (their own models, placed and turned by the plugin: the yml's furniture.parts);
+# not furniture by themselves, so not in PIECES (the furniture list and its tests)
+PARTS = {
+    "pedestal_fan_blades": pedestal_fan_blades,
 }
 
 ALL = {k: v[0] for k, v in PIECES.items()}

@@ -80,12 +80,16 @@ retro_sofa:
 electric_fan:
   material: paper
   name: "<#5fa2c8>선풍기"
-  lore: ["<gray>레트로 가구 · 1×1칸", "<gray>파란 날개가 도는 선풍기"]
+  lore: ["<gray>레트로 가구 · 1×1칸", "<gray>파란 날개가 도는 선풍기", "<yellow>우클릭: 켜기 · 끄기"]
   model: electric_fan
   icon: electric_fan_icon
   max-stack: 16
   furniture:
     cells: [[0, 0, 0]]
+    parts:
+      - model: electric_fan_blades
+        position: [8, 12.5, 5.75]
+        spin: { axis: z, rpm: 90 }
 
 dresser:
   material: paper

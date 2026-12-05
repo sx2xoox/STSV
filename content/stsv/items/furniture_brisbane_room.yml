@@ -99,12 +99,16 @@ palm_leaf_rug:
 pedestal_fan:
   material: paper
   name: "<#e1fcf9>스탠드 선풍기"
-  lore: ["<gray>브리즈번 가구 · 1×1칸, 높이 2", "<gray>민트빛 날개의 하얀 스탠드 선풍기"]
+  lore: ["<gray>브리즈번 가구 · 1×1칸, 높이 2", "<gray>민트빛 날개의 하얀 스탠드 선풍기", "<yellow>우클릭: 켜기 · 끄기"]
   model: pedestal_fan
   icon: pedestal_fan_icon
   max-stack: 16
   furniture:
     cells: [[0, 0, 0], [0, 1, 0]]
+    parts:
+      - model: pedestal_fan_blades
+        position: [8, 23, 5.5]
+        spin: { axis: z, rpm: 90 }
 
 monstera_pot:
   material: paper

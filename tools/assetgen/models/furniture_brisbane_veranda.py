@@ -287,24 +287,9 @@ def rattan_loveseat():
 # 천장 선풍기 1x1 (hangs from the ceiling: placed against a ceiling it fills the top of its block)
 # ================================================================================================
 
-def ceiling_fan():
-    """천장 선풍기: a white ceiling fan hanging from its canopy on a downrod: a stout round motor housing banded in
-    brass, four broad timber paddle blades (a woven cane panel let into each, see-through) on white irons, and a
-    frosted glass dome under it on a brass fitter, the warm lamp glowing inside (the piece's light). Blades still."""
-    m = BModel("ceiling_fan", floor=None, planes=(("y>", 16),))
-    m.group("mount")
-    cyl(m, "canopy", (8, 8), 6, 15.25, 16, WHITE_LIT)
-    cyl(m, "canopy", (8, 8), 4, 14.5, 15.25, Paint("snow", 2, noise=0, decal=lambda c: ("brass", 3) if c.face in
-                                                  SIDE_FACES and c.p[1] < 14.875 else None))
-    m.box("downrod", (7.375, 12, 7.375), (8.625, 14.5, 8.625), Paint("snow", 1, "metal"))
-    m.group("motor")
-    cyl(m, "collar", (8, 8), 4, 11.75, 12.5, BRASS)
-    trim = Paint("snow", 2, noise=0, decal=lambda c: ("brass", 3) if c.face in SIDE_FACES and 9.5 < c.p[1] < 10
-                 else ("brass", 2) if c.face in SIDE_FACES and 9.25 < c.p[1] < 9.5 else None)
-    cyl(m, "housing", (8, 8), 7, 11, 11.75, WHITE_LIT)
-    cyl(m, "housing", (8, 8), 9, 9.25, 11, trim)
-    cyl(m, "housing", (8, 8), 7, 8.5, 9.25, WHITE_LIT)
-    m.group("blades")
+def fan_blades(m, dy):
+    """The ceiling fan's four broad timber paddle blades (a woven cane panel let into each, see-through) on their
+    white irons, round the fan's axis (8, *, 8), their plane at y 8.375 + dy."""
 
     def blade_face(c):
         # a timber paddle with a cane panel let in: the panel's strands round little open holes, a dark rebate
@@ -324,11 +309,31 @@ def ceiling_fan():
     blade = Paint("hinoki", 2, "grain", axis="long", rim=0.8, decal=blade_face)
     for sgn in (1, -1):
         x0, x1 = (12.5, 23.5) if sgn > 0 else (-7.5, 3.5)
-        m.box("blade", (x0, 8.25, 4.75), (x1, 8.5, 11.25), blade)
-        m.box("blade", (4.75, 8.25, x0), (11.25, 8.5, x1), blade)
+        m.box("blade", (x0, 8.25 + dy, 4.75), (x1, 8.5 + dy, 11.25), blade)
+        m.box("blade", (4.75, 8.25 + dy, x0), (11.25, 8.5 + dy, x1), blade)
     for (lo, hi) in ((11, 14), (2, 5)):
-        m.box("iron", (lo, 8.4375, 7.25), (hi, 8.9375, 8.75), IRON_WHITE)
-        m.box("iron", (7.25, 8.40625, lo), (8.75, 8.90625, hi), IRON_WHITE)
+        m.box("iron", (lo, 8.4375 + dy, 7.25), (hi, 8.9375 + dy, 8.75), IRON_WHITE)
+        m.box("iron", (7.25, 8.40625 + dy, lo), (8.75, 8.90625 + dy, hi), IRON_WHITE)
+
+
+def ceiling_fan():
+    """천장 선풍기: a white ceiling fan hanging from its canopy on a downrod: a stout round motor housing banded in
+    brass and a frosted glass dome under it on a brass fitter, the warm lamp glowing inside (the piece's light), two
+    pull chains. The four blades are a part of their own (ceiling_fan_blades, yml furniture.parts) that spins round
+    the fan's axis; right-clicking the fan turns it on and off."""
+    m = BModel("ceiling_fan", floor=None, planes=(("y>", 16),))
+    m.group("mount")
+    cyl(m, "canopy", (8, 8), 6, 15.25, 16, WHITE_LIT)
+    cyl(m, "canopy", (8, 8), 4, 14.5, 15.25, Paint("snow", 2, noise=0, decal=lambda c: ("brass", 3) if c.face in
+                                                  SIDE_FACES and c.p[1] < 14.875 else None))
+    m.box("downrod", (7.375, 12, 7.375), (8.625, 14.5, 8.625), Paint("snow", 1, "metal"))
+    m.group("motor")
+    cyl(m, "collar", (8, 8), 4, 11.75, 12.5, BRASS)
+    trim = Paint("snow", 2, noise=0, decal=lambda c: ("brass", 3) if c.face in SIDE_FACES and 9.5 < c.p[1] < 10
+                 else ("brass", 2) if c.face in SIDE_FACES and 9.25 < c.p[1] < 9.5 else None)
+    cyl(m, "housing", (8, 8), 7, 11, 11.75, WHITE_LIT)
+    cyl(m, "housing", (8, 8), 9, 9.25, 11, trim)
+    cyl(m, "housing", (8, 8), 7, 8.5, 9.25, WHITE_LIT)
     m.group("lamp")
 
     def frost(c):
@@ -345,11 +350,23 @@ def ceiling_fan():
     cyl(m, "bowl", (8, 8), 3, 5.5, 6, glow("pearl", 2, decal=frost))
     m.box("finial", (7.625, 4.75, 7.625), (8.375, 5.5, 8.375), BRASS)
     m.group("chains")
-    for (x, h) in ((11.25, 4), (8, 3)):                    # the two pull chains with little wooden bobs
-        z = 8.875 if x > 9 else 11.375
-        m.box("chain", (x, 8.5 - h, z), (x + 0.25, 8.5, z + 0.25), flat("brass", 1))
-        m.box("bob", (x - 0.25, 8.5 - h - 0.75, z - 0.125), (x + 0.5, 8.5 - h, z + 0.375), flat("hinoki", 1))
+    # two pull chains from the fitter's rim, a bob each: their tops stay under the blade irons as they turn
+    for (x, z, h) in ((11.0625, 8.375, 4.375), (8.375, 11.0625, 3.375)):
+        m.box("chain", (x, 8.375 - h, z), (x + 0.25, 8.375, z + 0.25), flat("brass", 1))
+        m.box("bob", (x - 0.25, 8.375 - h - 0.75, z - 0.125), (x + 0.5, 8.375 - h, z + 0.375), flat("hinoki", 1))
     return display(m, (1, 1, 1), 0)
+
+
+def ceiling_fan_blades():
+    """The ceiling fan's blades as their own part (a separate display that spins): built round the part's centre
+    (8, 8, 8), the blade plane at y 8; placed at FAN_BLADES_AT in the fan's model (furniture parts:)."""
+    m = BModel("ceiling_fan_blades", floor=None)
+    m.group("blades")
+    fan_blades(m, 8 - 8.375)
+    return display(m, (1, 1, 1), 0)
+
+
+FAN_BLADES_AT = (8, 8.375, 8)       # where the part's centre goes in ceiling_fan (its yml parts: position)
 
 
 # ================================================================================================
@@ -837,6 +854,10 @@ PIECES = {
 }
 
 ALL = {k: v[0] for k, v in PIECES.items()}
+
+# parts: models of their own that a piece shows as separate displays (yml furniture.parts), not furniture items;
+# part -> (builder, the piece it belongs to, where its centre (8, 8, 8) goes in that piece's model)
+PARTS = {"ceiling_fan_blades": (ceiling_fan_blades, "ceiling_fan", FAN_BLADES_AT)}
 SIZES = {k: v[1] for k, v in PIECES.items()}
 
 # the real thing each piece stands for, roughly (1 block ~ 1 m, a player 1.8 m)
