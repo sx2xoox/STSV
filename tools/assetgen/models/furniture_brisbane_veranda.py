@@ -69,7 +69,7 @@ def octagon(m, name, c, r, w, zr, paint):
     """An octagonal ring of thin bars in the x-y plane round c = (x, y), r to the outside of its flat sides, the
     bars w wide and zr = (z0, z1) deep (the slanted ones a hair thinner so the corners never share a face plane)."""
     cx, cy = c
-    side = 2 * r * math.tan(math.pi / 8) + w * 0.83
+    side = 2 * r * math.tan(math.pi / 8)
     z0, z1 = zr
     for k in range(8):
         th = k * math.pi / 4
@@ -114,60 +114,74 @@ def cane_weave(seed=0):
             a, b = c.i[2], c.i[1]
         if a % 2 == 1 and b % 2 == 1:
             return CLEAR
-        if a % 2 == 0 and b % 2 == 0:
-            return ("straw", 2)                         # where the strands cross
-        return ("straw", 4 if h3(a, b, 0, seed) < 0.25 else 3)
+        if (a + b) % 6 == 0 or (a - b) % 6 == 0:
+            return ("straw", 4)                         # the diagonal strands catching the light
+        return ("straw", 3)
     return decal
 
 
 def rattan_weave(c):
-    """Decal for a closed rattan panel (a seat box, an arm side): a herringbone of fine cane, each 4 px band
-    slanting the other way, a dark line where the strands tuck under."""
+    """Decal for a closed rattan panel (a seat box, an arm side): wicker: weavers in 2 px rows, lit on top, passing
+    over and under the stakes (every 4 px, each row shifted), a dark tuck where a weaver goes under."""
     if c.face in ("up", "down"):
         a, b = c.i[0], c.i[2]
     elif c.face in ("north", "south"):
         a, b = c.i[0], c.i[1]
     else:
         a, b = c.i[2], c.i[1]
-    k = (a + b) % 4 if (a // 4) % 2 == 0 else (a - b) % 4
-    return ("straw", 1) if k == 0 else ("straw", 3.6) if k == 1 else ("straw", 2.6) if k == 2 else ("straw", 2)
+    row = b // 2
+    if (a + 2 * (row % 2)) % 4 == 0:
+        return ("straw", 1) if b % 2 == 0 else ("straw", 2)
+    return ("straw", 3.5) if b % 2 == 1 else ("straw", 2.5)
 
 
-def tropical_print(c):
-    """Decal for cushion cotton: cream with a few big motifs: a palm frond on the slant (a dark midrib, its blade cut
-    into leaflets) and a coral hibiscus with a yellow stamen, in turn on a 13 px grid, each nudged a little off it.
-    Only the cushion's top and face carry the print; its sides and edges are plain cream."""
-    if c.face == "up":
-        u, v = c.p[0], c.p[2]
-    elif c.face == "north":
-        u, v = c.p[0], c.p[1]
-    else:
+HIBISCUS = [".oo.oo.",
+            "oSSoSSo",
+            "oSSSyyo",
+            ".oSeSo.",
+            "oSSSSSo",
+            "oSSoSSo",
+            ".oo.oo."]
+PALM_LEAF = ["......LLm",
+             "....LL.mD",
+             "...LLLmDD",
+             "..L.LmD.D",
+             ".LLLmDDD.",
+             ".L.mDD.D.",
+             ".LmDDD...",
+             ".mDD.....",
+             "m........"]
+INK = {"o": ("salmon", 2), "S": ("salmon", 3), "e": ("ruby", 1), "y": ("corn", 3), "L": ("leaf_dark", 3),
+       "D": ("leaf_dark", 2), "m": ("leaf_dark", 1)}
+
+
+def tropical_motifs(motifs):
+    """Rasterise cushion print motifs into {(u, v): colour}: ("frond", (u, v), flip) the 9 x 9 banana palm leaf
+    (flip mirrors it), ("hibiscus", (u, v)) the 7 x 7 coral flower, each with its lower corner at (u, v)."""
+    pix = {}
+    for mo in motifs:
+        pic = PALM_LEAF if mo[0] == "frond" else HIBISCUS
+        (u0, v0), flip = mo[1], mo[2] if len(mo) > 2 else False
+        n = len(pic)
+        for r, row in enumerate(pic):
+            for i, ch in enumerate(row):
+                if ch != ".":
+                    pix[(u0 + (len(row) - 1 - i if flip else i), v0 + n - 1 - r)] = INK[ch]
+    return pix
+
+
+def tropical_print(up=(), north=()):
+    """Decal for cushion cotton: plain cream, with the motifs given printed on its top (u, v = x, z) and on its face
+    (u, v = x, y)."""
+    tops, faces = tropical_motifs(up), tropical_motifs(north)
+
+    def decal(c):
+        if c.face == "up":
+            return tops.get((c.i[0], c.i[2]), ("cream", 3))
+        if c.face == "north":
+            return faces.get((c.i[0], c.i[1]), ("cream", 3))
         return ("cream", 3)
-    tu, tv = math.floor(u / 13), math.floor(v / 13)
-    lu = u - 13 * tu - 6.5 - (h3(tu, tv, 0, 41) - 0.5) * 3
-    lv = v - 13 * tv - 6.5 - (h3(tu, tv, 0, 42) - 0.5) * 3
-    if (tu + tv) % 2 == 0:
-        s = 1 if tu % 2 == 0 else -1
-        along, across = (lu + s * lv) / 1.414, (lu - s * lv) / 1.414
-        if (along / 5.6) ** 2 + (across / 2.6) ** 2 < 1:
-            if abs(across) < 0.5:
-                return ("leaf_dark", 1)                     # the midrib
-            if (along - abs(across) * 0.9) % 1.9 < 0.55:
-                return ("cream", 3)                         # cut between the leaflets
-            return ("leaf_dark", 3) if across > 0 else ("leaf_dark", 2)
-        return ("cream", 3)
-    r = math.hypot(lu, lv)
-    if r < 0.8:
-        return ("ruby", 1)                                  # the flower's dark eye
-    th = math.atan2(lv, lu)
-    edge = 2.4 + 1.0 * math.cos(5 * th + tu)
-    if r < edge:
-        if abs(math.sin(2.5 * th + tu / 2)) < 0.18 and r > 1.2:
-            return ("salmon", 2)                            # the crease down each petal
-        return ("salmon", 3)
-    if 0.8 < r < 3.2 and abs(th - 0.9) < 0.18:
-        return ("corn", 3)                                  # the stamen
-    return ("cream", 3)
+    return decal
 
 
 # ================================================================================================
@@ -251,12 +265,16 @@ def rattan_loveseat():
         for zb in (5.5, 9.5):                               # cane bindings round the roll
             m.box("binding", (x0 - 0.125, 10.25, zb), (x1 + 0.125, 11.875, zb + 0.75), flat("straw", 1))
     m.group("cushions")
-    cush = Paint("cream", 3, noise=0, rim=0.5, decal=tropical_print)
+    # one big motif on each cushion: a hibiscus and a banana palm leaf in turn
+    cush = Paint("cream", 3, noise=0, rim=0.5, decal=tropical_print(
+        up=[("hibiscus", (6, 4)), ("frond", (18, 3), True)],
+        north=[("frond", (6, 8)), ("hibiscus", (19, 9))]))
+    plain = Paint("cream", 3, noise=0, rim=0.5)
     for (x0, x1) in ((3.25, 15.875), (16.125, 28.75)):
         # a plump cushion: the body, a crown on top and a rolled front edge, coral piping round the front
         m.box("seat_cushion", (x0, 6, 2.625), (x1, 8.25, 12), cush)
         m.box("seat_cushion", (x0 + 0.5, 8.25, 3), (x1 - 0.5, 8.75, 11.5), cush)
-        m.box("cushion_roll", (x0 + 0.375, 6.25, 2), (x1 - 0.375, 8, 2.625), cush)
+        m.box("cushion_roll", (x0 + 0.375, 6.25, 2), (x1 - 0.375, 8, 2.625), plain)
         m.box("piping", (x0 + 0.25, 8, 2.25), (x1 - 0.25, 8.375, 2.625), flat("salmon", 2))
     lean = ("x", 22.5, (16, 8.5, 11.5))
     for (x0, x1) in ((4.5, 15.25), (16.75, 27.5)):
@@ -269,52 +287,65 @@ def rattan_loveseat():
 # ================================================================================================
 
 def ceiling_fan():
-    """천장 선풍기: a white ceiling fan hanging from its canopy on a short downrod: a round white motor housing with
-    a brass band, four light timber blades (a little pitched) on white irons, and a frosted glass bowl underneath
-    with the warm lamp inside (the piece's light). Blades still (no motor)."""
+    """천장 선풍기: a white ceiling fan hanging from its canopy on a downrod: a stout round motor housing banded in
+    brass, four broad timber paddle blades (a woven cane panel let into each, see-through) on white irons, and a
+    frosted glass dome under it on a brass fitter, the warm lamp glowing inside (the piece's light). Blades still."""
     m = BModel("ceiling_fan", floor=None, planes=(("y>", 16),))
     m.group("mount")
-    cyl(m, "canopy", (8, 8), 5, 15, 16, WHITE_LIT)
-    cyl(m, "canopy", (8, 8), 3, 14.5, 15, WHITE_LIT)
-    m.box("downrod", (7.5, 11.5, 7.5), (8.5, 14.5, 8.5), Paint("snow", 1, "metal"))
+    cyl(m, "canopy", (8, 8), 6, 15.25, 16, WHITE_LIT)
+    cyl(m, "canopy", (8, 8), 4, 14.5, 15.25, Paint("snow", 2, noise=0, decal=lambda c: ("brass", 3) if c.face in
+                                                  SIDE_FACES and c.p[1] < 14.875 else None))
+    m.box("downrod", (7.375, 12, 7.375), (8.625, 14.5, 8.625), Paint("snow", 1, "metal"))
     m.group("motor")
-    cyl(m, "collar", (8, 8), 3, 11, 11.75, BRASS)
-    cyl(m, "housing", (8, 8), 6, 10.25, 11, WHITE_LIT)
-    cyl(m, "housing", (8, 8), 7, 9, 10.25, Paint("snow", 2, noise=0, decal=lambda c: ("brass", 2) if c.face in SIDE_FACES
-                                                                          and 9.5 < c.p[1] < 10 else None))
-    cyl(m, "housing", (8, 8), 6, 8.5, 9, WHITE_LIT)
+    cyl(m, "collar", (8, 8), 4, 11.75, 12.5, BRASS)
+    trim = Paint("snow", 2, noise=0, decal=lambda c: ("brass", 3) if c.face in SIDE_FACES and 9.5 < c.p[1] < 10
+                 else ("brass", 2) if c.face in SIDE_FACES and 9.25 < c.p[1] < 9.5 else None)
+    cyl(m, "housing", (8, 8), 7, 11, 11.75, WHITE_LIT)
+    cyl(m, "housing", (8, 8), 9, 9.25, 11, trim)
+    cyl(m, "housing", (8, 8), 7, 8.5, 9.25, WHITE_LIT)
     m.group("blades")
-    # four timber paddle blades out along x and z on white irons, a woven cane panel let into each (the
-    # Queenslander look), seen mostly from below
+
     def blade_face(c):
+        # a timber paddle with a cane panel let in: the panel's strands round little open holes, a dark rebate
+        # round it; seen from above and below
+        if c.face not in ("up", "down"):
+            return None
         r = max(abs(c.p[0] - 8), abs(c.p[2] - 8))
         w = min(abs(c.p[0] - 8), abs(c.p[2] - 8))
-        if c.face in ("up", "down") and 6 < r < 14 and w < 1.1:
-            return cane_weave(5)(c) if cane_weave(5)(c) != CLEAR else ("straw", 1)
+        if 7.5 < r < 21 and w < 1.9:
+            a, b = math.floor(c.p[0]), math.floor(c.p[2])
+            if a % 2 == 1 and b % 2 == 1:
+                return CLEAR
+            return ("straw", 4) if (a + b) % 4 == 0 else ("straw", 3)
+        if 6.5 < r < 22 and w < 2.9:
+            return ("hinoki", 0)
         return None
     blade = Paint("hinoki", 2, "grain", axis="long", rim=0.8, decal=blade_face)
     for sgn in (1, -1):
-        x0, x1 = (11, 23.5) if sgn > 0 else (-7.5, 5)
-        m.box("blade", (x0, 8.5, 6.25), (x1, 8.75, 9.75), blade)
-        m.box("blade", (6.25, 8.5, x0), (9.75, 8.75, x1), blade)
-    m.box("iron", (10.5, 8.75, 7.5), (13, 9.25, 8.5), IRON_WHITE)
-    m.box("iron", (3, 8.75, 7.5), (5.5, 9.25, 8.5), IRON_WHITE)
-    m.box("iron", (7.5, 8.75, 10.5), (8.5, 9.25, 13), IRON_WHITE)
-    m.box("iron", (7.5, 8.75, 3), (8.5, 9.25, 5.5), IRON_WHITE)
+        x0, x1 = (12.5, 23.5) if sgn > 0 else (-7.5, 3.5)
+        m.box("blade", (x0, 8.25, 4.75), (x1, 8.5, 11.25), blade)
+        m.box("blade", (4.75, 8.25, x0), (11.25, 8.5, x1), blade)
+    for (lo, hi) in ((11, 14), (2, 5)):
+        m.box("iron", (lo, 8.4375, 7.25), (hi, 8.9375, 8.75), IRON_WHITE)
+        m.box("iron", (7.25, 8.40625, lo), (8.75, 8.90625, hi), IRON_WHITE)
     m.group("lamp")
 
-    def bowl(c):
+    def frost(c):
+        # frosted glass: milky, the lamp brightest low down, faint ribs round the dome
         y = c.p[1]
         if c.face == "down":
-            return ("glow_amber", 3 if math.hypot(c.p[0] - 8, c.p[2] - 8) < 1.6 else 2)
-        return ("glow_amber", 3 if y < 7 else 2)
-    cyl(m, "bowl_rim", (8, 8), 5, 8, 8.5, BRASS)
-    cyl(m, "bowl", (8, 8), 5, 6.75, 8, glow("glow_amber", 2, decal=bowl))
-    cyl(m, "bowl", (8, 8), 3, 6, 6.75, glow("glow_amber", 2, decal=bowl))
-    m.box("finial", (7.625, 5.25, 7.625), (8.375, 6, 8.375), BRASS)
+            return ("glow_amber", 3)
+        if c.face in SIDE_FACES and math.floor(c.p[0] + c.p[2]) % 3 == 0:
+            return ("pearl", 1)
+        return ("pearl", 2) if y > 7 else ("glow_amber", 3)
+    cyl(m, "fitter", (8, 8), 6, 8, 8.5, BRASS)
+    cyl(m, "bowl", (8, 8), 6, 7, 8, glow("pearl", 2, decal=frost))
+    cyl(m, "bowl", (8, 8), 5, 6, 7, glow("pearl", 2, decal=frost))
+    cyl(m, "bowl", (8, 8), 3, 5.5, 6, glow("pearl", 2, decal=frost))
+    m.box("finial", (7.625, 4.75, 7.625), (8.375, 5.5, 8.375), BRASS)
     m.group("chains")
-    for (x, h) in ((10.75, 4), (8, 2.5)):                   # the two pull chains with little wooden bobs
-        z = 8.875 if x > 9 else 10.875
+    for (x, h) in ((11.25, 4), (8, 3)):                    # the two pull chains with little wooden bobs
+        z = 8.875 if x > 9 else 11.375
         m.box("chain", (x, 8.5 - h, z), (x + 0.25, 8.5, z + 0.25), flat("brass", 1))
         m.box("bob", (x - 0.25, 8.5 - h - 0.75, z - 0.125), (x + 0.5, 8.5 - h, z + 0.375), flat("hinoki", 1))
     return display(m, (1, 1, 1), 0)
@@ -532,20 +563,23 @@ def fern_basket():
                 return ("snow", 2)
         return CLEAR
     m.box("arch", (0.75, 25, 7.75), (15.25, 29, 8.25), Paint("snow", 2, noise=0, decal=arch))
-    m.box("hook", (7.625, 26.25, 7.625), (8.375, 28.25, 8.375), flat("steel", 3))
+    # the hanger: a white iron ring on a short stem from the arch's crest, a little finial on top
+    octagon(m, "hook_ring", (8, 25.75), 1, 0.375, (7.8125, 8.1875), IRON_WHITE)
+    m.box("hook_stem", (7.8125, 26.75, 7.8125), (8.1875, 28.25, 8.1875), IRON_WHITE)
+    m.box("finial", (7.5, 28.75, 7.6875), (8.5, 29.75, 8.3125), WHITE_LIT, rotation=("z", 45, (8, 29.25, 8)))
     m.group("chains")
     # four chains from the rim to the hook: drawn on two crossing planes (left-right and front-back)
     def chains(axis):
         def decal(c):
             u = c.p[0] if axis == "x" else c.p[2]
-            t = (c.p[1] - 17) / (26.5 - 17)
+            t = (c.p[1] - 17) / (25 - 17)
             for u0 in (3.5, 12.5):
-                if 0 <= t <= 1 and abs(u - (u0 + (8 - u0) * t)) < 0.55:
-                    return ("steel", 3 if math.floor(c.p[1]) % 2 else 2)
+                if 0 <= t <= 1 and abs(u - (u0 + (8 - u0) * t)) < 0.45:
+                    return ("steel", 5 if math.floor(c.p[1]) % 2 else 4)
             return CLEAR
         return decal
-    m.box("chains", (3, 17, 7.875), (13, 26.5, 8.125), Paint("steel", 3, noise=0, decal=chains("x")))
-    m.box("chains", (7.875, 17, 3), (8.125, 26.25, 13), Paint("steel", 3, noise=0, decal=chains("z")))
+    m.box("chains", (3, 17, 7.875), (13, 25, 8.125), Paint("steel", 4, noise=0, decal=chains("x")))
+    m.box("chains", (7.875, 17, 3), (8.125, 24.875, 13), Paint("steel", 4, noise=0, decal=chains("z")))
     m.group("basket")
     coir = Paint("burlap", 1, noise=0.15, decal=lambda c: ("steel", 3) if c.face in SIDE_FACES and int(c.p[1] * 2) % 4 == 0 else None)
     for (d, lo, hi) in ((6, 11, 12.5), (9, 12.5, 14.5), (11, 14.5, 17)):
@@ -576,31 +610,43 @@ def fern_basket():
 # ================================================================================================
 
 def louvre_shutter():
-    """루버 덧창: a timber louvre shutter painted soft sage green, hung flat on the wall: a frame with a middle
-    rail, two banks of angled louvres (the slats pitched to shed the rain), black iron hinges on one side and a
-    brass turn button on the other."""
+    """루버 덧창: a timber louvre shutter in classic Queenslander green, hung flat on the wall: a frame with a
+    middle rail and a light bead moulding round each panel, two banks of angled louvres (each lit along its top,
+    a dark line under it), black iron strap hinges with their knuckles on one side, a brass turn button."""
     m = BModel("louvre_shutter", floor=None, planes=(("z>", 16),))
     m.group("frame")
-    frame = Paint("celadon", 2, "grain", axis="long", noise=0.03)
+    frame = Paint("bottle_green", 1, "grain", axis="long", noise=0.03)
     Z0 = 13.5
     m.box("stile", (2, 3, Z0), (3.75, 30, 16), frame)
     m.box("stile", (12.25, 3, Z0), (14, 30, 16), frame)
     m.box("rail", (3.75, 28, Z0), (12.25, 30, 16), frame)
     m.box("rail", (3.75, 15.5, Z0), (12.25, 17.5, 16), frame)
     m.box("rail", (3.75, 3, Z0), (12.25, 5.5, 16), frame)
-    m.box("back", (3.75, 5.5, 15.5), (12.25, 28, 15.875), flat("celadon", 0))
+    m.box("back", (3.75, 5.5, 15.5), (12.25, 28, 15.875), flat("bottle_green", 0))
+    # the bead moulding: a slim lighter strip standing proud of the frame round each opening
+    bead = Paint("bottle_green", 3, noise=0, rim=1.2)
+    for (lo, hi) in ((5.5, 15.5), (17.5, 28)):
+        m.box("bead", (3.5, hi, 13.25), (12.5, hi + 0.5, 13.5), bead)
+        m.box("bead", (3.5, lo - 0.5, 13.25), (12.5, lo, 13.5), bead)
+        m.box("bead", (3.5, lo, 13.25), (4, hi, 13.5), bead)
+        m.box("bead", (12, lo, 13.25), (12.5, hi, 13.5), bead)
     m.group("louvres")
-    slat = Paint("celadon", 2, noise=0.02, rim=1.2)
+    slat = Paint("bottle_green", 2, noise=0.02, rim=1.4,
+                 decal=lambda c: ("bottle_green", 3) if c.face == "up" else ("bottle_green", 0) if c.face == "down"
+                 else None)
     for (lo, hi) in ((5.5, 15.5), (17.5, 28)):
         y = lo + 0.5
         while y + 1.25 <= hi:
-            m.box("louvre", (3.75, y, 14), (12.25, y + 0.5, 15.75), slat, rotation=("x", -22.5, (8, y + 0.25, 14.875)))
+            m.box("louvre", (4, y, 14), (12, y + 0.5, 15.75), slat, rotation=("x", -22.5, (8, y + 0.25, 14.875)))
             y += 1.5
     m.group("hardware")
+    iron = flat("iron", 3)
     for y in (6.5, 25):
-        m.box("hinge", (13.5, y, 13.25), (14.5, y + 2.5, 13.5), flat("iron", 3))
-        m.box("hinge_strap", (11.5, y + 0.75, 13.25), (13.5, y + 1.75, 13.5), flat("iron", 3))
-    m.box("button", (2.25, 16, 13), (3.25, 17, 13.5), BRASS)
+        m.box("hinge_strap", (10.5, y + 0.75, 13), (13.75, y + 1.75, 13.375), iron)
+        m.box("hinge_tip", (10, y + 0.875, 13), (10.5, y + 1.625, 13.375), iron)
+        m.box("hinge_knuckle", (13.75, y, 12.75), (14.75, y + 2.5, 13.75), Paint("iron", 3, "metal"))
+    m.box("button", (2.25, 16, 12.875), (3.25, 17, 13.5), BRASS)
+    m.box("button_bar", (2.5, 15.25, 12.625), (3, 17.75, 12.875), BRASS)
     return display(m, (1, 2, 1), 0)
 
 
