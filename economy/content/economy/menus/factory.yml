@@ -87,3 +87,34 @@ factory_board:
     O: { action: "", material: AIR, name: " " }
     D: { action: "", material: AIR, name: " " }
     I: { action: "", material: AIR, name: " ", accent: "#e0b04a" }
+
+# 사무실 (사장 책상 · /회사): 위 = 금고 · 회사 · 라인, 가운데 = 주문할 팔레트 (모듬 소 · 중 · 대 | 기본 · 특산), 아래 = 사무 버튼
+factory_office:
+  title: "<white>{name} <gray>· 사무실 {stage}단계"
+  rows: 6
+  theme: factory
+  background: economy:gui/factory_office
+  inset: "O"
+  lamps: "VCL"
+  notes: [{ row: 1, text: "다음에 만들 팔레트 고르기" }, { row: 3, text: "사무" }]
+  layout:
+    - "..V.C.L.."
+    - "........."
+    - ".OOO.OOO."
+    - "........."
+    - ".BUETSIP."
+    - "...F.R..."
+  buttons:
+    V: { action: "", material: AIR, name: " ", accent: "#e0b04a" }
+    C: { action: "", material: AIR, name: " ", accent: "#3f8fe0" }
+    L: { action: "", material: AIR, name: " ", accent: "#3fbf5a" }
+    O: { action: "", material: AIR, name: " " }
+    B: { action: "", material: AIR, name: " " }
+    U: { action: "", material: AIR, name: " " }
+    E: { action: "", material: AIR, name: " " }
+    T: { action: "", material: AIR, name: " " }
+    S: { action: "", material: AIR, name: " " }
+    I: { action: "", material: AIR, name: " " }
+    P: { action: "", material: AIR, name: " " }
+    F: { action: "", material: AIR, name: " " }
+    R: { action: "", material: AIR, name: " " }

@@ -1765,6 +1765,50 @@ factory:
   stock-in: "<green>입고 {count}개 · {value} G어치</green> <gray>(창고 {total} G)"
   stock-refused: "<gray>{count}묶음은 돌려드렸어요 ({job} 기계 생산품 · 기본 팔레트 재료만, 상점에서 산 것은 안 됨)."
   office-head: "<color:{color}><b>[{name}]</b></color> <white>{factory}</white> <gray>· {stage}단계"
+  # 사무실 화면 (FactoryOffice)
+  oi-vault: "<gold>금고 {vault} G"
+  oi-vault-lore: ["<gray>하루 유지비 <white>{upkeep} G</white> (매일 05시)", "<gray>지금 {state}", "<dark_gray>/회사 금고 넣기 · 빼기 <금액>"]
+  oi-company: "<color:{color}><b>{name}</b></color>"
+  oi-company-lore: ["<white>{factory} <gray>· {stage}단계 {what}", "<gray>입고장 원료값 <white>{value} G</white> · {kinds}종"]
+  oi-line: "<white>라인"
+  oi-line-busy: ["<white>{product}", "<gray>가공 <white>{done}/{all}</white> · 선반 {shelf}판 · 상자 <white>{boxes}/{full}</white>"]
+  oi-line-idle: "<gray>지금은 쉬는 중 · ① 투입구에서 시작"
+  oi-line-rack: "<gray>출하 랙에 팔레트 <white>{count}개"
+  oi-line-staff: "<green>직원이 사장 없을 때도 라인을 돌림"
+  oi-line-no-staff: "<yellow>직원이 없어서 사장이 나가면 라인이 멈춤"
+  oi-order-name: "<white>{product}"
+  oi-order-name-off: "<dark_gray>{product}"
+  oi-order-lore: ["<gray>원료값 <white>{raw} G</white> · 가공 {batches}번"]
+  oi-order-inputs: "<gray>재료 {inputs}"
+  oi-order-now: "<green>▶ 지금 이걸 만드는 중"
+  oi-order-click: "<yellow>클릭: 다음 팔레트로 주문"
+  oi-order-locked: "<red>{stage}단계 증축부터"
+  oi-board: "<aqua>수출 계약 게시판"
+  oi-board-lore: ["<gray>이번 주 바이어들의 주문 · 받은 계약"]
+  oi-upgrade: "<aqua>증축"
+  oi-upgrade-lore: ["<gray>{next}단계로 넓히기 · 값과 재료 보기"]
+  oi-equip: "<aqua>설비 강화"
+  oi-equip-lore: ["<gray>컨베이어 · 가공기 · 포장기 손보기"]
+  oi-truck: "<aqua>대형 카고 트럭"
+  oi-truck-lore: ["<gray>디자인 5종 중에 골라 사기"]
+  oi-staff: "<aqua>직원"
+  oi-staff-lore: ["<gray>뽑기 · 교육 · 숙소 · 누가 라인에 서는지"]
+  oi-import: "<aqua>수입 원자재"
+  oi-import-lore: ["<gray>수출항 근처에서 사는 원자재 상자"]
+  oi-parts: "<aqua>회사 부품"
+  oi-parts-lore: ["<gray>통조림 캔 · 차량 부품 만들기 · 사기"]
+  oi-to-second: "<aqua>2공장으로 · {name}"
+  oi-to-first: "<aqua>1공장으로 · {name}"
+  oi-switch-lore: ["<gray>다른 공장 사무실 열기"]
+  oi-second-new: "<aqua>2번째 공장"
+  oi-second-new-lore: ["<gray>다른 직업으로 공장 하나 더"]
+  oi-rack: "<aqua>출하 랙"
+  oi-rack-lore: ["<gray>다 만든 팔레트 꺼내기"]
+  oi-off-max: "<dark_gray>이미 마지막 단계"
+  oi-off-stage2: "<dark_gray>2단계 증축부터"
+  oi-off-stage3: "<dark_gray>3단계 증축부터"
+  oi-off-max-first: "<dark_gray>1공장이 마지막 단계일 때"
+  oi-off-moving: "<dark_gray>공장을 옮기는 중"
   office-vault: "<gray> 금고 <gold>{vault} G</gold> · 유지비 {upkeep} G/일 · {state}"
   state-running: "<green>가동 중"
   state-paused: "<red>멈춤 (금고 부족)"

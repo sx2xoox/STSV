@@ -132,6 +132,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     private CompanyStore store;
     /** the 수출 게시판 (주간 수출 계약) */
     ContractDesk desk;
+    FactoryOffice offices;
     /** 2단계 컨베이어: seconds since the last automatic step, by owner; when an owner was last online (ms) */
     private final Map<UUID, Integer> autoClock = new HashMap<>();
     private final Map<UUID, Long> lastSeen = new HashMap<>();
@@ -190,6 +191,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         }
         reindex();
         desk = new ContractDesk(this, eco, core);
+        offices = new FactoryOffice(this);
         desk.load(store.loadState());
         eco.calendar().onDaily(this);
         eco.calendar().onWeekly(this);
@@ -349,7 +351,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
                 if (two == null) found(p, a, true);
                 else {
                     onSecond.put(p.getUniqueId(), true);
-                    office(p, two);
+                    offices.open(p, two);
                 }
             }
             case "1공장" -> {
@@ -357,7 +359,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
                 if (one == null) p.sendMessage(Lang.msg("factory.none"));
                 else {
                     onSecond.put(p.getUniqueId(), false);
-                    office(p, one);
+                    offices.open(p, one);
                 }
             }
             case "이전" -> move(p);
@@ -404,7 +406,8 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
                 if (c == null) {
                     p.sendMessage(Lang.msg("factory.none"));
                     kinds(p);
-                } else office(p, c);
+                } else if (a.length == 0) offices.open(p, c);   // the 사무실 screen; /회사 정보: the same in chat
+                else office(p, c);
             }
         }
     }
@@ -1166,7 +1169,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             case PACK -> openPack(p, c);
             case PALLET -> pallet(p, c);
             case RACK -> openRack(p, c);
-            case DESK -> office(p, c);
+            case DESK -> offices.open(p, c);
         }
     }
 
@@ -1342,7 +1345,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         p.sendMessage(Lang.mm("factory.office-cmds"));
     }
 
-    private void order(Player p, Company c, FactorySpec.Size s) {
+    void order(Player p, Company c, FactorySpec.Size s) {
         if (s == null || spec.raw(c.job, s, base) <= 0) {
             p.sendMessage(Lang.msg("factory.usage"));
             return;
@@ -1715,13 +1718,17 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             e.setCancelled(true);
             if (!(e.getWhoClicked() instanceof Player p) || e.getClickedInventory() != v.inventory) return;
             desk.click(p, v, e.getSlot());
+        } else if (h instanceof FactoryOffice.View v) {
+            e.setCancelled(true);
+            if (!(e.getWhoClicked() instanceof Player p) || e.getClickedInventory() != v.inventory) return;
+            offices.click(p, v, e.getSlot());
         }
     }
 
     @EventHandler
     public void onDrag(InventoryDragEvent e) {
         InventoryHolder h = e.getInventory().getHolder();
-        if (h instanceof PackView || h instanceof InputView || h instanceof RackView || h instanceof ContractDesk.Board) e.setCancelled(true);
+        if (h instanceof PackView || h instanceof InputView || h instanceof RackView || h instanceof ContractDesk.Board || h instanceof FactoryOffice.View) e.setCancelled(true);
     }
 
     private void packClick(Player p, PackView v, int slot) {
@@ -2062,6 +2069,33 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         public @NotNull Inventory getInventory() {
             return inventory;
         }
+    }
+
+    /** For the 사무실 screen: the base prices, a company's upkeep, the companies, the 1공장 / 2공장 a boss works now. */
+    Map<String, Double> base() {
+        return base;
+    }
+
+    long upkeepOf(Company c) {
+        return upkeep(c);
+    }
+
+    /** A boss's first factory (null: none). */
+    Company firstOf(UUID boss) {
+        return companies.get(boss);
+    }
+
+    void onSecondOf(Player p, boolean second) {
+        onSecond.put(p.getUniqueId(), second);
+    }
+
+    void openRackOf(Player p, Company c) {
+        openRack(p, c);
+    }
+
+    /** May this player work this company's office now (its boss, an admin) and is it standing (not being built)? */
+    boolean mayRun(Player p, Company c) {
+        return companies.containsValue(c) && !building(c.owner) && (c.boss.equals(p.getUniqueId()) || p.hasPermission("stsv.economy.admin"));
     }
 
     private void openRack(Player p, Company c) {

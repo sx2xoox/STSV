@@ -159,7 +159,7 @@ class MenuActionsTest {
             // 화투방: the most chips anyone holds in practice, the longest game and room names
             Map.entry("chips", "1,234,567"), Map.entry("game", "주사위"), Map.entry("room", "초보방"),
             // 공장 screens: the longest product name, a full shelf, a week number
-            Map.entry("product", "보석 공예 수출품"), Map.entry("shelf", "48"), Map.entry("week", "52"),
+            Map.entry("product", "보석 공예 수출품"), Map.entry("shelf", "48"), Map.entry("week", "52"), Map.entry("stage", "3"),
             Map.entry("graph", ""), Map.entry("name", "한빛제약"), Map.entry("price", "12,345 G"), Map.entry("change", "▲ 12.3%"));
 
     @Test
