@@ -74,6 +74,8 @@ final class AdminCommands {
         add("땅기록", "<플레이어> [시간: 30m·6h·2d] ", "그 사람이 땅들에서 한 것 (땅마다 무엇을 얼마나, 최근 10줄). 기본: 기록을 남기는 기간 전체",
                 (s, args) -> eco.landLog().adminLog(s, args), (s, args) -> args.length == 1 ? dev.stsv.core.nickname.Names.complete(s, args[0])
                         : args.length == 2 ? List.of("1h", "6h", "1d", "7d") : List.of());
+        add("회사", dev.stsv.economy.factory.FactoryModule.ADMIN_USAGE, "5세대 회사 · 공장: 목록, 한 회사 보기, 테스트 설계도 (짓기 무료), 철거 (땅을 되돌리고 금고 · 랙을 주인에게), 유지비 지금 걷기",
+                (s, args) -> eco.factory().admin(s, args), (s, args) -> eco.factory().adminComplete(args));
         add("드롭기록", dev.stsv.economy.droplog.DropLogModule.USAGE,
                 "떨군 아이템 기록: 그 사람이 버리거나 죽어서 흘린 것과 그게 어디로 갔는지 (누가 주웠는지 · 호퍼 · 사라짐) / 여기 = 내 주변 / [추적] = 한 아이템의 행방",
                 (s, args) -> eco.dropLog().admin(s, args), (s, args) -> args.length == 1

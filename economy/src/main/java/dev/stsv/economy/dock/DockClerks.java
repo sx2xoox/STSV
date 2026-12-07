@@ -115,7 +115,7 @@ public final class DockClerks implements Listener {
     private void relabel(World w, Dock d) {
         String text = d.kind() == DockLayout.Kind.TERMINAL
                 ? Lang.raw("terminal.clerk-label", "title", DockLayout.terminalTitle(d.name()))
-                : Lang.raw("dock.clerk-label", "title", DockLayout.title(d.name()));
+                : Lang.raw("dock.clerk-label", "title", d.kind() == DockLayout.Kind.EXPORT ? DockLayout.exportTitle(d.name()) : DockLayout.title(d.name()));
         for (long[] c : d.chunksTouched()) {
             if (!w.isChunkLoaded((int) c[0], (int) c[1])) continue;
             for (Entity e : w.getChunkAt((int) c[0], (int) c[1]).getEntities()) {

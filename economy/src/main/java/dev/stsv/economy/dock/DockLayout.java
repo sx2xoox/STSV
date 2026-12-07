@@ -27,6 +27,8 @@ public final class DockLayout {
 
     public enum Kind {
         LAND("육지"), PORT("항구"),
+        /** an export port (수출항, README "회사 · 공장"): laid out as a port; it buys only factory pallets ({@code FactoryModule}) */
+        EXPORT("수출항"),
         /** a departure terminal (출발 터미널: /관리자 출발지 설치): where loads are inspected and sealed ({@link #terminal}) */
         TERMINAL("출발 터미널"),
         /** a tuning shop (튜닝샵: /관리자 튜닝샵 설치): a garage a vehicle is driven into to be tuned ({@link #tuning}) */
@@ -47,7 +49,12 @@ public final class DockLayout {
 
         /** The kinds of dock (not the terminal). */
         public static List<Kind> docks() {
-            return List.of(LAND, PORT);
+            return List.of(LAND, PORT, EXPORT);
+        }
+
+        /** Laid out with a quay and a pier (항구, 수출항). */
+        public boolean port() {
+            return this == PORT || this == EXPORT;
         }
     }
 
@@ -114,6 +121,11 @@ public final class DockLayout {
         return name + " 하역장";
     }
 
+    /** The name an export port gets over its crane. */
+    public static String exportTitle(String name) {
+        return name + " 수출항";
+    }
+
     public static Layout of(Kind kind, String name) {
         if (kind == Kind.TERMINAL) return terminal(name);
         if (kind == Kind.TUNING) return tuning(name);
@@ -125,14 +137,14 @@ public final class DockLayout {
         d.crane();
         d.containers();
         d.lamps(kind);
-        if (kind == Kind.PORT) d.pier();
+        if (kind.port()) d.pier();
         // the entrance sign, left of the gate, facing the road
-        d.signs.add(new Sign(-9, 0, -1, List.of("[하역장]", name, "노란 선 안에 세우고", "직원에게 우클릭")));
+        d.signs.add(new Sign(-9, 0, -1, List.of(kind == Kind.EXPORT ? "[수출항]" : "[하역장]", name, "노란 선 안에 세우고", "직원에게 우클릭")));
         d.set(-9, -1, -1, "minecraft:polished_andesite");
         List<Block> out = new ArrayList<>(d.blocks.values());
         out.sort(Comparator.comparingInt(Block::y));
-        List<Box> zones = kind == Kind.PORT ? List.of(ZONE, MOORING_LEFT, MOORING_RIGHT) : List.of(ZONE);
-        int maxZ = kind == Kind.PORT ? PIER_END : DEPTH;
+        List<Box> zones = kind.port() ? List.of(ZONE, MOORING_LEFT, MOORING_RIGHT) : List.of(ZONE);
+        int maxZ = kind.port() ? PIER_END : DEPTH;
         Box bounds = new Box(-HALF_WIDTH, -FOUNDATION - 2, -2, HALF_WIDTH, CLEAR, maxZ);
         return new Layout(kind, List.copyOf(d.clear), List.copyOf(d.columns), List.copyOf(out), List.copyOf(d.props), List.copyOf(d.signs),
                 zones, new Block(-9, 0, 4, "minecraft:cartography_table"), new double[]{0, 17.5, 13}, bounds);
@@ -429,7 +441,7 @@ public final class DockLayout {
             set(-HALF_WIDTH, 0, z, "minecraft:stone_brick_wall");
             set(HALF_WIDTH, 0, z, "minecraft:stone_brick_wall");
         }
-        if (kind == Kind.PORT) {
+        if (kind.port()) {
             // the quay edge: bollards along it, a yellow safety line
             for (int x = -HALF_WIDTH + 1; x < HALF_WIDTH; x++) set(x, -1, DEPTH - 1, "minecraft:yellow_concrete");
             for (int x = -20; x <= 20; x += 8) set(x, 0, DEPTH, "minecraft:polished_blackstone_wall");
@@ -623,7 +635,7 @@ public final class DockLayout {
         // lamp posts round the pad (every 10 blocks along its edges) and at the gate
         int[][] posts = {{-21, 0}, {21, 0}, {-21, 20}, {21, 20}, {-8, 0}, {8, 0}, {-8, 39}, {0, 39}, {8, 39}, {21, 39}, {-21, 39}};
         for (int[] p : posts) {
-            if (kind == Kind.PORT && p[1] == 39 && Math.abs(p[0]) <= 8) continue;   // the quay stays open to the pier
+            if (kind.port() && p[1] == 39 && Math.abs(p[0]) <= 8) continue;   // the quay stays open to the pier
             fill(p[0], 0, p[1], p[0], 3, p[1], "minecraft:stone_brick_wall");
             set(p[0], 4, p[1], "minecraft:lantern");
         }

@@ -42,6 +42,10 @@ commands:
     description: 장신구 칸·공방·효과
     aliases: [accessory]
     permission: stsv.economy.play
+  회사:
+    description: 회사 · 공장 (설립 · 주문 · 금고 · 이전)
+    aliases: [company, factory]
+    permission: stsv.economy.play
   직원:
     description: 직원 (고용 · 교육 · 배차 · 운송 중 · 동승 · 조수석) · 옛 이름 /기사. 지금은 관리자 전용
     aliases: [기사, staff, driver]

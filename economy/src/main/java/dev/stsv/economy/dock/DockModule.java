@@ -85,6 +85,8 @@ public final class DockModule extends EcoModule {
     private Rules rules;
     private WeightTable weights = WeightTable.NONE;
     private DockGoods goods;
+    /** what an export port (수출항) buys: the factories' pallets (FactoryModule); and what any dock buys (a load's manifest at a terminal) */
+    private DockGoods exportGoods = new DockGoods(java.util.Set.of(), Map.of(), 1), anyGoods;
     private final Map<String, Dock> docks = new LinkedHashMap<>();
     private final Map<String, Double> unitWeight = new HashMap<>();
     private DockBuilder building;
@@ -162,7 +164,7 @@ public final class DockModule extends EcoModule {
                         : a.length == 2 && (a[0].equals("제거") || a[0].equals("기록") || a[0].equals("다시꾸미기") || a[0].equals("가격")) ? new ArrayList<>(names())
                         : a.length == 2 && a[0].equals("후보") ? List.of("7000", "5000")
                         : a.length == 3 && a[0].equals("가격") ? List.of(Dock.DEFAULT_WORD, "95", "100", "110")
-                        : a.length == 3 && a[0].equals("설치") ? List.of("육지", "항구") : List.of());
+                        : a.length == 3 && a[0].equals("설치") ? List.of("육지", "항구", "수출항") : List.of());
         every(1L, () -> {
             if (scout != null) scout.tick();
         });
@@ -296,10 +298,14 @@ public final class DockModule extends EcoModule {
                 new LoadGate.Settings(eco.getConfig().getDouble("docks.max-mspt"), Math.clamp(eco.getConfig().getInt("docks.scout-concurrent"), 1, 16),
                         Math.clamp(eco.getConfig().getInt("docks.scout-concurrent-online"), 1, 16)));
         goods = DockGoods.of(eco.machines().specs(), eco.shop().catalog(), rules.ratio());
+        if (eco.factory() != null) exportGoods = eco.factory().exportGoods();
+        anyGoods = DockGoods.union(goods, exportGoods);
         List<String> problems = new ArrayList<>();
         // only what the dock buys has a real weight, by its price at the default ratio (never a dock's own): what one fetches
         // / finished-value-per-weight; everything else weighs weights.yml raw (README "적재 무게")
         weights = WeightTable.parse(eco.data("weights.yml"), problems).withGoods(goods);
+        // a factory pallet weighs its raw value / factory.yml export.value-per-weight (1톤 트럭: 대 팔레트 2개)
+        if (eco.factory() != null) weights = weights.withWeights(eco.factory().palletWeights());
         problems.forEach(p -> eco.getLogger().warning("[weights.yml] " + p));
         unitWeight.clear();
         if (core.vehicles() != null) core.vehicles().weightsChanged();   // the beds' weights are worked out again
@@ -358,6 +364,11 @@ public final class DockModule extends EcoModule {
 
     public DockGoods goods() {
         return goods;
+    }
+
+    /** What this dock buys: an export port the factories' pallets, any other dock the finished goods. */
+    public DockGoods goodsFor(Dock d) {
+        return d != null && d.kind() == DockLayout.Kind.EXPORT ? exportGoods : goods;
     }
 
     // ------------------------------------------------------------------------------------------
@@ -559,7 +570,7 @@ public final class DockModule extends EcoModule {
         if (h.moving()) return "dock.why-moving";
         CargoTrip t = sealed.get(h.id());
         if (t == null) return "dock.why-no-trip";
-        return switch (t.check(d.name(), h.trip().changed(), CargoTrip.manifest(plan(h).lines()), h.trip().odometer())) {
+        return switch (t.check(d.name(), h.trip().changed(), CargoTrip.manifest(plan(h, d).lines()), h.trip().odometer())) {
             case OTHER_DOCK -> "dock.why-other-dock";
             case MISMATCH -> "dock.why-mismatch";
             case SHORT -> "dock.why-short";
@@ -608,12 +619,17 @@ public final class DockModule extends EcoModule {
 
     /** What a load would sell (its manifest and slots: the same at every dock), priced at the global ratio. */
     DockGoods.Plan plan(Hauled h) {
-        return goods.plan(bed(h));
+        return anyGoods.plan(bed(h));
+    }
+
+    /** What a load sells at this dock (its manifest and slots), priced at the global ratio of what it buys. */
+    DockGoods.Plan plan(Hauled h, Dock d) {
+        return goodsFor(d).plan(bed(h));
     }
 
     /** What a dock pays as a share of the base now: its own price, else docks.price-ratio. */
     double ratio(Dock d) {
-        return d.ratio(rules.ratio());
+        return d.ratio(goodsFor(d).ratio());
     }
 
     /** A dock's price for people: "110%", or "90% (기본)" on the global ratio. */
@@ -658,8 +674,8 @@ public final class DockModule extends EcoModule {
         boolean promised = trip != null && trip.ratio() > 0 && trip.dock().equalsIgnoreCase(d.name());
         // the events: the ones on it when it was sealed (its promised value), else the ones at this dock now
         Map<String, DockBoost.Hit> sealedHits = promised ? trip.hits() : Map.of();
-        DockGoods.Plan plan = promised ? goods.plan(bed(h), trip.ratio(), id -> sealedHits.getOrDefault(id, DockBoost.Hit.NONE))
-                : goods.plan(bed(h), ratio(d), boostAt(d));
+        DockGoods.Plan plan = promised ? goodsFor(d).plan(bed(h), trip.ratio(), id -> sealedHits.getOrDefault(id, DockBoost.Hit.NONE))
+                : goodsFor(d).plan(bed(h), ratio(d), boostAt(d));
         boolean ok = why == null && !plan.empty();
         Sale s = new Sale(d, h, plan, ok);
         Inventory inv = Bukkit.createInventory(s, 54, Lang.mm("dock.title"));
@@ -775,7 +791,7 @@ public final class DockModule extends EcoModule {
             return;
         }
         if (overloaded(p, h)) return;
-        DockGoods.Plan plan = plan(h);
+        DockGoods.Plan plan = plan(h, here);
         CargoTrip trip = sealed.get(h.id());
         if (trip == null || plan.empty() || !CargoTrip.manifest(plan.lines()).equals(trip.manifest())) {
             p.sendMessage(Lang.msg("dock.changed"));
@@ -881,7 +897,7 @@ public final class DockModule extends EcoModule {
         if (core.vehicles() == null) return Settled.no(Settle.NOT_AWAY, t.dock());
         ItemStack[] contents = core.vehicles().awayContents(vehicle);
         if (contents == null) return Settled.no(Settle.NOT_AWAY, t.dock());
-        DockGoods.Plan plan = goods.plan(bed(contents));
+        DockGoods.Plan plan = goodsFor(d).plan(bed(contents));
         if (plan.empty() || !CargoTrip.manifest(plan.lines()).equals(t.manifest())) return Settled.no(Settle.CHANGED, t.dock());
         List<ItemStack> taken = core.vehicles().unloadAway(vehicle, plan.slots()::contains);
         if (taken == null) return Settled.no(Settle.NOT_AWAY, t.dock());
@@ -925,7 +941,7 @@ public final class DockModule extends EcoModule {
         double bestR = -1, bestFar = 0;
         for (Dock d : docks.values()) {
             double far = straight(terminal, d);
-            if (!Double.isFinite(far) || far < rules.minDistance()) continue;
+            if (!Double.isFinite(far) || far < rules.minDistance() || d.kind() == DockLayout.Kind.EXPORT) continue;   // a 수출항 buys only pallets
             double r = ratio(d) * roadOf(d.name());
             if (best == null || r > bestR + 1e-9 || (Math.abs(r - bestR) <= 1e-9 && far < bestFar)) {
                 best = d;
@@ -952,7 +968,7 @@ public final class DockModule extends EcoModule {
         if (t == null || sealing.containsKey(h.id())) return "driver.why-not-sealed";
         Dock term = terminalOf(h);
         if (term == null || !term.name().equalsIgnoreCase(t.terminal())) return "driver.why-not-in-bay";
-        if (h.trip().changed() != t.changed() || !CargoTrip.manifest(plan(h).lines()).equals(t.manifest())) return "driver.why-changed";
+        if (h.trip().changed() != t.changed() || !CargoTrip.manifest(plan(h, dock(t.dock())).lines()).equals(t.manifest())) return "driver.why-changed";
         if (h.payload() > 0 && h.weight() > h.payload() + 1e-6) return "driver.why-heavy";
         if (dock(t.dock()) == null) return "driver.why-no-dock";
         return null;
@@ -1301,13 +1317,24 @@ public final class DockModule extends EcoModule {
     /** The same with the events running at each dock (품귀 · 폭락 · 고가 매입상) in what the load fetches there. */
     static List<Offer> offers(DockGoods goods, List<DockGoods.Slot> bed, Dock terminal, java.util.Collection<Dock> docks,
                               java.util.function.Function<Dock, java.util.function.Function<String, DockBoost.Hit>> events) {
+        return offers(d -> goods, bed, terminal, docks, events);
+    }
+
+    /**
+     * The same with each dock's own goods (a 수출항 buys pallets, the others finished goods): a dock that would take none of
+     * the load is left out (unless none would take any of it).
+     */
+    static List<Offer> offers(java.util.function.Function<Dock, DockGoods> goodsOf, List<DockGoods.Slot> bed, Dock terminal, java.util.Collection<Dock> docks,
+                              java.util.function.Function<Dock, java.util.function.Function<String, DockBoost.Hit>> events) {
         List<Offer> out = new ArrayList<>();
         for (Dock d : docks) {
             double far = straight(terminal, d);
             if (!Double.isFinite(far)) continue;
-            double r = d.ratio(goods.ratio());
-            out.add(new Offer(d, far, r, goods.plan(bed, r, events.apply(d))));
+            DockGoods g = goodsOf.apply(d);
+            double r = d.ratio(g.ratio());
+            out.add(new Offer(d, far, r, g.plan(bed, r, events.apply(d))));
         }
+        if (out.stream().anyMatch(o -> !o.plan().empty())) out.removeIf(o -> o.plan().empty());
         out.sort(Comparator.comparingDouble(Offer::far));
         return out;
     }
@@ -1349,8 +1376,8 @@ public final class DockModule extends EcoModule {
             return;
         }
         List<DockGoods.Slot> bed = bed(h);
-        Inspect in = new Inspect(t, h, bed, goods.plan(bed));
-        in.choices.addAll(offers(goods, bed, t, docks.values(), this::boostAt));
+        Inspect in = new Inspect(t, h, bed, anyGoods.plan(bed));
+        in.choices.addAll(offers(this::goodsFor, bed, t, docks.values(), this::boostAt));
         if (in.choices.size() == 1) in.chosen = in.choices.getFirst();
         Inventory inv = Bukkit.createInventory(in, 54, Lang.mm("terminal.title"));
         in.inventory = inv;
@@ -1411,7 +1438,7 @@ public final class DockModule extends EcoModule {
         inv.setItem(INFO, info);
         inv.setItem(CANCEL, pane(Material.BARRIER, Lang.raw("dock.cancel")));
         inv.setItem(BED, pane(Material.CHEST, Lang.raw("terminal.open-bed")));
-        boolean ok = in.chosen != null && !in.plan.empty();
+        boolean ok = in.chosen != null && !in.chosen.plan().empty();
         if (ok) {
             Offer o = in.chosen;
             ItemStack confirm = pane(Material.EMERALD_BLOCK, Lang.raw("terminal.confirm", "dock", o.dock().name(), "total", EconomyModule.format(o.total())));
@@ -1439,14 +1466,14 @@ public final class DockModule extends EcoModule {
         }
         if (overloaded(p, h)) return;
         List<DockGoods.Slot> bed = bed(h);
-        DockGoods.Plan plan = goods.plan(bed);
         Dock to = in.chosen == null ? null : dock(in.chosen.dock().name());   // the dock as it is now (its price too)
-        if (plan.empty() || !CargoTrip.manifest(plan.lines()).equals(CargoTrip.manifest(in.plan.lines())) || to == null) {
+        DockGoods.Plan plan = goodsFor(to).plan(bed);
+        if (plan.empty() || !CargoTrip.manifest(plan.lines()).equals(CargoTrip.manifest(in.chosen.plan().lines())) || to == null) {
             p.sendMessage(Lang.msg("dock.changed"));
             return;
         }
         // the value at the dock's ratio now, fixed from here on: a later price change does not touch this trip
-        CargoTrip draft = CargoTrip.seal(h.id(), h.owner(), in.terminal.name(), to, goods, bed, h.trip().changed(), h.trip().odometer(),
+        CargoTrip draft = CargoTrip.seal(h.id(), h.owner(), in.terminal.name(), to, goodsFor(to), bed, h.trip().changed(), h.trip().odometer(),
                 straight(in.terminal, to), now(), boostAt(to));
         if (draft.total() != in.chosen.total()) {   // its price was set while the menu was open: never seal another value than shown
             p.sendMessage(Lang.msg("terminal.price-changed", "dock", to.name(), "price", priceWords(to), "total", EconomyModule.format(draft.total())));
@@ -1606,7 +1633,7 @@ public final class DockModule extends EcoModule {
                     });
                 }
                 case CONFIRM -> {
-                    if (in.chosen == null || in.plan.empty()) return;
+                    if (in.chosen == null || in.chosen.plan().empty()) return;
                     p.closeInventory();
                     Bukkit.getScheduler().runTask(eco, () -> seal(p, in));
                 }

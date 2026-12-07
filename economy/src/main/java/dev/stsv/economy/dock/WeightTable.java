@@ -55,6 +55,13 @@ public record WeightTable(double raw, double valuePerWeight, Map<String, Double>
         return new WeightTable(raw, valuePerWeight, items, Map.copyOf(f));
     }
 
+    /** This table with these items weighing as given (id -> weight of one), over what it said of them (a factory's pallets). */
+    public WeightTable withWeights(Map<String, Double> weights) {
+        Map<String, Double> f = new HashMap<>(finished);
+        for (Map.Entry<String, Double> e : weights.entrySet()) f.put(norm(e.getKey()), Math.max(MIN, e.getValue()));
+        return new WeightTable(raw, valuePerWeight, items, Map.copyOf(f));
+    }
+
     /** One item's weight. */
     public double weight(String id) {
         String key = norm(id);

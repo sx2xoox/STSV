@@ -410,7 +410,7 @@ class DockTest {
             assertTrue(l.props().stream().anyMatch(p -> p.model().startsWith("dock_container")));
             assertEquals(1, l.signs().size());
             for (DockLayout.Prop p : l.props()) assertTrue(Files.exists(PACK.resolve("models/" + p.model() + ".bbmodel")), "models/" + p.model());
-            if (kind == DockLayout.Kind.PORT) {
+            if (kind.port()) {
                 assertEquals(3, l.zones().size(), "the pad's zone and the water on both sides of the pier");
                 assertTrue(l.blocks().stream().anyMatch(x -> x.z() > DockLayout.DEPTH && x.data().equals("minecraft:spruce_planks")), "a pier");
                 for (DockLayout.Box m : List.of(DockLayout.MOORING_LEFT, DockLayout.MOORING_RIGHT))

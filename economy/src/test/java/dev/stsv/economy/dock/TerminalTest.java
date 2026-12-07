@@ -113,7 +113,7 @@ class TerminalTest {
         DockLayout.Layout l = DockLayout.of(DockLayout.Kind.TERMINAL, "본사");
         assertEquals(DockLayout.Kind.TERMINAL, l.kind());
         assertNull(DockLayout.Kind.of("출발 터미널"), "never a dock of that kind (/관리자 하역장 설치)");
-        assertEquals(List.of(DockLayout.Kind.LAND, DockLayout.Kind.PORT), DockLayout.Kind.docks());
+        assertEquals(List.of(DockLayout.Kind.LAND, DockLayout.Kind.PORT, DockLayout.Kind.EXPORT), DockLayout.Kind.docks());
         DockLayout.Box b = l.bounds(), bay = DockLayout.BAY;
         for (DockLayout.Block x : l.blocks()) assertTrue(b.contains(x.x(), x.y(), x.z()), "block " + x);
         assertEquals(List.of(bay), l.zones());

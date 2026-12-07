@@ -286,14 +286,14 @@ hub_work:
     - "BYtnXvwhR"
   buttons:
     I:
-      action: "hub:run:직업|run:직업 순위"
+      action: "hub:run:직업|run:회사"
       icon: stsv:gui/blank
       material: IRON_PICKAXE
       art: hub:job
       label: "직업"
       accent: "#7ec85c"
       name: "<white>직업"
-      lore: ["<gray>지금 <white>{job} <gray>Lv{level}", "<yellow>우클릭: 직업 순위"]
+      lore: ["<gray>지금 <white>{job} <gray>Lv{level}", "<yellow>우클릭: 내 회사 <gray>(5세대 공장)"]
     J:
       action: "hub:run:미션|run:길라잡이"
       icon: stsv:gui/blank

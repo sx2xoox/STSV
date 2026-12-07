@@ -224,6 +224,8 @@ final class DockBuilder {
                     ? "<red><bold>" + DockLayout.tuningTitle(dock.name()) + "</bold>\n<gray>차를 안에 세우고 작업대 우클릭"
                     : dock.kind() == DockLayout.Kind.TERMINAL
                     ? "<aqua><bold>" + DockLayout.terminalTitle(dock.name()) + "</bold>\n<gray>노란 선 안에 세우고 직원에게 우클릭 = 화물 검사"
+                    : dock.kind() == DockLayout.Kind.EXPORT
+                    ? "<#7fd8ff><bold>" + DockLayout.exportTitle(dock.name()) + "</bold>\n<gray>공장 팔레트만 삼 · 노란 선 안에 세우고 직원에게 우클릭"
                     : "<gold><bold>" + DockLayout.title(dock.name()) + "</bold>\n<gray>노란 선 안에 세우고 직원에게 우클릭 = 판매"));
             t.setBillboard(Display.Billboard.CENTER);
             t.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(2.5f, 2.5f, 2.5f), new Quaternionf()));

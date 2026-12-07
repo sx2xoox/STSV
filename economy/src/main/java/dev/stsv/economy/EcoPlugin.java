@@ -86,6 +86,7 @@ public final class EcoPlugin extends JavaPlugin {
     private dev.stsv.economy.accessory.AccessoryModule accessories;
     private TradeRules rules;
     private dev.stsv.economy.dock.DockModule docks;
+    private dev.stsv.economy.factory.FactoryModule factory;
     private dev.stsv.economy.road.RoadModule roads;
     private dev.stsv.economy.bus.BusModule bus;
     private dev.stsv.economy.people.PeopleModule people;
@@ -145,6 +146,7 @@ public final class EcoPlugin extends JavaPlugin {
         add(codex = new dev.stsv.economy.codex.CodexModule(this));
         add(accessories = new dev.stsv.economy.accessory.AccessoryModule(this));
         add(new dev.stsv.economy.skin.SkinBoxModule(this));
+        add(factory = new dev.stsv.economy.factory.FactoryModule(this));   // 회사 · 공장: before the docks (the export port reads its pallets)
         add(docks = new dev.stsv.economy.dock.DockModule(this));   // after the shop, machines and land: it reads them
         add(schools = new dev.stsv.economy.fishing.SchoolModule(this));   // after fishing and the docks: the fish, the harbours
         add(roads = new dev.stsv.economy.road.RoadModule(this));
@@ -295,6 +297,7 @@ public final class EcoPlugin extends JavaPlugin {
     public dev.stsv.economy.droplog.DropLogModule dropLog() { return dropLog; }
     /** 하역장 · 적재 무게 */
     public dev.stsv.economy.dock.DockModule docks() { return docks; }
+    public dev.stsv.economy.factory.FactoryModule factory() { return factory; }
     /** 국도 */
     public dev.stsv.economy.road.RoadModule roads() { return roads; }
 

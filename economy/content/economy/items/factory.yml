@@ -1,0 +1,454 @@
+# 5세대 공장 팔레트 (README "회사 · 공장"): 공장에서만 나오고 수출항에서만 팔림 (상점 · 하역장 · 거래소 안 삼).
+# 팔레트마다 제품 · 품질(1 보통 · 2 좋음 · 3 최상)이 아이템 하나. 만든 회사 이름은 꺼낼 때 설명에 붙음.
+# 이 파일은 factory.yml 에서 손으로 맞춤: 공장 · 제품을 바꾸면 여기도 (FactoryTest 가 확인). 그림: tools/assetgen/factory_art.py
+
+factory_blueprint:
+  material: paper
+  name: "<#7fd8ff>공장 설계도"
+  max-stack: 1
+  lore: ["<gray>손에 들면 내 땅에 공장 자리가 보임", "<gray>우클릭: 90도 돌리기 · 웅크리고 우클릭: 고정", "<gray>고정한 뒤 우클릭: 짓기 확인"]
+  texture: factory_blueprint
+
+# 농산 가공 공장
+pallet_farmer_s_1:
+  material: paper
+  name: "<white>농산 모듬 팔레트 (소) · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 50,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_farmer
+pallet_farmer_s_2:
+  material: paper
+  name: "<#9be37a>농산 모듬 팔레트 (소) · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 50,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_farmer
+pallet_farmer_s_3:
+  material: paper
+  name: "<#ffd36b>농산 모듬 팔레트 (소) · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 50,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_farmer
+pallet_farmer_m_1:
+  material: paper
+  name: "<white>농산 모듬 팔레트 (중) · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 200,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_farmer
+pallet_farmer_m_2:
+  material: paper
+  name: "<#9be37a>농산 모듬 팔레트 (중) · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 200,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_farmer
+pallet_farmer_m_3:
+  material: paper
+  name: "<#ffd36b>농산 모듬 팔레트 (중) · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 200,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_farmer
+pallet_farmer_l_1:
+  material: paper
+  name: "<white>농산 모듬 팔레트 (대) · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 500,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_farmer
+pallet_farmer_l_2:
+  material: paper
+  name: "<#9be37a>농산 모듬 팔레트 (대) · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 500,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_farmer
+pallet_farmer_l_3:
+  material: paper
+  name: "<#ffd36b>농산 모듬 팔레트 (대) · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 500,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_farmer
+pallet_farmer_basic_1:
+  material: paper
+  name: "<white>포장 쌀 팔레트 · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 45,965 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_farmer
+pallet_farmer_basic_2:
+  material: paper
+  name: "<#9be37a>포장 쌀 팔레트 · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 45,965 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_farmer
+pallet_farmer_basic_3:
+  material: paper
+  name: "<#ffd36b>포장 쌀 팔레트 · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 45,965 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_farmer
+
+# 수산 가공 공장
+pallet_fisher_s_1:
+  material: paper
+  name: "<white>수산 모듬 팔레트 (소) · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 50,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_fisher
+pallet_fisher_s_2:
+  material: paper
+  name: "<#9be37a>수산 모듬 팔레트 (소) · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 50,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_fisher
+pallet_fisher_s_3:
+  material: paper
+  name: "<#ffd36b>수산 모듬 팔레트 (소) · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 50,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_fisher
+pallet_fisher_m_1:
+  material: paper
+  name: "<white>수산 모듬 팔레트 (중) · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 200,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_fisher
+pallet_fisher_m_2:
+  material: paper
+  name: "<#9be37a>수산 모듬 팔레트 (중) · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 200,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_fisher
+pallet_fisher_m_3:
+  material: paper
+  name: "<#ffd36b>수산 모듬 팔레트 (중) · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 200,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_fisher
+pallet_fisher_l_1:
+  material: paper
+  name: "<white>수산 모듬 팔레트 (대) · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 500,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_fisher
+pallet_fisher_l_2:
+  material: paper
+  name: "<#9be37a>수산 모듬 팔레트 (대) · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 500,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_fisher
+pallet_fisher_l_3:
+  material: paper
+  name: "<#ffd36b>수산 모듬 팔레트 (대) · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 500,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_fisher
+pallet_fisher_basic_1:
+  material: paper
+  name: "<white>어묵 박스 · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 44,900 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_fisher
+pallet_fisher_basic_2:
+  material: paper
+  name: "<#9be37a>어묵 박스 · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 44,900 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_fisher
+pallet_fisher_basic_3:
+  material: paper
+  name: "<#ffd36b>어묵 박스 · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 44,900 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_fisher
+
+# 보석 공예 공장
+pallet_miner_s_1:
+  material: paper
+  name: "<white>보석 모듬 팔레트 (소) · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 50,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_miner
+pallet_miner_s_2:
+  material: paper
+  name: "<#9be37a>보석 모듬 팔레트 (소) · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 50,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_miner
+pallet_miner_s_3:
+  material: paper
+  name: "<#ffd36b>보석 모듬 팔레트 (소) · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 50,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_miner
+pallet_miner_m_1:
+  material: paper
+  name: "<white>보석 모듬 팔레트 (중) · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 200,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_miner
+pallet_miner_m_2:
+  material: paper
+  name: "<#9be37a>보석 모듬 팔레트 (중) · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 200,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_miner
+pallet_miner_m_3:
+  material: paper
+  name: "<#ffd36b>보석 모듬 팔레트 (중) · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 200,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_miner
+pallet_miner_l_1:
+  material: paper
+  name: "<white>보석 모듬 팔레트 (대) · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 500,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_miner
+pallet_miner_l_2:
+  material: paper
+  name: "<#9be37a>보석 모듬 팔레트 (대) · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 500,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_miner
+pallet_miner_l_3:
+  material: paper
+  name: "<#ffd36b>보석 모듬 팔레트 (대) · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 500,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_miner
+pallet_miner_basic_1:
+  material: paper
+  name: "<white>구리선 드럼 · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 44,025 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_miner
+pallet_miner_basic_2:
+  material: paper
+  name: "<#9be37a>구리선 드럼 · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 44,025 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_miner
+pallet_miner_basic_3:
+  material: paper
+  name: "<#ffd36b>구리선 드럼 · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 44,025 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_miner
+
+# 제철소
+pallet_blacksmith_s_1:
+  material: paper
+  name: "<white>제철 모듬 팔레트 (소) · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 50,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_blacksmith
+pallet_blacksmith_s_2:
+  material: paper
+  name: "<#9be37a>제철 모듬 팔레트 (소) · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 50,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_blacksmith
+pallet_blacksmith_s_3:
+  material: paper
+  name: "<#ffd36b>제철 모듬 팔레트 (소) · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 50,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_blacksmith
+pallet_blacksmith_m_1:
+  material: paper
+  name: "<white>제철 모듬 팔레트 (중) · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 200,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_blacksmith
+pallet_blacksmith_m_2:
+  material: paper
+  name: "<#9be37a>제철 모듬 팔레트 (중) · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 200,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_blacksmith
+pallet_blacksmith_m_3:
+  material: paper
+  name: "<#ffd36b>제철 모듬 팔레트 (중) · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 200,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_blacksmith
+pallet_blacksmith_l_1:
+  material: paper
+  name: "<white>제철 모듬 팔레트 (대) · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 500,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_blacksmith
+pallet_blacksmith_l_2:
+  material: paper
+  name: "<#9be37a>제철 모듬 팔레트 (대) · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 500,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_blacksmith
+pallet_blacksmith_l_3:
+  material: paper
+  name: "<#ffd36b>제철 모듬 팔레트 (대) · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 500,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_blacksmith
+pallet_blacksmith_basic_1:
+  material: paper
+  name: "<white>강판 코일 · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 42,950 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_blacksmith
+pallet_blacksmith_basic_2:
+  material: paper
+  name: "<#9be37a>강판 코일 · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 42,950 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_blacksmith
+pallet_blacksmith_basic_3:
+  material: paper
+  name: "<#ffd36b>강판 코일 · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 42,950 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_blacksmith
+
+# 식품 공장
+pallet_cook_s_1:
+  material: paper
+  name: "<white>식품 모듬 팔레트 (소) · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 50,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_cook
+pallet_cook_s_2:
+  material: paper
+  name: "<#9be37a>식품 모듬 팔레트 (소) · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 50,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_cook
+pallet_cook_s_3:
+  material: paper
+  name: "<#ffd36b>식품 모듬 팔레트 (소) · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 50,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_cook
+pallet_cook_m_1:
+  material: paper
+  name: "<white>식품 모듬 팔레트 (중) · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 200,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_cook
+pallet_cook_m_2:
+  material: paper
+  name: "<#9be37a>식품 모듬 팔레트 (중) · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 200,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_cook
+pallet_cook_m_3:
+  material: paper
+  name: "<#ffd36b>식품 모듬 팔레트 (중) · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 200,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_cook
+pallet_cook_l_1:
+  material: paper
+  name: "<white>식품 모듬 팔레트 (대) · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 500,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_cook
+pallet_cook_l_2:
+  material: paper
+  name: "<#9be37a>식품 모듬 팔레트 (대) · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 500,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_cook
+pallet_cook_l_3:
+  material: paper
+  name: "<#ffd36b>식품 모듬 팔레트 (대) · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 500,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_cook
+pallet_cook_basic_1:
+  material: paper
+  name: "<white>김치 수출 박스 · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 44,450 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_cook
+pallet_cook_basic_2:
+  material: paper
+  name: "<#9be37a>김치 수출 박스 · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 44,450 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_cook
+pallet_cook_basic_3:
+  material: paper
+  name: "<#ffd36b>김치 수출 박스 · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 44,450 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_cook
+
+# 주류 · 제약 공장
+pallet_alchemist_s_1:
+  material: paper
+  name: "<white>주류 모듬 팔레트 (소) · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 50,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_alchemist
+pallet_alchemist_s_2:
+  material: paper
+  name: "<#9be37a>주류 모듬 팔레트 (소) · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 50,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_alchemist
+pallet_alchemist_s_3:
+  material: paper
+  name: "<#ffd36b>주류 모듬 팔레트 (소) · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 50,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_alchemist
+pallet_alchemist_m_1:
+  material: paper
+  name: "<white>주류 모듬 팔레트 (중) · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 200,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_alchemist
+pallet_alchemist_m_2:
+  material: paper
+  name: "<#9be37a>주류 모듬 팔레트 (중) · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 200,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_alchemist
+pallet_alchemist_m_3:
+  material: paper
+  name: "<#ffd36b>주류 모듬 팔레트 (중) · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 200,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_alchemist
+pallet_alchemist_l_1:
+  material: paper
+  name: "<white>주류 모듬 팔레트 (대) · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 500,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_alchemist
+pallet_alchemist_l_2:
+  material: paper
+  name: "<#9be37a>주류 모듬 팔레트 (대) · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 500,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_alchemist
+pallet_alchemist_l_3:
+  material: paper
+  name: "<#ffd36b>주류 모듬 팔레트 (대) · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 500,000 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_alchemist
+pallet_alchemist_basic_1:
+  material: paper
+  name: "<white>소주 박스 · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 45,804 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_alchemist
+pallet_alchemist_basic_2:
+  material: paper
+  name: "<#9be37a>소주 박스 · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 45,804 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_alchemist
+pallet_alchemist_basic_3:
+  material: paper
+  name: "<#ffd36b>소주 박스 · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 45,804 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_alchemist

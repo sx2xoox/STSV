@@ -1,0 +1,100 @@
+# 5세대 회사 · 공장 (README "회사 · 공장", 1차). 수치는 모두 안: 1 ~ 2주 대시보드 보고 맞춤.
+# 원재료 → 직업 기계 → 공장. 공장은 그 직업 기계의 생산품을 팔레트로 묶고, 팔레트는 수출항(하역장 종류 "수출항")에서만 팔림.
+# 팔레트는 트럭으로 실어 감: 출발 터미널 검사 · 봉인 → 수출항 하역 구역 (하역장과 같은 규칙).
+#
+# 1차에 들어간 것: 회사 설립 (/회사 설립 → 설계도 → 내 땅 미리보기 → 짓기), 1단계 가내 공장, 공정 네 칸
+# (① 투입구 ② 가공기 ③ 포장대 ④ 지게차 적재), 모듬 팔레트 소 · 중 · 대 + 공장마다 기본 팔레트, 수출항 현물 매입, 유지비 · 회사 금고.
+
+found:
+  cost: 3000000          # 1단계 설립비 (G)
+  materials: 30          # + 그 직업 4세대 재료 (jobs.yml promotion-item) 이 만큼
+  promotion: 1           # 그 직업 승급을 몇 번 넘겼어야 하나 (1 = Lv35 승급)
+  move-free-hours: 24    # 지은 뒤 이 시간 안의 /회사 이전 은 무료
+  move-cost: 0.10        # 그 뒤 이전 = 설립비의 이 비율
+  cut: 8                 # 땅 고르기: 바닥보다 이만큼 높은 땅까지 깎음 (더 높으면 그 청크는 빨강)
+  fill: 6                # 바닥보다 이만큼 낮은 땅까지 메움
+
+upkeep: 10000            # 하루 유지비 (매일 05시, 회사 금고에서 · 모자라면 공장이 멈춤, 채우면 다시 돎)
+
+work:
+  batch-value: 25000     # ② 가공기 한 판이 처리하는 원료값 (팔레트 원료값 ÷ 이것 = 판 수, 올림)
+  gauge-seconds: 8       # 가공 한 판의 시간 (게이지)
+  green: 0.22            # 게이지 초록 칸 폭 (0 ~ 1)
+  shelf: 4               # 대기 선반: 포장을 기다리는 판이 이만큼 차면 가공기가 멈춤
+  boxes-per-batch: 2     # 한 판을 포장하면 상자 몇 개
+  pack-seconds: 10       # ③ 포장대: 찌그러진 상자를 빼고 테이프까지
+  good: 0.6              # 초록 칸 적중 비율이 이만큼이면 품질 좋음
+  best: 0.9              # 이만큼이면 품질 최상
+
+export:
+  ratio: 1.0             # 수출항 현물 매입: 수출가 × 이것 (/관리자 하역장 가격 으로 항구마다 따로 정할 수 있음)
+  value-per-weight: 1000 # 팔레트 무게 = 원료값 ÷ 이것 (1톤 트럭 payload 1000 = 대 팔레트 2개)
+  mixed: 0.9             # 모듬 팔레트 수출가 = 원료값 × 0.9 (기본 팔레트는 × 1.0)
+  quality: [1.0, 1.05, 1.10]   # 보통 · 좋음 · 최상
+
+# 모듬 팔레트: 그 공장 직업 기계의 완제품(하역장이 사는 것)을 아무거나 섞어 원료값을 채움
+mixed:
+  s: 50000
+  m: 200000
+  l: 500000
+
+# 공장 종류: 직업마다 하나. machine = 모듬 팔레트에 들어가는 생산품을 만드는 직업 기계 (machines.yml)
+# basic = 기본 팔레트 (재료가 정해진 것, 원료값 = 재료의 상점 기준가 합). 다른 직업 재료가 하나씩 들어감
+factories:
+  farmer:
+    name: "농산 가공 공장"
+    short: "농산"
+    machine: mill
+    color: "#e8c35a"
+    basic:
+      name: "포장 쌀 팔레트"
+      in: { economy:rice: 2000, economy:iron_nails: 300 }      # 쌀 + 쇠못(대장장이: 나무 상자를 짬)
+  fisher:
+    name: "수산 가공 공장"
+    short: "수산"
+    machine: fish_bench
+    color: "#6fb7e8"
+    basic:
+      name: "어묵 박스"
+      in: { economy:fishcake: 600, economy:flour: 400 }        # 어묵 + 밀가루(농부)
+  miner:
+    name: "보석 공예 공장"
+    short: "보석"
+    machine: gem_bench
+    color: "#c58cff"
+    basic:
+      name: "구리선 드럼"
+      in: { economy:copper_plate: 500, economy:iron_nails: 500 }   # 구리판 + 쇠못(대장장이)
+  blacksmith:
+    name: "제철소"
+    short: "제철"
+    machine: forge
+    color: "#b9c3cf"
+    basic:
+      name: "강판 코일"
+      in: { economy:iron_plate: 250, economy:coke: 100 }          # 철판 + 코크스(광부: 제철 연료)
+  cook:
+    name: "식품 공장"
+    short: "식품"
+    machine: kitchen
+    color: "#ff8a6b"
+    basic:
+      name: "김치 수출 박스"
+      in: { economy:kimchi: 400, economy:kkakdugi: 150, economy:chili_powder: 100 }   # + 고춧가루(농부)
+  alchemist:
+    name: "주류 · 제약 공장"
+    short: "주류"
+    machine: still
+    color: "#8fd18a"
+    basic:
+      name: "소주 박스"
+      in: { economy:soju: 200, economy:makgeolli: 200, economy:oak_barrel: 4 }      # + 참나무통(대장장이)
+
+# 회사 색 (설립할 때 하나): 간판 글씨 · 띠
+colors:
+  파랑: "#3d7be0"
+  초록: "#3fae5a"
+  빨강: "#d9463b"
+  주황: "#ee8a2a"
+  남색: "#2f3f8f"
+  보라: "#8a4fd0"

@@ -74,6 +74,18 @@ public final class DockGoods {
         return new DockGoods(fin, base, ratio, made);
     }
 
+    /**
+     * What either buys (a load's manifest at a terminal, before a dock is chosen): their goods together, a's ratio and
+     * categories. Only the manifest and what is kept are read from it, never a price.
+     */
+    public static DockGoods union(DockGoods a, DockGoods b) {
+        Set<String> fin = new LinkedHashSet<>(a.finished);
+        fin.addAll(b.finished);
+        Map<String, Double> base = new LinkedHashMap<>(b.base);
+        base.putAll(a.base);
+        return new DockGoods(fin, base, a.ratio, a.made);
+    }
+
     public boolean buys(String id) {
         return finished.contains(id);
     }

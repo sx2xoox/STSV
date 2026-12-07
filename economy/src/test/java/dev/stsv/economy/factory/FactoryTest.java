@@ -1,0 +1,363 @@
+package dev.stsv.economy.factory;
+
+import dev.stsv.economy.dock.Dock;
+import dev.stsv.economy.dock.DockGoods;
+import dev.stsv.economy.dock.DockLayout;
+import dev.stsv.economy.dock.WeightTable;
+import dev.stsv.economy.hwatu.hall.HallLayout;
+import dev.stsv.economy.job.MachineSpec;
+import dev.stsv.economy.shop.ShopCatalog;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** 회사 · 공장 (README "회사 · 공장") against the real content: factory.yml, its items, the layout, the line, the export port. */
+class FactoryTest {
+
+    static final Path PACK = Path.of(System.getProperty("stsv.content")).resolve("economy");
+
+    static YamlConfiguration yaml(String file) {
+        return YamlConfiguration.loadConfiguration(PACK.resolve(file).toFile());
+    }
+
+    static FactorySpec spec() {
+        List<String> problems = new ArrayList<>();
+        FactorySpec s = FactorySpec.parse(yaml("factory.yml"), problems);
+        assertEquals(List.of(), problems);
+        return s;
+    }
+
+    static Map<String, MachineSpec> machines() {
+        return MachineSpec.parse(yaml("machines.yml"), new ArrayList<>());
+    }
+
+    static ShopCatalog shop() {
+        return ShopCatalog.parse(yaml("shop.yml"), new ArrayList<>());
+    }
+
+    @Test
+    void sixFactoriesEachOnItsJobsMachine() {
+        FactorySpec s = spec();
+        assertEquals(List.of("farmer", "fisher", "miner", "blacksmith", "cook", "alchemist"), List.copyOf(s.kinds().keySet()));
+        Map<String, MachineSpec> m = machines();
+        DockGoods goods = DockGoods.of(m, shop(), 0.9);
+        for (FactorySpec.Kind k : s.kinds().values()) {
+            MachineSpec machine = m.get(k.machine());
+            assertNotNull(machine, k.job() + ": machine " + k.machine());
+            assertEquals(k.job(), machine.job(), k.job() + ": its machine is its job's");
+            Set<String> mix = FactorySpec.mixable(k, m, goods);
+            assertTrue(mix.size() >= 8, k.job() + ": a 모듬 팔레트 takes many goods, " + mix);
+            assertTrue(k.color().matches("#[0-9a-f]{6}"), k.color());
+        }
+        assertEquals(6, s.colors().size(), "six company colours");
+        assertEquals(3_000_000, s.found().cost());
+        assertEquals(10_000, s.upkeep());
+    }
+
+    @Test
+    void everyBasicPalletIsWorthAboutASmallOneAndTakesAnotherJobsGood() {
+        FactorySpec s = spec();
+        Map<String, MachineSpec> m = machines();
+        ShopCatalog shop = shop();
+        DockGoods goods = DockGoods.of(m, shop, 0.9);
+        Map<String, Double> base = FactorySpec.bases(shop);
+        Map<String, String> made = DockGoods.made(m);
+        for (FactorySpec.Kind k : s.kinds().values()) {
+            assertNotNull(k.basic(), k.job());
+            boolean other = false;
+            for (Map.Entry<String, Integer> e : k.basic().inputs().entrySet()) {
+                assertTrue(goods.buys(e.getKey()), k.job() + ": " + e.getKey() + " is a machine good with a base price");
+                assertTrue(e.getValue() > 0);
+                String maker = m.get(made.get(e.getKey())).job();
+                if (!k.job().equals(maker)) other = true;
+            }
+            assertTrue(other, k.job() + ": its 기본 팔레트 takes one of another job's goods");
+            long v = FactorySpec.basicValue(k.basic(), base);
+            assertTrue(v >= 35_000 && v <= 60_000, k.job() + ": " + v);
+        }
+    }
+
+    @Test
+    void palletItemsAndTexturesAreAllThere() throws IOException {
+        FactorySpec s = spec();
+        YamlConfiguration items = yaml("items/factory.yml");
+        List<String> ids = s.palletIds();
+        assertEquals(6 * 4 * 3, ids.size());
+        for (String id : ids) {
+            String key = id.substring("economy:".length());
+            assertTrue(items.isConfigurationSection(key), "items/factory.yml: " + key);
+            assertEquals(1, items.getInt(key + ".max-stack"), key);
+            String tex = items.getString(key + ".texture");
+            assertTrue(Files.exists(PACK.resolve("textures/" + tex + ".png")), tex);
+            FactorySpec.Pallet p = FactorySpec.pallet(id);
+            assertNotNull(p);
+            assertEquals(id, FactorySpec.palletId(p.job(), p.size(), p.quality()));
+            assertTrue(items.getString(key + ".name").contains(FactorySpec.QUALITY[p.quality()]), key);
+        }
+        assertTrue(items.isConfigurationSection("factory_blueprint"));
+        assertTrue(Files.exists(PACK.resolve("textures/factory_blueprint.png")));
+        assertNull(FactorySpec.pallet("economy:rice"));
+        assertNull(FactorySpec.pallet("economy:pallet_farmer_x_1"));
+        assertNull(FactorySpec.pallet("economy:pallet_farmer_l_4"));
+        // the shop never buys a pallet (only the export port), and no machine makes one
+        DockGoods goods = DockGoods.of(machines(), shop(), 0.9);
+        for (String id : ids) assertFalse(goods.buys(id), id);
+    }
+
+    @Test
+    void exportPortPaysRawTimesMixedTimesQuality() {
+        FactorySpec s = spec();
+        Map<String, Double> base = FactorySpec.bases(shop());
+        assertEquals(450_000, s.exportValue("economy:pallet_farmer_l_1", base), 1e-6, "모듬 대 · 보통 = 50만 x 0.9");
+        assertEquals(500_000 * 0.9 * 1.10, s.exportValue("economy:pallet_farmer_l_3", base), 1e-6, "최상 +10%");
+        long rice = s.raw("farmer", FactorySpec.Size.BASIC, base);
+        assertEquals(rice * 1.05, s.exportValue("economy:pallet_farmer_basic_2", base), 1e-6, "기본 팔레트: no 모듬 cut");
+        DockGoods export = s.exportGoods(base);
+        assertTrue(export.buys("economy:pallet_cook_m_2"));
+        assertFalse(export.buys("economy:kimchi"), "an export port buys pallets only");
+        assertEquals(1.0, export.ratio(), 1e-9);
+        // weight: raw / 1000, so a 1톤 truck (payload 1000) takes two big pallets
+        Map<String, Double> w = s.weights(base);
+        assertEquals(500, w.get("economy:pallet_farmer_l_1"), 1e-9);
+        assertEquals(50, w.get("economy:pallet_farmer_s_3"), 1e-9);
+        WeightTable t = WeightTable.NONE.withWeights(w);
+        assertEquals(2, (int) Math.floor(1000 / t.weight("economy:pallet_miner_l_2")));
+    }
+
+    @Test
+    void aTerminalOffersOnlyTheDocksThatTakeTheLoad() {
+        Map<String, Double> base = FactorySpec.bases(shop());
+        DockGoods goods = DockGoods.of(machines(), shop(), 0.9);
+        DockGoods export = spec().exportGoods(base);
+        DockGoods any = DockGoods.union(goods, export);
+        List<DockGoods.Slot> bed = List.of(new DockGoods.Slot(0, "economy:pallet_farmer_l_1", 1, true),
+                new DockGoods.Slot(1, "economy:rice", 64, true));
+        assertEquals(2, any.plan(bed).lines().size(), "the manifest at the terminal: both");
+        assertEquals(1, goods.plan(bed).lines().size(), "a 하역장: the rice");
+        assertEquals(1, export.plan(bed).lines().size(), "a 수출항: the pallet");
+        assertEquals(450_000, export.plan(bed).total());
+        assertEquals(DockLayout.Kind.EXPORT, DockLayout.Kind.of("수출항"));
+        assertTrue(DockLayout.Kind.EXPORT.port(), "laid out as a port");
+        Dock d = new Dock("부산", DockLayout.Kind.EXPORT, "world", 0, 64, 0, 0, "", 0);
+        assertEquals(1.0, d.ratio(export.ratio()), 1e-9);
+        DockLayout.Layout l = DockLayout.of(DockLayout.Kind.EXPORT, "부산");
+        assertEquals(3, l.zones().size(), "the quay's mooring zones too");
+    }
+
+    // ------------------------------------------------------------------------------------------ the layout
+
+    @Test
+    void theLotFillsExactlyItsSixChunksWhicheverWayItFaces() {
+        for (int facing = 0; facing < 4; facing++) {
+            for (int[] gate : new int[][]{{0, 0}, {-7, 13}, {120, -45}}) {
+                HallLayout.Site site = FactoryLayout.site("world", gate[0], gate[1], 70, facing);
+                int[] box = site.box(new HallLayout.Box(FactoryLayout.X0, 0, 0, FactoryLayout.X1, 0, FactoryLayout.Z1));
+                Set<String> want = new HashSet<>();
+                for (long[] c : FactoryLayout.lotChunks(gate[0], gate[1], facing)) want.add(c[0] + "," + c[1]);
+                assertEquals(6, want.size());
+                Set<String> got = new HashSet<>();
+                for (int cx = box[0] >> 4; cx <= box[3] >> 4; cx++) for (int cz = box[2] >> 4; cz <= box[5] >> 4; cz++) got.add(cx + "," + cz);
+                assertEquals(want, got, "facing " + facing);
+                assertEquals(0, Math.floorMod(box[0], 16));
+                assertEquals(0, Math.floorMod(box[2], 16));
+                assertEquals(15, Math.floorMod(box[3], 16));
+                assertEquals(15, Math.floorMod(box[5], 16));
+                // the gate's chunk is in the front row, its middle
+                int[] g = site.block(0, 0, 0);
+                assertEquals(gate[0] + "," + gate[1], (g[0] >> 4) + "," + (g[2] >> 4), "facing " + facing);
+                int[] back = site.block(0, 0, FactoryLayout.Z1);
+                assertNotEquals((g[0] >> 4) + "," + (g[2] >> 4), (back[0] >> 4) + "," + (back[2] >> 4), "the building is away from the gate");
+            }
+        }
+    }
+
+    @Test
+    void everyStationIsABlockOfTheFactoryAndTheBuildingHasAWayIn() {
+        FactoryLayout.Layout l = FactoryLayout.of(1, "금빛농산", "#3d7be0");
+        Map<String, String> blocks = new TreeMap<>();
+        for (HallLayout.Block b : l.blocks()) {
+            assertTrue(b.x() >= FactoryLayout.X0 && b.x() <= FactoryLayout.X1 && b.z() >= 0 && b.z() <= FactoryLayout.Z1, "in the lot: " + b);
+            assertTrue(b.y() <= FactoryLayout.CLEAR_TOP, "under the cleared height: " + b);
+            assertNull(blocks.put(b.x() + "," + b.y() + "," + b.z(), b.data()), "one block per place: " + b);
+            for (int f = 0; f < 4; f++) assertNotNull(HallLayout.rotate(b.data(), f));
+        }
+        for (FactoryLayout.Role r : FactoryLayout.Role.values()) assertNotNull(l.station(r), r.name());
+        for (FactoryLayout.Station s : l.stations()) assertNotNull(blocks.get(s.x() + "," + s.y() + "," + s.z()), "a station is a block: " + s);
+        // the lever hangs on the furnace
+        FactoryLayout.Station lever = l.stations().stream().filter(s -> blocks.get(s.x() + "," + s.y() + "," + s.z()).startsWith("minecraft:lever")).findFirst().orElseThrow();
+        assertEquals("minecraft:blast_furnace[facing=north]", blocks.get((lever.x() - 1) + "," + lever.y() + "," + lever.z()));
+        // the shutter is open (4 high) and the yard in front of it is free to the 출하장
+        for (int x = -3; x <= 2; x++) for (int y = 0; y <= 3; y++) assertNull(blocks.get(x + "," + y + "," + FactoryLayout.BZ0), "shutter " + x + "," + y);
+        HallLayout.Box ship = l.ship();
+        assertTrue(ship.maxZ() < FactoryLayout.BZ0, "the 출하장 is in the yard");
+        for (int x = ship.minX(); x <= ship.maxX(); x++) for (int z = ship.minZ(); z <= ship.maxZ(); z++) {
+            assertNull(blocks.get(x + ",0," + z), "nothing stands in the 출하장");
+        }
+        // the gate is open
+        for (int x = -5; x <= 4; x++) assertNull(blocks.get(x + ",0,0"), "gate " + x);
+        // the banner
+        assertTrue(l.labels().stream().anyMatch(t -> t.text().contains("금빛농산")));
+        // the line's stations go from the back to the front
+        assertTrue(l.station(FactoryLayout.Role.STOCK).z() > l.station(FactoryLayout.Role.INPUT).z());
+        assertTrue(l.station(FactoryLayout.Role.INPUT).z() > l.station(FactoryLayout.Role.PROCESS).z());
+        assertTrue(l.station(FactoryLayout.Role.PROCESS).z() > l.station(FactoryLayout.Role.PACK).z());
+        assertTrue(l.station(FactoryLayout.Role.PACK).z() > l.station(FactoryLayout.Role.PALLET).z());
+        assertTrue(FactoryLayout.roof(0) > FactoryLayout.roof(FactoryLayout.BX0), "a gable");
+    }
+
+    /** The layout as JSON for tools/assetgen/factory_preview.py (written under build/). */
+    @Test
+    void writesThePreviewJson() throws IOException {
+        FactoryLayout.Layout l = FactoryLayout.of(1, "금빛농산", "#3d7be0");
+        StringBuilder sb = new StringBuilder("{\"blocks\":[");
+        boolean first = true;
+        for (HallLayout.Block b : l.blocks()) {
+            if (!first) sb.append(',');
+            first = false;
+            sb.append('[').append(b.x()).append(',').append(b.y()).append(',').append(b.z()).append(",\"").append(b.data()).append("\"]");
+        }
+        sb.append("],\"stations\":[");
+        first = true;
+        for (FactoryLayout.Station s : l.stations()) {
+            if (!first) sb.append(',');
+            first = false;
+            sb.append("[\"").append(s.role().word).append("\",").append(s.x()).append(',').append(s.y()).append(',').append(s.z()).append(']');
+        }
+        sb.append("]}");
+        Path out = Path.of("build", "factory_1.json");
+        Files.createDirectories(out.getParent());
+        Files.writeString(out, sb.toString());
+        assertTrue(Files.size(out) > 1000);
+    }
+
+    // ------------------------------------------------------------------------------------------ the line
+
+    @Test
+    void aMixedPalletTakesTheJobsGoodsDearestFirstAndToppedUpByTheCheapest() {
+        Map<String, Double> base = Map.of("a", 1000.0, "b", 300.0, "c", 7.0, "x", 5000.0);
+        Map<String, Integer> stock = new TreeMap<>(Map.of("a", 40, "b", 100, "c", 1000, "x", 99));
+        Set<String> mix = Set.of("a", "b", "c");
+        FactoryWork.Pick p = FactoryWork.pickMixed(stock, mix, base, 50_000);
+        assertNotNull(p);
+        assertFalse(p.take().containsKey("x"), "only the job's goods");
+        assertTrue(p.value() >= 50_000 && p.value() < 50_000 + 7, "just over: " + p.value());
+        assertEquals(40, p.take().get("a"), "the dearest first");
+        assertNull(FactoryWork.pickMixed(stock, mix, base, 200_000), "not enough of them");
+        // short of a whole cheap one: topped up with the cheapest left
+        Map<String, Integer> s2 = new TreeMap<>(Map.of("a", 1, "b", 1));
+        FactoryWork.Pick p2 = FactoryWork.pickMixed(s2, mix, base, 1_100);
+        assertEquals(1_300, p2.value());
+        assertEquals(Map.of("a", 1, "b", 1), p2.take());
+    }
+
+    @Test
+    void theFourStationsMakeAPalletAndItsQualityFromTheGauge() {
+        FactorySpec s = spec();
+        FactoryWork w = new FactoryWork();
+        w.stock.put("economy:rice", 3000);
+        w.stock.put("economy:iron_nails", 300);
+        w.order = FactorySpec.Size.BASIC;
+        assertEquals(Map.of(), FactoryWork.missing(w.stock, s.kinds().get("farmer").basic().inputs()));
+        assertEquals("empty", w.processRefusal(4));
+        int batches = s.work().batches(45_965);
+        assertEquals(2, batches);
+        w.load(FactorySpec.Size.BASIC, s.kinds().get("farmer").basic().inputs(), 45_965, batches);
+        assertEquals(1000, w.stock.get("economy:rice"));
+        assertFalse(w.stock.containsKey("economy:iron_nails"), "used up: gone from the stock");
+        assertThrows(IllegalStateException.class, () -> w.load(FactorySpec.Size.S, Map.of(), 1, 1));
+        assertNull(w.processRefusal(4));
+        w.processed(true);
+        w.processed(false);
+        assertEquals("done", w.processRefusal(4));
+        assertFalse(w.full(), "not packed yet");
+        assertEquals(2, w.pack(2));
+        assertTrue(w.full());
+        assertEquals(6, w.levels(2));
+        assertEquals(1, s.work().quality(w.hits, w.batches), "1 of 2 green: 보통");
+        assertEquals(3, s.work().quality(2, 2));
+        assertEquals(2, s.work().quality(6, 10));
+        w.ship(FactorySpec.palletId("farmer", FactorySpec.Size.BASIC, 1));
+        assertFalse(w.busy());
+        assertEquals(1, w.rack.get("economy:pallet_farmer_basic_1"));
+        assertTrue(w.takeOut("economy:pallet_farmer_basic_1"));
+        assertFalse(w.takeOut("economy:pallet_farmer_basic_1"));
+        // the shelf holds only so many
+        FactoryWork v = new FactoryWork();
+        v.load(FactorySpec.Size.L, Map.of(), 500_000, s.work().batches(500_000));
+        assertEquals(20, v.batches);
+        for (int i = 0; i < 4; i++) v.processed(false);
+        assertEquals("shelf", v.processRefusal(4));
+    }
+
+    @Test
+    void theLineIsStoredAsOneLineAndReadBack() {
+        FactoryWork w = new FactoryWork();
+        w.stock.put("economy:rice", 20);
+        w.stock.put("minecraft:wheat", 3);
+        w.rack.put("economy:pallet_farmer_l_2", 2);
+        w.order = FactorySpec.Size.L;
+        w.load(FactorySpec.Size.M, Map.of("economy:rice", 5), 200_000, 8);
+        w.processed(true);
+        w.processed(true);
+        w.pack(2);
+        w.processed(false);
+        String text = w.encode();
+        FactoryWork r = FactoryWork.decode(text);
+        assertEquals(text, r.encode());
+        assertEquals(FactorySpec.Size.L, r.order);
+        assertEquals(FactorySpec.Size.M, r.loaded);
+        assertEquals(15, r.stock.get("economy:rice"));
+        assertEquals(3, r.processed);
+        assertEquals(1, r.shelf);
+        assertEquals(2, r.hits);
+        assertEquals(4, r.boxes);
+        assertEquals(new LinkedHashMap<>(w.rack), new LinkedHashMap<>(r.rack));
+        assertEquals("o=|p=|s=|r=", new FactoryWork().encode());
+        assertFalse(FactoryWork.decode("garbage|p=1,2|s=x*y").busy());
+        assertFalse(FactoryWork.decode(null).busy());
+    }
+
+    @Test
+    void theGaugeSweepsThereAndBack() {
+        assertEquals(0, FactoryWork.Gauge.marker(0, 8), 1e-9);
+        assertEquals(1, FactoryWork.Gauge.marker(4, 8), 1e-9);
+        assertEquals(0, FactoryWork.Gauge.marker(8, 8), 1e-9);
+        assertEquals(0.5, FactoryWork.Gauge.marker(2, 8), 1e-9);
+        FactoryWork.Gauge g = FactoryWork.Gauge.of(0.5, 0.2);
+        assertTrue(g.start() >= 0.15 && g.start() + g.width() <= 0.85 + 1e-9);
+        assertTrue(g.hit(g.start() + 0.1));
+        assertFalse(g.hit(g.start() - 0.01));
+        String bar = g.bar(g.start() + 0.1, 20, "G", ".", "V");
+        assertEquals(20, bar.length());
+        assertEquals(1, bar.chars().filter(c -> c == 'V').count());
+        assertTrue(bar.contains("G"));
+        assertTrue(FactoryWork.Gauge.of(0, 0.2).start() >= 0.15 - 1e-9);
+        assertTrue(FactoryWork.Gauge.of(1, 0.2).start() + 0.2 <= 0.85 + 1e-9);
+    }
+
+    @Test
+    void companyNamesAndSites() {
+        assertTrue(Company.validName("금빛농산"));
+        assertTrue(Company.validName("STSV2"));
+        assertFalse(Company.validName("a"));
+        assertFalse(Company.validName("금빛 농산"), "no spaces");
+        assertFalse(Company.validName("<red>x"), "no tags");
+        assertFalse(Company.validName("가나다라마바사아자차카타파"), "12 at most");
+        HallLayout.Site s = new HallLayout.Site("world", -10, 64, 33, 3);
+        assertEquals(s, Company.parseSite(Company.siteText(s)));
+        assertNull(Company.parseSite("x;1"));
+        assertNull(Company.siteText(null));
+    }
+}

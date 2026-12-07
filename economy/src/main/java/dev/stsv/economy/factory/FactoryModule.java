@@ -1,0 +1,1720 @@
+package dev.stsv.economy.factory;
+
+import dev.stsv.core.economy.EconomyModule;
+import dev.stsv.core.economy.EconomyStore;
+import dev.stsv.core.hud.HudModule;
+import dev.stsv.core.util.Lang;
+import dev.stsv.economy.EcoModule;
+import dev.stsv.economy.EcoPlugin;
+import dev.stsv.economy.calendar.DailyListener;
+import dev.stsv.economy.dock.DockGoods;
+import dev.stsv.economy.hwatu.hall.HallBuilder;
+import dev.stsv.economy.hwatu.hall.HallLayout;
+import dev.stsv.economy.land.ChunkPos;
+import dev.stsv.economy.land.Land;
+import dev.stsv.economy.road.RoadPreview;
+import dev.stsv.economy.util.Items;
+import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.HeightMap;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockState;
+import org.bukkit.block.Container;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.BlockDisplay;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.inventory.InventoryMoveItemEvent;
+import org.bukkit.event.inventory.InventoryPickupItemEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerItemHeldEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataContainer;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.util.RayTraceResult;
+import org.bukkit.util.Transformation;
+import org.jetbrains.annotations.NotNull;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+
+/**
+ * 5세대 회사 · 공장 (README "회사 · 공장", 1차).
+ *
+ * <ul>
+ *   <li><b>설립</b>: /회사 설립 &lt;직업&gt; &lt;이름&gt; [색] gives a 공장 설계도 (nothing paid yet). Held in the hand it shows
+ *       the lot on the owner's land (3 x 2 chunks on the chunk grid, only its holder sees it): each chunk green (mine, the
+ *       ground within reach) or red, the lot's edges and corners, the gate. Right-click turns it, sneak + right-click
+ *       fixes it (walk round and look); fixed, right-click shows what it costs and clears, with [짓기] · [실제 모습] · [취소].
+ *       [짓기] checks it all again, takes the money and the job's 4세대 material, and builds (FactoryBuilder).</li>
+ *   <li><b>공정 네 칸</b> ({@link FactoryWork}): the 입고장 (goods in), ① 투입구 (the next pallet's goods onto the line), ② 가공기
+ *       (a batch, its timing gauge on a boss bar: stop the marker in the green), ③ 포장대 (take the dented boxes out, tape),
+ *       ④ 적재 (the forklift: carry the full pallet to the 출하장), the 출하 랙 (pallets out as items), the 사무실 desk.</li>
+ *   <li><b>금고 · 유지비</b>: the daily upkeep is burnt from the 금고 at 05:00; short of it, the line stops till it is filled.</li>
+ *   <li><b>이전</b>: /회사 이전 takes the factory away (the ground put back) and gives the blueprint again: free within
+ *       found.move-free-hours of building, else found.move-cost of the founding cost.</li>
+ * </ul>
+ * Pallets sell only at an export port (a 하역장 of kind 수출항, DockModule): {@link #exportGoods}, {@link #palletWeights}.
+ */
+public final class FactoryModule extends EcoModule implements DailyListener {
+
+    public static final String BLUEPRINT = "economy:factory_blueprint";
+    /** On a blueprint: the factory's job, name, colour; who moves theirs with it; a test blueprint (nothing paid). */
+    static final NamespacedKey BP_JOB = new NamespacedKey("economy", "factory_job"), BP_NAME = new NamespacedKey("economy", "factory_name"),
+            BP_COLOR = new NamespacedKey("economy", "factory_color"), BP_MOVE = new NamespacedKey("economy", "factory_move"),
+            BP_FREE = new NamespacedKey("economy", "factory_free"), BP_OWNER = new NamespacedKey("economy", "factory_owner");
+    /** On a pallet: whose company made it. */
+    public static final NamespacedKey PALLET_OWNER = new NamespacedKey("economy", "pallet_owner");
+    /** On what only one player sees (the preview) and on the pallet's boxes: not saved. */
+    static final NamespacedKey SHOWN = new NamespacedKey("economy", "factory_shown");
+
+    private FactorySpec spec = FactorySpec.NONE;
+    private CompanyStore store;
+    private final Map<UUID, Company> companies = new LinkedHashMap<>();
+    /** every station's world block -> its company and role */
+    private final Map<Pos, Hit> stations = new HashMap<>();
+    private FactoryBuilder job;
+    private final Map<UUID, Preview> previews = new HashMap<>();
+    private final Map<UUID, Gauging> gauges = new HashMap<>();
+    private final Map<UUID, Carry> carries = new HashMap<>();
+    /** the boxes on each company's pallet spot (not saved) */
+    private final Map<UUID, List<BlockDisplay>> stacks = new HashMap<>();
+    private final Set<UUID> dirty = new java.util.HashSet<>();
+    private Map<String, Double> base = Map.of();
+    private Map<String, Set<String>> mixable = Map.of();
+
+    record Pos(String world, int x, int y, int z) {
+        static Pos of(Block b) {
+            return new Pos(b.getWorld().getName(), b.getX(), b.getY(), b.getZ());
+        }
+    }
+
+    record Hit(UUID owner, FactoryLayout.Role role) {}
+
+    public FactoryModule(EcoPlugin eco) {
+        super(eco);
+    }
+
+    @Override
+    public String id() {
+        return "eco-factory";
+    }
+
+    @Override
+    protected void start() {
+        store = new CompanyStore(core.db());
+        store.init();
+        reload();
+        for (Company c : store.loadAll()) companies.put(c.owner, c);
+        reindex();
+        eco.calendar().onDaily(this);
+        every(2, this::frame);
+        every(20, this::second);
+        every(100, this::flush);
+    }
+
+    @Override
+    protected void stop() {
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (p.getOpenInventory().getTopInventory().getHolder() instanceof StockView v) absorb(p, v);
+        }
+        for (UUID u : new ArrayList<>(previews.keySet())) endPreview(u);
+        for (UUID u : new ArrayList<>(gauges.keySet())) endGauge(u, false);
+        for (UUID u : new ArrayList<>(carries.keySet())) endCarry(u, null);
+        for (List<BlockDisplay> l : stacks.values()) l.forEach(Entity::remove);
+        stacks.clear();
+        if (job != null) job.cancel();
+        for (Company c : companies.values()) store.save(c);
+        dirty.clear();
+    }
+
+    @Override
+    public void reload() {
+        List<String> problems = new ArrayList<>();
+        spec = FactorySpec.parse(eco.data("factory.yml"), problems);
+        problems.forEach(p -> eco.getLogger().warning("[factory.yml] " + p));
+        base = FactorySpec.bases(eco.shop().catalog());
+        DockGoods goods = DockGoods.of(eco.machines().specs(), eco.shop().catalog(), 1);
+        Map<String, Set<String>> m = new HashMap<>();
+        for (FactorySpec.Kind k : spec.kinds().values()) m.put(k.job(), FactorySpec.mixable(k, eco.machines().specs(), goods));
+        mixable = m;
+    }
+
+    public FactorySpec spec() {
+        return spec;
+    }
+
+    /** What an export port buys (every pallet, at its export value) at the export ratio. */
+    public DockGoods exportGoods() {
+        return spec.exportGoods(base);
+    }
+
+    /** Every pallet's weight in a bed. */
+    public Map<String, Double> palletWeights() {
+        return spec.weights(base);
+    }
+
+    public Company company(UUID owner) {
+        return companies.get(owner);
+    }
+
+    public java.util.Collection<Company> companies() {
+        return companies.values();
+    }
+
+    private void changed(Company c) {
+        dirty.add(c.owner);
+    }
+
+    private void flush() {
+        for (UUID u : dirty) {
+            Company c = companies.get(u);
+            if (c != null) store.save(c);
+        }
+        dirty.clear();
+    }
+
+    private void reindex() {
+        stations.clear();
+        for (Company c : companies.values()) {
+            if (c.site == null) continue;
+            for (FactoryLayout.Station s : FactoryLayout.of(c.stage).stations()) {
+                int[] w = c.site.block(s.x(), s.y(), s.z());
+                stations.put(new Pos(c.site.world(), w[0], w[1], w[2]), new Hit(c.owner, s.role()));
+            }
+        }
+    }
+
+    private boolean building(UUID owner) {
+        return job != null && job.running() && job.owner().equals(owner);
+    }
+
+    // ==========================================================================================
+    // /회사
+    // ==========================================================================================
+
+    public void command(Player p, String[] a) {
+        String sub = a.length == 0 ? "정보" : a[0];
+        switch (sub) {
+            case "설립" -> found(p, a);
+            case "이전" -> move(p);
+            case "금고" -> vault(p, a);
+            case "주문" -> {
+                Company c = mine(p);
+                if (c != null) order(p, c, a.length > 1 ? FactorySpec.Size.of(a[1]) : null);
+            }
+            case "도움말" -> p.sendMessage(Lang.msg("factory.usage"));
+            default -> {
+                Company c = companies.get(p.getUniqueId());
+                if (c == null) {
+                    p.sendMessage(Lang.msg("factory.none"));
+                    kinds(p);
+                } else office(p, c);
+            }
+        }
+    }
+
+    public List<String> complete(String[] a) {
+        if (a.length == 1) return List.of("정보", "설립", "이전", "금고", "주문", "도움말");
+        if (a.length == 2 && a[0].equals("설립")) return jobWords();
+        if (a.length == 4 && a[0].equals("설립")) return new ArrayList<>(spec.colors().keySet());
+        if (a.length == 2 && a[0].equals("금고")) return List.of("넣기", "빼기");
+        if (a.length == 2 && a[0].equals("주문")) return List.of("소", "중", "대", "기본");
+        return List.of();
+    }
+
+    private List<String> jobWords() {
+        List<String> out = new ArrayList<>();
+        for (String j : spec.kinds().keySet()) out.add(jobName(j));
+        return out;
+    }
+
+    String jobName(String job) {
+        var j = eco.jobs().spec().jobs().get(job);
+        return j == null ? job : j.name();
+    }
+
+    private String jobOf(String word) {
+        for (String j : spec.kinds().keySet()) if (j.equalsIgnoreCase(word) || jobName(j).equals(word)) return j;
+        for (Map.Entry<String, FactorySpec.Kind> e : spec.kinds().entrySet()) {
+            if (e.getValue().shortName().equals(word) || e.getValue().name().replace(" ", "").equals(word.replace(" ", ""))) return e.getKey();
+        }
+        return null;
+    }
+
+    private Company mine(Player p) {
+        Company c = companies.get(p.getUniqueId());
+        if (c == null) p.sendMessage(Lang.msg("factory.none"));
+        return c;
+    }
+
+    /** What each kind of factory takes (no company yet). */
+    private void kinds(Player p) {
+        for (FactorySpec.Kind k : spec.kinds().values()) {
+            int passed = eco.jobs().promoted(p.getUniqueId(), k.job());
+            p.sendMessage(Lang.mm(passed >= spec.found().promotion() ? "factory.kind-open" : "factory.kind-locked", "factory", k.name(),
+                    "job", jobName(k.job()), "color", k.color()));
+        }
+        p.sendMessage(Lang.mm("factory.found-how", "cost", EconomyModule.format(spec.found().cost()), "materials", spec.found().materials()));
+    }
+
+    private void found(Player p, String[] a) {
+        if (companies.containsKey(p.getUniqueId())) {
+            p.sendMessage(Lang.msg("factory.already"));
+            return;
+        }
+        if (a.length < 3) {
+            p.sendMessage(Lang.msg("factory.found-usage"));
+            kinds(p);
+            return;
+        }
+        String job = jobOf(a[1]);
+        if (job == null) {
+            p.sendMessage(Lang.msg("factory.bad-job", "jobs", String.join(", ", jobWords())));
+            return;
+        }
+        String name = a[2];
+        if (!Company.validName(name)) {
+            p.sendMessage(Lang.msg("factory.bad-name"));
+            return;
+        }
+        for (Company c : companies.values()) {
+            if (c.name.equalsIgnoreCase(name)) {
+                p.sendMessage(Lang.msg("factory.name-taken", "name", name));
+                return;
+            }
+        }
+        String colorWord = a.length > 3 ? a[3] : spec.colors().keySet().stream().findFirst().orElse("파랑");
+        String color = spec.colors().get(colorWord);
+        if (color == null) {
+            p.sendMessage(Lang.msg("factory.bad-color", "colors", String.join(", ", spec.colors().keySet())));
+            return;
+        }
+        boolean admin = p.hasPermission("stsv.economy.admin");
+        if (eco.jobs().promoted(p.getUniqueId(), job) < spec.found().promotion() && !admin) {
+            p.sendMessage(Lang.msg("factory.not-promoted", "job", jobName(job)));
+            return;
+        }
+        giveBlueprint(p, job, name, color, null, false);
+        p.sendMessage(Lang.msg("factory.blueprint-given", "factory", spec.kinds().get(job).name(), "name", name));
+    }
+
+    /** A blueprint into the hand (or inventory): its factory, and who moves theirs with it (null: a new company). */
+    void giveBlueprint(Player p, String job, String name, String color, UUID moving, boolean free) {
+        ItemStack bp = Items.create(BLUEPRINT, 1).orElse(new ItemStack(Material.PAPER));
+        bp.editMeta(m -> {
+            PersistentDataContainer d = m.getPersistentDataContainer();
+            d.set(BP_JOB, PersistentDataType.STRING, job);
+            d.set(BP_NAME, PersistentDataType.STRING, name);
+            d.set(BP_COLOR, PersistentDataType.STRING, color);
+            d.set(BP_OWNER, PersistentDataType.STRING, p.getUniqueId().toString());
+            if (moving != null) d.set(BP_MOVE, PersistentDataType.STRING, moving.toString());
+            if (free) d.set(BP_FREE, PersistentDataType.BYTE, (byte) 1);
+            List<Component> lore = new ArrayList<>(m.hasLore() ? m.lore() : List.of());
+            lore.add(0, Lang.item("factory.bp-lore", "factory", spec.kinds().get(job).name(), "name", name, "color", color));
+            m.lore(lore);
+        });
+        for (ItemStack left : Items.give(p, bp)) eco.mail().deliver(p.getUniqueId(), left, "factory_blueprint");
+    }
+
+    private static String bp(ItemStack it, NamespacedKey k) {
+        if (it == null || !it.hasItemMeta()) return null;
+        return it.getItemMeta().getPersistentDataContainer().get(k, PersistentDataType.STRING);
+    }
+
+    static boolean isBlueprint(ItemStack it) {
+        return it != null && !it.isEmpty() && BLUEPRINT.equals(Items.key(it)) && bp(it, BP_JOB) != null;
+    }
+
+    // ------------------------------------------------------------------------------------------ 금고 · 이전
+
+    private void vault(Player p, String[] a) {
+        Company c = mine(p);
+        if (c == null) return;
+        if (a.length < 3) {
+            p.sendMessage(Lang.msg("factory.vault", "vault", EconomyModule.format(c.vault), "upkeep", EconomyModule.format(spec.upkeep()),
+                    "days", spec.upkeep() <= 0 ? "∞" : String.valueOf(c.vault / spec.upkeep())));
+            return;
+        }
+        long amount;
+        try {
+            amount = Long.parseLong(a[2].replace(",", ""));
+        } catch (NumberFormatException e) {
+            amount = -1;
+        }
+        if (amount <= 0) {
+            p.sendMessage(Lang.msg("factory.usage"));
+            return;
+        }
+        if (a[1].equals("넣기")) {
+            if (!core.economy().move(p.getUniqueId(), null, amount, EconomyStore.Kind.ESCROW, "company_vault", c.name)) {
+                p.sendMessage(Lang.msg("factory.not-enough", "price", EconomyModule.format(amount)));
+                return;
+            }
+            c.vault += amount;
+            if (c.paused && c.vault >= spec.upkeep()) {
+                payUpkeep(c);
+                p.sendMessage(Lang.msg("factory.resumed"));
+            }
+            changed(c);
+            p.sendMessage(Lang.msg("factory.vault-in", "amount", EconomyModule.format(amount), "vault", EconomyModule.format(c.vault)));
+        } else if (a[1].equals("빼기")) {
+            if (amount > c.vault) {
+                p.sendMessage(Lang.msg("factory.vault-short", "vault", EconomyModule.format(c.vault)));
+                return;
+            }
+            c.vault -= amount;
+            core.economy().move(null, p.getUniqueId(), amount, EconomyStore.Kind.ESCROW, "company_vault", c.name);
+            changed(c);
+            p.sendMessage(Lang.msg("factory.vault-out", "amount", EconomyModule.format(amount), "vault", EconomyModule.format(c.vault)));
+        } else p.sendMessage(Lang.msg("factory.usage"));
+    }
+
+    private void payUpkeep(Company c) {
+        c.vault -= spec.upkeep();
+        if (spec.upkeep() > 0) core.economy().burn(spec.upkeep(), "company_upkeep", c.name);
+        c.paused = false;
+    }
+
+    @Override
+    public void newDay(int day, long dayStart) {
+        for (Company c : companies.values()) {
+            if (c.site == null) continue;
+            if (c.vault >= spec.upkeep()) payUpkeep(c);
+            else {
+                c.paused = true;
+                Player p = Bukkit.getPlayer(c.owner);
+                if (p != null) p.sendMessage(Lang.msg("factory.paused", "upkeep", EconomyModule.format(spec.upkeep())));
+            }
+            changed(c);
+        }
+    }
+
+    private void move(Player p) {
+        Company c = mine(p);
+        if (c == null) return;
+        if (c.site == null) {
+            p.sendMessage(Lang.msg("factory.move-holding"));
+            if (!holdsBlueprintOf(p, c.owner)) giveBlueprint(p, c.job, c.name, c.color, c.owner, true);
+            return;
+        }
+        if (job != null && job.running()) {
+            p.sendMessage(Lang.msg("factory.builder-busy"));
+            return;
+        }
+        boolean free = now() - c.built < spec.found().moveFreeHours() * 3_600_000L;
+        long cost = free ? 0 : Math.round(spec.found().cost() * spec.found().moveCost());
+        Component yes = button("factory.move-confirm", q -> takeDown(q, c, free));
+        p.sendMessage(Lang.msg(free ? "factory.move-ask-free" : "factory.move-ask", "cost", EconomyModule.format(cost)).append(Component.space()).append(yes));
+    }
+
+    private boolean holdsBlueprintOf(Player p, UUID owner) {
+        for (ItemStack it : p.getInventory().getStorageContents()) if (isBlueprint(it) && owner.toString().equals(bp(it, BP_MOVE))) return true;
+        return false;
+    }
+
+    private void takeDown(Player p, Company c, boolean free) {
+        if (c.site == null || companies.get(c.owner) != c) return;
+        if (job != null && job.running()) {
+            p.sendMessage(Lang.msg("factory.builder-busy"));
+            return;
+        }
+        HallLayout.Site at = c.site;
+        endCarry(c.owner, null);
+        dropStack(c.owner);
+        try {
+            job = FactoryBuilder.remove(eco, c.owner, at, undoFile(c.owner), HallBuilder.Settings.of(eco.getConfig()), pct -> progress(p, pct), n -> {
+                c.site = null;
+                changed(c);
+                reindex();
+                Player q = Bukkit.getPlayer(c.owner);
+                if (q != null) {
+                    giveBlueprint(q, c.job, c.name, c.color, c.owner, free);
+                    q.sendMessage(Lang.msg("factory.moved-out"));
+                }
+            });
+            p.sendMessage(Lang.msg("factory.taking-down"));
+        } catch (IOException e) {
+            p.sendMessage(Lang.msg("factory.error", "error", e.getMessage()));
+        }
+    }
+
+    Path undoFile(UUID owner) {
+        return eco.getDataFolder().toPath().resolve("factories").resolve(owner + ".undo");
+    }
+
+    private void progress(Player p, int pct) {
+        if (p.isOnline()) HudModule.flash(p, Lang.mm("factory.progress", "pct", pct));
+    }
+
+    private static Component button(String key, java.util.function.Consumer<Player> act) {
+        return Lang.mm(key).clickEvent(ClickEvent.callback(a -> {
+            if (a instanceof Player p) act.accept(p);
+        }, o -> o.uses(1).lifetime(java.time.Duration.ofMinutes(5))));
+    }
+
+    // ==========================================================================================
+    // the blueprint: preview, fix, confirm, build
+    // ==========================================================================================
+
+    /** One player's preview: the facing, the fixed gate chunk (or null: following the look), its displays. */
+    final class Preview {
+        final UUID player;
+        int facing;
+        Lot fixed, shown;
+        String look;
+        final List<Entity> shapes = new ArrayList<>();
+        /** the fake building sent to them (block positions), and until when */
+        List<Location> ghost;
+        long ghostUntil;
+
+        Preview(UUID player, int facing) {
+            this.player = player;
+            this.facing = facing;
+        }
+    }
+
+    /** A lot: its world, gate chunk, facing, floor y (the yard's floor block is y - 1). */
+    record Lot(String world, int cx, int cz, int facing, int y) {
+        HallLayout.Site site() {
+            return FactoryLayout.site(world, cx, cz, y, facing);
+        }
+
+        List<long[]> chunks() {
+            return FactoryLayout.lotChunks(cx, cz, facing);
+        }
+    }
+
+    /** What is wrong with one chunk of a lot (null: fine). */
+    String chunkProblem(Player p, Lot lot, long[] c) {
+        Land l = eco.land().store().index().at(new ChunkPos(lot.world(), (int) c[0], (int) c[1]));
+        if (l == null) return "factory.why-wild";
+        if (l.server()) return "factory.why-server";
+        if (!l.isOwner(p.getUniqueId())) return "factory.why-other";
+        for (Company o : companies.values()) {
+            if (o.site == null) continue;
+            if (!o.site.world().equals(lot.world())) continue;
+            for (long[] oc : FactoryBuilder.chunks(o.site)) if (oc[0] == c[0] && oc[1] == c[1]) return "factory.why-factory";
+        }
+        World w = Bukkit.getWorld(lot.world());
+        if (w == null || !w.isChunkLoaded((int) c[0], (int) c[1])) return null;   // too far to look at its ground: checked again when built
+        int floor = lot.y() - 1;
+        for (int dx = 1; dx < 16; dx += 3) {
+            for (int dz = 1; dz < 16; dz += 3) {
+                int x = (int) c[0] * 16 + dx, z = (int) c[1] * 16 + dz;
+                Block top = w.getHighestBlockAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES);
+                if (top.isLiquid() && top.getY() >= floor - 1) return "factory.why-water";
+                int h = top.getY();
+                if (h - floor > spec.found().cut()) return "factory.why-high";
+                if (floor - h > spec.found().fill()) return "factory.why-low";
+            }
+        }
+        return null;
+    }
+
+    private Lot aimed(Player p, Preview pv) {
+        if (pv.fixed != null) return pv.fixed;
+        RayTraceResult r = p.rayTraceBlocks(64, org.bukkit.FluidCollisionMode.ALWAYS);
+        if (r == null || r.getHitBlock() == null) return null;
+        Block b = r.getHitBlock();
+        return new Lot(b.getWorld().getName(), b.getX() >> 4, b.getZ() >> 4, pv.facing, b.getY() + 1);
+    }
+
+    private void frame() {
+        ticks++;
+        // previews: whoever holds a blueprint
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            boolean holds = isBlueprint(p.getInventory().getItemInMainHand());
+            Preview pv = previews.get(p.getUniqueId());
+            if (!holds) {
+                if (pv != null) endPreview(p.getUniqueId());
+                continue;
+            }
+            if (pv == null) {
+                pv = new Preview(p.getUniqueId(), HallLayout.Site.facing(p.getLocation().getYaw()));
+                previews.put(p.getUniqueId(), pv);
+            }
+            if (ticks % 2 == 0) showPreview(p, pv);
+        }
+        gaugesTick();
+        carriesTick();
+    }
+
+    private long ticks;
+
+    private void showPreview(Player p, Preview pv) {
+        Lot lot = aimed(p, pv);
+        if (lot == null) return;
+        if (pv.ghost != null && now() > pv.ghostUntil) unghost(p, pv);
+        boolean same = lot.equals(pv.shown) && pv.shapes.stream().allMatch(Entity::isValid);
+        if (same && ticks % 40 != 0) return;
+        World w = Bukkit.getWorld(lot.world());
+        if (w == null || !w.equals(p.getWorld())) return;
+        List<long[]> chunks = lot.chunks();
+        boolean allOk = true;
+        List<String> whys = new ArrayList<>();
+        for (long[] c : chunks) {
+            String why = chunkProblem(p, lot, c);
+            if (why != null) allOk = false;
+            whys.add(String.valueOf(why));
+        }
+        String look = lot + whys.toString() + (pv.fixed != null);
+        if (same && look.equals(pv.look)) return;
+        pv.shown = lot;
+        pv.look = look;
+        pv.shapes.forEach(Entity::remove);
+        pv.shapes.clear();
+        for (int i = 0; i < chunks.size(); i++) {
+            long[] c = chunks.get(i);
+            boolean ok = whys.get(i).equals("null");
+            Material m = ok ? Material.LIME_STAINED_GLASS : Material.RED_STAINED_GLASS;
+            pv.shapes.add(shape(p, w, c[0] * 16 + 0.05, lot.y() + 0.02, c[1] * 16 + 0.05, m, 15.9f, 0.06f, 15.9f, ok ? Color.LIME : Color.RED));
+        }
+        HallLayout.Site site = lot.site();
+        int[] box = site.box(new HallLayout.Box(FactoryLayout.X0, 0, 0, FactoryLayout.X1, 0, FactoryLayout.Z1));
+        double x0 = box[0], z0 = box[2], x1 = box[3] + 1, z1 = box[5] + 1, y = lot.y();
+        Color edge = allOk ? Color.WHITE : Color.ORANGE;
+        pv.shapes.add(shape(p, w, x0, y, z0, Material.WHITE_CONCRETE, (float) (x1 - x0), 0.15f, 0.15f, edge));
+        pv.shapes.add(shape(p, w, x0, y, z1 - 0.15, Material.WHITE_CONCRETE, (float) (x1 - x0), 0.15f, 0.15f, edge));
+        pv.shapes.add(shape(p, w, x0, y, z0, Material.WHITE_CONCRETE, 0.15f, 0.15f, (float) (z1 - z0), edge));
+        pv.shapes.add(shape(p, w, x1 - 0.15, y, z0, Material.WHITE_CONCRETE, 0.15f, 0.15f, (float) (z1 - z0), edge));
+        for (double[] corner : new double[][]{{x0, z0}, {x1 - 0.25, z0}, {x0, z1 - 0.25}, {x1 - 0.25, z1 - 0.25}}) {
+            pv.shapes.add(shape(p, w, corner[0], y, corner[1], Material.WHITE_CONCRETE, 0.25f, 6f, 0.25f, edge));
+        }
+        // the building's footprint (white) and the gate (yellow)
+        int[] bb = site.box(new HallLayout.Box(FactoryLayout.BX0, 0, FactoryLayout.BZ0, FactoryLayout.BX1, 0, FactoryLayout.BZ1));
+        pv.shapes.add(shape(p, w, bb[0], y + 0.04, bb[2], Material.WHITE_STAINED_GLASS, bb[3] + 1 - bb[0], 0.08f, bb[5] + 1 - bb[2], Color.WHITE));
+        int[] gate = site.box(new HallLayout.Box(-5, 0, 0, 4, 0, 1));
+        pv.shapes.add(shape(p, w, gate[0], y + 0.06, gate[2], Material.YELLOW_STAINED_GLASS, gate[3] + 1 - gate[0], 0.08f, gate[5] + 1 - gate[2], Color.YELLOW));
+        double[] g = site.at(0, 2.2, 0.5);
+        Component label = Lang.mm(pv.fixed == null ? "factory.preview-follow" : "factory.preview-fixed", "ok",
+                allOk ? Lang.raw("factory.preview-ok") : Lang.raw("factory.preview-bad"));
+        TextDisplay t = w.spawn(new Location(w, g[0], g[1], g[2]), TextDisplay.class, d -> {
+            d.setPersistent(false);
+            d.setVisibleByDefault(false);
+            d.setBillboard(Display.Billboard.CENTER);
+            d.text(label);
+            d.getPersistentDataContainer().set(SHOWN, PersistentDataType.BYTE, (byte) 1);
+        });
+        p.showEntity(eco, t);
+        pv.shapes.add(t);
+    }
+
+    private BlockDisplay shape(Player p, World w, double x, double y, double z, Material m, float sx, float sy, float sz, Color glow) {
+        BlockDisplay d = w.spawn(new Location(w, x, y, z), BlockDisplay.class, e -> {
+            e.setPersistent(false);
+            e.setVisibleByDefault(false);
+            e.setBlock(m.createBlockData());
+            e.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(sx, sy, sz), new Quaternionf()));
+            e.setGlowing(true);
+            e.setGlowColorOverride(glow);
+            e.setBrightness(new Display.Brightness(15, 15));
+            e.setViewRange(2f);
+            e.getPersistentDataContainer().set(SHOWN, PersistentDataType.BYTE, (byte) 1);
+        });
+        p.showEntity(eco, d);
+        return d;
+    }
+
+    private void endPreview(UUID u) {
+        Preview pv = previews.remove(u);
+        if (pv == null) return;
+        pv.shapes.forEach(Entity::remove);
+        Player p = Bukkit.getPlayer(u);
+        if (p != null && pv.ghost != null) unghost(p, pv);
+    }
+
+    /** The blueprint used: turn, fix, or (fixed) the confirm screen. */
+    private void useBlueprint(Player p, ItemStack it) {
+        Preview pv = previews.computeIfAbsent(p.getUniqueId(), u -> new Preview(u, HallLayout.Site.facing(p.getLocation().getYaw())));
+        if (p.isSneaking()) {
+            if (pv.fixed == null) {
+                Lot lot = aimed(p, pv);
+                if (lot == null) return;
+                pv.fixed = lot;
+                p.sendMessage(Lang.msg("factory.fixed"));
+            } else {
+                pv.fixed = null;
+                p.sendMessage(Lang.msg("factory.unfixed"));
+            }
+            pv.shown = null;
+            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.6f, 1.4f);
+            return;
+        }
+        if (pv.fixed == null) {
+            pv.facing = (pv.facing + 1) % 4;
+            pv.shown = null;
+            p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.4f, 1.2f);
+            return;
+        }
+        confirmScreen(p, it, pv);
+    }
+
+    /** What building here takes and clears, and the buttons. */
+    private void confirmScreen(Player p, ItemStack it, Preview pv) {
+        Lot lot = pv.fixed;
+        String job = bp(it, BP_JOB), name = bp(it, BP_NAME);
+        FactorySpec.Kind kind = spec.kinds().get(job);
+        if (kind == null) return;
+        List<String> bad = new ArrayList<>();
+        for (long[] c : lot.chunks()) {
+            String why = chunkProblem(p, lot, c);
+            if (why != null) bad.add(Lang.raw(why) + " (" + c[0] + ", " + c[1] + ")");
+        }
+        Scan s = scan(lot);
+        UUID moving = uuid(bp(it, BP_MOVE));
+        boolean free = it.getItemMeta().getPersistentDataContainer().has(BP_FREE);
+        long cost = moving != null ? (free ? 0 : Math.round(spec.found().cost() * spec.found().moveCost())) : spec.found().cost();
+        boolean test = moving == null && p.hasPermission("stsv.economy.admin") && it.getItemMeta().getPersistentDataContainer().has(BP_FREE);
+        p.sendMessage(Lang.mm("factory.confirm-head", "name", name, "factory", kind.name()));
+        p.sendMessage(Lang.mm(bad.isEmpty() ? "factory.confirm-land-ok" : "factory.confirm-land-bad", "chunks", lot.chunks().size(),
+                "why", String.join(", ", bad)));
+        p.sendMessage(Lang.mm("factory.confirm-ground", "cut", s.cut, "fill", s.fill));
+        p.sendMessage(Lang.mm(s.kinds.isEmpty() && s.contents == 0 ? "factory.confirm-clear-none" : "factory.confirm-clear",
+                "what", s.words(), "contents", s.contents));
+        String material = eco.jobs().gateItem(job);
+        String mats = moving != null || test ? "" : Lang.raw("factory.confirm-materials", "item", material == null ? "-" : Items.mmName(material),
+                "count", spec.found().materials());
+        p.sendMessage(Lang.mm("factory.confirm-cost", "cost", test ? Lang.raw("factory.test-free") : EconomyModule.format(cost), "materials", mats));
+        if (!bad.isEmpty()) {
+            p.sendMessage(Lang.mm("factory.confirm-cannot"));
+            return;
+        }
+        Component build = button("factory.btn-build", q -> build(q, lot));
+        Component look = button("factory.btn-ghost", q -> ghost(q, lot));
+        Component again = button("factory.btn-again", q -> {
+            Preview v = previews.get(q.getUniqueId());
+            if (v != null) {
+                v.fixed = null;
+                v.shown = null;
+            }
+        });
+        p.sendMessage(build.append(Component.text("  ")).append(look).append(Component.text("  ")).append(again));
+    }
+
+    private static UUID uuid(String s) {
+        try {
+            return s == null ? null : UUID.fromString(s);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    /** What building on a lot clears: the player-built blocks by kind, chests' stacks, the deepest cut and fill (loaded chunks). */
+    static final class Scan {
+        final Map<RoadPreview.Kind, Integer> kinds = new EnumMap<>(RoadPreview.Kind.class);
+        int contents, cut, fill;
+
+        String words() {
+            StringBuilder sb = new StringBuilder();
+            kinds.entrySet().stream().sorted(Map.Entry.<RoadPreview.Kind, Integer>comparingByValue().reversed()).forEach(e -> {
+                if (!sb.isEmpty()) sb.append(" · ");
+                sb.append(e.getKey().word).append(' ').append(e.getValue());
+            });
+            return sb.toString();
+        }
+    }
+
+    private Scan scan(Lot lot) {
+        Scan s = new Scan();
+        World w = Bukkit.getWorld(lot.world());
+        if (w == null) return s;
+        HallLayout.Site site = lot.site();
+        int[] box = site.box(new HallLayout.Box(FactoryLayout.X0, -1, 0, FactoryLayout.X1, FactoryLayout.CLEAR_TOP, FactoryLayout.Z1));
+        int floor = lot.y() - 1;
+        for (int x = box[0]; x <= box[3]; x++) {
+            for (int z = box[2]; z <= box[5]; z++) {
+                if (!w.isChunkLoaded(x >> 4, z >> 4)) continue;
+                int h = w.getHighestBlockYAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES);
+                s.cut = Math.max(s.cut, h - floor);
+                s.fill = Math.max(s.fill, floor - h);
+                for (int y = box[1]; y <= Math.min(box[4], h); y++) {
+                    Block b = w.getBlockAt(x, y, z);
+                    Material m = b.getType();
+                    if (m.isAir()) continue;
+                    RoadPreview.Kind k = RoadPreview.cached(m);
+                    if (k != null) s.kinds.merge(k, 1, Integer::sum);
+                    if (b.getState(false) instanceof Container c) for (ItemStack i : c.getInventory().getContents()) if (i != null && !i.isEmpty()) s.contents++;
+                }
+            }
+        }
+        return s;
+    }
+
+    /** The factory as fake blocks only this player sees, for 30 seconds. */
+    private void ghost(Player p, Lot lot) {
+        Preview pv = previews.get(p.getUniqueId());
+        if (pv == null) return;
+        if (pv.ghost != null) unghost(p, pv);
+        World w = Bukkit.getWorld(lot.world());
+        if (w == null) return;
+        HallLayout.Site site = lot.site();
+        Company c = companies.get(p.getUniqueId());
+        FactoryLayout.Layout l = FactoryLayout.of(1);
+        List<BlockState> states = new ArrayList<>();
+        List<Location> at = new ArrayList<>();
+        Map<Long, BlockData> fake = new HashMap<>();
+        Map<Long, int[]> where = new HashMap<>();
+        for (HallLayout.Block b : l.blocks()) {
+            int[] q = site.block(b.x(), b.y(), b.z());
+            fake.put(key(q[0], q[1], q[2]), Bukkit.createBlockData(site.state(b.data())));
+            where.put(key(q[0], q[1], q[2]), q);
+        }
+        int[] box = site.box(new HallLayout.Box(FactoryLayout.X0, 0, 0, FactoryLayout.X1, FactoryLayout.CLEAR_TOP, FactoryLayout.Z1));
+        BlockData air = Material.AIR.createBlockData();
+        for (int x = box[0]; x <= box[3]; x++) {
+            for (int z = box[2]; z <= box[5]; z++) {
+                if (!w.isChunkLoaded(x >> 4, z >> 4)) continue;
+                for (int y = box[1]; y <= box[4]; y++) {
+                    BlockData d = fake.remove(key(x, y, z));
+                    Block b = w.getBlockAt(x, y, z);
+                    if (d == null && b.getType().isAir()) continue;
+                    BlockState st = b.getState();
+                    st.setBlockData(d == null ? air : d);
+                    states.add(st);
+                    at.add(b.getLocation());
+                }
+            }
+        }
+        for (Map.Entry<Long, BlockData> e : fake.entrySet()) {   // the floor (y - 1)
+            int[] q = where.get(e.getKey());
+            if (!w.isChunkLoaded(q[0] >> 4, q[2] >> 4)) continue;
+            Block b = w.getBlockAt(q[0], q[1], q[2]);
+            BlockState st = b.getState();
+            st.setBlockData(e.getValue());
+            states.add(st);
+            at.add(b.getLocation());
+        }
+        p.sendBlockChanges(states);
+        pv.ghost = at;
+        pv.ghostUntil = now() + 30_000;
+        p.sendMessage(Lang.msg("factory.ghost", "seconds", 30));
+        if (c != null) changed(c);
+    }
+
+    private static long key(int x, int y, int z) {
+        return ((long) (x & 0x3FFFFFF) << 38) | ((long) (z & 0x3FFFFFF) << 12) | (y & 0xFFF);
+    }
+
+    private void unghost(Player p, Preview pv) {
+        List<BlockState> real = new ArrayList<>();
+        for (Location l : pv.ghost) if (l.getWorld() != null && l.getWorld().isChunkLoaded(l.getBlockX() >> 4, l.getBlockZ() >> 4)) real.add(l.getBlock().getState());
+        pv.ghost = null;
+        if (p.isOnline()) p.sendBlockChanges(real);
+    }
+
+    /** [짓기]: everything checked again, paid, built. */
+    private void build(Player p, Lot lot) {
+        ItemStack it = p.getInventory().getItemInMainHand();
+        Preview pv = previews.get(p.getUniqueId());
+        if (!isBlueprint(it) || pv == null || !lot.equals(pv.fixed)) {
+            p.sendMessage(Lang.msg("factory.hold-blueprint"));
+            return;
+        }
+        if (job != null && job.running()) {
+            p.sendMessage(Lang.msg("factory.builder-busy"));
+            return;
+        }
+        for (long[] c : lot.chunks()) {
+            if (chunkProblem(p, lot, c) != null) {
+                p.sendMessage(Lang.msg("factory.changed"));
+                pv.shown = null;
+                return;
+            }
+        }
+        String jobId = bp(it, BP_JOB), name = bp(it, BP_NAME), color = bp(it, BP_COLOR);
+        UUID moving = uuid(bp(it, BP_MOVE));
+        boolean free = it.getItemMeta().getPersistentDataContainer().has(BP_FREE);
+        Company c = companies.get(p.getUniqueId());
+        if (moving == null && c != null) {
+            p.sendMessage(Lang.msg("factory.already"));
+            return;
+        }
+        if (moving != null && (c == null || !moving.equals(c.owner) || c.site != null)) {
+            p.sendMessage(Lang.msg("factory.not-your-blueprint"));
+            return;
+        }
+        if (moving == null) {
+            for (Company o : companies.values()) {
+                if (o.name.equalsIgnoreCase(name)) {
+                    p.sendMessage(Lang.msg("factory.name-taken", "name", name));
+                    return;
+                }
+            }
+        }
+        boolean test = moving == null && free && p.hasPermission("stsv.economy.admin");
+        long cost = moving != null ? (free ? 0 : Math.round(spec.found().cost() * spec.found().moveCost())) : test ? 0 : spec.found().cost();
+        String material = moving != null || test ? null : eco.jobs().gateItem(jobId);
+        int need = material == null ? 0 : spec.found().materials();
+        if (need > 0 && Items.count(p.getInventory(), s -> Items.plain(s, material)) < need) {
+            p.sendMessage(Lang.msg("factory.no-materials", "item", Items.mmName(material), "count", need));
+            return;
+        }
+        if (cost > 0 && !core.economy().move(p.getUniqueId(), null, cost, EconomyStore.Kind.SINK, moving != null ? "company_move" : "company_found", name)) {
+            p.sendMessage(Lang.msg("factory.not-enough", "price", EconomyModule.format(cost)));
+            return;
+        }
+        if (need > 0) Items.remove(p.getInventory(), s -> Items.plain(s, material), need);
+        it.setAmount(it.getAmount() - 1);
+        endPreview(p.getUniqueId());
+        if (c == null) {
+            c = new Company(p.getUniqueId(), name, jobId, color, now());
+            companies.put(c.owner, c);
+        }
+        Company co = c;
+        co.site = lot.site();
+        co.built = now();
+        changed(co);
+        store.save(co);
+        reindex();
+        try {
+            job = FactoryBuilder.build(eco, co.owner, co.site, FactoryLayout.of(co.stage, co.name, co.color), undoFile(co.owner),
+                    HallBuilder.Settings.of(eco.getConfig()), pct -> progress(p, pct), done -> {
+                        for (ItemStack r : done.returned()) eco.mail().deliver(co.owner, r, "factory_cleared");
+                        Player q = Bukkit.getPlayer(co.owner);
+                        if (q != null) q.sendMessage(Lang.msg("factory.built", "name", co.name, "returned", done.returned().size()));
+                        if (moving == null) Bukkit.broadcast(Lang.msg("factory.announce", "player", p.getName(), "name", co.name,
+                                "factory", spec.kinds().get(co.job).name()));
+                        eco.getLogger().info("[회사] " + p.getName() + " 의 " + co.name + " 공장을 지음: " + Company.siteText(co.site));
+                    });
+            p.sendMessage(Lang.msg("factory.building"));
+        } catch (IOException | IllegalArgumentException e) {
+            p.sendMessage(Lang.msg("factory.error", "error", String.valueOf(e.getMessage())));
+        }
+    }
+
+    // ==========================================================================================
+    // the stations
+    // ==========================================================================================
+
+    @EventHandler(priority = EventPriority.LOW)
+    public void onUse(PlayerInteractEvent e) {
+        if (e.getHand() != EquipmentSlot.HAND) return;
+        Player p = e.getPlayer();
+        if ((e.getAction() == Action.RIGHT_CLICK_AIR || e.getAction() == Action.RIGHT_CLICK_BLOCK) && isBlueprint(e.getItem())) {
+            e.setCancelled(true);
+            useBlueprint(p, e.getItem());
+            return;
+        }
+        if (e.getAction() != Action.RIGHT_CLICK_BLOCK || e.getClickedBlock() == null) return;
+        Hit h = stations.get(Pos.of(e.getClickedBlock()));
+        if (h == null) return;
+        e.setCancelled(true);
+        Company c = companies.get(h.owner());
+        if (c == null || c.site == null || building(c.owner)) return;
+        if (!c.owner.equals(p.getUniqueId()) && !p.hasPermission("stsv.economy.admin")) {
+            HudModule.flash(p, Lang.mm("factory.not-yours", "name", c.name));
+            return;
+        }
+        switch (h.role()) {
+            case STOCK -> openStock(p, c);
+            case INPUT -> input(p, c);
+            case PROCESS -> process(p, c);
+            case PACK -> openPack(p, c);
+            case PALLET -> pallet(p, c);
+            case RACK -> openRack(p, c);
+            case DESK -> office(p, c);
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onBreak(BlockBreakEvent e) {
+        if (stations.containsKey(Pos.of(e.getBlock()))) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onPlace(BlockPlaceEvent e) {
+        if (isBlueprint(e.getItemInHand())) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onHopper(InventoryMoveItemEvent e) {
+        if (e.getDestination().getLocation() != null && stations.containsKey(Pos.of(e.getDestination().getLocation().getBlock()))) e.setCancelled(true);
+        else if (e.getSource().getLocation() != null && stations.containsKey(Pos.of(e.getSource().getLocation().getBlock()))) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onHopperPickup(InventoryPickupItemEvent e) {
+        if (e.getInventory().getLocation() != null && stations.containsKey(Pos.of(e.getInventory().getLocation().getBlock()))) e.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent e) {
+        UUID u = e.getPlayer().getUniqueId();
+        endPreview(u);
+        endGauge(u, false);
+        endCarry(u, null);
+    }
+
+    @EventHandler
+    public void onHeld(PlayerItemHeldEvent e) {
+        Carry c = carries.get(e.getPlayer().getUniqueId());
+        if (c != null) e.setCancelled(true);   // both hands on the forklift's levers
+    }
+
+    // ------------------------------------------------------------------------------------------ 입고장
+
+    final class StockView implements InventoryHolder {
+        final Company company;
+        Inventory inventory;
+
+        StockView(Company company) {
+            this.company = company;
+        }
+
+        @Override
+        public @NotNull Inventory getInventory() {
+            return inventory;
+        }
+    }
+
+    /** May this stack go into this company's stock? (its job's goods, its 기본 팔레트's inputs; plain, not bought) */
+    boolean takes(Company c, ItemStack it) {
+        if (it == null || it.isEmpty()) return false;
+        String id = Items.key(it);
+        if (!Items.plain(it, id)) return false;
+        if (mixable.getOrDefault(c.job, Set.of()).contains(id)) return true;
+        FactorySpec.Kind k = spec.kinds().get(c.job);
+        return k != null && k.basic() != null && k.basic().inputs().containsKey(id);
+    }
+
+    private void openStock(Player p, Company c) {
+        StockView v = new StockView(c);
+        v.inventory = Bukkit.createInventory(v, 54, Lang.mm("factory.stock-title", "name", c.name));
+        p.openInventory(v.inventory);
+        p.sendMessage(Lang.msg("factory.stock-how", "value", EconomyModule.format(FactoryWork.value(c.work.stock, base))));
+        p.playSound(p.getLocation(), Sound.BLOCK_BARREL_OPEN, 0.6f, 1f);
+    }
+
+    @EventHandler
+    public void onClose(InventoryCloseEvent e) {
+        if (e.getInventory().getHolder() instanceof StockView v && e.getPlayer() instanceof Player p) absorb(p, v);
+        if (e.getInventory().getHolder() instanceof PackView v) packs.remove(v.owner);
+    }
+
+    /** The 입고장 menu closed: what it takes goes into the stock, the rest back to the player. */
+    private void absorb(Player p, StockView v) {
+        Company c = v.company;
+        int kinds = 0, items = 0;
+        long value = 0;
+        List<ItemStack> back = new ArrayList<>();
+        for (ItemStack it : v.inventory.getContents()) {
+            if (it == null || it.isEmpty()) continue;
+            if (companies.get(c.owner) == c && takes(c, it)) {
+                String id = Items.key(it);
+                c.work.stock.merge(id, it.getAmount(), Integer::sum);
+                items += it.getAmount();
+                value += Math.round(base.getOrDefault(id, 0.0) * it.getAmount());
+                kinds++;
+            } else back.add(it);
+        }
+        v.inventory.clear();
+        for (ItemStack it : back) for (ItemStack left : Items.give(p, it)) eco.mail().deliver(p.getUniqueId(), left, "factory_stock");
+        if (items > 0) {
+            changed(c);
+            p.sendMessage(Lang.msg("factory.stock-in", "count", items, "value", EconomyModule.format(value),
+                    "total", EconomyModule.format(FactoryWork.value(c.work.stock, base))));
+        }
+        if (!back.isEmpty()) p.sendMessage(Lang.msg("factory.stock-refused", "count", back.size(), "job", jobName(c.job)));
+    }
+
+    // ------------------------------------------------------------------------------------------ 사무실 · 주문
+
+    void office(Player p, Company c) {
+        FactorySpec.Kind k = spec.kinds().get(c.job);
+        FactoryWork w = c.work;
+        p.sendMessage(Lang.mm("factory.office-head", "name", c.name, "factory", k == null ? c.job : k.name(), "stage", c.stage, "color", c.color));
+        p.sendMessage(Lang.mm("factory.office-vault", "vault", EconomyModule.format(c.vault), "upkeep", EconomyModule.format(spec.upkeep()),
+                "state", Lang.raw(c.paused ? "factory.state-paused" : c.site == null ? "factory.state-moving" : "factory.state-running")));
+        p.sendMessage(Lang.mm("factory.office-stock", "value", EconomyModule.format(FactoryWork.value(w.stock, base)), "kinds", w.stock.size()));
+        p.sendMessage(Lang.mm("factory.office-order", "order", w.order == null ? Lang.raw("factory.no-order") : spec.productName(c.job, w.order)));
+        if (w.busy()) {
+            p.sendMessage(Lang.mm("factory.office-line", "product", spec.productName(c.job, w.loaded), "done", w.processed, "all", w.batches,
+                    "shelf", w.shelf, "boxes", w.boxes, "full", w.boxesFull(spec.work().boxesPerBatch())));
+        }
+        int pallets = w.rack.values().stream().mapToInt(Integer::intValue).sum();
+        p.sendMessage(Lang.mm("factory.office-rack", "count", pallets));
+        Component row = Lang.mm("factory.office-pick");
+        for (FactorySpec.Size s : FactorySpec.Size.values()) {
+            long raw = spec.raw(c.job, s, base);
+            if (raw <= 0) continue;
+            FactorySpec.Size size = s;
+            Component b = Lang.mm(s == w.order ? "factory.order-on" : "factory.order-btn", "product", spec.productName(c.job, s),
+                    "raw", EconomyModule.format(raw), "batches", spec.work().batches(raw));
+            b = b.clickEvent(ClickEvent.callback(a -> {
+                if (a instanceof Player q) order(q, c, size);
+            }, o -> o.uses(1).lifetime(java.time.Duration.ofMinutes(10))));
+            row = row.append(Component.space()).append(b);
+        }
+        p.sendMessage(row);
+        if (k != null && k.basic() != null) {
+            StringBuilder sb = new StringBuilder();
+            for (Map.Entry<String, Integer> e : k.basic().inputs().entrySet()) {
+                if (!sb.isEmpty()) sb.append(" · ");
+                sb.append(Items.mmName(e.getKey())).append(" ×").append(e.getValue());
+            }
+            p.sendMessage(Lang.mm("factory.office-basic", "product", k.basic().name(), "inputs", sb.toString()));
+        }
+        p.sendMessage(Lang.mm("factory.office-cmds"));
+    }
+
+    private void order(Player p, Company c, FactorySpec.Size s) {
+        if (s == null || spec.raw(c.job, s, base) <= 0) {
+            p.sendMessage(Lang.msg("factory.usage"));
+            return;
+        }
+        c.work.order = s;
+        changed(c);
+        p.sendMessage(Lang.msg("factory.ordered", "product", spec.productName(c.job, s)));
+        p.playSound(p.getLocation(), Sound.ITEM_BOOK_PAGE_TURN, 0.7f, 1f);
+    }
+
+    private String refusePaused(Player p, Company c) {
+        if (!c.paused) return null;
+        HudModule.flash(p, Lang.mm("factory.paused-short"));
+        return "paused";
+    }
+
+    // ------------------------------------------------------------------------------------------ ① 투입구
+
+    private void input(Player p, Company c) {
+        if (refusePaused(p, c) != null) return;
+        FactoryWork w = c.work;
+        if (w.busy()) {
+            HudModule.flash(p, Lang.mm("factory.input-busy", "done", w.processed, "all", w.batches));
+            return;
+        }
+        if (w.order == null) {
+            HudModule.flash(p, Lang.mm("factory.input-no-order"));
+            office(p, c);
+            return;
+        }
+        long raw = spec.raw(c.job, w.order, base);
+        Map<String, Integer> take;
+        if (w.order.mixed()) {
+            FactoryWork.Pick pick = FactoryWork.pickMixed(w.stock, mixable.getOrDefault(c.job, Set.of()), base, raw);
+            if (pick == null) {
+                long have = 0;
+                for (Map.Entry<String, Integer> e : w.stock.entrySet()) {
+                    if (mixable.getOrDefault(c.job, Set.of()).contains(e.getKey())) have += Math.round(base.getOrDefault(e.getKey(), 0.0) * e.getValue());
+                }
+                p.sendMessage(Lang.msg("factory.input-short-mixed", "have", EconomyModule.format(have), "need", EconomyModule.format(raw), "job", jobName(c.job)));
+                return;
+            }
+            take = pick.take();
+        } else {
+            FactorySpec.Kind k = spec.kinds().get(c.job);
+            Map<String, Integer> missing = FactoryWork.missing(w.stock, k.basic().inputs());
+            if (!missing.isEmpty()) {
+                StringBuilder sb = new StringBuilder();
+                for (Map.Entry<String, Integer> e : missing.entrySet()) {
+                    if (!sb.isEmpty()) sb.append(" · ");
+                    sb.append(Items.mmName(e.getKey())).append(" ×").append(e.getValue());
+                }
+                p.sendMessage(Lang.msg("factory.input-short-basic", "missing", sb.toString()));
+                return;
+            }
+            take = k.basic().inputs();
+        }
+        w.load(w.order, take, raw, spec.work().batches(raw));
+        changed(c);
+        refreshStack(c);
+        Location at = stationLoc(c, FactoryLayout.Role.INPUT);
+        if (at != null) {
+            at.getWorld().playSound(at, Sound.BLOCK_COMPOSTER_FILL_SUCCESS, 0.8f, 0.8f);
+            at.getWorld().spawnParticle(org.bukkit.Particle.HAPPY_VILLAGER, at.clone().add(0.5, 1.1, 0.5), 8, 0.3, 0.2, 0.3);
+        }
+        HudModule.flash(p, Lang.mm("factory.input-done", "product", spec.productName(c.job, w.loaded), "batches", w.batches));
+    }
+
+    private Location stationLoc(Company c, FactoryLayout.Role r) {
+        if (c.site == null) return null;
+        FactoryLayout.Station s = FactoryLayout.of(c.stage).station(r);
+        World w = Bukkit.getWorld(c.site.world());
+        if (s == null || w == null) return null;
+        int[] q = c.site.block(s.x(), s.y(), s.z());
+        return new Location(w, q[0], q[1], q[2]);
+    }
+
+    // ------------------------------------------------------------------------------------------ ② 가공기 (the gauge)
+
+    /** A batch being processed: whose line, the green zone, when it started, its boss bar. */
+    final class Gauging {
+        final Company company;
+        final FactoryWork.Gauge gauge;
+        final long start = now();
+        final BossBar bar;
+
+        Gauging(Company company, FactoryWork.Gauge gauge, BossBar bar) {
+            this.company = company;
+            this.gauge = gauge;
+            this.bar = bar;
+        }
+
+        double marker() {
+            return FactoryWork.Gauge.marker((now() - start) / 1000.0, spec.work().gaugeSeconds());
+        }
+    }
+
+    private void process(Player p, Company c) {
+        Gauging g = gauges.get(p.getUniqueId());
+        if (g != null) {
+            endGauge(p.getUniqueId(), true);
+            return;
+        }
+        for (Gauging o : gauges.values()) {
+            if (o.company == c) {
+                HudModule.flash(p, Lang.mm("factory.process-running"));
+                return;
+            }
+        }
+        if (refusePaused(p, c) != null) return;
+        String why = c.work.processRefusal(spec.work().shelf());
+        if (why != null) {
+            HudModule.flash(p, Lang.mm(switch (why) {
+                case "empty" -> "factory.process-empty";
+                case "done" -> "factory.process-done";
+                default -> "factory.process-shelf";
+            }, "shelf", spec.work().shelf()));
+            return;
+        }
+        FactoryWork.Gauge zone = FactoryWork.Gauge.of(ThreadLocalRandom.current().nextDouble(), spec.work().green());
+        BossBar bar = BossBar.bossBar(Component.empty(), 0f, BossBar.Color.YELLOW, BossBar.Overlay.PROGRESS);
+        gauges.put(p.getUniqueId(), new Gauging(c, zone, bar));
+        p.showBossBar(bar);
+        Location at = stationLoc(c, FactoryLayout.Role.PROCESS);
+        if (at != null) at.getWorld().playSound(at, Sound.BLOCK_LEVER_CLICK, 0.8f, 0.7f);
+    }
+
+    private void gaugesTick() {
+        for (Map.Entry<UUID, Gauging> e : new ArrayList<>(gauges.entrySet())) {
+            Player p = Bukkit.getPlayer(e.getKey());
+            Gauging g = e.getValue();
+            if (p == null) {
+                endGauge(e.getKey(), false);
+                continue;
+            }
+            double t = (now() - g.start) / 1000.0;
+            if (t >= spec.work().gaugeSeconds()) {
+                endGauge(e.getKey(), false);
+                continue;
+            }
+            double m = g.marker();
+            g.bar.name(Lang.mm("factory.gauge", "bar", g.gauge.bar(m, 24, "<green>■</green>", "<dark_gray>■</dark_gray>", "<white><b>▼</b></white>")));
+            g.bar.progress((float) Math.clamp(1 - t / spec.work().gaugeSeconds(), 0, 1));
+            g.bar.color(g.gauge.hit(m) ? BossBar.Color.GREEN : BossBar.Color.YELLOW);
+            Location at = stationLoc(g.company, FactoryLayout.Role.PROCESS);
+            if (at != null && ticks % 6 == 0) {
+                at.getWorld().spawnParticle(org.bukkit.Particle.SMOKE, at.clone().add(0.5, 2.1, 0.5), 2, 0.1, 0.05, 0.1, 0.01);
+                if (ticks % 12 == 0) at.getWorld().playSound(at, Sound.BLOCK_PISTON_EXTEND, 0.25f, 0.6f);
+            }
+        }
+    }
+
+    /** The batch ends: stopped by the player (a hit if the marker is in the green) or ran out (no hit). */
+    private void endGauge(UUID u, boolean stopped) {
+        Gauging g = gauges.remove(u);
+        if (g == null) return;
+        Player p = Bukkit.getPlayer(u);
+        if (p != null) p.hideBossBar(g.bar);
+        Company c = g.company;
+        if (companies.get(c.owner) != c || c.work.processRefusal(spec.work().shelf()) != null) return;
+        boolean hit = stopped && g.gauge.hit(g.marker());
+        c.work.processed(hit);
+        changed(c);
+        Location at = stationLoc(c, FactoryLayout.Role.PROCESS);
+        if (at != null) at.getWorld().playSound(at, hit ? Sound.BLOCK_ANVIL_LAND : Sound.BLOCK_IRON_DOOR_CLOSE, 0.5f, hit ? 1.6f : 0.9f);
+        if (p != null) HudModule.flash(p, Lang.mm(hit ? "factory.process-hit" : stopped ? "factory.process-miss" : "factory.process-late",
+                "done", c.work.processed, "all", c.work.batches, "shelf", c.work.shelf));
+    }
+
+    // ------------------------------------------------------------------------------------------ ③ 포장대
+
+    final class PackView implements InventoryHolder {
+        final UUID owner;
+        final Company company;
+        final long until;
+        Inventory inventory;
+
+        PackView(UUID owner, Company company, long until) {
+            this.owner = owner;
+            this.company = company;
+            this.until = until;
+        }
+
+        @Override
+        public @NotNull Inventory getInventory() {
+            return inventory;
+        }
+    }
+
+    private final Map<UUID, PackView> packs = new HashMap<>();
+    static final int TAPE = 8;
+
+    private void openPack(Player p, Company c) {
+        if (c.work.shelf <= 0) {
+            HudModule.flash(p, Lang.mm(c.work.full() ? "factory.pack-full" : "factory.pack-nothing"));
+            return;
+        }
+        PackView v = new PackView(p.getUniqueId(), c, now() + spec.work().packSeconds() * 1000L);
+        v.inventory = Bukkit.createInventory(v, 9, Lang.mm("factory.pack-title", "shelf", c.work.shelf));
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        int dents = 1 + r.nextInt(2);
+        List<Integer> slots = new ArrayList<>(List.of(0, 1, 2, 3, 4, 5));
+        java.util.Collections.shuffle(slots);
+        for (int i = 0; i < 6; i++) v.inventory.setItem(i, box(false));
+        for (int i = 0; i < dents; i++) v.inventory.setItem(slots.get(i), box(true));
+        ItemStack tape = new ItemStack(Material.STRING);
+        tape.editMeta(m -> {
+            m.displayName(Lang.item("factory.pack-tape"));
+            m.lore(List.of(Lang.item("factory.pack-tape-lore")));
+        });
+        v.inventory.setItem(TAPE, tape);
+        packs.put(p.getUniqueId(), v);
+        p.openInventory(v.inventory);
+        p.playSound(p.getLocation(), Sound.ITEM_BUNDLE_INSERT, 0.7f, 1f);
+    }
+
+    private static ItemStack box(boolean dented) {
+        ItemStack it = new ItemStack(dented ? Material.COMPOSTER : Material.BARREL);
+        it.editMeta(m -> m.displayName(Lang.item(dented ? "factory.pack-dented" : "factory.pack-box")));
+        return it;
+    }
+
+    @EventHandler
+    public void onClick(InventoryClickEvent e) {
+        InventoryHolder h = e.getInventory().getHolder();
+        if (h instanceof PackView v) {
+            e.setCancelled(true);
+            if (!(e.getWhoClicked() instanceof Player p) || e.getClickedInventory() != v.inventory) return;
+            packClick(p, v, e.getSlot());
+        } else if (h instanceof RackView v) {
+            e.setCancelled(true);
+            if (!(e.getWhoClicked() instanceof Player p) || e.getClickedInventory() != v.inventory) return;
+            rackClick(p, v, e.getSlot());
+        }
+    }
+
+    @EventHandler
+    public void onDrag(InventoryDragEvent e) {
+        InventoryHolder h = e.getInventory().getHolder();
+        if (h instanceof PackView || h instanceof RackView) e.setCancelled(true);
+    }
+
+    private void packClick(Player p, PackView v, int slot) {
+        if (now() > v.until) {
+            p.closeInventory();
+            HudModule.flash(p, Lang.mm("factory.pack-late"));
+            return;
+        }
+        ItemStack it = v.inventory.getItem(slot);
+        if (slot == TAPE) {
+            for (int i = 0; i < 6; i++) {
+                ItemStack b = v.inventory.getItem(i);
+                if (b != null && b.getType() == Material.COMPOSTER) {
+                    p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.7f, 0.6f);
+                    HudModule.flash(p, Lang.mm("factory.pack-dents-left"));
+                    return;
+                }
+            }
+            Company c = v.company;
+            p.closeInventory();
+            if (companies.get(c.owner) != c || c.work.shelf <= 0) return;
+            int n = c.work.pack(spec.work().boxesPerBatch());
+            changed(c);
+            refreshStack(c);
+            Location at = stationLoc(c, FactoryLayout.Role.PACK);
+            if (at != null) at.getWorld().playSound(at, Sound.ITEM_BOOK_PAGE_TURN, 1f, 0.6f);
+            HudModule.flash(p, Lang.mm(c.work.full() ? "factory.packed-full" : "factory.packed", "batches", n, "boxes", c.work.boxes,
+                    "full", c.work.boxesFull(spec.work().boxesPerBatch())));
+            return;
+        }
+        if (it == null || slot > 5) return;
+        if (it.getType() == Material.COMPOSTER) {
+            v.inventory.setItem(slot, null);
+            p.playSound(p.getLocation(), Sound.BLOCK_WOOD_BREAK, 0.6f, 1.2f);
+        } else {
+            p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.5f, 1.2f);
+            HudModule.flash(p, Lang.mm("factory.pack-good-box"));
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------ ④ 적재 (forklift)
+
+    /** A full pallet being carried to the 출하장: the company, the boxes shown in front of the player, since when. */
+    final class Carry {
+        final Company company;
+        final List<BlockDisplay> shown = new ArrayList<>();
+        final long since = now();
+
+        Carry(Company company) {
+            this.company = company;
+        }
+    }
+
+    private void pallet(Player p, Company c) {
+        FactoryWork w = c.work;
+        if (!w.busy()) {
+            HudModule.flash(p, Lang.mm("factory.pallet-empty"));
+            return;
+        }
+        if (!w.full()) {
+            HudModule.flash(p, Lang.mm("factory.pallet-filling", "boxes", w.boxes, "full", w.boxesFull(spec.work().boxesPerBatch())));
+            return;
+        }
+        for (Carry o : carries.values()) if (o.company == c) return;
+        if (carries.containsKey(p.getUniqueId())) return;
+        Carry carry = new Carry(c);
+        World world = p.getWorld();
+        for (BlockDisplay d : stackDisplays(world, p.getLocation(), 6, true)) carry.shown.add(d);
+        carries.put(p.getUniqueId(), carry);
+        dropStack(c.owner);
+        p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 20 * 120, 0, false, false, false));
+        p.playSound(p.getLocation(), Sound.BLOCK_PISTON_EXTEND, 0.7f, 0.5f);
+        HudModule.flash(p, Lang.mm("factory.carry-start"));
+    }
+
+    private void carriesTick() {
+        for (Map.Entry<UUID, Carry> e : new ArrayList<>(carries.entrySet())) {
+            Player p = Bukkit.getPlayer(e.getKey());
+            Carry c = e.getValue();
+            if (p == null || c.company.site == null || !p.getWorld().getName().equals(c.company.site.world()) || now() - c.since > 120_000) {
+                endCarry(e.getKey(), null);
+                continue;
+            }
+            Location l = p.getLocation();
+            org.bukkit.util.Vector dir = l.getDirection().setY(0);
+            if (dir.lengthSquared() < 1e-6) dir = new org.bukkit.util.Vector(0, 0, 1);
+            dir.normalize().multiply(1.3);
+            Location front = l.clone().add(dir);
+            front.setYaw(l.getYaw());
+            front.setPitch(0);
+            for (BlockDisplay d : c.shown) d.teleport(front);
+            HallLayout.Site s = c.company.site;
+            FactoryLayout.Layout lay = FactoryLayout.of(c.company.stage);
+            int[] ship = s.box(lay.ship());
+            int[] lot = s.box(new HallLayout.Box(FactoryLayout.X0, -2, 0, FactoryLayout.X1, FactoryLayout.CLEAR_TOP, FactoryLayout.Z1));
+            if (in(l, ship)) {
+                endCarry(e.getKey(), p);
+                continue;
+            }
+            if (!in(l, lot)) {
+                HudModule.flash(p, Lang.mm("factory.carry-out"));
+                endCarry(e.getKey(), null);
+            }
+        }
+    }
+
+    private static boolean in(Location l, int[] b) {
+        return l.getX() >= b[0] && l.getX() < b[3] + 1 && l.getZ() >= b[2] && l.getZ() < b[5] + 1 && l.getY() >= b[1] - 1 && l.getY() < b[4] + 2;
+    }
+
+    /** The carry ends: shipped (at the 출하장, by this player) or not (the pallet stays full on its spot). */
+    private void endCarry(UUID u, Player shippedBy) {
+        Carry c = carries.remove(u);
+        if (c == null) return;
+        c.shown.forEach(Entity::remove);
+        Player p = Bukkit.getPlayer(u);
+        if (p != null) p.removePotionEffect(PotionEffectType.SLOWNESS);
+        Company co = c.company;
+        if (shippedBy != null && companies.get(co.owner) == co && co.work.full()) {
+            int q = spec.work().quality(co.work.hits, co.work.batches);
+            String id = FactorySpec.palletId(co.job, co.work.loaded, q);
+            String product = spec.productName(co.job, co.work.loaded);
+            co.work.ship(id);
+            changed(co);
+            shippedBy.playSound(shippedBy.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 0.9f, 1.3f);
+            shippedBy.playSound(shippedBy.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 0.9f, 1.0f);
+            HudModule.flash(shippedBy, Lang.mm("factory.shipped", "product", product, "quality", FactorySpec.QUALITY[q]));
+            shippedBy.sendMessage(Lang.msg("factory.shipped-chat", "product", product, "quality", FactorySpec.QUALITY[q],
+                    "rack", co.work.rack.values().stream().mapToInt(Integer::intValue).sum()));
+        }
+        refreshStack(co);
+    }
+
+    // ------------------------------------------------------------------------------------------ the boxes on the pallet spot
+
+    /** Block displays of a pallet with this many levels of boxes, at a point (not saved, seen by all near). */
+    private List<BlockDisplay> stackDisplays(World w, Location at, int levels, boolean carried) {
+        List<BlockDisplay> out = new ArrayList<>();
+        Location base0 = at.clone();
+        base0.setPitch(0);
+        float lift = carried ? 0.35f : 0f;
+        out.add(w.spawn(base0, BlockDisplay.class, d -> look(d, Material.OAK_SLAB.createBlockData(), new Vector3f(-0.5f, lift, -0.5f), new Vector3f(1, 1, 1))));
+        if (carried) {
+            out.add(w.spawn(base0, BlockDisplay.class, d -> look(d, Material.YELLOW_CONCRETE.createBlockData(), new Vector3f(-0.45f, 0.05f, -0.9f),
+                    new Vector3f(0.12f, 0.3f, 0.5f))));
+            out.add(w.spawn(base0, BlockDisplay.class, d -> look(d, Material.YELLOW_CONCRETE.createBlockData(), new Vector3f(0.33f, 0.05f, -0.9f),
+                    new Vector3f(0.12f, 0.3f, 0.5f))));
+        }
+        BlockData crate = Bukkit.createBlockData("minecraft:barrel[facing=up]");
+        for (int i = 0; i < levels; i++) {
+            float y = lift + 0.5f + i * 0.27f;
+            out.add(w.spawn(base0, BlockDisplay.class, d -> look(d, crate, new Vector3f(-0.42f, y, -0.42f), new Vector3f(0.84f, 0.26f, 0.84f))));
+        }
+        return out;
+    }
+
+    private void look(BlockDisplay d, BlockData data, Vector3f at, Vector3f size) {
+        d.setPersistent(false);
+        d.setBlock(data);
+        d.setTransformation(new Transformation(at, new Quaternionf(), size, new Quaternionf()));
+        d.setTeleportDuration(2);
+        d.setViewRange(0.6f);
+        d.getPersistentDataContainer().set(SHOWN, PersistentDataType.BYTE, (byte) 1);
+    }
+
+    private void dropStack(UUID owner) {
+        List<BlockDisplay> l = stacks.remove(owner);
+        if (l != null) l.forEach(Entity::remove);
+    }
+
+    /** The pallet spot shows the boxes packed so far (not while it is being carried). */
+    private void refreshStack(Company c) {
+        dropStack(c.owner);
+        if (c.site == null) return;
+        for (Carry o : carries.values()) if (o.company == c) return;
+        int levels = c.work.levels(spec.work().boxesPerBatch());
+        if (!c.work.busy()) return;
+        World w = Bukkit.getWorld(c.site.world());
+        if (w == null) return;
+        FactoryLayout.Layout l = FactoryLayout.of(c.stage);
+        double[] at = c.site.at(l.pallet().x(), l.pallet().y(), l.pallet().z());
+        if (!w.isChunkLoaded((int) Math.floor(at[0]) >> 4, (int) Math.floor(at[2]) >> 4)) return;
+        // the slab is the block itself: only the boxes
+        List<BlockDisplay> shown = new ArrayList<>();
+        BlockData crate = Bukkit.createBlockData("minecraft:barrel[facing=up]");
+        Location loc = new Location(w, at[0], at[1], at[2], c.site.yaw(0), 0);
+        for (int i = 0; i < levels; i++) {
+            float y = i * 0.27f;
+            shown.add(w.spawn(loc, BlockDisplay.class, d -> look(d, crate, new Vector3f(-0.42f, y, -0.42f), new Vector3f(0.84f, 0.26f, 0.84f))));
+        }
+        if (!shown.isEmpty()) stacks.put(c.owner, shown);
+    }
+
+    // ------------------------------------------------------------------------------------------ 출하 랙
+
+    final class RackView implements InventoryHolder {
+        final Company company;
+        final List<String> ids = new ArrayList<>();
+        Inventory inventory;
+
+        RackView(Company company) {
+            this.company = company;
+        }
+
+        @Override
+        public @NotNull Inventory getInventory() {
+            return inventory;
+        }
+    }
+
+    private void openRack(Player p, Company c) {
+        RackView v = new RackView(c);
+        v.inventory = Bukkit.createInventory(v, 27, Lang.mm("factory.rack-title", "name", c.name));
+        drawRack(v);
+        p.openInventory(v.inventory);
+        p.playSound(p.getLocation(), Sound.BLOCK_BARREL_OPEN, 0.6f, 0.9f);
+    }
+
+    private void drawRack(RackView v) {
+        v.inventory.clear();
+        v.ids.clear();
+        int slot = 0;
+        for (Map.Entry<String, Integer> e : v.company.work.rack.entrySet()) {
+            if (slot >= 27) break;
+            ItemStack icon = pallet(v.company, e.getKey());
+            icon.setAmount(Math.clamp(e.getValue(), 1, 64));
+            int n = e.getValue();
+            icon.editMeta(m -> {
+                List<Component> lore = new ArrayList<>(m.hasLore() ? m.lore() : List.of());
+                lore.add(Lang.item("factory.rack-count", "count", n));
+                lore.add(Lang.item("factory.rack-take"));
+                m.lore(lore);
+                m.setMaxStackSize(64);
+            });
+            v.inventory.setItem(slot++, icon);
+            v.ids.add(e.getKey());
+        }
+    }
+
+    private void rackClick(Player p, RackView v, int slot) {
+        if (slot < 0 || slot >= v.ids.size()) return;
+        String id = v.ids.get(slot);
+        Company c = v.company;
+        if (companies.get(c.owner) != c) return;
+        ItemStack it = pallet(c, id);
+        if (Items.room(p.getInventory(), it) < 1) {
+            HudModule.flash(p, Lang.mm("factory.rack-full"));
+            return;
+        }
+        if (!c.work.takeOut(id)) return;
+        changed(c);
+        p.getInventory().addItem(it);
+        p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.6f, 0.8f);
+        drawRack(v);
+    }
+
+    /** One pallet item of a company: its company's name on it, whose it is. */
+    ItemStack pallet(Company c, String id) {
+        ItemStack it = Items.create(id, 1).orElse(new ItemStack(Material.PAPER));
+        it.editMeta(m -> {
+            List<Component> lore = new ArrayList<>(m.hasLore() ? m.lore() : List.of());
+            lore.add(0, Lang.item("factory.pallet-maker", "name", c.name, "color", c.color));
+            m.lore(lore);
+            m.getPersistentDataContainer().set(PALLET_OWNER, PersistentDataType.STRING, c.owner.toString());
+        });
+        return it;
+    }
+
+    /** Is this a pallet (only an export port buys it)? */
+    public static boolean isPallet(ItemStack it) {
+        return it != null && !it.isEmpty() && FactorySpec.pallet(Items.key(it)) != null;
+    }
+
+    // ------------------------------------------------------------------------------------------ every second
+
+    private void second() {
+        // the pallet spots of loaded factories with someone near show their boxes
+        for (Company c : companies.values()) {
+            if (c.site == null || building(c.owner)) continue;
+            List<BlockDisplay> l = stacks.get(c.owner);
+            boolean valid = l != null && l.stream().allMatch(Entity::isValid);
+            int want = c.work.levels(spec.work().boxesPerBatch());
+            if ((l == null ? 0 : l.size()) == want && (valid || want == 0)) continue;
+            refreshStack(c);
+        }
+    }
+
+    // ==========================================================================================
+    // /관리자 회사
+    // ==========================================================================================
+
+    public static final String ADMIN_USAGE = "목록 | 정보 <플레이어> | 설계도 <직업> <이름> | 철거 <플레이어> | 날짜넘기기";
+
+    public void admin(CommandSender s, String[] a) {
+        String sub = a.length == 0 ? "목록" : a[0];
+        switch (sub) {
+            case "목록" -> {
+                if (companies.isEmpty()) s.sendMessage(Lang.msg("factory.admin-none"));
+                for (Company c : companies.values()) {
+                    s.sendMessage(Lang.mm("factory.admin-line", "name", c.name, "owner", dev.stsv.economy.util.Players.accountName(c.owner),
+                            "factory", spec.kinds().containsKey(c.job) ? spec.kinds().get(c.job).name() : c.job, "stage", c.stage,
+                            "site", c.site == null ? "-" : c.site.world() + " " + c.site.x() + " " + c.site.y() + " " + c.site.z(),
+                            "vault", EconomyModule.format(c.vault), "paused", c.paused ? " ⏸" : ""));
+                }
+            }
+            case "정보" -> {
+                Company c = a.length > 1 ? byName(a[1]) : null;
+                if (c == null) s.sendMessage(Lang.msg("factory.admin-no-company"));
+                else if (s instanceof Player p) office(p, c);
+                else s.sendMessage(Lang.mm("factory.admin-line-raw", "work", c.work.encode()));
+            }
+            case "설계도" -> {
+                if (!(s instanceof Player p)) return;
+                String job = a.length > 1 ? jobOf(a[1]) : null;
+                String name = a.length > 2 ? a[2] : "테스트공장";
+                if (job == null || !Company.validName(name)) {
+                    s.sendMessage(Lang.msg("factory.admin-usage", "usage", ADMIN_USAGE));
+                    return;
+                }
+                giveBlueprint(p, job, name, spec.colors().values().stream().findFirst().orElse("#3d7be0"), null, true);
+                s.sendMessage(Lang.msg("factory.admin-blueprint"));
+            }
+            case "철거" -> {
+                Company c = a.length > 1 ? byName(a[1]) : null;
+                if (c == null) {
+                    s.sendMessage(Lang.msg("factory.admin-no-company"));
+                    return;
+                }
+                adminRemove(s, c);
+            }
+            case "날짜넘기기" -> {
+                newDay(0, now());
+                s.sendMessage(Lang.msg("factory.admin-day"));
+            }
+            default -> s.sendMessage(Lang.msg("factory.admin-usage", "usage", ADMIN_USAGE));
+        }
+    }
+
+    public List<String> adminComplete(String[] a) {
+        if (a.length == 1) return List.of("목록", "정보", "설계도", "철거", "날짜넘기기");
+        if (a.length == 2 && a[0].equals("설계도")) return jobWords();
+        if (a.length == 2) return companies.values().stream().map(c -> dev.stsv.economy.util.Players.accountName(c.owner)).toList();
+        return List.of();
+    }
+
+    private Company byName(String who) {
+        for (Company c : companies.values()) {
+            if (c.name.equalsIgnoreCase(who) || who.equalsIgnoreCase(dev.stsv.economy.util.Players.accountName(c.owner))) return c;
+        }
+        return null;
+    }
+
+    /** Takes a company away: its factory (the ground back), its 금고 back to the owner, its rack's pallets by mail. */
+    private void adminRemove(CommandSender s, Company c) {
+        if (job != null && job.running()) {
+            s.sendMessage(Lang.msg("factory.builder-busy"));
+            return;
+        }
+        endCarry(c.owner, null);
+        dropStack(c.owner);
+        Runnable gone = () -> {
+            companies.remove(c.owner);
+            if (c.vault > 0) core.economy().move(null, c.owner, c.vault, EconomyStore.Kind.ESCROW, "company_vault", c.name + " 철거");
+            for (Map.Entry<String, Integer> e : c.work.rack.entrySet()) {
+                for (int i = 0; i < e.getValue(); i++) eco.mail().deliver(c.owner, pallet(c, e.getKey()), "factory_removed");
+            }
+            store.delete(c.owner);
+            dirty.remove(c.owner);
+            reindex();
+            s.sendMessage(Lang.msg("factory.admin-removed", "name", c.name));
+        };
+        if (c.site == null) {
+            gone.run();
+            return;
+        }
+        try {
+            job = FactoryBuilder.remove(eco, c.owner, c.site, undoFile(c.owner), HallBuilder.Settings.of(eco.getConfig()), null, n -> gone.run());
+            s.sendMessage(Lang.msg("factory.taking-down"));
+        } catch (IOException e) {
+            s.sendMessage(Lang.msg("factory.error", "error", e.getMessage()));
+        }
+    }
+}
