@@ -162,7 +162,8 @@ class VehicleMiscContentTest {
                 for (Path f : files.filter(p -> p.toString().endsWith(".yml")).toList()) {
                     if (f.getFileName().toString().equals("vehicles_misc.yml") || f.getFileName().toString().equals("vehicle_feel.yml")
                             || f.getFileName().toString().equals("vehicle_tools.yml")   // the feel, the tools: no shop
-                            || f.getFileName().toString().equals("fish.yml")) continue;      // the economy's net: which sea a boat's net is made for
+                            || f.getFileName().toString().equals("fish.yml")         // the economy's net: which sea a boat's net is made for
+                            || f.getFileName().toString().equals("licenses.yml")) continue;   // the economy's 운전면허: which licence a boat needs
                     String text = Files.readString(f);
                     boolean shop = f.getFileName().toString().equals("shop.yml");   // 4세대 패치: boats of generations 1-4 are sold there
                     for (String boat : BOATS) {

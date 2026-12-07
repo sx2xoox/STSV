@@ -185,3 +185,8 @@ store_manager:
   name: "<#1f9d55>[편의점 점장]"
   description: "GS26 편의점에서 손님 2,000명을 받아 점장이 되었다"
   category: job
+# ── 회사 · 공장 (5단계 그룹 본사로 증축하면)
+chairman:
+  name: "<gradient:#ffd36b:#ff8a3d><b>[회장]</b></gradient>"
+  description: "공장을 5단계 그룹 본사까지 키웠다"
+  category: job

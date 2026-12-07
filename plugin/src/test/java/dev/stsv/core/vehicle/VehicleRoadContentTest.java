@@ -175,6 +175,7 @@ class VehicleRoadContentTest {
                 for (Path f : files.filter(p -> p.toString().endsWith(".yml")).toList()) {
                     if (f.getFileName().toString().startsWith("vehicle")) continue;   // vehicles*.yml, vehicle_feel.yml
                     if (f.getFileName().toString().equals("bus.yml")) continue;   // the economy's 마을버스: which vehicle is a bus
+                    if (f.getFileName().toString().equals("licenses.yml")) continue;   // the economy's 운전면허: which licence a bus needs
                     String text = Files.readString(f);
                     boolean shop = f.getFileName().toString().equals("shop.yml");   // generations 1-4 are sold there (4세대 패치)
                     for (String id : Stream.concat(ROAD.stream(), BUSES.stream()).toList()) {

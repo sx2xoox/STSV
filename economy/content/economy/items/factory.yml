@@ -608,3 +608,12 @@ cargo_truck:
       behind: 2.2
       at: [0, 0, 0]
       stages: [cargo_truck_load_1, cargo_truck_load_2, cargo_truck_load_3, cargo_truck_load_4]
+
+# 수입 원자재 상자: 3단계 공장이 수출항에서 사는 재료 (/회사 수입). 입고장에 넣으면 모듬 팔레트의 80% 까지 채움. 거래 안 됨
+import_goods:
+  material: paper
+  name: "<#c9a46a>수입 원자재 상자"
+  lore: ["<gray>원료값 100,000 G · 공장 입고장 전용", "<dark_gray>3단계 공장부터 · 모듬 팔레트의 80% 까지"]
+  texture: import_goods
+  max-stack: 16
+  browse-tab: goods

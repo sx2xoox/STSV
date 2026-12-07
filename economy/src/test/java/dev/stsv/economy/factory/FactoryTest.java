@@ -231,7 +231,7 @@ class FactoryTest {
     /** The layout as JSON for tools/assetgen/factory_preview.py (written under build/). */
     @Test
     void writesThePreviewJson() throws IOException {
-        for (int stage = 1; stage <= 2; stage++) previewJson(stage);
+        for (int stage = 1; stage <= 5; stage++) previewJson(stage);
     }
 
     private void previewJson(int stage) throws IOException {
@@ -400,5 +400,40 @@ class FactoryTest {
         assertNotNull(f.getConfigurationSection("vehicle"));
         assertTrue(Files.exists(PACK.resolve("models/factory_forklift.bbmodel")));
         assertFalse(shop().goods().stream().anyMatch(g -> g.id().equals("economy:factory_forklift")));
+    }
+
+    @Test
+    void fromTheThirdStageStaffRunItAwayAndBuyImports() {
+        FactorySpec s = spec();
+        assertEquals(5, s.maxStage());
+        assertEquals(0, s.stage(2).awayHours(), "2단계: only while the owner is on");
+        assertEquals(0, s.stage(2).importCap());
+        assertEquals(12, s.stage(3).awayHours());
+        assertEquals(24, s.stage(4).awayHours());
+        for (int i = 3; i <= 5; i++) {
+            assertTrue(s.stage(i).auto() && s.stage(i).importCap() > s.stage(i - 1).importCap(), i + "단계 imports more");
+            assertTrue(s.stage(i).autoHit() >= s.stage(i - 1).autoHit());
+        }
+        YamlConfiguration f = yaml("factory.yml");
+        List<Integer> prices = f.getIntegerList("equipment.prices");
+        assertEquals(10, prices.size());
+        for (int i = 1; i < prices.size(); i++) assertTrue(prices.get(i) > prices.get(i - 1));
+        assertEquals(List.of(9, 21), f.getIntegerList("freight.times"));
+        assertEquals("economy:chairman", f.getString("chairman-title"));
+        assertTrue(yaml("titles/titles.yml").contains("chairman"));
+        assertTrue(f.getDouble("import.share") < 1, "수입 원자재 never fills a whole pallet");
+        assertTrue(Files.exists(PACK.resolve("textures/import_goods.png")));
+    }
+
+    @Test
+    void theBiggerStagesStayOnTheLot() {
+        for (int stage = 3; stage <= 5; stage++) {
+            FactoryLayout.Layout l = FactoryLayout.of(stage);
+            for (HallLayout.Block b : l.blocks()) {
+                assertTrue(b.x() >= FactoryLayout.X0 && b.x() <= FactoryLayout.X1 && b.z() >= 0 && b.z() <= FactoryLayout.Z1
+                        && b.y() <= FactoryLayout.CLEAR_TOP, stage + "단계 " + b);
+            }
+            assertTrue(l.blocks().size() > FactoryLayout.of(stage - 1).blocks().size(), stage + "단계 builds more");
+        }
     }
 }

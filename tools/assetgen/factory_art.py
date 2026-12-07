@@ -4,6 +4,7 @@ darkest step as the outline).
 
     pallet_<job>        a wooden pallet with that factory's goods stacked on it, banded with a strap
     factory_blueprint   a rolled-out blue factory plan, white lines and a pencil
+    import_goods        a slatted import crate with a blue customs stamp and a red tag
     cargo_truck_icon    the 대형 카고 트럭 from its left side, front to the left: a white cab-over, a flatbed with pallets
 
 Writes economy/content/economy/textures/<name>.png directly (these icons are not part of economy_build.py).
@@ -136,6 +137,25 @@ def _box(c, x0, y0, x1, y1, mat, step, z=1):
     for x in range(x0, x1 + 1):
         for y in range(y0, y1 + 1):
             c.put(x, y, mat, step, z)
+
+
+@icon
+def import_goods():
+    """수입 원자재 상자: a slatted wooden crate seen a little from above, dark corner posts, a blue customs stamp on its face,
+    a red paper tag on a string."""
+    c = Canvas()
+    c.poly([(2.0, 3.0), (14.0, 3.0), (15.0, 5.0), (1.0, 5.0)], "wood", 0, normal=(0, -0.6, 1), lo=3, hi=5)   # the lid
+    _box(c, 1, 5, 15, 14, "wood", 3, 1)
+    for y in (7, 10, 13):
+        c.line(1, y, 15, y, "wood_dark", 2, z=2)                     # the slats' gaps
+    for x in (1, 15):
+        c.line(x, 5, x, 14, "wood_dark", 1, z=3)                     # corner posts
+    _box(c, 5, 8, 10, 11, "police_blue", 3, 4)                       # the customs stamp
+    _box(c, 6, 9, 9, 10, "snow", 4, 5)
+    c.line(6, 9, 9, 10, "police_blue", 2, z=6)
+    c.line(12, 5, 13, 8, "paper", 3, z=6)                            # the tag's string
+    _box(c, 12, 8, 14, 10, "signal_red", 3, 7)
+    return c
 
 
 @icon

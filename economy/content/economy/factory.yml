@@ -102,14 +102,49 @@ colors:
 # 단계 (1단계는 위 found · upkeep · work.shelf). /회사 증축 = 다음 단계: 값 · 그 직업 4세대 재료 · 하루 유지비 · 대기 선반.
 #   auto: true = 컨베이어가 ① 투입 · ② 가공을 알아서 함 (사장이 접속 중일 때, gauge-seconds 마다 한 판, auto-hit 확률로 초록 칸)
 #   away-hours = 사장이 나가 있어도 이 시간까지 돎 (0 = 접속 중만)
+#   away-hours 가 있으면 (3단계부터) 직원이 ③ 포장 · ④ 적재도 하고, import-cap = 하루 수입 원자재 한도 (원료값 G)
 stages:
   - { name: "증축", cost: 6000000, materials: 60, upkeep: 30000, shelf: 12, auto: true, auto-hit: 0.6 }
+  - { name: "자동화", cost: 12000000, materials: 120, upkeep: 100000, shelf: 24, auto: true, auto-hit: 0.7, away-hours: 12, import-cap: 2000000 }
+  - { name: "대형 공장", cost: 25000000, materials: 200, upkeep: 250000, shelf: 36, auto: true, auto-hit: 0.75, away-hours: 24, import-cap: 5000000 }
+  - { name: "그룹 본사", cost: 50000000, materials: 300, upkeep: 500000, shelf: 48, auto: true, auto-hit: 0.8, away-hours: 24, import-cap: 10000000 }
 
-# 주간 수출 계약 (매주 월요일 05시 게시판에 새로 붙음: /회사 계약, 사무실 책상)
+# 3단계 직원: 자동 가공이 초록 칸을 맞힐 확률에 내 직원 중 가장 꼼꼼한 사람의 꼼꼼함 × care 를 더함 (최대 max)
+staff:
+  care: 0.25
+  max: 0.95
+
+# 수입 원자재 상자 (3단계부터, 수출항 근처에서 /회사 수입): 원료값 value, 값 = value × price (사라지는 돈),
+#   모듬 팔레트 원료값의 share 까지 채움 (나머지는 내 직업 생산품), near = 수출항 하역 구역 가운데에서 이 블록 안
+import:
+  value: 100000
+  price: 0.9
+  share: 0.8
+  near: 64
+
+# 정기 화물차 (4단계부터): 매일 times 시(한국 시간)에 출하 랙의 팔레트를 전부 싣고 가서 수출항 기본 매입가로 팖.
+#   수수료 fee (판 값에서 빠짐). /회사 화물차 = 켜기 · 끄기 (직접 몰고 가면 수수료 없음). 수출 계약도 채워짐
+freight:
+  stage: 4
+  times: [9, 21]
+  fee: 0.08
+
+# 설비 강화 (/회사 설비, 2단계부터, 단계와 따로): 세 가지 설비, Lv 1 ~ 10. prices = 다음 Lv 값 (사라지는 돈)
+#   속도: 자동 가공 간격 −speed × Lv · 절약: 자동 투입 때 save × Lv 확률로 재료를 안 씀 · 검수기: 자동 가공 초록 확률 +check × Lv
+equipment:
+  prices: [200000, 300000, 450000, 650000, 900000, 1200000, 1600000, 2100000, 2600000, 3000000]
+  speed: 0.05
+  save: 0.015
+  check: 0.03
+
+# 회장: 5단계 그룹 본사로 증축하면 주는 칭호
+chairman-title: economy:chairman
+
 # 대형 카고 트럭 (/회사 → [대형 카고 트럭]): 사무실에서 파는 회사 트럭. 값은 사라지는 돈. 운전은 대형 면허 (licenses.yml)
 truck:
   cost: 15000000
 
+# 주간 수출 계약 (매주 월요일 05시 게시판에 새로 붙음: /회사 계약, 사무실 책상)
 contracts:
   per-week: 9                  # 게시판의 계약 수 (공장 종류마다 하나씩 + 나머지 무작위, 마지막 하나는 대형)
   buyers: ["일본", "미국", "독일", "베트남", "호주", "캐나다", "태국", "프랑스", "싱가포르", "멕시코"]

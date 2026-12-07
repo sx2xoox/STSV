@@ -1382,7 +1382,7 @@ public final class DockModule extends EcoModule {
         // 대형 카고 트럭: a factory truck, it takes the factory's pallets and nothing else
         if (dev.stsv.economy.factory.FactoryModule.CARGO_TRUCK.equals(h.item()) && h.contents() != null) {
             for (ItemStack it : h.contents()) {
-                if (it != null && !it.getType().isAir() && !dev.stsv.economy.factory.FactoryModule.isPallet(it)) {
+                if (it != null && !it.getType().isAir() && !dev.stsv.economy.factory.FactoryModule.isFactoryGoods(it)) {
                     HudModule.flash(p, Lang.mm("dock.truck-pallets-only"));
                     p.sendMessage(Lang.msg("dock.truck-pallets-only"));
                     return;
