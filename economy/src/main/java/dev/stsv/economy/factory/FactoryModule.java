@@ -138,6 +138,8 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     private final Map<UUID, Long> lastSeen = new HashMap<>();
     /** with two companies: is /회사 about the 2번째 공장 now (the last one touched)? */
     private final Map<UUID, Boolean> onSecond = new HashMap<>();
+    /** ② 가공기 hits in a row, by company (not saved: a run is one sitting) */
+    private final Map<UUID, Integer> streaks = new HashMap<>();
     /** the 직원 seen at the lines */
     private final FactoryStaff staff = new FactoryStaff(this);
     /** 수입 원자재: one crate's raw value, its price (× value), the most of a 모듬 팔레트 it may fill, how near a 수출항 it is bought */
@@ -1611,7 +1613,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             g.bar.color(g.gauge.hit(m) ? BossBar.Color.GREEN : BossBar.Color.YELLOW);
             Location at = stationLoc(g.company, FactoryLayout.Role.PROCESS);
             if (at != null && ticks % 6 == 0) {
-                at.getWorld().spawnParticle(org.bukkit.Particle.SMOKE, at.clone().add(0.5, 2.1, 0.5), 2, 0.1, 0.05, 0.1, 0.01);
+                at.getWorld().spawnParticle(org.bukkit.Particle.SMOKE, at.clone().add(0.5, 3.2, 0.5), 2, 0.1, 0.05, 0.1, 0.01);
                 if (ticks % 12 == 0) at.getWorld().playSound(at, Sound.BLOCK_PISTON_EXTEND, 0.25f, 0.6f);
             }
         }
@@ -1630,8 +1632,16 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         changed(c);
         Location at = stationLoc(c, FactoryLayout.Role.PROCESS);
         if (at != null) at.getWorld().playSound(at, hit ? Sound.BLOCK_ANVIL_LAND : Sound.BLOCK_IRON_DOOR_CLOSE, 0.5f, hit ? 1.6f : 0.9f);
-        if (p != null) HudModule.flash(p, Lang.mm(hit ? "factory.process-hit" : stopped ? "factory.process-miss" : "factory.process-late",
-                "done", c.work.processed, "all", c.work.batches, "shelf", c.work.shelf));
+        // a run of hits in a row: a rising note and the count (it ends on a miss)
+        int run = hit ? streaks.merge(c.owner, 1, Integer::sum) : 0;
+        if (!hit) streaks.remove(c.owner);
+        Component said = Lang.mm(hit ? "factory.process-hit" : stopped ? "factory.process-miss" : "factory.process-late",
+                "done", c.work.processed, "all", c.work.batches, "shelf", c.work.shelf);
+        if (run >= 3) said = said.append(Lang.mm("factory.process-streak", "n", run));
+        if (p != null) {
+            HudModule.flash(p, said);
+            if (run >= 3) p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.7f, (float) Math.min(2.0, 0.9 + run * 0.1));
+        }
     }
 
     // ------------------------------------------------------------------------------------------ ③ 포장대

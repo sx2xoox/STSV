@@ -273,7 +273,18 @@ final class ContractDesk {
         }
     }
 
+    /** What a buyer says when their deal is full (factory.yml contracts.thanks, by the first word of the name). */
+    private String thanks(String buyer) {
+        var y = eco.data("factory.yml");
+        String who = buyer.contains(" ") ? buyer.substring(0, buyer.indexOf(' ')) : buyer;
+        List<String> lines = y.getStringList("contracts.thanks." + who);
+        if (lines.isEmpty()) lines = y.getStringList("contracts.thanks.default");
+        if (lines.isEmpty()) return "";
+        return lines.get(ThreadLocalRandom.current().nextInt(lines.size())).replace("<", "‹");
+    }
+
     private void exported(UUID owner, Company c, List<DockGoods.Line> lines, int[] rest, String dock) {
+        List<String> filled = new ArrayList<>();
         long bonus = 0;
         int counted = 0;
         long now = now();
@@ -286,6 +297,7 @@ final class ContractDesk {
                 Contracts.Deal d = c.deals.get(i);
                 if (d.full() || d.deadline() <= now || !d.offer().takes(pl.job(), pl.size(), pl.quality())) continue;
                 int n = Math.min(left, d.left());
+                if (n >= d.left()) filled.add(d.offer().buyer());
                 long raw = m.rawOf(FactorySpec.palletId(pl.job(), pl.size(), 1));
                 long unit = Contracts.unitPay(spec(), cs(), d.offer(), c.stage, pl.quality(), raw);
                 bonus += Math.max(0, Math.round((unit - l.unit()) * n));
@@ -300,6 +312,12 @@ final class ContractDesk {
         if (bonus > 0) core.economy().move(null, owner, bonus, EconomyStore.Kind.FAUCET, "export_contract", dock + ": " + counted);
         Player p = Bukkit.getPlayer(owner);
         if (p != null) p.sendMessage(Lang.msg("factory.deal-delivered", "n", counted, "bonus", EconomyModule.format(bonus)));
+        if (p != null) {
+            for (String buyer : filled) {
+                p.sendMessage(Lang.mm("factory.deal-thanks", "buyer", buyer, "line", thanks(buyer)));
+                p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_CELEBRATE, 0.8f, 1.1f);
+            }
+        }
         // filled deals give the deposit back now
         settle(0);
         m.changed(c);
