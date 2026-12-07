@@ -6,6 +6,7 @@ darkest step as the outline).
     vehicle_parts       a gear and a spring on a steel bracket (the 차량 부품)
     import_goods        a slatted import crate with a blue customs stamp and a red tag
     cargo_truck_icon    the 대형 카고 트럭 from its left side, front to the left: a white cab-over, a flatbed with pallets
+    cargo_truck_<style>_icon   the other four (보닛 · 커튼 · 레트로 · 블랙), the same picture in their colours
 
 Writes economy/content/economy/textures/<name>.png directly (these icons are not part of economy_build.py).
 
@@ -104,31 +105,78 @@ def import_goods():
     return c
 
 
-@icon
-def cargo_truck_icon():
-    """The 대형 카고 트럭 seen from the left, front to the left: a white cab-over with a blue stripe and a deflector,
-    a long flatbed with aluminium drop sides, two pallets of boxes on it, one front axle and two behind."""
+def _truck_icon(cab=("car_white", 5, 3), stripe=("police_blue", 3), side=("steel", 4), bonnet=False, roof=None,
+                round_lamp=False, roll=None):
+    """A 대형 카고 트럭 seen from the left, front to the left: the cab (cab-over, or a bonnet in front of a short cab),
+    the bed with two pallets of boxes, its drop sides, one front axle and two behind."""
     c = Canvas()
-    _box(c, 0, 4, 4, 11, "car_white", 5, 3)          # the cab
-    _box(c, 1, 2, 4, 3, "car_white", 3, 3)           # the deflector
-    _box(c, 0, 5, 3, 7, "tint", 2, 4)                # windscreen and side window
-    c.put(1, 5, "glass", 4, 5)
-    _box(c, 0, 9, 4, 9, "police_blue", 3, 4)         # the stripe
-    _box(c, 0, 11, 4, 11, "rubber", 2, 4)            # bumper
-    c.put(0, 10, "lamp", 5, 5)
-    _box(c, 5, 5, 5, 10, "steel", 2, 3)              # the headboard
-    _box(c, 6, 5, 11, 8, "wood", 3, 2)               # pallet boxes
+    m, top, lit = cab
+    if bonnet:
+        _box(c, 0, 7, 2, 11, m, top, lit)              # the bonnet
+        _box(c, 0, 7, 0, 10, "steel", 5, 5)            # the grille
+        _box(c, 2, 3, 4, 11, m, top, lit)              # the short cab
+        _box(c, 2, 4, 3, 6, "tint", 2, 4)
+        c.put(2, 4, "glass", 4, 5)
+        c.line(4, 1, 4, 6, "steel", 5, z=5)            # the exhaust stack
+        c.put(1, 8, "lamp", 5, 5)
+    else:
+        _box(c, 0, 4, 4, 11, m, top, lit)              # the cab
+        _box(c, 1, 2, 4, 3, m, max(0, top - 2), lit)   # the deflector / roof
+        _box(c, 0, 5, 3, 7, "tint", 2, 4)              # windscreen and side window
+        c.put(1, 5, "glass", 4, 5)
+        c.put(0, 10, "lamp", 5, 5 if not round_lamp else 6)
+    if stripe:
+        _box(c, 0 if not bonnet else 2, 9, 4, 9, stripe[0], stripe[1], 4)
+    if roof:
+        _box(c, 1, 1, 3, 1, roof[0], roof[1], 4)
+    _box(c, 0, 11, 4, 11, "rubber", 2, 4)              # bumper
+    _box(c, 5, 5, 5, 10, "steel", 2, 3)                # the headboard
+    _box(c, 6, 5, 11, 8, "wood", 3, 2)                 # pallet boxes
     _box(c, 12, 6, 15, 8, "paper", 4, 2)
     c.line(9, 5, 9, 8, "fabric_red", 3, z=3)
     c.line(14, 6, 14, 8, "fabric_red", 3, z=3)
-    _box(c, 6, 9, 15, 10, "steel", 4, 4)             # the drop sides
-    c.line(10, 9, 10, 10, "steel", 2, z=5)
-    _box(c, 5, 11, 15, 11, "iron", 2, 3)             # chassis
+    if roll:                                           # the curtain frame: roof, posts, rolled curtains
+        _box(c, 6, 3, 15, 3, "snow", 3, 4)
+        for x in (6, 15):
+            c.line(x, 4, x, 8, roll[0], roll[1], z=4)
+    _box(c, 6, 9, 15, 10, side[0], side[1], 4)         # the drop sides
+    c.line(10, 9, 10, 10, side[0], max(0, side[1] - 2), z=5)
+    _box(c, 5, 11, 15, 11, "iron", 2, 3)               # chassis
     c.put(15, 10, "signal_red", 4, 5)
     from vehicle_icons_road import wheel
     for x in (3, 9, 13):
         wheel(c, x, 13, 2, tyre=("rubber", 2))
     return c
+
+
+@icon
+def cargo_truck_icon():
+    """The white cab-over with a blue stripe and a deflector, aluminium drop sides."""
+    return _truck_icon()
+
+
+@icon
+def cargo_truck_bonnet_icon():
+    """The red bonnet truck: a long nose with a chrome grille, a short cab, an exhaust stack, polished sides."""
+    return _truck_icon(cab=("signal_red", 1, 3), stripe=None, side=("steel", 5), bonnet=True)
+
+
+@icon
+def cargo_truck_curtain_icon():
+    """The navy cab-over with a silver stripe, a curtain frame over the bed (orange rolls at the posts)."""
+    return _truck_icon(cab=("police_blue", 2, 3), stripe=("steel", 5), side=("steel", 3), roll=("test_orange", 2))
+
+
+@icon
+def cargo_truck_retro_icon():
+    """The mint-and-cream retro cab-over, round lamps, a spare tyre on the roof, wooden drop sides."""
+    return _truck_icon(cab=("celadon", 2, 3), stripe=("cream", 3), side=("wood", 3), roof=("rubber", 1), round_lamp=True)
+
+
+@icon
+def cargo_truck_black_icon():
+    """The black edition: a black cab-over with a red stripe, black drop sides."""
+    return _truck_icon(cab=("rubber", 1, 3), stripe=("signal_red", 1), side=("rubber", 1))
 
 
 # ---- the 공정 screens' pieces (items/factory.yml factory_ui_*, shown only inside the factory screens) ----------------

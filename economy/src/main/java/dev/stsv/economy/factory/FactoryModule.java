@@ -97,6 +97,26 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     public static final String BLUEPRINT = "economy:factory_blueprint";
     /** 대형 카고 트럭: the company's truck (sold at the office; only pallets go through a terminal in it). */
     public static final String CARGO_TRUCK = "economy:cargo_truck";
+    /**
+     * The five 대형 카고 트럭 (items/factory.yml, models/factory_vehicles.py STYLES): the same truck, five looks, picked at
+     * /회사 트럭. Key -> its message key (the look's words).
+     */
+    public static final Map<String, String> TRUCKS;
+
+    static {
+        Map<String, String> t = new LinkedHashMap<>();
+        t.put(CARGO_TRUCK, "factory.truck-look-white");
+        t.put("economy:cargo_truck_bonnet", "factory.truck-look-bonnet");
+        t.put("economy:cargo_truck_curtain", "factory.truck-look-curtain");
+        t.put("economy:cargo_truck_retro", "factory.truck-look-retro");
+        t.put("economy:cargo_truck_black", "factory.truck-look-black");
+        TRUCKS = java.util.Collections.unmodifiableMap(t);
+    }
+
+    /** Is this item one of the 대형 카고 트럭? */
+    public static boolean isCargoTruck(String id) {
+        return id != null && TRUCKS.containsKey(id);
+    }
     /** 수입 원자재 상자 (3단계부터): bought at a 수출항, fills up to 80% of a 모듬 팔레트 (factory.yml import). */
     public static final String IMPORT = "economy:import_goods";
     /** On a blueprint: the factory's job, name, colour; who moves theirs with it; a test blueprint (nothing paid). */
@@ -2595,18 +2615,37 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     /** /회사 증축: what the next stage costs and brings (a button to go), then (확인) it is paid and built. */
     /** 대형 카고 트럭 at the office: factory.yml truck.cost (gone from the game: a sink); the truck itself, into the bag or the mail. */
     void truck(Player p, Company c, boolean go) {
+        if (go) {
+            truck(p, c, CARGO_TRUCK, true);
+            return;
+        }
+        // the five looks: the same truck, pick one
+        p.sendMessage(Lang.msg("factory.truck-head"));
+        p.sendMessage(Lang.msg("factory.truck-pick"));
+        for (Map.Entry<String, String> e : TRUCKS.entrySet()) {
+            String key = e.getKey();
+            p.sendMessage(Lang.mm("factory.btn-truck-style", "name", Items.mmName(key), "look", Lang.raw(e.getValue()))
+                    .clickEvent(ClickEvent.callback(a -> {
+                        if (a instanceof Player q) truck(q, c, key, false);
+                    }, o -> o.uses(1).lifetime(java.time.Duration.ofMinutes(5)))));
+        }
+    }
+
+    /** One look of the 대형 카고 트럭: its price (go = false, a [사기] button), or bought (go = true). */
+    void truck(Player p, Company c, String key, boolean go) {
         long cost = Math.max(0, eco.data("factory.yml").getLong("truck.cost", 15_000_000));
-        var item = Items.create(CARGO_TRUCK, 1);
+        String id = isCargoTruck(key) ? key : CARGO_TRUCK;
+        var item = Items.create(id, 1);
         if (item.isEmpty()) {
-            p.sendMessage(Lang.msg("factory.error", "error", CARGO_TRUCK));
+            p.sendMessage(Lang.msg("factory.error", "error", id));
             return;
         }
         String partId = eco.data("factory.yml").getString("truck.part", "economy:vehicle_parts");
         int partCount = Math.max(0, eco.data("factory.yml").getInt("truck.parts", 2));
         if (!go) {
-            p.sendMessage(Lang.msg("factory.truck-head"));
+            p.sendMessage(Lang.mm("factory.truck-chosen", "name", Items.mmName(id), "look", Lang.raw(TRUCKS.get(id))));
             p.sendMessage(Lang.mm("factory.truck-cost", "cost", EconomyModule.format(cost), "part", Items.mmName(partId), "count", partCount));
-            p.sendMessage(button("factory.btn-truck-go", q -> truck(q, c, true)));
+            p.sendMessage(button("factory.btn-truck-go", q -> truck(q, c, id, true)));
             return;
         }
         if (partCount > 0 && Items.count(p.getInventory(), x -> Items.plain(x, partId)) < partCount) {
@@ -2619,9 +2658,9 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         }
         if (partCount > 0) Items.remove(p.getInventory(), x -> Items.plain(x, partId), partCount);
         for (ItemStack left : p.getInventory().addItem(item.get()).values()) eco.mail().deliver(p.getUniqueId(), left, "company_truck");
-        p.sendMessage(Lang.msg("factory.truck-bought"));
+        p.sendMessage(Lang.msg("factory.truck-bought", "name", Items.mmName(id)));
         p.playSound(p.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 0.8f);
-        eco.getLogger().info("[회사] " + p.getName() + " (" + c.name + ") 대형 카고 트럭 구매 " + cost + " G");
+        eco.getLogger().info("[회사] " + p.getName() + " (" + c.name + ") " + id + " 구매 " + cost + " G");
     }
 
     void upgrade(Player p, Company c, boolean go) {

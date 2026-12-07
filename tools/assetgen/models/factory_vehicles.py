@@ -198,8 +198,300 @@ def cargo_truck_load(stage):
     return m
 
 
+# ================================================================================================
+# The other four 대형 카고 트럭 (items/factory.yml cargo_truck_<style>): the same size, wheels, bed floor and load
+# (cargo_truck_load_1..4 draw on BZ0 .. BZ1 at FLOOR_Y for all five), only the look differs. Picked at /회사 트럭.
+# ================================================================================================
+
+def _frame(m, frame=FRAME, tank=CHROME, flap=FRAME, cz0=CZ0):
+    m.group("frame")
+    for x in (-11, 8):
+        m.box("rail", (x, 9, cz0 + 6), (x + 3, 14, BZ1 - 2), frame)
+    m.box("tank", (H - 5, 9, -30), (H - 0.5, 15, -12), tank)
+    m.box("airtank", (-H + 0.5, 9, -30), (-H + 5, 14, -16), Paint("iron", 2, noise=0))
+    m.box("battery", (-H + 0.5, 9, -14), (-H + 6, 14, -6), frame)
+    for z in (28, 62):
+        m.box("flap", (-H, 2, z), (-H + 6, 10, z + 0.5), flap)
+        m.box("flap", (H - 6, 2, z), (H, 10, z + 0.5), flap)
+    m.box("underrun", (-H + 2, 6, BZ1 - 1), (H - 2, 10, BZ1 + 1), Paint("signal_red", 2, noise=0))
+    m.box("underrun_white", (-4, 6.5, BZ1 + 1), (4, 9.5, BZ1 + 1.5), WHITE_BAR)
+
+
+def _tail(m):
+    m.box("taillight", (-H + 1, 10, BZ1), (-H + 6, 13, BZ1 + 0.5), RED)
+    m.box("taillight", (H - 6, 10, BZ1), (H - 1, 13, BZ1 + 0.5), RED)
+    m.box("reverse", (-2, 10, BZ1), (2, 13, BZ1 + 0.5), LAMP)
+
+
+def _bed_floor(m, headboard):
+    m.box("bed_floor", (-H, 14, BZ0), (H, FLOOR_Y, BZ1), FLOOR)
+    m.box("headboard", (-H, FLOOR_Y, BZ0), (H, 40, BZ0 + 2), headboard)
+
+
+def _drop_sides(m, side, gate, latch=CHROME, panels=3):
+    """Drop sides (panels a side) and a tailgate, 14 high, reflectors and side markers under them."""
+    span = (BZ1 - BZ0 - 3) / panels
+    for sd, x0 in ((-1, -H), (1, H - 1)):
+        for i in range(panels):
+            z0 = BZ0 + 2 + i * span
+            m.box("drop_side", (x0, FLOOR_Y, z0), (x0 + 1, FLOOR_Y + 14, z0 + span - 1), side)
+            m.box("latch", (x0 - 0.5 if sd < 0 else x0 + 1, FLOOR_Y + 10, z0 + span / 2 - 1.5), (x0 if sd < 0 else x0 + 1.5, FLOOR_Y + 12, z0 + span / 2 + 1.5), latch)
+        m.box("reflector", (x0 - 0.25 if sd < 0 else x0 + 1, 15, BZ0 + 4), (x0 if sd < 0 else x0 + 1.25, 16.5, BZ1 - 4), REFLECT)
+        for z in range(BZ0 + 10, BZ1, 24):
+            m.box("side_marker", (x0 - 0.3 if sd < 0 else x0 + 1, 12, z), (x0 if sd < 0 else x0 + 1.3, 14, z + 3), AMBER)
+    m.box("tailgate", (-H + 1, FLOOR_Y, BZ1 - 1), (H - 1, FLOOR_Y + 14, BZ1), gate)
+
+
+def _cabover(m, cab, shade, grille, stripe=None, cz1=CZ1, roof_extra=None, round_lamps=False, bumper=None):
+    """A flat-faced cab over the front axle (CZ0 .. cz1), its glass, mirrors, steps and inside."""
+    m.group("cab")
+    m.box("cab_floor", (-H, 12, CZ0 + 2), (H, 16, cz1), shade)
+    m.box("bumper", (-H + 0.5, 8, CZ0), (H - 0.5, 16, CZ0 + 3), bumper or Paint("rubber", 2, noise=0))
+    m.box("fog", (-H + 2, 9, CZ0 - 0.5), (-H + 6, 12, CZ0), LAMP)
+    m.box("fog", (H - 6, 9, CZ0 - 0.5), (H - 2, 12, CZ0), LAMP)
+    m.box("face", (-H, 16, CZ0 + 1), (H, 29, CZ0 + 3), cab)
+    m.box("grille", (-12, 17, CZ0 + 0.5), (12, 27, CZ0 + 1), grille)
+    if round_lamps:
+        for cx in (-H + 4, H - 4):
+            cyl(m, "headlamp_rim", (cx, 21.5), 7, CZ0 + 0.25, CZ0 + 1, CHROME, axis="z")
+            cyl(m, "headlamp", (cx, 21.5), 5, CZ0 - 0.25, CZ0 + 0.25, LAMP, axis="z")
+        m.box("indicator", (-H + 1, 26, CZ0 + 0.5), (-H + 4, 28, CZ0 + 1), AMBER)
+        m.box("indicator", (H - 4, 26, CZ0 + 0.5), (H - 1, 28, CZ0 + 1), AMBER)
+    else:
+        m.box("headlamp", (-H + 1, 18, CZ0 + 0.5), (-13, 22, CZ0 + 1), LAMP)
+        m.box("headlamp", (13, 18, CZ0 + 0.5), (H - 1, 22, CZ0 + 1), LAMP)
+        m.box("indicator", (-H + 1, 22, CZ0 + 0.5), (-13, 24, CZ0 + 1), AMBER)
+        m.box("indicator", (13, 22, CZ0 + 0.5), (H - 1, 24, CZ0 + 1), AMBER)
+    if stripe:
+        m.box("stripe", (-H - 0.25, 16, CZ0 + 3), (-H + 0.5, 22, cz1 - 2), stripe)
+        m.box("stripe", (H - 0.5, 16, CZ0 + 3), (H + 0.25, 22, cz1 - 2), stripe)
+    m.box("side", (-H, 22, CZ0 + 3), (-H + 1, 29, cz1 - 2), cab)
+    m.box("side", (H - 1, 22, CZ0 + 3), (H, 29, cz1 - 2), cab)
+    m.box("back", (-H, 16, cz1 - 2), (H, 48, cz1), shade)
+    for x0 in (-H, H - 2):
+        m.box("pillar", (x0, 29, CZ0 + 1), (x0 + 2, 46, CZ0 + 3), cab)
+    m.box("bpillar", (-H, 29, cz1 - 6), (-H + 1, 46, cz1 - 2), cab)
+    m.box("bpillar", (H - 1, 29, cz1 - 6), (H, 46, cz1 - 2), cab)
+    m.box("windshield", (-H + 2, 29, CZ0 + 2), (H - 2, 44, CZ0 + 2.5), glass(sun=2, wipers=True))
+    m.box("window", (-H + 0.25, 29, CZ0 + 3), (-H + 0.75, 44, cz1 - 6), glass(sun=1))
+    m.box("window", (H - 0.75, 29, CZ0 + 3), (H - 0.25, 44, cz1 - 6), glass(sun=1))
+    m.box("roof", (-H, 46, CZ0 + 1), (H, 48, cz1 - 2), cab)
+    if roof_extra:
+        roof_extra(m)
+    m.box("steps", (-H - 0.5, 4, CZ0 + 8), (-H + 1, 12, CZ0 + 14), FRAME)
+    m.box("steps", (H - 1, 4, CZ0 + 8), (H + 0.5, 12, CZ0 + 14), FRAME)
+    _mirrors(m, CZ0)
+    _inside(m, CZ0, cz1)
+
+
+def _mirrors(m, z0, y=30):
+    for sx in (-1, 1):
+        x0 = -H - 5 if sx < 0 else H + 1
+        m.box("mirror_arm", (min(x0, x0 + 4), y + 8, z0 + 4), (max(x0, x0 + 4), y + 9, z0 + 5), MIRROR)
+        m.box("mirror", (x0 - 0.5 if sx < 0 else x0 + 3, y, z0 + 3), ((x0 + 1.5) if sx < 0 else x0 + 4.5, y + 11, z0 + 6), MIRROR)
+
+
+def _inside(m, z0, z1, seat=None):
+    seat = seat or Paint("tint", 1, noise=0.02)
+    m.box("seat", (-14, 16, z1 - 12), (-4, 20, z1 - 4), seat)
+    m.box("seat", (4, 16, z1 - 12), (14, 20, z1 - 4), seat)
+    m.box("seatback", (-14, 20, z1 - 5), (-4, 32, z1 - 2), seat)
+    m.box("seatback", (4, 20, z1 - 5), (14, 32, z1 - 2), seat)
+    m.box("dash", (-H + 1, 16, z0 + 3), (H - 1, 26, z0 + 8), Paint("rubber", 1, noise=0))
+    cyl(m, "wheel", (-9, z0 + 10), 9, 27, 28, Paint("rubber", 0, noise=0), axis="y")
+
+
+class _Hair(BModel):
+    """A truck whose boxes each grow by their own hair (0.004 .. 0.3 px), so touching parts never share a face plane."""
+
+    n = 0
+
+    def box(self, name, a, b, paint, **kw):
+        self.n += 1
+        e = 0.004 + 0.003 * (self.n % 97)
+        if min(abs(b[i] - a[i]) for i in range(3)) <= 0.5:      # glass panes keep their thickness (see-through check)
+            e = 0
+        return super().box(name, tuple(v - e for v in a), tuple(v + e for v in b), paint, **kw)
+
+
+def _truck(name):
+    return _Hair(name, shift=(8, 8, 8), scale=4.0)
+
+
+def _done(m):
+    m.display = _held_display(m)
+    return m
+
+
+def cargo_truck_bonnet():
+    """보닛 트럭: a long-nosed American-style tractor face on the same chassis: a red bonnet with a tall chrome grille
+    and round lamps on the wings, a short day cab behind it, twin chrome exhaust stacks, a sun visor and five roof
+    markers, polished aluminium drop sides. The seats sit further back (items/factory.yml)."""
+    m = _truck("cargo_truck_bonnet")
+    red = Paint("signal_red", 1, noise=0, grad=0)
+    red_d = Paint("signal_red", 0, noise=0, grad=0)
+    _frame(m, tank=CHROME)
+    m.group("bonnet")
+    BN = -54                     # the bonnet's back (the cab's front)
+    m.box("bumper", (-H, 7, CZ0), (H, 13, CZ0 + 3), CHROME)
+    m.box("bonnet", (-13, 13, CZ0 + 2), (13, 30, BN), red)
+    m.box("bonnet_top", (-11, 30, CZ0 + 3), (11, 32, BN), red)
+    m.box("grille", (-10, 14, CZ0 + 1.5), (10, 31, CZ0 + 2), CHROME)
+    for y in range(16, 30, 3):
+        m.box("grille_bar", (-9, y, CZ0 + 1), (9, y + 1, CZ0 + 1.5), Paint("rubber", 0, noise=0))
+    m.box("emblem_bar", (-3, 31.5, CZ0 + 2.5), (3, 33, CZ0 + 3.5), CHROME)
+    for sx in (-1, 1):
+        x0, x1 = (-H + 0.25, -13) if sx < 0 else (13, H - 0.25)
+        m.box("wing", (x0, 13, CZ0 + 4), (x1, 21, BN - 0.5), red_d)
+        m.box("wing_top", (x0 + (1 if sx < 0 else 0), 21, CZ0 + 6), (x1 - (0 if sx < 0 else 1), 22, BN), red)
+        cx = (x0 + x1) / 2
+        cyl(m, "headlamp_rim", (cx, 17), 5, CZ0 + 3.5, CZ0 + 4.5, CHROME, axis="z")
+        cyl(m, "headlamp", (cx, 17), 3.5, CZ0 + 3, CZ0 + 3.5, LAMP, axis="z")
+        m.box("indicator", (x0 + 1, 21.2, CZ0 + 5), (x1 - 1, 22.4, CZ0 + 6.5), AMBER)
+        m.box("airfilter", (x1 - 2 if sx < 0 else x0 - 0.5, 22, BN - 4.5), (x1 + 0.5 if sx < 0 else x0 + 2, 34, BN - 0.75), CHROME)
+    m.group("cab")
+    cz0, cz1 = BN, BZ0 - 1
+    m.box("cab_floor", (-H, 12, cz0), (H, 16, cz1), red_d)
+    m.box("firewall", (-H, 16, cz0), (H, 29, cz0 + 2), red)
+    m.box("side", (-H, 16, cz0 + 2), (-H + 1, 29, cz1 - 1), red)
+    m.box("side", (H - 1, 16, cz0 + 2), (H, 29, cz1 - 1), red)
+    m.box("back", (-H, 16, cz1 - 1), (H, 50, cz1), red_d)
+    for x0 in (-H, H - 2):
+        m.box("pillar", (x0, 29, cz0), (x0 + 2, 48, cz0 + 2), red)
+    m.box("windshield", (-H + 2, 29, cz0 + 0.5), (H - 2, 47, cz0 + 1), glass(sun=2, wipers=True))
+    m.box("window", (-H + 0.25, 29, cz0 + 2), (-H + 0.75, 46, cz1 - 3), glass(sun=1))
+    m.box("window", (H - 0.75, 29, cz0 + 2), (H - 0.25, 46, cz1 - 3), glass(sun=1))
+    m.box("bpillar", (-H, 29, cz1 - 3), (-H + 1, 48, cz1 - 1), red)
+    m.box("bpillar", (H - 1, 29, cz1 - 3), (H, 48, cz1 - 1), red)
+    m.box("roof", (-H, 48, cz0), (H, 50, cz1 - 1), red)
+    m.box("visor", (-H + 1, 46, cz0 - 3), (H - 1, 48, cz0 + 0.5), red_d)
+    for x in (-12, -6, -1, 4, 9):
+        m.box("marker", (x, 50, cz0 + 1), (x + 3, 51.5, cz0 + 3), AMBER)
+    for sx in (-1, 1):
+        x0 = -H - 3 if sx < 0 else H
+        m.box("stack", (x0, 16, cz1 - 3), (x0 + 3, 62, cz1), CHROME)
+        m.box("stack_top", (x0 - 0.25, 62, cz1 - 3.25), (x0 + 3.25, 63, cz1 + 0.25), Paint("rubber", 0, noise=0))
+        m.box("stack_guard", (x0 - 0.5, 26, cz1 - 3.5), (x0 + 3.5, 36, cz1 + 0.5), Paint("steel", 4, "grain", axis="y"))
+    m.box("steps", (-H - 0.5, 4, cz0 + 2), (-H + 1, 12, cz0 + 8), CHROME)
+    m.box("steps", (H - 1, 4, cz0 + 2), (H + 0.5, 12, cz0 + 8), CHROME)
+    _mirrors(m, cz0 - 2, y=32)
+    seat = Paint("leather", 1, noise=0.02)
+    m.box("seat", (-14, 16, cz1 - 9), (-4, 20, cz1 - 2), seat)
+    m.box("seat", (4, 16, cz1 - 9), (14, 20, cz1 - 2), seat)
+    m.box("seatback", (-14, 20, cz1 - 3.5), (-4, 32, cz1 - 1.5), seat)
+    m.box("seatback", (4, 20, cz1 - 3.5), (14, 32, cz1 - 1.5), seat)
+    m.box("dash", (-H + 1, 16, cz0 + 2), (H - 1, 27, cz0 + 5), Paint("rubber", 1, noise=0))
+    cyl(m, "wheel", (-9, cz0 + 6), 9, 27, 28, Paint("rubber", 0, noise=0), axis="y")
+    m.group("bed")
+    m.box("bed_floor", (-H, 14, BZ0 + 1), (H, FLOOR_Y, BZ1), FLOOR)
+    m.box("headboard", (-H, FLOOR_Y, BZ0 + 1), (H, 42, BZ0 + 2.5), Paint("steel", 4, "grain", axis="x", noise=0))
+    _drop_sides(m, Paint("steel", 4, "planks", axis="y", width=3, rim=0.6), Paint("steel", 4, noise=0))
+    _tail(m)
+    return _done(m)
+
+
+def cargo_truck_curtain():
+    """커튼 트럭: a navy cab-over with a silver stripe, and over the bed a frame (posts, roof rails, a roof sheet) whose
+    side curtains are rolled up and tied at the posts so the pallets show; orange curtain rolls, a mesh head guard."""
+    m = _truck("cargo_truck_curtain")
+    navy = Paint("police_blue", 1, noise=0, grad=0)
+    navy_d = Paint("police_blue", 0, noise=0, grad=0)
+    _frame(m)
+
+    def roof(mm):
+        mm.box("deflector", (-H + 2, 48, CZ0 + 6), (H - 2, 56, CZ1 - 1), navy_d)
+        mm.box("deflector_lip", (-H + 2, 56, CZ0 + 6), (H - 2, 57, CZ1 - 1), Paint("steel", 4, noise=0))
+    _cabover(m, navy, navy_d, GRILLE, stripe=Paint("steel", 4, noise=0, grad=0), roof_extra=roof)
+    m.group("bed")
+    _bed_floor(m, Paint("steel", 2, "grain", axis="y", noise=0))
+    TOP = FLOOR_Y + 30
+    post = Paint("steel", 2, "metal")
+    curtain = Paint("test_orange", 2, "weave")
+    for x0 in (-H, H - 1.5):
+        for z in (BZ0 + 2, BZ0 + 38, BZ0 + 74, BZ1 - 2):
+            m.box("post", (x0, FLOOR_Y, z), (x0 + 1.5, TOP, z + 1.5), post)
+        m.box("rail", (x0, TOP - 2, BZ0 + 2), (x0 + 1.5, TOP, BZ1), post)
+        m.box("sill", (x0, FLOOR_Y, BZ0 + 2), (x0 + 1.5, FLOOR_Y + 2, BZ1), post)
+        for z in (BZ0 + 4, BZ1 - 9):
+            m.box("curtain_roll", (x0 - 0.5, FLOOR_Y + 2, z), (x0 + 2, TOP - 2, z + 5), curtain)
+            for y in (FLOOR_Y + 8, FLOOR_Y + 20):
+                m.box("tie", (x0 - 0.75, y, z + 1), (x0 + 2.25, y + 1, z + 4), Paint("rubber", 1, noise=0))
+    m.box("roof_sheet", (-H, TOP, BZ0 + 2), (H, TOP + 1, BZ1), Paint("snow", 1, noise=0.02))
+    m.box("roof_band", (-H - 0.25, TOP - 4, BZ0 + 2), (-H + 0.25, TOP, BZ1), curtain)
+    m.box("roof_band", (H - 0.25, TOP - 4, BZ0 + 2), (H + 0.25, TOP, BZ1), curtain)
+    m.box("rear_door_frame", (-H + 0.5, TOP - 3, BZ1 - 1), (H - 0.5, TOP, BZ1), post)
+    m.box("tailgate", (-H + 1, FLOOR_Y, BZ1 - 1), (H - 1, FLOOR_Y + 6, BZ1), Paint("steel", 3, noise=0))
+    m.box("reflector", (-H - 0.25, 15, BZ0 + 4), (-H, 16.5, BZ1 - 4), REFLECT)
+    m.box("reflector", (H, 15, BZ0 + 4), (H + 0.25, 16.5, BZ1 - 4), REFLECT)
+    _tail(m)
+    return _done(m)
+
+
+def cargo_truck_retro():
+    """레트로 트럭: an old-style cab-over in mint and cream, round headlamps in chrome rims, a chrome bumper and a
+    roof rack with a spare tyre, varnished wooden drop sides with steel corners."""
+    m = _truck("cargo_truck_retro")
+    mint = Paint("celadon", 2, noise=0, grad=0)
+    cream = Paint("cream", 3, noise=0, grad=0)
+    _frame(m, tank=Paint("celadon", 1, noise=0))
+
+    def roof(mm):
+        for x in (-H + 2, H - 3):
+            mm.box("rack_rail", (x, 48, CZ0 + 4), (x + 1, 50, CZ1 - 3), CHROME)
+        for z in (CZ0 + 5, CZ1 - 6):
+            mm.box("rack_bar", (-H + 2, 49, z), (H - 2, 50, z + 1), CHROME)
+        cyl(mm, "spare", (0, CZ0 + 15), 16, 50, 53, Paint("rubber", 1, noise=0.02), axis="y")
+        cyl(mm, "spare_hub", (0, CZ0 + 15), 7, 53, 53.5, Paint("cream", 3, noise=0), axis="y")
+    _cabover(m, mint, Paint("celadon", 1, noise=0, grad=0), Paint("cream", 2, "grain", axis="x", noise=0),
+             roof_extra=roof, round_lamps=True, bumper=CHROME)
+    m.box("two_tone", (-H - 0.25, 22, CZ0 + 3), (-H + 0.5, 29, CZ1 - 2), cream)
+    m.box("two_tone", (H - 0.5, 22, CZ0 + 3), (H + 0.25, 29, CZ1 - 2), cream)
+    m.box("face_tone", (-H, 26.5, CZ0 + 0.75), (H, 29, CZ0 + 1.25), cream)
+    m.group("bed")
+    _bed_floor(m, Paint("wood", 1, "planks", axis="x", width=3))
+    _drop_sides(m, Paint("wood", 3, "planks", axis="z", width=3), Paint("wood", 3, "planks", axis="x", width=3),
+                latch=Paint("iron", 1, noise=0), panels=2)
+    for sx in (-H - 0.4, H - 0.6):
+        for z in (BZ0 + 2, BZ1 - 3):
+            m.box("corner", (sx, FLOOR_Y, z), (sx + 1, FLOOR_Y + 14.5, z + 1), Paint("iron", 1, noise=0))
+    _tail(m)
+    return _done(m)
+
+
+def cargo_truck_black():
+    """블랙 에디션: a gloss-black cab-over with a thin red pinstripe, a chrome bumper and grille surround, an LED light
+    bar on the roof, chrome tanks both sides, black aluminium drop sides with chrome latches."""
+    m = _truck("cargo_truck_black")
+    black = Paint("rubber", 1, "lacquer", grad=0)
+    black_d = Paint("rubber", 0, noise=0, grad=0)
+    _frame(m, tank=CHROME)
+    m.box("tank2", (-H + 0.5, 9, -4), (-H + 5, 15, 10), CHROME)
+
+    def roof(mm):
+        mm.box("deflector", (-H + 2, 48, CZ0 + 6), (H - 2, 53, CZ1 - 1), black_d)
+        mm.box("lightbar", (-H + 3, 48, CZ0 + 2), (H - 3, 50, CZ0 + 4), Paint("blacksteel", 1, noise=0))
+        for x in range(-H + 4, H - 4, 3):
+            mm.box("led", (x, 48.5, CZ0 + 1.5), (x + 2, 49.5, CZ0 + 2), LAMP)
+        for x in (-12, -6, -1, 4, 9):
+            mm.box("marker", (x, 53, CZ0 + 7), (x + 3, 54.5, CZ0 + 9), AMBER)
+    _cabover(m, black, black_d, GRILLE, stripe=Paint("signal_red", 1, noise=0, grad=0), roof_extra=roof, bumper=CHROME)
+    m.box("grille_frame", (-12.75, 16.25, CZ0 + 0.25), (12.75, 27.75, CZ0 + 0.5), CHROME)
+    m.group("bed")
+    _bed_floor(m, Paint("rubber", 1, "grain", axis="y", noise=0))
+    _drop_sides(m, Paint("rubber", 1, "planks", axis="y", width=4, rim=0.6), Paint("rubber", 1, noise=0), latch=CHROME)
+    _tail(m)
+    return _done(m)
+
+
+# key -> (the style word shown at /회사 트럭, the model): cargo_truck is the first one (흰색 캡오버)
+STYLES = {
+    "cargo_truck": cargo_truck, "cargo_truck_bonnet": cargo_truck_bonnet, "cargo_truck_curtain": cargo_truck_curtain,
+    "cargo_truck_retro": cargo_truck_retro, "cargo_truck_black": cargo_truck_black,
+}
+
+
 ALL = {
     "factory_forklift": factory_forklift,
-    "cargo_truck": cargo_truck,
+    **STYLES,
     **{f"cargo_truck_load_{i}": (lambda i=i: cargo_truck_load(i)) for i in range(1, 5)},
 }
