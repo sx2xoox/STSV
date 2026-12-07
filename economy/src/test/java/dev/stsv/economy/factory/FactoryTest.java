@@ -260,6 +260,13 @@ class FactoryTest {
             first = false;
             sb.append("[\"").append(s.role().word).append("\",").append(s.x()).append(',').append(s.y()).append(',').append(s.z()).append(']');
         }
+        sb.append("],\"props\":[");
+        first = true;
+        for (FactoryLayout.Prop pr : l.props()) {
+            if (!first) sb.append(',');
+            first = false;
+            sb.append('[').append(pr.x()).append(',').append(pr.y()).append(',').append(pr.z()).append(",\"").append(pr.model()).append("\",").append(pr.yaw()).append(']');
+        }
         sb.append("]}");
         Path out = Path.of("build", "factory_" + stage + ".json");
         Files.createDirectories(out.getParent());
