@@ -240,6 +240,7 @@ public final class FactoryLayout {
             b.set(LINE_X, -1, z, "minecraft:polished_blackstone");
         }
         b.prop(LINE_X + 0.5, 20.3, "factory_conveyor", 0);
+        for (int z = 15; z <= 24; z++) b.set(LINE_X, 0, z, "minecraft:barrier");   // nobody walks through the belt
         // ① 투입구: the feed hopper over the belt
         b.set(LINE_X, 0, 23, hit);
         st.add(new Station(Role.INPUT, LINE_X, 0, 23));
