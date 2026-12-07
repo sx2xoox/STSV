@@ -337,8 +337,23 @@ public final class FactoryBuilder {
         plugin.getLogger().info("[공장] " + owner + " 지음: " + Company.siteText(site));
     }
 
-    /** The factory's printed text (banner, station signs): text displays tagged with the owner. */
+    /** The factory's printed text (banner, station signs) and its 3D line pieces: displays tagged with the owner. */
     public static void spawnLabels(World world, UUID owner, HallLayout.Site site, FactoryLayout.Layout layout) {
+        float k = FactoryLayout.PROP_SCALE;
+        for (FactoryLayout.Prop pr : layout.props()) {
+            double[] at = site.at(pr.x(), pr.y(), pr.z());
+            org.bukkit.inventory.ItemStack shown = new org.bukkit.inventory.ItemStack(org.bukkit.Material.PAPER);
+            shown.editMeta(m -> m.setItemModel(new NamespacedKey("economy", "model/" + pr.model())));
+            world.spawn(new Location(world, at[0], at[1], at[2], site.yaw(pr.yaw()), 0), org.bukkit.entity.ItemDisplay.class, d -> {
+                d.setPersistent(true);
+                d.setItemStack(shown);
+                d.setItemDisplayTransform(org.bukkit.entity.ItemDisplay.ItemDisplayTransform.FIXED);
+                // drawn at a quarter (factory_line.py): the floor of the drawing is 1 block under the entity at this scale
+                d.setTransformation(new Transformation(new Vector3f(0, 1.0f, 0), new Quaternionf(), new Vector3f(k, k, k), new Quaternionf()));
+                d.setViewRange(0.6f);
+                d.getPersistentDataContainer().set(TAG, PersistentDataType.STRING, owner.toString());
+            });
+        }
         for (FactoryLayout.Label t : layout.labels()) {
             double[] at = site.at(t.x(), t.y(), t.z());
             world.spawn(new Location(world, at[0], at[1], at[2], site.yaw(t.yaw()), 0), TextDisplay.class, d -> {

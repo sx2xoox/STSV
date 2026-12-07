@@ -1942,12 +1942,14 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         FactoryLayout.Layout l = FactoryLayout.of(c.stage);
         double[] at = c.site.at(l.pallet().x(), l.pallet().y(), l.pallet().z());
         if (!w.isChunkLoaded((int) Math.floor(at[0]) >> 4, (int) Math.floor(at[2]) >> 4)) return;
-        // the slab is the block itself: only the boxes
+        // a wooden pallet on the scale, the boxes on it
         List<BlockDisplay> shown = new ArrayList<>();
         BlockData crate = Bukkit.createBlockData("minecraft:barrel[facing=up]");
         Location loc = new Location(w, at[0], at[1], at[2], c.site.yaw(0), 0);
+        BlockData wood = Bukkit.createBlockData("minecraft:oak_planks");
+        shown.add(w.spawn(loc, BlockDisplay.class, d -> look(d, wood, new Vector3f(-0.45f, 0, -0.45f), new Vector3f(0.9f, 0.12f, 0.9f))));
         for (int i = 0; i < levels; i++) {
-            float y = i * 0.27f;
+            float y = 0.12f + i * 0.27f;
             shown.add(w.spawn(loc, BlockDisplay.class, d -> look(d, crate, new Vector3f(-0.42f, y, -0.42f), new Vector3f(0.84f, 0.26f, 0.84f))));
         }
         if (!shown.isEmpty()) stacks.put(c.owner, shown);

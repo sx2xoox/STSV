@@ -77,9 +77,20 @@ public final class FactoryLayout {
      */
     public record Label(double x, double y, double z, float yaw, String text, float scale, int background, boolean billboard) {}
 
-    /** Everything built: what is cleared, the foundations, the blocks, the labels, the stations, the zones. */
+    /**
+     * A 3D piece of the line (tools/assetgen/models/factory_line.py): an item display of {@code economy:model/<model>} standing
+     * on the floor at (x, y, z) of the lot, turned yaw degrees from the lot's own (its drawing is in the lot's frame, so 0
+     * for most). The block under it is a barrier: the clicks and the bumps.
+     */
+    public record Prop(double x, double y, double z, String model, float yaw) {}
+
+    /** How much a prop's display is scaled (the models are drawn at a quarter: factory_line.py S). */
+    public static final float PROP_SCALE = 4f;
+
+    /** Everything built: what is cleared, the foundations, the blocks, the labels, the stations, the zones, the props. */
     public record Layout(List<HallLayout.Box> clear, List<HallLayout.Column> columns, List<HallLayout.Block> blocks, List<Label> labels,
-                         List<Station> stations, HallLayout.Box ship, HallLayout.Box inside, HallLayout.Box bounds, HallLayout.Point pallet) {
+                         List<Station> stations, HallLayout.Box ship, HallLayout.Box inside, HallLayout.Box bounds, HallLayout.Point pallet,
+                         List<Prop> props) {
 
         public Station station(Role r) {
             for (Station s : stations) if (s.role() == r) return s;
@@ -104,6 +115,11 @@ public final class FactoryLayout {
 
     private static final class B {
         final Map<Long, HallLayout.Block> blocks = new LinkedHashMap<>();
+        final List<Prop> props = new ArrayList<>();
+
+        void prop(double x, double z, String model, float yaw) {
+            props.add(new Prop(x, 0, z, model, yaw));
+        }
 
         void set(int x, int y, int z, String data) {
             blocks.put(key(x, y, z), new HallLayout.Block(x, y, z, data));
@@ -207,60 +223,65 @@ public final class FactoryLayout {
         b.set(0, roof(0) + 1, 22, "minecraft:iron_bars");
 
         List<Station> st = new ArrayList<>();
-        // 입고장 랙: barrels two high
+        // the line is 3D pieces (factory_line.py) over barriers: the barriers take the clicks, the pieces give the look
+        String hit = "minecraft:barrier";
+        // 입고장 랙: blue pallet racking along the back wall, two levels of goods
         for (int x = LINE_X - 3; x <= LINE_X + 3; x++) {
             for (int y = 0; y <= 1; y++) {
-                b.set(x, y, 26, "minecraft:barrel[facing=north]");
+                b.set(x, y, 26, hit);
                 st.add(new Station(Role.STOCK, x, y, 26));
             }
         }
-        // the line's lane on the floor: yellow lines either side, a dark belt down the middle
+        b.prop(LINE_X + 0.5, 26.45, "factory_stock_rack", 0);
+        // the line's lane on the floor: yellow lines either side, a dark strip under the belt
         for (int z = 14; z <= 24; z++) {
             b.set(LINE_X - 2, -1, z, "minecraft:yellow_concrete");
             b.set(LINE_X + 2, -1, z, "minecraft:yellow_concrete");
             b.set(LINE_X, -1, z, "minecraft:polished_blackstone");
         }
-        // ① 투입구: a hopper on a yellow base
-        b.set(LINE_X, 0, 23, "minecraft:hopper[facing=down]");
+        b.prop(LINE_X + 0.5, 20.3, "factory_conveyor", 0);
+        // ① 투입구: the feed hopper over the belt
+        b.set(LINE_X, 0, 23, hit);
         st.add(new Station(Role.INPUT, LINE_X, 0, 23));
-        // ② 가공기: a blast furnace body, a lever on its right side, an iron hood
-        b.set(LINE_X, 0, 20, "minecraft:blast_furnace[facing=north]");
-        b.set(LINE_X, 1, 20, "minecraft:iron_block");
-        b.set(LINE_X + 1, 0, 20, "minecraft:lever[face=wall,facing=west]");
+        b.prop(LINE_X + 0.5, 23.5, "factory_hopper", 0);
+        // ② 가공기: the process cabinet over the belt, its operator panel and lever on the right
+        b.set(LINE_X, 0, 20, hit);
+        b.set(LINE_X, 1, 20, hit);
+        b.set(LINE_X + 1, 0, 20, hit);
         st.add(new Station(Role.PROCESS, LINE_X, 0, 20));
         st.add(new Station(Role.PROCESS, LINE_X, 1, 20));
         st.add(new Station(Role.PROCESS, LINE_X + 1, 0, 20));
-        // ③ 포장대: a table with the tape (cartography table) in the middle
-        b.set(LINE_X - 1, 0, 17, "minecraft:smooth_stone_slab[type=top]");
-        b.set(LINE_X + 1, 0, 17, "minecraft:smooth_stone_slab[type=top]");
-        b.set(LINE_X, 0, 17, "minecraft:cartography_table");
-        st.add(new Station(Role.PACK, LINE_X - 1, 0, 17));
-        st.add(new Station(Role.PACK, LINE_X, 0, 17));
-        st.add(new Station(Role.PACK, LINE_X + 1, 0, 17));
-        // ④ 팔레트 자리: a wooden pallet (oak slab) on a yellow square; the boxes stack on it as block displays
+        b.prop(LINE_X + 0.5, 20.5, "factory_processor", 0);
+        // ③ 포장대: the stainless table across the belt
+        for (int x = LINE_X - 1; x <= LINE_X + 1; x++) {
+            b.set(x, 0, 17, hit);
+            st.add(new Station(Role.PACK, x, 0, 17));
+        }
+        b.prop(LINE_X + 0.5, 17.5, "factory_pack_table", 0);
+        // ④ 적재: the floor scale (a yellow square under it); the boxes stack on it as block displays
         b.set(LINE_X, -1, 14, "minecraft:yellow_concrete");
-        b.set(LINE_X, 0, 14, "minecraft:oak_slab[type=bottom]");
+        b.set(LINE_X, 0, 14, hit);
         st.add(new Station(Role.PALLET, LINE_X, 0, 14));
         st.add(new Station(Role.PALLET, LINE_X, -1, 14));
-        // the office (right side): a desk, a chair, a safe, a whiteboard
+        b.prop(LINE_X + 0.5, 14.5, "factory_pallet_bay", 0);
+        // the office (right side): one piece (desk, monitor, chair, cabinet, whiteboard, safe, cooler, plant)
         for (int x = 5; x <= 7; x++) {
-            b.set(x, 0, 24, "minecraft:spruce_slab[type=top]");
+            b.set(x, 0, 24, hit);
             st.add(new Station(Role.DESK, x, 0, 24));
         }
-        b.set(6, 0, 25, "minecraft:spruce_stairs[facing=north]");
-        b.set(9, 0, 26, "minecraft:iron_block");
-        b.fill(4, 1, BZ1 - 1, 8, 2, BZ1 - 1, "minecraft:white_wool");
+        b.prop(6.55, 24.4, "factory_office", 0);
         b.fill(3, 0, 20, 3, 2, 26, "minecraft:white_concrete");          // the office's glass wall
         for (int z = 21; z <= 25; z++) b.set(3, 1, z, "minecraft:glass_pane[north=true,south=true]");
         for (int y = 0; y <= 1; y++) b.blocks.remove(B.key(3, y, 22));    // its door
         b.fill(4, -1, 20, 10, -1, 26, "minecraft:spruce_planks");
-        // 출하 랙: barrels by the shutter, outside
+        // 출하 랙: an orange rack by the shutter, outside
         for (int x = 5; x <= 6; x++) {
             for (int y = 0; y <= 1; y++) {
-                b.set(x, y, 10, "minecraft:barrel[facing=north]");
+                b.set(x, y, 10, hit);
                 st.add(new Station(Role.RACK, x, y, 10));
             }
         }
+        b.prop(6.0, 10.5, "factory_ship_rack", 0);
         // the yard's clutter: drums, a stack of empty pallets
         b.set(-10, 0, 9, "minecraft:cauldron");
         b.set(-11, 0, 9, "minecraft:cauldron");
@@ -287,15 +308,21 @@ public final class FactoryLayout {
             labels.add(new Label((HX0 + HX1) / 2.0 + 0.5, HTOP + 1.2, HZ0 - 0.1, 180, "<white><b>" + name + "</b> <gray>본사", 1.6f, 0xFF000000 | rgb(c), false));
         for (Role r : List.of(Role.STOCK, Role.INPUT, Role.PROCESS, Role.PACK, Role.PALLET, Role.RACK, Role.DESK)) {
             Station s = first(st, r);
-            double y = r == Role.STOCK || r == Role.RACK ? 2.4 : r == Role.PROCESS ? 2.5 : 1.6;
-            labels.add(new Label(s.x() + 0.5, y, s.z() + 0.5, 0, "<white>" + r.word, 0.8f, 0x66000000, true));
+            double y = switch (r) {
+                case STOCK, RACK, DESK -> 2.9;
+                case PROCESS -> 3.4;
+                case INPUT -> 2.6;
+                default -> 2.2;
+            };
+            double x = r == Role.STOCK || r == Role.PACK || r == Role.PROCESS ? LINE_X + 0.5 : r == Role.RACK ? 6.0 : r == Role.DESK ? 6.5 : s.x() + 0.5;
+            labels.add(new Label(x, y, s.z() + 0.5, 0, "<white>" + r.word, 0.8f, 0x66000000, true));
         }
         List<HallLayout.Column> cols = new ArrayList<>();
         for (int x = X0; x <= X1; x++) for (int z = 0; z <= Z1; z++) cols.add(new HallLayout.Column(x, z, -2, FOUNDATION, "minecraft:dirt"));
         HallLayout.Box bounds = new HallLayout.Box(X0, -1 - FOUNDATION, 0, X1, CLEAR_TOP, Z1);
         return new Layout(List.of(new HallLayout.Box(X0, 0, 0, X1, CLEAR_TOP, Z1)), List.copyOf(cols), List.copyOf(b.blocks.values()),
                 List.copyOf(labels), List.copyOf(st), ship, new HallLayout.Box(BX0 + 1, 0, BZ0 + 1, BX1 - 1, WALL, BZ1 - 1), bounds,
-                new HallLayout.Point(LINE_X + 0.5, 0.5, 14.5, 0));
+                new HallLayout.Point(LINE_X + 0.5, 0.1, 14.5, 0), List.copyOf(b.props));
     }
 
     /** The 자동화동 (3단계, right of 1동): x {@value #CX0} .. {@value #CX1}, z {@value #CZ0} .. {@value #CZ1}. */
@@ -333,12 +360,11 @@ public final class FactoryLayout {
         // inside: the belt on to the arms, the arms (an end rod post, a grindstone head), a packing robot (a dispenser)
         for (int x = CX0 + 1; x < CX1; x++) b.set(x, -1, 16, "minecraft:polished_blackstone");
         for (int x : new int[]{CX0 + 2, CX0 + 5}) {
-            b.set(x, 0, 18, "minecraft:yellow_concrete");
-            b.set(x, 1, 18, "minecraft:end_rod[facing=up]");
-            b.set(x, 2, 18, "minecraft:grindstone[face=floor,facing=north]");
+            b.set(x, 0, 18, "minecraft:barrier");
+            b.prop(x + 0.5, 18.5, "factory_robot_arm", 180);
         }
-        b.set(CX1 - 1, 0, 15, "minecraft:dispenser[facing=west]");
-        b.set(CX1 - 1, 1, 15, "minecraft:yellow_concrete");
+        b.fill(CX1 - 2, 0, 14, CX1 - 1, 0, 15, "minecraft:barrier");
+        b.prop(CX1 - 1.2, 14.75, "factory_packer", 0);
         // the 직원 휴게실: a table with stools, a coffee machine
         b.set(CX0 + 2, 0, CZ1 - 2, "minecraft:spruce_slab[type=top]");
         b.set(CX0 + 3, 0, CZ1 - 2, "minecraft:spruce_slab[type=top]");
@@ -449,9 +475,8 @@ public final class FactoryLayout {
             b.set(x, 1, AZ1 - 1, "minecraft:barrel[facing=up]");
             b.set(x, 2, AZ1 - 1, "minecraft:spruce_slab[type=bottom]");
         }
-        b.set(AX0 + 2, 0, AZ0 + 2, "minecraft:smooth_stone_slab[type=top]");
-        b.set(AX0 + 3, 0, AZ0 + 2, "minecraft:cartography_table");
-        b.set(AX0 + 4, 0, AZ0 + 2, "minecraft:smooth_stone_slab[type=top]");
+        for (int x = AX0 + 2; x <= AX0 + 4; x++) b.set(x, 0, AZ0 + 2, "minecraft:barrier");
+        b.prop(AX0 + 3.5, AZ0 + 2.5, "factory_pack_table", 0);
         // the 출하장 canopy: four posts, a blue roof over the yellow box (a truck stands under it)
         for (int x : new int[]{-5, 4}) for (int z : new int[]{2, 10}) b.fill(x, 0, z, x, 4, z, "minecraft:polished_andesite_wall");
         b.fill(-5, 5, 2, 4, 5, 10, "minecraft:blue_concrete");

@@ -206,9 +206,19 @@ class FactoryTest {
         }
         for (FactoryLayout.Role r : FactoryLayout.Role.values()) assertNotNull(l.station(r), r.name());
         for (FactoryLayout.Station s : l.stations()) assertNotNull(blocks.get(s.x() + "," + s.y() + "," + s.z()), "a station is a block: " + s);
-        // the lever hangs on the furnace
-        FactoryLayout.Station lever = l.stations().stream().filter(s -> blocks.get(s.x() + "," + s.y() + "," + s.z()).startsWith("minecraft:lever")).findFirst().orElseThrow();
-        assertEquals("minecraft:blast_furnace[facing=north]", blocks.get((lever.x() - 1) + "," + lever.y() + "," + lever.z()));
+        // the line's stations are barriers under 3D pieces, each piece a model of the content pack, standing in the lot
+        Set<String> models = new HashSet<>();
+        for (FactoryLayout.Prop pr : l.props()) {
+            models.add(pr.model());
+            assertTrue(Files.exists(Path.of("content/economy/models/" + pr.model() + ".bbmodel")), "a drawn model: " + pr.model());
+            assertTrue(pr.x() > FactoryLayout.X0 && pr.x() < FactoryLayout.X1 && pr.z() > 0 && pr.z() < FactoryLayout.Z1, "in the lot: " + pr);
+        }
+        for (String m : List.of("factory_stock_rack", "factory_hopper", "factory_processor", "factory_pack_table", "factory_conveyor",
+                "factory_pallet_bay", "factory_office", "factory_ship_rack")) assertTrue(models.contains(m), m);
+        if (stage >= 3) assertTrue(models.contains("factory_robot_arm") && models.contains("factory_packer"), "the 자동화동's robots");
+        for (FactoryLayout.Station s : l.stations()) {
+            if (s.y() >= 0) assertEquals("minecraft:barrier", blocks.get(s.x() + "," + s.y() + "," + s.z()), "a station under a piece: " + s);
+        }
         // the shutter is open (4 high) and the yard in front of it is free to the 출하장
         for (int x = -3; x <= 2; x++) for (int y = 0; y <= 3; y++) assertNull(blocks.get(x + "," + y + "," + FactoryLayout.BZ0), "shutter " + x + "," + y);
         HallLayout.Box ship = l.ship();
