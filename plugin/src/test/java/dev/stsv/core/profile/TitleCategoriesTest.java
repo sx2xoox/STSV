@@ -65,7 +65,7 @@ class TitleCategoriesTest {
             }
         }
         assertEquals(Set.copyOf(TitleCategories.ORDER), per.keySet(), "every tab has titles: " + per);
-        assertEquals(18, per.get("job"), "4세대: + 직업 명인 6, 편의점 점장");
+        assertEquals(19, per.get("job"), "4세대: + 직업 명인 6, 편의점 점장, 회사 [회장]");
     }
 
     /** The menu: a tab button per tab, the banner one not drawn on the background. */
