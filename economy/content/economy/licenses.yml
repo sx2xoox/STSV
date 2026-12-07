@@ -7,6 +7,8 @@
 #                  level     가장 높은 직업 레벨
 #                  dock      dock-with 세대 탈것으로 하역장에서 판 횟수 (지게는 1세대)
 #                  bus/fish  대신 버스 손님 수 / 잡은 물고기 수로도 됨 (0 = 그 길 없음)
+#   test         도로주행 시험 (면허 시험장이 있을 때만: /면허 시험장 으로 관리자가 코스를 만듦. 없으면 조건만으로 발급)
+#                  vehicle   시험 차 (빌려 줌) · fee 응시료 (매번) · seconds 제한 시간 · bumps 벽 충돌 허용 횟수
 licenses:
   sprout:
     name: "새싹 면허"
@@ -20,14 +22,17 @@ licenses:
     generations: [2, 3]
     vehicles: [village_bus, fishing_boat]
     need: { level: 10, dock: 3, dock-with: [1], bus: 30, fish: 100 }
+    test: { vehicle: delivery_scooter, fee: 5000, seconds: 90, bumps: 4 }
   first:
     name: "1종 면허"
     color: "#ffb347"
     generations: [4]
     vehicles: [limousine_bus, coastal_boat]
     need: { level: 25, dock: 10, dock-with: [2, 3], bus: 150, fish: 500 }
+    test: { vehicle: cargo_van, fee: 30000, seconds: 120, bumps: 3 }
   heavy:
     name: "대형 면허"
     color: "#ff6b6b"
     generations: [5]
     need: { level: 35, dock: 20, dock-with: [4] }
+    test: { vehicle: "economy:cargo_truck", fee: 100000, seconds: 150, bumps: 2 }

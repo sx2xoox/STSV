@@ -33,9 +33,28 @@ public final class LicenseModule extends EcoModule {
 
     static final String KV = "license.";
     static final String SEEDED = "license.seeded";
+    /** the 시험장 course (LicenseCourse); who has been told a test waits (license.ready.<uuid> = rung) */
+    static final String COURSE = "license.course", READY = "license.ready.";
+    /** ticks between test checks */
+    private static final int TEST_TICKS = 4;
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("yyyy.MM.dd").withZone(ZoneId.of("Asia/Seoul"));
 
     private LicenseSpec spec = LicenseSpec.NONE;
+    private LicenseCourse course;
+    /** the tests being driven now */
+    private final Map<UUID, Exam> exams = new HashMap<>();
+
+    /** One 도로주행 시험: the rung tried, the lent car, the next gate, the ticks left, the walls hit. */
+    private static final class Exam {
+        int rung;
+        long car;
+        int gate;
+        int ticksLeft;
+        int bumps;
+        int away;
+        boolean wasBumped;
+        org.bukkit.Location back;
+    }
 
     public LicenseModule(EcoPlugin eco) {
         super(eco);
@@ -52,11 +71,14 @@ public final class LicenseModule extends EcoModule {
         if (!eco.kv().has(SEEDED)) seed();
         VehicleModule vm = core.vehicles();
         if (vm != null) vm.license(this::check);
+        course = LicenseCourse.decode(eco.kv().get(COURSE));
         every(20 * 30, this::tick);
+        every(TEST_TICKS, this::examTick);
     }
 
     @Override
     protected void stop() {
+        for (UUID u : List.copyOf(exams.keySet())) endExam(u, null);
         VehicleModule vm = core.vehicles();
         if (vm != null) vm.license(null);
     }
@@ -117,8 +139,25 @@ public final class LicenseModule extends EcoModule {
         if (spec.size() == 0 || core.profiles() == null || !core.profiles().statsLoaded(p.getUniqueId())) return;
         LicenseSpec.Held h = held(p.getUniqueId());
         int to = h.rung();
-        while (to < spec.size() && LicenseSpec.met(spec.rung(to + 1).need(), progress(p, spec.rung(to + 1).need()))) to++;
+        while (to < spec.size() && LicenseSpec.met(spec.rung(to + 1).need(), progress(p, spec.rung(to + 1).need()))) {
+            if (testNeeded(to + 1)) {   // the conditions are met: now the 도로주행 시험 (told once)
+                String key = READY + p.getUniqueId();
+                if (!String.valueOf(to + 1).equals(eco.kv().get(key))) {
+                    eco.kv().set(key, to + 1);
+                    LicenseSpec.License l = spec.rung(to + 1);
+                    p.sendMessage(Lang.msg("license.test-ready", "license", l.tag(), "fee", dev.stsv.core.economy.EconomyModule.format(l.test().fee())));
+                    p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.8f, 1.2f);
+                }
+                break;
+            }
+            to++;
+        }
         if (to > h.rung()) give(p, h, to);
+    }
+
+    /** Does this rung wait for a 도로주행 시험 (it has one and the 시험장 is set up)? */
+    boolean testNeeded(int rung) {
+        return rung >= 1 && rung <= spec.size() && spec.rung(rung).test() != null && course != null && course.ready();
     }
 
     private void give(Player p, LicenseSpec.Held h, int to) {
@@ -171,11 +210,236 @@ public final class LicenseModule extends EcoModule {
             adminSet(p, a[1], a[2]);
             return;
         }
+        if (a.length >= 1 && a[0].equals("시험장") && p.hasPermission("stsv.economy.admin")) {
+            adminCourse(p, a.length > 1 ? a[1] : "");
+            return;
+        }
+        if (a.length >= 1 && a[0].equals("시험")) {
+            startExam(p, a.length > 1 && a[1].equals("확인"));
+            return;
+        }
+        if (a.length >= 1 && a[0].equals("포기")) {
+            if (exams.containsKey(p.getUniqueId())) endExam(p.getUniqueId(), "license.test-gave-up");
+            return;
+        }
         show(p);
     }
 
     public List<String> complete(String[] a) {
-        return List.of();
+        return a.length == 1 ? List.of("시험", "포기") : List.of();
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // 도로주행 시험
+    // ------------------------------------------------------------------------------------------
+
+    /** The rung this player may take the test for now (0 = none). */
+    private int examRung(Player p) {
+        if (core.profiles() == null || !core.profiles().statsLoaded(p.getUniqueId())) return 0;
+        int next = held(p.getUniqueId()).rung() + 1;
+        if (!testNeeded(next)) return 0;
+        return LicenseSpec.met(spec.rung(next).need(), progress(p, spec.rung(next).need())) ? next : 0;
+    }
+
+    private void startExam(Player p, boolean sure) {
+        if (exams.containsKey(p.getUniqueId())) {
+            p.sendMessage(Lang.msg("license.test-busy"));
+            return;
+        }
+        if (course == null || !course.ready()) {
+            p.sendMessage(Lang.msg("license.test-no-course"));
+            return;
+        }
+        int rung = examRung(p);
+        if (rung == 0) {
+            p.sendMessage(Lang.msg("license.test-not-yet"));
+            return;
+        }
+        LicenseSpec.License l = spec.rung(rung);
+        LicenseSpec.Test t = l.test();
+        org.bukkit.World w = Bukkit.getWorld(course.world());
+        if (w == null || !w.equals(p.getWorld()) || p.getLocation().distance(new org.bukkit.Location(w, course.x(), course.y(), course.z())) > 40) {
+            p.sendMessage(Lang.msg("license.test-far", "where", (int) course.x() + ", " + (int) course.y() + ", " + (int) course.z()));
+            return;
+        }
+        if (p.isInsideVehicle()) {
+            p.sendMessage(Lang.msg("license.test-get-out"));
+            return;
+        }
+        VehicleModule vm = core.vehicles();
+        var item = vm == null ? java.util.Optional.<dev.stsv.core.content.CustomItem>empty() : core.content().item(t.vehicle());
+        if (item.isEmpty()) {
+            p.sendMessage(Lang.msg("license.test-no-course"));
+            return;
+        }
+        String fee = dev.stsv.core.economy.EconomyModule.format(t.fee());
+        if (!sure) {
+            Component go = Lang.mm("license.test-go").clickEvent(net.kyori.adventure.text.event.ClickEvent.callback(x -> {
+                if (x instanceof Player q) startExam(q, true);
+            }, o -> o.uses(1).lifetime(java.time.Duration.ofMinutes(2))));
+            p.sendMessage(Lang.msg("license.test-ask", "license", l.tag(), "fee", fee, "gates", course.gates().size(), "seconds", t.seconds(),
+                    "bumps", t.bumps(), "car", dev.stsv.core.util.Text.plain(item.get().name())).append(Component.space()).append(go));
+            return;
+        }
+        if (t.fee() > 0 && !core.economy().move(p.getUniqueId(), null, t.fee(), dev.stsv.core.economy.EconomyStore.Kind.SINK, "license_test", l.name())) {
+            p.sendMessage(Lang.msg("license.test-money", "fee", fee));
+            return;
+        }
+        org.bukkit.Location back = p.getLocation().clone();
+        long car = vm.spawnTemporary(item.get(), w, course.x(), course.y(), course.z(), course.yaw(), null, p);
+        if (car == 0) {
+            if (t.fee() > 0) core.economy().move(null, p.getUniqueId(), t.fee(), dev.stsv.core.economy.EconomyStore.Kind.FAUCET, "license_test_refund", l.name());
+            p.sendMessage(Lang.msg("license.test-blocked"));
+            return;
+        }
+        Exam e = new Exam();
+        e.rung = rung;
+        e.car = car;
+        e.ticksLeft = t.seconds() * 20;
+        e.back = back;
+        exams.put(p.getUniqueId(), e);
+        p.sendMessage(Lang.msg("license.test-start", "license", l.tag(), "gates", course.gates().size(), "seconds", t.seconds()));
+        p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 0.8f, 1.0f);
+    }
+
+    private void examTick() {
+        if (exams.isEmpty()) return;
+        VehicleModule vm = core.vehicles();
+        for (UUID u : List.copyOf(exams.keySet())) {
+            Exam e = exams.get(u);
+            Player p = Bukkit.getPlayer(u);
+            if (p == null || vm == null || !vm.temporaryAlive(e.car)) {
+                endExam(u, "license.test-fail-car");
+                continue;
+            }
+            LicenseSpec.Test t = spec.rung(e.rung).test();
+            e.ticksLeft -= TEST_TICKS;
+            VehicleModule.Driven d = vm.drivenBy(p);
+            if (d == null) {
+                e.away += TEST_TICKS;
+                if (e.away >= 60) {
+                    endExam(u, "license.test-fail-out");
+                    continue;
+                }
+            } else {
+                e.away = 0;
+                if (d.bumped() && !e.wasBumped) {
+                    e.bumps++;
+                    p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.9f, 0.6f);
+                    if (e.bumps > t.bumps()) {
+                        endExam(u, "license.test-fail-bump");
+                        continue;
+                    }
+                }
+                e.wasBumped = d.bumped();
+                if (course.passes(e.gate, d.x(), d.y(), d.z())) {
+                    e.gate++;
+                    p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, 1.0f + 0.05f * e.gate);
+                    if (e.gate >= course.gates().size()) {
+                        pass(p, e);
+                        continue;
+                    }
+                }
+            }
+            if (e.ticksLeft <= 0) {
+                endExam(u, "license.test-fail-time");
+                continue;
+            }
+            showGate(p, e.gate);
+            HudModule.flash(p, Lang.mm("license.test-hud", "gate", e.gate + 1, "gates", course.gates().size(), "seconds", (e.ticksLeft + 19) / 20,
+                    "bumps", e.bumps, "max", t.bumps()), 400);
+        }
+    }
+
+    /** The next gate as a ring of sparks only this player sees, and the one after it fainter. */
+    private void showGate(Player p, int i) {
+        for (int k = 0; k < 2 && i + k < course.gates().size(); k++) {
+            double[] g = course.gates().get(i + k);
+            org.bukkit.Particle part = k == 0 ? org.bukkit.Particle.HAPPY_VILLAGER : org.bukkit.Particle.END_ROD;
+            int n = k == 0 ? 16 : 8;
+            for (int j = 0; j < n; j++) {
+                double a = Math.PI * 2 * j / n;
+                p.spawnParticle(part, g[0] + Math.cos(a) * LicenseCourse.GATE_RADIUS, g[1] + 0.3, g[2] + Math.sin(a) * LicenseCourse.GATE_RADIUS, 1, 0, 0, 0, 0);
+            }
+            if (k == 0) p.spawnParticle(org.bukkit.Particle.END_ROD, g[0], g[1] + 2.5, g[2], 2, 0.1, 0.4, 0.1, 0);
+        }
+    }
+
+    private void pass(Player p, Exam e) {
+        LicenseSpec.Held h = held(p.getUniqueId());
+        endExam(p.getUniqueId(), null);
+        if (h.rung() < e.rung) give(p, h, e.rung);
+        eco.kv().remove(READY + p.getUniqueId());
+        p.sendMessage(Lang.msg("license.test-pass", "license", spec.rung(e.rung).tag(), "bumps", e.bumps));
+        Bukkit.getScheduler().runTaskLater(eco, () -> { if (p.isOnline()) promote(p); }, 40);
+    }
+
+    /** Ends a test: the car goes, the player stands where they began; why = the fail message (null: passed or quietly). */
+    private void endExam(UUID u, String why) {
+        Exam e = exams.remove(u);
+        if (e == null) return;
+        VehicleModule vm = core.vehicles();
+        if (vm != null) vm.removeTemporary(e.car);
+        Player p = Bukkit.getPlayer(u);
+        if (p == null || !p.isOnline()) return;
+        if (!p.isDead() && e.back.getWorld() != null) p.teleport(e.back);
+        p.setFallDistance(0);
+        if (why != null) {
+            p.sendMessage(Lang.msg(why, "gate", e.gate, "gates", course == null ? 0 : course.gates().size()));
+            p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.8f, 1.0f);
+        }
+    }
+
+    @EventHandler
+    public void onQuit(org.bukkit.event.player.PlayerQuitEvent e) {
+        endExam(e.getPlayer().getUniqueId(), null);
+    }
+
+    /** /면허 시험장 출발 · 점 · 빼기 · 보기 · 지우기 (admin): the start where the car stands, then the gates in order. */
+    private void adminCourse(Player p, String what) {
+        org.bukkit.Location l = p.getLocation();
+        switch (what) {
+            case "출발" -> {
+                course = new LicenseCourse(l.getWorld().getName(), l.getBlockX() + 0.5, l.getY(), l.getBlockZ() + 0.5, l.getYaw(), List.of());
+                save();
+                p.sendMessage(Lang.msg("license.course-start"));
+            }
+            case "점" -> {
+                if (course == null || !course.world().equals(l.getWorld().getName())) {
+                    p.sendMessage(Lang.msg("license.course-usage"));
+                    return;
+                }
+                course = course.withGate(l.getX(), l.getY(), l.getZ());
+                save();
+                p.sendMessage(Lang.msg("license.course-gate", "n", course.gates().size()));
+            }
+            case "빼기" -> {
+                if (course == null || course.gates().isEmpty()) return;
+                course = new LicenseCourse(course.world(), course.x(), course.y(), course.z(), course.yaw(),
+                        List.copyOf(course.gates().subList(0, course.gates().size() - 1)));
+                save();
+                p.sendMessage(Lang.msg("license.course-gate", "n", course.gates().size()));
+            }
+            case "보기" -> {
+                if (course == null) {
+                    p.sendMessage(Lang.msg("license.course-none"));
+                    return;
+                }
+                p.sendMessage(Lang.msg("license.course-info", "where", (int) course.x() + ", " + (int) course.y() + ", " + (int) course.z(),
+                        "n", course.gates().size()));
+                for (int i = 0; i < course.gates().size(); i++) showGate(p, i);
+            }
+            case "지우기" -> {
+                course = null;
+                eco.kv().remove(COURSE);
+                p.sendMessage(Lang.msg("license.course-cleared"));
+            }
+            default -> p.sendMessage(Lang.msg("license.course-usage"));
+        }
+    }
+
+    private void save() {
+        eco.kv().set(COURSE, course.encode());
     }
 
     private void show(Player p) {
@@ -190,6 +454,8 @@ public final class LicenseModule extends EcoModule {
             } else if (i == h.rung() + 1) {
                 p.sendMessage(Lang.mm("license.line-next", "license", l.tag(), "drives", drives));
                 p.sendMessage(Lang.mm("license.line-need", "need", needText(p, l.need())));
+                if (testNeeded(i)) p.sendMessage(Lang.mm(examRung(p) == i ? "license.line-test-ready" : "license.line-test",
+                        "fee", dev.stsv.core.economy.EconomyModule.format(l.test().fee())));
             } else {
                 p.sendMessage(Lang.mm("license.line-locked", "license", l.tag(), "drives", drives));
             }

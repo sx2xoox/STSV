@@ -91,4 +91,45 @@ class LicenseTest {
         assertEquals(LicenseSpec.Held.NONE, LicenseSpec.Held.decode("엉망"));
         assertEquals(0, LicenseSpec.Held.decode(null).rung());
     }
+
+    @Test
+    void theRoadTestLendsACarOfTheRungItselfAndCostsMoreUpTheLadder() throws Exception {
+        LicenseSpec s = spec();
+        assertNull(s.rung(1).test(), "the 새싹 면허 has no road test");
+        StringBuilder core = new StringBuilder();
+        try (var files = Files.list(CORE.resolve("items"))) {
+            for (Path f : files.toList()) core.append(Files.readString(f));
+        }
+        String eco = Files.readString(ECO.resolve("items/factory.yml"));
+        long fee = 0;
+        for (int r = 2; r <= s.size(); r++) {
+            LicenseSpec.Test t = s.rung(r).test();
+            assertNotNull(t, s.rung(r).name());
+            String id = t.vehicle().substring(t.vehicle().indexOf(':') + 1);
+            String body = t.vehicle().startsWith("stsv:") ? core.toString() : eco;
+            int at = body.indexOf("\n" + id + ":\n");
+            assertTrue(at >= 0, t.vehicle() + " is a vehicle item");
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("generation: (\\d+)").matcher(body.substring(at));
+            assertTrue(m.find(), t.vehicle());
+            assertEquals(r, s.needed("stsv:x", Integer.parseInt(m.group(1))), t.vehicle() + " is driven with this rung");
+            assertTrue(t.fee() > fee, "fees climb");
+            fee = t.fee();
+        }
+    }
+
+    @Test
+    void theCourseRoundTripsAndCountsAGateOnlyNearIt() {
+        LicenseCourse c = new LicenseCourse("world", 10.5, 64, -3.5, 90f, List.of()).withGate(20, 64, 0).withGate(40.25, 65, 10);
+        assertTrue(c.ready());
+        LicenseCourse back = LicenseCourse.decode(c.encode());
+        assertNotNull(back);
+        assertEquals(c.encode(), back.encode());
+        assertEquals(2, back.gates().size());
+        assertTrue(back.passes(0, 22, 64, 2));
+        assertFalse(back.passes(0, 26, 64, 0), "too far to the side");
+        assertFalse(back.passes(0, 20, 72, 0), "too high above");
+        assertFalse(back.passes(2, 20, 64, 0), "no third gate");
+        assertNull(LicenseCourse.decode("world;1;2"));
+        assertFalse(new LicenseCourse("world", 0, 0, 0, 0, List.of()).withGate(1, 1, 1).ready(), "one gate is not a course");
+    }
 }

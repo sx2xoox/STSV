@@ -24,7 +24,14 @@ public record LicenseSpec(List<License> ladder) {
         static final Need NONE = new Need(null, 0, Set.of(), 0, 0, 0);
     }
 
-    public record License(String id, String name, String color, Set<Integer> generations, Set<String> vehicles, Need need) {
+    /**
+     * 도로주행 시험 (README "운전면허"): with the conditions met, the rung is given only after driving the 시험장 course in a
+     * 시험 차 (vehicle, lent for the test) within seconds, hitting a wall at most bumps times; fee is paid each try.
+     * Without a course set up the rung comes at once, as before.
+     */
+    public record Test(String vehicle, long fee, int seconds, int bumps) {}
+
+    public record License(String id, String name, String color, Set<Integer> generations, Set<String> vehicles, Need need, Test test) {
         /** The name in its colour (MiniMessage). */
         public String tag() {
             return "<" + color + ">" + name + "</" + color + ">";
@@ -64,7 +71,15 @@ public record LicenseSpec(List<License> ladder) {
                 need = new Need(n.getString("guide"), Math.max(0, n.getInt("dock")), Set.copyOf(with), Math.max(0, n.getInt("level")),
                         Math.max(0, n.getInt("bus")), Math.max(0, n.getInt("fish")));
             }
-            out.add(new License(id, s.getString("name", id), s.getString("color", "white"), Set.copyOf(gens), Set.copyOf(vehicles), need));
+            ConfigurationSection t = s.getConfigurationSection("test");
+            Test test = null;
+            if (t != null) {
+                String v = t.getString("vehicle");
+                if (v == null || v.isBlank()) problems.add(id + ": test.vehicle 없음");
+                else test = new Test(v.contains(":") ? v : "stsv:" + v, Math.max(0, t.getLong("fee")), Math.max(20, t.getInt("seconds", 120)),
+                        Math.max(0, t.getInt("bumps", 3)));
+            }
+            out.add(new License(id, s.getString("name", id), s.getString("color", "white"), Set.copyOf(gens), Set.copyOf(vehicles), need, test));
         }
         return new LicenseSpec(List.copyOf(out));
     }
