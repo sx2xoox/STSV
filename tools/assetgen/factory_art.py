@@ -4,6 +4,7 @@ darkest step as the outline).
 
     pallet_<job>        a wooden pallet with that factory's goods stacked on it, banded with a strap
     factory_blueprint   a rolled-out blue factory plan, white lines and a pencil
+    cargo_truck_icon    the 대형 카고 트럭 from its left side, front to the left: a white cab-over, a flatbed with pallets
 
 Writes economy/content/economy/textures/<name>.png directly (these icons are not part of economy_build.py).
 
@@ -128,6 +129,39 @@ def factory_blueprint():
     c.line(3, 4, 10, 4, "snow", 3, z=3)
     c.tube([(4.0, 14.4), (14.6, 7.6)], [0.9, 0.9], "petal_yellow", 5, lo=2, hi=5)
     c.put(14, 7, "soot", 2, z=6)
+    return c
+
+
+def _box(c, x0, y0, x1, y1, mat, step, z=1):
+    for x in range(x0, x1 + 1):
+        for y in range(y0, y1 + 1):
+            c.put(x, y, mat, step, z)
+
+
+@icon
+def cargo_truck_icon():
+    """The 대형 카고 트럭 seen from the left, front to the left: a white cab-over with a blue stripe and a deflector,
+    a long flatbed with aluminium drop sides, two pallets of boxes on it, one front axle and two behind."""
+    c = Canvas()
+    _box(c, 0, 4, 4, 11, "car_white", 5, 3)          # the cab
+    _box(c, 1, 2, 4, 3, "car_white", 3, 3)           # the deflector
+    _box(c, 0, 5, 3, 7, "tint", 2, 4)                # windscreen and side window
+    c.put(1, 5, "glass", 4, 5)
+    _box(c, 0, 9, 4, 9, "police_blue", 3, 4)         # the stripe
+    _box(c, 0, 11, 4, 11, "rubber", 2, 4)            # bumper
+    c.put(0, 10, "lamp", 5, 5)
+    _box(c, 5, 5, 5, 10, "steel", 2, 3)              # the headboard
+    _box(c, 6, 5, 11, 8, "wood", 3, 2)               # pallet boxes
+    _box(c, 12, 6, 15, 8, "paper", 4, 2)
+    c.line(9, 5, 9, 8, "fabric_red", 3, z=3)
+    c.line(14, 6, 14, 8, "fabric_red", 3, z=3)
+    _box(c, 6, 9, 15, 10, "steel", 4, 4)             # the drop sides
+    c.line(10, 9, 10, 10, "steel", 2, z=5)
+    _box(c, 5, 11, 15, 11, "iron", 2, 3)             # chassis
+    c.put(15, 10, "signal_red", 4, 5)
+    from vehicle_icons_road import wheel
+    for x in (3, 9, 13):
+        wheel(c, x, 13, 2, tyre=("rubber", 2))
     return c
 
 

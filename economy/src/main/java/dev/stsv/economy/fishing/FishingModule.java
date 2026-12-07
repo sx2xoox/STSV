@@ -255,6 +255,7 @@ public final class FishingModule extends EcoModule {
         e.getHook().remove();
         EquipmentSlot hand = e.getHand() == EquipmentSlot.OFF_HAND ? EquipmentSlot.OFF_HAND : EquipmentSlot.HAND;
         land(p, s, hand, habitat, true);
+        if (core.profiles() != null) core.profiles().add(u, "fish_caught", 1);   // 운전면허: the 배 way up
         // 만선 (사건): at sea a common or uncommon catch may come up twice
         if (spec.rarities().get(s.rarity()).index() <= 1 && !s.id().equals("pearl")
                 && rnd.nextDouble() < SeaEvents.rodDouble(atSea(b.getBiome().getKey().asString(), underground))) {

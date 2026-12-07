@@ -825,6 +825,8 @@ public final class DockModule extends EcoModule {
             eco.work().hauled(p);
         }
         if (paid > 0) core.profiles().add(p.getUniqueId(), "dock_sales", 1);   // missions: a sale at a dock (README "미션")
+        // 운전면허: the seller's sales with this 세대 (a 지게 is the 1세대)
+        if (paid > 0 && eco.licenses() != null) eco.licenses().sold(p, h.id() < 0 ? 1 : core.vehicles() == null ? 0 : core.vehicles().generation(h.item()));
         // 수출항: the owner's 수출 계약 pay their contract price on top of the spot price (FactoryModule)
         if (here.kind() == DockLayout.Kind.EXPORT && eco.factory() != null) eco.factory().exported(owner, plan.lines(), s.dock.name());
         store.log(new DockStore.Sale(now(), s.dock.name(), h.id(), owner, p.getUniqueId(), items.toString(), paid, straight, odometer));
@@ -1376,6 +1378,16 @@ public final class DockModule extends EcoModule {
         if (h.moving()) {
             HudModule.flash(p, Lang.mm("terminal.moving"));
             return;
+        }
+        // 대형 카고 트럭: a factory truck, it takes the factory's pallets and nothing else
+        if (dev.stsv.economy.factory.FactoryModule.CARGO_TRUCK.equals(h.item()) && h.contents() != null) {
+            for (ItemStack it : h.contents()) {
+                if (it != null && !it.getType().isAir() && !dev.stsv.economy.factory.FactoryModule.isPallet(it)) {
+                    HudModule.flash(p, Lang.mm("dock.truck-pallets-only"));
+                    p.sendMessage(Lang.msg("dock.truck-pallets-only"));
+                    return;
+                }
+            }
         }
         List<DockGoods.Slot> bed = bed(h);
         Inspect in = new Inspect(t, h, bed, anyGoods.plan(bed));

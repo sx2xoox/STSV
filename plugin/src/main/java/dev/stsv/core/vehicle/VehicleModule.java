@@ -195,6 +195,7 @@ public final class VehicleModule implements StsvModule, Listener {
     private java.util.function.ToDoubleFunction<ItemStack> cargoWeight;
     private java.util.function.ToDoubleFunction<Block> surfaceBonus;
     private BiPredicate<Player, Hauled> cargoClick;
+    private java.util.function.BiFunction<Player, String, net.kyori.adventure.text.Component> license;
     /** the economy server's 출발 터미널: why a load (by Hauled id) is sealed now, or null */
     private java.util.function.LongFunction<net.kyori.adventure.text.Component> cargoSeal;
     private java.util.function.LongConsumer tripBroken;
@@ -429,6 +430,15 @@ public final class VehicleModule implements StsvModule, Listener {
      */
     public void surfaceBonus(java.util.function.ToDoubleFunction<Block> bonus) {
         this.surfaceBonus = bonus;
+    }
+
+    /**
+     * 운전면허 (the economy server): asked before someone who may drive takes the driver's seat (player, the vehicle's item key);
+     * a reason = they may not drive it (they sit as a passenger if there is a free seat, else they stay off), null = they may.
+     * Lent vehicles (길라잡이, rented buses, the factory's forklift) are never asked. null = everyone may.
+     */
+    public void license(java.util.function.BiFunction<Player, String, net.kyori.adventure.text.Component> check) {
+        this.license = check;
     }
 
     /**
@@ -2090,9 +2100,15 @@ public final class VehicleModule implements StsvModule, Listener {
         if (v.fun.tumble > 0) return;   // a 특별 탈것 lying tumbled over gets up first
         boolean mayDrive = mayDrive(v, p);
         boolean[] taken = v.taken();
+        Component noLicense = null;
+        var check = license;
+        if (mayDrive && !v.temporary && check != null && taken.length > 0 && !taken[0]) {
+            noLicense = check.apply(p, v.item.key().asString());
+            if (noLicense != null) mayDrive = false;
+        }
         int seat = VehicleSeats.pick(taken, mayDrive);
         if (seat < 0) {
-            refuse(p, Lang.mm("vehicle.full"));
+            refuse(p, noLicense != null ? noLicense : Lang.mm("vehicle.full"));
             return;
         }
         if (!mount(v, seat, p)) return;
@@ -2100,6 +2116,7 @@ public final class VehicleModule implements StsvModule, Listener {
         dress.door(v, seat, ticks);
         hideBoxes(v, p, true);
         afterBoard(v, seat, p, mayDrive, taken);
+        if (noLicense != null) HudModule.flash(p, noLicense);
     }
 
     /** Builds a seat's carrier and chair and sits this entity on it; false (nothing left behind) when it could not sit. */

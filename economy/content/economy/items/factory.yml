@@ -18,7 +18,6 @@ factory_forklift:
   lore: ["<gray>공장 안에서만 움직임"]
   model: factory_forklift
   max-stack: 1
-  browse: false
   vehicle:
     body-scale: 2
     speed: 4
@@ -40,9 +39,9 @@ factory_forklift:
       - { at: [0.6, 0.219, -0.75] }
     seats:
       - { at: [0, 0.94, -0.06] }
-    horn: { sound: stsv:vehicle.golf_cart.horn, release: stsv:vehicle.golf_cart.horn_end, volume: 1.2,
+    horn: { sound: stsv:vehicle.atv.horn, release: stsv:vehicle.atv.horn_end, volume: 1.2,
             vanilla: block.note_block.bit, pitch: 1.4, times: 2, gap: 3 }
-    engine: { sound: stsv:vehicle.golf_cart.engine, volume: 0.2, idle-volume: 0.05, idle-pitch: 0.6, top-pitch: 1.3, segment-ticks: 10 }
+    engine: { sound: stsv:vehicle.atv.engine, volume: 0.2, idle-volume: 0.05, idle-pitch: 0.6, top-pitch: 1.3, segment-ticks: 10 }
 
 # 농산 가공 공장
 pallet_farmer_s_1:
@@ -559,3 +558,53 @@ pallet_alchemist_basic_3:
   lore: ["<gray>원료값 45,804 G · 수출항에서만 팔림", "<dark_gray>트럭에 싣고 출발 터미널에서 봉인"]
   texture: pallet_alchemist
   browse-tab: goods
+
+# 대형 카고 트럭: 5세대 회사 트럭 (3축, 알루미늄 적재함). 짐칸엔 공장 팔레트만 (출발 터미널 검사에서 막힘).
+# 몸체는 4배 작게 그려 body-scale 4 로 보여 줌 (tools/assetgen/models/factory_vehicles.py), 짐 모델은 팔레트 3 / 6 / 9 / 12개.
+cargo_truck:
+  material: paper
+  name: "<#e9eef5>대형 카고 트럭"
+  lore:
+    - "<gray>5세대 · 2인승 3축 카고 트럭 (9×2.4×3칸)"
+    - "<white>6.5블록/초 · 팔레트 12개"
+    - "<gray>공장 팔레트만 실림 · 대형 면허"
+    - "<dark_gray>W·S·A·D 운전 · 스페이스: 경적 · 웅크리기: 내리기"
+    - "<yellow>우클릭: 세우기 · 타기"
+    - "<yellow>웅크리고 우클릭: 짐칸 · 운전석 쪽: 회수"
+  model: cargo_truck
+  icon: cargo_truck_icon
+  max-stack: 1
+  vehicle:
+    generation: 5
+    body-scale: 4
+    speed: 6.5
+    reverse-speed: 2.2
+    acceleration: 1.4
+    brake: 6
+    coast: 1.6
+    turn-rate: 34
+    turn-speed: 3.5
+    step-height: 1.0
+    size: [9.0, 2.4, 3.0]
+    click-height: 1.8
+    wheel: stsv:model/wheel_coach
+    wheel-radius: 0.5
+    wheels:
+      - { at: [-1.0, 0.5, 3.4], steer: true }
+      - { at: [1.0, 0.5, 3.4], steer: true }
+      - { at: [-1.0, 0.5, -2.3] }
+      - { at: [1.0, 0.5, -2.3] }
+      - { at: [-1.0, 0.5, -3.3] }
+      - { at: [1.0, 0.5, -3.3] }
+    seats:
+      - { at: [-0.56, 1.3, 3.1] }
+      - { at: [0.56, 1.3, 3.1] }
+    horn: { sound: stsv:vehicle.box_truck.horn, release: stsv:vehicle.box_truck.horn_end, volume: 1.7,
+            vanilla: block.note_block.didgeridoo, pitch: 0.6, times: 2, gap: 6 }
+    engine: { sound: stsv:vehicle.box_truck.engine, volume: 0.5, idle-volume: 0.25, idle-pitch: 0.5, top-pitch: 1.15, segment-ticks: 10 }
+    cargo:
+      slots: 54
+      payload: 6000          # 적재 무게: 큰 팔레트 (원료값 50만 G = 무게 500) 12개
+      behind: 2.2
+      at: [0, 0, 0]
+      stages: [cargo_truck_load_1, cargo_truck_load_2, cargo_truck_load_3, cargo_truck_load_4]

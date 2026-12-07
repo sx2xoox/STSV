@@ -1,0 +1,33 @@
+# 운전면허 (README "운전면허"). 위에서부터 새싹 → 보통 → 1종 → 대형. 윗 면허는 아래 면허를 모두 포함.
+# 면허가 없으면 그 탈것의 운전석에 앉지 못함 (빈 자리가 있으면 동승석으로 앉음). 짐칸 · 끌기 · 빌린 탈것은 면허 없이도 됨.
+#   generations  이 면허로 모는 탈것 세대 (vehicle.generation)
+#   vehicles     세대와 상관없이 이 면허로 모는 탈것 (버스 · 배). 이름만 쓰면 stsv: 탈것
+#   need         따는 조건. 모두 맞으면 바로 발급:
+#                  guide     끝낸 길라잡이 주제
+#                  level     가장 높은 직업 레벨
+#                  dock      dock-with 세대 탈것으로 하역장에서 판 횟수 (지게는 1세대)
+#                  bus/fish  대신 버스 손님 수 / 잡은 물고기 수로도 됨 (0 = 그 길 없음)
+licenses:
+  sprout:
+    name: "새싹 면허"
+    color: "#8fd96b"
+    generations: [1]
+    vehicles: [mini_bus, raft, rowboat]
+    need: { guide: dock }
+  normal:
+    name: "보통 면허"
+    color: "#6fb6ff"
+    generations: [2, 3]
+    vehicles: [village_bus, fishing_boat]
+    need: { level: 10, dock: 3, dock-with: [1], bus: 30, fish: 100 }
+  first:
+    name: "1종 면허"
+    color: "#ffb347"
+    generations: [4]
+    vehicles: [limousine_bus, coastal_boat]
+    need: { level: 25, dock: 10, dock-with: [2, 3], bus: 150, fish: 500 }
+  heavy:
+    name: "대형 면허"
+    color: "#ff6b6b"
+    generations: [5]
+    need: { level: 35, dock: 20, dock-with: [4] }

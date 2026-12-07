@@ -95,6 +95,8 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class FactoryModule extends EcoModule implements DailyListener, dev.stsv.economy.calendar.WeeklyListener {
 
     public static final String BLUEPRINT = "economy:factory_blueprint";
+    /** 대형 카고 트럭: the company's truck (sold at the office; only pallets go through a terminal in it). */
+    public static final String CARGO_TRUCK = "economy:cargo_truck";
     /** On a blueprint: the factory's job, name, colour; who moves theirs with it; a test blueprint (nothing paid). */
     static final NamespacedKey BP_JOB = new NamespacedKey("economy", "factory_job"), BP_NAME = new NamespacedKey("economy", "factory_name"),
             BP_COLOR = new NamespacedKey("economy", "factory_color"), BP_MOVE = new NamespacedKey("economy", "factory_move"),
@@ -283,6 +285,10 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
                 Company c = mine(p);
                 if (c != null) upgrade(p, c, a.length > 1 && a[1].equals("확인"));
             }
+            case "트럭" -> {
+                Company c = mine(p);
+                if (c != null) truck(p, c, a.length > 1 && a[1].equals("확인"));
+            }
             case "자동입고" -> {
                 Company c = mine(p);
                 if (c != null) autoIn(p, c);
@@ -299,7 +305,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     }
 
     public List<String> complete(String[] a) {
-        if (a.length == 1) return List.of("정보", "설립", "이전", "금고", "주문", "계약", "증축", "자동입고", "도움말");
+        if (a.length == 1) return List.of("정보", "설립", "이전", "금고", "주문", "계약", "증축", "트럭", "자동입고", "도움말");
         if (a.length == 2 && a[0].equals("설립")) return jobWords();
         if (a.length == 4 && a[0].equals("설립")) return new ArrayList<>(spec.colors().keySet());
         if (a.length == 2 && a[0].equals("금고")) return List.of("넣기", "빼기");
@@ -1151,6 +1157,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         }
         Component more = button("factory.btn-board", q -> desk.open(q, c));
         if (c.stage < spec.maxStage()) more = more.append(Component.space()).append(button("factory.btn-upgrade", q -> upgrade(q, c, false)));
+        more = more.append(Component.space()).append(button("factory.btn-truck", q -> truck(q, c, false)));
         p.sendMessage(more);
         p.sendMessage(Lang.mm("factory.office-cmds"));
     }
@@ -1837,6 +1844,30 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     // ------------------------------------------------------------------------------------------ 증축
 
     /** /회사 증축: what the next stage costs and brings (a button to go), then (확인) it is paid and built. */
+    /** 대형 카고 트럭 at the office: factory.yml truck.cost (gone from the game: a sink); the truck itself, into the bag or the mail. */
+    void truck(Player p, Company c, boolean go) {
+        long cost = Math.max(0, eco.data("factory.yml").getLong("truck.cost", 15_000_000));
+        var item = Items.create(CARGO_TRUCK, 1);
+        if (item.isEmpty()) {
+            p.sendMessage(Lang.msg("factory.error", "error", CARGO_TRUCK));
+            return;
+        }
+        if (!go) {
+            p.sendMessage(Lang.msg("factory.truck-head"));
+            p.sendMessage(Lang.mm("factory.truck-cost", "cost", EconomyModule.format(cost)));
+            p.sendMessage(button("factory.btn-truck-go", q -> truck(q, c, true)));
+            return;
+        }
+        if (cost > 0 && !core.economy().move(p.getUniqueId(), null, cost, EconomyStore.Kind.SINK, "company_truck", c.name)) {
+            p.sendMessage(Lang.msg("factory.not-enough", "price", EconomyModule.format(cost)));
+            return;
+        }
+        for (ItemStack left : p.getInventory().addItem(item.get()).values()) eco.mail().deliver(p.getUniqueId(), left, "company_truck");
+        p.sendMessage(Lang.msg("factory.truck-bought"));
+        p.playSound(p.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 0.8f);
+        eco.getLogger().info("[회사] " + p.getName() + " (" + c.name + ") 대형 카고 트럭 구매 " + cost + " G");
+    }
+
     void upgrade(Player p, Company c, boolean go) {
         if (c.stage >= spec.maxStage()) {
             p.sendMessage(Lang.msg("factory.upgrade-max"));

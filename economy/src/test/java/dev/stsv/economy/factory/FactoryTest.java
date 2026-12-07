@@ -397,7 +397,6 @@ class FactoryTest {
         YamlConfiguration items = yaml("items/factory.yml");
         var f = items.getConfigurationSection("factory_forklift");
         assertNotNull(f);
-        assertFalse(f.getBoolean("browse", true), "not in the admin list");
         assertNotNull(f.getConfigurationSection("vehicle"));
         assertTrue(Files.exists(PACK.resolve("models/factory_forklift.bbmodel")));
         assertFalse(shop().goods().stream().anyMatch(g -> g.id().equals("economy:factory_forklift")));

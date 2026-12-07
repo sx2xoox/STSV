@@ -89,12 +89,12 @@ hub:
       name: "<white>야간 투시 <gray>· {night_vision}"
       lore: ["<gray>죽거나 나가도 유지", "<yellow>클릭: 켜기·끄기"]
     v:
-      action: "command:탈것"
+      action: "hub:run:탈것|run:면허"
       icon: stsv:gui/blank
       material: MINECART
       art: hub:vehicle
       name: "<white>내 탈것"
-      lore: ["<gray>내 탈것 목록", "<dark_gray>양도 · 함께 쓸 사람: /탈것"]
+      lore: ["<gray>내 탈것 목록", "<dark_gray>양도 · 함께 쓸 사람: /탈것", "<yellow>우클릭: 운전면허"]
     w:
       action: "command:ㅆ"
       icon: stsv:gui/blank
@@ -234,12 +234,12 @@ hub_trade:
       name: "<white>야간 투시 <gray>· {night_vision}"
       lore: ["<gray>죽거나 나가도 유지", "<yellow>클릭: 켜기·끄기"]
     v:
-      action: "command:탈것"
+      action: "hub:run:탈것|run:면허"
       icon: stsv:gui/blank
       material: MINECART
       art: hub:vehicle
       name: "<white>내 탈것"
-      lore: ["<gray>내 탈것 목록", "<dark_gray>양도 · 함께 쓸 사람: /탈것"]
+      lore: ["<gray>내 탈것 목록", "<dark_gray>양도 · 함께 쓸 사람: /탈것", "<yellow>우클릭: 운전면허"]
     w:
       action: "command:ㅆ"
       icon: stsv:gui/blank
@@ -386,12 +386,12 @@ hub_work:
       name: "<white>야간 투시 <gray>· {night_vision}"
       lore: ["<gray>죽거나 나가도 유지", "<yellow>클릭: 켜기·끄기"]
     v:
-      action: "command:탈것"
+      action: "hub:run:탈것|run:면허"
       icon: stsv:gui/blank
       material: MINECART
       art: hub:vehicle
       name: "<white>내 탈것"
-      lore: ["<gray>내 탈것 목록", "<dark_gray>양도 · 함께 쓸 사람: /탈것"]
+      lore: ["<gray>내 탈것 목록", "<dark_gray>양도 · 함께 쓸 사람: /탈것", "<yellow>우클릭: 운전면허"]
     w:
       action: "command:ㅆ"
       icon: stsv:gui/blank
@@ -538,12 +538,12 @@ hub_style:
       name: "<white>야간 투시 <gray>· {night_vision}"
       lore: ["<gray>죽거나 나가도 유지", "<yellow>클릭: 켜기·끄기"]
     v:
-      action: "command:탈것"
+      action: "hub:run:탈것|run:면허"
       icon: stsv:gui/blank
       material: MINECART
       art: hub:vehicle
       name: "<white>내 탈것"
-      lore: ["<gray>내 탈것 목록", "<dark_gray>양도 · 함께 쓸 사람: /탈것"]
+      lore: ["<gray>내 탈것 목록", "<dark_gray>양도 · 함께 쓸 사람: /탈것", "<yellow>우클릭: 운전면허"]
     w:
       action: "command:ㅆ"
       icon: stsv:gui/blank
@@ -648,12 +648,12 @@ hub_rank:
       name: "<white>야간 투시 <gray>· {night_vision}"
       lore: ["<gray>죽거나 나가도 유지", "<yellow>클릭: 켜기·끄기"]
     v:
-      action: "command:탈것"
+      action: "hub:run:탈것|run:면허"
       icon: stsv:gui/blank
       material: MINECART
       art: hub:vehicle
       name: "<white>내 탈것"
-      lore: ["<gray>내 탈것 목록", "<dark_gray>양도 · 함께 쓸 사람: /탈것"]
+      lore: ["<gray>내 탈것 목록", "<dark_gray>양도 · 함께 쓸 사람: /탈것", "<yellow>우클릭: 운전면허"]
     w:
       action: "command:ㅆ"
       icon: stsv:gui/blank

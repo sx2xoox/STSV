@@ -42,6 +42,10 @@ commands:
     description: 장신구 칸·공방·효과
     aliases: [accessory]
     permission: stsv.economy.play
+  면허:
+    description: 운전면허 (새싹 · 보통 · 1종 · 대형, 따는 조건)
+    aliases: [license]
+    permission: stsv.economy.play
   회사:
     description: 회사 · 공장 (설립 · 주문 · 금고 · 이전)
     aliases: [company, factory]
