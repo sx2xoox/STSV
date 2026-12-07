@@ -31,7 +31,7 @@ stocks:
       material: PAPER
       name: "<gold>시장 정보"
       lore: ["<gray>최근 뉴스와 그 뒤 주가", "<gray>상승 · 하락 · 거래량 TOP"]
-    P: { action: "page:prev", icon: stsv:gui/prev, material: ARROW, name: "<yellow>◀ 이전 페이지", lore: ["<gray>{page} / {pages}"], off: { icon: stsv:gui/prev_off, material: GRAY_DYE, name: "<dark_gray>◀ 첫 페이지" } }
+    P: { action: "page:prev", icon: stsv:gui/prev, material: ARROW, name: "<yellow>◀ 이전 페이지", lore: ["<gray>{page} / {pages}"], "off": { icon: stsv:gui/prev_off, material: GRAY_DYE, name: "<dark_gray>◀ 첫 페이지" } }
     X: { action: close, icon: stsv:gui/exit, material: OAK_DOOR, name: "<red>닫기" }
     # 정렬: 누를 때마다 산업순 → 오른 순 → 내린 순 → 많이 산 순 (우클릭은 거꾸로). 아이콘은 지금 정렬에 맞게 바뀜
     S:
@@ -46,7 +46,7 @@ stocks:
       material: BOOK
       name: "<white>주식 안내"
       lore: ["<gray>10분마다 변동 · 하루 ±30%", "<gray>산 뒤 10분부터 팔기 · 수수료 1%", "<gray>회사당 발행량 30%까지", "<gray>배당 매주 월요일", "<yellow>클릭: 자세한 안내"]
-    Q: { action: "page:next", icon: stsv:gui/next, material: ARROW, name: "<yellow>다음 페이지 ▶", lore: ["<gray>{page} / {pages}"], off: { icon: stsv:gui/next_off, material: GRAY_DYE, name: "<dark_gray>마지막 페이지 ▶" } }
+    Q: { action: "page:next", icon: stsv:gui/next, material: ARROW, name: "<yellow>다음 페이지 ▶", lore: ["<gray>{page} / {pages}"], "off": { icon: stsv:gui/next_off, material: GRAY_DYE, name: "<dark_gray>마지막 페이지 ▶" } }
 
 # 회사 화면: 위 두 줄 = 봉 그래프 (제목 글꼴로 그림), 아래 = 기간, 사기, 팔기
 stock:
@@ -118,5 +118,5 @@ stock_info:
     V: { action: "stock:info:volume", icon: economy:gui/trophy, material: PAPER, name: "<white>거래량 TOP", lore: ["<gray>오늘 많이 사고판 회사"] }
     H: { action: "stock:info:help", icon: stsv:gui/info, material: BOOK, name: "<white>주식 안내", lore: ["<gray>주가가 움직이는 방식"] }
     R: { action: "stock:back", icon: economy:gui/back, material: ARROW, name: "<white>목록으로", lore: ["<gray>회사 목록으로 돌아가기"] }
-    P: { action: "page:prev", icon: stsv:gui/prev, material: ARROW, name: "<yellow>◀ 이전 페이지", lore: ["<gray>{page} / {pages}"], off: { icon: stsv:gui/prev_off, material: GRAY_DYE, name: "<dark_gray>◀ 첫 페이지" } }
-    Q: { action: "page:next", icon: stsv:gui/next, material: ARROW, name: "<yellow>다음 페이지 ▶", lore: ["<gray>{page} / {pages}"], off: { icon: stsv:gui/next_off, material: GRAY_DYE, name: "<dark_gray>마지막 페이지 ▶" } }
+    P: { action: "page:prev", icon: stsv:gui/prev, material: ARROW, name: "<yellow>◀ 이전 페이지", lore: ["<gray>{page} / {pages}"], "off": { icon: stsv:gui/prev_off, material: GRAY_DYE, name: "<dark_gray>◀ 첫 페이지" } }
+    Q: { action: "page:next", icon: stsv:gui/next, material: ARROW, name: "<yellow>다음 페이지 ▶", lore: ["<gray>{page} / {pages}"], "off": { icon: stsv:gui/next_off, material: GRAY_DYE, name: "<dark_gray>마지막 페이지 ▶" } }

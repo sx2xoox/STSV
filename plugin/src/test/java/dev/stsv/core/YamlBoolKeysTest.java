@@ -22,7 +22,7 @@ class YamlBoolKeysTest {
     void noContentKeyTurnsIntoABoolean() throws Exception {
         List<String> problems = new ArrayList<>();
         int files = 0;
-        for (Path root : List.of(Path.of("../content"), Path.of("../economy/content"), Path.of("src/main/resources"))) {
+        for (Path root : List.of(Path.of("../content"), Path.of("../economy/content"), Path.of("src/main/resources"), Path.of("../economy/src/main/resources"))) {
             if (!Files.isDirectory(root)) continue;
             try (Stream<Path> all = Files.walk(root)) {
                 for (Path f : all.filter(p -> p.toString().endsWith(".yml")).toList()) {

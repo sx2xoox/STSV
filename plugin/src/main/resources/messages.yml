@@ -406,8 +406,8 @@ hub:
   hotkey-off: "/메뉴"
   # hub:suggest: 이름이나 금액을 이어서 써야 하는 명령어
   suggest: "<click:suggest_command:'/{command} '><hover:show_text:'<gray>클릭하면 채팅창에 /{command} 가 입력됩니다'><yellow><u>[/{command} 입력하기]</u></yellow></hover></click> <gray>← 클릭 후 이어서 입력"
-  on: "<green>켜짐"
-  off: "<gray>꺼짐"
+  "on": "<green>켜짐"
+  "off": "<gray>꺼짐"
 
 # 메뉴에서 값을 채팅으로 입력받을 때 (금액 직접 입력, 검색어)
 menu:
