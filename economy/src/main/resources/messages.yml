@@ -1372,6 +1372,8 @@ terminal:
 driver:
   # 직원은 지금 관리자 전용 (stsv.economy.admin): 그 밖의 사람이 열려고 하면
   admin-only: "<red>지금은 쓸 수 없어요."
+  factory-only: "<gray>직원은 <white>{stage}단계 공장</white>부터 공장 일꾼으로 둘 수 있어요 · <white>/회사 증축"
+  drive-admin-only: "<gray>운전 · 운송은 아직 준비 중이에요. 지금은 공장 일꾼으로만 일해요"
   error: "<red>잠깐 문제가 생겼어요. 다시 해 주세요."
   busy: "<red>처리 중이에요. 잠시 뒤에 다시 해 주세요."
   no-money: "<red>돈이 모자라요."
@@ -1863,6 +1865,7 @@ factory:
   part-not-maker: "<red>{part}</red><gray>는 {maker} {stage}단계부터 만들어요. 거래소에서 사 보세요!"
   part-made: "<gold>{part} {count}개</gold> <gray>만들었어요"
   part-bought: "<gold>{part} {count}개</gold> <gray>샀어요 ({cost} G)"
+  btn-staff: "<hover:show_text:'공장 일꾼 (고용 · 교육 · 숙소)'><aqua>[직원]</aqua></hover>"
   btn-equip: "<hover:show_text:'속도 · 절약 · 검수기 설비를 Lv10 까지'><aqua>[설비]</aqua></hover>"
   equip-locked: "<red>설비 강화는 2단계 공장부터예요."
   equip-head: "<gold>설비 강화 <gray>(Lv 1 ~ 10 · /회사 설비 [속도|절약|검수기])"

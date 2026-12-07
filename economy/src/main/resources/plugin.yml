@@ -51,9 +51,9 @@ commands:
     aliases: [company, factory]
     permission: stsv.economy.play
   직원:
-    description: 직원 (고용 · 교육 · 배차 · 운송 중 · 동승 · 조수석) · 옛 이름 /기사. 지금은 관리자 전용
+    description: 직원 (고용 · 교육 · 숙소 - 3단계 공장부터 공장 일꾼. 배차 · 운송 · 동승 · 조수석은 관리자 전용) · 옛 이름 /기사
     aliases: [기사, staff, driver]
-    permission: stsv.economy.admin
+    permission: stsv.economy.play
   버스:
     description: 마을버스 손님 목록 · 정류장 · 이벤트
     aliases: [bus]

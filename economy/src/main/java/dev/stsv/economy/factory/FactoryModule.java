@@ -1215,6 +1215,8 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         Component more = button("factory.btn-board", q -> desk.open(q, c));
         if (c.stage < spec.maxStage()) more = more.append(Component.space()).append(button("factory.btn-upgrade", q -> upgrade(q, c, false)));
         if (spec.stage(c.stage).auto()) more = more.append(Component.space()).append(button("factory.btn-equip", q -> equipment(q, c, null)));
+        if (c.stage >= dev.stsv.economy.driver.DriverModule.FACTORY_STAGE && eco.drivers() != null)
+            more = more.append(Component.space()).append(button("factory.btn-staff", q -> eco.drivers().open(q)));
         more = more.append(Component.space()).append(button("factory.btn-truck", q -> truck(q, c, false)));
         p.sendMessage(more);
         p.sendMessage(Lang.mm("factory.office-cmds"));

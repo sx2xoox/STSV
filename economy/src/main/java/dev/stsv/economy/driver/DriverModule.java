@@ -77,6 +77,20 @@ public final class DriverModule extends EcoModule {
         return p != null && p.hasPermission(PERMISSION);
     }
 
+    /**
+     * May this player keep 직원 as factory workers (README "회사 · 공장" 3단계): an admin, or the owner of a 3단계 공장 or more.
+     * They hire, train and house them; driving and runs stay admin-only.
+     */
+    public boolean mayManage(Player p) {
+        if (allowed(p)) return true;
+        var f = eco.factory();
+        var c = f == null ? null : f.company(p.getUniqueId());
+        return c != null && c.stage >= FACTORY_STAGE;
+    }
+
+    /** The factory stage from which players keep 직원 (3단계 자동화). */
+    public static final int FACTORY_STAGE = 3;
+
     /** Not allowed: told so (true), else false. */
     private static boolean refused(Player p) {
         if (allowed(p)) return false;
@@ -915,7 +929,10 @@ public final class DriverModule extends EcoModule {
     // ------------------------------------------------------------------------------------------
 
     public void open(Player p) {
-        if (refused(p)) return;
+        if (!mayManage(p)) {
+            p.sendMessage(Lang.msg("driver.factory-only", "stage", FACTORY_STAGE));
+            return;
+        }
         core.menus().open(p, MENU, new ListMenu());
     }
 
@@ -1047,6 +1064,16 @@ public final class DriverModule extends EcoModule {
         @Override
         public void onAction(MenuView v, String action, ClickType click) {
             Player p = v.player();
+            switch (action) {
+                case "driver:runs", "driver:dispatch" -> {
+                    if (!allowed(p)) {
+                        p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.5f, 1.2f);
+                        v.fail(Lang.mm("driver.drive-admin-only"));
+                        return;
+                    }
+                }
+                default -> { }
+            }
             switch (action) {
                 case "driver:runs" -> {
                     // (the lines go to the chat: never behind the open menu)
