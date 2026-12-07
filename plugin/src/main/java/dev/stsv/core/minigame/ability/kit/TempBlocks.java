@@ -19,7 +19,7 @@ import java.util.logging.Logger;
 /**
  * Blocks an ability puts in the arena for a while (a wall, ice, a cage): only where there is air or something a player
  * walks through, never over the arena's own blocks; each goes back to what was there after its time, when its owner is
- * out, or when the match ends. Every pending one is written to a journal file (data/ability_tempblocks.yml) once a
+ * out, or when the match ends. Every pending one is written to the match's own journal file (data/ability_tempblocks/) once a
  * second while any stand, so a crash leaves nothing: {@link #recover} puts the journal's blocks back on the next start.
  */
 public final class TempBlocks {

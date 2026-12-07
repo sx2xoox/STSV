@@ -71,6 +71,12 @@ public final class STSVPlugin extends JavaPlugin {
         modules = new ModuleManager(this);
         // Order matters: content first (others read it), resource pack last (it needs every item).
         modules.register(database = new DatabaseModule());
+        if (!modules.isEnabled(database)) {
+            // every module after this one needs the DB: stop here instead of a cascade of half-started modules
+            getLogger().severe("DB 를 열지 못해 STSV 를 끕니다. 위 오류를 확인하세요.");
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
         modules.register(new dev.stsv.core.account.AltModule());
         modules.register(backups = new dev.stsv.core.backup.BackupModule());
         modules.register(content = new ContentModule());
@@ -287,7 +293,7 @@ public final class STSVPlugin extends JavaPlugin {
     /** What players own for good (title banners, emotes): the donation shop and /관리자 해금 give them. */
     public dev.stsv.core.unlock.UnlockModule unlocks() { return unlocks; }
     /** Title banners (/칭호's banner tab): owned for good, or all of them for admins; null if it failed to start. */
-    public dev.stsv.core.banner.BannerModule banners() { return banners; }
+    public dev.stsv.core.banner.BannerModule banners() { return modules.isEnabled(banners) ? banners : null; }
     /** 감정표현 (/감정표현, admin test feature): a puppet in the player's skin plays what the game has no animation for. */
     public dev.stsv.core.emote.EmoteModule emotes() { return emotes; }
     /** 탈것 (경찰차, 1톤 트럭, 골프 카트): content plugins set who may drive whose (trust) and where returned ones go (mailbox). */

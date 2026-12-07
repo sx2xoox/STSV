@@ -282,6 +282,8 @@ public record MenuSpec(String id, String title, int rows, NamespacedKey backgrou
                 ConfigurationSection b = bs.getConfigurationSection(k);
                 Look on = look(b, null);
                 ConfigurationSection off = b.getConfigurationSection("off");
+                // 따옴표 없는 off: 는 YAML 1.1 에서 false 로 읽힘 (주인이 고친 예전 파일 대비)
+                if (off == null) off = b.getConfigurationSection("false");
                 buttons.put(k.charAt(0), new Button(k.charAt(0), b.getString("action", ""), on, off == null ? null : look(off, on)));
             }
         }

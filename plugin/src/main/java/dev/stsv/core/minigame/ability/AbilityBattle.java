@@ -181,7 +181,9 @@ public final class AbilityBattle implements Listener, TabExecutor {
     }
 
     private void worldReady(World w) {
-        int n = TempBlocks.recover(journal(), plugin.getLogger());
+        int n = TempBlocks.recover(legacyJournal(), plugin.getLogger());
+        File[] journals = journalDir().listFiles((d, name) -> name.endsWith(".yml"));
+        if (journals != null) for (File f : journals) n += TempBlocks.recover(f, plugin.getLogger());
         if (n > 0) plugin.getLogger().info("[능력자 대전] 지난번에 남은 임시 블록 " + n + "개를 되돌림");
         YamlConfiguration y = YamlConfiguration.loadConfiguration(builtPath());
         built = y.getInt("version") == ArenaPlan.VERSION;
@@ -219,7 +221,17 @@ public final class AbilityBattle implements Listener, TabExecutor {
         return new File(plugin.getDataFolder(), "data/ability_arena_built.yml");
     }
 
-    File journal() {
+    /** One journal per match (the battle and each practice yard run at once; a shared file lost the others' blocks). */
+    File journal(String match) {
+        return new File(journalDir(), match + ".yml");
+    }
+
+    private File journalDir() {
+        return new File(plugin.getDataFolder(), "data/ability_tempblocks");
+    }
+
+    /** The single shared file of earlier versions: still recovered once. */
+    private File legacyJournal() {
         return new File(plugin.getDataFolder(), "data/ability_tempblocks.yml");
     }
 

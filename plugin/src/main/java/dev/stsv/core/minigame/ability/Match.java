@@ -147,7 +147,7 @@ final class Match implements Host {
         // every effect display is also tracked by the scheduler for its owner (a hard lifetime: nothing outlives a match)
         this.stageWorld = new dev.stsv.core.minigame.ability.kit.stage.StageWorld(world, s.fx().viewRange(), (owner, e) -> scheduler.track(owner, e, 20 * 30));
         this.stage = new dev.stsv.core.minigame.ability.kit.stage.StagePlayer(stageWorld, s.fx());
-        this.temp = new TempBlocks(battle.journal(), battle.plugin().getLogger());
+        this.temp = new TempBlocks(battle.journal(mode == Mode.PRACTICE ? "yard" + yard : "battle"), battle.plugin().getLogger());
         this.illusions = new Illusions(battle.plugin());
         this.spawns = mode == Mode.PRACTICE ? List.of(ArenaPlan.yardStart()) : battle.spawns();
     }

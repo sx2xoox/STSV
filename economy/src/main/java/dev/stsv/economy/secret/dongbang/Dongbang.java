@@ -297,7 +297,7 @@ public final class Dongbang extends Secret {
         held.remove(u);
         for (String k : List.of("price", "t", "m10", "h2", "d1", "closes", "bought", "held-s", "notice-at", "found", "news-n", "run", "names",
                 "locked-until", "sold", "sold-at", "x", "z", "news-end", "news-echo", "offer-min", "offer-day",
-                "kx", "p0", "lost-day", "test-solved"))
+                "kx", "p0", "lost-day", "test-solved", "paid"))
             m.remove(this, u, k);
     }
 
@@ -310,6 +310,7 @@ public final class Dongbang extends Secret {
             return;
         }
         begin(p);
+        m.set(this, u, "paid", 0);   // an admin's jump bought nothing: it sells for nothing
         if (stage == 1) return;
         pick(u, () -> {
             if (!p.isOnline()) return;
@@ -1101,14 +1102,18 @@ public final class Dongbang extends Secret {
             return;
         }
         long price = buyPrice();
-        if (!m.core().economy().has(u, price) || !m.core().economy().withdraw(u, price, "secret")) {
+        // a tester's share costs nothing and sells for nothing (a test minute is a day: the price would run to the top)
+        boolean test = m.test(u);
+        if (!test && (!m.core().economy().has(u, price) || !m.core().economy().withdraw(u, price, "secret"))) {
             HudModule.flash(p, Text.mm(line("share.not-enough")));
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.6f, 0.7f);
             return;
         }
         begin(p);
+        m.set(this, u, "paid", test ? 0 : price);
         p.closeInventory();
         p.sendMessage(Text.msg(line("share.bought").replace("{price}", money(price))));
+        if (test) p.sendMessage(Text.msg(TEST_NO_MONEY));
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.6f, 0.6f);
         Bukkit.getScheduler().runTaskLater(eco, () -> {
             if (p.isOnline()) {
@@ -1116,6 +1121,17 @@ public final class Dongbang extends Secret {
                 m.haunt().behind(p, Sound.BLOCK_POINTED_DRIPSTONE_DRIP_WATER, 0.8f, 0.7f);
             }
         }, 60L);
+    }
+
+    private static final String TEST_NO_MONEY = "<yellow>(테스트 · 관리자 단계: 돈은 오가지 않음)";
+
+    /** Was this share bought with real money? Shares from before "paid" was kept count as bought. */
+    private boolean paid(UUID u) {
+        try {
+            return Long.parseLong(m.get(this, u, "paid", "1")) > 0;
+        } catch (NumberFormatException e) {
+            return false;
+        }
     }
 
     private void sell(Player p) {
@@ -1128,14 +1144,17 @@ public final class Dongbang extends Secret {
             return;
         }
         long amount = Math.max(0, Math.round(k.price));
+        // only a share bought with real money, sold outside test mode, pays (not one from test mode or /관리자 비밀 단계)
+        boolean pays = !m.test(u) && paid(u);
         cleanup(u);
         wipe(u);
         m.stage(this, u, 0);
         m.set(this, u, "sold", 1);
         m.set(this, u, "sold-at", now);
-        if (amount > 0) m.core().economy().deposit(u, amount, "secret");
+        if (pays && amount > 0) m.core().economy().deposit(u, amount, "secret");
         p.closeInventory();
         p.sendMessage(Text.msg(line("share.sold").replace("{amount}", money(amount))));
+        if (!pays) p.sendMessage(Text.msg(TEST_NO_MONEY));
         long delay = m.test(u) ? cfg.getLong("sold.test-delay-seconds", 5) : cfg.getLong("sold.delay-seconds", 60);
         Bukkit.getScheduler().runTaskLater(eco, () -> eco.mail().store().send(u, Items.bytes(letter()), "dongbang", System.currentTimeMillis()),
                 Math.max(1, delay) * 20L);

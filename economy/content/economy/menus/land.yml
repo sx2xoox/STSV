@@ -171,14 +171,14 @@ land_vault:
       material: ARROW
       name: "<yellow>◀ 이전 페이지"
       lore: ["<gray>{page} / {pages}"]
-      off: { icon: stsv:gui/prev_off, material: GRAY_DYE, name: "<dark_gray>◀ 첫 페이지" }
+      "off": { icon: stsv:gui/prev_off, material: GRAY_DYE, name: "<dark_gray>◀ 첫 페이지" }
     N:
       action: page:next
       icon: stsv:gui/next
       material: ARROW
       name: "<yellow>다음 페이지 ▶"
       lore: ["<gray>{page} / {pages}"]
-      off: { icon: stsv:gui/next_off, material: GRAY_DYE, name: "<dark_gray>마지막 페이지 ▶" }
+      "off": { icon: stsv:gui/next_off, material: GRAY_DYE, name: "<dark_gray>마지막 페이지 ▶" }
     B:
       action: "land:back"
       icon: stsv:gui/back

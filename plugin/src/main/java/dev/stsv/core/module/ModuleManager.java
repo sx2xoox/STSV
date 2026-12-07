@@ -15,6 +15,8 @@ public final class ModuleManager {
     private final STSVPlugin plugin;
     private final Map<String, StsvModule> modules = new LinkedHashMap<>();
     private final List<StsvModule> enabled = new ArrayList<>();
+    /** Tried once and threw: not tried again (a second enable would register its listeners and timers twice). */
+    private final List<StsvModule> failed = new ArrayList<>();
 
     public ModuleManager(STSVPlugin plugin) {
         this.plugin = plugin;
@@ -31,7 +33,7 @@ public final class ModuleManager {
 
     public void enableAll() {
         for (StsvModule module : modules.values()) {
-            if (!enabled.contains(module)) enable(module);
+            if (!enabled.contains(module) && !failed.contains(module)) enable(module);
         }
     }
 
@@ -40,9 +42,16 @@ public final class ModuleManager {
             module.enable(plugin);
             enabled.add(module);
             plugin.getLogger().info("모듈 활성화: " + module.id());
-        } catch (Exception e) {
+        } catch (Exception | LinkageError e) {
+            failed.add(module);
+            // not disabled here: a half-loaded module's disable() could save its empty state over the real data
             plugin.getLogger().log(Level.SEVERE, "모듈 활성화 실패: " + module.id(), e);
         }
+    }
+
+    /** True once the module started without throwing (and was not disabled since). */
+    public boolean isEnabled(StsvModule module) {
+        return module != null && enabled.contains(module);
     }
 
     /** Reloads all modules in order; returns the ids that failed. */
@@ -63,6 +72,7 @@ public final class ModuleManager {
     public void unregister(String id) {
         StsvModule module = modules.remove(id);
         if (module == null) return;
+        failed.remove(module);
         if (enabled.remove(module)) {
             try {
                 module.disable();
@@ -83,6 +93,7 @@ public final class ModuleManager {
             }
         }
         enabled.clear();
+        failed.clear();
     }
 
     @SuppressWarnings("unchecked")
