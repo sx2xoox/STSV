@@ -239,6 +239,23 @@ class FactoryTest {
         assertTrue(FactoryLayout.roof(0) > FactoryLayout.roof(FactoryLayout.BX0), "a gable");
     }
 
+    @Test
+    void anOldFactoryIsRefittedInPlace() {
+        for (int stage = 1; stage <= 5; stage++) {
+            FactoryLayout.Layout l = FactoryLayout.of(stage);
+            Set<String> barriers = new HashSet<>(), air = new HashSet<>();
+            for (HallLayout.Block b : FactoryLayout.refit(stage)) {
+                (b.data().equals("minecraft:air") ? air : barriers).add(b.x() + "," + b.y() + "," + b.z());
+                assertTrue(b.data().equals("minecraft:air") || b.data().equals("minecraft:barrier"), "only barriers and air: " + b);
+            }
+            for (FactoryLayout.Station st : l.stations()) {
+                if (st.y() >= 0) assertTrue(barriers.contains(st.x() + "," + st.y() + "," + st.z()), "a station becomes a barrier: " + st);
+            }
+            assertTrue(air.contains("6,0,25") && air.contains("9,0,26"), "the old chair and safe go (the office piece draws them)");
+            for (HallLayout.Block b : l.blocks()) assertFalse(air.contains(b.x() + "," + b.y() + "," + b.z()), "never a block of today's layout: " + b);
+        }
+    }
+
     /** The layout as JSON for tools/assetgen/factory_preview.py (written under build/). */
     @Test
     void writesThePreviewJson() throws IOException {

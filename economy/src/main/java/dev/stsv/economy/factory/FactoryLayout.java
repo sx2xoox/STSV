@@ -325,6 +325,30 @@ public final class FactoryLayout {
                 new HallLayout.Point(LINE_X + 0.5, 0.1, 14.5, 0), List.copyOf(b.props));
     }
 
+    /** Which look of the line a factory standing in the world has (Company more "decor"): 2 = the 3D pieces. */
+    public static final String DECOR = "2";
+
+    /**
+     * What turns a factory built before the 3D pieces into today's (without building it again): every barrier of the
+     * stage's layout, and air where an old block stood that a piece now draws (the chair, the safe, the whiteboard, the
+     * robot arms' posts and heads, the packing robot).
+     */
+    public static List<HallLayout.Block> refit(int stage) {
+        Layout l = of(stage);
+        Map<Long, HallLayout.Block> now = new LinkedHashMap<>();
+        for (HallLayout.Block b : l.blocks()) now.put(B.key(b.x(), b.y(), b.z()), b);
+        List<HallLayout.Block> out = new ArrayList<>();
+        for (HallLayout.Block b : l.blocks()) if (b.data().equals("minecraft:barrier")) out.add(b);
+        List<int[]> gone = new ArrayList<>(List.of(new int[]{6, 0, 25}, new int[]{9, 0, 26}));
+        for (int x = 4; x <= 8; x++) for (int y = 1; y <= 2; y++) gone.add(new int[]{x, y, BZ1 - 1});
+        if (stage >= 3) {
+            for (int x : new int[]{CX0 + 2, CX0 + 5}) for (int y = 1; y <= 2; y++) gone.add(new int[]{x, y, 18});
+            gone.add(new int[]{CX1 - 1, 1, 15});
+        }
+        for (int[] g : gone) if (!now.containsKey(B.key(g[0], g[1], g[2]))) out.add(new HallLayout.Block(g[0], g[1], g[2], "minecraft:air"));
+        return out;
+    }
+
     /** The 자동화동 (3단계, right of 1동): x {@value #CX0} .. {@value #CX1}, z {@value #CZ0} .. {@value #CZ1}. */
     public static final int CX0 = 14, CX1 = 21, CZ0 = 13, CZ1 = 25, CWALL = 4;
 

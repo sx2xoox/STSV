@@ -1120,6 +1120,8 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         try {
             job = FactoryBuilder.build(eco, co.owner, co.site, FactoryLayout.of(co.stage, co.name, co.color), undoFile(co.owner),
                     HallBuilder.Settings.of(eco.getConfig()), pct -> progress(p, pct), done -> {
+                        co.more.put("decor", FactoryLayout.DECOR);
+                        changed(co);
                         for (ItemStack r : done.returned()) eco.mail().deliver(co.boss, r, "factory_cleared");
                         Player q = Bukkit.getPlayer(co.boss);
                         if (q != null) q.sendMessage(Lang.msg("factory.built", "name", co.name, "returned", done.returned().size()));
@@ -1979,6 +1981,34 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         if (l != null) l.forEach(Entity::remove);
     }
 
+    /**
+     * A factory built before the 3D line pieces (no more "decor"): once all its chunks are loaded, its old station
+     * blocks become barriers, the blocks a piece now draws go, and its labels come back with the pieces. In place: nothing
+     * else of the lot is touched, nothing is cleared or returned.
+     */
+    private void refitOld() {
+        if (job != null && job.running()) return;
+        for (Company c : companies.values()) {
+            if (c.site == null || FactoryLayout.DECOR.equals(c.more.get("decor"))) continue;
+            World w = Bukkit.getWorld(c.site.world());
+            if (w == null) continue;
+            boolean loaded = true;
+            for (long[] ch : FactoryBuilder.chunks(c.site)) loaded &= w.isChunkLoaded((int) ch[0], (int) ch[1]);
+            if (!loaded) continue;
+            for (HallLayout.Block b : FactoryLayout.refit(c.stage)) {
+                int[] at = c.site.block(b.x(), b.y(), b.z());
+                w.getBlockAt(at[0], at[1], at[2]).setBlockData(Bukkit.createBlockData(c.site.state(b.data())), false);
+            }
+            FactoryBuilder.removeEntities(w, c.owner, c.site);
+            FactoryBuilder.spawnLabels(w, c.owner, c.site, FactoryLayout.of(c.stage, c.name, c.color));
+            c.more.put("decor", FactoryLayout.DECOR);
+            changed(c);
+            refreshStack(c);
+            eco.getLogger().info("[회사] " + c.name + " 공장 라인을 3D 로 바꿈");
+            return;   // one a second
+        }
+    }
+
     /** How many displays the pallet spot shows now: the finished model (1), the pallet and its levels of boxes, or none. */
     private int stackShown(Company c) {
         int levels = c.work.levels(spec.work().boxesPerBatch());
@@ -2110,6 +2140,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             autoStep(c, st);
         }
         staff.tick(companies.values());
+        refitOld();
         // the pallet spots of loaded factories with someone near show their boxes
         for (Company c : companies.values()) {
             if (c.site == null || building(c.owner)) continue;
@@ -2712,6 +2743,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             job = FactoryBuilder.grow(eco, c.owner, c.site, FactoryLayout.of(next, c.name, c.color), undoFile(c.owner),
                     HallBuilder.Settings.of(eco.getConfig()), pct -> progress(p, pct), done -> {
                         c.stage = next;
+                        c.more.put("decor", FactoryLayout.DECOR);
                         changed(c);
                         String title = eco.data("factory.yml").getString("chairman-title");
                         if (next >= spec.maxStage() && title != null && core.profiles() != null) core.profiles().grantTitle(c.boss, title);
