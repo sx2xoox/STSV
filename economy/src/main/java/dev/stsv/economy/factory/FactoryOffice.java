@@ -153,11 +153,19 @@ final class FactoryOffice {
         // the office's jobs
         int max = spec.maxStage();
         button(v, BOARD, Material.WRITABLE_BOOK, null, "factory.oi-board", "factory.oi-board-lore", null, (q, co) -> m.desk.open(q, co));
-        button(v, UPGRADE, Material.BRICKS, null, "factory.oi-upgrade", "factory.oi-upgrade-lore", c.stage >= max ? "factory.oi-off-max" : null,
-                (q, co) -> {
-                    q.closeInventory();
-                    m.upgrade(q, co, false);
-                }, "next", Math.min(max, c.stage + 1));
+        if (c.stage >= FactoryLayout.BIG_STAGE && !FactoryModule.big(c)) {
+            // built before the lot grew (or moved): the land first
+            button(v, UPGRADE, Material.OAK_FENCE, null, "factory.oi-grow", "factory.oi-grow-lore", null, (q, co) -> {
+                q.closeInventory();
+                m.grow(q, co, false);
+            });
+        } else {
+            button(v, UPGRADE, Material.BRICKS, null, "factory.oi-upgrade", "factory.oi-upgrade-lore", c.stage >= max ? "factory.oi-off-max" : null,
+                    (q, co) -> {
+                        q.closeInventory();
+                        m.upgrade(q, co, false);
+                    }, "next", Math.min(max, c.stage + 1));
+        }
         button(v, EQUIP, Material.ANVIL, null, "factory.oi-equip", "factory.oi-equip-lore", st.auto() ? null : "factory.oi-off-stage2",
                 (q, co) -> {
                     q.closeInventory();

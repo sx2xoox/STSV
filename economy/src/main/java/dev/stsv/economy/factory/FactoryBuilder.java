@@ -83,6 +83,8 @@ public final class FactoryBuilder {
     private final List<ItemStack> returned = new ArrayList<>();
     /** hand back cleared builds (planks, glass ...): only for a new factory, never for 증축 (those are the factory's own) */
     private boolean returnBlocks = true;
+    /** while growing onto new land: the old lot (world box); blocks outside it are given back */
+    private int[] ownLot;
     private BufferedWriter out;
     private ChunkQueue loads;
     private BukkitTask task;
@@ -115,10 +117,20 @@ public final class FactoryBuilder {
     /** 증축: builds the next stage over the old one; what it clears is the factory's own, so only chests' contents come back. */
     public static FactoryBuilder grow(Plugin plugin, UUID owner, HallLayout.Site site, FactoryLayout.Layout layout, Path undo,
                                       HallBuilder.Settings settings, IntConsumer progress, Consumer<Built> done) throws IOException {
+        return grow(plugin, owner, site, layout, null, undo, settings, progress, done);
+    }
+
+    /**
+     * 증축 onto more land (the lot grows: old = the lot as it was): the factory's own blocks are not given back, but what
+     * stood on the new land (outside old) is, as when a factory is first built.
+     */
+    public static FactoryBuilder grow(Plugin plugin, UUID owner, HallLayout.Site site, FactoryLayout.Layout layout, HallLayout.Box old, Path undo,
+                                      HallBuilder.Settings settings, IntConsumer progress, Consumer<Built> done) throws IOException {
         FactoryBuilder b = new FactoryBuilder(plugin, owner, site, undo, settings, progress, false);
         b.layout = layout;
         b.built = done;
         b.returnBlocks = false;
+        b.ownLot = old == null ? null : site.box(old);
         b.startBuild();
         return b;
     }
@@ -126,8 +138,14 @@ public final class FactoryBuilder {
     /** Starts taking it away (main thread): its entities, then the blocks back from the undo file (deleted after). */
     public static FactoryBuilder remove(Plugin plugin, UUID owner, HallLayout.Site site, Path undo, HallBuilder.Settings settings,
                                         IntConsumer progress, Consumer<Integer> done) throws IOException {
+        return remove(plugin, owner, site, false, undo, settings, progress, done);
+    }
+
+    /** Takes a factory away from its first lot or the grown one (big). */
+    public static FactoryBuilder remove(Plugin plugin, UUID owner, HallLayout.Site site, boolean big, Path undo, HallBuilder.Settings settings,
+                                        IntConsumer progress, Consumer<Integer> done) throws IOException {
         FactoryBuilder b = new FactoryBuilder(plugin, owner, site, undo, settings, progress, true);
-        b.layout = FactoryLayout.of(1);
+        b.layout = big ? FactoryLayout.of(FactoryLayout.BIG_STAGE, true) : FactoryLayout.of(1);
         b.removed = done;
         if (undo != null && Files.exists(undo)) {
             List<String> lines = Files.readAllLines(undo, StandardCharsets.UTF_8);
@@ -170,7 +188,12 @@ public final class FactoryBuilder {
 
     /** The chunks a factory's bounds touch. */
     public static List<long[]> chunks(HallLayout.Site site) {
-        int[] b = site.box(FactoryLayout.of(1).bounds());
+        return chunks(site, false);
+    }
+
+    /** The chunks of a factory's lot: the first 3 x 2, or grown (big) 4 x 3. */
+    public static List<long[]> chunks(HallLayout.Site site, boolean big) {
+        int[] b = site.box((big ? FactoryLayout.of(FactoryLayout.BIG_STAGE, true) : FactoryLayout.of(1)).bounds());
         List<long[]> out = new ArrayList<>();
         for (int cx = b[0] >> 4; cx <= b[3] >> 4; cx++) for (int cz = b[2] >> 4; cz <= b[5] >> 4; cz++) out.add(new long[]{cx, cz});
         return out;
@@ -198,12 +221,20 @@ public final class FactoryBuilder {
         startLoads();
     }
 
+    /** The chunks this job works in: the layout's lot. */
+    private List<long[]> lot() {
+        int[] b = site.box(layout.bounds());
+        List<long[]> out = new ArrayList<>();
+        for (int cx = b[0] >> 4; cx <= b[3] >> 4; cx++) for (int cz = b[2] >> 4; cz <= b[5] >> 4; cz++) out.add(new long[]{cx, cz});
+        return out;
+    }
+
     private void startLoads() {
         loads = new ChunkQueue(world, settings.gate().most(), c -> {
             c.addPluginChunkTicket(plugin);
             held.add(c);
         });
-        for (long[] c : chunks(site)) loads.add((int) c[0], (int) c[1]);
+        for (long[] c : lot()) loads.add((int) c[0], (int) c[1]);
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
     }
 
@@ -251,7 +282,7 @@ public final class FactoryBuilder {
     }
 
     private boolean entitiesLoaded() {
-        for (long[] c : chunks(site)) {
+        for (long[] c : lot()) {
             if (!world.isChunkLoaded((int) c[0], (int) c[1])) continue;
             if (!world.getChunkAt((int) c[0], (int) c[1]).isEntitiesLoaded()) return false;
         }
@@ -303,7 +334,8 @@ public final class FactoryBuilder {
             for (ItemStack it : c.getInventory().getContents()) if (it != null && !it.isEmpty()) returned.add(it.clone());
             c.getInventory().clear();
         }
-        if (returnBlocks && RoadPreview.cached(b.getType()) != null && b.getType().isItem()) returned.add(new ItemStack(b.getType()));
+        boolean theirs = returnBlocks || (ownLot != null && (b.getX() < ownLot[0] || b.getX() > ownLot[3] || b.getZ() < ownLot[2] || b.getZ() > ownLot[5]));
+        if (theirs && RoadPreview.cached(b.getType()) != null && b.getType().isItem()) returned.add(new ItemStack(b.getType()));
     }
 
     private void record(Block b) throws IOException {
@@ -374,7 +406,7 @@ public final class FactoryBuilder {
     public static List<Entity> tagged(World world, UUID owner, HallLayout.Site site) {
         List<Entity> out = new ArrayList<>();
         String id = owner.toString();
-        for (long[] c : chunks(site)) {
+        for (long[] c : chunks(site, true)) {   // the grown lot holds the first one: a factory's tag is its own
             if (!world.isChunkLoaded((int) c[0], (int) c[1])) continue;
             for (Entity e : world.getChunkAt((int) c[0], (int) c[1]).getEntities()) {
                 if (id.equals(e.getPersistentDataContainer().get(TAG, PersistentDataType.STRING))) out.add(e);

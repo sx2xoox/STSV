@@ -309,7 +309,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         stations.clear();
         for (Company c : companies.values()) {
             if (c.site == null) continue;
-            for (FactoryLayout.Station s : FactoryLayout.of(c.stage).stations()) {
+            for (FactoryLayout.Station s : layout(c).stations()) {
                 int[] w = c.site.block(s.x(), s.y(), s.z());
                 stations.put(new Pos(c.site.world(), w[0], w[1], w[2]), new Hit(c.owner, s.role()));
             }
@@ -402,6 +402,10 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
                 Company c = mine(p);
                 if (c != null) autoIn(p, c);
             }
+            case "부지" -> {
+                Company c = mine(p);
+                if (c != null) grow(p, c, a.length > 1 && a[1].equals("확인"));
+            }
             case "도움말" -> p.sendMessage(Lang.msg("factory.usage"));
             default -> {
                 Company c = current(p);
@@ -415,7 +419,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     }
 
     public List<String> complete(String[] a) {
-        if (a.length == 1) return List.of("정보", "설립", "2공장", "1공장", "이전", "금고", "주문", "계약", "증축", "수입", "설비", "화물차", "부품", "트럭", "자동입고", "도움말");
+        if (a.length == 1) return List.of("정보", "설립", "2공장", "1공장", "이전", "금고", "주문", "계약", "증축", "수입", "설비", "화물차", "부품", "트럭", "자동입고", "부지", "도움말");
         if (a.length == 2 && (a[0].equals("설립") || a[0].equals("2공장"))) return jobWords();
         if (a.length == 4 && (a[0].equals("설립") || a[0].equals("2공장"))) return new ArrayList<>(spec.colors().keySet());
         if (a.length == 2 && a[0].equals("금고")) return List.of("넣기", "빼기");
@@ -467,10 +471,23 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         return Boolean.TRUE.equals(onSecond.get(u)) ? two : one;
     }
 
+    /** Company more key: "4x3" once its lot has grown (4단계 and on: the 물류 창고, the truck yard). */
+    static final String LOT = "lot", GROWN = "4x3";
+
+    /** Does the company's factory stand on the grown lot (4 x 3 chunks)? */
+    static boolean big(Company c) {
+        return c.stage >= FactoryLayout.BIG_STAGE && GROWN.equals(c.more.get(LOT));
+    }
+
+    /** The blocks and stations of the company's factory as it stands. */
+    static FactoryLayout.Layout layout(Company c) {
+        return FactoryLayout.of(c.stage, big(c));
+    }
+
     private static boolean standsOn(Player p, Company c) {
         if (c.site == null || !c.site.world().equals(p.getWorld().getName())) return false;
         int cx = p.getLocation().getBlockX() >> 4, cz = p.getLocation().getBlockZ() >> 4;
-        for (long[] ch : FactoryBuilder.chunks(c.site)) if (ch[0] == cx && ch[1] == cz) return true;
+        for (long[] ch : FactoryBuilder.chunks(c.site, big(c))) if (ch[0] == cx && ch[1] == cz) return true;
         return false;
     }
 
@@ -674,8 +691,9 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         endCarry(c.owner, null);
         dropStack(c.owner);
         try {
-            job = FactoryBuilder.remove(eco, c.owner, at, undoFile(c.owner), HallBuilder.Settings.of(eco.getConfig()), pct -> progress(p, pct), n -> {
+            job = FactoryBuilder.remove(eco, c.owner, at, big(c), undoFile(c.owner), HallBuilder.Settings.of(eco.getConfig()), pct -> progress(p, pct), n -> {
                 c.site = null;
+                c.more.remove(LOT);   // a moved factory stands on a first lot again: /회사 부지 grows it there
                 changed(c);
                 reindex();
                 Player q = Bukkit.getPlayer(c.boss);
@@ -745,7 +763,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         for (Company o : companies.values()) {
             if (o.site == null) continue;
             if (!o.site.world().equals(lot.world())) continue;
-            for (long[] oc : FactoryBuilder.chunks(o.site)) if (oc[0] == c[0] && oc[1] == c[1]) return "factory.why-factory";
+            for (long[] oc : FactoryBuilder.chunks(o.site, big(o))) if (oc[0] == c[0] && oc[1] == c[1]) return "factory.why-factory";
         }
         World w = Bukkit.getWorld(lot.world());
         if (w == null || !w.isChunkLoaded((int) c[0], (int) c[1])) return null;   // too far to look at its ground: checked again when built
@@ -1535,7 +1553,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
 
     private Location stationLoc(Company c, FactoryLayout.Role r) {
         if (c.site == null) return null;
-        FactoryLayout.Station s = FactoryLayout.of(c.stage).station(r);
+        FactoryLayout.Station s = layout(c).station(r);
         World w = Bukkit.getWorld(c.site.world());
         if (s == null || w == null) return null;
         int[] q = c.site.block(s.x(), s.y(), s.z());
@@ -1847,7 +1865,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         if (item.isEmpty() || c.site == null) return 0;
         World w = Bukkit.getWorld(c.site.world());
         if (w == null) return 0;
-        FactoryLayout.Layout l = FactoryLayout.of(c.stage);
+        FactoryLayout.Layout l = layout(c);
         double[] from = c.site.at(l.pallet().x() + 0.5, l.pallet().y(), l.pallet().z() + 0.5);
         HallLayout.Box sb = l.ship();
         double[] to = c.site.at((sb.minX() + sb.maxX() + 1) / 2.0, 0, (sb.minZ() + sb.maxZ() + 1) / 2.0);
@@ -1890,9 +1908,10 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             }
             for (org.bukkit.entity.Display d : c.shown) d.teleport(front);
             HallLayout.Site s = c.company.site;
-            FactoryLayout.Layout lay = FactoryLayout.of(c.company.stage);
+            FactoryLayout.Layout lay = layout(c.company);
             int[] ship = s.box(lay.ship());
-            int[] lot = s.box(new HallLayout.Box(FactoryLayout.X0, -2, 0, FactoryLayout.X1, FactoryLayout.CLEAR_TOP, FactoryLayout.Z1));
+            HallLayout.Box lb = lay.bounds();
+            int[] lot = s.box(new HallLayout.Box(lb.minX(), -2, lb.minZ(), lb.maxX(), FactoryLayout.CLEAR_TOP, lb.maxZ()));
             if (in(l, ship)) {
                 endCarry(e.getKey(), p);
                 continue;
@@ -2010,14 +2029,14 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             World w = Bukkit.getWorld(c.site.world());
             if (w == null) continue;
             boolean loaded = true;
-            for (long[] ch : FactoryBuilder.chunks(c.site)) loaded &= w.isChunkLoaded((int) ch[0], (int) ch[1]);
+            for (long[] ch : FactoryBuilder.chunks(c.site, big(c))) loaded &= w.isChunkLoaded((int) ch[0], (int) ch[1]);
             if (!loaded) continue;
             for (HallLayout.Block b : FactoryLayout.refit(c.stage)) {
                 int[] at = c.site.block(b.x(), b.y(), b.z());
                 w.getBlockAt(at[0], at[1], at[2]).setBlockData(Bukkit.createBlockData(c.site.state(b.data())), false);
             }
             FactoryBuilder.removeEntities(w, c.owner, c.site);
-            FactoryBuilder.spawnLabels(w, c.owner, c.site, FactoryLayout.of(c.stage, c.name, c.color));
+            FactoryBuilder.spawnLabels(w, c.owner, c.site, FactoryLayout.of(c.stage, c.name, c.color, big(c)));
             c.more.put("decor", FactoryLayout.DECOR);
             changed(c);
             refreshStack(c);
@@ -2043,7 +2062,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         if (!c.work.busy() || levels == 0) return;
         World w = Bukkit.getWorld(c.site.world());
         if (w == null) return;
-        FactoryLayout.Layout l = FactoryLayout.of(c.stage);
+        FactoryLayout.Layout l = layout(c);
         double[] at = c.site.at(l.pallet().x(), l.pallet().y(), l.pallet().z());
         if (!w.isChunkLoaded((int) Math.floor(at[0]) >> 4, (int) Math.floor(at[2]) >> 4)) return;
         // done: the finished pallet itself (its 3D model); filling: a wooden pallet on the scale, the boxes on it
@@ -2760,7 +2779,13 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
                 case 4 -> "factory.upgrade-what-4";
                 default -> "factory.upgrade-what-5";
             }));
+            if (next >= FactoryLayout.BIG_STAGE && !big(c) && !landReport(p, c)) return;
             p.sendMessage(button("factory.btn-upgrade-go", q -> upgrade(q, c, true)));
+            return;
+        }
+        boolean grows = next >= FactoryLayout.BIG_STAGE && !big(c);
+        if (grows && !growProblems(p, c).isEmpty()) {
+            landReport(p, c);
             return;
         }
         if (job != null && job.running()) {
@@ -2784,11 +2809,14 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         if (material != null && st.materials() > 0) Items.remove(p.getInventory(), x -> Items.plain(x, material), st.materials());
         dropStack(c.owner);
         try {
-            job = FactoryBuilder.grow(eco, c.owner, c.site, FactoryLayout.of(next, c.name, c.color), undoFile(c.owner),
+            job = FactoryBuilder.grow(eco, c.owner, c.site, FactoryLayout.of(next, c.name, c.color, grows || big(c)),
+                    grows ? FactoryLayout.of(1).bounds() : null, undoFile(c.owner),
                     HallBuilder.Settings.of(eco.getConfig()), pct -> progress(p, pct), done -> {
                         c.stage = next;
                         c.more.put("decor", FactoryLayout.DECOR);
+                        if (grows) c.more.put(LOT, GROWN);
                         changed(c);
+                        reindex();
                         String title = eco.data("factory.yml").getString("chairman-title");
                         if (next >= spec.maxStage() && title != null && core.profiles() != null) core.profiles().grantTitle(c.boss, title);
                         for (ItemStack r : done.returned()) eco.mail().deliver(c.boss, r, "factory_cleared");
@@ -2799,6 +2827,101 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
                         eco.getLogger().info("[회사] " + c.name + " " + next + "단계 증축");
                     });
             p.sendMessage(Lang.msg("factory.upgrading", "stage", next));
+        } catch (IOException | IllegalArgumentException e) {
+            p.sendMessage(Lang.msg("factory.error", "error", String.valueOf(e.getMessage())));
+        }
+    }
+
+    /** The grown lot's new chunks (those the first lot does not hold), in order. */
+    private List<long[]> newChunks(Company c) {
+        List<long[]> old = FactoryBuilder.chunks(c.site, false), out = new ArrayList<>();
+        for (long[] ch : FactoryBuilder.chunks(c.site, true)) {
+            boolean had = false;
+            for (long[] o : old) had |= o[0] == ch[0] && o[1] == ch[1];
+            if (!had) out.add(ch);
+        }
+        return out;
+    }
+
+    /** What is wrong with the grown lot's new chunks for this player: chunk x, z and the reason's message key. */
+    List<String[]> growProblems(Player p, Company c) {
+        List<String[]> out = new ArrayList<>();
+        if (c.site == null) return out;
+        Lot here = new Lot(c.site.world(), 0, 0, 0, c.site.y());
+        for (long[] ch : newChunks(c)) {
+            String why = chunkProblem(p, here, ch);
+            if (why != null) out.add(new String[]{String.valueOf(ch[0]), String.valueOf(ch[1]), why});
+        }
+        return out;
+    }
+
+    /** Tells the player about the land the lot grows onto: all theirs (true), or which chunks are not (false). */
+    private boolean landReport(Player p, Company c) {
+        List<long[]> more = newChunks(c);
+        List<String[]> bad = growProblems(p, c);
+        if (bad.isEmpty()) {
+            p.sendMessage(Lang.msg("factory.grow-land-ok", "count", more.size()));
+            return true;
+        }
+        p.sendMessage(Lang.msg("factory.grow-land-bad", "count", more.size(), "bad", bad.size()));
+        for (String[] b : bad) {
+            int x = Integer.parseInt(b[0]) * 16 + 8, z = Integer.parseInt(b[1]) * 16 + 8;
+            p.sendMessage(Lang.msg("factory.grow-land-line", "x", x, "z", z, "why", Lang.raw(b[2])));
+        }
+        return false;
+    }
+
+    /**
+     * /회사 부지: a factory already at 4단계 or more (built before the lot grew, or moved) grows onto its 4 x 3 chunks
+     * (the 물류 창고, the truck yard), free: the land is the price.
+     */
+    void grow(Player p, Company c, boolean go) {
+        if (c.site == null) {
+            p.sendMessage(Lang.msg("factory.upgrade-moving"));
+            return;
+        }
+        if (big(c)) {
+            p.sendMessage(Lang.msg("factory.grow-done-already"));
+            return;
+        }
+        if (c.stage < FactoryLayout.BIG_STAGE) {
+            p.sendMessage(Lang.msg("factory.grow-later", "stage", FactoryLayout.BIG_STAGE));
+            return;
+        }
+        if (!go) {
+            p.sendMessage(Lang.msg("factory.grow-head"));
+            if (landReport(p, c)) p.sendMessage(button("factory.btn-grow-go", q -> grow(q, c, true)));
+            return;
+        }
+        if (job != null && job.running()) {
+            p.sendMessage(Lang.msg("factory.builder-busy"));
+            return;
+        }
+        for (Carry o : carries.values()) {
+            if (o.company == c) {
+                p.sendMessage(Lang.msg("factory.upgrade-carrying"));
+                return;
+            }
+        }
+        if (!growProblems(p, c).isEmpty()) {
+            landReport(p, c);
+            return;
+        }
+        dropStack(c.owner);
+        try {
+            job = FactoryBuilder.grow(eco, c.owner, c.site, FactoryLayout.of(c.stage, c.name, c.color, true), FactoryLayout.of(1).bounds(),
+                    undoFile(c.owner), HallBuilder.Settings.of(eco.getConfig()), pct -> progress(p, pct), done -> {
+                        c.more.put(LOT, GROWN);
+                        c.more.put("decor", FactoryLayout.DECOR);
+                        changed(c);
+                        reindex();
+                        for (ItemStack r : done.returned()) eco.mail().deliver(c.boss, r, "factory_cleared");
+                        refreshStack(c);
+                        Player q = Bukkit.getPlayer(c.boss);
+                        if (q != null) q.sendMessage(Lang.msg("factory.grown", "name", c.name, "returned", done.returned().size()));
+                        eco.getLogger().info("[회사] " + c.name + " 부지를 4 x 3 청크로 넓힘");
+                    });
+            p.sendMessage(Lang.msg("factory.growing"));
         } catch (IOException | IllegalArgumentException e) {
             p.sendMessage(Lang.msg("factory.error", "error", String.valueOf(e.getMessage())));
         }
@@ -2893,7 +3016,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             return;
         }
         try {
-            job = FactoryBuilder.remove(eco, c.owner, c.site, undoFile(c.owner), HallBuilder.Settings.of(eco.getConfig()), null, n -> gone.run());
+            job = FactoryBuilder.remove(eco, c.owner, c.site, big(c), undoFile(c.owner), HallBuilder.Settings.of(eco.getConfig()), null, n -> gone.run());
             s.sendMessage(Lang.msg("factory.taking-down"));
         } catch (IOException e) {
             s.sendMessage(Lang.msg("factory.error", "error", e.getMessage()));

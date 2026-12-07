@@ -2,7 +2,7 @@
 Preview of a 공장 (economy: FactoryLayout) as the plugin builds it, drawn from the layout itself, cut open (no roof, no
 front walls) so the line inside shows:
 
-    cd economy && ./gradlew test --tests '*FactoryTest*'   # writes economy/build/factory_<stage>.json
+    cd economy && ./gradlew test --tests '*FactoryTest*'   # writes economy/build/factory_<stage>.json (and _big from 4단계)
     python3 tools/assetgen/factory_preview.py [stage] [out.png]   # tools/assetgen/build/factory_<stage>_preview.png
 
 Blocks are plain-coloured cubes (dock_preview's colours and shapes); the line's pieces are the pack's own models
@@ -62,6 +62,11 @@ def main(stage, out):
         {"x": 0, "y": 0, "w": W, "h": H, "az": 20, "el": 40, "k": 1.25, "radius": 26 * 16, "fov": 40, "far": 30000, "center": [0, 2 * 16, 20 * 16]},
         {"x": W, "y": 0, "w": W, "h": H, "az": -25, "el": 30, "k": 1.2, "radius": 9 * 16, "fov": 40, "far": 30000, "center": [5 * 16, 1.5 * 16, 20 * 16]},
     ]
+    if str(stage).endswith("_big"):   # the grown lot (4 x 3 chunks): the whole of it, and the 물류 창고
+        views = [
+            {"x": 0, "y": 0, "w": W, "h": H, "az": 20, "el": 45, "k": 1.25, "radius": 40 * 16, "fov": 40, "far": 40000, "center": [-8 * 16, 2 * 16, 24 * 16]},
+            {"x": W, "y": 0, "w": W, "h": H, "az": 10, "el": 35, "k": 1.2, "radius": 20 * 16, "fov": 40, "far": 40000, "center": [-8 * 16, 1.5 * 16, 38 * 16]},
+        ]
     BUILD.mkdir(exist_ok=True)
     src = BUILD / f"factory_{stage}.preview.json"
     src.write_text(json.dumps({"textures": textures, "elements": els, "grid": False, "views": views, "size": [W * 2, H]}))
@@ -70,5 +75,5 @@ def main(stage, out):
 
 
 if __name__ == "__main__":
-    st = int(sys.argv[1]) if len(sys.argv) > 1 else 3
+    st = sys.argv[1] if len(sys.argv) > 1 else "3"   # a stage, or e.g. 4_big (the grown lot)
     main(st, Path(sys.argv[2]) if len(sys.argv) > 2 else BUILD / f"factory_{st}_preview.png")

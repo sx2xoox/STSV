@@ -240,6 +240,74 @@ class FactoryTest {
     }
 
     @Test
+    void fromTheFourthStageTheLotGrowsToTwelveChunksAroundTheOldOne() {
+        for (int facing = 0; facing < 4; facing++) {
+            for (int[] gate : new int[][]{{0, 0}, {-7, 13}, {120, -45}}) {
+                HallLayout.Site site = FactoryLayout.site("world", gate[0], gate[1], 70, facing);
+                Set<String> small = new HashSet<>(), big = new HashSet<>();
+                for (long[] c : FactoryBuilder.chunks(site, false)) small.add(c[0] + "," + c[1]);
+                for (long[] c : FactoryBuilder.chunks(site, true)) big.add(c[0] + "," + c[1]);
+                assertEquals(6, small.size());
+                assertEquals(12, big.size(), "4 x 3 chunks, facing " + facing);
+                assertTrue(big.containsAll(small), "the first lot stays inside, facing " + facing);
+                int[] box = site.box(FactoryLayout.of(FactoryLayout.BIG_STAGE, true).bounds());
+                assertEquals(0, Math.floorMod(box[0], 16));
+                assertEquals(0, Math.floorMod(box[2], 16));
+                assertEquals(15, Math.floorMod(box[3], 16));
+                assertEquals(15, Math.floorMod(box[5], 16));
+            }
+        }
+        // under 4단계 there is no grown lot
+        assertEquals(FactoryLayout.of(3).bounds(), FactoryLayout.of(3, true).bounds());
+    }
+
+    @Test
+    void theGrownLotHasTheWarehouseTheTruckGateAndKeepsTheFactory() {
+        for (int stage = FactoryLayout.BIG_STAGE; stage <= 5; stage++) {
+            FactoryLayout.Layout l = FactoryLayout.of(stage, "금빛농산", "#3d7be0", true), first = FactoryLayout.of(stage);
+            Map<String, String> blocks = new TreeMap<>();
+            for (HallLayout.Block b : l.blocks()) {
+                assertTrue(b.x() >= FactoryLayout.X0 && b.x() <= FactoryLayout.XB1 && b.z() >= 0 && b.z() <= FactoryLayout.ZB1, "in the lot: " + b);
+                assertTrue(b.y() <= FactoryLayout.CLEAR_TOP, "under the cleared height: " + b);
+                assertNull(blocks.put(b.x() + "," + b.y() + "," + b.z(), b.data()), "one block per place: " + b);
+                for (int f = 0; f < 4; f++) assertNotNull(HallLayout.rotate(b.data(), f));
+            }
+            for (FactoryLayout.Station s : l.stations()) {
+                if (s.y() >= 0) assertEquals("minecraft:barrier", blocks.get(s.x() + "," + s.y() + "," + s.z()), "a station under a piece: " + s);
+            }
+            for (FactoryLayout.Prop pr : l.props()) {
+                assertTrue(Files.exists(Path.of("content/economy/models/" + pr.model() + ".bbmodel")), "a drawn model: " + pr.model());
+                assertTrue(pr.x() > FactoryLayout.X0 && pr.x() < FactoryLayout.XB1 && pr.z() > 0 && pr.z() < FactoryLayout.ZB1, "in the lot: " + pr);
+            }
+            // the factory itself is the same: every station and piece of the first lot is still there
+            for (FactoryLayout.Station s : first.stations()) assertTrue(l.stations().contains(s), "kept: " + s);
+            assertTrue(l.props().containsAll(first.props()));
+            // more 입고장 (the warehouse racks) and a second 출하 랙
+            assertTrue(l.stations().stream().filter(s -> s.role() == FactoryLayout.Role.STOCK).count()
+                    > 3 * first.stations().stream().filter(s -> s.role() == FactoryLayout.Role.STOCK).count());
+            assertTrue(l.stations().stream().anyMatch(s -> s.role() == FactoryLayout.Role.RACK && s.z() > FactoryLayout.Z1));
+            // the old fence is gone where the lot grew, both gates are open, the docks are open onto a clear apron
+            for (int z = 1; z < FactoryLayout.Z1; z++) assertNull(blocks.get(FactoryLayout.X1 + ",0," + z), "old right fence " + z);
+            for (int x = FactoryLayout.X0 + 1; x < FactoryLayout.X1; x++) {
+                String at = blocks.get(x + ",0," + FactoryLayout.Z1);
+                assertTrue(at == null || !at.contains("iron_bars"), "old back fence " + x);
+            }
+            for (int x = -5; x <= 4; x++) assertNull(blocks.get(x + ",0,0"), "gate " + x);
+            for (int x = FactoryLayout.TG0; x <= FactoryLayout.TG1; x++) {
+                assertNull(blocks.get(x + ",0,0"), "truck gate " + x);
+                for (int z = 1; z <= 33; z++) assertNull(blocks.get(x + ",0," + z), "the road is clear " + x + "," + z);
+            }
+            for (int[] d : FactoryLayout.DOCKS) {
+                for (int x = d[0]; x <= d[1]; x++) {
+                    for (int y = 0; y <= 3; y++) assertNull(blocks.get(x + "," + y + "," + FactoryLayout.WZ0), "dock " + x + "," + y);
+                    for (int z = 29; z < FactoryLayout.WZ0; z++) assertNull(blocks.get(x + ",0," + z), "apron " + x + "," + z);
+                }
+            }
+            assertTrue(l.labels().stream().anyMatch(t -> t.text().contains("물류 창고")));
+        }
+    }
+
+    @Test
     void anOldFactoryIsRefittedInPlace() {
         for (int stage = 1; stage <= 5; stage++) {
             FactoryLayout.Layout l = FactoryLayout.of(stage);
@@ -259,11 +327,12 @@ class FactoryTest {
     /** The layout as JSON for tools/assetgen/factory_preview.py (written under build/). */
     @Test
     void writesThePreviewJson() throws IOException {
-        for (int stage = 1; stage <= 5; stage++) previewJson(stage);
+        for (int stage = 1; stage <= 5; stage++) previewJson(stage, false);
+        for (int stage = FactoryLayout.BIG_STAGE; stage <= 5; stage++) previewJson(stage, true);
     }
 
-    private void previewJson(int stage) throws IOException {
-        FactoryLayout.Layout l = FactoryLayout.of(stage, "금빛농산", "#3d7be0");
+    private void previewJson(int stage, boolean big) throws IOException {
+        FactoryLayout.Layout l = FactoryLayout.of(stage, "금빛농산", "#3d7be0", big);
         StringBuilder sb = new StringBuilder("{\"blocks\":[");
         boolean first = true;
         for (HallLayout.Block b : l.blocks()) {
@@ -286,7 +355,7 @@ class FactoryTest {
             sb.append('[').append(pr.x()).append(',').append(pr.y()).append(',').append(pr.z()).append(",\"").append(pr.model()).append("\",").append(pr.yaw()).append(']');
         }
         sb.append("]}");
-        Path out = Path.of("build", "factory_" + stage + ".json");
+        Path out = Path.of("build", "factory_" + stage + (big ? "_big" : "") + ".json");
         Files.createDirectories(out.getParent());
         Files.writeString(out, sb.toString());
         assertTrue(Files.size(out) > 1000);

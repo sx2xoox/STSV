@@ -1692,7 +1692,7 @@ drop-log:
     removed: "서버가 치움"
 
 factory:
-  usage: "<gray>/회사 · 설립 <직업> <이름> [색] · 2공장 · 1공장 · 주문 <소|중|대|기본|중급|고급> · 계약 · 증축 · 자동입고 · 수입 [개수] · 설비 · 화물차 · 부품 · 트럭 · 금고 [넣기|빼기 <금액>] · 이전"
+  usage: "<gray>/회사 · 설립 <직업> <이름> [색] · 2공장 · 1공장 · 주문 <소|중|대|기본|중급|고급> · 계약 · 증축 · 자동입고 · 수입 [개수] · 설비 · 화물차 · 부품 · 트럭 · 부지 · 금고 [넣기|빼기 <금액>] · 이전"
   none: "<gray>아직 회사가 없어요. <white>/회사 설립 <직업> <이름> [색]</white> 으로 공장 설계도부터 받으세요."
   kind-open: "  <color:{color}>■</color> <white>{factory}</white> <gray>({job} Lv35 승급) <green>세울 수 있음"
   kind-locked: "  <dark_gray>■ {factory} ({job} Lv35 승급 필요)"
@@ -1787,6 +1787,8 @@ factory:
   oi-board-lore: ["<gray>이번 주 바이어들의 주문 · 받은 계약"]
   oi-upgrade: "<aqua>증축"
   oi-upgrade-lore: ["<gray>{next}단계로 넓히기 · 값과 재료 보기"]
+  oi-grow: "<green>부지 넓히기"
+  oi-grow-lore: ["<gray>4 × 3 청크로 · 물류 창고 · 화물 출입구", "<gray>필요한 건 넓힐 땅뿐"]
   oi-equip: "<aqua>설비 강화"
   oi-equip-lore: ["<gray>컨베이어 · 가공기 · 포장기 손보기"]
   oi-truck: "<aqua>대형 카고 트럭"
@@ -1911,7 +1913,7 @@ factory:
   upgrade-cost: "<gray>값 <gold>{cost} G</gold> + {item} ×{count} · 하루 유지비 {upkeep} G"
   upgrade-what-2: "<gray>옆에 <white>포장동</white>이 붙고 컨베이어가 ① 투입 · ② 가공을 알아서 함 (접속 중) · 대기 선반 12판 · 출하장 캐노피 · 철판 간판 · 계약 값 ×1.08"
   upgrade-what-3: "<gray>오른쪽에 <white>자동화동</white> · 직원이 ① ~ ④ 전부 돌림 (포장 · 지게차까지) · 나가 있어도 12시간 · <white>수입 원자재</white> 하루 200만 · 대기 선반 24판 · 계약 값 ×1.18"
-  upgrade-what-4: "<gray>원료 사일로 · 출하장 크레인 · <white>하루 종일 가동</white> · 수입 하루 500만 · 대형 계약 · <white>정기 화물차</white> (09시 · 21시 자동 출하) · 계약 값 ×1.27"
+  upgrade-what-4: "<gray>부지가 <white>4 × 3 청크</white>로 넓어짐: 뒤쪽 <white>물류 창고</white> (입고장 랙 3개 · 출하 랙 하나 더) · 오른쪽 화물 출입구와 도로 · 원료 사일로 · 출하장 크레인 · <white>하루 종일 가동</white> · 수입 하루 500만 · 대형 계약 · <white>정기 화물차</white> (09시 · 21시 자동 출하) · 계약 값 ×1.27"
   upgrade-what-5: "<gray>유리 <white>본사 건물</white> · 수입 하루 1,000만 · 칭호 <gold>[회장]</gold> · 계약 값 ×1.35"
   autoin-locked: "<red>자동 입고는 2단계 공장부터예요."
   import-locked: "<red>수입 원자재는 3단계 공장부터예요."
@@ -1971,6 +1973,16 @@ factory:
   truck-cost: "<gray>값 <gold>{cost} G</gold> + {part} ×{count} · 운전에는 <#ff6b6b>대형 면허</#ff6b6b> 필요 · 짐칸엔 공장 팔레트만"
   truck-bought: "{name} <white>출고!</white> <gray>우클릭으로 세우고 팔레트를 실어 보세요"
   upgrading: "<gray>{stage}단계 공사를 시작했어요. 다 되면 알려 드릴게요."
+  # 부지 넓히기 (4단계부터 4 × 3 청크)
+  grow-land-ok: "<green>✔ 넓힐 땅 {count}청크가 모두 내 땅이에요."
+  grow-land-bad: "<red>넓힐 땅 {count}청크 중 {bad}청크가 아직 안 돼요.</red> <gray>땅을 사 두고 다시 오세요."
+  grow-land-line: "  <gray>x <white>{x}</white> · z <white>{z}</white> 언저리 <dark_gray>—</dark_gray> <red>{why}"
+  grow-head: "<gold>부지 넓히기 <gray>— 공장 오른쪽 한 줄 · 뒤쪽 한 줄 (4 × 3 청크). 물류 창고와 화물 출입구가 생겨요. 돈은 안 들어요."
+  grow-later: "<red>부지는 {stage}단계 공장부터 넓힐 수 있어요."
+  grow-done-already: "<gray>이미 넓힌 부지예요."
+  btn-grow-go: "<hover:show_text:'바로 짓기 시작'><green><b>[넓히기]</b></green></hover>"
+  growing: "<gray>부지 공사를 시작했어요. 다 되면 알려 드릴게요."
+  grown: "<gold>[{name}]</gold> <white>물류 창고 완공!</white> <gray>새 땅에 있던 블록 {returned}묶음은 우편으로 보냈어요."
   upgraded: "<gold>[{name}]</gold> <white>{stage}단계 {what}</white> <gray>완공!"
   announce-upgrade: "<gold>{player}</gold><gray>님의 <gold>[{name}]</gold> 이(가) <white>{stage}단계 {what}</white>(으)로 커졌습니다!"
   admin-usage: "<red>/관리자 회사 {usage}"
