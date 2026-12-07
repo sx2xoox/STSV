@@ -25,29 +25,25 @@ drawing's z is flipped once here (Lz) and nothing else has to think about it.
 """
 
 from stsv_assets import presets
-from stsv_assets.bake import BModel, Paint, cyl
+from stsv_assets.bake import Paint, cyl
+from models.unflicker import FlickerFree
+from models.marks import Rule, marks
 
 S = 4
 
 
 class Lz:
-    """A BModel drawn in the lot's frame (z flipped)."""
+    """A BModel drawn in the lot's frame (z flipped); boxes that would flicker are moved apart (models/unflicker.py)."""
 
     def __init__(self, name, gui=0.25):
-        self.m = BModel(name, floor=0, shift=(8, -8, 8), scale=S)
+        self.m = FlickerFree(name, floor=0, shift=(8, -8, 8), scale=S)
         self.m.display = presets.furniture(gui_scale=gui)
 
     def group(self, g):
         self.m.group(g)
 
-    n = 0
-
     def box(self, name, a, b, paint):
-        # every box grows by its own hair (0.04 .. 0.24 px) so touching boxes never share a face plane (no flicker)
-        Lz.n += 1
-        e = 0.03 * (1 + Lz.n % 9)
-        y0 = 0.02 * (Lz.n % 7) if a[1] <= 0 else a[1] - e     # nothing goes under the floor
-        self.m.box(name, (a[0] - e, y0, -b[2] - e), (b[0] + e, b[1] + e, -a[2] + e), paint)
+        self.m.box(name, (a[0], a[1], -b[2]), (b[0], b[1], -a[2]), paint)
 
     def cyl(self, name, c, d, lo, hi, paint, axis="y"):
         if axis == "y":
@@ -111,56 +107,70 @@ def _pallet(L, x, y, z, w=14, d=14):
 # 입고장: 7 wide (x -56..56), 1 deep (z -8..8), two levels and a top beam
 # ================================================================================================
 
+def _pal(L, x, y, z, w, d=12):
+    """A pallet in one box: the deck boards and the gaps under them painted on its sides."""
+    L.box("pallet", (x, y, z), (x + w, y + 2.5, z + d),
+          Paint("wood", 2, "planks", axis="x", width=3, decal=marks(Rule("side", ("wood_dark", 0), y=(0.0, 0.55), x=(0.12, 0.45)),
+                                                                    Rule("side", ("wood_dark", 0), y=(0.0, 0.55), x=(0.55, 0.88)),
+                                                                    Rule("side", ("wood_dark", 0), y=(0.0, 0.55), z=(0.12, 0.45)),
+                                                                    Rule("side", ("wood_dark", 0), y=(0.0, 0.55), z=(0.55, 0.88)))))
+    return y + 2.5
+
+
+def _round(L, name, cx, cz, d, lo, hi, paint):
+    """A drum standing up in two crossed boxes."""
+    a, b = d / 2, d / 2 * 0.62
+    L.box(name, (cx - a, lo, cz - b), (cx + a, hi, cz + b), paint)
+    L.box(name, (cx - b, lo, cz - a), (cx + b, hi, cz + a), paint)
+
+
 def stock_rack():
     L = Lz("factory_stock_rack", gui=0.12)
     L.group("frame")
     for x in (-56, -19, 18, 54):
         for z in (-7, 5):
-            L.box("upright", (x, 0, z), (x + 2, 40, z + 2), RACK_BLUE)
-        for y in (6, 18, 30):
-            L.box("brace", (x, y, -6), (x + 2, y + 1, 6), RACK_BLUE)
-        L.box("foot", (x - 1, 0, -8), (x + 3, 1, 8), STEEL_D)
-    for y in (1, 19, 37):
+            L.box("upright", (x, 0, z), (x + 2, 40, z + 2), RACK_BLUE(decal=marks(Rule("side", ("police_blue", 0), y=(0.4, 0.6, 10)))))
+        L.box("brace", (x, 12, -5), (x + 2, 13, 5), RACK_BLUE)
+    signs = marks(Rule("side", ("police_blue", 3), x=(0.13, 0.19), y=(0.1, 0.9)), Rule("side", ("sign_green", 2), x=(0.48, 0.54), y=(0.1, 0.9)),
+                  Rule("side", ("signal_red", 2), x=(0.83, 0.89), y=(0.1, 0.9)))
+    for y in (19, 37):
         for z in (-8, 6):
-            L.box("beam", (-54.5, y, z), (54.5, y + 2.5, z + 2), BEAM_ORANGE)
-    L.box("deck", (-55, 19, -6), (55, 19.5, 6), STEEL)
+            L.box("beam", (-54.5, y, z), (54.5, y + 2.5, z + 2), BEAM_ORANGE(decal=signs) if y == 37 and z == -8 else BEAM_ORANGE)
+    L.box("deck", (-55, 21.5, -6), (55, 22, 6), STEEL)
     L.group("goods")
-    # bay 1 (left): rice sacks on a pallet, a crate above
-    top = _pallet(L, -52, 3.5, -6, 14, 12)
-    for i, (x, z) in enumerate(((-51, -5), (-44, -5), (-51, 0), (-44, 0))):
-        L.box("sack", (x, top, z), (x + 6.5, top + 4, z + 5), BURLAP)
-    L.box("sack", (-49, top + 4, -4), (-41, top + 8, 4), Paint("burlap", 3, "weave"))
-    top2 = _pallet(L, -36, 3.5, -6, 14, 12)
-    _goods_crate(L, -35, top2, -5, 12, 10, 10, CARTON)
-    _goods_crate(L, -52, 21.5, -5, 12, 10, 12, Paint("wood", 1, "planks", axis="y", width=4))
-    for x in (-37, -30):
-        L.cyl("drum", (x + 3, 0), 6, 21.5, 31, DRUM_BLUE)
-        L.box("drum_lid", (x + 1.5, 31, -1.5), (x + 4.5, 31.5, 1.5), STEEL_L)
-    # bay 2 (middle): cartons wrapped in film, a pallet of steel coils above
-    top = _pallet(L, -16, 3.5, -6, 15, 12)
-    L.box("cartons", (-15, top, -5), (-2, top + 11, 5), CARTON)
-    L.box("film", (-15.25, top + 1, -5.25), (-1.75, top + 10, 5.25), FILM)
-    top = _pallet(L, 1, 3.5, -6, 15, 12)
-    for (x, h) in ((2, 6), (9, 9)):
+    # bay 1 (left): rice sacks and a crate below, a crate and two blue drums above
+    top = _pal(L, -52, 0.5, -6, 14)
+    L.box("sacks", (-51.5, top, -5.5), (-38.5, top + 5, 5.5), BURLAP(decal=marks(Rule("side", ("burlap", 1), x=(0.0, 0.06, 2)), Rule("up", ("burlap", 1), x=(0.0, 0.06, 2)))))
+    L.box("sack", (-49, top + 5, -4), (-41, top + 8.5, 4), Paint("burlap", 3, "weave", decal=marks(Rule("up", ("signal_red", 1), x=(0.3, 0.7), z=(0.3, 0.7)))))
+    top = _pal(L, -36, 0.5, -6, 14)
+    _goods_crate(L, -35, top, -5, 12, 10, 12, CARTON)
+    _goods_crate(L, -52, 22, -5, 12, 10, 12, Paint("wood", 1, "planks", axis="y", width=4), strap=False)
+    for x in (-34, -27):
+        _round(L, "drum", x, 0, 6, 22, 32, DRUM_BLUE(decal=marks(Rule("side", ("iron", 1), y=(0.28, 0.36)), Rule("side", ("iron", 1), y=(0.66, 0.74)),
+                                                                Rule("up", ("steel", 3), x=(0.6, 0.8), z=(0.6, 0.8)))))
+    # bay 2 (middle): cartons wrapped in film and loose cartons below, a pallet of steel coils above
+    top = _pal(L, -16, 0.5, -6, 15)
+    L.box("cartons", (-15, top, -5), (-2, top + 12, 5),
+          CARTON(decal=marks(Rule("side", ("glass", 3), y=(0.08, 0.92), x=(0.0, 0.18, 3)), Rule("side", ("clay", 1), y=(0.0, 0.04, 3)))))
+    top = _pal(L, 1, 0.5, -6, 15)
+    for (x, h) in ((2, 8), (9, 12)):
         _goods_crate(L, x, top, -5, 6, 10, h, CARTON_D, strap=False)
-    top = _pallet(L, -14, 21.5, -6, 26, 12)
+    top = _pal(L, -14, 22, -6, 26)
     for x in (-12, -2, 8):
-        L.cyl("coil", (top + 4, 0), 9, x, x + 7, Paint("steel", 2, "grain", axis="x"), axis="x")
-    # bay 3 (right): red drums, crates of bottles
-    for x in (21, 28, 35):
-        L.cyl("drum", (x + 3, -1), 6, 3.5, 15, DRUM_RED)
-        L.box("drum_band", (x + 0.2, 8, -3.8), (x + 5.8, 9, 1.8), STEEL_D)
-    top = _pallet(L, 40, 3.5, -6, 13, 12)
+        L.box("coil", (x, top, -4), (x + 7, top + 8, 4), Paint("steel", 2, "grain", axis="x", decal=marks(Rule(("east", "west"), ("iron", 0), y=(0.35, 0.65), z=(0.35, 0.65)))))
+        L.box("coil", (x, top + 1.5, -5.5), (x + 7, top + 6.5, 5.5), Paint("steel", 2, "grain", axis="x"))
+    # bay 3 (right): red drums below, a crate of bottles; cartons above
+    for x in (24, 31):
+        _round(L, "drum", x, -1, 6, 0.5, 13, DRUM_RED(decal=marks(Rule("side", ("iron", 1), y=(0.42, 0.5)))))
+    top = _pal(L, 40, 0.5, -6, 13)
     _goods_crate(L, 41, top, -5, 11, 10, 9, Paint("wood", 2, "planks", axis="y", width=3))
-    for x in (42, 45, 48):
-        L.box("neck", (x, top + 9, -1), (x + 1.5, top + 12, 0.5), Paint("bottle_green", 2, noise=0))
-    top = _pallet(L, 22, 21.5, -6, 30, 12)
+    L.box("necks", (42, top + 9, -3), (51, top + 11.5, 2),
+          Paint("bottle_green", 2, noise=0, decal=marks(Rule("up", ("signal_red", 1), x=(0.3, 0.7, 3), z=(0.3, 0.7, 2)), Rule("all", ("bottle_green", 0), x=(0.0, 0.15, 3)))))
+    top = _pal(L, 22, 22, -6, 30)
     for (x, w, h, p) in ((23, 9, 9, CARTON), (33, 9, 11, CARTON_D), (43, 8, 7, CARTON)):
-        _goods_crate(L, x, top, -5, w, 10, h, p)
-    L.group("signs")
-    for (x, p) in ((-40, Paint("police_blue", 3, noise=0)), (-1, Paint("sign_green", 2, noise=0)), (36, Paint("signal_red", 2, noise=0))):
-        L.box("bay_sign", (x, 33, -8.5), (x + 6, 36, -8), p)
+        _goods_crate(L, x, top, -5, w, 10, h, p, strap=x == 33)
     return L.m
+
 
 
 # ================================================================================================
@@ -288,7 +298,7 @@ def conveyor():
         L.box("leg", (6.5, 0, z), (8, 5, z + 1.5), STEEL_D)
         L.box("foot", (-9, 0, z - 0.5), (-5.5, 0.5, z + 2), DARK)
         L.box("foot", (5.5, 0, z - 0.5), (9, 0.5, z + 2), DARK)
-    for z in range(-74, 75, 6):
+    for z in range(-72, 73, 12):
         L.box("roller", (-6.5, 7, z), (6.5, 8, z + 2), STEEL_L)
     L.group("belt")
     L.box("belt", (-6.25, 8, -76), (6.25, 8.75, 76), BELT)
@@ -329,52 +339,45 @@ def office():
     L.group("desk")   # desk at z 24, the boss sits behind it (z 25) facing the glass
     L.box("top", (-24, 12, -8), (24, 14, 8), Paint("wood", 2, "planks", axis="x", width=4))
     L.box("side", (-24, 0, -8), (-22, 12, 8), Paint("wood_dark", 2, "grain", axis="y"))
-    L.box("drawers", (12, 0, -7), (24, 12, 8), Paint("wood_dark", 2, "grain", axis="y"))
-    for y in (3, 7):
-        L.box("handle", (16, y + 2, -7.5), (20, y + 3, -7), STEEL_L)
+    L.box("drawers", (12, 0, -7), (24, 12, 8),
+          Paint("wood_dark", 2, "grain", axis="y", decal=marks(Rule("side", ("wood_dark", 0), y=(0.0, 0.06, 3)), Rule("side", ("steel", 3), y=(0.55, 0.65, 3), x=(0.35, 0.65)))))
     L.box("modesty", (-22, 3, -7.5), (12, 11, -6.5), Paint("wood_dark", 1, "grain", axis="x"))
     L.group("monitor")
     L.box("stand", (-2, 14, 3), (2, 16, 6), BLACK)
     L.box("neck", (-0.75, 16, 4), (0.75, 20, 5), BLACK)
     L.box("bezel", (-9, 19, 2), (9, 30, 4), BLACK)
     L.box("screen", (-8, 20, 1.75), (8, 29, 2), SCREEN)
-    L.box("keyboard", (-7, 14, -4), (7, 14.75, 0), Paint("soot", 2, noise=0))
-    L.box("mouse", (9, 14, -3), (11, 14.75, 0), Paint("soot", 2, noise=0))
+    L.box("keyboard", (-7, 14, -4), (7, 14.75, 0), Paint("soot", 2, noise=0, decal=marks(Rule("up", ("soot", 3), x=(0.1, 0.9), z=(0.1, 0.45, 3)))))
     L.box("phone", (-20, 14, -2), (-14, 16, 4), Paint("signal_red", 1, noise=0))
     L.box("papers", (14, 14, -5), (21, 14.5, 3), PAPER)
-    L.box("mug", (-12, 14, -5), (-10, 17, -3), WHITE)
     L.group("chair")
-    L.cyl("base", (0, 18), 10, 0, 1.5, BLACK)
+    L.box("base", (-5, 0, 13), (5, 1.5, 23), BLACK)
     L.box("column", (-1, 1.5, 17), (1, 8, 19), STEEL)
     L.box("seat", (-6, 8, 13), (6, 10, 23), CHAIR)
     L.box("back", (-6, 10, 22), (6, 24, 24), CHAIR)
-    L.box("arm", (-7, 12, 15), (-6, 13, 22), BLACK)
-    L.box("arm", (6, 12, 15), (7, 13, 22), BLACK)
-    L.group("cabinet")   # the filing cabinet to the desk's left, by the back wall
-    L.box("cabinet", (-40, 0, 20), (-28, 34, 32), Paint("steel", 2, "metal"))
-    for y in (2, 13, 24):
-        L.box("drawer", (-39, y, 19.5), (-29, y + 9, 20), Paint("steel", 3, "metal"))
-        L.box("pull", (-36, y + 6, 19), (-32, y + 7, 19.5), DARK)
-    L.group("board")     # the whiteboard on the back wall, a sales chart on it
+    L.group("cabinet")   # the filing cabinet to the desk's left, by the back wall: three drawers painted on
+    L.box("cabinet", (-40, 0, 20), (-28, 34, 32),
+          Paint("steel", 2, "metal", decal=marks(Rule("side", ("steel", 1), y=(0.0, 0.05, 3)), Rule("side", ("iron", 0), y=(0.62, 0.7, 3), x=(0.3, 0.7)),
+                                                 Rule("side", ("iron", 0), y=(0.62, 0.7, 3), z=(0.3, 0.7)))))
+    L.group("board")     # the whiteboard on the back wall, a sales chart drawn on it
     L.box("frame", (-28, 16, 39), (28, 40, 40), STEEL_L)
-    L.box("white", (-27, 17, 38.75), (27, 39, 39), WHITE)
-    for i, h in enumerate((5, 8, 7, 11, 14, 16)):
-        L.box("bar", (-22 + i * 7, 19, 38.5), (-18 + i * 7, 19 + h, 38.75), Paint("police_blue", 3, noise=0) if i < 5 else DRUM_RED)
-    L.box("tray", (-20, 16, 37), (20, 17, 39), STEEL_D)
+    bars = [Rule("all", ("police_blue", 3), x=(0.12 + i * 0.13, 0.19 + i * 0.13), y=(0.1, 0.1 + h)) for i, h in enumerate((0.25, 0.38, 0.33, 0.5))]
+    bars.append(Rule("all", ("signal_red", 2), x=(0.64, 0.71), y=(0.1, 0.75)))
+    bars.append(Rule("all", ("soot", 2), x=(0.08, 0.9), y=(0.06, 0.1)))
+    L.box("white", (-27, 17, 38.75), (27, 39, 39), WHITE(decal=marks(*bars)))
     L.group("safe")      # the safe (x 9 of the lot, z 26)
     L.box("safe", (36, 0, 26), (52, 18, 40), Paint("iron", 1, "metal"))
-    L.box("door", (37, 1, 25.5), (51, 17, 26), Paint("iron", 2, "metal"))
-    L.cyl("dial", (44, 12), 5, 25, 25.5, STEEL_L, axis="z")
+    L.box("door", (37, 1, 25.5), (51, 17, 26), Paint("iron", 2, "metal", decal=marks(Rule("all", ("steel", 3), x=(0.4, 0.6), y=(0.62, 0.82)))))
     L.box("handle", (43, 4, 24.75), (45, 8, 25.5), STEEL_L)
     L.group("corner")    # water cooler and a plant by the glass wall
-    L.box("cooler", (-38, 0, -40), (-30, 20, -32), WHITE)
-    L.cyl("bottle", (-34, -36), 7, 20, 30, Paint("water", 2, noise=0.02))
-    L.box("tap", (-37, 12, -40.5), (-35, 14, -40), DRUM_BLUE)
-    L.box("tap", (-33, 12, -40.5), (-31, 14, -40), DRUM_RED)
-    L.cyl("pot", (44, -40), 8, 0, 9, POT)
-    for (x, z, h) in ((44, -40, 22), (41, -38, 16), (47, -42, 18), (43, -43, 14)):
+    L.box("cooler", (-38, 0, -40), (-30, 20, -32), WHITE(decal=marks(Rule("side", ("truck_blue", 2), y=(0.6, 0.7), x=(0.1, 0.4)),
+                                                                     Rule("side", ("signal_red", 2), y=(0.6, 0.7), x=(0.6, 0.9)))))
+    _round(L, "bottle", -34, -36, 7, 20, 30, Paint("water", 2, noise=0.02))
+    _round(L, "pot", 44, -40, 8, 0, 9, POT)
+    for (x, z, h) in ((44, -40, 22), (41, -38, 16), (47, -42, 17)):
         L.box("leaf", (x - 2, 8, z - 2), (x + 2, h, z + 2), LEAF)
     return L.m
+
 
 
 # ================================================================================================

@@ -9,35 +9,33 @@ size, 6 x 6 = 36. The quality (보통 · 좋음 · 최상) is the item's name co
                 생활 철물 / 기계 부품, 도시락 / 명절 선물, 전통주 / 한방 보약
 
 Drawn at real size (16 px a block) on a pallet x 1 .. 15, z 1 .. 15, floor y 0: shown as an item (gui), held, and set
-on the floor by the factory (FactoryModule shows the finished one on the ④ 적재 scale). Every box grows by its own hair
-(see P.box) so touching boxes never share a face plane.
+on the floor by the factory (FactoryModule shows the finished one on the ④ 적재 scale). Small detail (labels, tape, caps) is painted on
+(models/marks.py) and boxes that would flicker are moved apart (models/unflicker.py), so each stays in the render budget.
 
     python3 tools/assetgen/factory_assets.py pallet_farmer_l --render
 """
 
 from stsv_assets import presets
-from stsv_assets.bake import BModel, Paint, cyl
+from stsv_assets.bake import Paint, cyl
+from models.unflicker import FlickerFree
+from models.marks import Rule, marks
 
 JOBS = ("farmer", "fisher", "miner", "blacksmith", "cook", "alchemist")
 SIZES = ("s", "m", "l", "basic", "mid", "high")
 
 
 class P:
-    """A pallet model: boxes in plain px, each grown by its own hair."""
+    """A pallet model (boxes that would flicker are moved apart: models/unflicker.py)."""
 
     def __init__(self, name):
-        self.m = BModel(name, floor=0)
+        self.m = FlickerFree(name, floor=0)
         self.m.display = presets.furniture(gui_scale=0.55, gui_translation=(0, -1.5, 0))
-        self.n = 0
 
     def group(self, g):
         self.m.group(g)
 
     def box(self, name, a, b, paint):
-        self.n += 1
-        e = 0.004 + 0.003 * (self.n % 97)
-        y0 = 0.002 * (self.n % 7) if a[1] <= 0 else a[1] - e
-        self.m.box(name, (a[0] - e, y0, a[2] - e), (b[0] + e, b[1] + e, b[2] + e), paint)
+        self.m.box(name, a, b, paint)
 
     def cyl(self, name, c, d, lo, hi, paint, axis="y"):
         cyl(self.m, name, c, d, lo, hi, paint, axis=axis)
@@ -47,8 +45,8 @@ WOOD = Paint("wood", 2, "planks", axis="x", width=3)
 WOOD_D = Paint("wood_dark", 2, "grain", axis="z")
 CARTON = Paint("clay", 3, "plain", noise=0.05)
 CARTON_D = Paint("clay", 2, noise=0.04)
-TAPE = Paint("clay", 4, noise=0)
-LABEL = Paint("paper", 2, noise=0)
+TAPE = ("clay", 4)
+LABEL = ("paper", 2)
 STRAP = Paint("fabric_red", 2, noise=0)
 STEEL = Paint("steel", 3, "metal")
 STEEL_D = Paint("steel", 1, "metal")
@@ -56,46 +54,58 @@ SHEET = Paint("paper", 1, "paper", noise=0.03)
 
 
 def pallet(p, y=0):
-    """A wooden pallet 14 x 14, 2.5 high: three bottom boards, nine blocks, five deck boards. The top at y + 2.5."""
+    """A wooden pallet 14 x 14, 2.5 high: three bottom boards, three runners, five deck boards. The top at y + 2.5."""
     p.group("pallet")
     for z in (1, 7, 13):
         p.box("bottom", (1, y, z), (15, y + 0.5, z + 2), WOOD_D)
     for x in (1, 7, 13):
-        for z in (1, 7, 13):
-            p.box("block", (x, y + 0.5, z), (x + 2, y + 1.75, z + 2), WOOD_D)
+        p.box("runner", (x, y + 0.5, 1), (x + 2, y + 1.75, 15), WOOD_D)
     for z in (1, 4, 7, 10, 13):
         p.box("deck", (1, y + 1.75, z), (15, y + 2.5, z + 2), WOOD)
     return y + 2.5
 
 
-def carton(p, x0, y0, z0, w, d, h, paint=CARTON, tape=TAPE, label=True):
-    p.box("carton", (x0, y0, z0), (x0 + w, y0 + h, z0 + d), paint)
-    p.box("tape", (x0 + w / 2 - 0.75, y0 + h, z0), (x0 + w / 2 + 0.75, y0 + h + 0.1, z0 + d), tape)
+def boxed(paint, tape=TAPE, label=True, band=None):
+    """A carton's paint: the tape line over its top and down two sides, a label, a printed band (job colour)."""
+    rules = [Rule("up", tape, x=(0.42, 0.58)), Rule(("north", "south"), tape, x=(0.42, 0.58), y=(0.82, 1.01))]
     if label:
-        p.box("label", (x0 + 0.75, y0 + h * 0.35, z0 - 0.1), (x0 + min(3.5, w - 0.75), y0 + h * 0.75, z0), LABEL)
+        rules.append(Rule("side", LABEL, x=(0.12, 0.38), y=(0.3, 0.68)))
+        rules.append(Rule("side", LABEL, z=(0.12, 0.38), y=(0.3, 0.68)))
+    if band:
+        rules.append(Rule("side", band, y=(0.12, 0.24)))
+    return paint(decal=marks(*rules))
+
+
+def carton(p, x0, y0, z0, w, d, h, paint=CARTON, tape=TAPE, label=True, band=None):
+    p.box("carton", (x0, y0, z0), (x0 + w, y0 + h, z0 + d), boxed(paint, tape, label, band))
 
 
 def sack(p, x0, y0, z0, w, d, h, paint, print_paint=None):
-    """A filled sack lying flat: a fat middle, tucked ends, a printed band."""
-    p.box("sack", (x0 + 0.5, y0, z0), (x0 + w - 0.5, y0 + h, z0 + d), paint)
+    """A filled sack lying flat: a fat middle, tucked ends, a printed patch on top."""
+    top = paint(decal=marks(Rule("up", print_paint, x=(0.3, 0.7), z=(0.2, 0.8)))) if print_paint else paint
+    p.box("sack", (x0 + 0.5, y0, z0), (x0 + w - 0.5, y0 + h, z0 + d), top)
     p.box("sack_end", (x0, y0 + 0.4, z0 + 0.5), (x0 + w, y0 + h - 0.6, z0 + d - 0.5), paint)
-    if print_paint:
-        p.box("print", (x0 + w * 0.3, y0 + h - 0.05, z0 + 1), (x0 + w * 0.7, y0 + h + 0.05, z0 + d - 1), print_paint)
 
 
 def crate(p, x0, y0, z0, w, d, h, wood=WOOD, fill=None, bumps=()):
-    """An open slatted crate, full: the slats round, the goods heaped inside (bumps: (x, z, size, paint) on top)."""
-    p.box("crate_floor", (x0, y0, z0), (x0 + w, y0 + 0.5, z0 + d), wood)
-    for (a, b) in (((x0, z0), (x0 + w, z0 + 0.6)), ((x0, z0 + d - 0.6), (x0 + w, z0 + d)),
-                   ((x0, z0 + 0.6), (x0 + 0.6, z0 + d - 0.6)), ((x0 + w - 0.6, z0 + 0.6), (x0 + w, z0 + d - 0.6))):
-        for (ya, yb) in ((y0 + 0.5, y0 + h * 0.45), (y0 + h * 0.55, y0 + h)):
-            p.box("slat", (a[0], ya, a[1]), (b[0], yb, b[1]), wood)
-    for (cx, cz) in ((x0, z0), (x0 + w - 0.8, z0), (x0, z0 + d - 0.8), (x0 + w - 0.8, z0 + d - 0.8)):
-        p.box("post", (cx, y0 + 0.5, cz), (cx + 0.8, y0 + h, cz + 0.8), WOOD_D)
+    """An open slatted crate, full: slats with gaps painted on, the goods heaped over its rim (bumps: (x, z, size,
+    paint) on top)."""
+    gap = ("wood_dark", 0)
+    p.box("crate", (x0, y0, z0), (x0 + w, y0 + h, z0 + d),
+          wood(decal=marks(Rule("side", gap, y=(0.42, 0.55)), Rule("side", ("wood_dark", 1), x=(0.0, 0.1)),
+                           Rule("side", ("wood_dark", 1), x=(0.9, 1.01)), Rule("side", ("wood_dark", 1), z=(0.0, 0.1)),
+                           Rule("side", ("wood_dark", 1), z=(0.9, 1.01)))))
     if fill:
-        p.box("goods", (x0 + 0.6, y0 + 0.5, z0 + 0.6), (x0 + w - 0.6, y0 + h - 0.4, z0 + d - 0.6), fill)
+        p.box("goods", (x0 + 0.6, y0 + h - 0.3, z0 + 0.6), (x0 + w - 0.6, y0 + h + 0.4, z0 + d - 0.6), fill)
     for (bx, bz, s, paint) in bumps:
-        p.box("bump", (x0 + bx, y0 + h - 0.6, z0 + bz), (x0 + bx + s, y0 + h - 0.6 + s * 0.8, z0 + bz + s), paint)
+        p.box("bump", (x0 + bx, y0 + h + 0.2, z0 + bz), (x0 + bx + s, y0 + h + 0.2 + s * 0.7, z0 + bz + s), paint)
+
+
+def round_(p, name, cx, cz, d, lo, hi, paint):
+    """Something round standing up, in two crossed boxes (reads round, costs two)."""
+    a, b = d / 2, d / 2 * 0.62
+    p.box(name, (cx - a, lo, cz - b), (cx + a, hi, cz + b), paint)
+    p.box(name, (cx - b, lo, cz - a), (cx + b, hi, cz + a), paint)
 
 
 def drum(p, cx, cz, y0, d, h, paint, band=STEEL_D):
@@ -114,9 +124,9 @@ def bottle(p, cx, cz, y0, h, glass, cap):
 def straps(p, top, x=(4.5, 10.5), paint=STRAP):
     """Two bands round the load over its top, along z (the pallet's own: 1 .. 15)."""
     for x0 in x:
-        p.box("strap", (x0, 2.5, 0.85), (x0 + 1, top + 0.15, 1.0), paint)
-        p.box("strap", (x0, 2.5, 15.0), (x0 + 1, top + 0.15, 15.15), paint)
-        p.box("strap", (x0, top, 0.85), (x0 + 1, top + 0.15, 15.15), paint)
+        p.box("strap", (x0, 2.5, 0.7), (x0 + 1, top - 0.3, 1.0), paint)          # the sides stop under the top band
+        p.box("strap", (x0, 2.5, 15.0), (x0 + 1, top - 0.3, 15.3), paint)
+        p.box("strap", (x0, top - 0.3, 0.7), (x0 + 1, top + 0.2, 15.3), paint)
 
 
 def corners(p, top, paint=CARTON_D):
@@ -126,9 +136,10 @@ def corners(p, top, paint=CARTON_D):
 
 
 def tag(p, y, paint, x0=11, z=0.9):
-    """The shipping tag on the front: white with the job's colour band."""
-    p.box("tag", (x0, y, z - 0.1), (x0 + 3.5, y + 2.5, z), LABEL)
-    p.box("tag_band", (x0, y + 1.8, z - 0.15), (x0 + 3.5, y + 2.5, z - 0.05), paint)
+    """The shipping tag on the front: white with the job's colour band at its top."""
+    band = (paint.ramp, paint.base)
+    p.box("tag", (x0, y, z - 0.15), (x0 + 3.5, y + 2.5, z),
+          Paint(*LABEL, noise=0, decal=marks(Rule("all", band, y=(0.72, 1.01)), Rule("all", ("soot", 2), y=(0.25, 0.32), x=(0.15, 0.85)))))
 
 
 # ------------------------------------------------------------------------------------------------ each job's look
@@ -138,40 +149,61 @@ ACCENT = {
     "blacksmith": Paint("vermilion", 2, noise=0), "cook": Paint("signal_red", 1, noise=0), "alchemist": Paint("bottle_green", 2, noise=0),
 }
 
+QUADS = ((1.3, 1.3), (8.2, 1.3), (1.3, 8.2), (8.2, 8.2))
+
+# the lower layers of a 2- or 3-layer 모듬: four wrapped stacks, the job's packaging (what is in them shows on the top)
+BUNDLE = {
+    "farmer": (Paint("burlap", 2, "weave"), CARTON),
+    "fisher": (Paint("snow", 1, noise=0.03), Paint("truck_blue", 1, noise=0.03)),
+    "miner": (Paint("indigo", 1, noise=0.03), CARTON_D),
+    "blacksmith": (Paint("steel", 1, "metal"), CARTON_D),
+    "cook": (Paint("cream", 2, noise=0.03), CARTON),
+    "alchemist": (Paint("sign_green", 2, noise=0.02), Paint("hinoki", 2, "grain", axis="x")),
+}
+
+
+def bundles(p, job, y, k):
+    a = (ACCENT[job].ramp, ACCENT[job].base)
+    for i, (x0, z0) in enumerate(QUADS):
+        paint = BUNDLE[job][(i + k) % 2]
+        carton(p, x0, y, z0, 6.5, 6.5, 4, paint=paint, tape=a if job in ("miner", "cook") else TAPE, label=(i + k) % 2 == 1, band=a)
+    return y + 4
+
 
 def layer(p, job, y, k):
-    """One layer of the 모듬 (3.5 to 5 high): what sits in it is the job's; k turns the layout so layers differ."""
+    """The top layer of the 모듬 (3.5 to 4.3 high), heaped with the job's goods; k turns the layout."""
     a = ACCENT[job]
     if job == "farmer":
         if k % 2 == 0:
             crate(p, 1.3, y, 1.3, 6.5, 6.5, 4, fill=Paint("tomato", 2, "speckle"), bumps=((1, 1, 1.6, Paint("tomato", 3)), (3.5, 2.5, 1.6, Paint("tomato", 2))))
             crate(p, 8.2, y, 1.3, 6.5, 6.5, 4, fill=Paint("cabbage", 2, "speckle"), bumps=((1.5, 1.5, 2.4, Paint("cabbage", 3)),))
-            sack(p, 1.3, y, 8.2, 13.4, 6.5, 4, Paint("burlap", 2, "weave"), a)
+            sack(p, 1.3, y, 8.2, 13.4, 6.5, 4, Paint("burlap", 2, "weave"), (a.ramp, a.base))
         else:
-            sack(p, 1.3, y, 1.3, 13.4, 6.5, 4, Paint("rice", 1, "weave"), a)
-            crate(p, 1.3, y, 8.2, 6.5, 6.5, 4, fill=Paint("corn", 2, "grain", axis="x"), bumps=((1, 2, 1.4, Paint("corn", 3)),))
-            carton(p, 8.2, y, 8.2, 6.5, 6.5, 4)
+            sack(p, 1.3, y, 1.3, 13.4, 6.5, 4, Paint("rice", 1, "weave"), (a.ramp, a.base))
+            crate(p, 1.3, y, 8.2, 6.5, 6.5, 4, fill=Paint("corn", 2, "grain", axis="x"), bumps=((1, 2, 1.4, Paint("corn", 3)), (3.5, 3.5, 1.6, Paint("corn", 2))))
+            carton(p, 8.2, y, 8.2, 6.5, 6.5, 4, band=(a.ramp, a.base))
         return y + 4
     if job == "fisher":
         ice = Paint("ice", 2, noise=0.05)
-        for i, (x0, z0) in enumerate(((1.3, 1.3), (8.2, 1.3), (1.3, 8.2), (8.2, 8.2))):
-            box = Paint("snow", 1, noise=0.02) if (i + k) % 2 == 0 else Paint("truck_blue", 1, noise=0.03)
-            p.box("fishbox", (x0, y, z0), (x0 + 6.5, y + 3.5, z0 + 6.5), box)
-            p.box("ice", (x0 + 0.5, y + 3.5, z0 + 0.5), (x0 + 6, y + 3.7, z0 + 6), ice)
-            if (i + k) % 2 == 0:
+        for i, (x0, z0) in enumerate(QUADS):
+            open_ = (i + k) % 2 == 0
+            box = Paint("snow", 1, noise=0.02) if open_ else Paint("truck_blue", 1, noise=0.03)
+            p.box("fishbox", (x0, y, z0), (x0 + 6.5, y + 3.5, z0 + 6.5),
+                  box(decal=marks(Rule("side", ("fish_blue", 2), x=(0.25, 0.75), y=(0.35, 0.65)), Rule("side", ("fish_blue", 2), z=(0.25, 0.75), y=(0.35, 0.65)))))
+            if open_:
+                p.box("ice", (x0 + 0.5, y + 3.3, z0 + 0.5), (x0 + 6, y + 3.7, z0 + 6), ice)
                 for j in range(2):
                     p.box("fish", (x0 + 1, y + 3.7, z0 + 1.2 + j * 2.5), (x0 + 5.5, y + 4.4, z0 + 2.6 + j * 2.5), Paint("fish_silver", 2, "grain", axis="x"))
             else:
-                p.box("lid", (x0 + 0.2, y + 3.5, z0 + 0.2), (x0 + 6.3, y + 4, z0 + 6.3), box)
-                p.box("lid_band", (x0 + 2.7, y + 4, z0 + 0.2), (x0 + 3.8, y + 4.05, z0 + 6.3), a)
+                p.box("lid", (x0 + 0.2, y + 3.5, z0 + 0.2), (x0 + 6.3, y + 4, z0 + 6.3), box(decal=marks(Rule("up", (a.ramp, a.base), x=(0.42, 0.58)))))
         return y + 4
     if job == "miner":
         crate(p, 1.3, y, 1.3, 6.5, 13.4, 4, wood=Paint("wood_dark", 1, "planks", axis="x", width=2),
               fill=Paint("obsidian", 1, "stone"),
               bumps=((1, 2, 1.6, Paint("crystal", 3, glow=False)), (3, 6, 2, Paint("sapphire", 3)), (1.5, 10, 1.4, Paint("ruby", 3))))
-        carton(p, 8.2, y, 1.3, 6.5, 6.5, 4, paint=Paint("indigo", 1, noise=0.03), tape=Paint("gold", 2, noise=0))
+        carton(p, 8.2, y, 1.3, 6.5, 6.5, 4, paint=Paint("indigo", 1, noise=0.03), tape=("gold", 2))
         p.box("case", (8.2, y, 8.2), (14.7, y + 3, 14.7), Paint("felt", 1, "weave"))
-        p.box("case_lid", (8.2, y + 3, 8.2), (14.7, y + 3.6, 14.7), Paint("gold", 1, "metal"))
+        p.box("case_lid", (8.2, y + 3, 8.2), (14.7, y + 3.6, 14.7), Paint("gold", 1, "metal", decal=marks(Rule("up", ("gold", 3), x=(0.4, 0.6), z=(0.4, 0.6)))))
         return y + 4
     if job == "blacksmith":
         for i in range(4):
@@ -181,27 +213,31 @@ def layer(p, job, y, k):
         p.box("bar_band", (11, y, 1.2), (12, y + 1.7, 8.4), STEEL_D)
         crate(p, 1.3, y, 8.6, 13.4, 6.1, 4, fill=Paint("iron", 2, "metal"),
               bumps=((1, 1.5, 2, Paint("steel", 4, "metal")), (5, 2, 1.6, Paint("brass", 2, "metal")), (9, 1, 2.2, Paint("iron", 3, "metal"))))
-        carton(p, 1.6, y + 1.5, 1.6, 6, 6.4, 2.5, paint=Paint("steel", 1, "metal"), tape=a, label=False)
+        carton(p, 1.6, y + 1.5, 1.6, 6, 6.4, 2.5, paint=Paint("steel", 1, "metal"), tape=(a.ramp, a.base), label=False)
         return y + 4
     if job == "cook":
-        for i, (x0, z0) in enumerate(((1.3, 1.3), (8.2, 1.3), (1.3, 8.2), (8.2, 8.2))):
+        for i, (x0, z0) in enumerate(QUADS):
             if (i + k) % 3 == 0:
                 p.box("jar_box", (x0, y, z0), (x0 + 6.5, y + 1, z0 + 6.5), CARTON_D)
+                lid = Paint("onggi", 2, noise=0.04, decal=marks(Rule("up", ("onggi", 1), x=(0.2, 0.8), z=(0.2, 0.8)), Rule("side", ("onggi", 3), y=(0.8, 1.01))))
                 for (dx, dz) in ((1.7, 1.7), (4.8, 1.7), (1.7, 4.8), (4.8, 4.8)):
-                    p.cyl("jar", (x0 + dx, z0 + dz), 2.6, y + 1, y + 3.4, Paint("onggi", 2, noise=0.04))
-                    p.cyl("jar_lid", (x0 + dx, z0 + dz), 1.8, y + 3.4, y + 3.9, Paint("onggi", 1, noise=0))
+                    round_(p, "jar", x0 + dx, z0 + dz, 2.6, y + 1, y + 3.9, lid)
             else:
-                carton(p, x0, y, z0, 6.5, 6.5, 4, paint=Paint("cream", 2, noise=0.03), tape=a)
+                carton(p, x0, y, z0, 6.5, 6.5, 4, paint=Paint("cream", 2, noise=0.03), tape=(a.ramp, a.base), band=(a.ramp, a.base))
         return y + 4
     # alchemist (주류)
-    for i, (x0, z0) in enumerate(((1.3, 1.3), (8.2, 1.3), (1.3, 8.2), (8.2, 8.2))):
+    cap = Paint("bottle_green", 2, noise=0, decal=marks(Rule("up", ("signal_red", 1)), Rule("side", ("signal_red", 1), y=(0.8, 1.01)),
+                                                         Rule("side", ("paper", 2), y=(0.15, 0.45))))
+    for i, (x0, z0) in enumerate(QUADS):
         if (i + k) % 2 == 0:
-            p.box("bottle_crate", (x0, y, z0), (x0 + 6.5, y + 2.5, z0 + 6.5), Paint("sign_green", 2, noise=0.02))
+            p.box("bottle_crate", (x0, y, z0), (x0 + 6.5, y + 2.5, z0 + 6.5),
+                  Paint("sign_green", 2, noise=0.02, decal=marks(Rule("side", ("sign_green", 0), x=(0.35, 0.65), y=(0.6, 0.85)),
+                                                                Rule("side", ("sign_green", 0), z=(0.35, 0.65), y=(0.6, 0.85)))))
             for dx in (1.6, 4.9):
                 for dz in (1.6, 4.9):
-                    bottle(p, x0 + dx, z0 + dz, y + 0.5, 3.8, Paint("bottle_green", 2, noise=0), Paint("signal_red", 1, noise=0))
+                    p.box("bottle", (x0 + dx - 0.6, y + 2.5, z0 + dz - 0.6), (x0 + dx + 0.6, y + 4.3, z0 + dz + 0.6), cap)
         else:
-            carton(p, x0, y, z0, 6.5, 6.5, 4, paint=Paint("hinoki", 2, "grain", axis="x"), tape=Paint("indigo", 2, noise=0))
+            carton(p, x0, y, z0, 6.5, 6.5, 4, paint=Paint("hinoki", 2, "grain", axis="x"), tape=("indigo", 2))
     return y + 4.3
 
 
@@ -210,8 +246,9 @@ def mixed(job, size):
     y = pallet(p)
     p.group("goods")
     n = {"s": 1, "m": 2, "l": 3}[size]
-    for k in range(n):
-        y = layer(p, job, y, k)
+    for k in range(n - 1):
+        y = bundles(p, job, y, k)
+    y = layer(p, job, y, n - 1)
     p.group("wrap")
     if size == "l":
         corners(p, y - 0.6)
@@ -257,8 +294,8 @@ def farmer_high(p, y):
     lac = Paint("wine", 1, "lacquer")
     p.box("chest", (1.5, y, 1.5), (14.5, y + 6, 14.5), lac)
     p.box("chest_lid", (1.2, y + 6, 1.2), (14.8, y + 7, 14.8), lac)
-    for (x, z) in ((1.2, 1.2), (13.3, 1.2), (1.2, 13.3), (13.3, 13.3)):
-        p.box("brass", (x, y + 5.3, z), (x + 1.5, y + 7.2, z + 1.5), Paint("brass", 2, "metal"))
+    for (x, z) in ((1.0, 1.0), (13.5, 1.0), (1.0, 13.5), (13.5, 13.5)):
+        p.box("brass", (x, y + 5.3, z), (x + 1.5, y + 7.3, z + 1.5), Paint("brass", 2, "metal"))
     p.box("lock", (7, y + 3.5, 1.2), (9, y + 6, 1.5), Paint("brass", 3, "metal"))
     for (cx, cz, c) in ((5, 5, "celadon"), (11, 5, "celadon"), (8, 11, "porcelain")):
         p.cyl("jar", (cx, cz), 4, y + 7, y + 11, Paint(c, 2, noise=0.02))
@@ -268,29 +305,32 @@ def farmer_high(p, y):
 
 
 def fisher_basic(p, y):
-    """어묵 박스: white styrofoam boxes four to a layer, three high, blue lids with a printed fish."""
+    """어묵 박스: white styrofoam boxes four to a layer, three high, blue lids, a fish printed on the sides."""
+    styro = Paint("snow", 1, noise=0.04, decal=marks(Rule("side", ("fish_blue", 2), x=(0.22, 0.78), y=(0.38, 0.72)),
+                                                     Rule("side", ("fish_blue", 2), z=(0.22, 0.78), y=(0.38, 0.72))))
+    lid = Paint("truck_blue", 2, noise=0, decal=marks(Rule("up", ("snow", 1), x=(0.15, 0.85), z=(0.44, 0.56))))
     for k in range(3):
-        for (x0, z0) in ((1.3, 1.3), (8.2, 1.3), (1.3, 8.2), (8.2, 8.2)):
-            p.box("styro", (x0, y, z0), (x0 + 6.5, y + 3, z0 + 6.5), Paint("snow", 1, noise=0.04))
-            p.box("lid", (x0 + 0.2, y + 3, z0 + 0.2), (x0 + 6.3, y + 3.4, z0 + 6.3), Paint("truck_blue", 2, noise=0))
-            p.box("fish_print", (x0 + 1.5, y + 1.2, z0 - 0.1), (x0 + 5, y + 2.2, z0), Paint("fish_blue", 2, noise=0))
+        for (x0, z0) in QUADS:
+            p.box("styro", (x0, y, z0), (x0 + 6.5, y + 3, z0 + 6.5), styro)
+            p.box("lid", (x0 + 0.2, y + 3, z0 + 0.2), (x0 + 6.3, y + 3.4, z0 + 6.3), lid)
         y += 3.4
     straps(p, y, paint=Paint("truck_blue", 1, noise=0))
     return y
 
 
 def fisher_mid(p, y):
-    """생선 통조림 박스: open trays of tins, stacked, the top tray full of shining cans."""
+    """생선 통조림 박스: open trays of tins, stacked, the top tray full of shining cans with red and blue labels."""
+    tray = CARTON(decal=marks(Rule("side", ("fish_blue", 2), x=(0.1, 0.5), y=(0.25, 0.75)), Rule("side", ("fish_blue", 2), z=(0.1, 0.5), y=(0.25, 0.75))))
     for k in range(2):
-        p.box("tray", (1.3, y, 1.3), (14.7, y + 4, 14.7), CARTON)
-        p.box("tray_print", (2.5, y + 1, 1.2), (8, y + 3, 1.3), Paint("fish_blue", 2, noise=0))
+        p.box("tray", (1.3, y, 1.3), (14.7, y + 4, 14.7), tray)
         y += 4
     p.box("tray", (1.3, y, 1.3), (14.7, y + 1, 14.7), CARTON_D)
     for i in range(4):
         for j in range(4):
             cx, cz = 3 + i * 3.3, 3 + j * 3.3
-            p.cyl("tin", (cx, cz), 2.8, y + 1, y + 2.8, Paint("steel", 3, "metal"))
-            p.cyl("tin_label", (cx, cz), 2.9, y + 1.4, y + 2.4, Paint("signal_red" if (i + j) % 2 else "truck_blue", 1, noise=0))
+            label = ("signal_red", 1) if (i + j) % 2 else ("truck_blue", 1)
+            tin = Paint("steel", 3, "metal", decal=marks(Rule("side", label, y=(0.2, 0.75)), Rule("up", ("steel", 4), x=(0.3, 0.7), z=(0.3, 0.7))))
+            p.box("tin", (cx - 1.3, y + 1, cz - 1.3), (cx + 1.3, y + 2.8, cz + 1.3), tin)
     return y + 2.8
 
 
@@ -379,7 +419,7 @@ def blacksmith_mid(p, y):
         p.box("handle", (x + 0.8, y + 4, z), (x + 1.4, y + 10, z + 0.6), Paint("wood", 2, "grain", axis="y"))
         p.box("blade", (x, y + 3, z - 0.6), (x + 2.2, y + 5, z + 1.2), Paint("steel", 3, "metal"))
     for k in range(3):
-        carton(p, 9, y + k * 2.4, 1.3, 5.7, 6.5, 2.3, paint=Paint("steel", 1, "metal"), tape=Paint("vermilion", 2, noise=0), label=k == 0)
+        carton(p, 9, y + k * 2.4, 1.3, 5.7, 6.5, 2.3, paint=Paint("steel", 1, "metal"), tape=("vermilion", 2), label=k == 0)
     for k in range(3):
         p.cyl("pot", (11.8, 11.5), 5 - k * 0.6, y + k * 1.6, y + k * 1.6 + 1.5, Paint("blacksteel", 2, "metal"))
     p.box("pot_handle", (14, y + 4, 11.2), (15.2, y + 4.5, 11.8), Paint("wood_dark", 1, noise=0))
@@ -406,15 +446,16 @@ def blacksmith_high(p, y):
 
 
 def cook_basic(p, y):
-    """김치 수출 박스: red and green printed cartons, three layers, a chilled sticker on each."""
+    """김치 수출 박스: red and green printed cartons, three layers, a red lid band, a chilled sticker on the front."""
     for k in range(3):
-        for i, (x0, z0) in enumerate(((1.3, 1.3), (8.2, 1.3), (1.3, 8.2), (8.2, 8.2))):
+        for i, (x0, z0) in enumerate(QUADS):
             red = (i + k) % 2 == 0
-            p.box("kimchi_box", (x0, y, z0), (x0 + 6.5, y + 3.2, z0 + 6.5), Paint("snow", 1, noise=0.02))
-            p.box("print", (x0 + 0.4, y + 0.6, z0 - 0.1), (x0 + 6.1, y + 2.6, z0), Paint("signal_red" if red else "cabbage", 1 if red else 2, noise=0))
-            p.box("lid_band", (x0, y + 3.2, z0 + 2.6), (x0 + 6.5, y + 3.3, z0 + 3.9), Paint("signal_red", 1, noise=0))
+            ink = ("signal_red", 1) if red else ("cabbage", 2)
+            p.box("kimchi_box", (x0, y, z0), (x0 + 6.5, y + 3.3, z0 + 6.5),
+                  Paint("snow", 1, noise=0.02, decal=marks(Rule("up", ("signal_red", 1), z=(0.4, 0.6)), Rule("side", ink, y=(0.18, 0.8), x=(0.06, 0.94)),
+                                                           Rule("side", ink, y=(0.18, 0.8), z=(0.06, 0.94)))))
         y += 3.3
-    p.box("chill", (2, 4, 1.15), (4.5, 5.6, 1.2), Paint("ice", 3, noise=0))
+    p.box("chill", (2, 4, 1.15), (4.5, 5.6, 1.3), Paint("ice", 3, noise=0))
     straps(p, y)
     return y
 
@@ -447,21 +488,24 @@ def cook_high(p, y):
         p.box("ear", (x0 + 2.8, y + 4.5, z0 + 0.8), (x0 + 3.7, y + 5.1, z0 + 5.7), Paint(r, s - 1, noise=0))
     for k in range(3):
         p.box("tier", (8.4 + k * 0.3, y + k * 2.2, 8.4 + k * 0.3), (14.6 - k * 0.3, y + k * 2.2 + 2.1, 14.6 - k * 0.3), Paint("wine", 1, "lacquer"))
-        p.box("tier_line", (8.3 + k * 0.3, y + k * 2.2 + 1.9, 8.3 + k * 0.3), (14.7 - k * 0.3, y + k * 2.2 + 2.1, 14.7 - k * 0.3), Paint("gold", 2, noise=0))
+        p.box("tier_line", (8.25 + k * 0.3, y + k * 2.2 + 1.2, 8.25 + k * 0.3), (14.75 - k * 0.3, y + k * 2.2 + 1.6, 14.75 - k * 0.3), Paint("gold", 2, noise=0))
     p.box("handle", (11, y + 6.6, 11.2), (12, y + 8.4, 11.8), Paint("gold", 2, "metal"))
     return y + 8.4
 
 
 def alchemist_basic(p, y):
-    """소주 박스: green bottle crates, two layers of nine bottles a crate, the caps showing."""
+    """소주 박스: green bottle crates, two layers, nine bottles a crate with green shoulders and red caps showing."""
+    shut = Paint("sign_green", 2, noise=0.02, decal=marks(Rule("side", ("sign_green", 0), x=(0.33, 0.67), y=(0.62, 0.84)),
+                                                          Rule("side", ("sign_green", 0), z=(0.33, 0.67), y=(0.62, 0.84))))
+    tops = Paint("bottle_green", 2, noise=0, decal=marks(Rule("up", ("signal_red", 1), x=(0.3, 0.7, 3), z=(0.3, 0.7, 3)),
+                                                         Rule("up", ("bottle_green", 0), x=(0.0, 0.12, 3)),
+                                                         Rule("up", ("bottle_green", 0), z=(0.0, 0.12, 3)),
+                                                         Rule("side", ("bottle_green", 0), x=(0.0, 0.12, 3)),
+                                                         Rule("side", ("bottle_green", 0), z=(0.0, 0.12, 3))))
     for k in range(2):
-        for (x0, z0) in ((1.3, 1.3), (8.2, 1.3), (1.3, 8.2), (8.2, 8.2)):
-            p.box("crate", (x0, y, z0), (x0 + 6.5, y + 3, z0 + 6.5), Paint("sign_green", 2, noise=0.02))
-            p.box("handle_hole", (x0 + 2, y + 2, z0 - 0.1), (x0 + 4.5, y + 2.6, z0), Paint("sign_green", 0, noise=0))
-            for dx in (1.2, 3.25, 5.3):
-                for dz in (1.2, 3.25, 5.3):
-                    p.cyl("bottle", (x0 + dx, z0 + dz), 1.6, y + 0.5, y + 4, Paint("bottle_green", 2, noise=0))
-                    p.box("cap", (x0 + dx - 0.4, y + 4, z0 + dz - 0.4), (x0 + dx + 0.4, y + 4.3, z0 + dz + 0.4), Paint("bottle_green", 3, noise=0))
+        for (x0, z0) in QUADS:
+            p.box("crate", (x0, y, z0), (x0 + 6.5, y + 3, z0 + 6.5), shut)
+            p.box("bottles", (x0 + 0.5, y + 3, z0 + 0.5), (x0 + 6, y + 4.3, z0 + 6), tops)
         y += 4.3
     return y
 

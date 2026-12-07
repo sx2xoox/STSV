@@ -301,21 +301,9 @@ def _inside(m, z0, z1, seat=None):
     cyl(m, "wheel", (-9, z0 + 10), 9, 27, 28, Paint("rubber", 0, noise=0), axis="y")
 
 
-class _Hair(BModel):
-    """A truck whose boxes each grow by their own hair (0.004 .. 0.3 px), so touching parts never share a face plane."""
-
-    n = 0
-
-    def box(self, name, a, b, paint, **kw):
-        self.n += 1
-        e = 0.004 + 0.003 * (self.n % 97)
-        if min(abs(b[i] - a[i]) for i in range(3)) <= 0.5:      # glass panes keep their thickness (see-through check)
-            e = 0
-        return super().box(name, tuple(v - e for v in a), tuple(v + e for v in b), paint, **kw)
-
-
 def _truck(name):
-    return _Hair(name, shift=(8, 8, 8), scale=4.0)
+    from models.unflicker import FlickerFree
+    return FlickerFree(name, shift=(8, 8, 8), scale=4.0)
 
 
 def _done(m):
