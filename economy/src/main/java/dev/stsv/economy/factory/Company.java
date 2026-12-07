@@ -10,7 +10,10 @@ import java.util.UUID;
  */
 public final class Company {
 
+    /** the company's key (stsv_company.owner): the boss's id, or {@link #secondKey} for a 2번째 공장 */
     public final UUID owner;
+    /** who runs it, gets its money and mail (the owner's id, but for a 2번째 공장: more "boss") */
+    public UUID boss;
     public String name;
     public final String job;
     /** the company colour (#rrggbb): the banner's lettering */
@@ -48,10 +51,35 @@ public final class Company {
             if (k.equals("deals")) deals = Contracts.decodeDeals(v);
             else more.put(k, v);
         }
+        String b = more.get("boss");
+        if (b != null) {
+            try {
+                boss = UUID.fromString(b);
+            } catch (IllegalArgumentException ignored) {
+                boss = owner;
+            }
+        }
+    }
+
+    /** The key of a player's 2번째 공장 (5단계 본사 다음): one more company, run by the same boss. */
+    public static UUID secondKey(UUID boss) {
+        return UUID.nameUUIDFromBytes(("stsv-factory-2:" + boss).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    /** Is this a 2번째 공장? */
+    public boolean second() {
+        return !owner.equals(boss);
+    }
+
+    /** Makes this company the 2번째 공장 of its boss. */
+    public void runBy(UUID boss) {
+        this.boss = boss;
+        more.put("boss", boss.toString());
     }
 
     public Company(UUID owner, String name, String job, String color, long created) {
         this.owner = owner;
+        this.boss = owner;
         this.name = name;
         this.job = job;
         this.color = color;

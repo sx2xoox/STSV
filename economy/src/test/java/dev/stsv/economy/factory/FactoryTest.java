@@ -467,4 +467,24 @@ class FactoryTest {
             for (String in : p.inputs().keySet()) assertTrue(in.startsWith("economy:"), in);
         }
     }
+
+    @Test
+    void aSecondFactoryHasItsOwnKeyAndKeepsItsBossThroughTheStore() {
+        java.util.UUID boss = java.util.UUID.randomUUID();
+        java.util.UUID key = Company.secondKey(boss);
+        assertNotEquals(boss, key);
+        assertEquals(key, Company.secondKey(boss));
+        Company two = new Company(key, "둘째", "cook", "#ffffff", 1);
+        assertFalse(two.second());
+        two.runBy(boss);
+        assertTrue(two.second());
+        Company back = new Company(key, "둘째", "cook", "#ffffff", 1);
+        back.readExtra(two.extraText());
+        assertEquals(boss, back.boss);
+        assertTrue(back.second());
+        Company one = new Company(boss, "첫째", "farmer", "#ffffff", 1);
+        one.readExtra(one.extraText());
+        assertEquals(boss, one.boss);
+        assertFalse(one.second());
+    }
 }

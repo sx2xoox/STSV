@@ -110,9 +110,9 @@ final class ContractDesk {
                 it.remove();
                 changed = true;
                 long lost = d.full() ? 0 : d.forfeit(), back = d.deposit() - lost;
-                if (back > 0) core.economy().move(null, c.owner, back, EconomyStore.Kind.ESCROW, "export_deposit", c.name);
+                if (back > 0) core.economy().move(null, c.boss, back, EconomyStore.Kind.ESCROW, "export_deposit", c.name);
                 if (lost > 0) core.economy().burn(lost, "export_deposit_lost", c.name + ": " + d.offer().product());
-                Player p = Bukkit.getPlayer(c.owner);
+                Player p = Bukkit.getPlayer(c.boss);
                 if (p != null && !d.full()) p.sendMessage(Lang.msg("factory.deal-missed", "buyer", d.offer().buyer(),
                         "product", m.productName(d.offer()), "done", d.done(), "all", d.offer().pallets(), "lost", EconomyModule.format(lost)));
             }
@@ -264,15 +264,23 @@ final class ContractDesk {
      * deal of theirs takes is paid its contract price on top (the difference), counted toward the deal, and the 곡선.
      */
     void exported(UUID owner, List<DockGoods.Line> lines, String dock) {
-        Company c = m.company(owner);
-        if (c == null || c.deals.isEmpty()) return;
+        int[] rest = new int[lines.size()];
+        for (int i = 0; i < rest.length; i++) rest[i] = lines.get(i).count();
+        // the 1공장's deals first, then the 2번째 공장's (README "회사 · 공장": 2번째 공장)
+        for (Company c : new Company[]{m.company(owner), m.second(owner)}) {
+            if (c != null && !c.deals.isEmpty()) exported(owner, c, lines, rest, dock);
+        }
+    }
+
+    private void exported(UUID owner, Company c, List<DockGoods.Line> lines, int[] rest, String dock) {
         long bonus = 0;
         int counted = 0;
         long now = now();
-        for (DockGoods.Line l : lines) {
+        for (int li = 0; li < lines.size(); li++) {
+            DockGoods.Line l = lines.get(li);
             FactorySpec.Pallet pl = FactorySpec.pallet(l.id());
             if (pl == null) continue;
-            int left = l.count();
+            int left = rest[li];
             for (int i = 0; i < c.deals.size() && left > 0; i++) {
                 Contracts.Deal d = c.deals.get(i);
                 if (d.full() || d.deadline() <= now || !d.offer().takes(pl.job(), pl.size(), pl.quality())) continue;
@@ -285,6 +293,7 @@ final class ContractDesk {
                 left -= n;
                 counted += n;
             }
+            rest[li] = left;
         }
         if (counted == 0) return;
         if (bonus > 0) core.economy().move(null, owner, bonus, EconomyStore.Kind.FAUCET, "export_contract", dock + ": " + counted);

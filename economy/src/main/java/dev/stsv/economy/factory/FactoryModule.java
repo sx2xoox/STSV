@@ -102,7 +102,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     /** On a blueprint: the factory's job, name, colour; who moves theirs with it; a test blueprint (nothing paid). */
     static final NamespacedKey BP_JOB = new NamespacedKey("economy", "factory_job"), BP_NAME = new NamespacedKey("economy", "factory_name"),
             BP_COLOR = new NamespacedKey("economy", "factory_color"), BP_MOVE = new NamespacedKey("economy", "factory_move"),
-            BP_FREE = new NamespacedKey("economy", "factory_free"), BP_OWNER = new NamespacedKey("economy", "factory_owner");
+            BP_FREE = new NamespacedKey("economy", "factory_free"), BP_SECOND = new NamespacedKey("economy", "factory_second"), BP_OWNER = new NamespacedKey("economy", "factory_owner");
     /** On a pallet: whose company made it. */
     public static final NamespacedKey PALLET_OWNER = new NamespacedKey("economy", "pallet_owner");
     /** On what only one player sees (the preview) and on the pallet's boxes: not saved. */
@@ -115,6 +115,8 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     /** 2단계 컨베이어: seconds since the last automatic step, by owner; when an owner was last online (ms) */
     private final Map<UUID, Integer> autoClock = new HashMap<>();
     private final Map<UUID, Long> lastSeen = new HashMap<>();
+    /** with two companies: is /회사 about the 2번째 공장 now (the last one touched)? */
+    private final Map<UUID, Boolean> onSecond = new HashMap<>();
     /** 수입 원자재: one crate's raw value, its price (× value), the most of a 모듬 팔레트 it may fill, how near a 수출항 it is bought */
     private long importValue = 100_000;
     /** 회사 부품 (factory.yml parts) */
@@ -159,7 +161,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         for (Company c : store.loadAll()) {
             companies.put(c.owner, c);
             try {
-                if (c.more.containsKey("seen")) lastSeen.put(c.owner, Long.parseLong(c.more.get("seen")));
+                if (c.more.containsKey("seen")) lastSeen.put(c.boss, Long.parseLong(c.more.get("seen")));
             } catch (NumberFormatException ignored) {
                 // no last seen: the line waits for its owner
             }
@@ -298,7 +300,23 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     public void command(Player p, String[] a) {
         String sub = a.length == 0 ? "정보" : a[0];
         switch (sub) {
-            case "설립" -> found(p, a);
+            case "설립" -> found(p, a, false);
+            case "2공장" -> {
+                Company two = second(p.getUniqueId());
+                if (two == null) found(p, a, true);
+                else {
+                    onSecond.put(p.getUniqueId(), true);
+                    office(p, two);
+                }
+            }
+            case "1공장" -> {
+                Company one = companies.get(p.getUniqueId());
+                if (one == null) p.sendMessage(Lang.msg("factory.none"));
+                else {
+                    onSecond.put(p.getUniqueId(), false);
+                    office(p, one);
+                }
+            }
             case "이전" -> move(p);
             case "금고" -> vault(p, a);
             case "주문" -> {
@@ -339,7 +357,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             }
             case "도움말" -> p.sendMessage(Lang.msg("factory.usage"));
             default -> {
-                Company c = companies.get(p.getUniqueId());
+                Company c = current(p);
                 if (c == null) {
                     p.sendMessage(Lang.msg("factory.none"));
                     kinds(p);
@@ -349,11 +367,11 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     }
 
     public List<String> complete(String[] a) {
-        if (a.length == 1) return List.of("정보", "설립", "이전", "금고", "주문", "계약", "증축", "수입", "설비", "화물차", "부품", "트럭", "자동입고", "도움말");
-        if (a.length == 2 && a[0].equals("설립")) return jobWords();
-        if (a.length == 4 && a[0].equals("설립")) return new ArrayList<>(spec.colors().keySet());
+        if (a.length == 1) return List.of("정보", "설립", "2공장", "1공장", "이전", "금고", "주문", "계약", "증축", "수입", "설비", "화물차", "부품", "트럭", "자동입고", "도움말");
+        if (a.length == 2 && (a[0].equals("설립") || a[0].equals("2공장"))) return jobWords();
+        if (a.length == 4 && (a[0].equals("설립") || a[0].equals("2공장"))) return new ArrayList<>(spec.colors().keySet());
         if (a.length == 2 && a[0].equals("금고")) return List.of("넣기", "빼기");
-        if (a.length == 2 && a[0].equals("주문")) return List.of("소", "중", "대", "기본");
+        if (a.length == 2 && a[0].equals("주문")) return List.of("소", "중", "대", "기본", "중급", "고급");
         return List.of();
     }
 
@@ -377,9 +395,35 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     }
 
     private Company mine(Player p) {
-        Company c = companies.get(p.getUniqueId());
+        Company c = current(p);
         if (c == null) p.sendMessage(Lang.msg("factory.none"));
         return c;
+    }
+
+    /** A boss's 2번째 공장 (null: none). */
+    public Company second(UUID boss) {
+        return companies.get(Company.secondKey(boss));
+    }
+
+    /**
+     * The company /회사 means for this player: with two, the one whose lot they stand on, else the one they last touched
+     * (a station, /회사 1공장 · 2공장).
+     */
+    Company current(Player p) {
+        UUID u = p.getUniqueId();
+        Company one = companies.get(u), two = second(u);
+        if (two == null) return one;
+        if (one == null) return two;
+        if (standsOn(p, two)) return two;
+        if (standsOn(p, one)) return one;
+        return Boolean.TRUE.equals(onSecond.get(u)) ? two : one;
+    }
+
+    private static boolean standsOn(Player p, Company c) {
+        if (c.site == null || !c.site.world().equals(p.getWorld().getName())) return false;
+        int cx = p.getLocation().getBlockX() >> 4, cz = p.getLocation().getBlockZ() >> 4;
+        for (long[] ch : FactoryBuilder.chunks(c.site)) if (ch[0] == cx && ch[1] == cz) return true;
+        return false;
     }
 
     /** What each kind of factory takes (no company yet). */
@@ -392,19 +436,29 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         p.sendMessage(Lang.mm("factory.found-how", "cost", EconomyModule.format(spec.found().cost()), "materials", spec.found().materials()));
     }
 
-    private void found(Player p, String[] a) {
-        if (companies.containsKey(p.getUniqueId())) {
+    private void found(Player p, String[] a, boolean secondOne) {
+        boolean admin = p.hasPermission("stsv.economy.admin");
+        Company one = companies.get(p.getUniqueId());
+        if (!secondOne && one != null) {
             p.sendMessage(Lang.msg("factory.already"));
             return;
         }
+        if (secondOne && (one == null || one.stage < spec.maxStage()) && !admin) {
+            p.sendMessage(Lang.msg("factory.second-locked", "stage", spec.maxStage()));
+            return;
+        }
         if (a.length < 3) {
-            p.sendMessage(Lang.msg("factory.found-usage"));
+            p.sendMessage(Lang.msg(secondOne ? "factory.second-usage" : "factory.found-usage"));
             kinds(p);
             return;
         }
         String job = jobOf(a[1]);
         if (job == null) {
             p.sendMessage(Lang.msg("factory.bad-job", "jobs", String.join(", ", jobWords())));
+            return;
+        }
+        if (secondOne && one != null && one.job.equals(job)) {
+            p.sendMessage(Lang.msg("factory.second-same-job", "job", jobName(job)));
             return;
         }
         String name = a[2];
@@ -424,17 +478,21 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             p.sendMessage(Lang.msg("factory.bad-color", "colors", String.join(", ", spec.colors().keySet())));
             return;
         }
-        boolean admin = p.hasPermission("stsv.economy.admin");
         if (eco.jobs().promoted(p.getUniqueId(), job) < spec.found().promotion() && !admin) {
             p.sendMessage(Lang.msg("factory.not-promoted", "job", jobName(job)));
             return;
         }
-        giveBlueprint(p, job, name, color, null, false);
+        giveBlueprint(p, job, name, color, null, false, secondOne);
         p.sendMessage(Lang.msg("factory.blueprint-given", "factory", spec.kinds().get(job).name(), "name", name));
     }
 
     /** A blueprint into the hand (or inventory): its factory, and who moves theirs with it (null: a new company). */
     void giveBlueprint(Player p, String job, String name, String color, UUID moving, boolean free) {
+        giveBlueprint(p, job, name, color, moving, free, false);
+    }
+
+    /** ... and whether it founds a 2번째 공장. */
+    void giveBlueprint(Player p, String job, String name, String color, UUID moving, boolean free, boolean secondOne) {
         ItemStack bp = Items.create(BLUEPRINT, 1).orElse(new ItemStack(Material.PAPER));
         bp.editMeta(m -> {
             PersistentDataContainer d = m.getPersistentDataContainer();
@@ -444,6 +502,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             d.set(BP_OWNER, PersistentDataType.STRING, p.getUniqueId().toString());
             if (moving != null) d.set(BP_MOVE, PersistentDataType.STRING, moving.toString());
             if (free) d.set(BP_FREE, PersistentDataType.BYTE, (byte) 1);
+            if (secondOne) d.set(BP_SECOND, PersistentDataType.BYTE, (byte) 1);
             List<Component> lore = new ArrayList<>(m.hasLore() ? m.lore() : List.of());
             lore.add(0, Lang.item("factory.bp-lore", "factory", spec.kinds().get(job).name(), "name", name, "color", color));
             m.lore(lore);
@@ -527,7 +586,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             if (c.vault >= upkeep(c)) payUpkeep(c);
             else {
                 c.paused = true;
-                Player p = Bukkit.getPlayer(c.owner);
+                Player p = Bukkit.getPlayer(c.boss);
                 if (p != null) p.sendMessage(Lang.msg("factory.paused", "upkeep", EconomyModule.format(upkeep(c))));
             }
             changed(c);
@@ -571,7 +630,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
                 c.site = null;
                 changed(c);
                 reindex();
-                Player q = Bukkit.getPlayer(c.owner);
+                Player q = Bukkit.getPlayer(c.boss);
                 if (q != null) {
                     giveBlueprint(q, c.job, c.name, c.color, c.owner, free);
                     q.sendMessage(Lang.msg("factory.moved-out"));
@@ -969,12 +1028,14 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         String jobId = bp(it, BP_JOB), name = bp(it, BP_NAME), color = bp(it, BP_COLOR);
         UUID moving = uuid(bp(it, BP_MOVE));
         boolean free = it.getItemMeta().getPersistentDataContainer().has(BP_FREE);
-        Company c = companies.get(p.getUniqueId());
+        boolean secondOne = it.getItemMeta().getPersistentDataContainer().has(BP_SECOND);
+        UUID key = secondOne ? Company.secondKey(p.getUniqueId()) : p.getUniqueId();
+        Company c = companies.get(moving != null ? moving : key);
         if (moving == null && c != null) {
             p.sendMessage(Lang.msg("factory.already"));
             return;
         }
-        if (moving != null && (c == null || !moving.equals(c.owner) || c.site != null)) {
+        if (moving != null && (c == null || !c.boss.equals(p.getUniqueId()) || c.site != null)) {
             p.sendMessage(Lang.msg("factory.not-your-blueprint"));
             return;
         }
@@ -1002,8 +1063,10 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         it.setAmount(it.getAmount() - 1);
         endPreview(p.getUniqueId());
         if (c == null) {
-            c = new Company(p.getUniqueId(), name, jobId, color, now());
+            c = new Company(key, name, jobId, color, now());
+            if (secondOne) c.runBy(p.getUniqueId());
             companies.put(c.owner, c);
+            if (secondOne) onSecond.put(p.getUniqueId(), true);
         }
         Company co = c;
         co.site = lot.site();
@@ -1014,8 +1077,8 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         try {
             job = FactoryBuilder.build(eco, co.owner, co.site, FactoryLayout.of(co.stage, co.name, co.color), undoFile(co.owner),
                     HallBuilder.Settings.of(eco.getConfig()), pct -> progress(p, pct), done -> {
-                        for (ItemStack r : done.returned()) eco.mail().deliver(co.owner, r, "factory_cleared");
-                        Player q = Bukkit.getPlayer(co.owner);
+                        for (ItemStack r : done.returned()) eco.mail().deliver(co.boss, r, "factory_cleared");
+                        Player q = Bukkit.getPlayer(co.boss);
                         if (q != null) q.sendMessage(Lang.msg("factory.built", "name", co.name, "returned", done.returned().size()));
                         if (moving == null) Bukkit.broadcast(Lang.msg("factory.announce", "player", p.getName(), "name", co.name,
                                 "factory", spec.kinds().get(co.job).name()));
@@ -1046,10 +1109,11 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         e.setCancelled(true);
         Company c = companies.get(h.owner());
         if (c == null || c.site == null || building(c.owner)) return;
-        if (!c.owner.equals(p.getUniqueId()) && !p.hasPermission("stsv.economy.admin")) {
+        if (!c.boss.equals(p.getUniqueId()) && !p.hasPermission("stsv.economy.admin")) {
             HudModule.flash(p, Lang.mm("factory.not-yours", "name", c.name));
             return;
         }
+        if (c.boss.equals(p.getUniqueId())) onSecond.put(p.getUniqueId(), c.second());
         switch (h.role()) {
             case STOCK -> openStock(p, c);
             case INPUT -> input(p, c);
@@ -1218,6 +1282,15 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         if (c.stage >= dev.stsv.economy.driver.DriverModule.FACTORY_STAGE && eco.drivers() != null)
             more = more.append(Component.space()).append(button("factory.btn-staff", q -> eco.drivers().open(q)));
         more = more.append(Component.space()).append(button("factory.btn-truck", q -> truck(q, c, false)));
+        Company other = c.second() ? companies.get(c.boss) : second(c.boss);
+        if (other != null) {
+            more = more.append(Component.space()).append(button(other.second() ? "factory.btn-second" : "factory.btn-first", q -> {
+                onSecond.put(q.getUniqueId(), other.second());
+                office(q, other);
+            }));
+        } else if (!c.second() && c.stage >= spec.maxStage()) {
+            more = more.append(Component.space()).append(button("factory.btn-second-new", q -> q.sendMessage(Lang.msg("factory.second-usage"))));
+        }
         p.sendMessage(more);
         p.sendMessage(Lang.mm("factory.office-cmds"));
     }
@@ -1774,7 +1847,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             List<Component> lore = new ArrayList<>(m.hasLore() ? m.lore() : List.of());
             lore.add(0, Lang.item("factory.pallet-maker", "name", c.name, "color", c.color));
             m.lore(lore);
-            m.getPersistentDataContainer().set(PALLET_OWNER, PersistentDataType.STRING, c.owner.toString());
+            m.getPersistentDataContainer().set(PALLET_OWNER, PersistentDataType.STRING, c.boss.toString());
         });
         return it;
     }
@@ -1809,8 +1882,8 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
 
     /** Is this company's automatic line running now: its owner on, or away within the stage's hours? */
     private boolean running(Company c, FactorySpec.Stage st) {
-        if (Bukkit.getPlayer(c.owner) != null) return true;
-        Long seen = lastSeen.get(c.owner);
+        if (Bukkit.getPlayer(c.boss) != null) return true;
+        Long seen = lastSeen.get(c.boss);
         return st.awayHours() > 0 && seen != null && now() - seen < st.awayHours() * 3_600_000L;
     }
 
@@ -1874,7 +1947,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         double hit = st.autoHit() + equipLevel(c, "check") * equipCfg("check", 0.03);
         if (st.awayHours() > 0 && eco.drivers() != null) {
             double best = 0;
-            for (var d : eco.drivers().of(c.owner)) best = Math.max(best, d.care());
+            for (var d : eco.drivers().of(c.boss)) best = Math.max(best, d.care());
             var staff = eco.data("factory.yml").getConfigurationSection("staff");
             double k = staff == null ? 0.25 : staff.getDouble("care", 0.25), max = staff == null ? 0.95 : staff.getDouble("max", 0.95);
             hit = hit + best * k;
@@ -2117,10 +2190,10 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         c.work.rack.clear();
         changed(c);
         refreshStack(c);
-        if (paid > 0) core.economy().move(null, c.owner, paid, EconomyStore.Kind.FAUCET, "freight_export", c.name + ": " + count);
-        if (eco.work() != null && paid > 0) eco.work().sale(c.owner, "freight_export", c.name + ": " + count, paid);
-        exported(c.owner, lines, Lang.raw("factory.freight-name"));
-        Player p = Bukkit.getPlayer(c.owner);
+        if (paid > 0) core.economy().move(null, c.boss, paid, EconomyStore.Kind.FAUCET, "freight_export", c.name + ": " + count);
+        if (eco.work() != null && paid > 0) eco.work().sale(c.boss, "freight_export", c.name + ": " + count, paid);
+        exported(c.boss, lines, Lang.raw("factory.freight-name"));
+        Player p = Bukkit.getPlayer(c.boss);
         if (p != null) p.sendMessage(Lang.msg("factory.freight-done", "count", count, "paid", EconomyModule.format(paid), "fee", Math.round(fee * 100)));
         eco.getLogger().info("[회사] " + c.name + " 정기 화물차: 팔레트 " + count + "개 " + paid + " G");
     }
@@ -2254,7 +2327,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     private void autoIn(Company c) {
         var mail = eco.mail();
         if (mail == null) return;
-        mail.store().list(c.owner).thenAccept(list -> sync(() -> {
+        mail.store().list(c.boss).thenAccept(list -> sync(() -> {
             for (var m : list) {
                 if (!dev.stsv.economy.market.BuyOrderStore.MAIL.equals(m.reason())) continue;
                 ItemStack it;
@@ -2266,14 +2339,14 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
                 if (it == null || !takes(c, it)) continue;
                 String id = Items.key(it);
                 int n = it.getAmount();
-                mail.store().take(m.id(), c.owner).thenAccept(ok -> sync(() -> {
+                mail.store().take(m.id(), c.boss).thenAccept(ok -> sync(() -> {
                     if (!Boolean.TRUE.equals(ok) || companies.get(c.owner) != c) {
-                        if (Boolean.TRUE.equals(ok)) mail.deliver(c.owner, it, dev.stsv.economy.market.BuyOrderStore.MAIL);
+                        if (Boolean.TRUE.equals(ok)) mail.deliver(c.boss, it, dev.stsv.economy.market.BuyOrderStore.MAIL);
                         return;
                     }
                     c.work.stock.merge(id, n, Integer::sum);
                     changed(c);
-                    Player p = Bukkit.getPlayer(c.owner);
+                    Player p = Bukkit.getPlayer(c.boss);
                     if (p != null) p.sendMessage(Lang.msg("factory.autoin-moved", "item", Items.mmName(id), "count", n));
                 }));
             }
@@ -2365,10 +2438,10 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
                         c.stage = next;
                         changed(c);
                         String title = eco.data("factory.yml").getString("chairman-title");
-                        if (next >= spec.maxStage() && title != null && core.profiles() != null) core.profiles().grantTitle(c.owner, title);
-                        for (ItemStack r : done.returned()) eco.mail().deliver(c.owner, r, "factory_cleared");
+                        if (next >= spec.maxStage() && title != null && core.profiles() != null) core.profiles().grantTitle(c.boss, title);
+                        for (ItemStack r : done.returned()) eco.mail().deliver(c.boss, r, "factory_cleared");
                         refreshStack(c);
-                        Player q = Bukkit.getPlayer(c.owner);
+                        Player q = Bukkit.getPlayer(c.boss);
                         if (q != null) q.sendMessage(Lang.msg("factory.upgraded", "name", c.name, "stage", next, "what", st.name()));
                         Bukkit.broadcast(Lang.msg("factory.announce-upgrade", "player", p.getName(), "name", c.name, "stage", next, "what", st.name()));
                         eco.getLogger().info("[회사] " + c.name + " " + next + "단계 증축");
@@ -2391,7 +2464,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             case "목록" -> {
                 if (companies.isEmpty()) s.sendMessage(Lang.msg("factory.admin-none"));
                 for (Company c : companies.values()) {
-                    s.sendMessage(Lang.mm("factory.admin-line", "name", c.name, "owner", dev.stsv.economy.util.Players.accountName(c.owner),
+                    s.sendMessage(Lang.mm("factory.admin-line", "name", c.name, "owner", dev.stsv.economy.util.Players.accountName(c.boss),
                             "factory", spec.kinds().containsKey(c.job) ? spec.kinds().get(c.job).name() : c.job, "stage", c.stage,
                             "site", c.site == null ? "-" : c.site.world() + " " + c.site.x() + " " + c.site.y() + " " + c.site.z(),
                             "vault", EconomyModule.format(c.vault), "paused", c.paused ? " ⏸" : ""));
@@ -2433,13 +2506,13 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     public List<String> adminComplete(String[] a) {
         if (a.length == 1) return List.of("목록", "정보", "설계도", "철거", "날짜넘기기");
         if (a.length == 2 && a[0].equals("설계도")) return jobWords();
-        if (a.length == 2) return companies.values().stream().map(c -> dev.stsv.economy.util.Players.accountName(c.owner)).toList();
+        if (a.length == 2) return companies.values().stream().map(c -> dev.stsv.economy.util.Players.accountName(c.boss)).toList();
         return List.of();
     }
 
     private Company byName(String who) {
         for (Company c : companies.values()) {
-            if (c.name.equalsIgnoreCase(who) || who.equalsIgnoreCase(dev.stsv.economy.util.Players.accountName(c.owner))) return c;
+            if (c.name.equalsIgnoreCase(who) || who.equalsIgnoreCase(dev.stsv.economy.util.Players.accountName(c.boss))) return c;
         }
         return null;
     }
@@ -2454,9 +2527,9 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         dropStack(c.owner);
         Runnable gone = () -> {
             companies.remove(c.owner);
-            if (c.vault > 0) core.economy().move(null, c.owner, c.vault, EconomyStore.Kind.ESCROW, "company_vault", c.name + " 철거");
+            if (c.vault > 0) core.economy().move(null, c.boss, c.vault, EconomyStore.Kind.ESCROW, "company_vault", c.name + " 철거");
             for (Map.Entry<String, Integer> e : c.work.rack.entrySet()) {
-                for (int i = 0; i < e.getValue(); i++) eco.mail().deliver(c.owner, pallet(c, e.getKey()), "factory_removed");
+                for (int i = 0; i < e.getValue(); i++) eco.mail().deliver(c.boss, pallet(c, e.getKey()), "factory_removed");
             }
             store.delete(c.owner);
             dirty.remove(c.owner);
