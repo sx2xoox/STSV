@@ -94,7 +94,7 @@ class FactoryTest {
         FactorySpec s = spec();
         YamlConfiguration items = yaml("items/factory.yml");
         List<String> ids = s.palletIds();
-        assertEquals(6 * 4 * 3, ids.size());
+        assertEquals(6 * 6 * 3, ids.size(), "모듬 3 + 기본 · 중급 · 고급, each in 3 qualities");
         for (String id : ids) {
             String key = id.substring("economy:".length());
             assertTrue(items.isConfigurationSection(key), "items/factory.yml: " + key);
@@ -434,6 +434,37 @@ class FactoryTest {
                         && b.y() <= FactoryLayout.CLEAR_TOP, stage + "단계 " + b);
             }
             assertTrue(l.blocks().size() > FactoryLayout.of(stage - 1).blocks().size(), stage + "단계 builds more");
+        }
+    }
+
+    @Test
+    void specialPalletsClimbWithTheStagesAndTakeAnotherJobsGoods() {
+        FactorySpec s = spec();
+        var base = FactorySpec.bases(shop());
+        base.put("economy:tin_can", 90.0);
+        for (FactorySpec.Kind k : s.kinds().values()) {
+            assertNotNull(k.mid(), k.job());
+            assertNotNull(k.high(), k.job());
+            long basic = s.raw(k.job(), FactorySpec.Size.BASIC, base), mid = s.raw(k.job(), FactorySpec.Size.MID, base),
+                    high = s.raw(k.job(), FactorySpec.Size.HIGH, base);
+            assertTrue(basic < mid && mid < high, k.job() + ": " + basic + " < " + mid + " < " + high);
+            assertTrue(mid >= 100_000 && high <= 500_000, k.job());
+        }
+        assertEquals(3, FactorySpec.stageFor(FactorySpec.Size.MID));
+        assertEquals(4, FactorySpec.stageFor(FactorySpec.Size.HIGH));
+        assertTrue(s.export().factor(FactorySpec.Size.HIGH) > s.export().factor(FactorySpec.Size.MID));
+        assertTrue(s.export().factor(FactorySpec.Size.MID) > s.export().factor(FactorySpec.Size.BASIC));
+        assertEquals(FactorySpec.Size.MID, FactorySpec.Size.of("중급"));
+        assertEquals(FactorySpec.Size.M, FactorySpec.Size.of("중"));
+        // 회사 부품: the 제철소 makes them, the 통조림 캔 goes into the 수산 공장's 중급
+        Parts parts = Parts.parse(yaml("factory.yml").getConfigurationSection("parts"), new ArrayList<>());
+        assertEquals("blacksmith", parts.find("tin_can").maker());
+        assertEquals("blacksmith", parts.find("차량 부품").maker());
+        assertTrue(s.kinds().get("fisher").mid().inputs().containsKey("economy:tin_can"));
+        assertEquals("economy:vehicle_parts", yaml("factory.yml").getString("truck.part"));
+        for (Parts.Part p : parts.all().values()) {
+            assertTrue(Files.exists(PACK.resolve("textures/" + p.id().substring(8) + ".png")), p.id());
+            for (String in : p.inputs().keySet()) assertTrue(in.startsWith("economy:"), in);
         }
     }
 }

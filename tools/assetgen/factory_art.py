@@ -4,6 +4,8 @@ darkest step as the outline).
 
     pallet_<job>        a wooden pallet with that factory's goods stacked on it, banded with a strap
     factory_blueprint   a rolled-out blue factory plan, white lines and a pencil
+    tin_can             a tin can with a ribbed side and a blue paper band
+    vehicle_parts       a gear and a spring on a steel bracket (the 차량 부품)
     import_goods        a slatted import crate with a blue customs stamp and a red tag
     cargo_truck_icon    the 대형 카고 트럭 from its left side, front to the left: a white cab-over, a flatbed with pallets
 
@@ -137,6 +139,39 @@ def _box(c, x0, y0, x1, y1, mat, step, z=1):
     for x in range(x0, x1 + 1):
         for y in range(y0, y1 + 1):
             c.put(x, y, mat, step, z)
+
+
+@icon
+def tin_can():
+    """통조림 캔: a squat steel can seen a little from above, ribbed side, a blue paper band with a white fish."""
+    c = Canvas()
+    c.cyl(3, 4, 13, 14, "steel", 1, lo=2, hi=5)
+    c.poly([(3.0, 4.0), (13.0, 4.0), (13.0, 5.6), (3.0, 5.6)], "steel", 2, normal=(0, -0.8, 1), lo=3, hi=5)
+    for y in (6, 13):
+        c.line(3, y, 13, y, "steel", 2, z=3)
+    _box(c, 3, 8, 13, 11, "police_blue", 3, 4)
+    c.line(6, 9, 9, 9, "snow", 4, z=5)
+    c.line(6, 10, 9, 10, "snow", 4, z=5)
+    c.put(10, 9, "snow", 4, 5)
+    c.put(10, 10, "snow", 4, 5)
+    c.put(11, 9, "snow", 4, 5)
+    return c
+
+
+@icon
+def vehicle_parts():
+    """차량 부품: a steel gear over a coil spring, held on a dark bracket."""
+    c = Canvas()
+    _box(c, 2, 12, 14, 14, "iron", 2, 1)                     # the bracket
+    for x in range(9, 14):
+        c.put(x, 11 - (x % 2), "steel", 4, 3)                # the spring
+    c.line(9, 8, 13, 8, "steel", 3, z=3)
+    c.line(9, 10, 13, 10, "steel", 3, z=3)
+    for x, y in ((5, 2), (5, 10), (1, 6), (9, 6), (2, 3), (8, 3), (2, 9), (8, 9)):
+        c.put(x, y, "steel", 4, 4)                           # the teeth
+    c.cyl(2, 3, 9, 10, "steel", 3, lo=2, hi=5)               # the gear
+    _box(c, 4, 5, 6, 7, "iron", 1, 6)                        # its hole
+    return c
 
 
 @icon

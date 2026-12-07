@@ -44,7 +44,7 @@ public record FactorySpec(Found found, long upkeep, Work work, Export export, Ma
 
     /** The pallet products: the three 모듬 sizes and the 기본 팔레트. */
     public enum Size {
-        S("s", "소"), M("m", "중"), L("l", "대"), BASIC("basic", "기본");
+        S("s", "소"), M("m", "중"), L("l", "대"), BASIC("basic", "기본"), MID("mid", "중급"), HIGH("high", "고급");
 
         public final String id, word;
 
@@ -54,7 +54,12 @@ public record FactorySpec(Found found, long upkeep, Work work, Export export, Ma
         }
 
         public boolean mixed() {
-            return this != BASIC;
+            return this == S || this == M || this == L;
+        }
+
+        /** The 특산 팔레트 (기본 · 중급 · 고급): fixed inputs. */
+        public boolean special() {
+            return !mixed();
         }
 
         public static Size of(String s) {
@@ -93,7 +98,18 @@ public record FactorySpec(Found found, long upkeep, Work work, Export export, Ma
     }
 
     /** The export port: its default ratio, a pallet's weight (raw / valuePerWeight), the 모듬 factor, the quality factors (1..3). */
-    public record Export(double ratio, double valuePerWeight, double mixed, double[] quality) {
+    public record Export(double ratio, double valuePerWeight, double mixed, double[] quality, double midFactor, double highFactor) {
+
+        /** The product's factor on its raw value: 모듬 · 기본 1 · 중급 · 고급. */
+        public double factor(Size s) {
+            return switch (s) {
+                case S, M, L -> mixed;
+                case BASIC -> 1;
+                case MID -> midFactor;
+                case HIGH -> highFactor;
+            };
+        }
+
         public double quality(int q) {
             return quality[Math.clamp(q, 1, 3) - 1];
         }
@@ -102,11 +118,37 @@ public record FactorySpec(Found found, long upkeep, Work work, Export export, Ma
     /** A 기본 팔레트: its name and inputs (id -> count). */
     public record Basic(String name, Map<String, Integer> inputs) {}
 
-    /** A factory kind (by job id): its names, the machine whose goods its 모듬 팔레트 takes, its colour, its 기본 팔레트. */
-    public record Kind(String job, String name, String shortName, String machine, String color, Basic basic) {}
+    /**
+     * A factory kind (by job id): its names, the machine whose goods its 모듬 팔레트 takes, its colour, its 특산 팔레트: 기본,
+     * 중급 (3단계), 고급 (4단계); null = none.
+     */
+    public record Kind(String job, String name, String shortName, String machine, String color, Basic basic, Basic mid, Basic high) {
+
+        /** The fixed product of a 특산 size (null for the 모듬 sizes or a product it does not have). */
+        public Basic product(Size s) {
+            return switch (s) {
+                case BASIC -> basic;
+                case MID -> mid;
+                case HIGH -> high;
+                default -> null;
+            };
+        }
+
+        /** Every input of its 특산 팔레트. */
+        public Set<String> specialInputs() {
+            Set<String> out = new LinkedHashSet<>();
+            for (Basic b : new Basic[]{basic, mid, high}) if (b != null) out.addAll(b.inputs().keySet());
+            return out;
+        }
+    }
+
+    /** The stage a product needs: 중급 3, 고급 4, the rest 1. */
+    public static int stageFor(Size s) {
+        return s == Size.MID ? 3 : s == Size.HIGH ? 4 : 1;
+    }
 
     public static final FactorySpec NONE = new FactorySpec(new Found(3_000_000, 30, 1, 24, 0.1, 8, 6), 10_000,
-            new Work(25_000, 8, 0.22, 4, 2, 10, 0.6, 0.9), new Export(1, 1000, 0.9, new double[]{1, 1.05, 1.1}),
+            new Work(25_000, 8, 0.22, 4, 2, 10, 0.6, 0.9), new Export(1, 1000, 0.9, new double[]{1, 1.05, 1.1}, 1.05, 1.1),
             Map.of(Size.S, 50_000L, Size.M, 200_000L, Size.L, 500_000L), Map.of(), Map.of(), Contracts.Spec.NONE,
             List.of(new Stage("가내 공장", 3_000_000, 30, 10_000, 4, false, 0, 0, 0, 3, 2)));
 
@@ -125,7 +167,8 @@ public record FactorySpec(Found found, long upkeep, Work work, Export export, Ma
             List<Double> q = e.getDoubleList("quality");
             double[] qs = q.size() == 3 ? new double[]{q.get(0), q.get(1), q.get(2)} : NONE.export.quality;
             if (q.size() != 3 && e.contains("quality")) problems.add("export.quality: 세 개 (보통 · 좋음 · 최상)");
-            export = new Export(e.getDouble("ratio", 1), Math.max(1, e.getDouble("value-per-weight", 1000)), e.getDouble("mixed", 0.9), qs);
+            export = new Export(e.getDouble("ratio", 1), Math.max(1, e.getDouble("value-per-weight", 1000)), e.getDouble("mixed", 0.9), qs,
+                    e.getDouble("mid", 1.05), e.getDouble("high", 1.1));
         }
         Map<Size, Long> mixed = new LinkedHashMap<>(NONE.mixed);
         ConfigurationSection m = c.getConfigurationSection("mixed");
@@ -136,18 +179,10 @@ public record FactorySpec(Found found, long upkeep, Work work, Export export, Ma
             for (String job : fs.getKeys(false)) {
                 ConfigurationSection k = fs.getConfigurationSection(job);
                 if (k == null) continue;
-                ConfigurationSection b = k.getConfigurationSection("basic");
-                Basic basic = null;
-                if (b != null) {
-                    Map<String, Integer> in = new LinkedHashMap<>();
-                    ConfigurationSection i = b.getConfigurationSection("in");
-                    if (i != null) for (String id : i.getKeys(false)) in.put(norm(id), i.getInt(id));
-                    if (in.isEmpty()) problems.add("factories." + job + ".basic: 재료 없음");
-                    basic = new Basic(b.getString("name", job), Map.copyOf(in));
-                }
+                Basic basic = product(k, job, "basic", problems), mid = product(k, job, "mid", problems), high = product(k, job, "high", problems);
                 String machine = k.getString("machine");
                 if (machine == null) problems.add("factories." + job + ": machine 없음");
-                kinds.put(job, new Kind(job, k.getString("name", job), k.getString("short", job), machine, k.getString("color", "#ffffff"), basic));
+                kinds.put(job, new Kind(job, k.getString("name", job), k.getString("short", job), machine, k.getString("color", "#ffffff"), basic, mid, high));
             }
         }
         Map<String, String> colors = new LinkedHashMap<>();
@@ -172,6 +207,16 @@ public record FactorySpec(Found found, long upkeep, Work work, Export export, Ma
         }
         return new FactorySpec(found, upkeep, work, export, Map.copyOf(mixed), kinds, colors,
                 Contracts.Spec.parse(c.getConfigurationSection("contracts"), problems), List.copyOf(stages));
+    }
+
+    private static Basic product(ConfigurationSection k, String job, String key, List<String> problems) {
+        ConfigurationSection b = k.getConfigurationSection(key);
+        if (b == null) return null;
+        Map<String, Integer> in = new LinkedHashMap<>();
+        ConfigurationSection i = b.getConfigurationSection("in");
+        if (i != null) for (String id : i.getKeys(false)) in.put(norm(id), i.getInt(id));
+        if (in.isEmpty()) problems.add("factories." + job + "." + key + ": 재료 없음");
+        return new Basic(b.getString("name", job), java.util.Collections.unmodifiableMap(new LinkedHashMap<>(in)));
     }
 
     private static Number num(Map<String, Object> m, String k) {
@@ -204,7 +249,12 @@ public record FactorySpec(Found found, long upkeep, Work work, Export export, Ma
     /** Every pallet id (each kind, each product, each quality). */
     public List<String> palletIds() {
         List<String> out = new ArrayList<>();
-        for (String job : kinds.keySet()) for (Size s : Size.values()) for (int q = 1; q <= 3; q++) out.add(palletId(job, s, q));
+        for (Kind k : kinds.values()) {
+            for (Size s : Size.values()) {
+                if (s.special() && k.product(s) == null) continue;
+                for (int q = 1; q <= 3; q++) out.add(palletId(k.job(), s, q));
+            }
+        }
         return out;
     }
 
@@ -228,14 +278,15 @@ public record FactorySpec(Found found, long upkeep, Work work, Export export, Ma
     public long raw(String job, Size size, Map<String, Double> base) {
         if (size.mixed()) return mixed.getOrDefault(size, 0L);
         Kind k = kinds.get(job);
-        return k == null || k.basic() == null ? 0 : basicValue(k.basic(), base);
+        Basic b = k == null ? null : k.product(size);
+        return b == null ? 0 : basicValue(b, base);
     }
 
     /** What an export port pays for one pallet at ratio 1 (its raw value x 모듬 factor x quality). */
     public double exportValue(String palletId, Map<String, Double> base) {
         Pallet p = pallet(palletId);
         if (p == null || !kinds.containsKey(p.job())) return 0;
-        return raw(p.job(), p.size(), base) * (p.size().mixed() ? export.mixed() : 1) * export.quality(p.quality());
+        return raw(p.job(), p.size(), base) * export.factor(p.size()) * export.quality(p.quality());
     }
 
     /** The goods an export port buys: every pallet at its export value, at the export ratio. */
@@ -266,7 +317,7 @@ public record FactorySpec(Found found, long upkeep, Work work, Export export, Ma
     public String productName(String job, Size size) {
         Kind k = kinds.get(job);
         if (k == null) return job;
-        if (size == Size.BASIC) return k.basic() == null ? k.shortName() : k.basic().name();
+        if (size.special()) return k.product(size) == null ? k.shortName() : k.product(size).name();
         return k.shortName() + " 모듬 팔레트 (" + size.word + ")";
     }
 }

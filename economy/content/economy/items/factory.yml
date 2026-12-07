@@ -617,3 +617,271 @@ import_goods:
   texture: import_goods
   max-stack: 16
   browse-tab: goods
+
+# 중급 (3단계부터) · 고급 (4단계부터) 특산 팔레트 (factory.yml factories.<직업>.mid / high)
+pallet_farmer_mid_1:
+  material: paper
+  name: "<white>장류 수출 세트 · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 150,000 G · 수출항에서만 팔림", "<dark_gray>중급 · 3단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_farmer
+  browse-tab: goods
+pallet_farmer_mid_2:
+  material: paper
+  name: "<#9be37a>장류 수출 세트 · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 150,000 G · 수출항에서만 팔림", "<dark_gray>중급 · 3단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_farmer
+  browse-tab: goods
+pallet_farmer_mid_3:
+  material: paper
+  name: "<#ffd36b>장류 수출 세트 · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 150,000 G · 수출항에서만 팔림", "<dark_gray>중급 · 3단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_farmer
+  browse-tab: goods
+pallet_farmer_high_1:
+  material: paper
+  name: "<white>궁중 장 수출품 · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 385,200 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_farmer
+  browse-tab: goods
+pallet_farmer_high_2:
+  material: paper
+  name: "<#9be37a>궁중 장 수출품 · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 385,200 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_farmer
+  browse-tab: goods
+pallet_farmer_high_3:
+  material: paper
+  name: "<#ffd36b>궁중 장 수출품 · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 385,200 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_farmer
+  browse-tab: goods
+pallet_fisher_mid_1:
+  material: paper
+  name: "<white>생선 통조림 박스 · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 135,000 G · 수출항에서만 팔림", "<dark_gray>중급 · 3단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_fisher
+  browse-tab: goods
+pallet_fisher_mid_2:
+  material: paper
+  name: "<#9be37a>생선 통조림 박스 · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 135,000 G · 수출항에서만 팔림", "<dark_gray>중급 · 3단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_fisher
+  browse-tab: goods
+pallet_fisher_mid_3:
+  material: paper
+  name: "<#ffd36b>생선 통조림 박스 · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 135,000 G · 수출항에서만 팔림", "<dark_gray>중급 · 3단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_fisher
+  browse-tab: goods
+pallet_fisher_high_1:
+  material: paper
+  name: "<white>굴비 선물 세트 · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 349,800 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_fisher
+  browse-tab: goods
+pallet_fisher_high_2:
+  material: paper
+  name: "<#9be37a>굴비 선물 세트 · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 349,800 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_fisher
+  browse-tab: goods
+pallet_fisher_high_3:
+  material: paper
+  name: "<#ffd36b>굴비 선물 세트 · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 349,800 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_fisher
+  browse-tab: goods
+pallet_miner_mid_1:
+  material: paper
+  name: "<white>장신구 진열 케이스 · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 143,020 G · 수출항에서만 팔림", "<dark_gray>중급 · 3단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_miner
+  browse-tab: goods
+pallet_miner_mid_2:
+  material: paper
+  name: "<#9be37a>장신구 진열 케이스 · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 143,020 G · 수출항에서만 팔림", "<dark_gray>중급 · 3단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_miner
+  browse-tab: goods
+pallet_miner_mid_3:
+  material: paper
+  name: "<#ffd36b>장신구 진열 케이스 · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 143,020 G · 수출항에서만 팔림", "<dark_gray>중급 · 3단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_miner
+  browse-tab: goods
+pallet_miner_high_1:
+  material: paper
+  name: "<white>보석 공예 수출품 · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 387,125 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_miner
+  browse-tab: goods
+pallet_miner_high_2:
+  material: paper
+  name: "<#9be37a>보석 공예 수출품 · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 387,125 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_miner
+  browse-tab: goods
+pallet_miner_high_3:
+  material: paper
+  name: "<#ffd36b>보석 공예 수출품 · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 387,125 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_miner
+  browse-tab: goods
+pallet_blacksmith_mid_1:
+  material: paper
+  name: "<white>생활 철물 세트 · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 147,900 G · 수출항에서만 팔림", "<dark_gray>중급 · 3단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_blacksmith
+  browse-tab: goods
+pallet_blacksmith_mid_2:
+  material: paper
+  name: "<#9be37a>생활 철물 세트 · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 147,900 G · 수출항에서만 팔림", "<dark_gray>중급 · 3단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_blacksmith
+  browse-tab: goods
+pallet_blacksmith_mid_3:
+  material: paper
+  name: "<#ffd36b>생활 철물 세트 · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 147,900 G · 수출항에서만 팔림", "<dark_gray>중급 · 3단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_blacksmith
+  browse-tab: goods
+pallet_blacksmith_high_1:
+  material: paper
+  name: "<white>기계 부품 팔레트 · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 384,000 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_blacksmith
+  browse-tab: goods
+pallet_blacksmith_high_2:
+  material: paper
+  name: "<#9be37a>기계 부품 팔레트 · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 384,000 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_blacksmith
+  browse-tab: goods
+pallet_blacksmith_high_3:
+  material: paper
+  name: "<#ffd36b>기계 부품 팔레트 · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 384,000 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_blacksmith
+  browse-tab: goods
+pallet_cook_mid_1:
+  material: paper
+  name: "<white>도시락 박스 · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 146,700 G · 수출항에서만 팔림", "<dark_gray>중급 · 3단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_cook
+  browse-tab: goods
+pallet_cook_mid_2:
+  material: paper
+  name: "<#9be37a>도시락 박스 · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 146,700 G · 수출항에서만 팔림", "<dark_gray>중급 · 3단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_cook
+  browse-tab: goods
+pallet_cook_mid_3:
+  material: paper
+  name: "<#ffd36b>도시락 박스 · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 146,700 G · 수출항에서만 팔림", "<dark_gray>중급 · 3단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_cook
+  browse-tab: goods
+pallet_cook_high_1:
+  material: paper
+  name: "<white>명절 선물 세트 · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 389,850 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_cook
+  browse-tab: goods
+pallet_cook_high_2:
+  material: paper
+  name: "<#9be37a>명절 선물 세트 · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 389,850 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_cook
+  browse-tab: goods
+pallet_cook_high_3:
+  material: paper
+  name: "<#ffd36b>명절 선물 세트 · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 389,850 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_cook
+  browse-tab: goods
+pallet_alchemist_mid_1:
+  material: paper
+  name: "<white>전통주 선물 세트 · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 145,660 G · 수출항에서만 팔림", "<dark_gray>중급 · 3단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_alchemist
+  browse-tab: goods
+pallet_alchemist_mid_2:
+  material: paper
+  name: "<#9be37a>전통주 선물 세트 · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 145,660 G · 수출항에서만 팔림", "<dark_gray>중급 · 3단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_alchemist
+  browse-tab: goods
+pallet_alchemist_mid_3:
+  material: paper
+  name: "<#ffd36b>전통주 선물 세트 · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 145,660 G · 수출항에서만 팔림", "<dark_gray>중급 · 3단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_alchemist
+  browse-tab: goods
+pallet_alchemist_high_1:
+  material: paper
+  name: "<white>한방 보약 세트 · 보통"
+  max-stack: 1
+  lore: ["<gray>원료값 368,000 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_alchemist
+  browse-tab: goods
+pallet_alchemist_high_2:
+  material: paper
+  name: "<#9be37a>한방 보약 세트 · 좋음"
+  max-stack: 1
+  lore: ["<gray>원료값 368,000 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_alchemist
+  browse-tab: goods
+pallet_alchemist_high_3:
+  material: paper
+  name: "<#ffd36b>한방 보약 세트 · 최상"
+  max-stack: 1
+  lore: ["<gray>원료값 368,000 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  texture: pallet_alchemist
+  browse-tab: goods
+
+# 회사 부품 (factory.yml parts): 제철소 회사가 만듦. 거래할 수 있음
+tin_can:
+  material: paper
+  name: "<#c9d1d9>통조림 캔"
+  lore: ["<gray>회사 부품 · 제철소 3단계", "<dark_gray>생선 통조림 박스 재료"]
+  texture: tin_can
+  browse-tab: goods
+vehicle_parts:
+  material: paper
+  name: "<#9fb3c8>차량 부품"
+  lore: ["<gray>회사 부품 · 제철소 4단계", "<dark_gray>대형 카고 트럭에 2개"]
+  texture: vehicle_parts
+  browse-tab: goods
