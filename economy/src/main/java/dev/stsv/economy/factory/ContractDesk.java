@@ -140,7 +140,7 @@ final class ContractDesk {
 
     void open(Player p, Company c) {
         Board b = new Board(c);
-        b.inventory = Bukkit.createInventory(b, 54, Lang.mm("factory.board-title", "week", week));
+        b.inventory = Bukkit.createInventory(b, 54, m.screenTitle("factory_board", "week", String.valueOf(week)));
         draw(b);
         p.openInventory(b.inventory);
         p.playSound(p.getLocation(), Sound.ITEM_BOOK_PAGE_TURN, 0.8f, 1f);
@@ -185,12 +185,13 @@ final class ContractDesk {
             slot++;
         }
         // my deals (the row under a divider)
-        ItemStack line = new ItemStack(Material.GRAY_STAINED_GLASS_PANE);
+        ItemStack line = new ItemStack(Material.CLOCK);
         line.editMeta(meta -> meta.displayName(Lang.item("factory.board-mine", "n", c.deals.size(), "max", cs().perPlayer(c.stage))));
-        for (int i = 27; i < 36; i++) b.inventory.setItem(i, line);
+        b.inventory.setItem(31, line);
         for (int i = 0; i < c.deals.size() && i < 18; i++) {
             Contracts.Deal d = c.deals.get(i);
-            ItemStack icon = new ItemStack(d.full() ? Material.WRITTEN_BOOK : Material.WRITABLE_BOOK);
+            ItemStack icon = Items.create(FactorySpec.palletId(d.offer().job(), d.offer().size(), Math.max(1, d.offer().minQuality())), 1)
+                    .orElse(new ItemStack(d.full() ? Material.WRITTEN_BOOK : Material.WRITABLE_BOOK));
             icon.editMeta(meta -> {
                 meta.displayName(Lang.item("factory.deal-name", "buyer", d.offer().buyer(), "product", m.productName(d.offer())));
                 meta.lore(List.of(

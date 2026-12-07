@@ -1,0 +1,89 @@
+# 5세대 공장 화면 (README "회사 · 공장"): 칸 위치는 플러그인 고정 (FactoryModule · ContractDesk), 여기서는 제목 · 배경만.
+# 배경 그림: tools/assetgen/factory_theme.py (theme: factory, 강철 제어판). 다시 그리기: python3 tools/assetgen/factory_theme.py
+
+# ① 투입구: 위 줄 = 투입 순서표 (1번부터), 아래 줄 = 호퍼 (섞여 있음). 순서대로 누르면 투입, 틀리면 막힘
+factory_input:
+  title: "<white>① 투입 <gray>· {product}"
+  rows: 3
+  theme: factory
+  background: economy:gui/factory_input
+  inset: "S"
+  hoppers: "M"
+  notes: [{ row: 1, text: "위 순서대로 아래 호퍼를 누르기" }]
+  layout:
+    - "..SSSSS.."
+    - "........."
+    - "..MMMMM.."
+  buttons:
+    S: { action: "", material: AIR, name: " " }
+    M: { action: "", material: AIR, name: " " }
+
+# ③ 포장대: 컨베이어 위 상자 7칸, 아래 새 상자 · 봉함 버튼
+factory_pack:
+  title: "<white>③ 포장대 <gray>· 선반 {shelf}판"
+  rows: 3
+  theme: factory
+  background: economy:gui/factory_pack
+  inset: "B"
+  belt: [0]
+  lamps: "NT"
+  plates: { N: "새 상자", T: "봉함" }
+  layout:
+    - ".BBBBBBB."
+    - "..N...T.."
+    - "........."
+  buttons:
+    B: { action: "", material: AIR, name: " " }
+    N: { action: "", material: AIR, name: " ", accent: "#3f8fe0" }
+    T: { action: "", material: AIR, name: " ", accent: "#3fbf5a" }
+
+# 입고장 (54칸): 넣고 닫으면 들어감
+factory_stock:
+  title: "<white>{name} <gray>· 입고장 (넣고 닫기)"
+  rows: 6
+  theme: factory
+  background: economy:gui/factory_stock
+  inset: "S"
+  layout:
+    - "SSSSSSSSS"
+    - "SSSSSSSSS"
+    - "SSSSSSSSS"
+    - "SSSSSSSSS"
+    - "SSSSSSSSS"
+    - "SSSSSSSSS"
+  buttons:
+    S: { action: "", material: AIR, name: " " }
+
+# 출하 랙 (27칸): 클릭하면 팔레트를 꺼냄
+factory_rack:
+  title: "<white>{name} <gray>· 출하 랙 (클릭: 꺼내기)"
+  rows: 3
+  theme: factory
+  background: economy:gui/factory_rack
+  inset: "R"
+  layout:
+    - "RRRRRRRRR"
+    - "RRRRRRRRR"
+    - "RRRRRRRRR"
+  buttons:
+    R: { action: "", material: AIR, name: " " }
+
+# 수출 계약 게시판: 위 3줄 = 이번 주 계약, 가운데 = 내 계약 수, 아래 2줄 = 받은 계약
+factory_board:
+  title: "<white>수출 계약 게시판 <gray>· {week}주차"
+  rows: 6
+  theme: factory
+  background: economy:gui/factory_board
+  inset: "OD"
+  lamps: "I"
+  layout:
+    - "OOOOOOOOO"
+    - "OOOOOOOOO"
+    - "OOOOOOOOO"
+    - "....I...."
+    - "DDDDDDDDD"
+    - "DDDDDDDDD"
+  buttons:
+    O: { action: "", material: AIR, name: " " }
+    D: { action: "", material: AIR, name: " " }
+    I: { action: "", material: AIR, name: " ", accent: "#e0b04a" }

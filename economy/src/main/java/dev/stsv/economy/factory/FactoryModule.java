@@ -292,6 +292,13 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         }
     }
 
+    /** A factory screen's title: its steel panel (menus/factory.yml) and its words, {placeholders} filled. */
+    Component screenTitle(String menu, String... kv) {
+        String t = core.menus().menu("economy:" + menu).map(m -> m.backgroundPrefix() + m.title()).orElse("<dark_gray>" + menu);
+        for (int i = 0; i + 1 < kv.length; i += 2) t = t.replace("{" + kv[i] + "}", kv[i + 1]);
+        return dev.stsv.core.util.Text.mm(t);
+    }
+
     dev.stsv.economy.EcoPlugin eco() {
         return eco;
     }
@@ -1212,7 +1219,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
 
     private void openStock(Player p, Company c) {
         StockView v = new StockView(c);
-        v.inventory = Bukkit.createInventory(v, 54, Lang.mm("factory.stock-title", "name", c.name));
+        v.inventory = Bukkit.createInventory(v, 54, screenTitle("factory_stock", "name", c.name));
         p.openInventory(v.inventory);
         p.sendMessage(Lang.msg("factory.stock-how", "value", EconomyModule.format(FactoryWork.value(c.work.stock, base))));
         p.playSound(p.getLocation(), Sound.BLOCK_BARREL_OPEN, 0.6f, 1f);
@@ -1222,6 +1229,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     public void onClose(InventoryCloseEvent e) {
         if (e.getInventory().getHolder() instanceof StockView v && e.getPlayer() instanceof Player p) absorb(p, v);
         if (e.getInventory().getHolder() instanceof PackView v) packs.remove(v.owner);
+        if (e.getInventory().getHolder() instanceof InputView) inputs.remove(e.getPlayer().getUniqueId());
     }
 
     /** The 입고장 menu closed: what it takes goes into the stock, the rest back to the player. */
@@ -1347,8 +1355,15 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             office(p, c);
             return;
         }
+        Map<String, Integer> take = takeFor(p, c);
+        if (take == null) return;
+        openInput(p, c, take);
+    }
+
+    /** What the order's next pallet takes from the stock now, or null (told why). */
+    private Map<String, Integer> takeFor(Player p, Company c) {
+        FactoryWork w = c.work;
         long raw = spec.raw(c.job, w.order, base);
-        Map<String, Integer> take;
         if (w.order.mixed()) {
             FactoryWork.Pick pick = FactoryWork.pickMixed(w.stock, mixable.getOrDefault(c.job, Set.of()), base, raw);
             if (pick == null) {
@@ -1357,32 +1372,138 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
                     if (mixable.getOrDefault(c.job, Set.of()).contains(e.getKey())) have += Math.round(base.getOrDefault(e.getKey(), 0.0) * e.getValue());
                 }
                 p.sendMessage(Lang.msg("factory.input-short-mixed", "have", EconomyModule.format(have), "need", EconomyModule.format(raw), "job", jobName(c.job)));
-                return;
+                return null;
             }
-            take = pick.take();
-        } else {
-            FactorySpec.Kind k = spec.kinds().get(c.job);
-            Map<String, Integer> missing = FactoryWork.missing(w.stock, k.product(w.order).inputs());
-            if (!missing.isEmpty()) {
-                StringBuilder sb = new StringBuilder();
-                for (Map.Entry<String, Integer> e : missing.entrySet()) {
-                    if (!sb.isEmpty()) sb.append(" · ");
-                    sb.append(Items.mmName(e.getKey())).append(" ×").append(e.getValue());
-                }
-                p.sendMessage(Lang.msg("factory.input-short-basic", "missing", sb.toString()));
-                return;
-            }
-            take = k.product(w.order).inputs();
+            return pick.take();
         }
+        FactorySpec.Kind k = spec.kinds().get(c.job);
+        Map<String, Integer> missing = FactoryWork.missing(w.stock, k.product(w.order).inputs());
+        if (!missing.isEmpty()) {
+            StringBuilder sb = new StringBuilder();
+            for (Map.Entry<String, Integer> e : missing.entrySet()) {
+                if (!sb.isEmpty()) sb.append(" · ");
+                sb.append(Items.mmName(e.getKey())).append(" ×").append(e.getValue());
+            }
+            p.sendMessage(Lang.msg("factory.input-short-basic", "missing", sb.toString()));
+            return null;
+        }
+        return k.product(w.order).inputs();
+    }
+
+    /** The batch goes in: the line is loaded with what it takes. */
+    private void load(Player p, Company c, Map<String, Integer> take) {
+        FactoryWork w = c.work;
+        long raw = spec.raw(c.job, w.order, base);
         w.load(w.order, take, raw, spec.work().batches(raw));
         changed(c);
         refreshStack(c);
         Location at = stationLoc(c, FactoryLayout.Role.INPUT);
         if (at != null) {
             at.getWorld().playSound(at, Sound.BLOCK_COMPOSTER_FILL_SUCCESS, 0.8f, 0.8f);
+            at.getWorld().playSound(at, Sound.BLOCK_PISTON_CONTRACT, 0.5f, 0.7f);
             at.getWorld().spawnParticle(org.bukkit.Particle.HAPPY_VILLAGER, at.clone().add(0.5, 1.1, 0.5), 8, 0.3, 0.2, 0.3);
         }
         HudModule.flash(p, Lang.mm("factory.input-done", "product", spec.productName(c.job, w.loaded), "batches", w.batches));
+    }
+
+    // ------------------------------------------------------------------------------------------ ① 투입 screen
+
+    /** The 투입 screen: the order of the feed (top), the hoppers (shuffled, bottom), how far it got, a jam. */
+    final class InputView implements InventoryHolder {
+        final Company company;
+        final FactorySpec.Size order;
+        final List<String> sequence = new ArrayList<>();
+        final Map<Integer, String> hoppers = new HashMap<>();
+        int next;
+        long jamUntil;
+        Inventory inventory;
+
+        InputView(Company company) {
+            this.company = company;
+            this.order = company.work.order;
+        }
+
+        @Override
+        public @NotNull Inventory getInventory() {
+            return inventory;
+        }
+    }
+
+    static final int SEQ0 = 2, HOP0 = 20, FEED = 5;
+
+    /** Up to five of the batch's goods (the most first), to be fed in a shuffled order through shuffled hoppers. */
+    private void openInput(Player p, Company c, Map<String, Integer> take) {
+        InputView v = new InputView(c);
+        List<Map.Entry<String, Integer>> kinds = new ArrayList<>(take.entrySet());
+        kinds.sort((x, y) -> Integer.compare(y.getValue(), x.getValue()));
+        for (int i = 0; i < kinds.size() && i < FEED; i++) v.sequence.add(kinds.get(i).getKey());
+        java.util.Collections.shuffle(v.sequence);
+        List<String> mix = new ArrayList<>(v.sequence);
+        java.util.Collections.shuffle(mix);
+        v.inventory = Bukkit.createInventory(v, 27, screenTitle("factory_input", "product", spec.productName(c.job, c.work.order)));
+        for (int i = 0; i < mix.size(); i++) v.hoppers.put(HOP0 + i, mix.get(i));
+        drawInput(v, take);
+        inputs.put(p.getUniqueId(), v);
+        p.openInventory(v.inventory);
+        p.playSound(p.getLocation(), Sound.BLOCK_IRON_TRAPDOOR_OPEN, 0.7f, 0.8f);
+    }
+
+    private void drawInput(InputView v, Map<String, Integer> take) {
+        for (int i = 0; i < v.sequence.size(); i++) {
+            String id = v.sequence.get(i);
+            int n = take.getOrDefault(id, 0);
+            ItemStack it = i < v.next ? Items.create("economy:factory_ui_done", 1).orElse(new ItemStack(Material.LIME_DYE))
+                    : Items.create(id, 1).orElse(new ItemStack(Material.PAPER));
+            int step = i + 1;
+            it.editMeta(m -> {
+                m.displayName(Lang.item("factory.feed-step", "n", step, "item", Items.mmName(id), "count", n));
+                m.lore(List.of(Lang.item(step - 1 < v.next ? "factory.feed-done" : step - 1 == v.next ? "factory.feed-next" : "factory.feed-later")));
+            });
+            it.setAmount(Math.clamp(step, 1, 64));
+            v.inventory.setItem(SEQ0 + i, it);
+        }
+        for (Map.Entry<Integer, String> e : v.hoppers.entrySet()) {
+            ItemStack it = Items.create(e.getValue(), 1).orElse(new ItemStack(Material.PAPER));
+            it.editMeta(m -> {
+                m.displayName(Lang.item("factory.feed-hopper", "item", Items.mmName(e.getValue())));
+                m.lore(List.of(Lang.item("factory.feed-hopper-lore")));
+            });
+            v.inventory.setItem(e.getKey(), it);
+        }
+    }
+
+    private void inputClick(Player p, InputView v, int slot) {
+        String id = v.hoppers.get(slot);
+        if (id == null) return;
+        if (now() < v.jamUntil) {
+            p.playSound(p.getLocation(), Sound.BLOCK_CHAIN_HIT, 0.7f, 0.6f);
+            HudModule.flash(p, Lang.mm("factory.feed-jammed"));
+            return;
+        }
+        Company c = v.company;
+        if (companies.get(c.owner) != c || c.work.busy() || c.work.order != v.order) {
+            p.closeInventory();
+            return;
+        }
+        if (!id.equals(v.sequence.get(v.next))) {
+            v.jamUntil = now() + 1500;
+            p.playSound(p.getLocation(), Sound.BLOCK_ANVIL_LAND, 0.4f, 0.6f);
+            HudModule.flash(p, Lang.mm("factory.feed-wrong", "item", Items.mmName(v.sequence.get(v.next))));
+            return;
+        }
+        v.next++;
+        p.playSound(p.getLocation(), Sound.BLOCK_COMPOSTER_FILL, 0.8f, 0.7f + 0.12f * v.next);
+        Map<String, Integer> take = takeFor(p, c);
+        if (take == null) {
+            p.closeInventory();
+            return;
+        }
+        if (v.next >= v.sequence.size()) {
+            p.closeInventory();
+            load(p, c, take);
+            return;
+        }
+        drawInput(v, take);
     }
 
     private Location stationLoc(Company c, FactoryLayout.Role r) {
@@ -1436,7 +1557,9 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             }, "shelf", shelf(c)));
             return;
         }
-        FactoryWork.Gauge zone = FactoryWork.Gauge.of(ThreadLocalRandom.current().nextDouble(), spec.work().green());
+        // 중급 · 고급 특산품은 초록 칸이 좁음 (손이 더 감)
+        double green = spec.work().green() * (c.work.loaded == FactorySpec.Size.HIGH ? 0.7 : c.work.loaded == FactorySpec.Size.MID ? 0.85 : 1.0);
+        FactoryWork.Gauge zone = FactoryWork.Gauge.of(ThreadLocalRandom.current().nextDouble(), green);
         BossBar bar = BossBar.bossBar(Component.empty(), 0f, BossBar.Color.YELLOW, BossBar.Overlay.PROGRESS);
         gauges.put(p.getUniqueId(), new Gauging(c, zone, bar));
         p.showBossBar(bar);
@@ -1492,6 +1615,8 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         final UUID owner;
         final Company company;
         final long until;
+        /** the seven places on the belt: 0 empty, 1 a carton, 2 labelled, 3 crushed */
+        final int[] boxes = new int[BOXES];
         Inventory inventory;
 
         PackView(UUID owner, Company company, long until) {
@@ -1507,7 +1632,9 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     }
 
     private final Map<UUID, PackView> packs = new HashMap<>();
-    static final int TAPE = 8;
+    private final Map<UUID, InputView> inputs = new HashMap<>();
+    static final int BOX0 = 1, BOXES = 7, NEW_BOX = 11, TAPE = 15;
+    static final int EMPTY = 0, CARTON = 1, LABELED = 2, DENTED = 3;
 
     private void openPack(Player p, Company c) {
         if (c.work.shelf <= 0) {
@@ -1515,28 +1642,36 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             return;
         }
         PackView v = new PackView(p.getUniqueId(), c, now() + spec.work().packSeconds() * 1000L);
-        v.inventory = Bukkit.createInventory(v, 9, Lang.mm("factory.pack-title", "shelf", c.work.shelf));
+        v.inventory = Bukkit.createInventory(v, 27, screenTitle("factory_pack", "shelf", String.valueOf(c.work.shelf)));
         ThreadLocalRandom r = ThreadLocalRandom.current();
+        java.util.Arrays.fill(v.boxes, CARTON);
         int dents = 1 + r.nextInt(2);
-        List<Integer> slots = new ArrayList<>(List.of(0, 1, 2, 3, 4, 5));
+        List<Integer> slots = new ArrayList<>(List.of(0, 1, 2, 3, 4, 5, 6));
         java.util.Collections.shuffle(slots);
-        for (int i = 0; i < 6; i++) v.inventory.setItem(i, box(false));
-        for (int i = 0; i < dents; i++) v.inventory.setItem(slots.get(i), box(true));
-        ItemStack tape = new ItemStack(Material.STRING);
-        tape.editMeta(m -> {
-            m.displayName(Lang.item("factory.pack-tape"));
-            m.lore(List.of(Lang.item("factory.pack-tape-lore")));
-        });
-        v.inventory.setItem(TAPE, tape);
+        for (int i = 0; i < dents; i++) v.boxes[slots.get(i)] = DENTED;
+        v.inventory.setItem(NEW_BOX, ui("economy:factory_ui_box_new", "factory.pack-new-lore"));
+        v.inventory.setItem(TAPE, ui("economy:factory_ui_tape", "factory.pack-tape-lore"));
+        drawPack(v);
         packs.put(p.getUniqueId(), v);
         p.openInventory(v.inventory);
         p.playSound(p.getLocation(), Sound.ITEM_BUNDLE_INSERT, 0.7f, 1f);
     }
 
-    private static ItemStack box(boolean dented) {
-        ItemStack it = new ItemStack(dented ? Material.COMPOSTER : Material.BARREL);
-        it.editMeta(m -> m.displayName(Lang.item(dented ? "factory.pack-dented" : "factory.pack-box")));
+    private ItemStack ui(String id, String loreKey) {
+        ItemStack it = Items.create(id, 1).orElse(new ItemStack(Material.PAPER));
+        if (loreKey != null) it.editMeta(m -> m.lore(List.of(Lang.item(loreKey))));
         return it;
+    }
+
+    private void drawPack(PackView v) {
+        for (int i = 0; i < BOXES; i++) {
+            v.inventory.setItem(BOX0 + i, switch (v.boxes[i]) {
+                case CARTON -> ui("economy:factory_ui_box", "factory.pack-box-lore");
+                case LABELED -> ui("economy:factory_ui_box_labeled", null);
+                case DENTED -> ui("economy:factory_ui_box_dented", "factory.pack-dented-lore");
+                default -> null;
+            });
+        }
     }
 
     @EventHandler
@@ -1546,6 +1681,10 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             e.setCancelled(true);
             if (!(e.getWhoClicked() instanceof Player p) || e.getClickedInventory() != v.inventory) return;
             packClick(p, v, e.getSlot());
+        } else if (h instanceof InputView v) {
+            e.setCancelled(true);
+            if (!(e.getWhoClicked() instanceof Player p) || e.getClickedInventory() != v.inventory) return;
+            inputClick(p, v, e.getSlot());
         } else if (h instanceof RackView v) {
             e.setCancelled(true);
             if (!(e.getWhoClicked() instanceof Player p) || e.getClickedInventory() != v.inventory) return;
@@ -1560,7 +1699,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     @EventHandler
     public void onDrag(InventoryDragEvent e) {
         InventoryHolder h = e.getInventory().getHolder();
-        if (h instanceof PackView || h instanceof RackView || h instanceof ContractDesk.Board) e.setCancelled(true);
+        if (h instanceof PackView || h instanceof InputView || h instanceof RackView || h instanceof ContractDesk.Board) e.setCancelled(true);
     }
 
     private void packClick(Player p, PackView v, int slot) {
@@ -1569,13 +1708,11 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             HudModule.flash(p, Lang.mm("factory.pack-late"));
             return;
         }
-        ItemStack it = v.inventory.getItem(slot);
         if (slot == TAPE) {
-            for (int i = 0; i < 6; i++) {
-                ItemStack b = v.inventory.getItem(i);
-                if (b != null && b.getType() == Material.COMPOSTER) {
+            for (int b : v.boxes) {
+                if (b != LABELED) {
                     p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.7f, 0.6f);
-                    HudModule.flash(p, Lang.mm("factory.pack-dents-left"));
+                    HudModule.flash(p, Lang.mm(b == DENTED ? "factory.pack-dents-left" : b == EMPTY ? "factory.pack-empty-left" : "factory.pack-labels-left"));
                     return;
                 }
             }
@@ -1586,19 +1723,41 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             changed(c);
             refreshStack(c);
             Location at = stationLoc(c, FactoryLayout.Role.PACK);
-            if (at != null) at.getWorld().playSound(at, Sound.ITEM_BOOK_PAGE_TURN, 1f, 0.6f);
+            if (at != null) {
+                at.getWorld().playSound(at, Sound.ITEM_BOOK_PAGE_TURN, 1f, 0.6f);
+                at.getWorld().playSound(at, Sound.BLOCK_WOOL_PLACE, 0.8f, 0.8f);
+            }
             HudModule.flash(p, Lang.mm(c.work.full() ? "factory.packed-full" : "factory.packed", "batches", n, "boxes", c.work.boxes,
                     "full", c.work.boxesFull(spec.work().boxesPerBatch())));
             return;
         }
-        if (it == null || slot > 5) return;
-        if (it.getType() == Material.COMPOSTER) {
-            v.inventory.setItem(slot, null);
-            p.playSound(p.getLocation(), Sound.BLOCK_WOOD_BREAK, 0.6f, 1.2f);
-        } else {
-            p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.5f, 1.2f);
-            HudModule.flash(p, Lang.mm("factory.pack-good-box"));
+        if (slot == NEW_BOX) {
+            for (int i = 0; i < BOXES; i++) {
+                if (v.boxes[i] == EMPTY) {
+                    v.boxes[i] = CARTON;
+                    p.playSound(p.getLocation(), Sound.ITEM_BUNDLE_DROP_CONTENTS, 0.6f, 1.2f);
+                    drawPack(v);
+                    return;
+                }
+            }
+            HudModule.flash(p, Lang.mm("factory.pack-no-room"));
+            return;
         }
+        int i = slot - BOX0;
+        if (i < 0 || i >= BOXES) return;
+        switch (v.boxes[i]) {
+            case DENTED -> {
+                v.boxes[i] = EMPTY;
+                p.playSound(p.getLocation(), Sound.BLOCK_WOOD_BREAK, 0.6f, 1.2f);
+            }
+            case CARTON -> {
+                v.boxes[i] = LABELED;
+                p.playSound(p.getLocation(), Sound.ITEM_BOOK_PUT, 0.8f, 1.4f);
+            }
+            case EMPTY -> HudModule.flash(p, Lang.mm("factory.pack-place-empty"));
+            default -> p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.3f, 1.6f);
+        }
+        drawPack(v);
     }
 
     // ------------------------------------------------------------------------------------------ ④ 적재 (forklift)
@@ -1813,7 +1972,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
 
     private void openRack(Player p, Company c) {
         RackView v = new RackView(c);
-        v.inventory = Bukkit.createInventory(v, 27, Lang.mm("factory.rack-title", "name", c.name));
+        v.inventory = Bukkit.createInventory(v, 27, screenTitle("factory_rack", "name", c.name));
         drawRack(v);
         p.openInventory(v.inventory);
         p.playSound(p.getLocation(), Sound.BLOCK_BARREL_OPEN, 0.6f, 0.9f);

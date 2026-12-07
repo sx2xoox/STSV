@@ -220,6 +220,88 @@ def cargo_truck_icon():
     return c
 
 
+# ---- the 공정 screens' pieces (items/factory.yml factory_ui_*, shown only inside the factory screens) ----------------
+
+def _carton(c, dent=False, label=False, open_top=False):
+    """A brown corrugated carton seen a little from above: its lid, front and the taped seam."""
+    c.poly([(2.0, 4.0), (13.0, 4.0), (15.0, 6.0), (4.0, 6.0)], "clay", 2, normal=(0, -0.7, 1), lo=3, hi=5)   # the lid
+    c.poly([(13.0, 4.0), (15.0, 6.0), (15.0, 14.0), (13.0, 12.0)], "clay", 1, normal=(0.7, 0, 1), lo=1, hi=3)  # the side
+    _box(c, 2, 6, 13, 14, "clay", 3, 1)                       # the front (slightly lit)
+    _box(c, 2, 6, 14, 6, "clay", 4, 2)
+    if open_top:
+        _box(c, 3, 4, 12, 5, "soot", 1, 3)                    # flaps open: dark inside
+        c.line(1, 3, 4, 5, "clay", 4, z=4)
+        c.line(14, 3, 11, 5, "clay", 4, z=4)
+    else:
+        c.line(7, 4, 8, 6, "paper", 3, z=3)                   # tape over the lid
+    for y in (8, 11):
+        c.line(3, y, 12, y, "clay", 2, z=2)                   # corrugation lines
+    if label:
+        _box(c, 4, 7, 11, 12, "snow", 4, 4)                   # the white shipping label
+        c.line(6, 9, 9, 9, "soot", 2, z=5)
+        c.line(6, 10, 8, 10, "soot", 2, z=5)
+        c.put(9, 10, "signal_red", 4, 5)
+    if dent:
+        for (x, y) in ((4, 7), (5, 8), (6, 8), (7, 9), (5, 10), (8, 10), (9, 11), (10, 12)):
+            c.put(x, y, "clay", 0, 6)                         # the crushed corner, a crack
+        c.put(3, 6, "soot", 2, 6)
+        c.put(4, 6, "soot", 2, 6)
+        _box(c, 11, 12, 13, 14, "clay", 1, 5)
+    return c
+
+
+@icon
+def factory_ui_box():
+    """③ 포장대: a good carton on the belt, no label yet."""
+    return _carton(Canvas())
+
+
+@icon
+def factory_ui_box_labeled():
+    """③ 포장대: a carton with its shipping label on."""
+    return _carton(Canvas(), label=True)
+
+
+@icon
+def factory_ui_box_dented():
+    """③ 포장대: a crushed carton (take it off the belt)."""
+    return _carton(Canvas(), dent=True)
+
+
+@icon
+def factory_ui_box_new():
+    """③ 포장대 [새 상자]: a fresh carton, flaps still open, a blue arrow into it."""
+    c = _carton(Canvas(), open_top=True)
+    c.line(8, 0, 8, 3, "police_blue", 4, z=7)
+    c.put(7, 2, "police_blue", 4, 7)
+    c.put(9, 2, "police_blue", 4, 7)
+    return c
+
+
+@icon
+def factory_ui_tape():
+    """③ 포장대 [봉함]: a tape gun with its roll of brown tape and a red handle."""
+    c = Canvas()
+    c.ellipse(9.5, 6.5, 4.6, 4.6, "clay", 3, lo=2, hi=5, dome=0.6)   # the roll
+    c.hole(9.5, 6.5, 1.8, 1.8)
+    _box(c, 3, 5, 6, 7, "steel", 3, 2)                               # the frame
+    c.line(2, 4, 3, 10, "steel", 2, z=3)                             # the teeth edge
+    _box(c, 5, 10, 7, 14, "signal_red", 3, 4)                        # the handle
+    c.line(4, 9, 8, 9, "steel", 3, z=5)
+    return c
+
+
+@icon
+def factory_ui_done():
+    """① 투입: fed (a green check on a steel tag)."""
+    c = Canvas()
+    _box(c, 3, 3, 12, 12, "steel", 2, 1)
+    for (x, y) in ((5, 8), (6, 9), (7, 10), (8, 9), (9, 8), (10, 7), (11, 6)):
+        c.put(x, y, "signal_green", 4, 4)
+        c.put(x, y - 1, "signal_green", 5, 4)
+    return c
+
+
 def main():
     PACK.mkdir(parents=True, exist_ok=True)
     out = {}

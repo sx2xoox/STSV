@@ -885,3 +885,35 @@ vehicle_parts:
   lore: ["<gray>회사 부품 · 제철소 4단계", "<dark_gray>대형 카고 트럭에 2개"]
   texture: vehicle_parts
   browse-tab: goods
+
+# 공정 화면 조각 (FactoryModule 의 ① 투입 · ③ 포장 화면에만 보임, 주지 않음). 그림: tools/assetgen/factory_art.py
+factory_ui_box:
+  material: paper
+  name: "<#c9a46a>상자 <gray>(라벨 없음)"
+  texture: factory_ui_box
+  browse: false
+factory_ui_box_labeled:
+  material: paper
+  name: "<#e9d6a8>상자 <green>(라벨 붙음)"
+  texture: factory_ui_box_labeled
+  browse: false
+factory_ui_box_dented:
+  material: paper
+  name: "<red>찌그러진 상자"
+  texture: factory_ui_box_dented
+  browse: false
+factory_ui_box_new:
+  material: paper
+  name: "<#7fb8ff>새 상자"
+  texture: factory_ui_box_new
+  browse: false
+factory_ui_tape:
+  material: paper
+  name: "<#9be37a>봉함 (테이프)"
+  texture: factory_ui_tape
+  browse: false
+factory_ui_done:
+  material: paper
+  name: "<green>투입 완료"
+  texture: factory_ui_done
+  browse: false
