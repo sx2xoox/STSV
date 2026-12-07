@@ -90,7 +90,7 @@ class FactoryTest {
     }
 
     @Test
-    void palletItemsAndTexturesAreAllThere() throws IOException {
+    void palletItemsAndModelsAreAllThere() throws IOException {
         FactorySpec s = spec();
         YamlConfiguration items = yaml("items/factory.yml");
         List<String> ids = s.palletIds();
@@ -99,8 +99,9 @@ class FactoryTest {
             String key = id.substring("economy:".length());
             assertTrue(items.isConfigurationSection(key), "items/factory.yml: " + key);
             assertEquals(1, items.getInt(key + ".max-stack"), key);
-            String tex = items.getString(key + ".texture");
-            assertTrue(Files.exists(PACK.resolve("textures/" + tex + ".png")), tex);
+            String model = items.getString(key + ".model");
+            assertEquals(key.substring(0, key.length() - 2), model, "one 3D model per job and size (the quality is the name's colour)");
+            assertTrue(Files.exists(PACK.resolve("models/" + model + ".bbmodel")), model);
             FactorySpec.Pallet p = FactorySpec.pallet(id);
             assertNotNull(p);
             assertEquals(id, FactorySpec.palletId(p.job(), p.size(), p.quality()));

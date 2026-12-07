@@ -189,3 +189,9 @@ ALL.update(NEWCOMER.ALL)
 # python3 tools/assetgen/factory_assets.py writes only these
 from models import factory_vehicles as FACTORY_VEHICLES   # noqa: E402
 ALL.update(FACTORY_VEHICLES.ALL)
+
+# 5세대 공장 라인 (models/factory_line.py: FactoryLayout props) and its 팔레트 (models/factory_pallets.py: one per job and size)
+from models import factory_line as FACTORY_LINE   # noqa: E402
+ALL.update(FACTORY_LINE.ALL)
+from models import factory_pallets as FACTORY_PALLETS   # noqa: E402
+ALL.update(FACTORY_PALLETS.ALL)

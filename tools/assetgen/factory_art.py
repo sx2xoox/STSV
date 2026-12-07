@@ -1,8 +1,6 @@
-"""5세대 공장 (README "회사 · 공장"): the pallet icons (one per factory kind: the qualities share it, the item name's colour
-tells them apart) and the 공장 설계도. 16x16 on the pixelart Canvas like economy_goods.py (light from the top left, the
+"""5세대 공장 (README "회사 · 공장"): the 공장 설계도 and the factory's small icons (the pallets are 3D: models/factory_pallets.py). 16x16 on the pixelart Canvas like economy_goods.py (light from the top left, the
 darkest step as the outline).
 
-    pallet_<job>        a wooden pallet with that factory's goods stacked on it, banded with a strap
     factory_blueprint   a rolled-out blue factory plan, white lines and a pencil
     tin_can             a tin can with a ribbed side and a blue paper band
     vehicle_parts       a gear and a spring on a steel bracket (the 차량 부품)
@@ -27,93 +25,6 @@ ICONS = {}
 def icon(fn):
     ICONS[fn.__name__] = lambda: fn().render()
     return fn
-
-
-def pallet_base(c):
-    """The wooden pallet: two deck boards over three blocks, seen a little from above."""
-    c.poly([(1.0, 12.0), (15.0, 12.0), (15.0, 13.6), (1.0, 13.6)], "wood", 0, normal=(0, -0.3, 1), lo=2, hi=4)
-    for x in (1, 7, 13):
-        c.rect(x, 14, x + 2, 15, "wood_dark", 0, lo=1, hi=3)
-    c.line(1, 12, 14, 12, "wood", 4, z=1)
-    return c
-
-
-def strap(c, y0, y1, x=8):
-    c.line(x, y0, x, y1, "hazard", 4, z=9)
-
-
-def crates(c, mat, rows=((2, 7, 8, 11), (8, 7, 14, 11), (5, 3, 11, 7)), lo=2, hi=4):
-    for i, (x0, y0, x1, y1) in enumerate(rows):
-        c.rect(x0, y0, x1, y1, mat, 1 + i, lo=lo, hi=hi)
-        c.lit_edge(c.last())
-    return c
-
-
-@icon
-def pallet_farmer():
-    """Rice sacks (burlap, a red stamp) piled on a pallet."""
-    c = pallet_base(Canvas())
-    for i, (cx, cy) in enumerate(((4.6, 9.6), (11.2, 9.6), (7.9, 5.6))):
-        c.ellipse(cx, cy, 3.8, 2.6, "burlap", 2 + i, lo=1, hi=4, dome=0.7)
-    c.dots([(4, 10), (11, 10), (8, 6)], "fabric_red", 3, z=8)
-    return c
-
-
-@icon
-def pallet_fisher():
-    """Blue boxes of fish cakes, a fish drawn on the top one."""
-    c = pallet_base(Canvas())
-    crates(c, "fish_blue")
-    c.line(6, 5, 10, 5, "fish_silver", 4, z=8)
-    c.put(10, 4, "fish_silver", 4).put(10, 6, "fish_silver", 4)
-    strap(c, 3, 11)
-    return c
-
-
-@icon
-def pallet_miner():
-    """Velvet jewel cases with gold trim, a ruby on the top one."""
-    c = pallet_base(Canvas())
-    crates(c, "wine")
-    for y in (7, 3):
-        c.line(2 if y == 7 else 5, y, 14 if y == 7 else 11, y, "gold", 4, z=8)
-    c.dots([(8, 5)], "ruby", 5, z=9)
-    c.dots([(7, 5), (9, 5)], "ruby", 3, z=9)
-    return c
-
-
-@icon
-def pallet_blacksmith():
-    """A steel coil lying on the pallet, its hole dark."""
-    c = pallet_base(Canvas())
-    c.ellipse(8.0, 7.4, 6.2, 4.8, "steel", 2, lo=1, hi=5, dome=0.8)
-    c.hole(8.0, 7.4, 1.6, 1.3)
-    c.dots([(5, 5), (6, 4)], "steel", 5, z=6)
-    strap(c, 3, 11, x=11)
-    return c
-
-
-@icon
-def pallet_cook():
-    """Red-lidded lunch-box crates (kimchi), a green leaf on the label."""
-    c = pallet_base(Canvas())
-    crates(c, "tomato")
-    c.dots([(4, 9), (11, 9), (8, 5)], "cabbage", 4, z=8)
-    strap(c, 3, 11)
-    return c
-
-
-@icon
-def pallet_alchemist():
-    """A wooden crate of green soju bottles, their necks showing."""
-    c = pallet_base(Canvas())
-    c.rect(2, 7, 14, 11, "wood", 1, lo=2, hi=4)
-    c.lit_edge(c.last())
-    for x in (3, 6, 9, 12):
-        c.cyl(x, 3, x + 1, 7, "bottle_green", 2, lo=2, hi=5)
-        c.put(x, 2, "bottle_green", 5)
-    c.line(2, 9, 14, 9, "wood_dark", 2, z=3)
-    return c
 
 
 @icon

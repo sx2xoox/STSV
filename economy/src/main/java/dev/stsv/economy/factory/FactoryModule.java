@@ -133,7 +133,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     private final Map<UUID, Gauging> gauges = new HashMap<>();
     private final Map<UUID, Carry> carries = new HashMap<>();
     /** the boxes on each company's pallet spot (not saved) */
-    private final Map<UUID, List<BlockDisplay>> stacks = new HashMap<>();
+    private final Map<UUID, List<org.bukkit.entity.Display>> stacks = new HashMap<>();
     private final Set<UUID> dirty = new java.util.HashSet<>();
     private Map<String, Double> base = Map.of();
     private Map<String, Set<String>> mixable = Map.of();
@@ -189,7 +189,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         for (UUID u : new ArrayList<>(gauges.keySet())) endGauge(u, false);
         for (UUID u : new ArrayList<>(carries.keySet())) endCarry(u, null);
         staff.clearAll();
-        for (List<BlockDisplay> l : stacks.values()) l.forEach(Entity::remove);
+        for (List<org.bukkit.entity.Display> l : stacks.values()) l.forEach(Entity::remove);
         stacks.clear();
         if (job != null) job.cancel();
         for (Company c : companies.values()) store.save(c);
@@ -1765,7 +1765,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     /** A full pallet being carried to the 출하장: the company, the boxes shown in front of the player, since when. */
     final class Carry {
         final Company company;
-        final List<BlockDisplay> shown = new ArrayList<>();
+        final List<org.bukkit.entity.Display> shown = new ArrayList<>();
         final long since = now();
         /** the factory forklift (a temporary vehicle the player drives), or 0: carried on foot (no vehicle model loaded) */
         long forklift;
@@ -1790,7 +1790,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         Carry carry = new Carry(c);
         World world = p.getWorld();
         carry.forklift = spawnForklift(p, c);
-        for (BlockDisplay d : stackDisplays(world, p.getLocation(), 6, carry.forklift == 0)) carry.shown.add(d);
+        carry.shown.addAll(stackDisplays(world, p.getLocation(), 6, carry.forklift == 0, palletModel(c)));
         carries.put(p.getUniqueId(), carry);
         dropStack(c.owner);
         if (carry.forklift == 0) p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 20 * 120, 0, false, false, false));
@@ -1849,7 +1849,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
                 front.setYaw(l.getYaw());
                 front.setPitch(0);
             }
-            for (BlockDisplay d : c.shown) d.teleport(front);
+            for (org.bukkit.entity.Display d : c.shown) d.teleport(front);
             HallLayout.Site s = c.company.site;
             FactoryLayout.Layout lay = FactoryLayout.of(c.company.stage);
             int[] ship = s.box(lay.ship());
@@ -1895,12 +1895,41 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
 
     // ------------------------------------------------------------------------------------------ the boxes on the pallet spot
 
-    /** Block displays of a pallet with this many levels of boxes, at a point (not saved, seen by all near). */
-    private List<BlockDisplay> stackDisplays(World w, Location at, int levels, boolean carried) {
-        List<BlockDisplay> out = new ArrayList<>();
+    /** The finished pallet's own 3D model (models/factory_pallets.py: one per job and size), or null when nothing is loaded. */
+    private static String palletModel(Company c) {
+        if (c.work.loaded == null) return null;
+        String id = FactorySpec.palletId(c.job, c.work.loaded, 1);
+        return id.substring(id.indexOf(':') + 1, id.length() - 2);
+    }
+
+    /** The finished pallet as its model on the floor at a point (raised by lift), turned to yaw. */
+    private org.bukkit.entity.ItemDisplay palletDisplay(World w, Location at, String model, float lift) {
+        ItemStack shown = new ItemStack(Material.PAPER);
+        shown.editMeta(m -> m.setItemModel(new org.bukkit.NamespacedKey("economy", "model/" + model)));
+        return w.spawn(at, org.bukkit.entity.ItemDisplay.class, d -> {
+            d.setPersistent(false);
+            d.setItemStack(shown);
+            d.setItemDisplayTransform(org.bukkit.entity.ItemDisplay.ItemDisplayTransform.FIXED);
+            // drawn at real size, its floor at model y 0: FIXED draws model (8, 8, 8) at the entity
+            d.setTransformation(new Transformation(new Vector3f(0, 0.5f + lift, 0), new Quaternionf(), new Vector3f(1, 1, 1), new Quaternionf()));
+            d.setTeleportDuration(2);
+            d.setViewRange(0.6f);
+            d.getPersistentDataContainer().set(SHOWN, PersistentDataType.BYTE, (byte) 1);
+        });
+    }
+
+    /** Displays of a pallet with this many levels of boxes (or the finished one's model), at a point (not saved, seen by all near). */
+    private List<org.bukkit.entity.Display> stackDisplays(World w, Location at, int levels, boolean carried, String model) {
+        List<org.bukkit.entity.Display> out = new ArrayList<>();
         Location base0 = at.clone();
         base0.setPitch(0);
         float lift = carried ? 0.35f : 0f;
+        if (model != null) {
+            if (carried) out.add(w.spawn(base0, BlockDisplay.class, d -> look(d, Material.YELLOW_CONCRETE.createBlockData(), new Vector3f(-0.45f, 0.05f, -0.9f),
+                    new Vector3f(0.12f, 0.3f, 0.5f))));
+            out.add(palletDisplay(w, base0, model, lift));
+            return out;
+        }
         out.add(w.spawn(base0, BlockDisplay.class, d -> look(d, Material.OAK_SLAB.createBlockData(), new Vector3f(-0.5f, lift, -0.5f), new Vector3f(1, 1, 1))));
         if (carried) {
             out.add(w.spawn(base0, BlockDisplay.class, d -> look(d, Material.YELLOW_CONCRETE.createBlockData(), new Vector3f(-0.45f, 0.05f, -0.9f),
@@ -1926,8 +1955,16 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     }
 
     private void dropStack(UUID owner) {
-        List<BlockDisplay> l = stacks.remove(owner);
+        List<org.bukkit.entity.Display> l = stacks.remove(owner);
         if (l != null) l.forEach(Entity::remove);
+    }
+
+    /** How many displays the pallet spot shows now: the finished model (1), the pallet and its levels of boxes, or none. */
+    private int stackShown(Company c) {
+        int levels = c.work.levels(spec.work().boxesPerBatch());
+        if (!c.work.busy() || levels == 0) return 0;
+        for (Carry o : carries.values()) if (o.company == c) return 0;
+        return c.work.full() && palletModel(c) != null ? 1 : levels + 1;
     }
 
     /** The pallet spot shows the boxes packed so far (not while it is being carried). */
@@ -1936,14 +1973,19 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         if (c.site == null) return;
         for (Carry o : carries.values()) if (o.company == c) return;
         int levels = c.work.levels(spec.work().boxesPerBatch());
-        if (!c.work.busy()) return;
+        if (!c.work.busy() || levels == 0) return;
         World w = Bukkit.getWorld(c.site.world());
         if (w == null) return;
         FactoryLayout.Layout l = FactoryLayout.of(c.stage);
         double[] at = c.site.at(l.pallet().x(), l.pallet().y(), l.pallet().z());
         if (!w.isChunkLoaded((int) Math.floor(at[0]) >> 4, (int) Math.floor(at[2]) >> 4)) return;
-        // a wooden pallet on the scale, the boxes on it
-        List<BlockDisplay> shown = new ArrayList<>();
+        // done: the finished pallet itself (its 3D model); filling: a wooden pallet on the scale, the boxes on it
+        List<org.bukkit.entity.Display> shown = new ArrayList<>();
+        if (c.work.full() && palletModel(c) != null) {
+            shown.add(palletDisplay(w, new Location(w, at[0], at[1], at[2], c.site.yaw(0), 0), palletModel(c), 0));
+            stacks.put(c.owner, shown);
+            return;
+        }
         BlockData crate = Bukkit.createBlockData("minecraft:barrel[facing=up]");
         Location loc = new Location(w, at[0], at[1], at[2], c.site.yaw(0), 0);
         BlockData wood = Bukkit.createBlockData("minecraft:oak_planks");
@@ -2051,9 +2093,9 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         // the pallet spots of loaded factories with someone near show their boxes
         for (Company c : companies.values()) {
             if (c.site == null || building(c.owner)) continue;
-            List<BlockDisplay> l = stacks.get(c.owner);
+            List<org.bukkit.entity.Display> l = stacks.get(c.owner);
             boolean valid = l != null && l.stream().allMatch(Entity::isValid);
-            int want = c.work.levels(spec.work().boxesPerBatch());
+            int want = stackShown(c);
             if ((l == null ? 0 : l.size()) == want && (valid || want == 0)) continue;
             refreshStack(c);
         }
