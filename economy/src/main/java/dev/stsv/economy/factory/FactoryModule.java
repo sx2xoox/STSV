@@ -117,6 +117,8 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     private final Map<UUID, Long> lastSeen = new HashMap<>();
     /** with two companies: is /회사 about the 2번째 공장 now (the last one touched)? */
     private final Map<UUID, Boolean> onSecond = new HashMap<>();
+    /** the 직원 seen at the lines */
+    private final FactoryStaff staff = new FactoryStaff(this);
     /** 수입 원자재: one crate's raw value, its price (× value), the most of a 모듬 팔레트 it may fill, how near a 수출항 it is bought */
     private long importValue = 100_000;
     /** 회사 부품 (factory.yml parts) */
@@ -186,6 +188,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         for (UUID u : new ArrayList<>(previews.keySet())) endPreview(u);
         for (UUID u : new ArrayList<>(gauges.keySet())) endGauge(u, false);
         for (UUID u : new ArrayList<>(carries.keySet())) endCarry(u, null);
+        staff.clearAll();
         for (List<BlockDisplay> l : stacks.values()) l.forEach(Entity::remove);
         stacks.clear();
         if (job != null) job.cancel();
@@ -287,6 +290,19 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
                 stations.put(new Pos(c.site.world(), w[0], w[1], w[2]), new Hit(c.owner, s.role()));
             }
         }
+    }
+
+    dev.stsv.economy.EcoPlugin eco() {
+        return eco;
+    }
+
+    boolean isBuilding(Company c) {
+        return building(c.owner);
+    }
+
+    /** A pallet shipped by the staff: they cheer. */
+    private void staffCheer(Company c) {
+        staff.worked(c, "ship");
     }
 
     private boolean building(UUID owner) {
@@ -1279,6 +1295,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         Component more = button("factory.btn-board", q -> desk.open(q, c));
         if (c.stage < spec.maxStage()) more = more.append(Component.space()).append(button("factory.btn-upgrade", q -> upgrade(q, c, false)));
         if (spec.stage(c.stage).auto()) more = more.append(Component.space()).append(button("factory.btn-equip", q -> equipment(q, c, null)));
+        if (spec.stage(c.stage).awayHours() > 0 && !staffed(c)) p.sendMessage(Lang.mm("factory.office-no-staff"));
         if (c.stage >= dev.stsv.economy.driver.DriverModule.FACTORY_STAGE && eco.drivers() != null)
             more = more.append(Component.space()).append(button("factory.btn-staff", q -> eco.drivers().open(q)));
         more = more.append(Component.space()).append(button("factory.btn-truck", q -> truck(q, c, false)));
@@ -1869,6 +1886,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             autoClock.put(c.owner, 0);
             autoStep(c, st);
         }
+        staff.tick(companies.values());
         // the pallet spots of loaded factories with someone near show their boxes
         for (Company c : companies.values()) {
             if (c.site == null || building(c.owner)) continue;
@@ -1884,7 +1902,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     private boolean running(Company c, FactorySpec.Stage st) {
         if (Bukkit.getPlayer(c.boss) != null) return true;
         Long seen = lastSeen.get(c.boss);
-        return st.awayHours() > 0 && seen != null && now() - seen < st.awayHours() * 3_600_000L;
+        return st.awayHours() > 0 && staffed(c) && seen != null && now() - seen < st.awayHours() * 3_600_000L;
     }
 
     /** One automatic step: load the next order from the stock, or process one batch (it hits green at the stage's rate). */
@@ -1897,21 +1915,25 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             Map<String, Integer> take = picks(c, raw);
             if (take == null) return;
             // 설비 절약: now and then the line uses nothing up
-            if (java.util.concurrent.ThreadLocalRandom.current().nextDouble() < equipLevel(c, "save") * equipCfg("save", 0.015)) take = Map.of();
+            double save = equipLevel(c, "save") * equipCfg("save", 0.015) + staffBest(c)[2] * dev.stsv.economy.driver.DriverModule.FACTORY_SAVE;
+            if (java.util.concurrent.ThreadLocalRandom.current().nextDouble() < save) take = Map.of();
             w.load(w.order, take, raw, spec.work().batches(raw));
             changed(c);
             refreshStack(c);
+            staff.worked(c, "input");
             Location at = stationLoc(c, FactoryLayout.Role.INPUT);
             if (at != null) at.getWorld().playSound(at, Sound.BLOCK_COMPOSTER_FILL_SUCCESS, 0.5f, 0.8f);
             return;
         }
-        boolean staffed = st.awayHours() > 0;
+        boolean staffed = staffed(c);
         if (staffed && w.full() && !carried(c)) {
             // 3단계 직원: ④ 적재 too, straight to the 출하 랙
             int q = spec.work().quality(w.hits, w.batches);
             w.ship(FactorySpec.palletId(c.job, w.loaded, q));
             changed(c);
             refreshStack(c);
+            eco.drivers().factoryShipped(c.boss);
+            staffCheer(c);
             Location at = stationLoc(c, FactoryLayout.Role.RACK);
             if (at != null) at.getWorld().playSound(at, Sound.BLOCK_NOTE_BLOCK_BELL, 0.6f, 1.2f);
             return;
@@ -1921,6 +1943,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             w.pack(spec.work().boxesPerBatch());
             changed(c);
             refreshStack(c);
+            staff.worked(c, "pack");
             Location at = stationLoc(c, FactoryLayout.Role.PACK);
             if (at != null) at.getWorld().playSound(at, Sound.ITEM_BOOK_PAGE_TURN, 0.6f, 0.7f);
             return;
@@ -1929,6 +1952,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         boolean hit = java.util.concurrent.ThreadLocalRandom.current().nextDouble() < autoHit(c, st);
         w.processed(hit);
         changed(c);
+        staff.worked(c, "process");
         Location at = stationLoc(c, FactoryLayout.Role.PROCESS);
         if (at != null) at.getWorld().playSound(at, Sound.BLOCK_PISTON_EXTEND, 0.4f, hit ? 1.3f : 0.9f);
     }
@@ -1945,9 +1969,8 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
      */
     double autoHit(Company c, FactorySpec.Stage st) {
         double hit = st.autoHit() + equipLevel(c, "check") * equipCfg("check", 0.03);
-        if (st.awayHours() > 0 && eco.drivers() != null) {
-            double best = 0;
-            for (var d : eco.drivers().of(c.boss)) best = Math.max(best, d.care());
+        if (staffed(c)) {
+            double best = staffBest(c)[1];
             var staff = eco.data("factory.yml").getConfigurationSection("staff");
             double k = staff == null ? 0.25 : staff.getDouble("care", 0.25), max = staff == null ? 0.95 : staff.getDouble("max", 0.95);
             hit = hit + best * k;
@@ -2090,7 +2113,18 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
 
     /** Seconds between automatic steps: the gauge's, less the 속도 설비 (at least 2). */
     int autoSeconds(Company c) {
-        return Math.max(2, (int) Math.round(spec.work().gaugeSeconds() * (1 - equipLevel(c, "speed") * equipCfg("speed", 0.05))));
+        double staff = staffBest(c)[0] * dev.stsv.economy.driver.DriverModule.FACTORY_SPEED;
+        return Math.max(2, (int) Math.round(spec.work().gaugeSeconds() * (1 - equipLevel(c, "speed") * equipCfg("speed", 0.05)) * (1 - staff)));
+    }
+
+    /** Does this company's line have staff on shift (3단계 자동화 and someone hired, idle)? */
+    boolean staffed(Company c) {
+        return spec.stage(c.stage).awayHours() > 0 && eco.drivers() != null && !eco.drivers().shift(c.boss).isEmpty();
+    }
+
+    /** The best 손재주 · 꼼꼼함 · 운 on this company's shift (zeros without staff). */
+    double[] staffBest(Company c) {
+        return staffed(c) ? eco.drivers().bestAtLine(c.boss) : new double[3];
     }
 
     /** /회사 설비 [속도|절약|검수기]: the three, their levels and the next price; with a word, buys its next level. */
@@ -2433,7 +2467,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         if (material != null && st.materials() > 0) Items.remove(p.getInventory(), x -> Items.plain(x, material), st.materials());
         dropStack(c.owner);
         try {
-            job = FactoryBuilder.build(eco, c.owner, c.site, FactoryLayout.of(next, c.name, c.color), undoFile(c.owner),
+            job = FactoryBuilder.grow(eco, c.owner, c.site, FactoryLayout.of(next, c.name, c.color), undoFile(c.owner),
                     HallBuilder.Settings.of(eco.getConfig()), pct -> progress(p, pct), done -> {
                         c.stage = next;
                         changed(c);

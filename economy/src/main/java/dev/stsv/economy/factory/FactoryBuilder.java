@@ -81,6 +81,8 @@ public final class FactoryBuilder {
     private final Set<Long> recorded = new HashSet<>();
     private final Set<Chunk> held = new HashSet<>();
     private final List<ItemStack> returned = new ArrayList<>();
+    /** hand back cleared builds (planks, glass ...): only for a new factory, never for 증축 (those are the factory's own) */
+    private boolean returnBlocks = true;
     private BufferedWriter out;
     private ChunkQueue loads;
     private BukkitTask task;
@@ -106,6 +108,17 @@ public final class FactoryBuilder {
         FactoryBuilder b = new FactoryBuilder(plugin, owner, site, undo, settings, progress, false);
         b.layout = layout;
         b.built = done;
+        b.startBuild();
+        return b;
+    }
+
+    /** 증축: builds the next stage over the old one; what it clears is the factory's own, so only chests' contents come back. */
+    public static FactoryBuilder grow(Plugin plugin, UUID owner, HallLayout.Site site, FactoryLayout.Layout layout, Path undo,
+                                      HallBuilder.Settings settings, IntConsumer progress, Consumer<Built> done) throws IOException {
+        FactoryBuilder b = new FactoryBuilder(plugin, owner, site, undo, settings, progress, false);
+        b.layout = layout;
+        b.built = done;
+        b.returnBlocks = false;
         b.startBuild();
         return b;
     }
@@ -290,7 +303,7 @@ public final class FactoryBuilder {
             for (ItemStack it : c.getInventory().getContents()) if (it != null && !it.isEmpty()) returned.add(it.clone());
             c.getInventory().clear();
         }
-        if (RoadPreview.cached(b.getType()) != null && b.getType().isItem()) returned.add(new ItemStack(b.getType()));
+        if (returnBlocks && RoadPreview.cached(b.getType()) != null && b.getType().isItem()) returned.add(new ItemStack(b.getType()));
     }
 
     private void record(Block b) throws IOException {

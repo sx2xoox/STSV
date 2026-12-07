@@ -39,7 +39,7 @@ import java.util.Set;
  * in the dock's zone a few seconds, it parks again. Fallen far behind (stuck, a chunk's edge) it is put where the clock
  * has it, only while no player is near enough to see it jump.
  */
-final class DriverScenes {
+public final class DriverScenes {
 
     /** How near a player must be for a run to be drawn (blocks). */
     static final double NEAR = 96;
@@ -350,7 +350,7 @@ final class DriverScenes {
      * The driver as a mannequin of their face (drivers.yml faces: " slim" after the key = the slim model): not saved,
      * not hurt, not pushed, silent; their name above.
      */
-    static Mannequin mannequin(Location at, String skin, String label, java.util.logging.Logger log) {
+    public static Mannequin mannequin(Location at, String skin, String label, java.util.logging.Logger log) {
         return at.getWorld().spawn(at, Mannequin.class, x -> {
             x.setPersistent(false);
             x.setInvulnerable(true);

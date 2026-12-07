@@ -267,6 +267,69 @@ public final class DriverModule extends EcoModule {
         return out;
     }
 
+    // ------------------------------------------------------------------------------------------
+    // 공장 일꾼 (README "회사 · 공장" 3단계): the staff at an owner's line
+    // ------------------------------------------------------------------------------------------
+
+    /** How many of an owner's staff work a line at most (투입 · 가공 · 포장 · 적재). */
+    public static final int SHIFT = 4;
+
+    /**
+     * The staff on shift at this owner's factory line: the idle ones (not out on a run, not in a car), best first by what
+     * they bring to a line (손재주 + 꼼꼼함 + 운 at work), at most {@link #SHIFT}.
+     */
+    public List<Driver> shift(UUID owner) {
+        List<Driver> out = new ArrayList<>();
+        for (Driver d : of(owner)) if (!occupied(d)) out.add(d);
+        out.sort(java.util.Comparator.comparingDouble((Driver d) -> -sum(factoryStats(d))));
+        return out.size() > SHIFT ? List.copyOf(out.subList(0, SHIFT)) : out;
+    }
+
+    private static double sum(double[] v) {
+        return v[0] + v[1] + v[2];
+    }
+
+    /**
+     * A worker's stats at a factory line: 손재주 (the driving stat), 꼼꼼함, 운, each with its traits, plus 2%p per 교육 step
+     * and 0.3%p per level past 1, at most 1.2.
+     */
+    public double[] factoryStats(Driver d) {
+        double[] st = stats(d);
+        double plus = 0.02 * d.edu + 0.003 * (level(d) - 1);
+        return new double[]{Math.min(1.2, st[0] + plus), Math.min(1.2, st[1] + plus), Math.min(1.2, st[2] + plus)};
+    }
+
+    /** The best of each factory stat among an owner's shift: {손재주, 꼼꼼함, 운} (0 with nobody on shift). */
+    public double[] bestAtLine(UUID owner) {
+        double[] best = new double[3];
+        for (Driver d : shift(owner)) {
+            double[] st = factoryStats(d);
+            for (int i = 0; i < 3; i++) best[i] = Math.max(best[i], st[i]);
+        }
+        return best;
+    }
+
+    /**
+     * The shift shipped a pallet: each worker on it gains experience (levels open 교육), and now and then one brings back a
+     * 작업 교본 (the 운전 교본 item) to the owner's mailbox; luck makes it likelier.
+     */
+    public void factoryShipped(UUID owner) {
+        java.util.concurrent.ThreadLocalRandom rnd = java.util.concurrent.ThreadLocalRandom.current();
+        int books = 0;
+        for (Driver d : shift(owner)) {
+            int before = level(d);
+            d.xp += 6;
+            store.save(d);
+            int after = level(d);
+            if (after > before) eco.digest().tell(owner, DIGEST, Lang.raw("driver.level-up", "name", d.name, "level", after, "cap", spec.eduCap(after)));
+            if (rnd.nextDouble() < 0.08 + 0.12 * factoryStats(d)[2]) books++;
+        }
+        if (books > 0) {
+            giveBooks(owner, books);
+            eco.digest().tell(owner, DIGEST, Lang.raw("driver.factory-books", "books", books));
+        }
+    }
+
     /** How many drivers an owner may keep. */
     public int dorm(UUID owner) {
         return Math.min(spec.dormMax(), dorms.getOrDefault(owner, spec.dormBase()));
@@ -901,7 +964,15 @@ public final class DriverModule extends EcoModule {
      * A driver as a card: name in its grade's colour, the three stats as bars, traits, level and education, what it would
      * make of this load (배차: the vehicle picked) or its share with the owner's vehicles, what it is doing.
      */
+    /** What a worker's best stats do at a line (FactoryModule reads these): speed cut, green chance, saved materials. */
+    public static final double FACTORY_SPEED = 0.30, FACTORY_CARE = 0.25, FACTORY_SAVE = 0.06;
+
     ItemStack card(Driver d, Hauled load) {
+        return card(d, load, true);
+    }
+
+    /** ... admin: also the 운송 share line (players keep their staff as factory workers only). */
+    ItemStack card(Driver d, Hauled load, boolean admin) {
         DriverSpec.Grade g = grade(d);
         double[] st = stats(d);
         int lv = level(d);
@@ -914,7 +985,12 @@ public final class DriverModule extends EcoModule {
         lore.add(Lang.item("driver.card-level", "level", lv, "edu", d.edu, "cap", spec.eduCap(lv)));
         Estimate e = load == null ? null : estimate(load, d);
         if (e != null) lore.add(Lang.item("driver.card-estimate", "amount", EconomyModule.format(e.pay()), "time", minutes(e.millis())));
-        else lore.add(shareLine(d));
+        else {
+            double[] f = factoryStats(d);
+            lore.add(Lang.item("driver.card-factory", "speed", Math.round(f[0] * FACTORY_SPEED * 100), "green", Math.round(f[1] * FACTORY_CARE * 100),
+                    "save", one(f[2] * FACTORY_SAVE * 100)));
+            if (admin) lore.add(shareLine(d));
+        }
         lore.add(Text.item(status(d)));
         it.editMeta(m -> {
             m.itemName(Lang.item("driver.card-name", "color", g.color(), "grade", g.name(), "name", d.name));
@@ -982,7 +1058,7 @@ public final class DriverModule extends EcoModule {
             boolean driving = core.vehicles() != null && core.vehicles().drivenBy(v.player()) != null;
             for (Driver d : mine) {
                 ids.add(d.id);
-                ItemStack c = card(d);
+                ItemStack c = card(d, null, allowed(v.player()));
                 if (driving || picking()) {
                     String hint = coDrivers.seated(d.id) ? "driver.co-card-off" : picking() ? "driver.co-card-pick" : "driver.co-card-hint";
                     c.editMeta(m -> {
@@ -1244,7 +1320,7 @@ public final class DriverModule extends EcoModule {
             DriverSpec.Grade g = grade(d);
             List<Component> lore = new ArrayList<>();
             String a = b.action();
-            if (b.key() == 'S') return card(d);
+            if (b.key() == 'S') return card(d, null, allowed(p));
             switch (a) {
                 case "driver:edu" -> {
                     if (d.edu >= spec.steps().size()) lore.add(Lang.item("driver.edu-max-lore"));
@@ -1252,11 +1328,14 @@ public final class DriverModule extends EcoModule {
                         int to = d.edu + 1, gen = generationOf(d.owner);
                         double[] st = stats(d);
                         // what one more step is worth with the owner's own vehicles: of a load that sells for 100,000
-                        lore.add(Lang.item("driver.edu-line", "to", to,
-                                "now", EconomyModule.format(DriverSpec.share(100_000, spec.payFactor(gen, g, st[1], d.edu, d.traits, false))),
-                                "next", EconomyModule.format(DriverSpec.share(100_000, spec.payFactor(gen, g, st[1], to, d.traits, false)))));
-                        double faster = spec.eduTimeCut(gen, g, st[0], d.edu, to);
-                        if (faster >= 0.0005) lore.add(Lang.item("driver.edu-time", "pct", one(faster * 100)));
+                        if (allowed(p)) {
+                            lore.add(Lang.item("driver.edu-line", "to", to,
+                                    "now", EconomyModule.format(DriverSpec.share(100_000, spec.payFactor(gen, g, st[1], d.edu, d.traits, false))),
+                                    "next", EconomyModule.format(DriverSpec.share(100_000, spec.payFactor(gen, g, st[1], to, d.traits, false)))));
+                            double faster = spec.eduTimeCut(gen, g, st[0], d.edu, to);
+                            if (faster >= 0.0005) lore.add(Lang.item("driver.edu-time", "pct", one(faster * 100)));
+                        }
+                        lore.add(Lang.item("driver.edu-factory", "to", to));
                         lore.add(Lang.item("driver.cost-line", "cost", EconomyModule.format(spec.eduCost(g, to)), "books", spec.eduBooks(to),
                                 "have", books(p)));
                         lore.add(Lang.item("driver.chance-line", "chance", Math.round(spec.eduChance(to) * 100),
