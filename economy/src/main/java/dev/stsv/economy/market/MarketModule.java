@@ -81,6 +81,7 @@ public final class MarketModule extends EcoModule {
         if (core.economy().isCheque(it)) return "market.no-cheques";
         if (core.vehicles() != null && core.vehicles().noTrade(it)) return "market.no-vehicles";
         if (Items.trial(it)) return "market.no-trial";
+        if (dev.stsv.economy.factory.FactoryModule.isPallet(it)) return "market.no-pallets";
         String secret = eco.auction() == null ? null : eco.auction().ghostRefusal(it);   // 숨은 비밀 낡은 인형
         if (secret != null) return secret;
         String hidden = eco.secrets() == null ? null : eco.secrets().refuseListing(it);   // 숨은 비밀 물건

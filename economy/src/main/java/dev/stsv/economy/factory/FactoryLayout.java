@@ -267,10 +267,17 @@ public final class FactoryLayout {
         b.set(-10, 0, 10, "minecraft:oak_slab[type=bottom]");
         b.set(-11, 0, 10, "minecraft:oak_slab[type=bottom]");
 
+        if (stage >= 2) annex(b);
+
         List<Label> labels = new ArrayList<>();
         String c = color == null ? "#3d7be0" : color;
-        // the banner over the shutter: white cloth, the company's name in its colour
-        if (!name.isEmpty()) labels.add(new Label(0, 4.95, BZ0 - 0.04, 180, "<" + c + "><b>" + name + "</b>", 2.2f, 0xF2FFFFFF, false));
+        // the banner over the shutter: white cloth, the company's name in its colour; from 2단계 a steel sign (white
+        // letters on the company colour)
+        if (!name.isEmpty()) {
+            if (stage >= 2) labels.add(new Label(0, 4.95, BZ0 - 0.04, 180, "<white><b>" + name + "</b>", 2.4f, 0xFF000000 | rgb(c), false));
+            else labels.add(new Label(0, 4.95, BZ0 - 0.04, 180, "<" + c + "><b>" + name + "</b>", 2.2f, 0xF2FFFFFF, false));
+        }
+        if (stage >= 2) labels.add(new Label(-18, 3.2, 13.9, 180, "<white>포장동", 1.0f, 0x99000000, false));
         for (Role r : List.of(Role.STOCK, Role.INPUT, Role.PROCESS, Role.PACK, Role.PALLET, Role.RACK, Role.DESK)) {
             Station s = first(st, r);
             double y = r == Role.STOCK || r == Role.RACK ? 2.4 : r == Role.PROCESS ? 2.5 : 1.6;
@@ -282,6 +289,61 @@ public final class FactoryLayout {
         return new Layout(List.of(new HallLayout.Box(X0, 0, 0, X1, CLEAR_TOP, Z1)), List.copyOf(cols), List.copyOf(b.blocks.values()),
                 List.copyOf(labels), List.copyOf(st), ship, new HallLayout.Box(BX0 + 1, 0, BZ0 + 1, BX1 - 1, WALL, BZ1 - 1), bounds,
                 new HallLayout.Point(LINE_X + 0.5, 0.5, 14.5, 0));
+    }
+
+    /** #rrggbb as 0xrrggbb (white when it is not one). */
+    static int rgb(String hex) {
+        try {
+            return Integer.parseInt(hex.startsWith("#") ? hex.substring(1) : hex, 16) & 0xFFFFFF;
+        } catch (NumberFormatException e) {
+            return 0xFFFFFF;
+        }
+    }
+
+    /** The 2동 (포장동) of the 증축 (left of 1동, x {@value #AX0} .. {@value #AX1}), the covered belt between them, the 출하장 canopy. */
+    public static final int AX0 = -22, AX1 = -15, AZ0 = 14, AZ1 = 25, AWALL = 4;
+
+    private static void annex(B b) {
+        b.fill(AX0, -1, AZ0, AX1, -1, AZ1, "minecraft:smooth_stone");
+        for (int y = 0; y <= AWALL; y++) {
+            for (int x = AX0; x <= AX1; x++) for (int z : new int[]{AZ0, AZ1}) b.set(x, y, z, wall(x, y));
+            for (int z = AZ0 + 1; z < AZ1; z++) for (int x : new int[]{AX0, AX1}) b.set(x, y, z, wall(z, y));
+        }
+        for (int x = AX0; x <= AX1; x++) b.set(x, 0, AZ0, Math.floorMod(x, 2) == 0 ? "minecraft:yellow_concrete" : "minecraft:black_concrete");
+        for (int z = AZ0 + 2; z <= AZ1 - 2; z++) if (z % 3 != 0) b.set(AX0, 2, z, "minecraft:light_gray_stained_glass_pane[north=true,south=true]");
+        // a flat blue roof with an iron trim, lamps under it
+        b.fill(AX0 - 1, AWALL + 1, AZ0 - 1, AX1 + 1, AWALL + 1, AZ1 + 1, "minecraft:blue_concrete");
+        for (int z = AZ0 + 2; z <= AZ1 - 2; z += 4) b.set((AX0 + AX1) / 2, AWALL + 1, z, "minecraft:sea_lantern");
+        // the belt from 1동: openings in both walls, a covered passage (glass sides, a slab roof), the belt on the floor
+        for (int z = 18; z <= 20; z++) {
+            for (int y = 0; y <= 2; y++) {
+                b.blocks.remove(B.key(AX1, y, z));
+                b.blocks.remove(B.key(BX0, y, z));
+            }
+            for (int x = AX1; x <= BX0; x++) b.set(x, -1, z, z == 19 ? "minecraft:polished_blackstone" : "minecraft:smooth_stone");
+        }
+        for (int x = AX1 + 1; x < BX0; x++) {
+            for (int y = 0; y <= 2; y++) {
+                b.set(x, y, 17, "minecraft:light_gray_stained_glass_pane[east=true,west=true]");
+                b.set(x, y, 21, "minecraft:light_gray_stained_glass_pane[east=true,west=true]");
+            }
+            b.fill(x, 3, 17, x, 3, 21, "minecraft:blue_concrete");
+        }
+        // inside: the belt runs on to a 대기 선반 (shelves of crates) and a second packing table
+        for (int x = AX0 + 2; x < AX1; x++) b.set(x, -1, 19, "minecraft:polished_blackstone");
+        for (int x = AX0 + 1; x <= AX0 + 5; x++) {
+            b.set(x, 0, AZ1 - 1, "minecraft:spruce_slab[type=top]");
+            b.set(x, 1, AZ1 - 1, "minecraft:barrel[facing=up]");
+            b.set(x, 2, AZ1 - 1, "minecraft:spruce_slab[type=bottom]");
+        }
+        b.set(AX0 + 2, 0, AZ0 + 2, "minecraft:smooth_stone_slab[type=top]");
+        b.set(AX0 + 3, 0, AZ0 + 2, "minecraft:cartography_table");
+        b.set(AX0 + 4, 0, AZ0 + 2, "minecraft:smooth_stone_slab[type=top]");
+        // the 출하장 canopy: four posts, a blue roof over the yellow box (a truck stands under it)
+        for (int x : new int[]{-5, 4}) for (int z : new int[]{2, 10}) b.fill(x, 0, z, x, 4, z, "minecraft:polished_andesite_wall");
+        b.fill(-5, 5, 2, 4, 5, 10, "minecraft:blue_concrete");
+        b.set(-1, 5, 6, "minecraft:sea_lantern");
+        b.set(0, 5, 6, "minecraft:sea_lantern");
     }
 
     private static Station first(List<Station> st, Role r) {

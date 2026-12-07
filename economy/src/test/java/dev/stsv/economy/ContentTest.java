@@ -292,8 +292,8 @@ class ContentTest {
         // 연마 진주, its 북어포 and the 9 goods of the fisher's own line among them), 12 old 손질대 goods (예전 물건: the shop buys them, nothing makes them), 6 job machines + the press, the
         // 통발 and the 가두리, 3 crates of catch (원양 조업: fish.yml net), 32 crop items (15 seeds, 17 harvests), 98 fish
         assertEquals(6, jobs.jobs().size());
-        assertEquals(6 + 8 + 158 + 12 + 7 + 12 + 7 + 2 + 3 + 32 + 98 + 4 + 1 + 12 + 1 + 18 + 21 + 50 + 63 + 23 + 139 + 6 + 4 + 1 + 73, ours.size(),
-                "6 finds + 8 specials + 158 goods + 12 4세대 goods + 7 4세대 materials + 12 old goods + 7 machines + 2 fishing gear + 3 crates of catch + 32 crop items + 98 fish (6 떼물고기) + 4 장신구 (the one base item, box, fragment, 용궁 상자) + 1 골드 스킨북 상자 + 12 버스 분실물 (10 kinds, a spoiled lunchbox, a keepsake ball) + 1 버스 선물 (배) + 18 숨은 비밀 물건 (13 + 족보, 빛바랜 사진, 페인트 조각, 삐삐, 삐삐의 편지) + 21 화투방 (섯다 패 20장 + 뒷면) + 50 도박장 (items/gamble.yml: 탁자 2, 소품 7, 패 21, 칩 5, 주사위, 사발, 주사위 컵, 버튼 11, 화이트보드) + 63 도박장 별관 (세븐 포커 · 바카라 테이블 2, 트럼프 53, 바카라 칩 3, 버튼 5) + 23 버스 손님이 든 물건 (items/bus.yml bus_hold_*: 닭과 날개 편 닭, 21가지) + 139 편의점 (items/store.yml: 가구 26, 상품 33, 상자 5, 소품 4, 지폐 · 동전 6, 버튼 20, 스캐너, 조끼; 3차: 발주 단말기, 신분증, 점장 · 야간 조끼; §17: 가구 상태 12, 손에 드는 것 11, 엎지른 음료 2단계 · 미끄럼 주의 · 열린 상자 5, 다시 버튼; 영수증 2; 마무리: 유리문, 24시 스티커, 장바구니 · 빈 바구니, 점검표) + 6 편의점 2차 (items/store_extra.yml: 권리증 3, 근무자가 받는 음식 3 (사탕, 바나나우유, 폐기 삼각김밥)) + 4 글자가 번진 종이 (items/newcomer.yml) + 1 운전 교본 (items/drivers.yml) + 73 회사 (items/factory.yml: 설계도, 팔레트 72)");
+        assertEquals(6 + 8 + 158 + 12 + 7 + 12 + 7 + 2 + 3 + 32 + 98 + 4 + 1 + 12 + 1 + 18 + 21 + 50 + 63 + 23 + 139 + 6 + 4 + 1 + 74, ours.size(),
+                "6 finds + 8 specials + 158 goods + 12 4세대 goods + 7 4세대 materials + 12 old goods + 7 machines + 2 fishing gear + 3 crates of catch + 32 crop items + 98 fish (6 떼물고기) + 4 장신구 (the one base item, box, fragment, 용궁 상자) + 1 골드 스킨북 상자 + 12 버스 분실물 (10 kinds, a spoiled lunchbox, a keepsake ball) + 1 버스 선물 (배) + 18 숨은 비밀 물건 (13 + 족보, 빛바랜 사진, 페인트 조각, 삐삐, 삐삐의 편지) + 21 화투방 (섯다 패 20장 + 뒷면) + 50 도박장 (items/gamble.yml: 탁자 2, 소품 7, 패 21, 칩 5, 주사위, 사발, 주사위 컵, 버튼 11, 화이트보드) + 63 도박장 별관 (세븐 포커 · 바카라 테이블 2, 트럼프 53, 바카라 칩 3, 버튼 5) + 23 버스 손님이 든 물건 (items/bus.yml bus_hold_*: 닭과 날개 편 닭, 21가지) + 139 편의점 (items/store.yml: 가구 26, 상품 33, 상자 5, 소품 4, 지폐 · 동전 6, 버튼 20, 스캐너, 조끼; 3차: 발주 단말기, 신분증, 점장 · 야간 조끼; §17: 가구 상태 12, 손에 드는 것 11, 엎지른 음료 2단계 · 미끄럼 주의 · 열린 상자 5, 다시 버튼; 영수증 2; 마무리: 유리문, 24시 스티커, 장바구니 · 빈 바구니, 점검표) + 6 편의점 2차 (items/store_extra.yml: 권리증 3, 근무자가 받는 음식 3 (사탕, 바나나우유, 폐기 삼각김밥)) + 4 글자가 번진 종이 (items/newcomer.yml) + 1 운전 교본 (items/drivers.yml) + 74 회사 (items/factory.yml: 설계도, 공장 지게차, 팔레트 72)");
         assertEquals(7, machines.size());
         assertEquals(158 + 12 + 7, machines.values().stream().flatMap(x -> x.recipes().stream()).map(MachineSpec.Recipe::output).distinct().count());
         YamlConfiguration legacy = yaml("shop.yml");
@@ -455,7 +455,7 @@ class ContentTest {
         var factory = dev.stsv.economy.factory.FactorySpec.parse(yaml("factory.yml"), problems);
         for (String key : yaml("items/factory.yml").getKeys(false)) {
             String id = "economy:" + key;
-            if (!key.equals("factory_blueprint") && !factory.palletIds().contains(id)) problems.add("no factory packs " + id);
+            if (!key.equals("factory_blueprint") && !key.equals("factory_forklift") && !factory.palletIds().contains(id)) problems.add("no factory packs " + id);
             if (shop.sell().containsKey(id)) problems.add("the shop buys a factory item: " + id);
             for (var g : shop.goods()) if (g.id().equals(id)) problems.add("the shop sells a factory item: " + id);
             makeable.add(id);

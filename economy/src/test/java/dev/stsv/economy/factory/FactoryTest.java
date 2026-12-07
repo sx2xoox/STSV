@@ -185,7 +185,18 @@ class FactoryTest {
 
     @Test
     void everyStationIsABlockOfTheFactoryAndTheBuildingHasAWayIn() {
-        FactoryLayout.Layout l = FactoryLayout.of(1, "금빛농산", "#3d7be0");
+        for (int stage = 1; stage <= 5; stage++) stationsAndWays(stage);
+        // 2단계: the 포장동 stands beside 1동, the belt goes through both walls
+        Set<String> two = new HashSet<>();
+        for (HallLayout.Block b : FactoryLayout.of(2).blocks()) two.add(b.x() + "," + b.y() + "," + b.z());
+        assertTrue(two.contains(FactoryLayout.AX0 + ",0," + FactoryLayout.AZ0), "the 포장동");
+        assertFalse(two.contains(FactoryLayout.BX0 + ",0,19"), "a way through 1동's wall");
+        assertFalse(two.contains(FactoryLayout.AX1 + ",0,19"), "a way through 2동's wall");
+        assertTrue(FactoryLayout.of(2).blocks().size() > FactoryLayout.of(1).blocks().size());
+    }
+
+    private void stationsAndWays(int stage) {
+        FactoryLayout.Layout l = FactoryLayout.of(stage, "금빛농산", "#3d7be0");
         Map<String, String> blocks = new TreeMap<>();
         for (HallLayout.Block b : l.blocks()) {
             assertTrue(b.x() >= FactoryLayout.X0 && b.x() <= FactoryLayout.X1 && b.z() >= 0 && b.z() <= FactoryLayout.Z1, "in the lot: " + b);
@@ -220,7 +231,11 @@ class FactoryTest {
     /** The layout as JSON for tools/assetgen/factory_preview.py (written under build/). */
     @Test
     void writesThePreviewJson() throws IOException {
-        FactoryLayout.Layout l = FactoryLayout.of(1, "금빛농산", "#3d7be0");
+        for (int stage = 1; stage <= 2; stage++) previewJson(stage);
+    }
+
+    private void previewJson(int stage) throws IOException {
+        FactoryLayout.Layout l = FactoryLayout.of(stage, "금빛농산", "#3d7be0");
         StringBuilder sb = new StringBuilder("{\"blocks\":[");
         boolean first = true;
         for (HallLayout.Block b : l.blocks()) {
@@ -236,7 +251,7 @@ class FactoryTest {
             sb.append("[\"").append(s.role().word).append("\",").append(s.x()).append(',').append(s.y()).append(',').append(s.z()).append(']');
         }
         sb.append("]}");
-        Path out = Path.of("build", "factory_1.json");
+        Path out = Path.of("build", "factory_" + stage + ".json");
         Files.createDirectories(out.getParent());
         Files.writeString(out, sb.toString());
         assertTrue(Files.size(out) > 1000);
@@ -359,5 +374,32 @@ class FactoryTest {
         assertEquals(s, Company.parseSite(Company.siteText(s)));
         assertNull(Company.parseSite("x;1"));
         assertNull(Company.siteText(null));
+    }
+
+    // ------------------------------------------------------------------------------------------ 2차: stages, the forklift
+
+    @Test
+    void stagesCostMoreAndRunMore() {
+        FactorySpec s = spec();
+        assertTrue(s.maxStage() >= 2);
+        assertFalse(s.stage(1).auto(), "1단계 is worked by hand");
+        assertTrue(s.stage(2).auto(), "2단계: the belt loads and processes");
+        for (int i = 2; i <= s.maxStage(); i++) {
+            assertTrue(s.stage(i).cost() > s.stage(i - 1).cost(), "stage " + i + " costs more");
+            assertTrue(s.stage(i).upkeep() > s.stage(i - 1).upkeep(), "stage " + i + ": more upkeep");
+            assertTrue(s.stage(i).shelf() >= s.stage(i - 1).shelf());
+        }
+        assertEquals(s.found().cost(), s.stage(1).cost());
+    }
+
+    @Test
+    void theForkliftIsAVehicleNobodyCanBuyOrKeep() {
+        YamlConfiguration items = yaml("items/factory.yml");
+        var f = items.getConfigurationSection("factory_forklift");
+        assertNotNull(f);
+        assertFalse(f.getBoolean("browse", true), "not in the admin list");
+        assertNotNull(f.getConfigurationSection("vehicle"));
+        assertTrue(Files.exists(PACK.resolve("models/factory_forklift.bbmodel")));
+        assertFalse(shop().goods().stream().anyMatch(g -> g.id().equals("economy:factory_forklift")));
     }
 }

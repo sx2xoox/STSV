@@ -10,6 +10,40 @@ factory_blueprint:
   lore: ["<gray>손에 들면 내 땅에 공장 자리가 보임", "<gray>우클릭: 90도 돌리기 · 웅크리고 우클릭: 고정", "<gray>고정한 뒤 우클릭: 짓기 확인"]
   texture: factory_blueprint
 
+# 공장 지게차: 아이템으로 주지 않음. ④ 적재 칸에서 다 찬 팔레트를 우클릭하면 그 자리에 나와 사장을 태움 (FactoryModule),
+# 출하장 노란 칸에 들어가거나 내리거나 부지를 나가면 사라짐. 모델 tools/assetgen/models/factory_vehicles.py
+factory_forklift:
+  material: paper
+  name: "<#f2c230>공장 지게차"
+  lore: ["<gray>공장 안에서만 움직임"]
+  model: factory_forklift
+  max-stack: 1
+  browse: false
+  vehicle:
+    body-scale: 2
+    speed: 4
+    reverse-speed: 2.5
+    acceleration: 3
+    brake: 9
+    coast: 3
+    turn-rate: 130
+    turn-speed: 1
+    step-height: 1.0
+    size: [2.4, 1.3, 2.4]
+    click-height: 1.0
+    wheel: stsv:model/wheel_cart
+    wheel-radius: 0.219
+    wheels:
+      - { at: [-0.6, 0.219, 0.4], steer: true }
+      - { at: [0.6, 0.219, 0.4], steer: true }
+      - { at: [-0.6, 0.219, -0.75] }
+      - { at: [0.6, 0.219, -0.75] }
+    seats:
+      - { at: [0, 0.94, -0.06] }
+    horn: { sound: stsv:vehicle.golf_cart.horn, release: stsv:vehicle.golf_cart.horn_end, volume: 1.2,
+            vanilla: block.note_block.bit, pitch: 1.4, times: 2, gap: 3 }
+    engine: { sound: stsv:vehicle.golf_cart.engine, volume: 0.2, idle-volume: 0.05, idle-pitch: 0.6, top-pitch: 1.3, segment-ticks: 10 }
+
 # 농산 가공 공장
 pallet_farmer_s_1:
   material: paper

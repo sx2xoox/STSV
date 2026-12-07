@@ -25,6 +25,30 @@ public final class Company {
     /** the upkeep could not be paid: the line stops until the 금고 has it */
     public boolean paused;
     public FactoryWork work = new FactoryWork();
+    /** the 수출 계약 it took (this week's and any not settled yet) */
+    public java.util.List<Contracts.Deal> deals = new java.util.ArrayList<>();
+    /** later stages' settings, kept as key=value lines (stsv_company.extra): read by FactoryModule */
+    public final java.util.Map<String, String> more = new java.util.TreeMap<>();
+
+    /** deals and more, as stored (one key=value a line). */
+    public String extraText() {
+        StringBuilder b = new StringBuilder("deals=").append(Contracts.encodeDeals(deals));
+        for (var e : more.entrySet()) b.append('\n').append(e.getKey()).append('=').append(e.getValue().replace('\n', ' '));
+        return b.toString();
+    }
+
+    public void readExtra(String s) {
+        deals = new java.util.ArrayList<>();
+        more.clear();
+        if (s == null) return;
+        for (String line : s.split("\n")) {
+            int eq = line.indexOf('=');
+            if (eq <= 0) continue;
+            String k = line.substring(0, eq), v = line.substring(eq + 1);
+            if (k.equals("deals")) deals = Contracts.decodeDeals(v);
+            else more.put(k, v);
+        }
+    }
 
     public Company(UUID owner, String name, String job, String color, long created) {
         this.owner = owner;

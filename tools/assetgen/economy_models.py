@@ -184,3 +184,8 @@ ALL.update(STORE.ALL)
 # lit lantern that stands by a monument stone; python3 tools/assetgen/newcomer_assets.py writes only these
 from models import newcomer_assets as NEWCOMER   # noqa: E402
 ALL.update(NEWCOMER.ALL)
+
+# 5세대 공장 탈것 (models/factory_vehicles.py, items/factory.yml): the factory forklift and the 대형 카고 트럭;
+# python3 tools/assetgen/factory_assets.py writes only these
+from models import factory_vehicles as FACTORY_VEHICLES   # noqa: E402
+ALL.update(FACTORY_VEHICLES.ALL)
