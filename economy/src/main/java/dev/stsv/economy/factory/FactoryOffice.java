@@ -62,6 +62,7 @@ final class FactoryOffice {
         draw(v);
         p.openInventory(v.inventory);
         p.playSound(p.getLocation(), Sound.BLOCK_WOODEN_DOOR_OPEN, 0.5f, 1.2f);
+        if (c.site != null && !FactoryModule.big(c)) p.sendMessage(Lang.msg("factory.old-lot", "name", c.name));
     }
 
     private static ItemStack icon(Material mat, Component name, List<Component> lore, boolean glow) {
@@ -128,9 +129,15 @@ final class FactoryOffice {
             line.add(Lang.item("factory.oi-line-staff-bonus", "speed", Math.round(b[0] * 100), "green", Math.round(b[1] * 100),
                     "luxury", String.format(java.util.Locale.ROOT, "%.2f", b[2] * 100)));
         }
-        if (st.awayHours() > 0) line.add(c.line2.busy()
-                ? Lang.item("factory.oi-line2-busy", "product", spec.productName(c.job, c.line2.loaded), "done", c.line2.processed, "all", c.line2.batches)
-                : Lang.item("factory.oi-line2-idle"));
+        for (int n = 2; n <= FactoryLayout.lines(c.stage); n++) {
+            FactoryWork lw = c.line(n);
+            line.add(lw.busy()
+                    ? Lang.item("factory.oi-line2-busy", "line", n, "product", spec.productName(c.job, lw.loaded), "done", lw.processed, "all", lw.batches)
+                    : Lang.item("factory.oi-line2-idle", "line", n));
+        }
+        if (c.held() > 0) line.add(Lang.item("factory.oi-line-hold", "count", c.held()));
+        if (FactoryLayout.lines(c.stage) < 3) line.add(Lang.item("factory.oi-line-more", "stage", FactoryLayout.lineStage(FactoryLayout.lines(c.stage) + 1),
+                "line", FactoryLayout.lines(c.stage) + 1));
         String loadedModel = w.loaded == null ? null : FactorySpec.palletId(c.job, w.loaded, 1);
         v.inventory.setItem(LINE, loadedModel == null ? icon(Material.HOPPER, Lang.item("factory.oi-line"), line, false)
                 : icon(loadedModel, Material.HOPPER, Lang.item("factory.oi-line"), line, false));
@@ -161,8 +168,8 @@ final class FactoryOffice {
         // the office's jobs
         int max = spec.maxStage();
         button(v, BOARD, Material.WRITABLE_BOOK, null, "factory.oi-board", "factory.oi-board-lore", null, (q, co) -> m.desk.open(q, co));
-        if (c.stage >= FactoryLayout.BIG_STAGE && !FactoryModule.big(c)) {
-            // built before the lot grew (or moved): the land first
+        if (!FactoryModule.big(c)) {
+            // built on the old 3 x 2 lot: the land first (the new factory is built on 4 x 3)
             button(v, UPGRADE, Material.OAK_FENCE, null, "factory.oi-grow", "factory.oi-grow-lore", null, (q, co) -> {
                 q.closeInventory();
                 m.grow(q, co, false);

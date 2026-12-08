@@ -28,8 +28,12 @@ public final class Company {
     /** the upkeep could not be paid: the line stops until the 금고 has it */
     public boolean paused;
     public FactoryWork work = new FactoryWork();
-    /** 3단계 자동화동's second line (its robots, run by the 직원): its pallet only; the stock and the 출하 랙 are work's */
+    /** 3단계 2번 라인 (run by the 직원): its pallet only; the stock and the 출하장 are work's */
     public FactoryWork line2 = new FactoryWork();
+    /** 5단계 3번 라인 (run by the 직원), as line2 */
+    public FactoryWork line3 = new FactoryWork();
+    /** 적재 임시 보관: pallets the 직원 finished (pallet id -> count), waiting for the forklift to the 출하장 */
+    public final java.util.Map<String, Integer> hold = new java.util.TreeMap<>();
     /** the 수출 계약 it took (this week's and any not settled yet) */
     public java.util.List<Contracts.Deal> deals = new java.util.ArrayList<>();
     /** later stages' settings, kept as key=value lines (stsv_company.extra): read by FactoryModule */
@@ -39,6 +43,14 @@ public final class Company {
     public String extraText() {
         if (line2.busy()) more.put("line2", line2.encode());
         else more.remove("line2");
+        if (line3.busy()) more.put("line3", line3.encode());
+        else more.remove("line3");
+        if (hold.isEmpty()) more.remove("hold");
+        else {
+            StringBuilder h = new StringBuilder();
+            hold.forEach((id, n) -> h.append(h.isEmpty() ? "" : ",").append(id).append('*').append(n));
+            more.put("hold", h.toString());
+        }
         StringBuilder b = new StringBuilder("deals=").append(Contracts.encodeDeals(deals));
         for (var e : more.entrySet()) b.append('\n').append(e.getKey()).append('=').append(e.getValue().replace('\n', ' '));
         return b.toString();
@@ -56,6 +68,21 @@ public final class Company {
             else more.put(k, v);
         }
         line2 = FactoryWork.decode(more.get("line2"));
+        line3 = FactoryWork.decode(more.get("line3"));
+        hold.clear();
+        String h = more.get("hold");
+        if (h != null) {
+            for (String part : h.split(",")) {
+                int star = part.lastIndexOf('*');
+                if (star <= 0) continue;
+                try {
+                    int n = Integer.parseInt(part.substring(star + 1));
+                    if (n > 0) hold.merge(part.substring(0, star), n, Integer::sum);
+                } catch (NumberFormatException ignored) {
+                    // a broken entry: dropped
+                }
+            }
+        }
         String b = more.get("boss");
         if (b != null) {
             try {
@@ -64,6 +91,18 @@ public final class Company {
                 boss = owner;
             }
         }
+    }
+
+    /** A line's work (1 .. 3). */
+    public FactoryWork line(int i) {
+        return i == 3 ? line3 : i == 2 ? line2 : work;
+    }
+
+    /** Pallets waiting in the 적재 임시 보관. */
+    public int held() {
+        int n = 0;
+        for (int v : hold.values()) n += v;
+        return n;
     }
 
     /** The key of a player's 2번째 공장 (5단계 본사 다음): one more company, run by the same boss. */

@@ -176,14 +176,14 @@ class FactoryTest {
     // ------------------------------------------------------------------------------------------ the layout
 
     @Test
-    void theLotFillsExactlyItsSixChunksWhicheverWayItFaces() {
+    void theLotFillsExactlyItsTwelveChunksWhicheverWayItFaces() {
         for (int facing = 0; facing < 4; facing++) {
             for (int[] gate : new int[][]{{0, 0}, {-7, 13}, {120, -45}}) {
                 HallLayout.Site site = FactoryLayout.site("world", gate[0], gate[1], 70, facing);
                 int[] box = site.box(new HallLayout.Box(FactoryLayout.X0, 0, 0, FactoryLayout.X1, 0, FactoryLayout.Z1));
                 Set<String> want = new HashSet<>();
                 for (long[] c : FactoryLayout.lotChunks(gate[0], gate[1], facing)) want.add(c[0] + "," + c[1]);
-                assertEquals(6, want.size());
+                assertEquals(12, want.size());
                 Set<String> got = new HashSet<>();
                 for (int cx = box[0] >> 4; cx <= box[3] >> 4; cx++) for (int cz = box[2] >> 4; cz <= box[5] >> 4; cz++) got.add(cx + "," + cz);
                 assertEquals(want, got, "facing " + facing);
@@ -191,211 +191,137 @@ class FactoryTest {
                 assertEquals(0, Math.floorMod(box[2], 16));
                 assertEquals(15, Math.floorMod(box[3], 16));
                 assertEquals(15, Math.floorMod(box[5], 16));
-                // the gate's chunk is in the front row, its middle
+                // the gate's chunk is in the front row
                 int[] g = site.block(0, 0, 0);
                 assertEquals(gate[0] + "," + gate[1], (g[0] >> 4) + "," + (g[2] >> 4), "facing " + facing);
-                int[] back = site.block(0, 0, FactoryLayout.Z1);
-                assertNotEquals((g[0] >> 4) + "," + (g[2] >> 4), (back[0] >> 4) + "," + (back[2] >> 4), "the building is away from the gate");
+                Set<String> lot = new HashSet<>();
+                for (long[] c : FactoryBuilder.chunks(site, true)) lot.add(c[0] + "," + c[1]);
+                assertEquals(want, lot, "the builder's chunks, facing " + facing);
+                // a factory from before stands on 3 x 2 of them (the same origin): growing keeps it inside
+                Set<String> old = new HashSet<>();
+                for (long[] c : FactoryBuilder.chunks(site, false)) old.add(c[0] + "," + c[1]);
+                assertEquals(6, old.size());
+                assertTrue(lot.containsAll(old), "facing " + facing);
             }
         }
     }
 
     @Test
-    void everyStationIsABlockOfTheFactoryAndTheBuildingHasAWayIn() {
-        for (int stage = 1; stage <= 5; stage++) stationsAndWays(stage);
-        // 2단계: the 포장동 stands beside 1동, the belt goes through both walls
-        Set<String> two = new HashSet<>();
-        for (HallLayout.Block b : FactoryLayout.of(2).blocks()) two.add(b.x() + "," + b.y() + "," + b.z());
-        assertTrue(two.contains(FactoryLayout.AX0 + ",0," + FactoryLayout.AZ0), "the 포장동");
-        assertFalse(two.contains(FactoryLayout.BX0 + ",0,19"), "a way through 1동's wall");
-        assertFalse(two.contains(FactoryLayout.AX1 + ",0,19"), "a way through 2동's wall");
-        assertTrue(FactoryLayout.of(2).blocks().size() > FactoryLayout.of(1).blocks().size());
-    }
-
-    private void stationsAndWays(int stage) {
-        FactoryLayout.Layout l = FactoryLayout.of(stage, "금빛농산", "#3d7be0");
-        Map<String, String> blocks = new TreeMap<>();
-        for (HallLayout.Block b : l.blocks()) {
-            assertTrue(b.x() >= FactoryLayout.X0 && b.x() <= FactoryLayout.X1 && b.z() >= 0 && b.z() <= FactoryLayout.Z1, "in the lot: " + b);
-            assertTrue(b.y() <= FactoryLayout.CLEAR_TOP, "under the cleared height: " + b);
-            assertNull(blocks.put(b.x() + "," + b.y() + "," + b.z(), b.data()), "one block per place: " + b);
-            for (int f = 0; f < 4; f++) assertNotNull(HallLayout.rotate(b.data(), f));
-        }
-        for (FactoryLayout.Role r : FactoryLayout.Role.values()) assertNotNull(l.station(r), r.name());
-        for (FactoryLayout.Station s : l.stations()) assertNotNull(blocks.get(s.x() + "," + s.y() + "," + s.z()), "a station is a block: " + s);
-        // the line's stations are barriers under 3D pieces, each piece a model of the content pack, standing in the lot
-        Set<String> models = new HashSet<>();
-        for (FactoryLayout.Prop pr : l.props()) {
-            models.add(pr.model());
-            assertTrue(Files.exists(Path.of("content/economy/models/" + pr.model() + ".bbmodel")), "a drawn model: " + pr.model());
-            assertTrue(pr.x() > FactoryLayout.X0 && pr.x() < FactoryLayout.X1 && pr.z() > 0 && pr.z() < FactoryLayout.Z1, "in the lot: " + pr);
-        }
-        for (String m : List.of("factory_stock_rack", "factory_hopper", "factory_processor", "factory_pack_table", "factory_conveyor",
-                "factory_pallet_bay", "factory_office", "factory_ship_rack")) assertTrue(models.contains(m), m);
-        if (stage >= 3) assertTrue(models.contains("factory_robot_arm") && models.contains("factory_packer"), "the 자동화동's robots");
-        for (FactoryLayout.Station s : l.stations()) {
-            if (s.y() >= 0) assertEquals("minecraft:barrier", blocks.get(s.x() + "," + s.y() + "," + s.z()), "a station under a piece: " + s);
-        }
-        // between the machines there is room to stand on both sides of the belt (only the belt itself is blocked)
-        for (int x : new int[]{FactoryLayout.INPUT_X - 2, FactoryLayout.PROCESS_X - 2, FactoryLayout.PACK_X - 2})
-            for (int z : new int[]{FactoryLayout.LINE_Z - 1, FactoryLayout.LINE_Z + 1}) {
-                assertNull(blocks.get(x + ",0," + z), "room to stand at " + x + "," + z);
-                assertNull(blocks.get(x + ",1," + z), "room to stand at " + x + "," + z);
-            }
-        assertEquals("minecraft:barrier", blocks.get((FactoryLayout.INPUT_X - 2) + ",0," + FactoryLayout.LINE_Z), "the belt");
-        // the gaps are wide: everything between two machines' middles is free beside the belt
-        for (int[] gap : new int[][]{{FactoryLayout.PROCESS_X + 1, FactoryLayout.INPUT_X - 1}, {FactoryLayout.PACK_X + 1, FactoryLayout.PROCESS_X - 1}}) {
-            assertTrue(gap[1] - gap[0] + 1 >= 4, "4 blocks between machines");
-            for (int x = gap[0]; x <= gap[1]; x++)
-                for (int z : new int[]{FactoryLayout.LINE_Z - 1, FactoryLayout.LINE_Z + 1}) assertNull(blocks.get(x + ",0," + z), "room at " + x + "," + z);
-        }
-        // the shutter is open (4 high) and the yard in front of it is free to the 출하장
-        for (int x = FactoryLayout.SHUTTER_X0; x <= FactoryLayout.SHUTTER_X1; x++)
-            for (int y = 0; y <= 3; y++) assertNull(blocks.get(x + "," + y + "," + FactoryLayout.BZ0), "shutter " + x + "," + y);
-        HallLayout.Box ship = l.ship();
-        assertTrue(ship.maxZ() < FactoryLayout.BZ0, "the 출하장 is in the yard");
-        for (int x = ship.minX(); x <= ship.maxX(); x++) for (int z = ship.minZ(); z <= ship.maxZ(); z++) {
-            assertNull(blocks.get(x + ",0," + z), "nothing stands in the 출하장");
-        }
-        // the gate is open
-        for (int x = -5; x <= 4; x++) assertNull(blocks.get(x + ",0,0"), "gate " + x);
-        // the banner
-        assertTrue(l.labels().stream().anyMatch(t -> t.text().contains("금빛농산")));
-        // the 입고장 behind ①, the line's stations from the right to the left
-        assertTrue(l.station(FactoryLayout.Role.STOCK).z() > l.station(FactoryLayout.Role.INPUT).z());
-        assertTrue(l.station(FactoryLayout.Role.INPUT).x() > l.station(FactoryLayout.Role.PROCESS).x());
-        assertTrue(l.station(FactoryLayout.Role.PROCESS).x() > l.station(FactoryLayout.Role.PACK).x());
-        assertTrue(l.station(FactoryLayout.Role.PACK).x() > l.station(FactoryLayout.Role.PALLET).x());
-        assertTrue(FactoryLayout.roof(0) > FactoryLayout.roof(FactoryLayout.BX0), "a gable");
-    }
-
-    @Test
-    void fromTheFourthStageTheLotGrowsToTwelveChunksAroundTheOldOne() {
-        for (int facing = 0; facing < 4; facing++) {
-            for (int[] gate : new int[][]{{0, 0}, {-7, 13}, {120, -45}}) {
-                HallLayout.Site site = FactoryLayout.site("world", gate[0], gate[1], 70, facing);
-                Set<String> small = new HashSet<>(), big = new HashSet<>();
-                for (long[] c : FactoryBuilder.chunks(site, false)) small.add(c[0] + "," + c[1]);
-                for (long[] c : FactoryBuilder.chunks(site, true)) big.add(c[0] + "," + c[1]);
-                assertEquals(6, small.size());
-                assertEquals(12, big.size(), "4 x 3 chunks, facing " + facing);
-                assertTrue(big.containsAll(small), "the first lot stays inside, facing " + facing);
-                int[] box = site.box(FactoryLayout.of(FactoryLayout.BIG_STAGE, true).bounds());
-                assertEquals(0, Math.floorMod(box[0], 16));
-                assertEquals(0, Math.floorMod(box[2], 16));
-                assertEquals(15, Math.floorMod(box[3], 16));
-                assertEquals(15, Math.floorMod(box[5], 16));
-            }
-        }
-        // under 4단계 there is no grown lot
-        assertEquals(FactoryLayout.of(3).bounds(), FactoryLayout.of(3, true).bounds());
-    }
-
-    @Test
-    void theGrownLotHasTheWarehouseTheTruckGateAndKeepsTheFactory() {
-        for (int stage = FactoryLayout.BIG_STAGE; stage <= 5; stage++) {
-            FactoryLayout.Layout l = FactoryLayout.of(stage, "금빛농산", "#3d7be0", true), first = FactoryLayout.of(stage);
+    void everyStageIsInTheLotWithItsStationsAndWays() {
+        for (int stage = 1; stage <= 5; stage++) {
+            FactoryLayout.Layout l = FactoryLayout.of(stage, "금빛농산", "#3d7be0");
             Map<String, String> blocks = new TreeMap<>();
             for (HallLayout.Block b : l.blocks()) {
-                assertTrue(b.x() >= FactoryLayout.X0 && b.x() <= FactoryLayout.XB1 && b.z() >= 0 && b.z() <= FactoryLayout.ZB1, "in the lot: " + b);
-                assertTrue(b.y() <= FactoryLayout.CLEAR_TOP, "under the cleared height: " + b);
+                assertTrue(b.x() >= FactoryLayout.X0 && b.x() <= FactoryLayout.X1 && b.z() >= 0 && b.z() <= FactoryLayout.Z1, "in the lot: " + b);
+                assertTrue(b.y() <= FactoryLayout.CLEAR_TOP && b.y() >= -1 - FactoryLayout.FOUNDATION, "in the cleared height: " + b);
                 assertNull(blocks.put(b.x() + "," + b.y() + "," + b.z(), b.data()), "one block per place: " + b);
                 for (int f = 0; f < 4; f++) assertNotNull(HallLayout.rotate(b.data(), f));
             }
+            for (FactoryLayout.Role r : FactoryLayout.Role.values()) assertNotNull(l.station(r), r.name());
             for (FactoryLayout.Station s : l.stations()) {
-                if (s.y() >= 0) assertEquals("minecraft:barrier", blocks.get(s.x() + "," + s.y() + "," + s.z()), "a station under a piece: " + s);
+                assertNotNull(blocks.get(s.x() + "," + s.y() + "," + s.z()), "a station is a block: " + s);
+                if (s.y() >= 0) assertEquals("minecraft:barrier", blocks.get(s.x() + "," + s.y() + "," + s.z()), "a station is a barrier: " + s);
             }
+            Set<String> models = new HashSet<>();
             for (FactoryLayout.Prop pr : l.props()) {
+                models.add(pr.model());
                 assertTrue(Files.exists(Path.of("content/economy/models/" + pr.model() + ".bbmodel")), "a drawn model: " + pr.model());
-                assertTrue(pr.x() > FactoryLayout.X0 && pr.x() < FactoryLayout.XB1 && pr.z() > 0 && pr.z() < FactoryLayout.ZB1, "in the lot: " + pr);
+                assertTrue(pr.x() > FactoryLayout.X0 && pr.x() < FactoryLayout.X1 && pr.z() > 0 && pr.z() < FactoryLayout.Z1, "in the lot: " + pr);
             }
-            // the factory itself is the same: every station and piece of the first lot is still there
-            for (FactoryLayout.Station s : first.stations()) assertTrue(l.stations().contains(s), "kept: " + s);
-            assertTrue(l.props().containsAll(first.props()));
-            // more 입고장 (the warehouse racks) and a second 출하 랙
-            assertTrue(l.stations().stream().filter(s -> s.role() == FactoryLayout.Role.STOCK).count()
-                    > 3 * first.stations().stream().filter(s -> s.role() == FactoryLayout.Role.STOCK).count());
-            assertTrue(l.stations().stream().anyMatch(s -> s.role() == FactoryLayout.Role.RACK && s.z() > FactoryLayout.Z1));
-            // the old fence is gone where the lot grew, both gates are open, the docks are open onto a clear apron
-            for (int z = 1; z < FactoryLayout.Z1; z++) assertNull(blocks.get(FactoryLayout.X1 + ",0," + z), "old right fence " + z);
-            for (int x = FactoryLayout.X0 + 1; x < FactoryLayout.X1; x++) {
-                String at = blocks.get(x + ",0," + FactoryLayout.Z1);
-                assertTrue(at == null || !at.contains("iron_bars"), "old back fence " + x);
-            }
-            for (int x = -5; x <= 4; x++) assertNull(blocks.get(x + ",0,0"), "gate " + x);
-            for (int x = FactoryLayout.TG0; x <= FactoryLayout.TG1; x++) {
-                assertNull(blocks.get(x + ",0,0"), "truck gate " + x);
-                for (int z = 1; z <= 33; z++) assertNull(blocks.get(x + ",0," + z), "the road is clear " + x + "," + z);
-            }
-            for (int[] d : FactoryLayout.DOCKS) {
-                for (int x = d[0]; x <= d[1]; x++) {
-                    for (int y = 0; y <= 3; y++) assertNull(blocks.get(x + "," + y + "," + FactoryLayout.WZ0), "dock " + x + "," + y);
-                    for (int z = 29; z < FactoryLayout.WZ0; z++) assertNull(blocks.get(x + ",0," + z), "apron " + x + "," + z);
+            for (String m : List.of("factory_hopper", "factory_processor", "factory_pack_table", "factory_conveyor", "factory_pallet_bay",
+                    "factory_office", "factory_ship_rack")) assertTrue(models.contains(m), m);
+            // the lines: 1~2단계 one, 3~4단계 two, 5단계 three, each with its four machines
+            int lines = FactoryLayout.lines(stage);
+            assertEquals(stage >= 5 ? 3 : stage >= 3 ? 2 : 1, lines);
+            assertEquals(lines, l.props().stream().filter(p -> p.model().equals("factory_processor")).count());
+            for (int line = 1; line <= 3; line++) {
+                for (FactoryLayout.Role r : List.of(FactoryLayout.Role.INPUT, FactoryLayout.Role.PROCESS, FactoryLayout.Role.PACK, FactoryLayout.Role.PALLET)) {
+                    if (line <= lines) assertNotNull(l.station(r, line), r + " of line " + line);
+                    else assertNull(l.station(r, line), "no " + r + " of line " + line + " yet");
                 }
             }
-            assertTrue(l.labels().stream().anyMatch(t -> t.text().contains("물류 창고")));
+            // each line from the front (①) to the back (④), room to stand beside the belt between the machines
+            for (int line = 1; line <= lines; line++) {
+                int lx = FactoryLayout.LINE_X[line - 1];
+                assertTrue(l.station(FactoryLayout.Role.INPUT, line).z() < l.station(FactoryLayout.Role.PROCESS, line).z());
+                assertTrue(l.station(FactoryLayout.Role.PROCESS, line).z() < l.station(FactoryLayout.Role.PACK, line).z());
+                assertTrue(l.station(FactoryLayout.Role.PACK, line).z() < l.station(FactoryLayout.Role.PALLET, line).z());
+                assertEquals("minecraft:barrier", blocks.get(lx + ",0," + (FactoryLayout.INPUT_Z + 2)), "the belt");
+                for (int z = FactoryLayout.INPUT_Z + 1; z < FactoryLayout.PROCESS_Z; z++)
+                    for (int x : new int[]{lx - 1, lx + 1}) assertNull(blocks.get(x + ",0," + z), "room at " + x + "," + z);
+            }
+            // the shutter and the back door are open (5 high: a forklift with a pallet goes through)
+            for (int x = FactoryLayout.SHUTTER_X0; x <= FactoryLayout.SHUTTER_X1; x++)
+                for (int y = 0; y <= 4; y++) assertNull(blocks.get(x + "," + y + "," + FactoryLayout.BZ0), "shutter " + x + "," + y);
+            for (int x = FactoryLayout.BACK_X0; x <= FactoryLayout.BACK_X1; x++)
+                for (int y = 0; y <= 4; y++) assertNull(blocks.get(x + "," + y + "," + FactoryLayout.BZ1), "back door " + x + "," + y);
+            // the forklift's way: ④ → the lane behind the lines → the back door → the lane outside → the road → the 출하장
+            for (int x = FactoryLayout.LINE_X[0] - 1; x <= FactoryLayout.BACK_X1; x++)
+                for (int z = FactoryLayout.AISLE_Z0; z <= FactoryLayout.AISLE_Z1; z++)
+                    for (int y = 0; y <= 2; y++) assertNull(blocks.get(x + "," + y + "," + z), "inner lane " + x + "," + y + "," + z);
+            for (int x = FactoryLayout.ROAD_X0; x <= FactoryLayout.BX1; x++)
+                for (int z = FactoryLayout.LANE_Z0; z <= FactoryLayout.LANE_Z1; z++)
+                    for (int y = 0; y <= 2; y++) {
+                        String b = blocks.get(x + "," + y + "," + z);
+                        assertTrue(b == null || b.contains("grass") || b.contains("fern") || b.contains("bush"), "lane " + x + "," + y + "," + z + ": " + b);
+                    }
+            for (int z = 0; z <= FactoryLayout.LANE_Z1; z++)
+                for (int x = FactoryLayout.ROAD_X0; x <= FactoryLayout.ROAD_X1; x++) assertNull(blocks.get(x + ",0," + z), "road " + x + "," + z);
+            HallLayout.Box ship = l.ship();
+            assertTrue(ship.maxX() < FactoryLayout.ROAD_X0, "the 출하장 beside the road");
+            for (int z = ship.minZ() + 1; z < ship.maxZ(); z++) assertNull(blocks.get(ship.maxX() + ",0," + z), "into the 출하장 from the road " + z);
+            // the road is symmetric about its middle line
+            assertEquals(-13, (FactoryLayout.ROAD_X0 + FactoryLayout.ROAD_X1) / 2);
+            assertEquals(9, FactoryLayout.ROAD_X1 - FactoryLayout.ROAD_X0 + 1);
+            // the piles' places are inside their zones
+            for (double[] p : FactoryLayout.STOCK_SLOTS) assertTrue(p[0] > FactoryLayout.STOCK_X0 && p[0] < FactoryLayout.STOCK_X1 + 1 && p[1] > FactoryLayout.STOCK_Z0 && p[1] < FactoryLayout.STOCK_Z1 + 1);
+            for (double[] p : FactoryLayout.YARD_SLOTS) assertEquals("minecraft:barrier", blocks.get((int) Math.floor(p[0]) + ",0," + (int) Math.floor(p[1])));
+            for (double[] p : FactoryLayout.HOLD_SLOTS) assertEquals("minecraft:barrier", blocks.get((int) Math.floor(p[0]) + ",0," + (int) Math.floor(p[1])));
+            // the banner
+            assertTrue(l.labels().stream().anyMatch(t -> t.text().contains("금빛농산") && t.scale() >= 4));
+            assertTrue(FactoryLayout.roof(15) > FactoryLayout.roof(FactoryLayout.BX0), "a gable");
+            // the front wall's halves mirror each other
+            for (int x = FactoryLayout.BX0; x <= FactoryLayout.BX1; x++)
+                for (int y = 0; y <= FactoryLayout.WALL; y++) {
+                    int other = FactoryLayout.BX0 + FactoryLayout.BX1 - x;
+                    assertEquals(blocks.get(x + "," + y + "," + FactoryLayout.BZ0), blocks.get(other + "," + y + "," + FactoryLayout.BZ0), "front wall " + x + "," + y);
+                }
         }
     }
 
     @Test
-    void anOldFactoryIsRefittedInPlace() {
+    void theStagesDifferInLooks() {
+        Map<Integer, Map<String, String>> st = new HashMap<>();
         for (int stage = 1; stage <= 5; stage++) {
-            for (boolean big : new boolean[]{false, true}) {
-                FactoryLayout.Layout l = FactoryLayout.of(stage, big);
-                Map<String, String> want = new HashMap<>();
-                for (HallLayout.Block b : l.blocks()) want.put(b.x() + "," + b.y() + "," + b.z(), b.data());
-                Set<String> places = new HashSet<>();
-                for (HallLayout.Block b : FactoryLayout.refit(stage, big)) {
-                    String k = b.x() + "," + b.y() + "," + b.z();
-                    assertTrue(places.add(k), "once: " + k);
-                    assertEquals(want.getOrDefault(k, "minecraft:air"), b.data(), "as the layout has it: " + k);
-                }
-                // every station and the whole of 1동 is in it; the yard in front is not
-                for (FactoryLayout.Station st : l.stations()) {
-                    if (st.z() >= FactoryLayout.BZ0 && st.z() <= FactoryLayout.BZ1 && st.x() >= FactoryLayout.BX0 && st.x() <= FactoryLayout.BX1)
-                        assertTrue(places.contains(st.x() + "," + st.y() + "," + st.z()), "a station of 1동: " + st);
-                }
-                assertFalse(places.contains("0,0,5"), "the yard stays");
-            }
+            Map<String, String> m = new HashMap<>();
+            for (HallLayout.Block b : FactoryLayout.of(stage).blocks()) m.put(b.x() + "," + b.y() + "," + b.z(), b.data());
+            st.put(stage, m);
         }
+        int ridge = FactoryLayout.roof(15);
+        // 1단계 a rusty tin roof and patched brick, 2단계 on a blue roof and white panels
+        assertTrue(st.get(1).get("15," + ridge + ",20").contains("copper"));
+        assertEquals("minecraft:blue_concrete", st.get(2).get("15," + ridge + ",20"));
+        assertTrue(st.get(1).values().stream().anyMatch(v -> v.equals("minecraft:bricks")));
+        assertTrue(st.get(1).values().stream().anyMatch(v -> v.equals("minecraft:cobweb")));
+        assertTrue(st.get(2).values().stream().noneMatch(v -> v.equals("minecraft:cobweb")));
+        // 3단계 asphalt and lamps, 4단계 trees and solar panels, 5단계 a fountain and the glass front
+        assertEquals("minecraft:black_concrete", st.get(3).get("-15,-1,20"));
+        assertTrue(st.get(3).values().stream().anyMatch(v -> v.startsWith("minecraft:lantern")));
+        assertTrue(st.get(4).values().stream().anyMatch(v -> v.startsWith("minecraft:oak_log")));
+        assertTrue(st.get(4).values().stream().anyMatch(v -> v.equals("minecraft:daylight_detector")));
+        assertTrue(st.get(5).values().stream().anyMatch(v -> v.equals("minecraft:water")));
+        assertTrue(st.get(5).values().stream().anyMatch(v -> v.equals("minecraft:light_blue_stained_glass")));
+        for (int stage = 2; stage <= 5; stage++) assertTrue(st.get(stage).size() > st.get(stage - 1).size() * 0.9, "stage " + stage);
+        assertEquals("minecraft:light_blue_concrete", FactoryLayout.concrete("#3d7be0"));
     }
-
-    @Test
-    void theLineRunsAcrossTheHallWithRoomForTheForklift() {
-        FactoryLayout.Layout l = FactoryLayout.of(1);
-        Map<String, String> blocks = new HashMap<>();
-        for (HallLayout.Block b : l.blocks()) blocks.put(b.x() + "," + b.y() + "," + b.z(), b.data());
-        // the stations go from the right (①) to the left (④), five blocks apart, the 입고장 behind ①
-        assertTrue(FactoryLayout.INPUT_X - FactoryLayout.PALLET_X >= 15, "a long line");
-        assertTrue(FactoryLayout.INPUT_X > FactoryLayout.PROCESS_X && FactoryLayout.PROCESS_X > FactoryLayout.PACK_X && FactoryLayout.PACK_X > FactoryLayout.PALLET_X);
-        assertEquals(FactoryLayout.LINE_Z + 0.5, l.pallet().z());
-        // from ④ to the shutter the hall is open (the forklift drives it), and the way to the 출하장 is long
-        HallLayout.Point pal = l.pallet();
-        for (int z = FactoryLayout.BZ0 + 1; z < FactoryLayout.LINE_Z - 1; z++) {
-            for (int x = FactoryLayout.PALLET_X - 1; x <= FactoryLayout.PALLET_X + 1; x++) assertNull(blocks.get(x + ",0," + z), "lane " + x + "," + z);
-        }
-        for (int x = FactoryLayout.PALLET_X; x <= FactoryLayout.SHUTTER_X0; x++) {
-            for (int z = FactoryLayout.BZ0 + 1; z <= FactoryLayout.BZ0 + 3; z++) assertNull(blocks.get(x + ",0," + z), "to the shutter " + x + "," + z);
-        }
-        HallLayout.Box ship = l.ship();
-        double haul = Math.abs(pal.z() - FactoryLayout.BZ0) + Math.abs(pal.x() - (ship.minX() + ship.maxX()) / 2.0) + (FactoryLayout.BZ0 - ship.maxZ());
-        assertTrue(haul >= 15, "a real haul: " + haul);
-        // the office is a glass room at the front right, its desk a station
-        assertTrue(l.station(FactoryLayout.Role.DESK).z() < FactoryLayout.OFFICE_WALL);
-        // the company's name is big over the shutter
-        FactoryLayout.Layout named = FactoryLayout.of(1, "금빛농산", "#3d7be0");
-        assertTrue(named.labels().stream().anyMatch(t -> t.text().contains("금빛농산") && t.scale() >= 4));
-    }
-
     /** The layout as JSON for tools/assetgen/factory_preview.py (written under build/). */
     @Test
     void writesThePreviewJson() throws IOException {
         for (int stage = 1; stage <= 5; stage++) previewJson(stage, false);
-        for (int stage = FactoryLayout.BIG_STAGE; stage <= 5; stage++) previewJson(stage, true);
     }
 
     private void previewJson(int stage, boolean big) throws IOException {
-        FactoryLayout.Layout l = FactoryLayout.of(stage, "금빛농산", "#3d7be0", big);
+        FactoryLayout.Layout l = FactoryLayout.of(stage, "금빛농산", "#3d7be0");
         StringBuilder sb = new StringBuilder("{\"blocks\":[");
         boolean first = true;
         for (HallLayout.Block b : l.blocks()) {
@@ -496,11 +422,19 @@ class FactoryTest {
         assertEquals(1, back.line2.processed);
         assertEquals(2, back.line2.batches);
         assertTrue(back.line2.stock.isEmpty() && back.line2.rack.isEmpty(), "its stock and rack are the first line's");
-        // the 4단계 yard: the silos' intake is a 입고장, the crane's stand a 출하 랙
-        FactoryLayout.Layout l = FactoryLayout.of(4);
-        assertTrue(l.stations().contains(new FactoryLayout.Station(FactoryLayout.Role.STOCK, FactoryLayout.SILO_IN_X, 0, FactoryLayout.SILO_IN_Z)));
-        assertTrue(l.stations().contains(new FactoryLayout.Station(FactoryLayout.Role.RACK, FactoryLayout.CRANE_X, 0, FactoryLayout.CRANE_Z)));
-        assertFalse(FactoryLayout.of(3).stations().contains(new FactoryLayout.Station(FactoryLayout.Role.STOCK, FactoryLayout.SILO_IN_X, 0, FactoryLayout.SILO_IN_Z)));
+        // line 3 and the 적재 임시 보관 are kept the same way
+        c.line3.load(FactorySpec.Size.BASIC, Map.of(), 18_200, 2);
+        c.hold.put("economy:pallet_farmer_s_1", 2);
+        c.hold.put("economy:pallet_farmer_l_4", 1);
+        back = new Company(c.owner, c.name, c.job, c.color, 1L);
+        back.readExtra(c.extraText());
+        assertTrue(back.line3.busy());
+        assertEquals(Map.of("economy:pallet_farmer_s_1", 2, "economy:pallet_farmer_l_4", 1), back.hold);
+        assertEquals(3, back.held());
+        assertSame(back.line2, back.line(2));
+        assertSame(back.work, back.line(1));
+        c.hold.clear();
+        assertFalse(c.extraText().contains("hold="), "an empty 적재 임시 보관 is not stored");
     }
 
     @Test

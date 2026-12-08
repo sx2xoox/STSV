@@ -33,13 +33,25 @@ final class FactoryStaff {
      * Where each shift place stands (lot space, 0.5 = a block's middle), the point of the line they look at, what is in
      * hand: in front of their station, on the hall's side, facing it.
      */
-    record Post(String role, double x, double z, double lookX, double lookZ, Material hand) {}
+    record Post(String role, int line, double x, double z, double lookX, double lookZ, Material hand) {}
 
-    static final List<Post> POSTS = List.of(
-            new Post("input", FactoryLayout.INPUT_X + 2.7, FactoryLayout.LINE_Z + 0.5, FactoryLayout.INPUT_X + 0.5, FactoryLayout.LINE_Z + 0.5, Material.BUNDLE),
-            new Post("process", FactoryLayout.PROCESS_X + 0.5, FactoryLayout.LINE_Z - 1.9, FactoryLayout.PROCESS_X + 0.5, FactoryLayout.LINE_Z, Material.AIR),
-            new Post("pack", FactoryLayout.PACK_X + 0.5, FactoryLayout.LINE_Z - 2.6, FactoryLayout.PACK_X + 0.5, FactoryLayout.LINE_Z, Material.PAPER),
-            new Post("load", FactoryLayout.PALLET_X - 2.4, FactoryLayout.LINE_Z + 0.5, FactoryLayout.PALLET_X + 0.5, FactoryLayout.LINE_Z + 0.5, Material.WRITABLE_BOOK));
+    /** A line's four places: by ①, beside ②, beside ③, behind ④. */
+    static List<Post> posts(int line) {
+        double lx = FactoryLayout.LINE_X[line - 1];
+        return List.of(
+                new Post("process", line, lx - 1.9, FactoryLayout.PROCESS_Z + 0.5, lx + 0.5, FactoryLayout.PROCESS_Z + 0.5, Material.AIR),
+                new Post("pack", line, lx - 2.6, FactoryLayout.PACK_Z + 0.5, lx + 0.5, FactoryLayout.PACK_Z + 0.5, Material.PAPER),
+                new Post("input", line, lx + 0.5, FactoryLayout.INPUT_Z - 1.7, lx + 0.5, FactoryLayout.INPUT_Z + 0.5, Material.BUNDLE),
+                new Post("load", line, lx + 0.5, FactoryLayout.PALLET_Z + 3.4, lx + 0.5, FactoryLayout.PALLET_Z + 0.5, Material.WRITABLE_BOOK));
+    }
+
+    /** The places of a stage's lines, the lines taken in turn (② of each first, then ③, ① and ④). */
+    static List<Post> posts(Company c) {
+        List<Post> out = new ArrayList<>();
+        int lines = FactoryLayout.lines(c.stage);
+        for (int k = 0; k < 4; k++) for (int line = 1; line <= lines; line++) out.add(posts(line).get(k));
+        return out;
+    }
 
     private static final double NEAR = 48;
 
@@ -58,7 +70,7 @@ final class FactoryStaff {
         for (Company c : companies) {
             seen.add(c.owner);
             List<Worker> crew = want(c);
-            String sig = sig(crew);
+            String sig = sig(crew) + "@" + c.stage;
             List<Mannequin> now = shown.get(c.owner);
             boolean ok = now != null && now.stream().allMatch(Mannequin::isValid) && sig.equals(who.get(c.owner));
             if (!ok) {
@@ -76,22 +88,23 @@ final class FactoryStaff {
     void worked(Company c, String role) {
         List<Mannequin> now = shown.get(c.owner);
         if (now == null) return;
-        for (int i = 0; i < now.size() && i < POSTS.size(); i++) {
+        List<Post> posts = posts(c);
+        for (int i = 0; i < now.size() && i < posts.size(); i++) {
             Mannequin w = now.get(i);
             if (!w.isValid()) continue;
             if (role.equals("ship")) {
                 w.swingMainHand();
                 if (i == now.size() - 1) w.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, w.getLocation().add(0, 2.1, 0), 6, 0.3, 0.2, 0.3);
-            } else if (POSTS.get(i).role().equals(role)) w.swingMainHand();
+            } else if (posts.get(i).role().equals(role) && posts.get(i).line() == 1) w.swingMainHand();
         }
     }
 
     /** Who should stand at this company's line now (none: no staff, no one near, not loaded). */
     private List<Worker> want(Company c) {
-        if (c.site == null || !m.staffed(c) || m.isBuilding(c)) return List.of();
+        if (c.site == null || !m.staffed(c) || m.isBuilding(c) || !m.standing(c)) return List.of();
         World w = Bukkit.getWorld(c.site.world());
         if (w == null) return List.of();
-        double[] mid = c.site.at((FactoryLayout.PALLET_X + FactoryLayout.INPUT_X) / 2.0, 0, FactoryLayout.LINE_Z);
+        double[] mid = c.site.at(FactoryLayout.LINE_X[1], 0, (FactoryLayout.INPUT_Z + FactoryLayout.PALLET_Z) / 2.0);
         if (!w.isChunkLoaded((int) Math.floor(mid[0]) >> 4, (int) Math.floor(mid[2]) >> 4)) return List.of();
         boolean near = false;
         for (Player p : w.getPlayers()) {
@@ -103,7 +116,8 @@ final class FactoryStaff {
         }
         if (!near) return List.of();
         List<Worker> crew = m.eco().staff().shift(c.boss);
-        return crew.size() > POSTS.size() ? crew.subList(0, POSTS.size()) : crew;
+        int places = posts(c).size();
+        return crew.size() > places ? crew.subList(0, places) : crew;
     }
 
     private static String sig(List<Worker> crew) {
@@ -115,13 +129,14 @@ final class FactoryStaff {
     private void spawn(Company c, List<Worker> crew, String sig) {
         World w = Bukkit.getWorld(c.site.world());
         List<Mannequin> out = new ArrayList<>();
+        List<Post> posts = posts(c);
         for (int i = 0; i < crew.size(); i++) {
             Worker d = crew.get(i);
-            Post post = POSTS.get(i);
+            Post post = posts.get(i);
             double[] at = c.site.at(post.x(), 0, post.z()), look = c.site.at(post.lookX(), 0, post.lookZ());
             float yaw = (float) Math.toDegrees(Math.atan2(-(look[0] - at[0]), look[2] - at[2]));   // facing their station
             Location l = new Location(w, at[0], at[1], at[2], yaw, 0);
-            String label = "<white>" + d.name() + " <gray>· " + Lang.raw(switch (post.role()) {
+            String label = "<white>" + d.name() + " <gray>· " + (post.line() > 1 ? post.line() + "번 " : "") + Lang.raw(switch (post.role()) {
                 case "input" -> "factory.staff-input";
                 case "process" -> "factory.staff-process";
                 case "pack" -> "factory.staff-pack";

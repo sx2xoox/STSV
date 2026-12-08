@@ -1,0 +1,255 @@
+package dev.stsv.economy.factory;
+
+import dev.stsv.core.util.Text;
+import dev.stsv.economy.hwatu.hall.HallLayout;
+import dev.stsv.economy.util.Items;
+import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.World;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.entity.BlockDisplay;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.ItemDisplay;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.util.Transformation;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * What piles up in a factory, seen (README "회사 · 공장"): the 입고장's goods as piles (higher the more there is) with
+ * their name and count over each, the 직원's pallets in the 적재 임시 보관, the finished pallets in the open 출하 물품
+ * yard (each spot three high), the boxes on lines 2 and 3's pallet spots, and the forklift in its bay when nobody drives
+ * it. Displays only, never saved, only while someone is near; drawn again when what they show changes.
+ */
+final class FactoryYard {
+
+    private static final double NEAR = 56;
+
+    private final FactoryModule m;
+    private final Map<UUID, List<Entity>> shown = new HashMap<>();
+    private final Map<UUID, String> sigs = new HashMap<>();
+
+    FactoryYard(FactoryModule m) {
+        this.m = m;
+    }
+
+    /** Once a second. */
+    void tick(Iterable<Company> companies) {
+        java.util.Set<UUID> seen = new java.util.HashSet<>();
+        for (Company c : companies) {
+            seen.add(c.owner);
+            World w = c.site == null ? null : Bukkit.getWorld(c.site.world());
+            if (w == null || m.isBuilding(c) || !m.standing(c) || !near(c, w)) {
+                reset(c.owner);
+                continue;
+            }
+            String sig = sig(c);
+            List<Entity> now = shown.get(c.owner);
+            boolean valid = now != null && now.stream().allMatch(Entity::isValid);
+            if (valid && sig.equals(sigs.get(c.owner))) continue;
+            reset(c.owner);
+            shown.put(c.owner, draw(c, w));
+            sigs.put(c.owner, sig);
+        }
+        for (UUID u : new ArrayList<>(shown.keySet())) if (!seen.contains(u)) reset(u);
+    }
+
+    /** Drawn again at the next tick (something it shows changed). */
+    void refresh(Company c) {
+        sigs.remove(c.owner);
+    }
+
+    void reset(UUID owner) {
+        List<Entity> l = shown.remove(owner);
+        sigs.remove(owner);
+        if (l != null) for (Entity e : l) if (e.isValid()) e.remove();
+    }
+
+    void clearAll() {
+        for (UUID u : new ArrayList<>(shown.keySet())) reset(u);
+    }
+
+    private boolean near(Company c, World w) {
+        double[] mid = c.site.at(8, 0, 24);
+        if (!w.isChunkLoaded((int) Math.floor(mid[0]) >> 4, (int) Math.floor(mid[2]) >> 4)) return false;
+        for (Player p : w.getPlayers()) {
+            double dx = p.getX() - mid[0], dz = p.getZ() - mid[2];
+            if (dx * dx + dz * dz < NEAR * NEAR) return true;
+        }
+        return false;
+    }
+
+    private String sig(Company c) {
+        StringBuilder b = new StringBuilder();
+        for (Map.Entry<String, Integer> e : piles(c)) b.append(e.getKey()).append('=').append(e.getValue()).append(',');
+        b.append('|').append(c.hold).append('|').append(c.work.rack).append('|').append(m.carriedNow(c));
+        for (int line = 2; line <= FactoryLayout.lines(c.stage); line++) {
+            FactoryWork w = c.line(line);
+            b.append('|').append(w.busy() ? w.levels(m.spec().work().boxesPerBatch()) + (w.full() ? "f" : "") + w.loaded : "-");
+        }
+        return b.toString();
+    }
+
+    /** The 입고장's piles: the goods there, most first (as many as there are places). */
+    private static List<Map.Entry<String, Integer>> piles(Company c) {
+        List<Map.Entry<String, Integer>> l = new ArrayList<>(c.work.stock.entrySet());
+        l.sort(Map.Entry.<String, Integer>comparingByValue(Comparator.reverseOrder()).thenComparing(Map.Entry.comparingByKey()));
+        return l.size() > FactoryLayout.STOCK_SLOTS.size() ? l.subList(0, FactoryLayout.STOCK_SLOTS.size()) : l;
+    }
+
+    private List<Entity> draw(Company c, World w) {
+        List<Entity> out = new ArrayList<>();
+        HallLayout.Site s = c.site;
+        float yaw = s.yaw(0);
+        // 입고장: a pile of crates as high as there is of it, the thing itself on top, its name and count over it
+        List<Map.Entry<String, Integer>> piles = piles(c);
+        BlockData crate = Bukkit.createBlockData(switch (c.job) {
+            case "farmer" -> "minecraft:hay_block";
+            case "miner", "blacksmith" -> "minecraft:barrel[facing=up]";
+            default -> "minecraft:barrel[facing=up]";
+        });
+        for (int i = 0; i < piles.size(); i++) {
+            double[] slot = FactoryLayout.STOCK_SLOTS.get(i);
+            String id = piles.get(i).getKey();
+            int n = piles.get(i).getValue();
+            int levels = n <= 32 ? 1 : n <= 128 ? 2 : n <= 512 ? 3 : 4;
+            Location base = loc(w, s, slot[0], 0, slot[1], yaw);
+            for (int lv = 0; lv < levels; lv++) {
+                float y = lv * 0.42f;
+                float shrink = lv * 0.12f;
+                out.add(block(w, base, crate, new Vector3f(-1.05f + shrink, y, -0.6f + shrink / 2), new Vector3f(2.1f - shrink * 2, 0.4f, 1.2f - shrink)));
+            }
+            ItemStack it = Items.create(id, 1).orElse(new ItemStack(Material.PAPER));
+            Location top = loc(w, s, slot[0], levels * 0.42 + 0.3, slot[1], yaw);
+            out.add(w.spawn(top, ItemDisplay.class, d -> {
+                d.setPersistent(false);
+                d.setItemStack(it);
+                d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.GROUND);
+                d.setBillboard(Display.Billboard.VERTICAL);
+                d.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(0.9f, 0.9f, 0.9f), new Quaternionf()));
+                d.setViewRange(0.5f);
+            }));
+            String text = Items.mmName(id) + " <white>×" + String.format("%,d", n);
+            Location label = loc(w, s, slot[0], levels * 0.42 + 0.95, slot[1], yaw);
+            out.add(w.spawn(label, TextDisplay.class, d -> {
+                d.setPersistent(false);
+                d.text(Text.mm(text));
+                d.setBillboard(Display.Billboard.CENTER);
+                d.setBackgroundColor(Color.fromARGB(0x88, 0, 0, 0));
+                d.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(0.55f, 0.55f, 0.55f), new Quaternionf()));
+                d.setViewRange(0.3f);
+            }));
+        }
+        if (c.work.stock.size() > piles.size()) {
+            int more = c.work.stock.size() - piles.size();
+            Location at = loc(w, s, (FactoryLayout.STOCK_X0 + FactoryLayout.STOCK_X1 + 1) / 2.0, 2.4, FactoryLayout.STOCK_Z0 - 0.6, yaw);
+            out.add(w.spawn(at, TextDisplay.class, d -> {
+                d.setPersistent(false);
+                d.text(Text.mm("<gray>외 " + more + "종"));
+                d.setBillboard(Display.Billboard.CENTER);
+                d.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(0.6f, 0.6f, 0.6f), new Quaternionf()));
+                d.setViewRange(0.3f);
+            }));
+        }
+        // 적재 임시 보관 and 출하 물품: the pallets themselves, stacked
+        stack(out, w, s, yaw, list(c.hold), FactoryLayout.HOLD_SLOTS, FactoryLayout.HOLD_HIGH);
+        stack(out, w, s, yaw, list(c.work.rack), FactoryLayout.YARD_SLOTS, FactoryLayout.YARD_HIGH);
+        // lines 2 and 3: the boxes packed so far on their pallet spots, or the finished pallet
+        for (int line = 2; line <= FactoryLayout.lines(c.stage); line++) {
+            FactoryWork lw = c.line(line);
+            if (!lw.busy()) continue;
+            HallLayout.Point pt = FactoryLayout.palletPoint(line);
+            Location at = loc(w, s, pt.x(), pt.y(), pt.z(), yaw);
+            if (lw.full() && lw.loaded != null) {
+                out.add(pallet(w, at, model(FactorySpec.palletId(c.job, lw.loaded, 1)), 0));
+                continue;
+            }
+            int levels = lw.levels(m.spec().work().boxesPerBatch());
+            if (levels == 0) continue;
+            out.add(block(w, at, Material.OAK_SLAB.createBlockData(), new Vector3f(-0.5f, 0, -0.5f), new Vector3f(1, 1, 1)));
+            BlockData box = Bukkit.createBlockData("minecraft:barrel[facing=up]");
+            for (int i = 0; i < levels; i++) {
+                float y = 0.5f + i * 0.27f;
+                out.add(block(w, at, box, new Vector3f(-0.42f, y, -0.42f), new Vector3f(0.84f, 0.26f, 0.84f)));
+            }
+        }
+        // the forklift in its bay (not while someone drives it)
+        if (!m.carriedNow(c)) {
+            var fork = Items.create("economy:factory_forklift", 1);
+            if (fork.isPresent()) {
+                Location at = loc(w, s, (FactoryLayout.FORK_X0 + FactoryLayout.FORK_X1 + 1) / 2.0, 0, (FactoryLayout.AISLE_Z0 + FactoryLayout.AISLE_Z1 + 1) / 2.0,
+                        s.yaw(180));
+                out.add(w.spawn(at, ItemDisplay.class, d -> {
+                    d.setPersistent(false);
+                    d.setItemStack(fork.get());
+                    d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
+                    d.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(2, 2, 2), new Quaternionf()));
+                    d.setViewRange(0.6f);
+                }));
+            }
+        }
+        return out;
+    }
+
+    /** Pallets (ids, one an entry) on places, each place this many high, filled place by place. */
+    private void stack(List<Entity> out, World w, HallLayout.Site s, float yaw, List<String> ids, List<double[]> slots, int high) {
+        int most = slots.size() * high;
+        for (int i = 0; i < Math.min(most, ids.size()); i++) {
+            double[] slot = slots.get(i / high);
+            int level = i % high;
+            out.add(pallet(w, loc(w, s, slot[0], 0, slot[1], yaw), model(ids.get(i)), level * 1.05f));
+        }
+    }
+
+    private static List<String> list(Map<String, Integer> counts) {
+        List<String> out = new ArrayList<>();
+        for (Map.Entry<String, Integer> e : counts.entrySet()) for (int i = 0; i < Math.min(e.getValue(), 64); i++) out.add(e.getKey());
+        return out;
+    }
+
+    /** A pallet id's 3D model (models/factory_pallets.py: one per job and size, whatever the quality). */
+    private static String model(String palletId) {
+        FactorySpec.Pallet pl = FactorySpec.pallet(palletId);
+        String id = pl == null ? palletId : FactorySpec.palletId(pl.job(), pl.size(), 1);
+        return id.substring(id.indexOf(':') + 1, id.length() - 2);
+    }
+
+    private static ItemDisplay pallet(World w, Location at, String model, float lift) {
+        ItemStack shown = new ItemStack(Material.PAPER);
+        shown.editMeta(meta -> meta.setItemModel(new NamespacedKey("economy", "model/" + model)));
+        return w.spawn(at, ItemDisplay.class, d -> {
+            d.setPersistent(false);
+            d.setItemStack(shown);
+            d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
+            d.setTransformation(new Transformation(new Vector3f(0, 0.5f + lift, 0), new Quaternionf(), new Vector3f(1, 1, 1), new Quaternionf()));
+            d.setViewRange(0.6f);
+        });
+    }
+
+    private static BlockDisplay block(World w, Location at, BlockData data, Vector3f from, Vector3f size) {
+        return w.spawn(at, BlockDisplay.class, d -> {
+            d.setPersistent(false);
+            d.setBlock(data);
+            d.setTransformation(new Transformation(from, new Quaternionf(), size, new Quaternionf()));
+            d.setViewRange(0.5f);
+        });
+    }
+
+    private static Location loc(World w, HallLayout.Site s, double x, double y, double z, float yaw) {
+        double[] q = s.at(x, y, z);
+        return new Location(w, q[0], q[1], q[2], yaw, 0);
+    }
+}

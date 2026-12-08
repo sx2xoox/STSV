@@ -9,47 +9,66 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A 공장 (README "회사 · 공장", docs: 5세대 공장 디자인 1 · 2장): the blue-roofed sandwich-panel factory of a Korean 공단 on
- * its owner's land, a lot of exactly 3 x 2 chunks. Pure (unit-tested; FactoryTest writes it as JSON for
+ * A 공장 (README "회사 · 공장"): one lot of 4 x 3 chunks on its owner's land, from the first factory on (DECOR 8, the
+ * owner's own drawing: /mnt 공장 설계도). Pure (unit-tested; FactoryTest writes it as JSON for
  * tools/assetgen/factory_preview.py). {@link FactoryBuilder} puts it into the world.
  *
  * <p>Coordinates are the lot's own, as the 도박장's ({@link HallLayout}): x to the right of someone standing at the gate
  * looking in, z forward (into the lot), y up from the yard (y = -1 is the yard's floor block). Block states are written
- * for a lot facing south; {@link HallLayout.Site} turns them. The lot is x {@value #X0} .. {@value #X1} (48), z 0 ..
- * {@value #Z1} (32): the gate is on its front edge (z 0), the building at the back, its shutter facing the yard.
+ * for a lot facing south; {@link HallLayout.Site} turns them. The lot is x {@value #X0} .. {@value #X1} (64), z 0 ..
+ * {@value #Z1} (48).
  *
  * <pre>
- *  z=31 ┌──────────────────────── 철창 울타리 ─────────────────────────────┐
- *  z=27 │        ┌───────── 1동 (x -12..11, z 12..27, 파란 박공지붕) ─────────┐  │
- *       │        │ [입고장 랙] z 26                      사무실 (책상 z 24) │  │
- *       │        │ ① 투입구 z 23                                            │  │
- *       │        │ ② 가공기 z 20 (레버)                                      │  │
- *       │        │ ③ 포장대 z 17                                            │  │
- *       │        │ ④ 팔레트 자리 z 14                                        │  │
- *  z=12 │        └────────── 셔터 (x -3..2) ─────────────────────────────────┘  │
- *       │                   [출하장 x -4..3, z 3..9]       [출하 랙 x 5..6, z 10] │
- *  z=0  └───────────── 정문 (x -5..4) ────────────────────────────────────────┘
+ *  z=47 ┌────────────────────────────── 울타리 ──────────────────────────────────────────┐
+ *       │ [출하장 z35..45] ║도║ ════ 뒤 통로 (z 41..45) ═══════════ 뒷문 (x 27..31) ══╗   │
+ *       │                 ║로║ ┌──────────── 본관 (x -4..35, z 5..40) ───────────┐ │   │
+ *       │ [출하 물품 마당] ║  ║ │ [지게차 주차]   지게차 통로 (z 35..39)            │ │   │
+ *       │   z 21..33      ║  ║ │ ④  ④  ④  (z 31)              [적재 임시 보관]   │ │   │
+ *       │                 ║  ║ │ ③  ③  ③  (z 26)               x 24..32         │ │   │
+ *       │ [트럭 주차]      ║  ║ │ ②  ②  ②  (z 21)              ┌ 사무실 ────┐    │ │   │
+ *       │   z 4..18       ║  ║ │ ①  ①  ①  (z 16)  라인 x 2 · 10 · 18          │    │ │   │
+ *       │                 ║  ║ │ [입고장 x -1..9, z 9..11]     │            │    │ │   │
+ *       │                 ║  ║ └──────────── 셔터 (x 11..20) ─────────────────┘ │   │
+ *  z=0  └───── 정문 (x -17..-9) ───────────────────────────────────────────────────────┘
  * </pre>
+ *
+ * The lines: 1~2단계 one, 3~4단계 two, 5단계 three (lines 2 and 3 run by the 직원). What the stages add is looks: 1단계 a
+ * run-down shed (rusty tin roof, patched brick, broken windows, a dirt yard with weeds), 2단계 the blue-roofed panel
+ * factory, 3단계 asphalt, lamps, flower beds and safety signs, 4단계 trees, lawn, a guard booth, solar panels and a
+ * crane rail, 5단계 a glass front, a fountain, flags, a sign tower and an epoxy floor.
  */
 public final class FactoryLayout {
 
-    public static final int X0 = -24, X1 = 23, Z1 = 31;
-    /** The building (1동). */
-    public static final int BX0 = -12, BX1 = 11, BZ0 = 12, BZ1 = 27, WALL = 5;
+    public static final int X0 = -24, X1 = 39, Z1 = 47;
+    /** 본관 (the hall). */
+    public static final int BX0 = -4, BX1 = 35, BZ0 = 5, BZ1 = 40, WALL = 6;
     /** How high over the yard the lot is cleared. */
-    public static final int CLEAR_TOP = 15;
-    /** The shutter in 1동's front wall. */
-    public static final int SHUTTER_X0 = -4, SHUTTER_X1 = 3;
+    public static final int CLEAR_TOP = 18;
+    /** The shutter in the hall's front wall, the back door in its back wall (the forklift's way out). */
+    public static final int SHUTTER_X0 = 11, SHUTTER_X1 = 20, BACK_X0 = 27, BACK_X1 = 31;
     /** How deep under the yard its foundations go (at most). */
     public static final int FOUNDATION = 8;
+    /** The road from the gate to the back (x {@value #ROAD_X0} .. {@value #ROAD_X1}, its middle line at -13), the lane behind the hall. */
+    public static final int ROAD_X0 = -17, ROAD_X1 = -9, LANE_Z0 = 41, LANE_Z1 = 45;
+    /** The left column of the lot: 트럭 주차, 출하 물품 (an open yard), 출하장 (where the forklift brings a pallet). */
+    public static final int LEFT_X0 = -23, LEFT_X1 = -18, PARK_Z0 = 4, PARK_Z1 = 18, YARD_Z0 = 21, YARD_Z1 = 33, SHIP_Z0 = 35, SHIP_Z1 = 45;
+    /** 입고장: the goods' piles in front of the lines. */
+    public static final int STOCK_X0 = -1, STOCK_X1 = 9, STOCK_Z0 = 9, STOCK_Z1 = 11;
+    /** 적재 임시 보관: the 직원's finished pallets wait here for the forklift. */
+    public static final int HOLD_X0 = 24, HOLD_X1 = 32, HOLD_Z0 = 24, HOLD_Z1 = 34;
+    /** The forklift's lane (behind the lines, to the back door) and its parking bay. */
+    public static final int AISLE_Z0 = 35, AISLE_Z1 = 39, FORK_X0 = -3, FORK_X1 = -1;
+
     /**
-     * The line (one at 1단계) runs across the hall at z {@value #LINE_Z}, from ① at x {@value #INPUT_X} to ④ at x
-     * {@value #PALLET_X}; its pieces are drawn along z and turned a quarter (LINE_YAW: the drawing's back = the lot's right).
+     * The lines run from the front (①, by the 입고장) to the back (④, by the forklift's lane), a line at each x of
+     * {@link #LINE_X}: ① at z {@value #INPUT_Z}, ② {@value #PROCESS_Z}, ③ {@value #PACK_Z}, ④ {@value #PALLET_Z}. The
+     * pieces (factory_line.py, drawn along z) are turned half round: the drawing's back is the lot's front.
      */
-    public static final int LINE_Z = 22, INPUT_X = 7, PROCESS_X = 2, PACK_X = -3, PALLET_X = -8, BELT_X0 = -6, BELT_X1 = 7, RACK_X = 6;
-    public static final float LINE_YAW = 90;
-    /** The office: the desk's middle block, the glass wall at its back (front right of the hall). */
-    public static final int OFFICE_X = 7, OFFICE_Z = 15, OFFICE_WALL = 19;
+    public static final int[] LINE_X = {2, 10, 18};
+    public static final int INPUT_Z = 16, PROCESS_Z = 21, PACK_Z = 26, PALLET_Z = 31, BELT_Z0 = 16, BELT_Z1 = 29;
+    public static final float LINE_YAW = 180;
+    /** The office (front right of the hall): its desk's middle block, its glass walls. */
+    public static final int OFFICE_X = 29, OFFICE_Z = 13, OFFICE_WALL_X = 24, OFFICE_WALL_Z = 21;
 
     /** What a block of the factory does when right-clicked. */
     public enum Role {
@@ -63,10 +82,12 @@ public final class FactoryLayout {
         PACK("③ 포장대"),
         /** ④ 팔레트 자리: a full pallet is taken by the forklift */
         PALLET("④ 적재"),
-        /** 출하 랙: the finished pallets, taken out as items */
-        RACK("출하 랙"),
+        /** 출하장 / 출하 물품: the finished pallets, taken out as items */
+        RACK("출하장"),
         /** 사장 책상: /회사 (order, vault, books) */
-        DESK("사무실");
+        DESK("사무실"),
+        /** 적재 임시 보관: a pallet the 직원 finished, taken to the 출하장 by forklift */
+        HOLD("적재 임시 보관");
 
         public final String word;
 
@@ -75,8 +96,12 @@ public final class FactoryLayout {
         }
     }
 
-    /** A block that does something (lot coordinates). */
-    public record Station(Role role, int x, int y, int z) {}
+    /** A block that does something (lot coordinates); line: which line's (1 .. 3), 0 for the rest. */
+    public record Station(Role role, int x, int y, int z, int line) {
+        public Station(Role role, int x, int y, int z) {
+            this(role, x, y, z, 0);
+        }
+    }
 
     /**
      * Printed text: a banner, a station's sign.
@@ -87,16 +112,15 @@ public final class FactoryLayout {
 
     /**
      * A 3D piece of the line (tools/assetgen/models/factory_line.py): an item display of {@code economy:model/<model>} standing
-     * on the floor at (x, y, z) of the lot, turned yaw degrees from the lot's own (its drawing is in the lot's frame, so 0
-     * for most). The block under it is a barrier: the clicks and the bumps.
+     * on the floor at (x, y, z) of the lot, turned yaw degrees from the lot's own. The block under it is a barrier.
      */
     public record Prop(double x, double y, double z, String model, float yaw, float scale) {}
 
     /** How much a prop's display is scaled (the models are drawn at a quarter: factory_line.py S): real size. */
     public static final float PROP_SCALE = 4f;
-    /** The line's machines and belt are shown half as big again: big machines in a big hall. */
+    /** The line's belt and pallet scale are shown half as big again: big machines in a big hall. */
     public static final float LINE_SCALE = 6f;
-    /** The machines over the belt (투입구 · 가공기 · 포장대) a little smaller than the belt's scale: room to stand between them. */
+    /** The machines over the belt (투입구 · 가공기 · 포장대) a little smaller: room to stand between them. */
     public static final float MACHINE_SCALE = 5f;
 
     /** Everything built: what is cleared, the foundations, the blocks, the labels, the stations, the zones, the props. */
@@ -104,8 +128,15 @@ public final class FactoryLayout {
                          List<Station> stations, HallLayout.Box ship, HallLayout.Box inside, HallLayout.Box bounds, HallLayout.Point pallet,
                          List<Prop> props) {
 
+        /** The first station of a role (of line 1 where it is a line's). */
         public Station station(Role r) {
-            for (Station s : stations) if (s.role() == r) return s;
+            for (Station s : stations) if (s.role() == r && s.line() <= 1) return s;
+            return null;
+        }
+
+        /** The first station of a role on a line (1 .. 3). */
+        public Station station(Role r, int line) {
+            for (Station s : stations) if (s.role() == r && s.line() == line) return s;
             return null;
         }
     }
@@ -114,31 +145,65 @@ public final class FactoryLayout {
 
     private static final Map<Integer, Layout> CACHE = new HashMap<>();
 
-    /** The 1단계 factory (가내 공장), its banner reading name (MiniMessage, already escaped) in colour. */
+    /** A stage's factory, its banner reading name (MiniMessage, already escaped) in colour. */
     public static synchronized Layout of(int stage, String name, String color) {
-        return of(stage, name, color, false);
+        return build(stage, name == null ? "" : name, color);
     }
 
-    /** A stage's factory, on the grown lot (big: 4 x 3 chunks, from 4단계) or the first one (3 x 2). */
+    /** The same (kept for callers that still say which lot: there is one lot now). */
     public static synchronized Layout of(int stage, String name, String color, boolean big) {
-        return build(stage, name == null ? "" : name, color, big && stage >= BIG_STAGE);
+        return of(stage, name, color);
     }
 
     /** The blocks of a stage (no banner text): the same object every time. */
     public static synchronized Layout of(int stage) {
-        return of(stage, false);
+        return CACHE.computeIfAbsent(stage, k -> build(stage, "", "#3d7be0"));
     }
 
-    /** The blocks of a stage on the first or the grown lot (no banner text): the same object every time. */
+    /** The same (kept for callers that still say which lot). */
     public static synchronized Layout of(int stage, boolean big) {
-        boolean b = big && stage >= BIG_STAGE;
-        return CACHE.computeIfAbsent(stage * 2 + (b ? 1 : 0), k -> build(stage, "", "#3d7be0", b));
+        return of(stage);
     }
 
-    /** From this stage the lot grows to 4 x 3 chunks (the 물류 창고 and the truck yard: {@link #grounds}). */
-    public static final int BIG_STAGE = 4;
-    /** The grown lot's right and back edges: one chunk more on the right (x 24 .. 39), one more at the back (z 32 .. 47). */
-    public static final int XB1 = 39, ZB1 = 47;
+    /** The lot every factory stands on (4 x 3 chunks). */
+    public static final HallLayout.Box BOUNDS = new HallLayout.Box(X0, -1 - FOUNDATION, 0, X1, CLEAR_TOP, Z1);
+    /** The first lot before DECOR 8 (3 x 2 chunks): a factory still standing on it waits to grow (/회사 부지). */
+    public static final HallLayout.Box OLD_BOUNDS = new HallLayout.Box(-24, -9, 0, 23, 15, 31);
+
+    /** How many lines a stage runs: 1~2단계 1, 3~4단계 2, 5단계 3. */
+    public static int lines(int stage) {
+        return stage >= 5 ? 3 : stage >= 3 ? 2 : 1;
+    }
+
+    /** The stage a line comes with (line 1 .. 3). */
+    public static int lineStage(int line) {
+        return line >= 3 ? 5 : line == 2 ? 3 : 1;
+    }
+
+    /** Where a line's ④ pallet stands (its floor scale's middle). */
+    public static HallLayout.Point palletPoint(int line) {
+        return new HallLayout.Point(LINE_X[Math.clamp(line, 1, 3) - 1] + 0.5, 0.25, PALLET_Z + 0.5, 0);
+    }
+
+    /** 입고장 piles (their middles): 4 across, 2 deep. */
+    public static final List<double[]> STOCK_SLOTS;
+    /** 적재 임시 보관 places (3 x 3), each two pallets high. */
+    public static final List<double[]> HOLD_SLOTS;
+    /** 출하 물품 places (2 x 4), each three pallets high. */
+    public static final List<double[]> YARD_SLOTS;
+    public static final int HOLD_HIGH = 2, YARD_HIGH = 3;
+
+    static {
+        List<double[]> s = new ArrayList<>();
+        for (double z : new double[]{9.75, 11.3}) for (int i = 0; i < 4; i++) s.add(new double[]{STOCK_X0 + 1.375 + i * 2.75, z});
+        STOCK_SLOTS = List.copyOf(s);
+        List<double[]> h = new ArrayList<>();
+        for (int z : new int[]{25, 28, 31}) for (int x : new int[]{25, 28, 31}) h.add(new double[]{x + 0.5, z + 0.5});
+        HOLD_SLOTS = List.copyOf(h);
+        List<double[]> y = new ArrayList<>();
+        for (int z : new int[]{22, 25, 28, 31}) for (int x : new int[]{-22, -19}) y.add(new double[]{x + 0.5, z + 0.5});
+        YARD_SLOTS = List.copyOf(y);
+    }
 
     private static final class B {
         final Map<Long, HallLayout.Block> blocks = new LinkedHashMap<>();
@@ -156,6 +221,15 @@ public final class FactoryLayout {
             blocks.put(key(x, y, z), new HallLayout.Block(x, y, z, data));
         }
 
+        void air(int x, int y, int z) {
+            blocks.remove(key(x, y, z));
+        }
+
+        String at(int x, int y, int z) {
+            HallLayout.Block b = blocks.get(key(x, y, z));
+            return b == null ? null : b.data();
+        }
+
         void fill(int x0, int y0, int z0, int x1, int y1, int z1, String data) {
             for (int x = Math.min(x0, x1); x <= Math.max(x0, x1); x++)
                 for (int y = Math.min(y0, y1); y <= Math.max(y0, y1); y++)
@@ -167,484 +241,705 @@ public final class FactoryLayout {
         }
     }
 
-    /** A machine of the line: barriers over x0 .. x1, z0 .. z1, up to y top, each one of its stations. */
-    private static void machine(B b, List<Station> st, Role r, int x0, int x1, int z0, int z1, int top) {
+    /** Barriers over x0 .. x1, z0 .. z1, up to y top, each a station of this role and line. */
+    private static void machine(B b, List<Station> st, Role r, int line, int x0, int x1, int z0, int z1, int top) {
         for (int x = x0; x <= x1; x++)
             for (int z = z0; z <= z1; z++)
                 for (int y = 0; y <= top; y++) {
                     b.set(x, y, z, "minecraft:barrier");
-                    st.add(new Station(r, x, y, z));
+                    st.add(new Station(r, x, y, z, line));
                 }
     }
 
-    /** The roof's height over the building at a column x (a low gable, its ridge along z). */
+    /** The roof's height over the hall at a column x (a low gable, its ridge along z). */
     public static int roof(int x) {
         int edge = Math.min(x - (BX0 - 1), (BX1 + 1) - x);
-        return WALL + 1 + Math.max(0, edge) / 3;
+        return WALL + 1 + Math.max(0, edge) / 4;
     }
 
-    private static Layout build(int stage, String name, String color, boolean big) {
+    /** A steady 0 .. 99 for a place: the patchwork of an old wall, where the weeds grow. */
+    static int h(int x, int y, int z) {
+        int k = x * 73856093 ^ y * 19349663 ^ z * 83492791;
+        k ^= k >>> 13;
+        k *= 0x5bd1e995;
+        k ^= k >>> 15;
+        return Math.floorMod(k, 100);
+    }
+
+    private static boolean inHall(int x, int z) {
+        return x >= BX0 && x <= BX1 && z >= BZ0 && z <= BZ1;
+    }
+
+    private static Layout build(int stage, String name, String color) {
         B b = new B();
-        int x1 = big ? XB1 : X1, z1 = big ? ZB1 : Z1;
-        // the yard: grey concrete, white parking lines, a yellow 출하장 box
-        b.fill(X0, -1, 0, x1, -1, z1, "minecraft:gray_concrete");
-        for (int x = X0 + 2; x <= -8; x += 4) b.fill(x, -1, 2, x, -1, 8, "minecraft:white_concrete");
-        for (int x = 8; x <= X1 - 2; x += 4) b.fill(x, -1, 2, x, -1, 8, "minecraft:white_concrete");
-        HallLayout.Box ship = new HallLayout.Box(-4, 0, 3, 3, 3, 9);
-        for (int x = ship.minX(); x <= ship.maxX(); x++) {
-            b.set(x, -1, ship.minZ(), "minecraft:yellow_concrete");
-            b.set(x, -1, ship.maxZ(), "minecraft:yellow_concrete");
-        }
-        for (int z = ship.minZ(); z <= ship.maxZ(); z++) {
-            b.set(ship.minX(), -1, z, "minecraft:yellow_concrete");
-            b.set(ship.maxX(), -1, z, "minecraft:yellow_concrete");
-        }
-        // the fence: iron bars, a stone-brick post every 4, the gate open (x -5 .. 4)
-        for (int x = X0; x <= x1; x++) {
-            for (int z : new int[]{0, z1}) {
-                if (z == 0 && x >= -5 && x <= 4) continue;
-                if (big && z == 0 && x >= TG0 && x <= TG1) continue;
-                b.set(x, 0, z, (x - X0) % 4 == 0 || x == x1 ? "minecraft:stone_brick_wall" : "minecraft:iron_bars[east=true,west=true]");
-            }
-        }
-        for (int z = 1; z < z1; z++) {
-            for (int x : new int[]{X0, x1}) b.set(x, 0, z, z % 4 == 0 ? "minecraft:stone_brick_wall" : "minecraft:iron_bars[north=true,south=true]");
-        }
-        b.set(-6, 0, 0, "minecraft:stone_brick_wall");
-        b.set(5, 0, 0, "minecraft:stone_brick_wall");
-        b.set(-6, 1, 0, "minecraft:yellow_concrete");
-        b.set(5, 1, 0, "minecraft:yellow_concrete");
-        b.set(-6, 2, 0, "minecraft:black_concrete");
-        b.set(5, 2, 0, "minecraft:black_concrete");
-
-        // 1동: floor, walls (white panels, a light grey seam every 2, grey footing), a band of windows, the gable roof
-        b.fill(BX0, -1, BZ0, BX1, -1, BZ1, "minecraft:smooth_stone");
-        for (int y = 0; y <= WALL; y++) {
-            for (int x = BX0; x <= BX1; x++) {
-                for (int z : new int[]{BZ0, BZ1}) b.set(x, y, z, wall(mirror(x), y));
-            }
-            for (int z = BZ0 + 1; z < BZ1; z++) {
-                for (int x : new int[]{BX0, BX1}) b.set(x, y, z, wall(z, y));
-            }
-        }
-        // the hazard stripe along the front footing
-        for (int x = BX0; x <= BX1; x++) b.set(x, 0, BZ0, mirror(x) % 2 == 0 ? "minecraft:yellow_concrete" : "minecraft:black_concrete");
-        // windows: a high band on the sides and back
-        for (int z = BZ0 + 2; z <= BZ1 - 2; z++) {
-            if (z % 4 == 0) continue;
-            for (int x : new int[]{BX0, BX1}) b.set(x, 3, z, "minecraft:light_gray_stained_glass_pane[north=true,south=true]");
-        }
-        for (int x = BX0 + 2; x <= BX1 - 2; x++) {
-            if (x % 4 == 0) continue;
-            b.set(x, 3, BZ1, "minecraft:light_gray_stained_glass_pane[east=true,west=true]");
-        }
-        // the shutter (x -4 .. 3, open 4 high: a forklift with a pallet goes through) with the rolled-up drum over it,
-        // and a side door on the right
-        for (int x = SHUTTER_X0; x <= SHUTTER_X1; x++) {
-            for (int y = 0; y <= 3; y++) b.blocks.remove(B.key(x, y, BZ0));
-            b.set(x, 4, BZ0, "minecraft:iron_block");
-            b.set(x, -1, BZ0, "minecraft:smooth_stone");
-        }
-        b.set(SHUTTER_X0 - 1, 4, BZ0 - 1, "minecraft:iron_trapdoor[facing=north,half=top,open=false]");
-        b.set(SHUTTER_X1 + 1, 4, BZ0 - 1, "minecraft:iron_trapdoor[facing=north,half=top,open=false]");
-        for (int y = 0; y <= 1; y++) b.blocks.remove(B.key(BX1, y, BZ1 - 3));
-        // the roof: blue concrete in steps (a ridge along z), the gables filled, an iron trim at the eaves
-        for (int x = BX0 - 1; x <= BX1 + 1; x++) {
-            int y = roof(x);
-            for (int z = BZ0 - 1; z <= BZ1 + 1; z++) b.set(x, y, z, "minecraft:blue_concrete");
-            for (int yy = WALL + 1; yy < y; yy++) {
-                if (x < BX0 || x > BX1) continue;
-                b.set(x, yy, BZ0, "minecraft:white_concrete");
-                b.set(x, yy, BZ1, "minecraft:white_concrete");
-            }
-        }
-        // lights in the roof: two rows over the hall
-        for (int z : new int[]{16, 22}) for (int x : new int[]{-8, -1, 0, 7}) b.set(x, roof(x), z, "minecraft:sea_lantern");
-        // a small fan on the roof
-        b.set(0, roof(0) + 1, 22, "minecraft:iron_bars");
-
         List<Station> st = new ArrayList<>();
-        // the line runs across the hall (x), from the 입고장 at the back right to the 적재 칸 at the left: 3D pieces
-        // (factory_line.py, turned a quarter: LINE_YAW) over barriers that take the clicks and the bumps
-        String hit = "minecraft:barrier";
-        // 입고장 랙: blue pallet racking along the back wall, behind ①, two levels of goods
-        for (int x = RACK_X - 3; x <= RACK_X + 3; x++) {
-            for (int y = 0; y <= 1; y++) {
-                b.set(x, y, BZ1 - 1, hit);
-                st.add(new Station(Role.STOCK, x, y, BZ1 - 1));
-            }
-        }
-        b.prop(RACK_X + 0.5, BZ1 - 0.55, "factory_stock_rack", 0);
-        // the line's lane on the floor: yellow lines either side, a dark strip under the belt
-        for (int x = PALLET_X - 1; x <= INPUT_X + 2; x++) {
-            if (x < 3) b.set(x, -1, LINE_Z - 3, "minecraft:yellow_concrete");   // (the office's glass wall on the right)
-            b.set(x, -1, LINE_Z + 3, "minecraft:yellow_concrete");
-            b.set(x, -1, LINE_Z, "minecraft:polished_blackstone");
-            b.set(x, -1, LINE_Z + 1, "minecraft:polished_blackstone");
-        }
-        // the belt: one long conveyor from ① to ④ (barriers under it: nobody walks through the belt)
-        b.fill(BELT_X0, 0, LINE_Z, BELT_X1, 0, LINE_Z, hit);   // only the belt itself: between the machines, room to stand on both sides
-        b.prop((BELT_X0 + BELT_X1 + 1) / 2.0, LINE_Z + 0.5, "factory_conveyor", LINE_YAW, LINE_SCALE);
-        // ① 투입구: the feed hopper over the belt's start
-        machine(b, st, Role.INPUT, INPUT_X, INPUT_X, LINE_Z - 2, LINE_Z + 1, 1);
-        b.prop(INPUT_X + 0.5, LINE_Z + 0.5, "factory_hopper", LINE_YAW, MACHINE_SCALE);
-        // ② 가공기: the process cabinet over the belt, its operator panel and lever on the hall's side
-        machine(b, st, Role.PROCESS, PROCESS_X, PROCESS_X, LINE_Z - 1, LINE_Z + 1, 2);
-        b.prop(PROCESS_X + 0.5, LINE_Z + 0.5, "factory_processor", LINE_YAW, MACHINE_SCALE);
-        // ③ 포장대: the stainless table across the belt
-        machine(b, st, Role.PACK, PACK_X, PACK_X, LINE_Z - 2, LINE_Z + 2, 0);
-        b.prop(PACK_X + 0.5, LINE_Z + 0.5, "factory_pack_table", LINE_YAW, MACHINE_SCALE);
-        // ④ 적재: the floor scale at the belt's end (a yellow square under it), the hall open in front of it for the
-        // forklift; the boxes stack on it as displays
-        b.fill(PALLET_X - 1, -1, LINE_Z - 1, PALLET_X + 1, -1, LINE_Z + 1, "minecraft:yellow_concrete");
-        machine(b, st, Role.PALLET, PALLET_X - 1, PALLET_X + 1, LINE_Z - 1, LINE_Z + 2, 0);
-        st.add(new Station(Role.PALLET, PALLET_X, -1, LINE_Z));
-        b.prop(PALLET_X + 0.5, LINE_Z + 0.5, "factory_pallet_bay", LINE_YAW, LINE_SCALE);
-        // the forklift's lane to the shutter: yellow arrows on the floor
-        for (int z = BZ0 + 2; z <= LINE_Z - 3; z += 2) b.set(PALLET_X, -1, z, "minecraft:yellow_concrete");
-        for (int x = PALLET_X + 2; x <= -5; x += 2) b.set(x, -1, BZ0 + 2, "minecraft:yellow_concrete");
-        // the office (front right, glass towards the line): one piece (desk, monitor, chair, cabinet, whiteboard, safe,
-        // cooler, plant), turned to face the hall
-        for (int x = OFFICE_X - 1; x <= OFFICE_X + 1; x++) {
-            b.set(x, 0, OFFICE_Z, hit);
-            st.add(new Station(Role.DESK, x, 0, OFFICE_Z));
-        }
-        b.prop(OFFICE_X + 0.5, OFFICE_Z + 0.5, "factory_office", 180);
-        b.fill(3, 0, BZ0 + 1, 3, 2, OFFICE_WALL, "minecraft:white_concrete");      // its glass walls
-        b.fill(3, 0, OFFICE_WALL, BX1 - 1, 2, OFFICE_WALL, "minecraft:white_concrete");
-        for (int z = BZ0 + 2; z < OFFICE_WALL; z++) b.set(3, 1, z, "minecraft:glass_pane[north=true,south=true]");
-        for (int x = 4; x < BX1 - 1; x++) b.set(x, 1, OFFICE_WALL, "minecraft:glass_pane[east=true,west=true]");
-        for (int y = 0; y <= 1; y++) b.blocks.remove(B.key(3, y, OFFICE_WALL - 2));    // its door
-        b.fill(4, -1, BZ0 + 1, BX1 - 1, -1, OFFICE_WALL - 1, "minecraft:spruce_planks");
-        // 출하 랙: an orange rack by the shutter, outside
-        for (int x = 5; x <= 6; x++) {
-            for (int y = 0; y <= 1; y++) {
-                b.set(x, y, 10, hit);
-                st.add(new Station(Role.RACK, x, y, 10));
-            }
-        }
-        b.prop(6.0, 10.5, "factory_ship_rack", 0);
-        // the yard's clutter: drums, a stack of empty pallets
-        b.set(-10, 0, 9, "minecraft:cauldron");
-        b.set(-11, 0, 9, "minecraft:cauldron");
-        b.set(-10, 0, 10, "minecraft:oak_slab[type=bottom]");
-        b.set(-11, 0, 10, "minecraft:oak_slab[type=bottom]");
-
-        if (stage >= 2) annex(b);
-        if (stage >= 3) automation(b);
-        if (stage >= 4) bigYard(b, st);
-        if (stage >= 5) headOffice(b);
-        if (big) grounds(b, st);
-
         List<Label> labels = new ArrayList<>();
         String c = color == null ? "#3d7be0" : color;
-        // the banner over the shutter: white cloth, the company's name in its colour; from 2단계 a steel sign (white
-        // letters on the company colour)
-        // the company's name big on the front gable (over the shutter), readable from the gate
+        ground(b, stage);
+        fence(b, stage);
+        road(b, stage);
+        left(b, st, stage);
+        hall(b, stage, c);
+        inside(b, st, labels, stage);
+        outside(b, labels, stage, name, c);
+
+        // the company's name big on the hall's front gable, readable from the gate; 1단계 a cloth banner, then a steel sign
         if (!name.isEmpty()) {
-            if (stage >= 2) labels.add(new Label(0.0, WALL + 1.1, BZ0 - 0.06, 180, "<white><b>" + name + "</b>", 5.0f, 0xFF000000 | rgb(c), false));
-            else labels.add(new Label(0.0, WALL + 1.1, BZ0 - 0.06, 180, "<" + c + "><b>" + name + "</b>", 4.6f, 0xF2FFFFFF, false));
-        }
-        if (stage >= 2) labels.add(new Label(-18, 3.2, 13.9, 180, "<white>포장동", 1.0f, 0x99000000, false));
-        if (stage >= 3) labels.add(new Label((CX0 + CX1) / 2.0 + 0.5, 3.2, CZ0 - 0.1, 180, "<white>자동화동", 1.0f, 0x99000000, false));
-        if (stage >= 4) {
-            labels.add(new Label(-18.5, 10.6, 4.5, 0, "<white>원료 사일로", 1.0f, 0x99000000, true));
-            labels.add(new Label(SILO_IN_X + 0.5, 2.2, SILO_IN_Z + 0.5, 0, "<white>입고장", 0.8f, 0x66000000, true));
-            labels.add(new Label(CRANE_X + 0.5, 2.2, CRANE_Z + 0.5, 0, "<white>" + Role.RACK.word, 0.8f, 0x66000000, true));
-        }
-        if (big) {
-            labels.add(new Label((WX0 + WX1) / 2.0 + 0.5, WWALL + 0.2, WZ0 - 0.1, 180, "<white><b>물류 창고</b>", 2.0f, 0xFF000000 | rgb(c), false));
-            labels.add(new Label((TG0 + TG1) / 2.0 + 0.5, 3.4, 0.5, 0, "<white>화물 출입구", 1.2f, 0xCC1F2A44, true));
-            for (int cx : new int[]{-12, 6, 27}) labels.add(new Label(cx + 0.5, 3.6, WZ1 - 1.5, 0, "<white>입고장", 0.8f, 0x66000000, true));
-            labels.add(new Label(33.0, 2.9, WZ0 + 2.5, 0, "<white>" + Role.RACK.word, 0.8f, 0x66000000, true));
-            labels.add(new Label(TG1 + 2.5, 3.4, 3.5, 0, "<white>경비실", 0.8f, 0x66000000, true));
-        }
-        if (stage >= 5 && !name.isEmpty())
-            labels.add(new Label((HX0 + HX1) / 2.0 + 0.5, HTOP + 1.2, HZ0 - 0.1, 180, "<white><b>" + name + "</b> <gray>본사", 1.6f, 0xFF000000 | rgb(c), false));
-        for (Role r : List.of(Role.STOCK, Role.INPUT, Role.PROCESS, Role.PACK, Role.PALLET, Role.RACK, Role.DESK)) {
-            double y = switch (r) {
-                case STOCK, RACK, DESK -> 2.9;
-                case PROCESS -> 3.4;
-                case INPUT -> 2.6;
-                default -> 2.2;
-            };
-            double[] at = switch (r) {
-                case STOCK -> new double[]{RACK_X + 0.5, BZ1 - 0.5};
-                case INPUT -> new double[]{INPUT_X + 0.5, LINE_Z + 0.5};
-                case PROCESS -> new double[]{PROCESS_X + 0.5, LINE_Z + 0.5};
-                case PACK -> new double[]{PACK_X + 0.5, LINE_Z + 0.5};
-                case PALLET -> new double[]{PALLET_X + 0.5, LINE_Z + 0.5};
-                case RACK -> new double[]{6.0, 10.5};
-                default -> new double[]{OFFICE_X + 0.5, OFFICE_Z + 0.5};
-            };
-            labels.add(new Label(at[0], y, at[1], 0, "<white>" + r.word, 0.8f, 0x66000000, true));
+            double mx = (BX0 + BX1 + 1) / 2.0;
+            if (stage >= 2) labels.add(new Label(mx, WALL + 1.6, BZ0 - 0.06, 180, "<white><b>" + name + "</b>", 5.0f, 0xFF000000 | rgb(c), false));
+            else labels.add(new Label(mx, WALL + 1.6, BZ0 - 0.06, 180, "<" + c + "><b>" + name + "</b>", 4.6f, 0xE6EDE6D6, false));
         }
         List<HallLayout.Column> cols = new ArrayList<>();
-        for (int x = X0; x <= x1; x++) for (int z = 0; z <= z1; z++) cols.add(new HallLayout.Column(x, z, -2, FOUNDATION, "minecraft:dirt"));
-        HallLayout.Box bounds = new HallLayout.Box(X0, -1 - FOUNDATION, 0, x1, CLEAR_TOP, z1);
-        return new Layout(List.of(new HallLayout.Box(X0, 0, 0, x1, CLEAR_TOP, z1)), List.copyOf(cols), List.copyOf(b.blocks.values()),
-                List.copyOf(labels), List.copyOf(st), ship, new HallLayout.Box(BX0 + 1, 0, BZ0 + 1, BX1 - 1, WALL, BZ1 - 1), bounds,
-                new HallLayout.Point(PALLET_X + 0.5, 0.25, LINE_Z + 0.5, 0), List.copyOf(b.props));
+        for (int x = X0; x <= X1; x++) for (int z = 0; z <= Z1; z++) cols.add(new HallLayout.Column(x, z, -2, FOUNDATION, "minecraft:dirt"));
+        HallLayout.Box ship = new HallLayout.Box(LEFT_X0, 0, SHIP_Z0, LEFT_X1, 4, SHIP_Z1);
+        return new Layout(List.of(new HallLayout.Box(X0, 0, 0, X1, CLEAR_TOP, Z1)), List.copyOf(cols), List.copyOf(b.blocks.values()),
+                List.copyOf(labels), List.copyOf(st), ship, new HallLayout.Box(BX0 + 1, 0, BZ0 + 1, BX1 - 1, WALL, BZ1 - 1), BOUNDS,
+                palletPoint(1), List.copyOf(b.props));
     }
 
-    /** Which look of the line a factory standing in the world has (Company more "decor"): 3 = the line across the hall. */
-    public static final String DECOR = "7";
+    /** Which look of the factory one standing in the world has (Company more "decor"): 8 = the 4 x 3 lot of the owner's drawing. */
+    public static final String DECOR = "8";
 
-    /**
-     * What turns a factory built before today's line into today's, without building the whole lot again: 1동 (walls,
-     * roof, everything in it) and from 3단계 the belt over to the 자동화동 and its inside, each block as the layout has it
-     * and air where it has none. The yard, the other buildings and whatever stands outside them are left alone.
-     */
-    public static List<HallLayout.Block> refit(int stage, boolean big) {
-        Layout l = of(stage, big);
-        Map<Long, HallLayout.Block> now = new LinkedHashMap<>();
-        for (HallLayout.Block b : l.blocks()) now.put(B.key(b.x(), b.y(), b.z()), b);
-        List<int[]> boxes = new ArrayList<>();
-        boxes.add(new int[]{BX0 - 1, -1, BZ0 - 1, BX1 + 1, CLEAR_TOP, BZ1 + 1});
-        if (stage >= 2) boxes.add(new int[]{-5, 4, 2, 4, 5, 10});   // the 출하장 canopy's roof (glass since DECOR 5)
-        if (stage >= 4) {   // the silos' intake and the crane's stand (since DECOR 5)
-            boxes.add(new int[]{SILO_IN_X, 0, SILO_IN_Z, SILO_IN_X, 0, SILO_IN_Z});
-            boxes.add(new int[]{CRANE_X, 0, CRANE_Z, CRANE_X, 0, CRANE_Z});
-        }
-        if (stage >= 3) {
-            boxes.add(new int[]{BX1 + 2, -1, CZ0, CX0 - 1, CWALL, CZ1});
-            boxes.add(new int[]{CX0 + 1, -1, CZ0 + 1, CX1 - 1, CWALL, CZ1 - 1});
-        }
-        List<HallLayout.Block> out = new ArrayList<>();
-        java.util.Set<Long> seen = new java.util.HashSet<>();
-        for (int[] bx : boxes) {
-            for (int x = bx[0]; x <= bx[3]; x++)
-                for (int y = bx[1]; y <= bx[4]; y++)
-                    for (int z = bx[2]; z <= bx[5]; z++) {
-                        long k = B.key(x, y, z);
-                        if (!seen.add(k)) continue;
-                        HallLayout.Block b = now.get(k);
-                        out.add(b != null ? b : new HallLayout.Block(x, y, z, "minecraft:air"));
-                    }
-        }
-        return out;
-    }
+    // ------------------------------------------------------------------------------------------ the ground
 
-    /** The 자동화동 (3단계, right of 1동): x {@value #CX0} .. {@value #CX1}, z {@value #CZ0} .. {@value #CZ1}. */
-    public static final int CX0 = 14, CX1 = 21, CZ0 = 13, CZ1 = 25, CWALL = 4;
-
-    /**
-     * 3단계 자동화: the 자동화동 on the right, joined to 1동 by a covered belt (z 15 .. 16): robot arms (grindstones on end rods)
-     * over a belt, a 직원 휴게실 corner (a table, a coffee machine), a stack (brick chimney) at the back.
-     */
-    private static void automation(B b) {
-        b.fill(CX0, -1, CZ0, CX1, -1, CZ1, "minecraft:smooth_stone");
-        for (int y = 0; y <= CWALL; y++) {
-            for (int x = CX0; x <= CX1; x++) for (int z : new int[]{CZ0, CZ1}) b.set(x, y, z, wall(x, y));
-            for (int z = CZ0 + 1; z < CZ1; z++) for (int x : new int[]{CX0, CX1}) b.set(x, y, z, wall(z, y));
-        }
-        for (int x = CX0; x <= CX1; x++) b.set(x, 0, CZ0, Math.floorMod(x, 2) == 0 ? "minecraft:yellow_concrete" : "minecraft:black_concrete");
-        for (int z = CZ0 + 2; z <= CZ1 - 2; z++) if (z % 3 != 0) b.set(CX1, 2, z, "minecraft:light_gray_stained_glass_pane[north=true,south=true]");
-        b.fill(CX0 - 1, CWALL + 1, CZ0 - 1, CX1 + 1, CWALL + 1, CZ1 + 1, "minecraft:blue_concrete");
-        for (int z = CZ0 + 2; z <= CZ1 - 2; z += 4) b.set((CX0 + CX1) / 2, CWALL + 1, z, "minecraft:sea_lantern");
-        // the covered belt from 1동's right wall, beside the line's start
-        for (int z = LINE_Z; z <= LINE_Z + 1; z++) {
-            for (int y = 0; y <= 2; y++) {
-                b.blocks.remove(B.key(BX1, y, z));
-                b.blocks.remove(B.key(CX0, y, z));
+    private static void ground(B b, int s) {
+        for (int x = X0; x <= X1; x++) {
+            for (int z = 0; z <= Z1; z++) {
+                String g;
+                if (s == 1) {
+                    int k = h(x, -1, z);
+                    g = k < 35 ? "minecraft:coarse_dirt" : k < 60 ? "minecraft:dirt" : k < 85 ? "minecraft:gravel" : "minecraft:grass_block";
+                } else g = "minecraft:gray_concrete";
+                b.set(x, -1, z, g);
             }
-            for (int x = BX1; x <= CX0; x++) b.set(x, -1, z, "minecraft:polished_blackstone");
         }
-        for (int x = BX1 + 1; x < CX0; x++) {
-            for (int y = 0; y <= 2; y++) {
-                b.set(x, y, LINE_Z - 1, "minecraft:light_gray_stained_glass_pane[east=true,west=true]");
-                b.set(x, y, LINE_Z + 2, "minecraft:light_gray_stained_glass_pane[east=true,west=true]");
-            }
-            b.fill(x, 3, LINE_Z - 1, x, 3, LINE_Z + 2, "minecraft:blue_concrete");
-        }
-        // inside: the belt in, down past the arms, on to the packing robot
-        for (int z = 17; z <= LINE_Z; z++) b.set(CX0 + 1, -1, z, "minecraft:polished_blackstone");
-        for (int x = CX0 + 1; x < CX1; x++) b.set(x, -1, 16, "minecraft:polished_blackstone");
-        for (int x : new int[]{CX0 + 2, CX0 + 5}) {
-            b.set(x, 0, 18, "minecraft:barrier");
-            b.prop(x + 0.5, 18.5, "factory_robot_arm", 180);
-        }
-        b.fill(CX1 - 2, 0, 14, CX1 - 1, 0, 15, "minecraft:barrier");
-        b.prop(CX1 - 1.2, 14.75, "factory_packer", 0);
-        // the 직원 휴게실: a table with stools, a coffee machine
-        b.set(CX0 + 2, 0, CZ1 - 2, "minecraft:spruce_slab[type=top]");
-        b.set(CX0 + 3, 0, CZ1 - 2, "minecraft:spruce_slab[type=top]");
-        b.set(CX0 + 2, 0, CZ1 - 3, "minecraft:oak_trapdoor[half=top,open=false]");
-        b.set(CX0 + 3, 0, CZ1 - 3, "minecraft:oak_trapdoor[half=top,open=false]");
-        b.set(CX1 - 1, 0, CZ1 - 1, "minecraft:smoker[facing=north]");
-        // the stack: brick, up past the roofs, a lantern-lit top
-        b.fill(CX1 - 1, 0, CZ1 + 2, CX1, 11, CZ1 + 3, "minecraft:bricks");
-        b.set(CX1 - 1, 12, CZ1 + 2, "minecraft:campfire[lit=true]");
-    }
-
-    /**
-     * 4단계 대형 공장: two raw-material silos at the front left (white towers, a ladder, a cone of a top), a gantry over the
-     * 출하장 canopy (yellow beams), a second truck bay marked on the yard.
-     */
-    private static void bigYard(B b, List<Station> st) {
-        for (int[] at : new int[][]{{-21, 4}, {-17, 4}}) {
-            int cx = at[0], cz = at[1];
-            for (int y = 0; y <= 8; y++) {
-                for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
-                    b.set(cx + dx, y, cz + dz, y == 0 ? "minecraft:gray_concrete" : "minecraft:white_concrete");
+        if (s == 1) {
+            // weeds along the fences and in the yard's corners
+            for (int x = X0 + 1; x < X1; x++) {
+                for (int z = 1; z < Z1; z++) {
+                    boolean edge = x <= X0 + 1 || x >= X1 - 2 || z <= 1 || z >= Z1 - 1;
+                    if (inHall(x, z) || x >= ROAD_X0 && x <= ROAD_X1) continue;
+                    if (x <= LEFT_X1 && z >= PARK_Z0 && z <= SHIP_Z1 || z >= LANE_Z0 && z <= LANE_Z1 && x <= BX1) continue;
+                    if (!edge && h(x, 7, z) >= 4) continue;
+                    if (h(x, 3, z) >= 55) continue;
+                    b.set(x, -1, z, "minecraft:grass_block");
+                    b.set(x, 0, z, switch (h(x, 5, z) % 5) {
+                        case 0 -> "minecraft:tall_grass[half=lower]";
+                        case 1 -> "minecraft:fern";
+                        case 2 -> "minecraft:dead_bush";
+                        default -> "minecraft:short_grass";
+                    });
+                    if (h(x, 5, z) % 5 == 0) b.set(x, 1, z, "minecraft:tall_grass[half=upper]");
                 }
             }
-            b.set(cx, 9, cz, "minecraft:white_concrete");
-            b.set(cx, 10, cz, "minecraft:lightning_rod[facing=up]");
-            for (int y = 1; y <= 8; y++) b.set(cx, y, cz - 2, "minecraft:ladder[facing=north]");
         }
-        b.fill(-20, 9, 4, -18, 9, 4, "minecraft:iron_bars[east=true,west=true]");
-        // between the silos their intake: another 입고장 (what goes in fills the silos)
-        b.set(SILO_IN_X, 0, SILO_IN_Z, "minecraft:barrier");
-        st.add(new Station(Role.STOCK, SILO_IN_X, 0, SILO_IN_Z));
-        b.prop(SILO_IN_X + 0.5, SILO_IN_Z + 0.5, "factory_hopper", 0, 2.5f);
-        // the gantry: yellow posts by the canopy, a beam over it, a hook
-        for (int x : new int[]{-7, 6}) b.fill(x, 0, 6, x, 7, 6, "minecraft:yellow_concrete");
-        b.fill(-7, 8, 6, 6, 8, 6, "minecraft:yellow_concrete");
-        b.set(0, 7, 6, "minecraft:chain[axis=y]");
-        b.set(0, 6, 6, "minecraft:lightning_rod[facing=down]");
-        // by the gantry's right post the crane's pallet stand: another 출하 랙 (what the crane lifts onto the trucks)
-        b.set(CRANE_X, 0, CRANE_Z, "minecraft:barrier");
-        st.add(new Station(Role.RACK, CRANE_X, 0, CRANE_Z));
-        b.prop(CRANE_X + 0.5, CRANE_Z + 0.5, "factory_ship_rack", 90, 2.5f);
-        // a second truck bay on the right of the yard (yellow lines)
-        for (int z = 3; z <= 9; z++) {
-            b.set(8, -1, z, "minecraft:yellow_concrete");
-            b.set(12, -1, z, "minecraft:yellow_concrete");
+        if (s >= 4) {
+            // lawn: the strip in front of the hall, the right side, along the back fence
+            for (int x = -8; x <= X1 - 1; x++) for (int z = 1; z <= 3; z++) if (x < SHUTTER_X0 - 1 || x > SHUTTER_X1 + 1) b.set(x, -1, z, "minecraft:grass_block");
+            for (int x = BX1 + 1; x <= X1 - 1; x++) for (int z = 1; z <= Z1 - 1; z++) b.set(x, -1, z, "minecraft:grass_block");
+            for (int x = X0 + 1; x <= X1 - 1; x++) b.set(x, -1, Z1 - 1, "minecraft:grass_block");
+            for (int z = BZ0 + 2; z <= BZ1 - 2; z++) for (int x = -7; x <= -5; x++) b.set(x, -1, z, "minecraft:grass_block");
         }
     }
 
-    /** 4단계 yard: the silos' intake (a 입고장) between the silos, the crane's pallet stand (a 출하 랙) by the gantry. */
-    public static final int SILO_IN_X = -19, SILO_IN_Z = 4, CRANE_X = 7, CRANE_Z = 6;
-
-    /** The 본사 (5단계): a glass office tower at the front right, x {@value #HX0} .. {@value #HX1}, z {@value #HZ0} .. {@value #HZ1}. */
-    public static final int HX0 = 15, HX1 = 21, HZ0 = 2, HZ1 = 9, HTOP = 13;
-
-    private static void headOffice(B b) {
-        b.fill(HX0, -1, HZ0, HX1, -1, HZ1, "minecraft:polished_andesite");
-        for (int y = 0; y <= HTOP; y++) {
-            boolean floor = y % 4 == 0;
-            for (int x = HX0; x <= HX1; x++) for (int z : new int[]{HZ0, HZ1}) {
-                boolean post = x == HX0 || x == HX1;
-                b.set(x, y, z, floor || post ? "minecraft:light_gray_concrete" : "minecraft:light_blue_stained_glass");
-            }
-            for (int z = HZ0 + 1; z < HZ1; z++) for (int x : new int[]{HX0, HX1}) {
-                b.set(x, y, z, floor ? "minecraft:light_gray_concrete" : "minecraft:light_blue_stained_glass");
+    private static void fence(B b, int s) {
+        for (int x = X0; x <= X1; x++) {
+            for (int z : new int[]{0, Z1}) {
+                if (z == 0 && x >= ROAD_X0 && x <= ROAD_X1) continue;
+                boolean post = Math.floorMod(x - X0, 4) == 0 || x == X1;
+                fencePiece(b, s, x, z, post, true);
             }
         }
-        for (int y = 4; y < HTOP; y += 4) b.fill(HX0 + 1, y, HZ0 + 1, HX1 - 1, y, HZ1 - 1, "minecraft:smooth_quartz");
-        b.fill(HX0, HTOP + 1, HZ0, HX1, HTOP + 1, HZ1, "minecraft:light_gray_concrete");
-        b.set((HX0 + HX1) / 2, HTOP + 1, (HZ0 + HZ1) / 2, "minecraft:sea_lantern");
-        // the entrance: a glass door in the front, a lobby floor
-        for (int y = 0; y <= 1; y++) b.blocks.remove(B.key((HX0 + HX1) / 2, y, HZ0));
-        b.fill(HX0 + 1, -1, HZ0 + 1, HX1 - 1, -1, HZ1 - 1, "minecraft:polished_diorite");
-        b.set(HX0 + 2, 0, HZ1 - 2, "minecraft:spruce_slab[type=top]");
-        b.set(HX0 + 3, 0, HZ1 - 2, "minecraft:spruce_slab[type=top]");
+        for (int z = 1; z < Z1; z++) for (int x : new int[]{X0, X1}) fencePiece(b, s, x, z, z % 4 == 0, false);
+        // the gate's posts (a yellow and black band from 2단계)
+        for (int x : new int[]{ROAD_X0 - 1, ROAD_X1 + 1}) {
+            if (s == 1) {
+                b.fill(x, 0, 0, x, 2, 0, "minecraft:stripped_oak_log");
+                continue;
+            }
+            b.set(x, 0, 0, s >= 5 ? "minecraft:quartz_pillar" : "minecraft:stone_brick_wall");
+            b.set(x, 1, 0, s >= 5 ? "minecraft:quartz_pillar" : "minecraft:yellow_concrete");
+            b.set(x, 2, 0, s >= 5 ? "minecraft:sea_lantern" : "minecraft:black_concrete");
+        }
     }
 
-    /** The truck gate in the grown lot's front fence (x {@value #TG0} .. {@value #TG1}), the road from it up the right. */
-    public static final int TG0 = 28, TG1 = 35;
-    /** The 물류 창고 (4단계 grown lot, at the back): x {@value #WX0} .. {@value #WX1}, z {@value #WZ0} .. {@value #WZ1}. */
-    public static final int WX0 = -20, WX1 = 36, WZ0 = 35, WZ1 = 45, WWALL = 7;
-    /** Its three loading docks (shutters in the front wall): x from .. to. */
-    static final int[][] DOCKS = {{-14, -10}, {4, 8}, {24, 30}};
+    /** One piece of the fence: 1단계 old oak (gaps, tilted posts), then iron bars on stone (5단계: white posts). */
+    private static void fencePiece(B b, int s, int x, int z, boolean post, boolean alongX) {
+        if (s == 1) {
+            if (!post && h(x, 0, z) < 12) return;   // gone
+            b.set(x, 0, z, post ? "minecraft:stripped_oak_log" : "minecraft:oak_fence" + (alongX ? "[east=true,west=true]" : "[north=true,south=true]"));
+            if (post && h(x, 1, z) < 50) b.set(x, 1, z, "minecraft:oak_fence");
+            return;
+        }
+        if (post) {
+            b.set(x, 0, z, s >= 5 ? "minecraft:quartz_pillar" : "minecraft:stone_brick_wall");
+            if (s >= 4) b.set(x, 1, z, s >= 5 ? "minecraft:sea_lantern" : "minecraft:stone_brick_wall");
+        } else {
+            b.set(x, 0, z, "minecraft:iron_bars" + (alongX ? "[east=true,west=true]" : "[north=true,south=true]"));
+            if (s >= 4) b.set(x, 1, z, "minecraft:iron_bars" + (alongX ? "[east=true,west=true]" : "[north=true,south=true]"));
+        }
+    }
 
-    /**
-     * The grown lot (4 x 3 chunks): a second gate for trucks on the right, a road up to the back, and the 물류 창고: a long
-     * panel warehouse with three dock shutters, three racks of goods along its back wall (more 입고장: drop goods there),
-     * a second 출하 랙 inside its right dock, a guard booth by the truck gate, lamp posts along the road.
-     */
-    private static void grounds(B b, List<Station> st) {
-        // the truck gate: posts like the main gate's
-        b.set(TG0 - 1, 0, 0, "minecraft:stone_brick_wall");
-        b.set(TG1 + 1, 0, 0, "minecraft:stone_brick_wall");
-        b.set(TG0 - 1, 1, 0, "minecraft:yellow_concrete");
-        b.set(TG1 + 1, 1, 0, "minecraft:yellow_concrete");
-        b.set(TG0 - 1, 2, 0, "minecraft:black_concrete");
-        b.set(TG1 + 1, 2, 0, "minecraft:black_concrete");
-        // the road: asphalt from the gate to the apron, white edges, a dashed yellow middle
-        for (int z = 0; z <= 33; z++) {
-            for (int x = TG0; x <= TG1; x++) b.set(x, -1, z, "minecraft:black_concrete");
-            if (z >= 1) {
-                b.set(TG0, -1, z, "minecraft:white_concrete");
-                b.set(TG1, -1, z, "minecraft:white_concrete");
+    /** The road from the gate to the back, the lane behind the hall to the back door. */
+    private static void road(B b, int s) {
+        int mid = (ROAD_X0 + ROAD_X1) / 2;
+        for (int z = 0; z <= LANE_Z1; z++) for (int x = ROAD_X0; x <= ROAD_X1; x++) b.set(x, -1, z, surface(s, x, z));
+        for (int z = LANE_Z0; z <= LANE_Z1; z++) for (int x = ROAD_X1 + 1; x <= BX1; x++) b.set(x, -1, z, surface(s, x, z));
+        if (s >= 2) {
+            // white edges; from 3단계 a dashed yellow middle line, the lane's too
+            for (int z = 1; z <= LANE_Z1; z++) {
+                b.set(ROAD_X0, -1, z, "minecraft:white_concrete");
+                if (z < LANE_Z0) b.set(ROAD_X1, -1, z, "minecraft:white_concrete");
+                if (s >= 3 && z % 4 < 2 && z < LANE_Z0 - 1) b.set(mid, -1, z, "minecraft:yellow_concrete");
             }
-            if (z % 4 < 2) b.set((TG0 + TG1) / 2, -1, z, "minecraft:yellow_concrete");
-        }
-        // the apron in front of the warehouse, the docks' bays marked
-        for (int x = WX0; x <= WX1; x++) for (int z = 29; z <= 33; z++) b.set(x, -1, z, "minecraft:black_concrete");
-        for (int[] d : DOCKS) {
-            for (int z = 29; z <= 34; z++) {
-                b.set(d[0] - 1, -1, z, "minecraft:white_concrete");
-                b.set(d[1] + 1, -1, z, "minecraft:white_concrete");
+            for (int x = ROAD_X1 + 1; x <= BX1; x++) {
+                b.set(x, -1, LANE_Z1, "minecraft:white_concrete");
+                if (x < BACK_X0 || x > BACK_X1) b.set(x, -1, LANE_Z0, "minecraft:white_concrete");
+                if (s >= 3 && x % 4 < 2) b.set(x, -1, (LANE_Z0 + LANE_Z1) / 2, "minecraft:yellow_concrete");
             }
         }
-        // the guard booth by the gate: white walls, glass on three sides, a blue roof
-        int gx0 = TG1 + 1, gx1 = TG1 + 3, gz0 = 2, gz1 = 5;
-        b.fill(gx0, -1, gz0, gx1, -1, gz1, "minecraft:smooth_stone");
-        for (int y = 0; y <= 2; y++) {
-            for (int x = gx0; x <= gx1; x++) for (int z : new int[]{gz0, gz1}) b.set(x, y, z, y == 1 ? "minecraft:glass" : "minecraft:white_concrete");
-            for (int z = gz0 + 1; z < gz1; z++) b.set(gx0, y, z, y == 1 ? "minecraft:glass" : "minecraft:white_concrete");
-            for (int z = gz0 + 1; z < gz1; z++) b.set(gx1, y, z, "minecraft:white_concrete");
+        if (s == 1) {
+            // ruts and puddles of an unpaved road
+            for (int z = 2; z <= LANE_Z1; z += 7) b.set(mid + (z % 2 == 0 ? -2 : 2), -1, z, "minecraft:mud");
         }
-        b.blocks.remove(B.key(gx1, 0, gz0 + 1));
-        b.blocks.remove(B.key(gx1, 1, gz0 + 1));
-        b.fill(gx0, 3, gz0, gx1, 3, gz1, "minecraft:blue_concrete");
-        b.set(gx0 + 1, 0, gz0 + 1, "minecraft:spruce_slab[type=top]");
-        // lamp posts along the road
-        for (int z = 8; z <= 26; z += 9) {
-            b.fill(TG1 + 2, 0, z, TG1 + 2, 2, z, "minecraft:stone_brick_wall");
-            b.set(TG1 + 2, 3, z, "minecraft:lantern[hanging=false]");
-        }
+    }
 
-        // the 물류 창고: floor, panel walls (a hazard stripe along the front), a high window band, a flat blue roof, lamps
-        b.fill(WX0, -1, WZ0, WX1, -1, WZ1, "minecraft:smooth_stone");
-        for (int y = 0; y <= WWALL; y++) {
-            for (int x = WX0; x <= WX1; x++) for (int z : new int[]{WZ0, WZ1}) b.set(x, y, z, wall(x, y));
-            for (int z = WZ0 + 1; z < WZ1; z++) for (int x : new int[]{WX0, WX1}) b.set(x, y, z, wall(z, y));
+    private static String surface(int s, int x, int z) {
+        if (s == 1) return h(x, 2, z) < 70 ? "minecraft:gravel" : "minecraft:coarse_dirt";
+        if (s == 2) return "minecraft:light_gray_concrete";
+        return "minecraft:black_concrete";
+    }
+
+    // ------------------------------------------------------------------------------------------ 트럭 주차 · 출하 물품 · 출하장
+
+    private static void left(B b, List<Station> st, int s) {
+        String floor = s == 1 ? "minecraft:packed_mud" : "minecraft:smooth_stone";
+        for (int x = LEFT_X0; x <= LEFT_X1; x++) for (int z = PARK_Z0; z <= SHIP_Z1; z++) b.set(x, -1, z, floor);
+        // 트럭 주차: two bays, white lines
+        for (int z = PARK_Z0; z <= PARK_Z1; z++) {
+            b.set(LEFT_X0, -1, z, "minecraft:white_concrete");
+            b.set(-21, -1, z, "minecraft:white_concrete");
         }
-        for (int x = WX0; x <= WX1; x++) b.set(x, 0, WZ0, Math.floorMod(x, 2) == 0 ? "minecraft:yellow_concrete" : "minecraft:black_concrete");
-        for (int x = WX0 + 2; x <= WX1 - 2; x++) if (x % 4 != 0) b.set(x, 5, WZ1, "minecraft:light_gray_stained_glass_pane[east=true,west=true]");
-        for (int z = WZ0 + 2; z <= WZ1 - 2; z++) {
-            if (z % 4 == 0) continue;
-            for (int x : new int[]{WX0, WX1}) b.set(x, 5, z, "minecraft:light_gray_stained_glass_pane[north=true,south=true]");
+        for (int x = LEFT_X0; x <= LEFT_X1; x++) b.set(x, -1, PARK_Z0, "minecraft:white_concrete");
+        // a kerb between the zones
+        for (int x = LEFT_X0; x <= LEFT_X1; x++) {
+            b.set(x, 0, YARD_Z0 - 1, s == 1 ? "minecraft:oak_fence[east=true,west=true]" : "minecraft:smooth_stone_slab[type=bottom]");
+            b.set(x, 0, SHIP_Z0 - 1, s == 1 ? "minecraft:oak_fence[east=true,west=true]" : "minecraft:smooth_stone_slab[type=bottom]");
         }
-        b.fill(WX0 - 1, WWALL + 1, WZ0 - 1, WX1 + 1, WWALL + 1, WZ1 + 1, "minecraft:blue_concrete");
-        for (int x = WX0 + 4; x <= WX1 - 4; x += 8) for (int z : new int[]{WZ0 + 3, WZ1 - 3}) b.set(x, WWALL + 1, z, "minecraft:sea_lantern");
-        // the docks: open shutters (4 high), the rolled drum over each, black bumpers either side, a number on the floor
-        for (int[] d : DOCKS) {
-            for (int x = d[0]; x <= d[1]; x++) {
-                for (int y = 0; y <= 4; y++) b.blocks.remove(B.key(x, y, WZ0));
-                b.set(x, 5, WZ0, "minecraft:iron_block");
-                b.set(x, -1, WZ0, "minecraft:smooth_stone");
-            }
-            for (int x : new int[]{d[0] - 1, d[1] + 1}) b.set(x, 1, WZ0 - 1, "minecraft:black_concrete");
+        // 출하 물품: an open yard (the pallets stand on it as they are made), a yellow line round it
+        for (int x = LEFT_X0; x <= LEFT_X1; x++) {
+            b.set(x, -1, YARD_Z0, "minecraft:yellow_concrete");
+            b.set(x, -1, YARD_Z1, "minecraft:yellow_concrete");
         }
-        // inside: a yellow walkway, the racks along the back wall (more 입고장: barriers under 3D racks)
-        for (int x = WX0 + 1; x < WX1; x++) b.set(x, -1, WZ0 + 5, "minecraft:yellow_concrete");
-        for (int cx : new int[]{-12, 6, 27}) {
-            for (int x = cx - 3; x <= cx + 3; x++) {
-                for (int y = 0; y <= 1; y++) {
-                    b.set(x, y, WZ1 - 2, "minecraft:barrier");
-                    st.add(new Station(Role.STOCK, x, y, WZ1 - 2));
-                }
-            }
-            b.prop(cx + 0.5, WZ1 - 1.55, "factory_stock_rack", 0);
-        }
-        // a second 출하 랙 inside the right dock (the trucks back up to it)
-        for (int x = 32; x <= 33; x++) {
+        for (int z = YARD_Z0; z <= YARD_Z1; z++) b.set(LEFT_X1, -1, z, "minecraft:yellow_concrete");
+        for (double[] at : YARD_SLOTS) {
+            int x = (int) Math.floor(at[0]), z = (int) Math.floor(at[1]);
+            b.set(x, -1, z, s == 1 ? "minecraft:oak_planks" : "minecraft:polished_andesite");
             for (int y = 0; y <= 1; y++) {
-                b.set(x, y, WZ0 + 2, "minecraft:barrier");
-                st.add(new Station(Role.RACK, x, y, WZ0 + 2));
+                b.set(x, y, z, "minecraft:barrier");
+                st.add(new Station(Role.RACK, x, y, z));
             }
         }
-        b.prop(33.0, WZ0 + 2.5, "factory_ship_rack", 0);
-        // the clutter: empty pallets, drums, a forklift charging point
-        b.set(WX0 + 2, 0, WZ0 + 2, "minecraft:oak_slab[type=bottom]");
-        b.set(WX0 + 3, 0, WZ0 + 2, "minecraft:oak_slab[type=bottom]");
-        b.set(WX0 + 2, 0, WZ0 + 3, "minecraft:cauldron");
-        b.set(WX1 - 1, 0, WZ1 - 1, "minecraft:lightning_rod[facing=up]");
-        b.set(WX1 - 1, 1, WZ1 - 1, "minecraft:redstone_lamp[lit=true]");
+        // 출하장: a yellow box (the forklift brings the pallet in here), the orange rack at its back
+        for (int x = LEFT_X0; x <= LEFT_X1; x++) {
+            b.set(x, -1, SHIP_Z0, "minecraft:yellow_concrete");
+            b.set(x, -1, SHIP_Z1, "minecraft:yellow_concrete");
+        }
+        for (int z = SHIP_Z0; z <= SHIP_Z1; z++) b.set(LEFT_X0, -1, z, "minecraft:yellow_concrete");
+        for (int x = -22; x <= -21; x++) {
+            for (int y = 0; y <= 1; y++) {
+                b.set(x, y, SHIP_Z1, "minecraft:barrier");
+                st.add(new Station(Role.RACK, x, y, SHIP_Z1));
+            }
+        }
+        b.prop(-21.0, SHIP_Z1 + 0.5, "factory_ship_rack", 0);
+        if (s == 1) {
+            // a tarp on four poles over the 출하장
+            for (int x : new int[]{LEFT_X0, LEFT_X1}) for (int z : new int[]{SHIP_Z0, SHIP_Z1}) b.fill(x, 0, z, x, 3, z, "minecraft:oak_fence");
+            for (int x = LEFT_X0; x <= LEFT_X1; x++) for (int z = SHIP_Z0; z <= SHIP_Z1; z++) if (h(x, 4, z) >= 15) b.set(x, 4, z, "minecraft:white_carpet");
+            return;
+        }
+        // 2단계 the 출하장 canopy: posts, a glass roof, a blue trim, lanterns
+        for (int x : new int[]{LEFT_X0, LEFT_X1}) for (int z : new int[]{SHIP_Z0, SHIP_Z1}) b.fill(x, 0, z, x, 4, z, "minecraft:polished_andesite_wall");
+        for (int x = LEFT_X0; x <= LEFT_X1; x++) for (int z = SHIP_Z0; z <= SHIP_Z1; z++) {
+            boolean rim = x == LEFT_X0 || x == LEFT_X1;
+            b.set(x, 5, z, rim ? "minecraft:blue_concrete" : "minecraft:light_blue_stained_glass");
+        }
+        b.set(-21, 4, SHIP_Z0 + 3, "minecraft:lantern[hanging=true]");
+        b.set(-21, 4, SHIP_Z1 - 4, "minecraft:lantern[hanging=true]");
+        if (s >= 4) {
+            // the yard gets a canopy too, and the truck bays numbered posts with lamps
+            for (int x : new int[]{LEFT_X0, LEFT_X1}) for (int z : new int[]{YARD_Z0 + 1, YARD_Z1 - 1}) b.fill(x, 0, z, x, 4, z, "minecraft:polished_andesite_wall");
+            for (int x = LEFT_X0; x <= LEFT_X1; x++) for (int z = YARD_Z0 + 1; z <= YARD_Z1 - 1; z++)
+                b.set(x, 5, z, x == LEFT_X0 || x == LEFT_X1 ? "minecraft:blue_concrete" : "minecraft:light_blue_stained_glass");
+            for (int z : new int[]{PARK_Z0 + 1, PARK_Z1}) {
+                b.fill(LEFT_X1, 0, z, LEFT_X1, 2, z, "minecraft:polished_andesite_wall");
+                b.set(LEFT_X1, 3, z, "minecraft:lantern[hanging=false]");
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------ 본관
+
+    /** The hall's shell: walls, windows, doors, the gable roof, its lights. */
+    private static void hall(B b, int s, String color) {
+        String band = s >= 4 ? concrete(color) : null;
+        for (int y = 0; y <= WALL; y++) {
+            for (int x = BX0; x <= BX1; x++) {
+                b.set(x, y, BZ0, s >= 5 && y >= 1 ? curtain(x, y) : wall(s, mirror(x), y, x, BZ0, band));
+                b.set(x, y, BZ1, wall(s, mirror(x), y, x, BZ1, band));
+            }
+            for (int z = BZ0 + 1; z < BZ1; z++) for (int x : new int[]{BX0, BX1}) b.set(x, y, z, wall(s, z, y, x, z, band));
+        }
+        if (s >= 2) for (int x = BX0; x <= BX1; x++) b.set(x, 0, BZ0, mirror(x) % 2 == 0 ? "minecraft:yellow_concrete" : "minecraft:black_concrete");
+        // windows: a band high on the sides and the back (1단계: cracked, some gone, some boarded)
+        for (int z = BZ0 + 2; z <= BZ1 - 2; z++) {
+            if (z % 4 == 0) continue;
+            for (int x : new int[]{BX0, BX1}) window(b, s, x, z, "[north=true,south=true]");
+        }
+        for (int x = BX0 + 2; x <= BX1 - 2; x++) {
+            if (x % 4 == 0 || x >= BACK_X0 - 1 && x <= BACK_X1 + 1) continue;
+            window(b, s, x, BZ1, "[east=true,west=true]");
+        }
+        // the shutter (open 5 high: a forklift with a pallet goes through), the drum over it; the back door the same
+        for (int x = SHUTTER_X0; x <= SHUTTER_X1; x++) {
+            for (int y = 0; y <= 4; y++) b.air(x, y, BZ0);
+            b.set(x, 5, BZ0, s == 1 ? "minecraft:waxed_weathered_cut_copper" : "minecraft:iron_block");
+        }
+        for (int x = BACK_X0; x <= BACK_X1; x++) {
+            for (int y = 0; y <= 4; y++) b.air(x, y, BZ1);
+            b.set(x, 5, BZ1, s == 1 ? "minecraft:waxed_weathered_cut_copper" : "minecraft:iron_block");
+        }
+        // a side door on the left (to the road)
+        for (int y = 0; y <= 1; y++) b.air(BX0, y, BZ0 + 3);
+        // the roof: 1단계 rusty tin in patches (a few holes), then blue panels; the gables filled
+        for (int x = BX0 - 1; x <= BX1 + 1; x++) {
+            int y = roof(x);
+            for (int z = BZ0 - 1; z <= BZ1 + 1; z++) {
+                if (s == 1) {
+                    // old tin sheets (2 wide, 4 long): mostly rust-brown, some gone green, a few holes
+                    int k = h(Math.floorDiv(x - BX0, 2), 9, Math.floorDiv(z, 4));
+                    if (h(x, y, z) < 2 && x > BX0 + 2 && x < BX1 - 2 && z > BZ0 + 2 && z < BZ1 - 2) continue;   // a hole
+                    b.set(x, y, z, k < 62 ? "minecraft:waxed_exposed_cut_copper" : k < 86 ? "minecraft:waxed_weathered_cut_copper"
+                            : k < 94 ? "minecraft:waxed_cut_copper" : "minecraft:waxed_oxidized_cut_copper");
+                } else b.set(x, y, z, "minecraft:blue_concrete");
+            }
+            for (int yy = WALL + 1; yy < y; yy++) {
+                if (x < BX0 || x > BX1) continue;
+                String g = s == 1 ? (h(mirror(x), yy, BZ0) < 20 ? "minecraft:mud_bricks" : "minecraft:bricks") : "minecraft:white_concrete";
+                b.set(x, yy, BZ0, s >= 5 ? curtain(x, yy) : g);
+                b.set(x, yy, BZ1, g);
+            }
+        }
+        // lights: 1단계 a few bare lanterns, 2단계 rows of panels in the roof, 4단계 more rows
+        int every = s >= 4 ? 6 : 9;
+        for (int z = BZ0 + 4; z <= BZ1 - 3; z += every) {
+            for (int x = BX0 + 4; x <= BX1 - 3; x += s == 1 ? 12 : 7) {
+                if (s == 1) b.set(x, roof(x) - 1, z, "minecraft:lantern[hanging=true]");
+                else b.set(x, roof(x), z, "minecraft:sea_lantern");
+            }
+        }
+        if (s >= 4) {
+            // solar panels on the left slope, vents on the right
+            for (int x = BX0; x <= 12; x++) for (int z = BZ0 + 2; z <= BZ1 - 2; z++) if (z % 3 != 0) b.set(x, roof(x) + 1, z, "minecraft:daylight_detector");
+            for (int z = BZ0 + 4; z <= BZ1 - 4; z += 6) {
+                b.set(26, roof(26) + 1, z, "minecraft:iron_bars");
+                b.set(26, roof(26) + 2, z, "minecraft:smooth_stone_slab[type=bottom]");
+            }
+        } else if (s >= 2) {
+            b.set(26, roof(26) + 1, BZ1 - 6, "minecraft:iron_bars");   // a small fan
+        }
+    }
+
+    /** A wall block: 1단계 patched brick on a cobbled footing, then white panels with a light grey seam every 2 (4단계 a band of the company colour). */
+    private static String wall(int s, int along, int y, int x, int z, String band) {
+        if (s == 1) {
+            // (by along: the front wall's halves mirror each other)
+            if (y == 0) return h(along, y, z) < 30 ? "minecraft:mossy_cobblestone" : "minecraft:cobblestone";
+            int k = h(along, y, z);
+            return k < 10 ? "minecraft:mud_bricks" : k < 16 ? "minecraft:cracked_stone_bricks" : k < 20 ? "minecraft:cobblestone" : "minecraft:bricks";
+        }
+        if (y == 0) return "minecraft:gray_concrete";
+        if (band != null && y == WALL - 1) return band;
+        return Math.floorMod(along, 2) == 0 ? "minecraft:white_concrete" : "minecraft:light_gray_concrete";
+    }
+
+    /** 5단계 the hall's front is a glass curtain wall: white mullions every 4 (from its middle out), blue glass between. */
+    private static String curtain(int x, int y) {
+        if (mirror(x) % 4 == 0 || y == WALL) return "minecraft:white_concrete";
+        return "minecraft:light_blue_stained_glass";
+    }
+
+    private static void window(B b, int s, int x, int z, String sides) {
+        if (s == 1) {
+            int k = h(x, 3, z);
+            if (k < 25) b.air(x, 3, z);                                       // broken out
+            else if (k < 40) b.set(x, 3, z, "minecraft:oak_planks");          // boarded up
+            else if (k < 55) b.set(x, 3, z, "minecraft:iron_bars" + sides);
+            else b.set(x, 3, z, "minecraft:glass_pane" + sides);
+            return;
+        }
+        b.set(x, 3, z, "minecraft:light_gray_stained_glass_pane" + sides);
+        if (s >= 3) b.set(x, 4, z, "minecraft:light_gray_stained_glass_pane" + sides);
+    }
+
+    /** Inside the hall: the floor, the 입고장, the lines, the 적재 임시 보관, the lane, the forklift's bay, the office. */
+    private static void inside(B b, List<Station> st, List<Label> labels, int s) {
+        for (int x = BX0 + 1; x < BX1; x++) {
+            for (int z = BZ0 + 1; z < BZ1; z++) {
+                String f;
+                if (s == 1) {
+                    int k = h(x, -1, z);
+                    f = k < 55 ? "minecraft:stone" : k < 80 ? "minecraft:andesite" : k < 93 ? "minecraft:cobblestone" : "minecraft:gravel";
+                } else if (s >= 5) f = "minecraft:waxed_oxidized_copper";
+                else f = "minecraft:smooth_stone";
+                b.set(x, -1, z, f);
+            }
+        }
+        for (int x = SHUTTER_X0; x <= SHUTTER_X1; x++) b.set(x, -1, BZ0, s >= 5 ? "minecraft:waxed_oxidized_copper" : "minecraft:smooth_stone");
+        for (int x = BACK_X0; x <= BACK_X1; x++) b.set(x, -1, BZ1, s >= 5 ? "minecraft:waxed_oxidized_copper" : "minecraft:smooth_stone");
+        String mark = s == 1 ? "minecraft:yellow_terracotta" : "minecraft:yellow_concrete";
+
+        // 입고장: the goods stand in piles here (FactoryYard shows them); a yellow box round it, barriers for the clicks
+        for (int x = STOCK_X0 - 1; x <= STOCK_X1 + 1; x++) {
+            b.set(x, -1, STOCK_Z0 - 1, mark);
+            b.set(x, -1, STOCK_Z1 + 1, mark);
+        }
+        for (int z = STOCK_Z0 - 1; z <= STOCK_Z1 + 1; z++) {
+            b.set(STOCK_X0 - 1, -1, z, mark);
+            b.set(STOCK_X1 + 1, -1, z, mark);
+        }
+        for (int x = STOCK_X0; x <= STOCK_X1; x++) {
+            for (int z = STOCK_Z0; z <= STOCK_Z1; z++) {
+                b.set(x, -1, z, s == 1 ? "minecraft:oak_planks" : "minecraft:polished_andesite");
+                machine(b, st, Role.STOCK, 0, x, x, z, z, 1);
+            }
+        }
+        labels.add(new Label((STOCK_X0 + STOCK_X1 + 1) / 2.0, 3.0, STOCK_Z0 - 0.6, 0, "<white><b>" + Role.STOCK.word + "</b>", 1.0f, 0x88000000, true));
+
+        // the lines: the stage's own, and floor space marked for the ones to come
+        int built = lines(s);
+        for (int i = 1; i <= 3; i++) {
+            int lx = LINE_X[i - 1];
+            if (i <= built) line(b, st, labels, i, lx, mark);
+            else {
+                for (int z = INPUT_Z - 1; z <= PALLET_Z + 1; z += 2) {
+                    b.set(lx - 2, -1, z, mark);
+                    b.set(lx + 3, -1, z, mark);
+                }
+                labels.add(new Label(lx + 0.5, 1.4, (INPUT_Z + PALLET_Z) / 2.0, 0,
+                        "<yellow>" + i + "번 라인 자리\n<gray>" + lineStage(i) + "단계 증축하면 들어와요", 0.9f, 0x66000000, true));
+            }
+        }
+
+        // the forklift's lane behind the lines, to the back door: yellow edges, arrows
+        for (int x = FORK_X1 + 1; x <= BACK_X1; x++) {
+            b.set(x, -1, AISLE_Z0, mark);
+            if (x < BACK_X0) b.set(x, -1, AISLE_Z1, mark);
+            if (x % 3 == 0) b.set(x, -1, (AISLE_Z0 + AISLE_Z1) / 2, s == 1 ? "minecraft:white_terracotta" : "minecraft:white_concrete");
+        }
+        // its parking bay (back left): a yellow box, a charger
+        for (int z = AISLE_Z0; z <= AISLE_Z1; z++) {
+            b.set(FORK_X0, -1, z, mark);
+            b.set(FORK_X1, -1, z, mark);
+        }
+        b.set(FORK_X0, 0, AISLE_Z1, s == 1 ? "minecraft:barrel[facing=up]" : "minecraft:lightning_rod[facing=up]");
+        if (s >= 2) b.set(FORK_X0, 1, AISLE_Z1, "minecraft:redstone_lamp[lit=true]");
+        labels.add(new Label(FORK_X0 + 1.5, 2.4, AISLE_Z1 + 0.5, 0, "<white>지게차 주차", 0.7f, 0x66000000, true));
+
+        // 적재 임시 보관: the 직원's pallets wait in rows (each spot two high), a yellow box round it
+        for (int x = HOLD_X0 - 1; x <= HOLD_X1 + 1; x++) {
+            b.set(x, -1, HOLD_Z0 - 1, mark);
+            b.set(x, -1, HOLD_Z1, mark);
+        }
+        for (int z = HOLD_Z0 - 1; z <= HOLD_Z1; z++) {
+            b.set(HOLD_X0 - 1, -1, z, mark);
+            b.set(HOLD_X1 + 1, -1, z, mark);
+        }
+        for (double[] at : HOLD_SLOTS) {
+            int x = (int) Math.floor(at[0]), z = (int) Math.floor(at[1]);
+            b.set(x, -1, z, s == 1 ? "minecraft:oak_planks" : "minecraft:polished_andesite");
+            machine(b, st, Role.HOLD, 0, x, x, z, z, 1);
+        }
+        labels.add(new Label((HOLD_X0 + HOLD_X1 + 1) / 2.0, 3.4, HOLD_Z0 - 0.5, 0, "<white><b>" + Role.HOLD.word + "</b>", 0.9f, 0x88000000, true));
+
+        // the office (front right): glass walls to the hall, its own floor, the desk turned to the lines
+        String post = s == 1 ? "minecraft:oak_planks" : "minecraft:white_concrete";
+        String pane = "minecraft:glass_pane";
+        b.fill(OFFICE_WALL_X, 0, BZ0 + 1, OFFICE_WALL_X, 2, OFFICE_WALL_Z, post);
+        b.fill(OFFICE_WALL_X, 0, OFFICE_WALL_Z, BX1 - 1, 2, OFFICE_WALL_Z, post);
+        for (int z = BZ0 + 2; z < OFFICE_WALL_Z; z++) if (z % 4 != 0) b.set(OFFICE_WALL_X, 1, z, pane + "[north=true,south=true]");
+        for (int x = OFFICE_WALL_X + 1; x < BX1 - 1; x++) if (x % 4 != 0) b.set(x, 1, OFFICE_WALL_Z, pane + "[east=true,west=true]");
+        for (int y = 0; y <= 1; y++) for (int z = 17; z <= 18; z++) b.air(OFFICE_WALL_X, y, z);   // its door
+        b.fill(OFFICE_WALL_X + 1, -1, BZ0 + 1, BX1 - 1, -1, OFFICE_WALL_Z - 1, s == 1 ? "minecraft:oak_planks" : s >= 5 ? "minecraft:dark_oak_planks" : "minecraft:spruce_planks");
+        machine(b, st, Role.DESK, 0, OFFICE_X, OFFICE_X, OFFICE_Z - 1, OFFICE_Z + 1, 0);
+        b.prop(OFFICE_X + 0.5, OFFICE_Z + 0.5, "factory_office", 90);
+        labels.add(new Label(OFFICE_X + 0.5, 2.9, OFFICE_Z + 0.5, 0, "<white>" + Role.DESK.word, 0.8f, 0x66000000, true));
+
+        // the clutter of the stage
+        if (s == 1) {
+            // drums, broken crates, cobwebs in the corners, a leaking pipe
+            for (int[] d : new int[][]{{BX0 + 1, BZ0 + 1}, {BX0 + 2, BZ0 + 1}, {BX0 + 1, BZ0 + 2}, {33, BZ1 - 1}, {34, BZ1 - 1}}) b.set(d[0], 0, d[1], "minecraft:cauldron");
+            for (int[] d : new int[][]{{BX0 + 1, 20}, {BX0 + 1, 21}, {BX0 + 2, 21}}) b.set(d[0], 0, d[1], "minecraft:oak_slab[type=bottom]");
+            b.set(BX0 + 1, 1, 21, "minecraft:barrel[facing=up]");
+            for (int[] d : new int[][]{{BX0 + 1, BZ0 + 1}, {BX1 - 1, BZ0 + 1}, {BX0 + 1, BZ1 - 1}, {BX1 - 1, BZ1 - 1}, {14, BZ1 - 1}, {6, BZ0 + 1}})
+                b.set(d[0], WALL - 1, d[1], "minecraft:cobweb");
+            for (int z = BZ0 + 1; z <= BZ1 - 1; z++) b.set(BX1 - 1, WALL - 1, z, "minecraft:chain[axis=z]");
+            b.set(BX1 - 1, WALL - 2, 30, "minecraft:pointed_dripstone[vertical_direction=down,thickness=tip]");
+        } else {
+            b.set(BX0 + 1, 0, BZ0 + 1, "minecraft:cauldron");
+            b.set(BX0 + 2, 0, BZ0 + 1, "minecraft:cauldron");
+        }
+        if (s >= 3) {
+            // walkways marked along the lines, safety signs, extinguishers by the doors
+            for (int z = STOCK_Z1 + 2; z <= AISLE_Z0 - 1; z++) b.set(BX0 + 2, -1, z, "minecraft:lime_concrete");
+            for (int[] e : new int[][]{{SHUTTER_X0 - 1, BZ0 + 1}, {SHUTTER_X1 + 1, BZ0 + 1}, {BACK_X1 + 2, BZ1 - 1}, {BX0 + 1, BZ0 + 5}}) {
+                b.set(e[0], 0, e[1], "minecraft:red_concrete");
+                labels.add(new Label(e[0] + 0.5, 1.4, e[1] + 0.5, 0, "<red>소화기", 0.5f, 0x00000000, true));
+            }
+            labels.add(new Label(BX0 + 0.1, 3.2, 16.0, 270, "<yellow><b>안전 제일</b>", 1.6f, 0xCC2A2A2A, false));
+            labels.add(new Label(BX0 + 0.1, 3.2, 28.0, 270, "<white>정리 · 정돈 · 청결", 1.2f, 0xCC1E5E2E, false));
+            labels.add(new Label(14.0, 3.6, BZ1 - 0.1, 180, "<white><b>무재해 목표 365일</b>", 1.4f, 0xCC1F3A8A, false));
+        }
+        if (s >= 4) {
+            // the crane: runway beams along the walls, a bridge over the lines, its hook
+            for (int z = BZ0 + 1; z <= BZ1 - 1; z++) {
+                b.set(BX0 + 1, WALL, z, "minecraft:yellow_concrete");
+                b.set(22, WALL, z, "minecraft:yellow_concrete");
+            }
+            for (int x = BX0 + 1; x <= 22; x++) b.set(x, WALL, 24, "minecraft:yellow_concrete");
+            b.set(10, WALL - 1, 24, "minecraft:chain[axis=y]");
+            b.set(10, WALL - 2, 24, "minecraft:lightning_rod[facing=down]");
+            // LED strips hanging over each line
+            for (int i = 0; i < lines(s); i++) for (int z = INPUT_Z; z <= PALLET_Z; z += 3) b.set(LINE_X[i] + 3, WALL - 1, z, "minecraft:end_rod[facing=down]");
+        }
+        if (s >= 5) {
+            // the visitors' gallery along the left wall (up a stair), glass rail
+            for (int x = BX0 + 1; x <= BX0 + 2; x++) {
+                b.set(x, 0, 6, "minecraft:smooth_quartz_stairs[facing=south]");
+                b.set(x, 0, 7, "minecraft:smooth_quartz");
+                b.set(x, 1, 7, "minecraft:smooth_quartz_stairs[facing=south]");
+                b.fill(x, 0, 8, x, 1, 8, "minecraft:smooth_quartz");
+                b.set(x, 2, 8, "minecraft:smooth_quartz_stairs[facing=south]");
+                for (int z = 9; z <= 30; z++) b.set(x, 2, z, "minecraft:smooth_quartz_slab[type=top]");
+            }
+            for (int z = 9; z <= 30; z++) b.set(BX0 + 3, 3, z, "minecraft:glass_pane[north=true,south=true]");
+            labels.add(new Label(BX0 + 2.0, 4.6, 19.0, 0, "<aqua>견학로", 0.8f, 0x66000000, true));
+            // frames on the office wall: awards
+            labels.add(new Label(BX1 - 0.1, 2.0, 10.0, 90, "<gold><b>🏆 올해의 수출 기업</b>", 0.7f, 0xEE3B2A12, false));
+            labels.add(new Label(BX1 - 0.1, 2.0, 15.0, 90, "<gold><b>품질 인증</b>\n<gray>KS · ISO 9001", 0.7f, 0xEE3B2A12, false));
+        }
+    }
+
+    /** One line: the belt, ① 투입구, ② 가공기, ③ 포장대, ④ 적재 (3D pieces over barriers), its lane on the floor. */
+    private static void line(B b, List<Station> st, List<Label> labels, int i, int lx, String mark) {
+        // the lane on the floor: yellow lines either side, a dark strip under the belt
+        for (int z = INPUT_Z - 2; z <= PALLET_Z + 1; z++) {
+            b.set(lx - 3, -1, z, mark);
+            b.set(lx + 3, -1, z, mark);
+            b.set(lx, -1, z, "minecraft:polished_blackstone");
+            b.set(lx + 1, -1, z, "minecraft:polished_blackstone");
+        }
+        String hit = "minecraft:barrier";
+        b.fill(lx, 0, BELT_Z0, lx, 0, BELT_Z1, hit);   // only the belt itself: between the machines, room to stand on both sides
+        b.prop(lx + 0.5, (BELT_Z0 + BELT_Z1 + 1) / 2.0, "factory_conveyor", LINE_YAW, LINE_SCALE);
+        machine(b, st, Role.INPUT, i, lx - 2, lx + 1, INPUT_Z, INPUT_Z, 1);
+        b.prop(lx + 0.5, INPUT_Z + 0.5, "factory_hopper", LINE_YAW, MACHINE_SCALE);
+        machine(b, st, Role.PROCESS, i, lx - 1, lx + 1, PROCESS_Z, PROCESS_Z, 2);
+        b.prop(lx + 0.5, PROCESS_Z + 0.5, "factory_processor", LINE_YAW, MACHINE_SCALE);
+        machine(b, st, Role.PACK, i, lx - 2, lx + 2, PACK_Z, PACK_Z, 0);
+        b.prop(lx + 0.5, PACK_Z + 0.5, "factory_pack_table", LINE_YAW, MACHINE_SCALE);
+        b.fill(lx - 1, -1, PALLET_Z - 1, lx + 1, -1, PALLET_Z + 1, "minecraft:yellow_concrete");
+        machine(b, st, Role.PALLET, i, lx - 1, lx + 2, PALLET_Z - 1, PALLET_Z + 1, 0);
+        st.add(new Station(Role.PALLET, lx, -1, PALLET_Z, i));
+        b.prop(lx + 0.5, PALLET_Z + 0.5, "factory_pallet_bay", LINE_YAW, LINE_SCALE);
+        // signs: the line's number over ①; line 1's stations by name (the owner works them)
+        labels.add(new Label(lx + 0.5, 4.2, INPUT_Z + 0.5, 0, "<white><b>" + i + "번 라인</b>" + (i > 1 ? " <gray>(직원)" : ""), 1.0f, 0x88000000, true));
+        if (i == 1) {
+            for (Role r : List.of(Role.INPUT, Role.PROCESS, Role.PACK, Role.PALLET)) {
+                double y = switch (r) {
+                    case PROCESS -> 3.4;
+                    case INPUT -> 2.8;
+                    default -> 2.2;
+                };
+                int z = switch (r) {
+                    case INPUT -> INPUT_Z;
+                    case PROCESS -> PROCESS_Z;
+                    case PACK -> PACK_Z;
+                    default -> PALLET_Z;
+                };
+                labels.add(new Label(lx + 0.5, y, z + 0.5, 0, "<white>" + r.word, 0.8f, 0x66000000, true));
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------ outside: the stage's looks
+
+    private static void outside(B b, List<Label> labels, int s, String name, String color) {
+        labels.add(new Label((LEFT_X0 + LEFT_X1 + 1) / 2.0, 3.2, SHIP_Z0 + 2.5, 0, "<white><b>출하장</b>", 1.0f, 0x88000000, true));
+        labels.add(new Label((LEFT_X0 + LEFT_X1 + 1) / 2.0, 3.6, (YARD_Z0 + YARD_Z1 + 1) / 2.0, 0, "<white><b>출하 물품</b>", 1.0f, 0x88000000, true));
+        labels.add(new Label((LEFT_X0 + LEFT_X1 + 1) / 2.0, 2.6, (PARK_Z0 + PARK_Z1 + 1) / 2.0, 0, "<white>트럭 주차", 0.9f, 0x66000000, true));
+        if (s == 1) {
+            // the yard's junk: drums, a heap of old pallets, a broken cart
+            for (int[] d : new int[][]{{-6, 12}, {-6, 13}, {-5, 12}, {-7, 30}, {37, 12}, {37, 13}}) b.set(d[0], 0, d[1], "minecraft:cauldron");
+            for (int[] d : new int[][]{{-7, 18}, {-6, 18}, {-7, 19}}) b.set(d[0], 0, d[1], "minecraft:oak_slab[type=bottom]");
+            b.set(-7, 1, 18, "minecraft:oak_slab[type=bottom]");
+            b.set(37, 0, 30, "minecraft:composter");
+            b.set(37, 0, 31, "minecraft:hay_block");
+            b.set(-6, 0, 36, "minecraft:barrel[facing=up]");
+            // wooden posts with a bare bulb along the road
+            for (int z = 8; z <= 40; z += 16) {
+                b.fill(ROAD_X1 + 1, 0, z, ROAD_X1 + 1, 2, z, "minecraft:oak_fence");
+                b.set(ROAD_X1 + 1, 3, z, "minecraft:lantern[hanging=false]");
+            }
+            labels.add(new Label(ROAD_X1 + 1.5, 3.1, 0.5, 0, "<dark_gray>" + (name.isEmpty() ? "공장" : name), 0.7f, 0xCCC9B48A, true));
+            return;
+        }
+        // 2단계: a neat yard: planters by the doors
+        for (int x : new int[]{SHUTTER_X0 - 1, SHUTTER_X1 + 1}) {
+            b.set(x, 0, BZ0 - 1, "minecraft:potted_azalea_bush");
+        }
+        if (s >= 3) {
+            // street lamps along the road and the lane, flower beds in front and along the hall
+            for (int z = 6; z <= LANE_Z0 - 2; z += 8) lamp(b, ROAD_X1 + 1, z, s);
+            for (int x = ROAD_X1 + 6; x <= BX1; x += 10) lamp(b, x, LANE_Z1 + 1, s);
+            for (int x = -7; x <= BX1 - 1; x++) {
+                if (x >= SHUTTER_X0 - 1 && x <= SHUTTER_X1 + 1) continue;
+                b.set(x, -1, 2, "minecraft:grass_block");
+                b.set(x, -1, 3, "minecraft:grass_block");
+                b.set(x, 0, 3, flower(x));
+                if (Math.floorMod(x, 7) == 3) b.set(x, 0, 2, "minecraft:flowering_azalea");
+                b.set(x, 0, 4, "minecraft:smooth_stone_slab[type=bottom]");
+            }
+            for (int z = BZ0 + 2; z <= BZ1 - 2; z++) {
+                if (z == BZ0 + 3) continue;
+                b.set(-6, -1, z, "minecraft:grass_block");
+                if (z % 2 == 0) b.set(-6, 0, z, flower(z));
+            }
+            // the steel name sign by the gate
+            b.fill(ROAD_X1 + 2, 0, 1, ROAD_X1 + 2, 2, 1, "minecraft:polished_andesite_wall");
+            if (s < 5 && !name.isEmpty())
+                labels.add(new Label(ROAD_X1 + 2.5, 3.2, 1.5, 180, "<white><b>" + name + "</b>", 1.2f, 0xFF000000 | rgb(color), false));
+        }
+        if (s >= 4) {
+            // trees: a row along the right side, a few in front
+            for (int z = 5; z <= Z1 - 4; z += 6) tree(b, 37, z);
+            for (int x : new int[]{-2, 22}) tree(b, x, 2);
+            // benches on the lawn
+            for (int z : new int[]{14, 26}) {
+                b.set(37, 0, z, "minecraft:spruce_stairs[facing=east]");
+                b.set(37, 0, z + 1, "minecraft:spruce_stairs[facing=east]");
+            }
+            // the guard booth by the gate and its barrier arm (up)
+            int gx0 = LEFT_X0, gx1 = LEFT_X0 + 3, gz0 = 1, gz1 = 3;
+            b.fill(gx0, -1, gz0, gx1, -1, gz1, "minecraft:smooth_stone");
+            for (int y = 0; y <= 2; y++) {
+                for (int x = gx0; x <= gx1; x++) for (int z : new int[]{gz0, gz1}) b.set(x, y, z, y == 1 ? "minecraft:glass" : "minecraft:white_concrete");
+                b.set(gx0, y, 2, y == 1 ? "minecraft:glass" : "minecraft:white_concrete");
+                b.set(gx1, y, 2, y == 1 ? "minecraft:glass" : "minecraft:white_concrete");
+            }
+            b.air(gx1, 0, 2);
+            b.air(gx1, 1, 2);
+            b.fill(gx0, 3, gz0, gx1, 3, gz1, "minecraft:blue_concrete");
+            b.set(gx0 + 1, 0, 2, "minecraft:spruce_slab[type=top]");
+            for (int y = 0; y <= 5; y++) b.set(ROAD_X0 - 1, y, 1, y == 0 ? "minecraft:yellow_concrete" : y % 2 == 1 ? "minecraft:red_concrete" : "minecraft:white_concrete");
+            labels.add(new Label(gx0 + 2.0, 3.8, 2.0, 0, "<white>경비실", 0.7f, 0x66000000, true));
+        }
+        if (s >= 5) {
+            // the fountain in front of the hall
+            for (int x = 3; x <= 7; x++) for (int z = 1; z <= 4; z++) {
+                boolean rim = x == 3 || x == 7 || z == 1 || z == 4;
+                if (rim) b.set(x, 0, z, "minecraft:smooth_quartz_slab[type=bottom]");
+                else {
+                    b.set(x, -1, z, "minecraft:water");
+                    b.air(x, 0, z);
+                }
+            }
+            b.set(5, -1, 2, "minecraft:quartz_pillar");
+            b.set(5, 0, 2, "minecraft:quartz_pillar");
+            b.set(5, 1, 2, "minecraft:sea_lantern");
+            b.set(5, -2, 3, "minecraft:sea_lantern");
+            // flags on three poles: the company's colour, white, blue
+            String[] flags = {wool(color), "minecraft:white_wool", "minecraft:blue_wool"};
+            for (int i = 0; i < 3; i++) {
+                int x = 26 + i * 4;
+                b.fill(x, 0, 2, x, 6, 2, "minecraft:end_rod[facing=up]");
+                b.set(x + 1, 5, 2, flags[i]);
+                b.set(x + 2, 5, 2, flags[i]);
+                b.set(x + 1, 4, 2, flags[i]);
+                b.set(x + 2, 4, 2, flags[i]);
+            }
+            // the sign tower by the gate: white stone and light, the name on it
+            for (int y = 0; y <= 9; y++) for (int x = ROAD_X1 + 2; x <= ROAD_X1 + 3; x++) b.set(x, y, 1, y % 3 == 2 ? "minecraft:sea_lantern" : "minecraft:smooth_quartz");
+            b.air(ROAD_X1 + 2, 0, 1);
+            b.set(ROAD_X1 + 2, 0, 1, "minecraft:smooth_quartz");
+            if (!name.isEmpty()) labels.add(new Label(ROAD_X1 + 3.0, 7.0, 0.94, 180, "<white><b>" + name + "</b>", 1.5f, 0xFF000000 | rgb(color), false));
+            // stones and a flower path on the lawn
+            for (int z = 2; z <= Z1 - 2; z += 2) {
+                b.set(36, -1, z, "minecraft:polished_andesite");
+                b.set(38, 0, z, flower(z + 1));
+            }
+            for (int[] r : new int[][]{{38, 9}, {36, 21}, {38, 33}, {-7, 24}}) {
+                b.set(r[0], 0, r[1], "minecraft:mossy_cobblestone");
+                b.set(r[0], 0, r[1] + 1, "minecraft:andesite_slab[type=bottom]");
+            }
+        }
+    }
+
+    private static void lamp(B b, int x, int z, int s) {
+        b.fill(x, 0, z, x, 2, z, s >= 4 ? "minecraft:polished_blackstone_wall" : "minecraft:polished_andesite_wall");
+        b.set(x, 3, z, s >= 4 ? "minecraft:sea_lantern" : "minecraft:lantern[hanging=false]");
+    }
+
+    private static void tree(B b, int x, int z) {
+        b.set(x, -1, z, "minecraft:grass_block");
+        for (int y = 0; y <= 2; y++) b.set(x, y, z, "minecraft:oak_log[axis=y]");
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+            if (x + dx >= X1 || x + dx <= X0) continue;
+            b.set(x + dx, 3, z + dz, "minecraft:oak_leaves[persistent=true]");
+            if (dx == 0 || dz == 0) b.set(x + dx, 4, z + dz, "minecraft:oak_leaves[persistent=true]");
+        }
+        b.set(x, 3, z, "minecraft:oak_log[axis=y]");
+    }
+
+    private static String flower(int k) {
+        return switch (Math.floorMod(k, 5)) {
+            case 0 -> "minecraft:poppy";
+            case 1 -> "minecraft:dandelion";
+            case 2 -> "minecraft:azure_bluet";
+            case 3 -> "minecraft:oxeye_daisy";
+            default -> "minecraft:cornflower";
+        };
+    }
+
+    // ------------------------------------------------------------------------------------------ colours
+
+    private static final String[] DYES = {"white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan",
+            "purple", "blue", "brown", "green", "red", "black"};
+    private static final int[] DYE_RGB = {0xCFD5D6, 0xE06100, 0xA9309F, 0x2389C6, 0xF0AF15, 0x5EA818, 0xD5658E, 0x36393D, 0x7D7D73, 0x157788,
+            0x641F9C, 0x2C2E8F, 0x603B1F, 0x495B24, 0x8E2020, 0x080A0F};
+
+    /** The dye nearest a colour (#rrggbb). */
+    static String dye(String hex) {
+        int c = rgb(hex), best = 0;
+        long bestD = Long.MAX_VALUE;
+        for (int i = 0; i < DYES.length; i++) {
+            int dr = ((c >> 16) & 0xFF) - ((DYE_RGB[i] >> 16) & 0xFF), dg = ((c >> 8) & 0xFF) - ((DYE_RGB[i] >> 8) & 0xFF), db = (c & 0xFF) - (DYE_RGB[i] & 0xFF);
+            long d = (long) dr * dr + (long) dg * dg + (long) db * db;
+            if (d < bestD) {
+                bestD = d;
+                best = i;
+            }
+        }
+        return DYES[best];
+    }
+
+    static String concrete(String hex) {
+        return "minecraft:" + dye(hex) + "_concrete";
+    }
+
+    static String wool(String hex) {
+        return "minecraft:" + dye(hex) + "_wool";
     }
 
     /** #rrggbb as 0xrrggbb (white when it is not one). */
@@ -656,91 +951,33 @@ public final class FactoryLayout {
         }
     }
 
-    /** The 2동 (포장동) of the 증축 (left of 1동, x {@value #AX0} .. {@value #AX1}), the covered belt between them, the 출하장 canopy. */
-    public static final int AX0 = -22, AX1 = -15, AZ0 = 14, AZ1 = 25, AWALL = 4;
-
-    private static void annex(B b) {
-        b.fill(AX0, -1, AZ0, AX1, -1, AZ1, "minecraft:smooth_stone");
-        for (int y = 0; y <= AWALL; y++) {
-            for (int x = AX0; x <= AX1; x++) for (int z : new int[]{AZ0, AZ1}) b.set(x, y, z, wall(x, y));
-            for (int z = AZ0 + 1; z < AZ1; z++) for (int x : new int[]{AX0, AX1}) b.set(x, y, z, wall(z, y));
-        }
-        for (int x = AX0; x <= AX1; x++) b.set(x, 0, AZ0, Math.floorMod(x, 2) == 0 ? "minecraft:yellow_concrete" : "minecraft:black_concrete");
-        for (int z = AZ0 + 2; z <= AZ1 - 2; z++) if (z % 3 != 0) b.set(AX0, 2, z, "minecraft:light_gray_stained_glass_pane[north=true,south=true]");
-        // a flat blue roof with an iron trim, lamps under it
-        b.fill(AX0 - 1, AWALL + 1, AZ0 - 1, AX1 + 1, AWALL + 1, AZ1 + 1, "minecraft:blue_concrete");
-        for (int z = AZ0 + 2; z <= AZ1 - 2; z += 4) b.set((AX0 + AX1) / 2, AWALL + 1, z, "minecraft:sea_lantern");
-        // the belt from 1동: openings in both walls, a covered passage (glass sides, a slab roof), the belt on the floor
-        for (int z = 18; z <= 20; z++) {
-            for (int y = 0; y <= 2; y++) {
-                b.blocks.remove(B.key(AX1, y, z));
-                b.blocks.remove(B.key(BX0, y, z));
-            }
-            for (int x = AX1; x <= BX0; x++) b.set(x, -1, z, z == 19 ? "minecraft:polished_blackstone" : "minecraft:smooth_stone");
-        }
-        for (int x = AX1 + 1; x < BX0; x++) {
-            for (int y = 0; y <= 2; y++) {
-                b.set(x, y, 17, "minecraft:light_gray_stained_glass_pane[east=true,west=true]");
-                b.set(x, y, 21, "minecraft:light_gray_stained_glass_pane[east=true,west=true]");
-            }
-            b.fill(x, 3, 17, x, 3, 21, "minecraft:blue_concrete");
-        }
-        // inside: the belt runs on to a 대기 선반 (shelves of crates) and a second packing table
-        for (int x = AX0 + 2; x < AX1; x++) b.set(x, -1, 19, "minecraft:polished_blackstone");
-        for (int x = AX0 + 1; x <= AX0 + 5; x++) {
-            b.set(x, 0, AZ1 - 1, "minecraft:spruce_slab[type=top]");
-            b.set(x, 1, AZ1 - 1, "minecraft:barrel[facing=up]");
-            b.set(x, 2, AZ1 - 1, "minecraft:spruce_slab[type=bottom]");
-        }
-        for (int x = AX0 + 2; x <= AX0 + 4; x++) b.set(x, 0, AZ0 + 2, "minecraft:barrier");
-        b.prop(AX0 + 3.5, AZ0 + 2.5, "factory_pack_table", 0);
-        // the 출하장 canopy: four posts, a glass roof over the yellow box (a truck stands under it; the company's sign
-        // on the gable shows through it), a blue trim on its sides, two lanterns hung from it
-        for (int x : new int[]{-5, 4}) for (int z : new int[]{2, 10}) b.fill(x, 0, z, x, 4, z, "minecraft:polished_andesite_wall");
-        b.fill(-5, 5, 2, 4, 5, 10, "minecraft:light_blue_stained_glass");
-        b.fill(-5, 5, 2, -5, 5, 10, "minecraft:blue_concrete");
-        b.fill(4, 5, 2, 4, 5, 10, "minecraft:blue_concrete");
-        b.set(-4, 4, 6, "minecraft:lantern[hanging=true]");
-        b.set(3, 4, 6, "minecraft:lantern[hanging=true]");
-    }
-
-    private static Station first(List<Station> st, Role r) {
-        for (Station s : st) if (s.role() == r) return s;
-        throw new IllegalStateException(r.name());
-    }
-
-    /** A wall panel: grey footing, white panels with a light grey seam every 2. */
     /**
      * How far a block of the front (or back) wall is from its nearer corner: the seams and the hazard stripe go by it, so
-     * the two halves mirror each other about the shutter (DECOR 7; before, the left corner was white and the right grey).
+     * the two halves mirror each other about the shutter.
      */
     static int mirror(int x) {
         return Math.min(x - BX0, BX1 - x);
     }
 
-    private static String wall(int along, int y) {
-        if (y == 0) return "minecraft:gray_concrete";
-        return Math.floorMod(along, 2) == 0 ? "minecraft:white_concrete" : "minecraft:light_gray_concrete";
-    }
-
     // ------------------------------------------------------------------------------------------ the lot on the chunk grid
 
-    /** How the lot lies: 3 chunks across its front, 2 deep. */
-    public static final int CHUNKS_WIDE = 3, CHUNKS_DEEP = 2;
+    /** How the lot lies: 4 chunks across its front, 3 deep. */
+    public static final int CHUNKS_WIDE = 4, CHUNKS_DEEP = 3;
 
     /**
      * The chunks a lot takes when its gate is in the chunk (cx, cz), facing that way (0 south .. 3 east: the way someone
-     * at the gate looks in): the gate's chunk is the middle of the front row.
+     * at the gate looks in): the gate's chunk is the second of the front row.
      */
     public static List<long[]> lotChunks(int cx, int cz, int facing) {
         List<long[]> out = new ArrayList<>();
         int f = Math.floorMod(facing, 4);
-        for (int across = -1; across <= 1; across++) {
+        for (int across = -1; across <= 2; across++) {
             for (int deep = 0; deep < CHUNKS_DEEP; deep++) {
                 long x, z;
                 switch (f) {
-                    case 0 -> { x = cx + across; z = cz + deep; }
-                    case 1 -> { x = cx - deep; z = cz + across; }
+                    // (the lot's right, as HallLayout.Site turns it: facing 0 = west, 1 = north, 2 = east, 3 = south)
+                    case 0 -> { x = cx - across; z = cz + deep; }
+                    case 1 -> { x = cx - deep; z = cz - across; }
                     case 2 -> { x = cx + across; z = cz - deep; }
                     default -> { x = cx + deep; z = cz + across; }
                 }

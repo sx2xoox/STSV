@@ -73,6 +73,8 @@ public final class FactoryBuilder {
     private final IntConsumer progress;
     private final boolean removing;
     private FactoryLayout.Layout layout;
+    /** the land this job works on (null: the layout's) */
+    private HallLayout.Box lotBox;
     private Consumer<Built> built;
     private Consumer<Integer> removed;
     private final List<Op> ops = new ArrayList<>();
@@ -145,7 +147,8 @@ public final class FactoryBuilder {
     public static FactoryBuilder remove(Plugin plugin, UUID owner, HallLayout.Site site, boolean big, Path undo, HallBuilder.Settings settings,
                                         IntConsumer progress, Consumer<Integer> done) throws IOException {
         FactoryBuilder b = new FactoryBuilder(plugin, owner, site, undo, settings, progress, true);
-        b.layout = big ? FactoryLayout.of(FactoryLayout.BIG_STAGE, true) : FactoryLayout.of(1);
+        b.layout = FactoryLayout.of(1);
+        b.lotBox = big ? FactoryLayout.BOUNDS : FactoryLayout.OLD_BOUNDS;
         b.removed = done;
         if (undo != null && Files.exists(undo)) {
             List<String> lines = Files.readAllLines(undo, StandardCharsets.UTF_8);
@@ -188,12 +191,12 @@ public final class FactoryBuilder {
 
     /** The chunks a factory's bounds touch. */
     public static List<long[]> chunks(HallLayout.Site site) {
-        return chunks(site, false);
+        return chunks(site, true);
     }
 
-    /** The chunks of a factory's lot: the first 3 x 2, or grown (big) 4 x 3. */
+    /** The chunks of a factory's lot: 4 x 3 (big), or the old 3 x 2 one a factory from before DECOR 8 may still stand on. */
     public static List<long[]> chunks(HallLayout.Site site, boolean big) {
-        int[] b = site.box((big ? FactoryLayout.of(FactoryLayout.BIG_STAGE, true) : FactoryLayout.of(1)).bounds());
+        int[] b = site.box(big ? FactoryLayout.BOUNDS : FactoryLayout.OLD_BOUNDS);
         List<long[]> out = new ArrayList<>();
         for (int cx = b[0] >> 4; cx <= b[3] >> 4; cx++) for (int cz = b[2] >> 4; cz <= b[5] >> 4; cz++) out.add(new long[]{cx, cz});
         return out;
@@ -223,7 +226,7 @@ public final class FactoryBuilder {
 
     /** The chunks this job works in: the layout's lot. */
     private List<long[]> lot() {
-        int[] b = site.box(layout.bounds());
+        int[] b = site.box(lotBox != null ? lotBox : layout.bounds());
         List<long[]> out = new ArrayList<>();
         for (int cx = b[0] >> 4; cx <= b[3] >> 4; cx++) for (int cz = b[2] >> 4; cz <= b[5] >> 4; cz++) out.add(new long[]{cx, cz});
         return out;
