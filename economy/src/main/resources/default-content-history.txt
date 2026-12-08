@@ -1052,6 +1052,7 @@ bceb0c402f2a9d2ea61ee6013e06d537fb3cccd1 economy/events.yml
 5b1dd679ec6b16c0f4051d411ceacc9423e516f3 economy/factory.yml
 96fd779e009c3e9d90b7d94267878bb2c7252427 economy/factory.yml
 a47dea14b0366fff8b7c89a0f73a138227b8dd29 economy/factory.yml
+bcd600adcfb40062cd7ded22ce0a5b2c8bccbdcf economy/factory.yml
 dc2a6b6e6ba260b3adb73662478159714eb9b154 economy/factory.yml
 f77df246a17425c2734b5a8fe790d7440d4f295b economy/factory.yml
 046d9ed876421f1af2893a0258664a37a74f5465 economy/fish.yml
@@ -1118,6 +1119,7 @@ ecc2163f4e4fe293972072dc3480313c9aca2049 economy/items/crops.yml
 d0fedf965301d014834a706d9995189b0daa1564 economy/items/drivers.yml
 f80268540068bc8be1c581b9b7bea9614afee37b economy/items/drivers.yml
 1b851c1d4450e90446160f620ed957577e37c630 economy/items/factory.yml
+3e581243a96a24f13a4e8bde3fdd63424cecfa8a economy/items/factory.yml
 5866772478fbb936c04fadb1fab7b5ff2ec2ed75 economy/items/factory.yml
 59f523c6a8d315b1e0cbf9bfc170b7fd44a57a84 economy/items/factory.yml
 772623e2a66d66fdc62c25af8977e7456c08cec2 economy/items/factory.yml
@@ -1403,6 +1405,7 @@ e1c96b81524e1aec79354163933f7556164b468b economy/menus/requests.yml
 bcf1502a90b3f21d2de15aedade012da92426ca1 economy/menus/shop.yml
 c5e44327d68a3c5821fcefc4ca747e9bfb18a45b economy/menus/shop.yml
 f1934c32be48457d7b5fd939d463fef995bed9db economy/menus/shop.yml
+b3247b2a22849ccd879b3391bea5dbb82381201b economy/menus/staff.yml
 c89368821d7b63b653cc41b0b75c1606cd53f693 economy/menus/stall.yml
 fff6a997a3b161fd0c0e8142aef7f2a246f69cf3 economy/menus/stamps.yml
 1140b7ab5c1b7a7ec97bd91dba3fcfc8317e230d economy/menus/stocks.yml
