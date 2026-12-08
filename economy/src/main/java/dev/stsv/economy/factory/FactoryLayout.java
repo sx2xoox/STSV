@@ -281,7 +281,7 @@ public final class FactoryLayout {
             b.set(x, -1, LINE_Z + 1, "minecraft:polished_blackstone");
         }
         // the belt: one long conveyor from ① to ④ (barriers under it: nobody walks through the belt)
-        b.fill(BELT_X0, 0, LINE_Z - 1, BELT_X1, 0, LINE_Z + 1, hit);
+        b.fill(BELT_X0, 0, LINE_Z, BELT_X1, 0, LINE_Z, hit);   // only the belt itself: between the machines, room to stand on both sides
         b.prop((BELT_X0 + BELT_X1 + 1) / 2.0, LINE_Z + 0.5, "factory_conveyor", LINE_YAW, LINE_SCALE);
         // ① 투입구: the feed hopper over the belt's start
         machine(b, st, Role.INPUT, INPUT_X - 1, INPUT_X + 1, LINE_Z - 2, LINE_Z + 1, 1);
@@ -382,7 +382,7 @@ public final class FactoryLayout {
     }
 
     /** Which look of the line a factory standing in the world has (Company more "decor"): 3 = the line across the hall. */
-    public static final String DECOR = "3";
+    public static final String DECOR = "4";
 
     /**
      * What turns a factory built before today's line into today's, without building the whole lot again: 1동 (walls,

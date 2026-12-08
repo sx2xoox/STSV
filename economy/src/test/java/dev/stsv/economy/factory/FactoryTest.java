@@ -235,6 +235,13 @@ class FactoryTest {
         for (FactoryLayout.Station s : l.stations()) {
             if (s.y() >= 0) assertEquals("minecraft:barrier", blocks.get(s.x() + "," + s.y() + "," + s.z()), "a station under a piece: " + s);
         }
+        // between the machines there is room to stand on both sides of the belt (only the belt itself is blocked)
+        for (int x : new int[]{FactoryLayout.INPUT_X - 2, FactoryLayout.PROCESS_X - 2, FactoryLayout.PACK_X - 2})
+            for (int z : new int[]{FactoryLayout.LINE_Z - 1, FactoryLayout.LINE_Z + 1}) {
+                assertNull(blocks.get(x + ",0," + z), "room to stand at " + x + "," + z);
+                assertNull(blocks.get(x + ",1," + z), "room to stand at " + x + "," + z);
+            }
+        assertEquals("minecraft:barrier", blocks.get((FactoryLayout.INPUT_X - 2) + ",0," + FactoryLayout.LINE_Z), "the belt");
         // the shutter is open (4 high) and the yard in front of it is free to the 출하장
         for (int x = FactoryLayout.SHUTTER_X0; x <= FactoryLayout.SHUTTER_X1; x++)
             for (int y = 0; y <= 3; y++) assertNull(blocks.get(x + "," + y + "," + FactoryLayout.BZ0), "shutter " + x + "," + y);

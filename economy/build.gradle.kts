@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "dev.stsv"
-version = "3.167.0"
+version = "3.168.0"
 
 repositories {
     mavenCentral()

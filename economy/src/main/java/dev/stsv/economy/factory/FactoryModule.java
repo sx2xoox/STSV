@@ -2251,14 +2251,11 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         }
     }
 
-    /**
-     * Is the line working now (its belt runs, goods ride it): a pallet on the line not yet full, not paused, and someone
-     * running it (the owner on; from 2단계 the line by itself, as long as it runs).
-     */
-    boolean lineRuns(Company c) {
-        if (!c.work.busy() || c.work.full() || c.paused) return false;
+    /** Is a batch in the 가공기 now: its owner at the lever, or the automatic line running with a batch to process? */
+    boolean processing(Company c) {
+        for (Gauging g : gauges.values()) if (g.company == c) return true;
         FactorySpec.Stage st = spec.stage(c.stage);
-        return st.auto() ? running(c, st) : Bukkit.getPlayer(c.boss) != null;
+        return st.auto() && !c.paused && c.work.processRefusal(shelf(c)) == null && running(c, st);
     }
 
     /** Is this company's automatic line running now: its owner on, or away within the stage's hours? */

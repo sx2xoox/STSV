@@ -6,6 +6,8 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.ItemDisplay;
@@ -17,33 +19,65 @@ import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
- * The line seen working (README "회사 · 공장"): while a pallet is on the line and the line runs, its conveyor is the
- * running model (factory_conveyor_run: the cleats slide) and the goods ride it from ① to ④: the job's goods to the
- * 가공기 and on to the 포장대, boxes after it, onto the 적재 칸. Displays only, never saved, only while someone is near.
+ * The line seen working (README "회사 · 공장"): the goods on the belt show where the pallet's work is, step by step. A
+ * batch waits under ① 투입구, goes into ② 가공기 while it is processed (the 가공기 shows its working model, smokes and
+ * hums), comes out finished and waits at ③ 포장대; packed, it is a box that rides to ④ and onto the pallet. The belt
+ * runs only while something rides it. Displays only, never saved, only while someone is near.
  */
 final class FactoryBelt {
 
-    /** How far the goods ride a second (blocks), how often a new one comes (seconds), how near someone must be. */
-    private static final double STEP = 1.0, NEAR = 40;
-    private static final int EVERY = 2;
+    private static final double NEAR = 40;
+    /** How many finished batches stand in line before the 포장대 (the shelf may hold more). */
+    private static final int QUEUE = 3;
     private static final NamespacedKey BELT = new NamespacedKey("economy", "model/factory_conveyor"),
-            BELT_RUN = new NamespacedKey("economy", "model/factory_conveyor_run");
+            BELT_RUN = new NamespacedKey("economy", "model/factory_conveyor_run"),
+            KILN = new NamespacedKey("economy", "model/factory_processor"),
+            KILN_RUN = new NamespacedKey("economy", "model/factory_processor_run");
+
+    /** Where the goods stop (lot x, on the belt): under ①, in ②, out of ②, in line before ③, under ③, on ④. */
+    static final double WAIT_X = FactoryLayout.INPUT_X - 0.9, IN_X = FactoryLayout.PROCESS_X + 0.5,
+            QUEUE_X = FactoryLayout.PACK_X + 1.9, QUEUE_STEP = 0.55, PACK_AT = FactoryLayout.PACK_X + 0.5,
+            END_X = FactoryLayout.PALLET_X + 1.2;
 
     private final FactoryModule m;
-    /** a company's key: the goods on its belt (lot x of each), whether its belt shows running, its clock */
     private final Map<UUID, Run> runs = new HashMap<>();
 
+    /** One piece on the belt: its display, where it stands, when it may go (the tick its ride ends). */
+    private static final class Piece {
+        final ItemDisplay d;
+        double x;
+        int until;
+        boolean leaving;
+
+        Piece(ItemDisplay d, double x) {
+            this.d = d;
+            this.x = x;
+        }
+    }
+
     private static final class Run {
-        final List<ItemDisplay> goods = new ArrayList<>();
-        final List<Double> at = new ArrayList<>();
-        Boolean belt;
+        Piece waiting, inside;
+        final List<Piece> queue = new ArrayList<>(), leaving = new ArrayList<>();
+        /** the counts last seen: batches processed, on the shelf; the pallet they were for (its raw value) */
+        int processed = -1, shelf;
+        long load;
+        Boolean belt, kiln;
         int clock;
-        String look;
+
+        List<Piece> all() {
+            List<Piece> l = new ArrayList<>(queue);
+            l.addAll(leaving);
+            if (waiting != null) l.add(waiting);
+            if (inside != null) l.add(inside);
+            return l;
+        }
     }
 
     FactoryBelt(FactoryModule m) {
@@ -52,48 +86,44 @@ final class FactoryBelt {
 
     /** Once a second. */
     void tick(Iterable<Company> companies) {
-        java.util.Set<UUID> seen = new java.util.HashSet<>();
+        Set<UUID> seen = new HashSet<>();
         for (Company c : companies) {
             seen.add(c.owner);
             Run r = runs.computeIfAbsent(c.owner, k -> new Run());
             World w = c.site == null ? null : Bukkit.getWorld(c.site.world());
             if (w == null || m.isBuilding(c) || !near(c, w)) {
-                clearGoods(r);
-                r.belt = null;   // looked at again when someone comes
+                clear(r);
+                r.belt = r.kiln = null;   // looked at again when someone comes
                 continue;
             }
-            boolean on = m.lineRuns(c);
-            if (r.belt == null || r.belt != on) {
-                belt(c, w, on);
-                r.belt = on;
-            }
-            if (!on) {
-                clearGoods(r);
-                continue;
-            }
-            ride(c, w, r);
+            r.clock++;
+            step(c, w, r);
         }
         for (UUID u : new ArrayList<>(runs.keySet())) {
-            if (!seen.contains(u)) clearGoods(runs.remove(u));
+            if (!seen.contains(u)) clear(runs.remove(u));
         }
     }
 
     /** Everything off (the plugin stops). */
     void clearAll() {
-        for (Run r : runs.values()) clearGoods(r);
+        for (Run r : runs.values()) clear(r);
         runs.clear();
     }
 
     /** A company's goods off (its factory is rebuilt or gone); its belt is looked at again. */
     void reset(UUID owner) {
         Run r = runs.remove(owner);
-        if (r != null) clearGoods(r);
+        if (r != null) clear(r);
     }
 
-    private static void clearGoods(Run r) {
-        r.goods.forEach(Entity::remove);
-        r.goods.clear();
-        r.at.clear();
+    private static void clear(Run r) {
+        for (Piece p : r.all()) p.d.remove();
+        r.queue.clear();
+        r.leaving.clear();
+        r.waiting = r.inside = null;
+        r.processed = -1;
+        r.shelf = 0;
+        r.load = 0;
     }
 
     private boolean near(Company c, World w) {
@@ -106,58 +136,201 @@ final class FactoryBelt {
         return false;
     }
 
-    /** The conveyor pieces show the running model (on) or the still one. */
-    private void belt(Company c, World w, boolean on) {
-        NamespacedKey want = on ? BELT_RUN : BELT;
+    /** Brings the pieces to what the line's counts say, moving the ones there rather than making new ones. */
+    private void step(Company c, World w, Run r) {
+        FactoryWork work = c.work;
+        HallLayout.Site s = c.site;
+        // the boxes that reached the pallet go into it
+        for (var it = r.leaving.iterator(); it.hasNext(); ) {
+            Piece p = it.next();
+            if (r.clock < p.until) continue;
+            p.d.remove();
+            it.remove();
+        }
+        if (!work.busy() || r.processed > work.processed || r.load != work.value) {
+            // no pallet on the line, or a new one: start over (what was on the belt went into the last pallet)
+            for (Piece p : r.all()) if (!r.leaving.contains(p)) p.d.remove();
+            r.queue.clear();
+            r.waiting = r.inside = null;
+            r.processed = work.busy() ? 0 : -1;
+            r.shelf = 0;
+            r.load = work.value;
+            if (work.busy() && work.processed > 0) {
+                // (seen first mid-way: show the finished batches already waiting, quietly)
+                r.processed = work.processed;
+                for (int i = 0; i < Math.min(QUEUE, work.shelf); i++) r.queue.add(spawn(w, s, queueX(i), goods(c), true));
+                r.shelf = work.shelf;
+            }
+        }
+        boolean moving = false;
+        if (work.busy()) {
+            // ② finished a batch: it comes out finished and joins the line before ③
+            while (r.processed < work.processed) {
+                r.processed++;
+                Piece p = r.inside != null ? r.inside : r.waiting != null ? r.waiting : spawn(w, s, IN_X, goods(c), false);
+                if (p == r.inside) r.inside = null;
+                else if (p == r.waiting) r.waiting = null;
+                finished(p.d);
+                if (r.queue.size() < QUEUE) {
+                    r.queue.add(p);
+                    move(w, s, p, queueX(r.queue.size() - 1), r.clock, 2);
+                } else {
+                    // the line before ③ is full: this one joins its end and stops showing
+                    move(w, s, p, queueX(QUEUE - 1), r.clock, 2);
+                    p.leaving = true;
+                    r.leaving.add(p);
+                }
+                Location out = at(w, s, FactoryLayout.PROCESS_X - 1.4, 0.6);
+                w.spawnParticle(Particle.CLOUD, out, 6, 0.2, 0.15, 0.2, 0.01);
+                w.playSound(out, Sound.BLOCK_PISTON_EXTEND, 0.35f, 1.4f);
+                moving = true;
+            }
+            // ③ packed the shelf: what stood before it are boxes now, they ride to ④
+            if (work.shelf < r.shelf) {
+                int packed = r.shelf - work.shelf;
+                for (int i = 0; i < packed && !r.queue.isEmpty(); i++) {
+                    Piece p = r.queue.removeFirst();
+                    p.d.setItemStack(new ItemStack(Material.PACKED_MUD));
+                    look(p.d, 0.42f, false);
+                    p.d.teleport(spot(w, s, PACK_AT));
+                    move(w, s, p, END_X, r.clock, 3);
+                    p.leaving = true;
+                    r.leaving.add(p);
+                }
+                for (int i = 0; i < r.queue.size(); i++) move(w, s, r.queue.get(i), queueX(i), r.clock, 1);
+                moving = true;
+            } else if (work.shelf > r.shelf && r.queue.size() < Math.min(QUEUE, work.shelf)) {
+                // (finished by a step this did not see)
+                while (r.queue.size() < Math.min(QUEUE, work.shelf)) r.queue.add(spawn(w, s, queueX(r.queue.size()), goods(c), true));
+            }
+            r.shelf = work.shelf;
+            // ② working: the next batch goes in; it hums and smokes while it is in
+            int left = work.batches - work.processed;
+            boolean working = left > 0 && m.processing(c);
+            if (working && r.inside == null) {
+                Piece p = r.waiting != null ? r.waiting : spawn(w, s, WAIT_X, goods(c), false);
+                r.waiting = null;
+                r.inside = p;
+                move(w, s, p, IN_X, r.clock, 2);
+                moving = true;
+            }
+            int waitingWanted = left - (r.inside != null ? 1 : 0);
+            if (waitingWanted > 0 && r.waiting == null) {
+                // the next batch drops out of ①
+                Piece p = spawnAt(w, s, FactoryLayout.INPUT_X + 0.5, 0.9, goods(c), false);
+                r.waiting = p;
+                move(w, s, p, WAIT_X, r.clock, 1);
+                moving = true;
+            } else if (waitingWanted <= 0 && r.waiting != null) {
+                r.waiting.d.remove();
+                r.waiting = null;
+            }
+            if (working) {
+                Location stack = at(w, s, FactoryLayout.PROCESS_X + 0.2, 3.4);
+                w.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, stack, 1, 0.05, 0.05, 0.05, 0.01);
+                if (r.clock % 2 == 0) {
+                    Location window = at(w, s, FactoryLayout.PROCESS_X + 0.5, 1.8);
+                    w.spawnParticle(Particle.SMALL_FLAME, window, 2, 0.4, 0.2, 0.4, 0.0);
+                    w.playSound(window, Sound.BLOCK_BLASTFURNACE_FIRE_CRACKLE, 0.4f, 1.0f);
+                }
+                if (r.inside != null) shake(r.inside.d, r.clock);
+            }
+            kiln(c, w, r, working);
+        } else {
+            kiln(c, w, r, false);
+        }
+        for (Piece p : r.all()) if (r.clock < p.until) moving = true;
+        if (r.belt == null || r.belt != moving) {
+            swap(c, w, BELT, BELT_RUN, moving);
+            r.belt = moving;
+        }
+    }
+
+    private void kiln(Company c, World w, Run r, boolean on) {
+        if (r.kiln != null && r.kiln == on) return;
+        swap(c, w, KILN, KILN_RUN, on);
+        r.kiln = on;
+    }
+
+    private static double queueX(int i) {
+        return QUEUE_X + i * QUEUE_STEP;
+    }
+
+    /** A piece rides to lot x in this many seconds (the display slides there). */
+    private static void move(World w, HallLayout.Site s, Piece p, double x, int clock, int seconds) {
+        p.x = x;
+        p.until = clock + seconds;
+        p.d.setTeleportDuration(Math.min(59, seconds * 20));
+        p.d.teleport(spot(w, s, x));
+    }
+
+    /** These pieces of the factory (the belt, the 가공기) show their running model (on) or the still one. */
+    private void swap(Company c, World w, NamespacedKey still, NamespacedKey run, boolean on) {
+        NamespacedKey want = on ? run : still;
         for (Entity e : FactoryBuilder.tagged(w, c.owner, c.site)) {
             if (!(e instanceof ItemDisplay d)) continue;
             ItemStack it = d.getItemStack();
             if (it == null || !it.hasItemMeta() || !it.getItemMeta().hasItemModel()) continue;
             NamespacedKey k = it.getItemMeta().getItemModel();
-            if (!BELT.equals(k) && !BELT_RUN.equals(k) || want.equals(k)) continue;
+            if (!still.equals(k) && !run.equals(k) || want.equals(k)) continue;
             ItemStack shown = it.clone();
             shown.editMeta(meta -> meta.setItemModel(want));
             d.setItemStack(shown);
         }
     }
 
-    /** The goods ride on a block; one comes on at ① every few seconds; at ④ they go into the pallet. */
-    private void ride(Company c, World w, Run r) {
-        HallLayout.Site s = c.site;
-        double end = FactoryLayout.PALLET_X + 0.9, start = FactoryLayout.INPUT_X + 0.5;
-        for (int i = r.goods.size() - 1; i >= 0; i--) {
-            ItemDisplay d = r.goods.get(i);
-            double x = r.at.get(i) - STEP;
-            if (!d.isValid() || x < end) {
-                d.remove();
-                r.goods.remove(i);
-                r.at.remove(i);
-                continue;
-            }
-            r.at.set(i, x);
-            boolean boxed = x < FactoryLayout.PACK_X + 0.5;
-            if (boxed && d.getItemStack().getType() != Material.BARREL) d.setItemStack(new ItemStack(Material.BARREL));
-            d.teleport(spot(w, s, x));
-        }
-        if (r.clock++ % EVERY != 0) return;
-        ItemStack goods = goods(c);
-        Location at = spot(w, s, start);
+    private static Piece spawn(World w, HallLayout.Site s, double x, ItemStack goods, boolean finished) {
+        return spawnAt(w, s, x, 0, goods, finished);
+    }
+
+    /** A piece at lot x, this high over the belt. */
+    private static Piece spawnAt(World w, HallLayout.Site s, double x, double up, ItemStack goods, boolean finished) {
+        double[] q = s.at(x, BELT_TOP + up, FactoryLayout.LINE_Z + 0.5);
+        Location at = new Location(w, q[0], q[1], q[2], s.yaw(FactoryLayout.LINE_YAW), 0);
         ItemDisplay d = w.spawn(at, ItemDisplay.class, e -> {
             e.setPersistent(false);
             e.setItemStack(goods);
             e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
-            e.setTransformation(new Transformation(new Vector3f(0, 0.22f, 0), new Quaternionf(), new Vector3f(0.45f, 0.45f, 0.45f), new Quaternionf()));
-            e.setTeleportDuration(20);
             e.setViewRange(0.5f);
+            look(e, 0.45f, false);
         });
-        r.goods.add(d);
-        r.at.add(start);
+        if (finished) finished(d);
+        return new Piece(d, x);
+    }
+
+    /** Out of ② the goods look done: they shine and sit as a neat tray. */
+    private static void finished(ItemDisplay d) {
+        ItemStack it = d.getItemStack().clone();
+        it.editMeta(meta -> meta.setEnchantmentGlintOverride(true));
+        d.setItemStack(it);
+        look(d, 0.5f, true);
+    }
+
+    private static void look(ItemDisplay d, float size, boolean flat) {
+        Quaternionf turn = flat ? new Quaternionf().rotateX((float) Math.toRadians(90)) : new Quaternionf();
+        d.setInterpolationDelay(0);
+        d.setInterpolationDuration(4);
+        d.setTransformation(new Transformation(new Vector3f(0, flat ? 0.03f : 0.22f, 0), turn, new Vector3f(size, size, size), new Quaternionf()));
+    }
+
+    /** Inside ② the goods tremble (the 가공기 at work). */
+    private static void shake(ItemDisplay d, int clock) {
+        float a = (float) Math.toRadians(clock % 2 == 0 ? 12 : -12);
+        d.setInterpolationDelay(0);
+        d.setInterpolationDuration(10);
+        d.setTransformation(new Transformation(new Vector3f(0, 0.22f + (clock % 2) * 0.06f, 0), new Quaternionf().rotateY(a),
+                new Vector3f(0.45f, 0.45f, 0.45f), new Quaternionf()));
     }
 
     /** A place on the belt (lot x), its top, turned along the line. */
     private static Location spot(World w, HallLayout.Site s, double x) {
         double[] q = s.at(x, BELT_TOP, FactoryLayout.LINE_Z + 0.5);
         return new Location(w, q[0], q[1], q[2], s.yaw(FactoryLayout.LINE_YAW), 0);
+    }
+
+    private static Location at(World w, HallLayout.Site s, double x, double y) {
+        double[] q = s.at(x, y, FactoryLayout.LINE_Z + 0.5);
+        return new Location(w, q[0], q[1], q[2]);
     }
 
     /** How high the belt's top is over the floor (factory_conveyor at the line's scale). */

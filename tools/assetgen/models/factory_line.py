@@ -6,6 +6,7 @@ over barrier blocks (the barriers take the clicks and the bumps, the models give
     factory_hopper         ① 투입구: a steel feed hopper on legs over the belt, a control box with lamps
     factory_processor      ② 가공기: a steel process cabinet over the belt, a glowing kiln window, a pressure dial,
                            an exhaust stack, the operator's panel with a big lever on its right
+    factory_processor_run  the same working: its kiln window glows, its amber lamp on
     factory_pack_table     ③ 포장대: a stainless packing table across the belt, flat cartons, a tape gun, a label
                            printer, a roll of stretch film
     factory_conveyor       the belt from ① to ④: rubber band on a steel frame with rollers and legs
@@ -208,8 +209,10 @@ def hopper():
 # ② 가공기: 2 wide (x -8..24), 1 deep (z -8..8), 2.3 high, the belt runs through its tunnel
 # ================================================================================================
 
-def processor():
-    L = Lz("factory_processor", gui=0.22)
+def processor(run=False):
+    """The 가공기 (factory_processor: its kiln window dark) and the same working (factory_processor_run: the window glows,
+    the amber lamp is on), shown while a batch is in it."""
+    L = Lz("factory_processor_run" if run else "factory_processor", gui=0.22)
     L.group("body")
     L.box("plinth", (-9, 0, -8), (9, 3, 8), DARK)
     L.box("left", (-9, 3, -8), (-6, 14, 8), STEEL)
@@ -221,7 +224,7 @@ def processor():
     L.box("roof", (-10, 34, -9), (10, 36, 9), STEEL_D)
     L.group("kiln")
     L.box("window_frame", (-6, 18, -8.5), (6, 28, -8), STEEL_D)
-    L.box("window", (-5, 19, -8.75), (5, 27, -8.5), GLOW_FIRE)
+    L.box("window", (-5, 19, -8.75), (5, 27, -8.5), GLOW_FIRE if run else Paint("soot", 2, noise=0.04))
     for x in (-3, 0, 3):
         L.box("bar", (x - 0.5, 19, -9), (x + 0.5, 27, -8.75), DARK)
     L.box("vent", (-7, 30, -8.5), (7, 32, -8), Paint("iron", 0, "grain", axis="x"))
@@ -238,7 +241,7 @@ def processor():
     L.box("needle", (14.25, 21, -0.4), (14.5, 23.5, 0.4), DRUM_RED)
     L.box("btn_g", (13.5, 16, -4), (14.5, 18, -2), LAMP_G)
     L.box("btn_r", (13.5, 16, 2), (14.5, 18, 4), LAMP_R)
-    L.box("lamp_y", (13.5, 27, -1), (14.5, 28.5, 1), LAMP_Y)
+    L.box("lamp_y", (13.5, 27, -1), (14.5, 28.5, 1), LAMP_Y if run else Paint("glow_amber", 0, noise=0))
     L.box("lever_base", (13, 6, 4), (16, 11, 8), DARK)
     L.box("lever", (15, 10, 5.5), (16, 19, 6.5), STEEL_L)
     L.box("knob", (14.5, 19, 5), (16.5, 21, 7), DRUM_RED)
@@ -467,6 +470,7 @@ ALL = {
     "factory_stock_rack": stock_rack,
     "factory_hopper": hopper,
     "factory_processor": processor,
+    "factory_processor_run": lambda: processor(run=True),
     "factory_pack_table": pack_table,
     "factory_conveyor": conveyor,
     "factory_conveyor_run": lambda: conveyor(run=True),
