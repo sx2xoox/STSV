@@ -69,8 +69,13 @@ public record FactorySpec(Found found, long upkeep, Work work, Export export, Ma
         }
     }
 
-    /** 보통 · 좋음 · 최상 (1 .. 3: the gauge hits over a pallet, {@link Work#quality}). */
-    public static final String[] QUALITY = {"", "보통", "좋음", "최상"};
+    /**
+     * 보통 · 좋음 · 최상 (1 .. 3: the gauge hits over a pallet, {@link Work#quality}) and 명품 (4: only by a worker's 행운,
+     * FactoryModule#quality).
+     */
+    public static final String[] QUALITY = {"", "보통", "좋음", "최상", "명품"};
+    /** The 명품 quality: never from the gauge, only by luck. */
+    public static final int LUXURY = 4;
 
     /**
      * Founding: cost (G), the job's 4세대 material count, the job's promotions needed, the free move window (hours) and a later
@@ -97,7 +102,7 @@ public record FactorySpec(Found found, long upkeep, Work work, Export export, Ma
         }
     }
 
-    /** The export port: its default ratio, a pallet's weight (raw / valuePerWeight), the 모듬 factor, the quality factors (1..3). */
+    /** The export port: its default ratio, a pallet's weight (raw / valuePerWeight), the 모듬 factor, the quality factors (1..4). */
     public record Export(double ratio, double valuePerWeight, double mixed, double[] quality, double midFactor, double highFactor) {
 
         /** The product's factor on its raw value: 모듬 · 기본 1 · 중급 · 고급. */
@@ -111,7 +116,7 @@ public record FactorySpec(Found found, long upkeep, Work work, Export export, Ma
         }
 
         public double quality(int q) {
-            return quality[Math.clamp(q, 1, 3) - 1];
+            return quality[Math.clamp(q, 1, quality.length) - 1];
         }
     }
 
@@ -148,7 +153,7 @@ public record FactorySpec(Found found, long upkeep, Work work, Export export, Ma
     }
 
     public static final FactorySpec NONE = new FactorySpec(new Found(3_000_000, 30, 1, 24, 0.1, 8, 6), 10_000,
-            new Work(25_000, 8, 0.22, 4, 2, 10, 0.6, 0.9), new Export(1, 1000, 0.9, new double[]{1, 1.05, 1.1}, 1.05, 1.1),
+            new Work(25_000, 8, 0.22, 4, 2, 10, 0.6, 0.9), new Export(1, 1000, 0.9, new double[]{1, 1.05, 1.1, 3.0}, 1.05, 1.1),
             Map.of(Size.S, 50_000L, Size.M, 200_000L, Size.L, 500_000L), Map.of(), Map.of(), Contracts.Spec.NONE,
             List.of(new Stage("가내 공장", 3_000_000, 30, 10_000, 4, false, 0, 0, 0, 3, 2)));
 
@@ -165,8 +170,10 @@ public record FactorySpec(Found found, long upkeep, Work work, Export export, Ma
         Export export = NONE.export;
         if (e != null) {
             List<Double> q = e.getDoubleList("quality");
-            double[] qs = q.size() == 3 ? new double[]{q.get(0), q.get(1), q.get(2)} : NONE.export.quality;
-            if (q.size() != 3 && e.contains("quality")) problems.add("export.quality: 세 개 (보통 · 좋음 · 최상)");
+            // (three, from before 명품: its factor the default's)
+            double[] qs = q.size() == 4 ? new double[]{q.get(0), q.get(1), q.get(2), q.get(3)}
+                    : q.size() == 3 ? new double[]{q.get(0), q.get(1), q.get(2), NONE.export.quality[3]} : NONE.export.quality;
+            if (q.size() != 3 && q.size() != 4 && e.contains("quality")) problems.add("export.quality: 네 개 (보통 · 좋음 · 최상 · 명품)");
             export = new Export(e.getDouble("ratio", 1), Math.max(1, e.getDouble("value-per-weight", 1000)), e.getDouble("mixed", 0.9), qs,
                     e.getDouble("mid", 1.05), e.getDouble("high", 1.1));
         }
@@ -229,9 +236,9 @@ public record FactorySpec(Found found, long upkeep, Work work, Export export, Ma
         return s.contains(":") ? s : "minecraft:" + s;
     }
 
-    /** The pallet item of a product and quality: economy:pallet_&lt;job&gt;_&lt;s|m|l|basic&gt;_&lt;1..3&gt;. */
+    /** The pallet item of a product and quality: economy:pallet_&lt;job&gt;_&lt;s|m|l|basic&gt;_&lt;1..4&gt; (4 = 명품). */
     public static String palletId(String job, Size size, int quality) {
-        return "economy:pallet_" + job + "_" + size.id + "_" + Math.clamp(quality, 1, 3);
+        return "economy:pallet_" + job + "_" + size.id + "_" + Math.clamp(quality, 1, LUXURY);
     }
 
     /** A pallet id read back: {job, size, quality}, or null when it is not one. */
@@ -242,7 +249,7 @@ public record FactorySpec(Found found, long upkeep, Work work, Export export, Ma
         String[] p = id.substring("economy:pallet_".length()).split("_");
         if (p.length != 3) return null;
         Size s = Size.of(p[1]);
-        if (s == null || !p[2].matches("[1-3]")) return null;
+        if (s == null || !p[2].matches("[1-4]")) return null;
         return new Pallet(p[0], s, Integer.parseInt(p[2]));
     }
 
@@ -252,7 +259,7 @@ public record FactorySpec(Found found, long upkeep, Work work, Export export, Ma
         for (Kind k : kinds.values()) {
             for (Size s : Size.values()) {
                 if (s.special() && k.product(s) == null) continue;
-                for (int q = 1; q <= 3; q++) out.add(palletId(k.job(), s, q));
+                for (int q = 1; q <= LUXURY; q++) out.add(palletId(k.job(), s, q));
             }
         }
         return out;

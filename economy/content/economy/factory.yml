@@ -30,7 +30,7 @@ export:
   ratio: 1.0             # 수출항 현물 매입: 수출가 × 이것 (/관리자 하역장 가격 으로 항구마다 따로 정할 수 있음)
   value-per-weight: 1000 # 팔레트 무게 = 원료값 ÷ 이것 (1톤 트럭 payload 1000 = 대 팔레트 10개)
   mixed: 0.9             # 모듬 팔레트 수출가 = 원료값 × 0.9 (기본 팔레트는 × 1.0)
-  quality: [1.0, 1.05, 1.10]   # 보통 · 좋음 · 최상
+  quality: [1.0, 1.05, 1.10, 3.0]   # 보통 · 좋음 · 최상 · 명품 (명품은 직원 행운으로만 붙음)
   mid: 1.05              # 중급 특산 팔레트 (3단계부터) 수출가 = 원료값 × 1.05
   high: 1.10             # 고급 특산 팔레트 (4단계부터) = 원료값 × 1.10
 
@@ -147,10 +147,34 @@ stages:
   - { name: "대형 공장", cost: 25000000, materials: 200, upkeep: 250000, shelf: 36, auto: true, auto-hit: 0.75, away-hours: 24, import-cap: 5000000 }
   - { name: "그룹 본사", cost: 50000000, materials: 300, upkeep: 500000, shelf: 48, auto: true, auto-hit: 0.8, away-hours: 24, import-cap: 10000000 }
 
-# 3단계 직원: 자동 가공이 초록 칸을 맞힐 확률에 내 직원 중 가장 꼼꼼한 사람의 꼼꼼함 × care 를 더함 (최대 max)
+# 직원 (/직원, 3단계 공장부터): 능력치 셋 = 속도 · 꼼꼼함 · 행운 (0 ~ 1). 라인에 서는 건 셋 합이 높은 4명, 각 능력치는 그중 가장 높은 사람 것
+#   speed = 속도 1 일 때 공정이 이만큼 빨라짐 · care = 꼼꼼함 1 일 때 초록 칸 확률에 더함 (최대 max)
+#   luxury = 행운 1 일 때 팔레트 하나가 명품으로 나올 확률 (명품 수출가 = export.quality 네 번째)
+#   hire = 고용 공고 값 · dorm = 숙소 (처음 칸 · 끝 · 한 칸 값)
+#   roll = 새 직원 능력치: lo + (hi − lo) × 난수^power (power 가 클수록 높은 능력치가 드묾)
 staff:
+  speed: 0.30
   care: 0.25
   max: 0.95
+  luxury: 0.01
+  hire: 150000
+  dorm: { base: 3, max: 8, price: 500000 }
+  roll: { lo: 0.1, hi: 1.0, power: 2.0 }
+  # 얼굴 (직원 스킨) · 이름 앞말. 이름 = "<label> <성>씨"
+  faces:
+    trucker_1: { skin: "economy:entity/bus/driver_trucker_1", label: "생산직" }
+    trucker_2: { skin: "economy:entity/bus/driver_trucker_2", label: "생산직" }
+    trucker_3: { skin: "economy:entity/bus/driver_trucker_3", label: "생산직" }
+    trucker_4: { skin: "economy:entity/bus/driver_trucker_4 slim", label: "생산직" }
+    young_1: { skin: "economy:entity/bus/driver_young_1", label: "신입" }
+    young_2: { skin: "economy:entity/bus/driver_young_2 slim", label: "신입" }
+    veteran_1: { skin: "economy:entity/bus/driver_veteran_1", label: "베테랑" }
+    racer_1: { skin: "economy:entity/bus/driver_racer_1", label: "기술자" }
+    guard_1: { skin: "economy:entity/bus/driver_guard_1", label: "반장" }
+    cold_1: { skin: "economy:entity/bus/driver_cold_1", label: "포장 담당" }
+    hazmat_1: { skin: "economy:entity/bus/driver_hazmat_1", label: "현장 출신" }
+    grandpa_1: { skin: "economy:entity/bus/driver_grandpa_1 slim", label: "공장장님" }
+  surnames: ["김", "이", "박", "최", "정", "강", "조", "윤", "장", "임", "한", "오", "서", "신", "권", "황", "안", "송", "류", "홍", "문", "양", "손", "배", "백", "허", "남", "구", "방", "민"]
 
 # 수입 원자재 상자 (3단계부터, 수출항 근처에서 /회사 수입): 원료값 value, 값 = value × price (사라지는 돈),
 #   모듬 팔레트 원료값의 share 까지 채움 (나머지는 내 직업 생산품), near = 수출항 하역 구역 가운데에서 이 블록 안

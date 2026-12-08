@@ -95,7 +95,7 @@ public final class EcoPlugin extends JavaPlugin {
     private dev.stsv.economy.secret.SecretModule secrets;
     private dev.stsv.economy.hwatu.HwatuModule hwatu;
     private dev.stsv.economy.store.StoreModule store;
-    private dev.stsv.economy.driver.DriverModule drivers;
+    private dev.stsv.economy.staff.StaffModule staff;
 
     public static EcoPlugin get() {
         return instance;
@@ -154,7 +154,7 @@ public final class EcoPlugin extends JavaPlugin {
         add(bus = new dev.stsv.economy.bus.BusModule(this));   // after the roads: its stops stand on them
         add(people = new dev.stsv.economy.people.PeopleModule(this));   // after the bus: its people are the bus's passengers
         add(store = new dev.stsv.economy.store.StoreModule(this));   // after the bus and the people: its customers are theirs
-        add(drivers = new dev.stsv.economy.driver.DriverModule(this));   // after the docks and the bus: it sells at the docks, its faces are the bus's
+        add(staff = new dev.stsv.economy.staff.StaffModule(this));   // the factory's workers (the old 기사 table)
         add(guide = new dev.stsv.economy.guide.GuideModule(this));
         add(licenses = new dev.stsv.economy.license.LicenseModule(this));   // 운전면허: reads the guide, the jobs, the vehicles   // after everything it teaches (it reads them all)
         add(secrets = new dev.stsv.economy.secret.SecretModule(this));   // after what the secrets hide in (stocks, mail, machines, guide)
@@ -314,7 +314,7 @@ public final class EcoPlugin extends JavaPlugin {
     /** 편의점 알바 (null before it started) */
     public dev.stsv.economy.store.StoreModule store() { return store; }
     /** 직원, the former 기사: admin-only for now (null before it started) */
-    public dev.stsv.economy.driver.DriverModule drivers() { return drivers; }
+    public dev.stsv.economy.staff.StaffModule staff() { return staff; }
     public RequestModule requests() { return requests; }
     public dev.stsv.economy.stamp.StampModule stamps() { return stamps; }
     public dev.stsv.economy.mission.MissionModule missions() { return missions; }

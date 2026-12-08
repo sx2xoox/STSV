@@ -109,7 +109,7 @@ class FactoryTest {
         FactorySpec s = spec();
         YamlConfiguration items = yaml("items/factory.yml");
         List<String> ids = s.palletIds();
-        assertEquals(6 * 6 * 3, ids.size(), "모듬 3 + 기본 · 중급 · 고급, each in 3 qualities");
+        assertEquals(6 * 6 * 4, ids.size(), "모듬 3 + 기본 · 중급 · 고급, each in 3 qualities and 명품");
         for (String id : ids) {
             String key = id.substring("economy:".length());
             assertTrue(items.isConfigurationSection(key), "items/factory.yml: " + key);
@@ -126,7 +126,8 @@ class FactoryTest {
         assertTrue(Files.exists(PACK.resolve("textures/factory_blueprint.png")));
         assertNull(FactorySpec.pallet("economy:rice"));
         assertNull(FactorySpec.pallet("economy:pallet_farmer_x_1"));
-        assertNull(FactorySpec.pallet("economy:pallet_farmer_l_4"));
+        assertNull(FactorySpec.pallet("economy:pallet_farmer_l_5"));
+        assertEquals(new FactorySpec.Pallet("farmer", FactorySpec.Size.L, FactorySpec.LUXURY), FactorySpec.pallet("economy:pallet_farmer_l_4"), "명품");
         // the shop never buys a pallet (only the export port), and no machine makes one
         DockGoods goods = DockGoods.of(machines(), shop(), 0.9);
         for (String id : ids) assertFalse(goods.buys(id), id);

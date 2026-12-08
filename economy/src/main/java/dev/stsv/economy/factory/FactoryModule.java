@@ -1356,8 +1356,8 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         if (c.stage < spec.maxStage()) more = more.append(Component.space()).append(button("factory.btn-upgrade", q -> upgrade(q, c, false)));
         if (spec.stage(c.stage).auto()) more = more.append(Component.space()).append(button("factory.btn-equip", q -> equipment(q, c, null)));
         if (spec.stage(c.stage).awayHours() > 0 && !staffed(c)) p.sendMessage(Lang.mm("factory.office-no-staff"));
-        if (c.stage >= dev.stsv.economy.driver.DriverModule.FACTORY_STAGE && eco.drivers() != null)
-            more = more.append(Component.space()).append(button("factory.btn-staff", q -> eco.drivers().open(q)));
+        if (c.stage >= dev.stsv.economy.staff.StaffModule.FACTORY_STAGE && eco.staff() != null)
+            more = more.append(Component.space()).append(button("factory.btn-staff", q -> eco.staff().open(q)));
         more = more.append(Component.space()).append(button("factory.btn-truck", q -> truck(q, c, false)));
         Company other = c.second() ? companies.get(c.boss) : second(c.boss);
         if (other != null) {
@@ -1944,8 +1944,9 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         if (p != null && c.forklift == 0) p.removePotionEffect(PotionEffectType.SLOWNESS);
         Company co = c.company;
         if (shippedBy != null && companies.get(co.owner) == co && co.work.full()) {
-            int q = spec.work().quality(co.work.hits, co.work.batches);
+            int q = quality(co, co.work.hits, co.work.batches);
             String id = FactorySpec.palletId(co.job, co.work.loaded, q);
+            if (q == FactorySpec.LUXURY) luxury(co, co.work.loaded);
             String product = spec.productName(co.job, co.work.loaded);
             co.work.ship(id);
             changed(co);
@@ -2287,7 +2288,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             long raw = spec.raw(c.job, order, base);
             Map<String, Integer> take = picks(c, raw);
             if (take == null) return;
-            double save = equipLevel(c, "save") * equipCfg("save", 0.015) + staffBest(c)[2] * dev.stsv.economy.driver.DriverModule.FACTORY_SAVE;
+            double save = equipLevel(c, "save") * equipCfg("save", 0.015);
             if (rnd.nextDouble() >= save) {
                 for (Map.Entry<String, Integer> e : take.entrySet()) {
                     int left = c.work.stock.getOrDefault(e.getKey(), 0) - e.getValue();
@@ -2301,11 +2302,12 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             return;
         }
         if (w.full()) {
-            w.ship(FactorySpec.palletId(c.job, w.loaded, spec.work().quality(w.hits, w.batches)));
+            int q = quality(c, w.hits, w.batches);
+            w.ship(FactorySpec.palletId(c.job, w.loaded, q));
+            if (q == FactorySpec.LUXURY) luxury(c, w.loaded);
             w.rack.forEach((id, n) -> c.work.rack.merge(id, n, Integer::sum));
             w.rack.clear();
             changed(c);
-            eco.drivers().factoryShipped(c.boss);
             Location at = stationLoc(c, FactoryLayout.Role.RACK);
             if (at != null) at.getWorld().playSound(at, Sound.BLOCK_NOTE_BLOCK_BELL, 0.6f, 1.4f);
             return;
@@ -2348,7 +2350,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             Map<String, Integer> take = picks(c, raw);
             if (take == null) return;
             // 설비 절약: now and then the line uses nothing up
-            double save = equipLevel(c, "save") * equipCfg("save", 0.015) + staffBest(c)[2] * dev.stsv.economy.driver.DriverModule.FACTORY_SAVE;
+            double save = equipLevel(c, "save") * equipCfg("save", 0.015);
             if (java.util.concurrent.ThreadLocalRandom.current().nextDouble() < save) take = Map.of();
             w.load(w.order, take, raw, spec.work().batches(raw));
             changed(c);
@@ -2361,11 +2363,11 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         boolean staffed = staffed(c);
         if (staffed && w.full() && !carried(c)) {
             // 3단계 직원: ④ 적재 too, straight to the 출하 랙
-            int q = spec.work().quality(w.hits, w.batches);
+            int q = quality(c, w.hits, w.batches);
             w.ship(FactorySpec.palletId(c.job, w.loaded, q));
+            if (q == FactorySpec.LUXURY) luxury(c, w.loaded);
             changed(c);
             refreshStack(c);
-            eco.drivers().factoryShipped(c.boss);
             staffCheer(c);
             Location at = stationLoc(c, FactoryLayout.Role.RACK);
             if (at != null) at.getWorld().playSound(at, Sound.BLOCK_NOTE_BLOCK_BELL, 0.6f, 1.2f);
@@ -2404,10 +2406,9 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         double hit = st.autoHit() + equipLevel(c, "check") * equipCfg("check", 0.03);
         if (staffed(c)) {
             double best = staffBest(c)[1];
-            var staff = eco.data("factory.yml").getConfigurationSection("staff");
-            double k = staff == null ? 0.25 : staff.getDouble("care", 0.25), max = staff == null ? 0.95 : staff.getDouble("max", 0.95);
-            hit = hit + best * k;
-            return Math.min(max, hit);
+            var ss = eco.staff().spec();
+            hit = hit + best * ss.care();
+            return Math.min(ss.max(), hit);
         }
         return Math.min(0.95, hit);
     }
@@ -2546,27 +2547,42 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
 
     /** Seconds between automatic steps: the gauge's, less the 속도 설비 (at least 2). */
     int autoSeconds(Company c) {
-        double staff = staffBest(c)[0] * dev.stsv.economy.driver.DriverModule.FACTORY_SPEED;
+        double staff = staffBest(c)[0] * (eco.staff() == null ? 0 : eco.staff().spec().speed());
         return Math.max(2, (int) Math.round(spec.work().gaugeSeconds() * (1 - equipLevel(c, "speed") * equipCfg("speed", 0.05)) * (1 - staff)));
     }
 
     /** Does this company's line have staff on shift (3단계 자동화 and someone hired, idle)? */
     boolean staffed(Company c) {
-        return spec.stage(c.stage).awayHours() > 0 && eco.drivers() != null && !eco.drivers().shift(c.boss).isEmpty();
+        return spec.stage(c.stage).awayHours() > 0 && eco.staff() != null && !eco.staff().shift(c.boss).isEmpty();
     }
 
-    /** What the shift adds, in whole percent: faster steps, more green batches, materials saved (the office shows it). */
-    int[] staffBonus(Company c) {
-        double[] b = staffBest(c);
-        var staff = eco.data("factory.yml").getConfigurationSection("staff");
-        double k = staff == null ? 0.25 : staff.getDouble("care", 0.25);
-        return new int[] {(int) Math.round(b[0] * dev.stsv.economy.driver.DriverModule.FACTORY_SPEED * 100),
-                (int) Math.round(b[1] * k * 100), (int) Math.round(b[2] * dev.stsv.economy.driver.DriverModule.FACTORY_SAVE * 100)};
+    /** What the shift adds, as fractions: {steps sooner, green chance added, 명품 chance per pallet} (the office shows it). */
+    double[] staffBonus(Company c) {
+        return eco.staff() == null ? new double[3] : eco.staff().spec().effects(staffBest(c));
     }
 
-    /** The best 손재주 · 꼼꼼함 · 운 on this company's shift (zeros without staff). */
+    /**
+     * A pallet's quality: the gauge's green hits (보통 · 좋음 · 최상), or now and then 명품 (factory.yml staff.luxury × the
+     * shift's best 행운; never without staff).
+     */
+    int quality(Company c, int hits, int batches) {
+        int q = spec.work().quality(hits, batches);
+        double chance = staffBonus(c)[2];
+        return chance > 0 && java.util.concurrent.ThreadLocalRandom.current().nextDouble() < chance ? FactorySpec.LUXURY : q;
+    }
+
+    /** A 명품 pallet came out: the owner hears it (and the whole server: it is rare). */
+    private void luxury(Company c, FactorySpec.Size size) {
+        String product = spec.productName(c.job, size);
+        eco.getLogger().info("[회사] " + c.name + ": 명품 " + product);
+        Player p = Bukkit.getPlayer(c.boss);
+        if (p != null) p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1.2f);
+        Bukkit.broadcast(Lang.msg("factory.luxury", "company", c.name, "color", c.color, "product", product));
+    }
+
+    /** The best 속도 · 꼼꼼함 · 행운 on this company's shift (zeros without staff). */
     double[] staffBest(Company c) {
-        return staffed(c) ? eco.drivers().bestAtLine(c.boss) : new double[3];
+        return staffed(c) ? eco.staff().best(c.boss) : new double[3];
     }
 
     /** /회사 설비 [속도|절약|검수기]: the three, their levels and the next price; with a word, buys its next level. */

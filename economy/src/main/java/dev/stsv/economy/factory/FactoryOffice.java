@@ -124,8 +124,9 @@ final class FactoryOffice {
         line.add(Lang.item("factory.oi-line-rack", "count", w.rack.values().stream().mapToInt(Integer::intValue).sum()));
         if (st.awayHours() > 0) line.add(Lang.item(m.staffed(c) ? "factory.oi-line-staff" : "factory.oi-line-no-staff"));
         if (m.staffed(c)) {
-            int[] b = m.staffBonus(c);
-            line.add(Lang.item("factory.oi-line-staff-bonus", "speed", b[0], "green", b[1], "save", b[2]));
+            double[] b = m.staffBonus(c);
+            line.add(Lang.item("factory.oi-line-staff-bonus", "speed", Math.round(b[0] * 100), "green", Math.round(b[1] * 100),
+                    "luxury", String.format(java.util.Locale.ROOT, "%.2f", b[2] * 100)));
         }
         if (st.awayHours() > 0) line.add(c.line2.busy()
                 ? Lang.item("factory.oi-line2-busy", "product", spec.productName(c.job, c.line2.loaded), "done", c.line2.processed, "all", c.line2.batches)
@@ -182,9 +183,9 @@ final class FactoryOffice {
             q.closeInventory();
             m.truck(q, co, false);
         });
-        boolean staffOk = c.stage >= dev.stsv.economy.driver.DriverModule.FACTORY_STAGE && m.eco().drivers() != null;
+        boolean staffOk = c.stage >= dev.stsv.economy.staff.StaffModule.FACTORY_STAGE && m.eco().staff() != null;
         button(v, STAFF, Material.PLAYER_HEAD, null, "factory.oi-staff", "factory.oi-staff-lore", staffOk ? null : "factory.oi-off-stage3",
-                (q, co) -> m.eco().drivers().open(q));
+                (q, co) -> m.eco().staff().open(q));
         button(v, IMPORT, Material.CHEST, FactoryModule.IMPORT, "factory.oi-import", "factory.oi-import-lore", st.auto() && c.stage >= 3 ? null : "factory.oi-off-stage3",
                 (q, co) -> {
                     q.closeInventory();

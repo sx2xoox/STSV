@@ -221,14 +221,14 @@ public final class FactoryLayout {
         b.fill(BX0, -1, BZ0, BX1, -1, BZ1, "minecraft:smooth_stone");
         for (int y = 0; y <= WALL; y++) {
             for (int x = BX0; x <= BX1; x++) {
-                for (int z : new int[]{BZ0, BZ1}) b.set(x, y, z, wall(x, y));
+                for (int z : new int[]{BZ0, BZ1}) b.set(x, y, z, wall(mirror(x), y));
             }
             for (int z = BZ0 + 1; z < BZ1; z++) {
                 for (int x : new int[]{BX0, BX1}) b.set(x, y, z, wall(z, y));
             }
         }
         // the hazard stripe along the front footing
-        for (int x = BX0; x <= BX1; x++) b.set(x, 0, BZ0, Math.floorMod(x, 2) == 0 ? "minecraft:yellow_concrete" : "minecraft:black_concrete");
+        for (int x = BX0; x <= BX1; x++) b.set(x, 0, BZ0, mirror(x) % 2 == 0 ? "minecraft:yellow_concrete" : "minecraft:black_concrete");
         // windows: a high band on the sides and back
         for (int z = BZ0 + 2; z <= BZ1 - 2; z++) {
             if (z % 4 == 0) continue;
@@ -259,7 +259,7 @@ public final class FactoryLayout {
             }
         }
         // lights in the roof: two rows over the hall
-        for (int z : new int[]{16, 22}) for (int x : new int[]{-7, -1, 5}) b.set(x, roof(x), z, "minecraft:sea_lantern");
+        for (int z : new int[]{16, 22}) for (int x : new int[]{-8, -1, 0, 7}) b.set(x, roof(x), z, "minecraft:sea_lantern");
         // a small fan on the roof
         b.set(0, roof(0) + 1, 22, "minecraft:iron_bars");
 
@@ -342,8 +342,8 @@ public final class FactoryLayout {
         // letters on the company colour)
         // the company's name big on the front gable (over the shutter), readable from the gate
         if (!name.isEmpty()) {
-            if (stage >= 2) labels.add(new Label(0.5, WALL + 1.1, BZ0 - 0.06, 180, "<white><b>" + name + "</b>", 5.0f, 0xFF000000 | rgb(c), false));
-            else labels.add(new Label(0.5, WALL + 1.1, BZ0 - 0.06, 180, "<" + c + "><b>" + name + "</b>", 4.6f, 0xF2FFFFFF, false));
+            if (stage >= 2) labels.add(new Label(0.0, WALL + 1.1, BZ0 - 0.06, 180, "<white><b>" + name + "</b>", 5.0f, 0xFF000000 | rgb(c), false));
+            else labels.add(new Label(0.0, WALL + 1.1, BZ0 - 0.06, 180, "<" + c + "><b>" + name + "</b>", 4.6f, 0xF2FFFFFF, false));
         }
         if (stage >= 2) labels.add(new Label(-18, 3.2, 13.9, 180, "<white>포장동", 1.0f, 0x99000000, false));
         if (stage >= 3) labels.add(new Label((CX0 + CX1) / 2.0 + 0.5, 3.2, CZ0 - 0.1, 180, "<white>자동화동", 1.0f, 0x99000000, false));
@@ -388,7 +388,7 @@ public final class FactoryLayout {
     }
 
     /** Which look of the line a factory standing in the world has (Company more "decor"): 3 = the line across the hall. */
-    public static final String DECOR = "6";
+    public static final String DECOR = "7";
 
     /**
      * What turns a factory built before today's line into today's, without building the whole lot again: 1동 (walls,
@@ -710,6 +710,14 @@ public final class FactoryLayout {
     }
 
     /** A wall panel: grey footing, white panels with a light grey seam every 2. */
+    /**
+     * How far a block of the front (or back) wall is from its nearer corner: the seams and the hazard stripe go by it, so
+     * the two halves mirror each other about the shutter (DECOR 7; before, the left corner was white and the right grey).
+     */
+    static int mirror(int x) {
+        return Math.min(x - BX0, BX1 - x);
+    }
+
     private static String wall(int along, int y) {
         if (y == 0) return "minecraft:gray_concrete";
         return Math.floorMod(along, 2) == 0 ? "minecraft:white_concrete" : "minecraft:light_gray_concrete";

@@ -834,8 +834,6 @@ public final class DockModule extends EcoModule {
                 + h.ownerName() + ") 의 짐을 " + paid + " G 에 팜 (거리 " + Math.round(straight) + ", 주행 " + Math.round(odometer) + "): " + items);
         p.sendMessage(Lang.msg("dock.sold", "kinds", plan.lines().size(), "amount", EconomyModule.format(own), "owner", h.ownerName()));
         if (pd.extra()) p.sendMessage(Lang.mm("dock.sold-breakdown", "parts", breakdown(pd, haggled)));
-        // 조수석: the driver beside the seller (the owner) gets its share of a run's 경력 for this trip
-        if (eco.drivers() != null && h.id() > 0 && p.getUniqueId().equals(owner)) eco.drivers().coSold(h.id(), p.getUniqueId(), straight);
         payday(p, s.dock.name(), plan.lines().size(), own);
         Player o = Bukkit.getPlayer(owner);
         if (o != null && !o.equals(p)) o.sendMessage(Lang.msg("dock.sold-owner", "player", p.getName(), "dock", s.dock.name(),
@@ -848,77 +846,17 @@ public final class DockModule extends EcoModule {
      */
     private Payday payday(UUID seller, long vehicle, String dock, long promised) {
         double road = eco.roads() != null ? dev.stsv.economy.road.RoadRewards.dock(eco.roads().characterOf(dock)) : 1;
-        // the seller's 장신구 하역 웃돈, or 흥정꾼 in the 조수석 of their own vehicle: the same effect, the larger one only
-        return Payday.of(promised, road, dev.stsv.economy.driver.DriverRide.larger(accessoryBonus(seller), haggle(seller, vehicle)));
+        // the seller's 장신구 하역 웃돈
+        return Payday.of(promised, road, accessoryBonus(seller));
     }
 
     private double accessoryBonus(UUID seller) {
         return eco.accessories() != null ? eco.accessories().value(seller, "dock_bonus") : 0;
     }
 
-    /** 흥정꾼 beside the seller in their own vehicle (or just got out of it to sell), 0 = none. */
-    private double haggle(UUID seller, long vehicle) {
-        return eco.drivers() != null && vehicle > 0 ? eco.drivers().coPay(vehicle, seller) : 0;
-    }
-
-    /** Whether the bonus on this sale is 흥정꾼's (larger than the 장신구's), for the breakdown's word. */
+    /** Whether the bonus on this sale is 흥정꾼's: never since the 조수석 went with the 기사 (3.173.0); the breakdown's word. */
     private boolean haggled(UUID seller, long vehicle) {
-        double h = haggle(seller, vehicle);
-        return h > 0 && h > accessoryBonus(seller);
-    }
-
-    // ------------------------------------------------------------------------------------------
-    // A sale without anyone at the dock (기사: a driver sells the load of a vehicle away on a job)
-    // ------------------------------------------------------------------------------------------
-
-    /**
-     * How a sale without a seller at the dock went: SOLD (paid), or why nothing was sold: the trip is no longer sealed (or
-     * another), its dock is gone, the vehicle is not away, the load is not what was sealed.
-     */
-    public enum Settle { SOLD, NO_TRIP, NO_DOCK, NOT_AWAY, CHANGED }
-
-    /**
-     * What it paid: what driving it there yourself would have paid (the promise x the dock's road, no 장신구: those work
-     * only for whoever drives), the owner's share of it, the goods sold ("id xN, ...") and how many kinds.
-     */
-    public record Settled(Settle outcome, long dockPay, long paid, String items, int kinds, String dock) {
-        static Settled no(Settle why, String dock) {
-            return new Settled(why, 0, 0, "", 0, dock);
-        }
-    }
-
-    /**
-     * Sells the sealed load of a vehicle that is away (VehicleModule#sendAway) at its trip's dock, with nobody there: the
-     * sealed goods come out of its bed (the rest stays), the trip is done, the owner is paid share(dock pay) with this
-     * ledger reason (FAUCET) and the note, the sale is logged with the owner as seller and `who` before the goods. Only
-     * the trip with this id, still sealed, its dock still there, the load as sealed.
-     */
-    public Settled settleAway(long vehicle, long tripId, java.util.function.LongUnaryOperator share, String reason, String who) {
-        CargoTrip t = sealed.get(vehicle);
-        if (t == null || t.id() != tripId) return Settled.no(Settle.NO_TRIP, t == null ? "" : t.dock());
-        Dock d = dock(t.dock());
-        if (d == null) return Settled.no(Settle.NO_DOCK, t.dock());
-        if (core.vehicles() == null) return Settled.no(Settle.NOT_AWAY, t.dock());
-        ItemStack[] contents = core.vehicles().awayContents(vehicle);
-        if (contents == null) return Settled.no(Settle.NOT_AWAY, t.dock());
-        DockGoods.Plan plan = goodsFor(d).plan(bed(contents));
-        if (plan.empty() || !CargoTrip.manifest(plan.lines()).equals(t.manifest())) return Settled.no(Settle.CHANGED, t.dock());
-        List<ItemStack> taken = core.vehicles().unloadAway(vehicle, plan.slots()::contains);
-        if (taken == null) return Settled.no(Settle.NOT_AWAY, t.dock());
-        double road = eco.roads() != null ? dev.stsv.economy.road.RoadRewards.dock(eco.roads().characterOf(d.name())) : 1;
-        long dockPay = Payday.of(t.total(), road, 0).total();
-        long all = Math.max(0, share.applyAsLong(dockPay));
-        CargoTrip done = t.end(CargoTrip.Status.DONE, now());
-        sealed.remove(vehicle);
-        trips.end(done);
-        String items = CargoTrip.words(t.manifest());
-        String note = d.name() + " (" + who + "): " + items;
-        long paid = all;
-        if (paid > 0) core.economy().move(null, t.owner(), paid, EconomyStore.Kind.FAUCET, reason, note);
-        store.log(new DockStore.Sale(now(), d.name(), vehicle, t.owner(), t.owner(), "[" + who + "] " + items, paid, t.straight(), t.straight()));
-        eco.getLogger().info("[하역장] " + d.name() + ": " + who + " 가 #" + vehicle + " (주인 " + dev.stsv.economy.util.Players.accountName(t.owner())
-                + ") 의 짐을 " + paid + " G 에 팜 (직접 몰면 " + dockPay + " G): " + items);
-        return new Settled(Settle.SOLD, dockPay, paid, items, plan.lines().size(), d.name());
+        return false;
     }
 
     /** docks.min-distance: the nearest a dock may be to its terminal for a trip. */
@@ -954,44 +892,6 @@ public final class DockModule extends EcoModule {
             }
         }
         return best;
-    }
-
-    /** A sealed trip called off without a sale (a driver could not sell it): void, its owner told why (a message key). */
-    public void voidSealed(long vehicle, long tripId, String key, String why) {
-        CargoTrip t = sealed.get(vehicle);
-        if (t != null && t.id() == tripId) voidTrip(t, null, key, why);
-    }
-
-    /**
-     * Why this load may not be handed to a driver now (a message key), or null: sealed (stored), its owner's, standing still
-     * in the bay of the terminal it was sealed at, the load as it was sealed, not over its payload.
-     */
-    public String driverRefusal(Hauled h) {
-        if (h.moving()) return "driver.why-moving";
-        CargoTrip t = sealed.get(h.id());
-        if (t == null || sealing.containsKey(h.id())) return "driver.why-not-sealed";
-        Dock term = terminalOf(h);
-        if (term == null || !term.name().equalsIgnoreCase(t.terminal())) return "driver.why-not-in-bay";
-        if (h.trip().changed() != t.changed() || !CargoTrip.manifest(plan(h, dock(t.dock())).lines()).equals(t.manifest())) return "driver.why-changed";
-        if (h.payload() > 0 && h.weight() > h.payload() + 1e-6) return "driver.why-heavy";
-        if (dock(t.dock()) == null) return "driver.why-no-dock";
-        return null;
-    }
-
-    /** The loads sealed for this owner that stand in a terminal's bay now (shown vehicles only), nearest terminal first. */
-    public List<Hauled> sealedInBays(UUID owner) {
-        List<Hauled> out = new ArrayList<>();
-        if (core.vehicles() == null) return out;
-        for (Dock t : terminals.values()) {
-            World w = Bukkit.getWorld(t.world());
-            if (w == null) continue;
-            double[] c = bay(t);
-            for (Hauled h : core.vehicles().hauledNear(new Location(w, c[0], c[1], c[2]), 48)) {
-                if (h.id() <= 0 || !owner.equals(h.owner()) || !sealed.containsKey(h.id()) || terminalOf(h) != t) continue;
-                if (out.stream().noneMatch(o -> o.id() == h.id())) out.add(h);
-            }
-        }
-        return out;
     }
 
     /** "약속 120,000 + 국도 +10% (+12,000) + 장신구 +5% (+6,600) = 138,600 G" */
@@ -1539,7 +1439,7 @@ public final class DockModule extends EcoModule {
         }
     }
 
-    static final int S_INFO = 11, S_DRIVER = 13, S_CANCEL = 15;
+    static final int S_INFO = 11, S_CANCEL = 15;
 
     private void sealedMenu(Player p, Hauled h, CargoTrip t) {
         SealedView v = new SealedView(t, h.id());
@@ -1554,12 +1454,6 @@ public final class DockModule extends EcoModule {
                 Lang.item("dock.info-driven", "driven", Math.round(t.driven(h.trip().odometer())), "needed", Math.round(t.needed())))));
         inv.setItem(S_INFO, info);
         inv.setItem(S_CANCEL, cancelButton(false));
-        // 기사 사무소: a load sealed here, standing in the bay, can be handed to a driver (README "직원": admin-only for now)
-        if (eco.drivers() != null && h.id() > 0 && t.owner().equals(p.getUniqueId()) && dev.stsv.economy.driver.DriverModule.allowed(p)) {
-            ItemStack driver = pane(Material.LEAD, Lang.raw("terminal.driver"));
-            driver.editMeta(m -> m.lore(List.of(Lang.item("terminal.driver-lore"))));
-            inv.setItem(S_DRIVER, driver);
-        }
         p.openInventory(inv);
     }
 
@@ -1594,7 +1488,6 @@ public final class DockModule extends EcoModule {
         d.inventory = inv;
         for (int i = 0; i < 27; i++) inv.setItem(i, pane(Material.GRAY_STAINED_GLASS_PANE, " "));
         inv.setItem(D_HOW, deskButton(Material.WRITABLE_BOOK, "terminal.desk-how"));
-        if (eco.drivers() != null && dev.stsv.economy.driver.DriverModule.allowed(p)) inv.setItem(D_DRIVER, deskButton(Material.LEAD, "terminal.desk-driver"));
         p.openInventory(inv);
         p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.5f, 1.1f);
         HudModule.flash(p, Lang.mm("terminal.bay-nothing"));
@@ -1612,7 +1505,6 @@ public final class DockModule extends EcoModule {
         e.setCancelled(true);
         if (!(e.getWhoClicked() instanceof Player p) || e.getClickedInventory() != e.getView().getTopInventory()) return;
         Runnable go = switch (e.getSlot()) {
-            case D_DRIVER -> eco.drivers() == null || !dev.stsv.economy.driver.DriverModule.allowed(p) ? null : () -> eco.drivers().open(p);
             default -> null;
         };
         if (go == null) return;
@@ -1653,10 +1545,6 @@ public final class DockModule extends EcoModule {
                 }
                 default -> { }
             }
-        } else if (holder instanceof SealedView v && e.getSlot() == S_DRIVER) {
-            if (eco.drivers() == null || v.vehicle <= 0 || !dev.stsv.economy.driver.DriverModule.allowed(p)) return;
-            p.closeInventory();
-            Bukkit.getScheduler().runTask(eco, () -> eco.drivers().openDispatch(p, v.vehicle));
         } else if (holder instanceof SealedView v && e.getSlot() == S_CANCEL) {
             CargoTrip t = sealed.get(v.vehicle);
             if (t == null || t.id() != v.trip.id()) {

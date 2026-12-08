@@ -1,8 +1,8 @@
 package dev.stsv.economy.factory;
 
 import dev.stsv.core.util.Lang;
-import dev.stsv.economy.driver.Driver;
-import dev.stsv.economy.driver.DriverScenes;
+import dev.stsv.economy.staff.StaffModule;
+import dev.stsv.economy.staff.Worker;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -57,7 +57,7 @@ final class FactoryStaff {
         java.util.Set<UUID> seen = new java.util.HashSet<>();
         for (Company c : companies) {
             seen.add(c.owner);
-            List<Driver> crew = want(c);
+            List<Worker> crew = want(c);
             String sig = sig(crew);
             List<Mannequin> now = shown.get(c.owner);
             boolean ok = now != null && now.stream().allMatch(Mannequin::isValid) && sig.equals(who.get(c.owner));
@@ -87,7 +87,7 @@ final class FactoryStaff {
     }
 
     /** Who should stand at this company's line now (none: no staff, no one near, not loaded). */
-    private List<Driver> want(Company c) {
+    private List<Worker> want(Company c) {
         if (c.site == null || !m.staffed(c) || m.isBuilding(c)) return List.of();
         World w = Bukkit.getWorld(c.site.world());
         if (w == null) return List.of();
@@ -102,21 +102,21 @@ final class FactoryStaff {
             }
         }
         if (!near) return List.of();
-        List<Driver> crew = m.eco().drivers().shift(c.boss);
+        List<Worker> crew = m.eco().staff().shift(c.boss);
         return crew.size() > POSTS.size() ? crew.subList(0, POSTS.size()) : crew;
     }
 
-    private static String sig(List<Driver> crew) {
+    private static String sig(List<Worker> crew) {
         StringBuilder b = new StringBuilder();
-        for (Driver d : crew) b.append(d.id()).append(',');
+        for (Worker d : crew) b.append(d.id()).append(',');
         return b.toString();
     }
 
-    private void spawn(Company c, List<Driver> crew, String sig) {
+    private void spawn(Company c, List<Worker> crew, String sig) {
         World w = Bukkit.getWorld(c.site.world());
         List<Mannequin> out = new ArrayList<>();
         for (int i = 0; i < crew.size(); i++) {
-            Driver d = crew.get(i);
+            Worker d = crew.get(i);
             Post post = POSTS.get(i);
             double[] at = c.site.at(post.x(), 0, post.z()), look = c.site.at(post.lookX(), 0, post.lookZ());
             float yaw = (float) Math.toDegrees(Math.atan2(-(look[0] - at[0]), look[2] - at[2]));   // facing their station
@@ -127,7 +127,7 @@ final class FactoryStaff {
                 case "pack" -> "factory.staff-pack";
                 default -> "factory.staff-load";
             });
-            Mannequin mq = DriverScenes.mannequin(l, d.skin(), label, m.eco().getLogger());
+            Mannequin mq = StaffModule.mannequin(l, d.skin(), label, m.eco().getLogger());
             if (post.hand() != Material.AIR) mq.getEquipment().setItem(EquipmentSlot.HAND, new ItemStack(post.hand()));
             out.add(mq);
         }
