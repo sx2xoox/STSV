@@ -32,6 +32,8 @@ from models.unflicker import FlickerFree
 from models.marks import Rule, marks
 
 S = 4
+# the machines' colours a little more vivid (factory_assets.saturate: every texture's saturation x this)
+SATURATION = 1.35
 
 
 class Lz:

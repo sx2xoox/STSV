@@ -242,6 +242,12 @@ class FactoryTest {
                 assertNull(blocks.get(x + ",1," + z), "room to stand at " + x + "," + z);
             }
         assertEquals("minecraft:barrier", blocks.get((FactoryLayout.INPUT_X - 2) + ",0," + FactoryLayout.LINE_Z), "the belt");
+        // the gaps are wide: everything between two machines' middles is free beside the belt
+        for (int[] gap : new int[][]{{FactoryLayout.PROCESS_X + 1, FactoryLayout.INPUT_X - 1}, {FactoryLayout.PACK_X + 1, FactoryLayout.PROCESS_X - 1}}) {
+            assertTrue(gap[1] - gap[0] + 1 >= 4, "4 blocks between machines");
+            for (int x = gap[0]; x <= gap[1]; x++)
+                for (int z : new int[]{FactoryLayout.LINE_Z - 1, FactoryLayout.LINE_Z + 1}) assertNull(blocks.get(x + ",0," + z), "room at " + x + "," + z);
+        }
         // the shutter is open (4 high) and the yard in front of it is free to the 출하장
         for (int x = FactoryLayout.SHUTTER_X0; x <= FactoryLayout.SHUTTER_X1; x++)
             for (int y = 0; y <= 3; y++) assertNull(blocks.get(x + "," + y + "," + FactoryLayout.BZ0), "shutter " + x + "," + y);

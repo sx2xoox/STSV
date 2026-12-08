@@ -34,6 +34,8 @@ import java.util.UUID;
 final class FactoryBelt {
 
     private static final double NEAR = 40;
+    /** How far the goods ride a second: the belt's cleats' speed (1 texel a 2 ticks at the line's scale). */
+    static final double SPEED = 10 / 16.0 * FactoryLayout.LINE_SCALE / FactoryLayout.PROP_SCALE;
     /** How many finished batches stand in line before the 포장대 (the shelf may hold more). */
     private static final int QUEUE = 3;
     private static final NamespacedKey BELT = new NamespacedKey("economy", "model/factory_conveyor"),
@@ -53,13 +55,18 @@ final class FactoryBelt {
     /** One piece on the belt: its display, where it stands, when it may go (the tick its ride ends). */
     private static final class Piece {
         final ItemDisplay d;
-        double x;
-        int until;
+        /** where it is and where it rides to (lot x); past boxAt it turns into a box (NaN: never) */
+        double x, target, boxAt = Double.NaN;
         boolean leaving;
 
         Piece(ItemDisplay d, double x) {
             this.d = d;
             this.x = x;
+            this.target = x;
+        }
+
+        boolean there() {
+            return Math.abs(target - x) < 1e-6;
         }
     }
 
@@ -149,7 +156,7 @@ final class FactoryBelt {
         // the boxes that reached the pallet go into it
         for (var it = r.leaving.iterator(); it.hasNext(); ) {
             Piece p = it.next();
-            if (r.clock < p.until) continue;
+            if (!p.there()) continue;
             p.d.remove();
             it.remove();
         }
@@ -168,7 +175,6 @@ final class FactoryBelt {
                 r.shelf = work.shelf;
             }
         }
-        boolean moving = false;
         if (work.busy()) {
             // ② finished a batch: it comes out finished and joins the line before ③
             while (r.processed < work.processed) {
@@ -189,22 +195,18 @@ final class FactoryBelt {
                 Location out = at(w, s, FactoryLayout.PROCESS_X - 1.4, 0.6);
                 w.spawnParticle(Particle.CLOUD, out, 6, 0.2, 0.15, 0.2, 0.01);
                 w.playSound(out, Sound.BLOCK_PISTON_EXTEND, 0.35f, 1.4f);
-                moving = true;
             }
             // ③ packed the shelf: what stood before it are boxes now, they ride to ④
             if (work.shelf < r.shelf) {
                 int packed = r.shelf - work.shelf;
                 for (int i = 0; i < packed && !r.queue.isEmpty(); i++) {
                     Piece p = r.queue.removeFirst();
-                    p.d.setItemStack(new ItemStack(Material.PACKED_MUD));
-                    look(p.d, 0.42f, false);
-                    p.d.teleport(spot(w, s, PACK_AT));
+                    p.boxAt = PACK_AT;
                     move(w, s, p, END_X, r.clock, 3);
                     p.leaving = true;
                     r.leaving.add(p);
                 }
                 for (int i = 0; i < r.queue.size(); i++) move(w, s, r.queue.get(i), queueX(i), r.clock, 1);
-                moving = true;
             } else if (work.shelf > r.shelf && r.queue.size() < Math.min(QUEUE, work.shelf)) {
                 // (finished by a step this did not see)
                 while (r.queue.size() < Math.min(QUEUE, work.shelf)) r.queue.add(spawn(w, s, queueX(r.queue.size()), goods(c), true));
@@ -218,15 +220,13 @@ final class FactoryBelt {
                 r.waiting = null;
                 r.inside = p;
                 move(w, s, p, IN_X, r.clock, 2);
-                moving = true;
             }
             int waitingWanted = left - (r.inside != null ? 1 : 0);
             if (waitingWanted > 0 && r.waiting == null) {
                 // the next batch drops out of ①
-                Piece p = spawnAt(w, s, FactoryLayout.INPUT_X + 0.5, 0.9, goods(c), false);
+                Piece p = spawn(w, s, FactoryLayout.INPUT_X + 0.5, goods(c), false);
                 r.waiting = p;
                 move(w, s, p, WAIT_X, r.clock, 1);
-                moving = true;
             } else if (waitingWanted <= 0 && r.waiting != null) {
                 r.waiting.d.remove();
                 r.waiting = null;
@@ -246,10 +246,25 @@ final class FactoryBelt {
             kiln(c, w, r, false);
         }
         if (c.stage >= 3) robots(c, w, r, m.line2Runs(c) && c.line2.busy());
-        for (Piece p : r.all()) if (r.clock < p.until) moving = true;
-        if (r.belt == null || r.belt != moving) {
-            swap(c, w, BELT, BELT_RUN, moving);
-            r.belt = moving;
+        // everything rides at the belt's own speed (its cleats' speed): a steady flow, stopping only at the machines
+        for (Piece p : r.all()) {
+            if (p.there()) continue;
+            double d = p.target - p.x;
+            p.x += Math.max(-SPEED, Math.min(SPEED, d));
+            if (Math.abs(p.target - p.x) < 1e-6) p.x = p.target;
+            if (!Double.isNaN(p.boxAt) && p.x <= p.boxAt) {
+                p.boxAt = Double.NaN;
+                p.d.setItemStack(new ItemStack(Material.PACKED_MUD));
+                look(p.d, 0.42f, false);
+            }
+            p.d.setTeleportDuration(20);
+            p.d.teleport(spot(w, s, p.x));
+        }
+        // the belt runs as long as a pallet is on the line (like a real line: the goods stop, the belt does not)
+        boolean on = work.busy() && !c.paused;
+        if (r.belt == null || r.belt != on) {
+            swap(c, w, BELT, BELT_RUN, on);
+            r.belt = on;
         }
     }
 
@@ -285,12 +300,9 @@ final class FactoryBelt {
         return QUEUE_X + i * QUEUE_STEP;
     }
 
-    /** A piece rides to lot x in this many seconds (the display slides there). */
+    /** A piece rides to lot x (at the belt's speed, a step a second: see step). */
     private static void move(World w, HallLayout.Site s, Piece p, double x, int clock, int seconds) {
-        p.x = x;
-        p.until = clock + seconds;
-        p.d.setTeleportDuration(Math.min(59, seconds * 20));
-        p.d.teleport(spot(w, s, x));
+        p.target = x;
     }
 
     /** These pieces of the factory (the belt, the 가공기) show their running model (on) or the still one. */

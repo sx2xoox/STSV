@@ -96,6 +96,8 @@ public final class FactoryLayout {
     public static final float PROP_SCALE = 4f;
     /** The line's machines and belt are shown half as big again: big machines in a big hall. */
     public static final float LINE_SCALE = 6f;
+    /** The machines over the belt (투입구 · 가공기 · 포장대) a little smaller than the belt's scale: room to stand between them. */
+    public static final float MACHINE_SCALE = 5f;
 
     /** Everything built: what is cleared, the foundations, the blocks, the labels, the stations, the zones, the props. */
     public record Layout(List<HallLayout.Box> clear, List<HallLayout.Column> columns, List<HallLayout.Block> blocks, List<Label> labels,
@@ -284,14 +286,14 @@ public final class FactoryLayout {
         b.fill(BELT_X0, 0, LINE_Z, BELT_X1, 0, LINE_Z, hit);   // only the belt itself: between the machines, room to stand on both sides
         b.prop((BELT_X0 + BELT_X1 + 1) / 2.0, LINE_Z + 0.5, "factory_conveyor", LINE_YAW, LINE_SCALE);
         // ① 투입구: the feed hopper over the belt's start
-        machine(b, st, Role.INPUT, INPUT_X - 1, INPUT_X + 1, LINE_Z - 2, LINE_Z + 1, 1);
-        b.prop(INPUT_X + 0.5, LINE_Z + 0.5, "factory_hopper", LINE_YAW, LINE_SCALE);
+        machine(b, st, Role.INPUT, INPUT_X, INPUT_X, LINE_Z - 2, LINE_Z + 1, 1);
+        b.prop(INPUT_X + 0.5, LINE_Z + 0.5, "factory_hopper", LINE_YAW, MACHINE_SCALE);
         // ② 가공기: the process cabinet over the belt, its operator panel and lever on the hall's side
-        machine(b, st, Role.PROCESS, PROCESS_X - 1, PROCESS_X + 1, LINE_Z - 1, LINE_Z + 1, 2);
-        b.prop(PROCESS_X + 0.5, LINE_Z + 0.5, "factory_processor", LINE_YAW, LINE_SCALE);
+        machine(b, st, Role.PROCESS, PROCESS_X, PROCESS_X, LINE_Z - 1, LINE_Z + 1, 2);
+        b.prop(PROCESS_X + 0.5, LINE_Z + 0.5, "factory_processor", LINE_YAW, MACHINE_SCALE);
         // ③ 포장대: the stainless table across the belt
-        machine(b, st, Role.PACK, PACK_X - 1, PACK_X + 1, LINE_Z - 2, LINE_Z + 2, 0);
-        b.prop(PACK_X + 0.5, LINE_Z + 0.5, "factory_pack_table", LINE_YAW, LINE_SCALE);
+        machine(b, st, Role.PACK, PACK_X, PACK_X, LINE_Z - 2, LINE_Z + 2, 0);
+        b.prop(PACK_X + 0.5, LINE_Z + 0.5, "factory_pack_table", LINE_YAW, MACHINE_SCALE);
         // ④ 적재: the floor scale at the belt's end (a yellow square under it), the hall open in front of it for the
         // forklift; the boxes stack on it as displays
         b.fill(PALLET_X - 1, -1, LINE_Z - 1, PALLET_X + 1, -1, LINE_Z + 1, "minecraft:yellow_concrete");
@@ -386,7 +388,7 @@ public final class FactoryLayout {
     }
 
     /** Which look of the line a factory standing in the world has (Company more "decor"): 3 = the line across the hall. */
-    public static final String DECOR = "5";
+    public static final String DECOR = "6";
 
     /**
      * What turns a factory built before today's line into today's, without building the whole lot again: 1동 (walls,
