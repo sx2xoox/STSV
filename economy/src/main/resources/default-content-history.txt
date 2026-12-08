@@ -561,7 +561,17 @@ e5917f601d86343b6b2821affbc56222ac26c4fd economy/assets/economy/textures/entity/
 1336185818e95a686b7256964c4cc3bf2f2182d0 economy/assets/economy/textures/entity/bus/worker_1.png
 7ce37669b46412185528e05468dcd5799fad4eda economy/assets/economy/textures/entity/bus/worker_2.png
 0cfe0228bcab26d2d2a6cc8b298d11bc276f136d economy/assets/economy/textures/entity/bus/worker_3.png
+9bd0df019f14f14ed4435a66f98b702f0e549cde economy/assets/economy/textures/entity/bus/worker_chief_1.png
+ee2cecedd32c36c1266734379381d1ba280b01bb economy/assets/economy/textures/entity/bus/worker_fork_1.png
+b53a3c25c2d20ff3a1167a13e505f612ab024674 economy/assets/economy/textures/entity/bus/worker_line_1.png
+0e5a240d41ce8e1e78352f25fb4bed39c7e8611e economy/assets/economy/textures/entity/bus/worker_line_2.png
+89a5dce34cd753d7b9255a184f7a7ec38065a6b8 economy/assets/economy/textures/entity/bus/worker_pack_1.png
+1ec37df553f862cff21de7db97c84d8e1827b584 economy/assets/economy/textures/entity/bus/worker_pack_2.png
+a53b4b88ff243e51f0009f4e1527e14c095940fb economy/assets/economy/textures/entity/bus/worker_qc_1.png
 af52bc8496b7b51b8fc5c1396c2ae5b15bc99290 economy/assets/economy/textures/entity/bus/worker_s1.png
+624ff2f0b5ea20281a4c71794c1deac5db2b2d12 economy/assets/economy/textures/entity/bus/worker_veteran_1.png
+54272d1e3a34ac10f29e8acb3b37c06ba3814fed economy/assets/economy/textures/entity/bus/worker_young_1.png
+739f259cc44c91cc6ebd3e7ccf4935e9d8b18286 economy/assets/economy/textures/entity/bus/worker_young_2.png
 5ae1bde810f946efc62fec43f6027407fb971cb9 economy/assets/economy/textures/entity/bus/wrestler_1.png
 8f688847038e735da24520190c3e02b896a55ec7 economy/assets/economy/textures/entity/bus/wrestler_2.png
 8612ccb2b8b7fdff7819a7654425fa830ac9a136 economy/assets/economy/textures/entity/bus/wrestler_3.png
@@ -1055,6 +1065,7 @@ bceb0c402f2a9d2ea61ee6013e06d537fb3cccd1 economy/events.yml
 a47dea14b0366fff8b7c89a0f73a138227b8dd29 economy/factory.yml
 bcd600adcfb40062cd7ded22ce0a5b2c8bccbdcf economy/factory.yml
 dc2a6b6e6ba260b3adb73662478159714eb9b154 economy/factory.yml
+de276c014653e09925571697ffe583ac59aa02cb economy/factory.yml
 f77df246a17425c2734b5a8fe790d7440d4f295b economy/factory.yml
 046d9ed876421f1af2893a0258664a37a74f5465 economy/fish.yml
 12231bc95e9a6e0332d5c50ab8c35b0a98733dfa economy/fish.yml
