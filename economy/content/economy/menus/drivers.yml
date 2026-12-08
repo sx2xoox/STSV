@@ -47,7 +47,8 @@ drivers:
       material: LEAD
       name: "<green>배차"
 
-# 직원 한 명: 위 = 직원, 가운데 = 교육 · 연수 셋 · 재교육, 그 아래 = 보호 부적 · 경력과 받는 돈 · 조수석에 태우기 · 특성 · 해고. 버튼은 두 번 클릭해 확정
+# 직원 한 명: 위 = 직원, 가운데 = 경력과 받는 돈 · 조수석에 태우기 · 특성 · 해고 (교육 · 연수 · 재교육은 3.171.0 에 없앰:
+# 직원은 등급 C ~ S 로만 다름). 해고는 두 번 클릭해 확정
 # 배경은 경매 입찰과 같음 (economy:gui/auction_bid). 자리표시자: {name} 직원 이름 · {charm} 보호 부적 켜짐/꺼짐
 driver:
   title: "<#f0e2b0>직원 <#b9a6d6>· {name}"
@@ -55,44 +56,14 @@ driver:
   background: economy:gui/auction_bid
   layout:
     - "....S...."
-    - "..abcde.."
-    - "..mpOqT.."
+    - "........."
+    - "..pO.qT.."
     - "B...C...X"
   buttons:
     S:
       action: ""
       material: PLAYER_HEAD
       name: "<white>{name}"
-    a:
-      action: "driver:edu"
-      icon: economy:gui/acc_enhance
-      material: ANVIL
-      name: "<gold>교육"
-    b:
-      action: "driver:refine:driving"
-      icon: economy:gui/acc_refine
-      material: GRINDSTONE
-      name: "<aqua>연수 · 운전 (운송 시간)"
-    c:
-      action: "driver:refine:care"
-      icon: economy:gui/acc_refine
-      material: GRINDSTONE
-      name: "<aqua>연수 · 꼼꼼함 (받는 돈)"
-    d:
-      action: "driver:refine:luck"
-      icon: economy:gui/acc_refine
-      material: GRINDSTONE
-      name: "<aqua>연수 · 운 (웃돈 · 교본)"
-    e:
-      action: "driver:retrain"
-      icon: economy:gui/acc_reroll
-      material: WRITABLE_BOOK
-      name: "<light_purple>재교육 (특성 다시 뽑기)"
-    m:
-      action: "driver:charm"
-      icon: economy:gui/acc_charm
-      material: TOTEM_OF_UNDYING
-      name: "<white>보호 부적 쓰기: {charm}"
     p:
       action: ""
       icon: economy:gui/book

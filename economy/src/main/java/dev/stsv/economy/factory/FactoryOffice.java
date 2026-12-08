@@ -123,6 +123,10 @@ final class FactoryOffice {
         }
         line.add(Lang.item("factory.oi-line-rack", "count", w.rack.values().stream().mapToInt(Integer::intValue).sum()));
         if (st.awayHours() > 0) line.add(Lang.item(m.staffed(c) ? "factory.oi-line-staff" : "factory.oi-line-no-staff"));
+        if (m.staffed(c)) {
+            int[] b = m.staffBonus(c);
+            line.add(Lang.item("factory.oi-line-staff-bonus", "speed", b[0], "green", b[1], "save", b[2]));
+        }
         if (st.awayHours() > 0) line.add(c.line2.busy()
                 ? Lang.item("factory.oi-line2-busy", "product", spec.productName(c.job, c.line2.loaded), "done", c.line2.processed, "all", c.line2.batches)
                 : Lang.item("factory.oi-line2-idle"));

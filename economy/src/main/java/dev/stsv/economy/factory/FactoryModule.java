@@ -2555,6 +2555,15 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         return spec.stage(c.stage).awayHours() > 0 && eco.drivers() != null && !eco.drivers().shift(c.boss).isEmpty();
     }
 
+    /** What the shift adds, in whole percent: faster steps, more green batches, materials saved (the office shows it). */
+    int[] staffBonus(Company c) {
+        double[] b = staffBest(c);
+        var staff = eco.data("factory.yml").getConfigurationSection("staff");
+        double k = staff == null ? 0.25 : staff.getDouble("care", 0.25);
+        return new int[] {(int) Math.round(b[0] * dev.stsv.economy.driver.DriverModule.FACTORY_SPEED * 100),
+                (int) Math.round(b[1] * k * 100), (int) Math.round(b[2] * dev.stsv.economy.driver.DriverModule.FACTORY_SAVE * 100)};
+    }
+
     /** The best 손재주 · 꼼꼼함 · 운 on this company's shift (zeros without staff). */
     double[] staffBest(Company c) {
         return staffed(c) ? eco.drivers().bestAtLine(c.boss) : new double[3];

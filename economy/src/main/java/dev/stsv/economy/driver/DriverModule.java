@@ -982,7 +982,8 @@ public final class DriverModule extends EcoModule {
         lore.add(Lang.item("driver.card-stat", "stat", Lang.raw("driver.card-care"), "bar", bar(st[1]), "v", two(st[1])));
         lore.add(Lang.item("driver.card-stat", "stat", Lang.raw("driver.card-luck"), "bar", bar(st[2]), "v", two(st[2])));
         lore.add(Lang.item("driver.card-traits", "traits", traitWords(d)));
-        lore.add(Lang.item("driver.card-level", "level", lv, "edu", d.edu, "cap", spec.eduCap(lv)));
+        lore.add(Lang.item("driver.card-level", "level", lv));
+        if (d.edu > 0) lore.add(Lang.item("driver.card-edu", "edu", d.edu));
         Estimate e = load == null ? null : estimate(load, d);
         if (e != null) lore.add(Lang.item("driver.card-estimate", "amount", EconomyModule.format(e.pay()), "time", minutes(e.millis())));
         else {
@@ -1378,9 +1379,6 @@ public final class DriverModule extends EcoModule {
                             int lv = level(d);
                             lore.add(Lang.item("driver.xp-line", "level", lv, "max", spec.maxLevel()));
                             if (lv < spec.maxLevel()) lore.add(Lang.item("driver.xp-next", "xp", Math.round(d.xp), "next", Math.round(spec.xpFor(lv + 1))));
-                            int[] next = spec.nextCap(lv);
-                            if (next == null) lore.add(Lang.item("driver.xp-cap-last", "cap", spec.eduCap(lv)));
-                            else lore.add(Lang.item("driver.xp-cap", "cap", spec.eduCap(lv), "next", next[0], "nextCap", next[1]));
                             // (받는 돈 · 시간 with the owner's vehicles: here since the 조수석 button took its cell)
                             lore.add(shareLine(d));
                         }
@@ -1454,7 +1452,8 @@ public final class DriverModule extends EcoModule {
                 }
                 default -> { }
             }
-            if (!action.equals("driver:edu") && !action.equals("driver:retrain") && !action.equals("driver:fire") && !action.startsWith("driver:refine:")) return;
+            // 교육 · 연수 · 재교육 are gone (3.171.0: a worker differs by grade only); what was learned before stays
+            if (!action.equals("driver:fire")) return;
             // what cannot be done is said at the first click: nothing to confirm
             String never = null;
             if (action.equals("driver:edu") && d.edu < spec.steps().size() && d.edu + 1 > spec.eduCap(level(d))) never = "driver.edu-level";

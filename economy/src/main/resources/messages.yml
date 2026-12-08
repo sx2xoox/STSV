@@ -1390,7 +1390,8 @@ driver:
   card-name: "<{color}>[{grade}] {name}"
   card-stat: "<gray>{stat} <white>{bar}</white> <dark_gray>{v}"
   card-traits: "<gray>특성 <white>{traits}"
-  card-level: "<gray>Lv <white>{level}</white> · 교육 <gold>+{edu}</gold> <dark_gray>(지금 +{cap}까지)"
+  card-level: "<gray>Lv <white>{level}</white>"
+  card-edu: "<gray>예전 교육 <gold>+{edu}</gold>"
   card-driving: "손재주 (공정 속도)"
   card-care: "꼼꼼함 (품질)"
   card-luck: "운 (재료 절약 · 교본)"
@@ -1461,7 +1462,7 @@ driver:
   xp-cap-last: "<gray>교육 +{cap}까지"
   trait-line: "<white>{name} <gray>· {desc}"
   trait-none: "<gray>특성 없음"
-  level-up: "<white>{name}</white> 님이 Lv {level}이 됐어요 <gray>(교육 +{cap}까지)"
+  level-up: "<white>{name}</white> 님이 Lv {level}이 됐어요"
   # 운송
   runs: "<gray>운송 중 {count}건"
   runs-none: "<gray>운송 중인 직원이 없어요."
@@ -1775,6 +1776,7 @@ factory:
   oi-line-idle: "<gray>지금은 쉬는 중 · ① 투입구에서 시작"
   oi-line-rack: "<gray>출하 랙에 팔레트 <white>{count}개"
   oi-line-staff: "<green>직원이 사장 없을 때도 라인을 돌림"
+  oi-line-staff-bonus: "<aqua>직원 덕분에 속도 +<speed>% · 검수 +<green>% · 절약 +<save>%"
   oi-line2-busy: "<aqua>자동화동 2번 라인</aqua> <white>{product}</white> <gray>가공 <white>{done}/{all}"
   oi-line2-idle: "<aqua>자동화동 2번 라인</aqua> <gray>쉬는 중 · 직원이 있으면 1번 라인과 같은 팔레트를 만듦"
   oi-line-no-staff: "<yellow>직원이 없어서 사장이 나가면 라인이 멈춤"
@@ -1796,7 +1798,7 @@ factory:
   oi-truck: "<aqua>대형 카고 트럭"
   oi-truck-lore: ["<gray>디자인 5종 중에 골라 사기"]
   oi-staff: "<aqua>직원"
-  oi-staff-lore: ["<gray>뽑기 · 교육 · 숙소 · 누가 라인에 서는지"]
+  oi-staff-lore: ["<gray>뽑기 · 숙소 · 누가 라인에 서는지"]
   oi-import: "<aqua>수입 원자재"
   oi-import-lore: ["<gray>수출항 근처에서 사는 원자재 상자"]
   oi-parts: "<aqua>회사 부품"
@@ -1933,7 +1935,7 @@ factory:
   staff-process: "가공"
   staff-pack: "포장"
   staff-load: "적재"
-  btn-staff: "<hover:show_text:'공장 일꾼 (고용 · 교육 · 숙소)'><aqua>[직원]</aqua></hover>"
+  btn-staff: "<hover:show_text:'공장 일꾼 (고용 · 숙소)'><aqua>[직원]</aqua></hover>"
   btn-equip: "<hover:show_text:'속도 · 절약 · 검수기 설비를 Lv10 까지'><aqua>[설비]</aqua></hover>"
   equip-locked: "<red>설비 강화는 2단계 공장부터예요."
   equip-head: "<gold>설비 강화 <gray>(Lv 1 ~ 10 · /회사 설비 [속도|절약|검수기])"
