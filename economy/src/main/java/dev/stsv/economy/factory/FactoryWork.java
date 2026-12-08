@@ -210,6 +210,19 @@ public final class FactoryWork {
         return sb.toString();
     }
 
+    /** 수입 원자재 상자. Before 3.167.0 a crate was 원료값 10만 under OLD_IMPORT: one of those = LEGACY_CRATES of these. */
+    public static final String IMPORT = "economy:import_crate", OLD_IMPORT = "economy:import_goods";
+    public static final int LEGACY_CRATES = 5;
+
+    /** Goods into the stock (an old import crate becomes LEGACY_CRATES new ones). */
+    public void stockIn(String id, int n) {
+        if (OLD_IMPORT.equals(id)) {
+            id = IMPORT;
+            n *= LEGACY_CRATES;
+        }
+        stock.merge(id, n, Integer::sum);
+    }
+
     public static FactoryWork decode(String s) {
         FactoryWork w = new FactoryWork();
         if (s == null || s.isBlank()) return w;
@@ -235,7 +248,11 @@ public final class FactoryWork {
                         w.loaded = null;
                     }
                 }
-                case "s" -> read(v, w.stock);
+                case "s" -> {
+                    read(v, w.stock);
+                    Integer old = w.stock.remove(OLD_IMPORT);
+                    if (old != null) w.stockIn(OLD_IMPORT, old);
+                }
                 case "r" -> read(v, w.rack);
                 default -> {}
             }

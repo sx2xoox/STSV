@@ -7,7 +7,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
-import java.util.function.ToLongFunction;
 
 /**
  * 주간 수출 계약 (README "회사 · 공장", factory.yml contracts): every Monday at 05:00 the 수출 게시판 shows a new set of
@@ -22,16 +21,28 @@ public final class Contracts {
     }
 
     /** factory.yml contracts */
-    public record Spec(int perWeek, List<String> buyers, double minRatio, double maxRatio, long minValue, long maxValue,
+    public record Spec(int perWeek, List<String> buyers, double minRatio, double maxRatio, int minPallets, int maxPallets,
                        double deposit, double urgentChance, int urgentHours, double urgentBonus, double curve, double curveFloor,
                        double[] stageRatio, int[] perPlayer, int bigStage, double bigBonus, double bigSize) {
 
-        public static final Spec NONE = new Spec(8, List.of("일본", "미국", "독일", "베트남"), 1.05, 1.2, 1_500_000, 4_000_000, 0.05,
-                0.25, 24, 0.10, 0.002, 0.8, new double[]{1.0, 1.08, 1.18, 1.27, 1.35}, new int[]{2, 3, 4, 5, 6}, 4, 0.08, 2.5);
+        public static final Spec NONE = new Spec(8, List.of("일본", "미국", "독일", "베트남"), 1.05, 1.2, 2, 6, 0.05,
+                0.25, 24, 0.10, 0.002, 0.8, new double[]{1.0, 1.08, 1.18, 1.27, 1.35}, new int[]{2, 3, 4, 5, 6}, 4, 0.08, 2);
 
         /** The multiplier of a company of this stage (1 ..): later stages are paid more for the same contract. */
         public double stageRatio(int stage) {
             return stageRatio[Math.clamp(stage, 1, stageRatio.length) - 1];
+        }
+
+        /** A drawn pallet count made an urgent one's (a third, rounded up: a day's work) or a big one's (× big.size). */
+        public int pallets(int n, boolean urgent, boolean big) {
+            if (big) n = (int) Math.round(n * bigSize);
+            if (urgent) n = (n + 2) / 3;
+            return Math.max(1, n);
+        }
+
+        /** The most pallets an offer of this kind can ask for now (older boards asked for more: they are cut down to it). */
+        public int maxPallets(boolean urgent, boolean big) {
+            return pallets(maxPallets, urgent, big);
         }
 
         /** How many contracts a company of this stage may take in one week. */
@@ -44,20 +55,20 @@ public final class Contracts {
             List<String> buyers = c.getStringList("buyers");
             if (buyers.isEmpty()) buyers = NONE.buyers;
             List<Double> r = c.getDoubleList("ratio"), st = c.getDoubleList("stage-ratio");
-            List<Long> v = c.getLongList("value");
+            List<Integer> v = c.getIntegerList("pallets");
             List<Integer> per = c.getIntegerList("per-player");
             double[] stage = st.size() == 5 ? st.stream().mapToDouble(Double::doubleValue).toArray() : NONE.stageRatio;
             int[] perPlayer = per.size() == 5 ? per.stream().mapToInt(Integer::intValue).toArray() : NONE.perPlayer;
             if (st.size() != 5 && !st.isEmpty()) problems.add("contracts.stage-ratio 는 5개 (단계 1 ~ 5)");
             Spec s = new Spec(Math.clamp(c.getInt("per-week", NONE.perWeek), 1, 27), List.copyOf(buyers),
                     r.size() == 2 ? r.get(0) : NONE.minRatio, r.size() == 2 ? r.get(1) : NONE.maxRatio,
-                    v.size() == 2 ? v.get(0) : NONE.minValue, v.size() == 2 ? v.get(1) : NONE.maxValue,
+                    v.size() == 2 ? v.get(0) : NONE.minPallets, v.size() == 2 ? v.get(1) : NONE.maxPallets,
                     c.getDouble("deposit", NONE.deposit), c.getDouble("urgent.chance", NONE.urgentChance),
                     c.getInt("urgent.hours", NONE.urgentHours), c.getDouble("urgent.bonus", NONE.urgentBonus),
                     c.getDouble("curve", NONE.curve), c.getDouble("curve-floor", NONE.curveFloor), stage, perPlayer,
                     c.getInt("big.stage", NONE.bigStage), c.getDouble("big.bonus", NONE.bigBonus), c.getDouble("big.size", NONE.bigSize));
             if (s.minRatio <= 0 || s.maxRatio < s.minRatio) problems.add("contracts.ratio: [작은 값, 큰 값]");
-            if (s.minValue <= 0 || s.maxValue < s.minValue) problems.add("contracts.value: [작은 값, 큰 값]");
+            if (s.minPallets <= 0 || s.maxPallets < s.minPallets) problems.add("contracts.pallets: [작은 수, 큰 수]");
             return s;
         }
     }
@@ -105,8 +116,7 @@ public final class Contracts {
      * The board of a week: deterministic for (seed, week), so a restart shows the same. lastWeek = how many pallets of
      * each product (Offer#product) were delivered on contracts the week before (the 수출 곡선 lowers their ratio).
      */
-    public static List<Offer> board(Spec spec, FactorySpec fs, long seed, int week, Map<String, Integer> lastWeek,
-                                    ToLongFunction<String> raw) {
+    public static List<Offer> board(Spec spec, FactorySpec fs, long seed, int week, Map<String, Integer> lastWeek) {
         Random rnd = new Random(seed * 31 + week * 7919L);
         List<String> jobs = new ArrayList<>(fs.kinds().keySet());
         List<Offer> out = new ArrayList<>();
@@ -122,11 +132,7 @@ public final class Contracts {
             };
             boolean big = i == spec.perWeek() - 1 && spec.perWeek() >= 4;   // the last one: a 대형 contract
             boolean urgent = !big && rnd.nextDouble() < spec.urgentChance();
-            long unit = Math.max(1, raw.applyAsLong(FactorySpec.palletId(job, size, 1)));
-            long target = spec.minValue() + (long) (rnd.nextDouble() * (spec.maxValue() - spec.minValue()));
-            if (big) target = Math.round(target * spec.bigSize());
-            if (urgent) target /= 3;   // a day's work, not a week's
-            int pallets = (int) Math.clamp(Math.round((double) target / unit), 2, 60);
+            int pallets = spec.pallets(spec.minPallets() + rnd.nextInt(spec.maxPallets() - spec.minPallets() + 1), urgent, big);
             double ratio = spec.minRatio() + rnd.nextDouble() * (spec.maxRatio() - spec.minRatio());
             if (urgent) ratio += spec.urgentBonus();
             if (big) ratio += spec.bigBonus();
@@ -170,6 +176,13 @@ public final class Contracts {
     }
 
     // ------------------------------------------------------------------------------------------ stored as text
+
+    /** An offer cut down to what the board asks for now (boards and deals from before 3.167.0 asked for dozens of pallets). */
+    public static Offer fit(Offer o, Spec spec) {
+        int max = spec.maxPallets(o.urgent(), o.big());
+        return o.pallets() <= max ? o
+                : new Offer(o.idx(), o.buyer(), o.job(), o.size(), max, o.ratio(), o.minQuality(), o.urgent(), o.big());
+    }
 
     /** offers: idx,buyer,job,size,pallets,ratio,minQ,urgent,big joined by '/' */
     public static String encodeOffers(List<Offer> offers) {

@@ -19,15 +19,16 @@ class ContractsTest {
     @Test
     void aWeeksBoardIsTheSameAfterARestartAndHasEveryFactory() {
         FactorySpec s = FactoryTest.spec();
-        List<Contracts.Offer> a = Contracts.board(s.contracts(), s, 42, 7, Map.of(), id -> raw(s, id));
-        List<Contracts.Offer> b = Contracts.board(s.contracts(), s, 42, 7, Map.of(), id -> raw(s, id));
+        List<Contracts.Offer> a = Contracts.board(s.contracts(), s, 42, 7, Map.of());
+        List<Contracts.Offer> b = Contracts.board(s.contracts(), s, 42, 7, Map.of());
         assertEquals(a, b);
         assertEquals(s.contracts().perWeek(), a.size());
         for (String job : s.kinds().keySet()) assertTrue(a.stream().anyMatch(o -> o.job().equals(job)), job + " has a contract");
         assertTrue(a.getLast().big(), "the last is a 대형 contract");
-        assertNotEquals(a, Contracts.board(s.contracts(), s, 42, 8, Map.of(), id -> raw(s, id)), "a new week, a new board");
+        assertNotEquals(a, Contracts.board(s.contracts(), s, 42, 8, Map.of()), "a new week, a new board");
         for (Contracts.Offer o : a) {
-            assertTrue(o.pallets() >= 2 && o.pallets() <= 60, o.toString());
+            assertTrue(o.pallets() >= 1 && o.pallets() <= s.contracts().maxPallets(o.urgent(), o.big()), o.toString());
+            if (!o.urgent() && !o.big()) assertTrue(o.pallets() >= 2 && o.pallets() <= 6, "2 ~ 6 pallets: " + o);
             assertTrue(o.ratio() >= s.contracts().minRatio() - 1e-9, o.toString());
             assertTrue(o.minQuality() >= 1 && o.minQuality() <= 3);
         }
@@ -48,12 +49,25 @@ class ContractsTest {
     }
 
     @Test
+    void contractsAskForAFewPalletsNotDozens() {
+        Contracts.Spec cs = FactoryTest.spec().contracts();
+        assertEquals(6, cs.maxPallets(false, false));
+        assertEquals(2, cs.maxPallets(true, false), "긴급 = a day's work");
+        assertEquals(12, cs.maxPallets(false, true), "대형 = twice");
+        assertEquals(1, cs.pallets(2, true, false));
+        FactorySpec s = FactoryTest.spec();
+        for (int week = 0; week < 40; week++)
+            for (Contracts.Offer o : Contracts.board(cs, s, 77, week, Map.of()))
+                assertTrue(o.pallets() <= 12, o.toString());
+    }
+
+    @Test
     void whatSoldALotLastWeekIsOfferedLower() {
         FactorySpec s = FactoryTest.spec();
-        List<Contracts.Offer> plain = Contracts.board(s.contracts(), s, 5, 3, Map.of(), id -> raw(s, id));
+        List<Contracts.Offer> plain = Contracts.board(s.contracts(), s, 5, 3, Map.of());
         Map<String, Integer> sold = new HashMap<>();
         for (Contracts.Offer o : plain) sold.put(o.product(), 1000);
-        List<Contracts.Offer> after = Contracts.board(s.contracts(), s, 5, 3, sold, id -> raw(s, id));
+        List<Contracts.Offer> after = Contracts.board(s.contracts(), s, 5, 3, sold);
         for (int i = 0; i < plain.size(); i++) {
             assertTrue(after.get(i).ratio() < plain.get(i).ratio(), "the 곡선 lowers " + plain.get(i));
             assertTrue(after.get(i).ratio() >= plain.get(i).ratio() * s.contracts().curveFloor() - 0.01, "but not under the floor");

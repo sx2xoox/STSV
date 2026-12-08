@@ -118,7 +118,9 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         return id != null && TRUCKS.containsKey(id);
     }
     /** 수입 원자재 상자 (3단계부터): bought at a 수출항, fills up to 80% of a 모듬 팔레트 (factory.yml import). */
-    public static final String IMPORT = "economy:import_goods";
+    public static final String IMPORT = FactoryWork.IMPORT;
+    /** The 수입 원자재 상자 from before 3.167.0 (원료값 10만): still taken, as FactoryWork.LEGACY_CRATES new ones. */
+    public static final String OLD_IMPORT = FactoryWork.OLD_IMPORT;
     /** On a blueprint: the factory's job, name, colour; who moves theirs with it; a test blueprint (nothing paid). */
     static final NamespacedKey BP_JOB = new NamespacedKey("economy", "factory_job"), BP_NAME = new NamespacedKey("economy", "factory_name"),
             BP_COLOR = new NamespacedKey("economy", "factory_color"), BP_MOVE = new NamespacedKey("economy", "factory_move"),
@@ -234,6 +236,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         importShare = imp == null ? 0.8 : Math.clamp(imp.getDouble("share", 0.8), 0, 1);
         importNear = imp == null ? 64 : Math.max(8, imp.getInt("near", 64));
         base.put(IMPORT, (double) importValue);
+        base.put(OLD_IMPORT, (double) importValue * FactoryWork.LEGACY_CRATES);
         List<String> partProblems = new ArrayList<>();
         parts = Parts.parse(eco.data("factory.yml").getConfigurationSection("parts"), partProblems);
         partProblems.forEach(x -> eco.getLogger().warning("[factory.yml] " + x));
@@ -257,6 +260,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     public Map<String, Double> palletWeights() {
         Map<String, Double> w = new HashMap<>(spec.weights(base));
         w.put(IMPORT, importValue / spec.export().valuePerWeight());
+        w.put(OLD_IMPORT, importValue * FactoryWork.LEGACY_CRATES / spec.export().valuePerWeight());
         return w;
     }
 
@@ -1258,7 +1262,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         String id = Items.key(it);
         if (!Items.plain(it, id)) return false;
         if (mixable.getOrDefault(c.job, Set.of()).contains(id)) return true;
-        if (IMPORT.equals(id)) return spec.stage(c.stage).importCap() > 0;
+        if (IMPORT.equals(id) || OLD_IMPORT.equals(id)) return spec.stage(c.stage).importCap() > 0;
         if (parts.inputsFor(c.job).contains(id)) return true;
         FactorySpec.Kind k = spec.kinds().get(c.job);
         return k != null && k.specialInputs().contains(id);
@@ -1289,7 +1293,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             if (it == null || it.isEmpty()) continue;
             if (companies.get(c.owner) == c && takes(c, it)) {
                 String id = Items.key(it);
-                c.work.stock.merge(id, it.getAmount(), Integer::sum);
+                c.work.stockIn(id, it.getAmount());
                 items += it.getAmount();
                 value += Math.round(base.getOrDefault(id, 0.0) * it.getAmount());
                 kinds++;
@@ -2665,7 +2669,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
 
     /** May only a factory use this (its pallets, its 수입 원자재): not on the 거래소, 경매 or 직거래. */
     public static boolean isFactoryGoods(ItemStack it) {
-        return isPallet(it) || (it != null && !it.isEmpty() && IMPORT.equals(Items.key(it)));
+        return isPallet(it) || (it != null && !it.isEmpty() && (IMPORT.equals(Items.key(it)) || OLD_IMPORT.equals(Items.key(it))));
     }
 
     /** What the next pallet of the order takes from the stock, or null when the stock is short. */
@@ -2737,7 +2741,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
                         if (Boolean.TRUE.equals(ok)) mail.deliver(c.boss, it, dev.stsv.economy.market.BuyOrderStore.MAIL);
                         return;
                     }
-                    c.work.stock.merge(id, n, Integer::sum);
+                    c.work.stockIn(id, n);
                     changed(c);
                     Player p = Bukkit.getPlayer(c.boss);
                     if (p != null) p.sendMessage(Lang.msg("factory.autoin-moved", "item", Items.mmName(id), "count", n));

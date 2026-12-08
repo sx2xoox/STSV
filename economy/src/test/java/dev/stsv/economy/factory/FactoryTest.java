@@ -86,8 +86,22 @@ class FactoryTest {
             }
             assertTrue(other, k.job() + ": its 기본 팔레트 takes one of another job's goods");
             long v = FactorySpec.basicValue(k.basic(), base);
-            assertTrue(v >= 35_000 && v <= 60_000, k.job() + ": " + v);
+            assertTrue(v >= 3_000 && v <= 25_000, k.job() + ": " + v);
+            double h = machineHours(k.basic().inputs(), m);
+            assertTrue(h >= 2 && h <= 8, k.job() + ": a 기본 팔레트 is a few machine hours, not dozens: " + h);
         }
+    }
+
+    /** How long one machine lane (0강) works to make these goods: a pallet's size as players feel it. */
+    static double machineHours(Map<String, Integer> inputs, Map<String, MachineSpec> machines) {
+        Map<String, MachineSpec.Recipe> by = new HashMap<>();
+        for (MachineSpec ms : machines.values()) for (MachineSpec.Recipe r : ms.recipes()) by.putIfAbsent(r.output(), r);
+        double sec = 0;
+        for (Map.Entry<String, Integer> e : inputs.entrySet()) {
+            MachineSpec.Recipe r = by.get(e.getKey());
+            if (r != null) sec += e.getValue() * r.seconds() / r.amount();
+        }
+        return sec / 3600;
     }
 
     @Test
@@ -122,20 +136,20 @@ class FactoryTest {
     void exportPortPaysRawTimesMixedTimesQuality() {
         FactorySpec s = spec();
         Map<String, Double> base = FactorySpec.bases(shop());
-        assertEquals(450_000, s.exportValue("economy:pallet_farmer_l_1", base), 1e-6, "모듬 대 · 보통 = 50만 x 0.9");
-        assertEquals(500_000 * 0.9 * 1.10, s.exportValue("economy:pallet_farmer_l_3", base), 1e-6, "최상 +10%");
+        assertEquals(90_000, s.exportValue("economy:pallet_farmer_l_1", base), 1e-6, "모듬 대 · 보통 = 10만 x 0.9");
+        assertEquals(100_000 * 0.9 * 1.10, s.exportValue("economy:pallet_farmer_l_3", base), 1e-6, "최상 +10%");
         long rice = s.raw("farmer", FactorySpec.Size.BASIC, base);
         assertEquals(rice * 1.05, s.exportValue("economy:pallet_farmer_basic_2", base), 1e-6, "기본 팔레트: no 모듬 cut");
         DockGoods export = s.exportGoods(base);
         assertTrue(export.buys("economy:pallet_cook_m_2"));
         assertFalse(export.buys("economy:kimchi"), "an export port buys pallets only");
         assertEquals(1.0, export.ratio(), 1e-9);
-        // weight: raw / 1000, so a 1톤 truck (payload 1000) takes two big pallets
+        // weight: raw / 1000, so a 1톤 truck (payload 1000) takes ten big pallets
         Map<String, Double> w = s.weights(base);
-        assertEquals(500, w.get("economy:pallet_farmer_l_1"), 1e-9);
-        assertEquals(50, w.get("economy:pallet_farmer_s_3"), 1e-9);
+        assertEquals(100, w.get("economy:pallet_farmer_l_1"), 1e-9);
+        assertEquals(10, w.get("economy:pallet_farmer_s_3"), 1e-9);
         WeightTable t = WeightTable.NONE.withWeights(w);
-        assertEquals(2, (int) Math.floor(1000 / t.weight("economy:pallet_miner_l_2")));
+        assertEquals(10, (int) Math.floor(1000 / t.weight("economy:pallet_miner_l_2")));
     }
 
     @Test
@@ -149,7 +163,7 @@ class FactoryTest {
         assertEquals(2, any.plan(bed).lines().size(), "the manifest at the terminal: both");
         assertEquals(1, goods.plan(bed).lines().size(), "a 하역장: the rice");
         assertEquals(1, export.plan(bed).lines().size(), "a 수출항: the pallet");
-        assertEquals(450_000, export.plan(bed).total());
+        assertEquals(90_000, export.plan(bed).total());
         assertEquals(DockLayout.Kind.EXPORT, DockLayout.Kind.of("수출항"));
         assertTrue(DockLayout.Kind.EXPORT.port(), "laid out as a port");
         Dock d = new Dock("부산", DockLayout.Kind.EXPORT, "world", 0, 64, 0, 0, "", 0);
@@ -420,15 +434,15 @@ class FactoryTest {
     void theFourStationsMakeAPalletAndItsQualityFromTheGauge() {
         FactorySpec s = spec();
         FactoryWork w = new FactoryWork();
-        w.stock.put("economy:rice", 3000);
-        w.stock.put("economy:iron_nails", 300);
+        w.stock.put("economy:rice", 1000);
+        w.stock.put("economy:iron_nails", 30);
         w.order = FactorySpec.Size.BASIC;
         assertEquals(Map.of(), FactoryWork.missing(w.stock, s.kinds().get("farmer").basic().inputs()));
         assertEquals("empty", w.processRefusal(4));
-        int batches = s.work().batches(45_965);
+        int batches = s.work().batches(18_200);
         assertEquals(2, batches);
-        w.load(FactorySpec.Size.BASIC, s.kinds().get("farmer").basic().inputs(), 45_965, batches);
-        assertEquals(1000, w.stock.get("economy:rice"));
+        w.load(FactorySpec.Size.BASIC, s.kinds().get("farmer").basic().inputs(), 18_200, batches);
+        assertEquals(850, w.stock.get("economy:rice"));
         assertFalse(w.stock.containsKey("economy:iron_nails"), "used up: gone from the stock");
         assertThrows(IllegalStateException.class, () -> w.load(FactorySpec.Size.S, Map.of(), 1, 1));
         assertNull(w.processRefusal(4));
@@ -449,10 +463,21 @@ class FactoryTest {
         assertFalse(w.takeOut("economy:pallet_farmer_basic_1"));
         // the shelf holds only so many
         FactoryWork v = new FactoryWork();
-        v.load(FactorySpec.Size.L, Map.of(), 500_000, s.work().batches(500_000));
-        assertEquals(20, v.batches);
+        v.load(FactorySpec.Size.L, Map.of(), 100_000, s.work().batches(100_000));
+        assertEquals(10, v.batches);
         for (int i = 0; i < 4; i++) v.processed(false);
         assertEquals("shelf", v.processRefusal(4));
+    }
+
+    @Test
+    void anOldBigImportCrateBecomesFiveOfTheNewOnes() {
+        FactoryWork w = new FactoryWork();
+        w.stockIn(FactoryWork.OLD_IMPORT, 2);
+        w.stockIn(FactoryWork.IMPORT, 1);
+        assertEquals(Map.of(FactoryWork.IMPORT, 11), w.stock);
+        FactoryWork back = FactoryWork.decode("s=" + FactoryWork.OLD_IMPORT + "*3");
+        assertEquals(15, back.stock.get(FactoryWork.IMPORT), "stored before 3.167.0");
+        assertEquals(20_000, yaml("factory.yml").getLong("import.value"));
     }
 
     @Test
@@ -587,7 +612,9 @@ class FactoryTest {
             long basic = s.raw(k.job(), FactorySpec.Size.BASIC, base), mid = s.raw(k.job(), FactorySpec.Size.MID, base),
                     high = s.raw(k.job(), FactorySpec.Size.HIGH, base);
             assertTrue(basic < mid && mid < high, k.job() + ": " + basic + " < " + mid + " < " + high);
-            assertTrue(mid >= 100_000 && high <= 500_000, k.job());
+            assertTrue(mid >= 5_000 && high <= 200_000, k.job());
+            double hm = machineHours(k.mid().inputs(), machines()), hh = machineHours(k.high().inputs(), machines());
+            assertTrue(hm <= 14 && hh <= 14, k.job() + ": 중급 " + hm + "h · 고급 " + hh + "h");
         }
         assertEquals(3, FactorySpec.stageFor(FactorySpec.Size.MID));
         assertEquals(4, FactorySpec.stageFor(FactorySpec.Size.HIGH));

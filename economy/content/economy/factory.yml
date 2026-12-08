@@ -17,7 +17,7 @@ found:
 upkeep: 10000            # 하루 유지비 (매일 05시, 회사 금고에서 · 모자라면 공장이 멈춤, 채우면 다시 돎)
 
 work:
-  batch-value: 25000     # ② 가공기 한 판이 처리하는 원료값 (팔레트 원료값 ÷ 이것 = 판 수, 올림)
+  batch-value: 10000     # ② 가공기 한 판이 처리하는 원료값 (팔레트 원료값 ÷ 이것 = 판 수, 올림)
   gauge-seconds: 8       # 가공 한 판의 시간 (게이지)
   green: 0.22            # 게이지 초록 칸 폭 (0 ~ 1)
   shelf: 4               # 대기 선반: 포장을 기다리는 판이 이만큼 차면 가공기가 멈춤
@@ -28,7 +28,7 @@ work:
 
 export:
   ratio: 1.0             # 수출항 현물 매입: 수출가 × 이것 (/관리자 하역장 가격 으로 항구마다 따로 정할 수 있음)
-  value-per-weight: 1000 # 팔레트 무게 = 원료값 ÷ 이것 (1톤 트럭 payload 1000 = 대 팔레트 2개)
+  value-per-weight: 1000 # 팔레트 무게 = 원료값 ÷ 이것 (1톤 트럭 payload 1000 = 대 팔레트 10개)
   mixed: 0.9             # 모듬 팔레트 수출가 = 원료값 × 0.9 (기본 팔레트는 × 1.0)
   quality: [1.0, 1.05, 1.10]   # 보통 · 좋음 · 최상
   mid: 1.05              # 중급 특산 팔레트 (3단계부터) 수출가 = 원료값 × 1.05
@@ -36,9 +36,9 @@ export:
 
 # 모듬 팔레트: 그 공장 직업 기계의 완제품(하역장이 사는 것)을 아무거나 섞어 원료값을 채움
 mixed:
-  s: 50000
-  m: 200000
-  l: 500000
+  s: 10000
+  m: 40000
+  l: 100000
 
 # 공장 종류: 직업마다 하나. machine = 모듬 팔레트에 들어가는 생산품을 만드는 직업 기계 (machines.yml)
 # basic = 기본 팔레트 (재료가 정해진 것, 원료값 = 재료의 상점 기준가 합). 다른 직업 재료가 하나씩 들어감
@@ -50,13 +50,13 @@ factories:
     color: "#e8c35a"
     basic:
       name: "포장 쌀 팔레트"
-      in: { economy:rice: 2000, economy:iron_nails: 300 }      # 쌀 + 쇠못(대장장이: 나무 상자를 짬)
+      in: { economy:rice: 150, economy:iron_nails: 30 }      # 쌀 + 쇠못(대장장이: 나무 상자를 짬)
     mid:
       name: "장류 수출 세트"
-      in: { economy:doenjang: 1500, economy:soy_sauce: 1000, economy:gochujang: 500, economy:fish_meat: 500 }   # + 생선살(어부)
+      in: { economy:doenjang: 50, economy:soy_sauce: 40, economy:gochujang: 40, economy:fish_meat: 20 }   # + 생선살(어부)
     high:
       name: "궁중 장 수출품"
-      in: { economy:royal_jang_set: 150, economy:hanji: 100, economy:bangjja_yugi: 15 }   # + 방짜 유기(대장장이)
+      in: { economy:royal_jang_set: 60, economy:hanji: 40, economy:bangjja_yugi: 6 }   # + 방짜 유기(대장장이)
   fisher:
     name: "수산 가공 공장"
     short: "수산"
@@ -64,13 +64,13 @@ factories:
     color: "#6fb7e8"
     basic:
       name: "어묵 박스"
-      in: { economy:fishcake: 600, economy:flour: 400 }        # 어묵 + 밀가루(농부)
+      in: { economy:fishcake: 60, economy:flour: 40 }        # 어묵 + 밀가루(농부)
     mid:
       name: "생선 통조림 박스"
-      in: { economy:fish_meat: 3000, economy:tin_can: 500 }      # + 통조림 캔(제철소 회사 부품, 수출항에서도 팖)
+      in: { economy:fish_meat: 500, economy:tin_can: 100 }      # + 통조림 캔(제철소 회사 부품, 수출항에서도 팖)
     high:
       name: "굴비 선물 세트"
-      in: { economy:gulbi_dureum: 100, economy:jeotgal: 300, economy:hanji: 100 }   # + 한지(농부)
+      in: { economy:gulbi_dureum: 20, economy:jeotgal: 60, economy:hanji: 20 }   # + 한지(농부)
   miner:
     name: "보석 공예 공장"
     short: "보석"
@@ -78,13 +78,13 @@ factories:
     color: "#c58cff"
     basic:
       name: "구리선 드럼"
-      in: { economy:copper_plate: 500, economy:iron_nails: 500 }   # 구리판 + 쇠못(대장장이)
+      in: { economy:copper_plate: 200, economy:iron_nails: 100 }   # 구리판 + 쇠못(대장장이)
     mid:
       name: "장신구 진열 케이스"
-      in: { economy:ruby_ring: 120, economy:copper_bracelet: 300, economy:sapphire_brooch: 120, economy:oak_barrel: 20 }   # + 참나무통(대장장이)
+      in: { economy:ruby_ring: 28, economy:copper_bracelet: 70, economy:sapphire_brooch: 28, economy:oak_barrel: 5 }   # + 참나무통(대장장이)
     high:
       name: "보석 공예 수출품"
-      in: { economy:najeon_jewel_box: 25, economy:silk_pearl_necklace: 100 }
+      in: { economy:najeon_jewel_box: 6, economy:silk_pearl_necklace: 20 }
   blacksmith:
     name: "제철소"
     short: "제철"
@@ -92,13 +92,13 @@ factories:
     color: "#b9c3cf"
     basic:
       name: "강판 코일"
-      in: { economy:iron_plate: 250, economy:coke: 100 }          # 철판 + 코크스(광부: 제철 연료)
+      in: { economy:iron_plate: 100, economy:coke: 50 }          # 철판 + 코크스(광부: 제철 연료)
     mid:
       name: "생활 철물 세트"
-      in: { economy:gamasot: 250, economy:copper_pot: 400, economy:refined_oil: 300 }   # + 정제유(압착기)
+      in: { economy:gamasot: 50, economy:copper_pot: 80, economy:refined_oil: 60 }   # + 정제유(압착기)
     high:
       name: "기계 부품 팔레트"
-      in: { economy:steel_ingot: 1200, economy:tempering_stone: 200, economy:cut_crystal: 600 }   # + 세공 수정(광부)
+      in: { economy:steel_ingot: 200, economy:tempering_stone: 30, economy:cut_crystal: 100 }   # + 세공 수정(광부)
   cook:
     name: "식품 공장"
     short: "식품"
@@ -106,13 +106,13 @@ factories:
     color: "#ff8a6b"
     basic:
       name: "김치 수출 박스"
-      in: { economy:kimchi: 400, economy:kkakdugi: 150, economy:chili_powder: 100 }   # + 고춧가루(농부)
+      in: { economy:kimchi: 80, economy:kkakdugi: 30, economy:chili_powder: 30 }   # + 고춧가루(농부)
     mid:
       name: "도시락 박스"
-      in: { economy:bibimbap: 250, economy:bulgogi: 1000, economy:gyeranmari: 1000, economy:godeungeo_gui: 600 }   # + 생선구이(어부)
+      in: { economy:bibimbap: 40, economy:bulgogi: 150, economy:gyeranmari: 100, economy:godeungeo_gui: 60 }   # + 생선구이(어부)
     high:
       name: "명절 선물 세트"
-      in: { economy:hanjeongsik: 150, economy:ginseng_jeonggwa: 90 }   # + 인삼 정과(농부)
+      in: { economy:hanjeongsik: 25, economy:ginseng_jeonggwa: 15 }   # + 인삼 정과(농부)
   alchemist:
     name: "주류 · 제약 공장"
     short: "주류"
@@ -120,13 +120,13 @@ factories:
     color: "#8fd18a"
     basic:
       name: "소주 박스"
-      in: { economy:soju: 200, economy:makgeolli: 200, economy:oak_barrel: 4 }      # + 참나무통(대장장이)
+      in: { economy:soju: 50, economy:makgeolli: 60, economy:oak_barrel: 1 }      # + 참나무통(대장장이)
     mid:
       name: "전통주 선물 세트"
-      in: { economy:cheongju: 250, economy:bokbunja_wine: 600, economy:ginseng_liquor: 40, economy:oak_barrel: 10 }   # + 참나무통(대장장이)
+      in: { economy:cheongju: 30, economy:bokbunja_wine: 20, economy:ginseng_liquor: 4, economy:oak_barrel: 2 }   # + 참나무통(대장장이)
     high:
       name: "한방 보약 세트"
-      in: { economy:gyeongokgo: 120, economy:meteor_elixir: 80, economy:hanji: 100 }   # + 한지(농부)
+      in: { economy:gyeongokgo: 15, economy:meteor_elixir: 8, economy:hanji: 20 }   # + 한지(농부)
 
 # 회사 색 (설립할 때 하나): 간판 글씨 · 띠
 colors:
@@ -155,7 +155,7 @@ staff:
 # 수입 원자재 상자 (3단계부터, 수출항 근처에서 /회사 수입): 원료값 value, 값 = value × price (사라지는 돈),
 #   모듬 팔레트 원료값의 share 까지 채움 (나머지는 내 직업 생산품), near = 수출항 하역 구역 가운데에서 이 블록 안
 import:
-  value: 100000
+  value: 20000
   price: 0.9
   share: 0.8
   near: 64
@@ -214,10 +214,10 @@ contracts:
            "멕시코인 카를로스", "멕시코인 루시아", "중국인 왕웨이", "중국인 리나", "영국인 해리", "인도인 아르준",
            "브라질인 가브리엘", "몽골인 바트", "필리핀인 마리아", "튀르키예인 메흐메트"]
   ratio: [1.05, 1.20]          # 원료값의 배수 (모듬 팔레트는 export.mixed 를 또 곱함, 품질도 곱함)
-  value: [1500000, 4000000]    # 계약 하나의 원료값 합 (팔레트 수 = 이것 ÷ 팔레트 원료값)
+  pallets: [2, 6]              # 계약 하나의 팔레트 수 (긴급 · 대형은 아래대로 줄이고 늘림)
   deposit: 0.05                # 보증금 = 계약 원료값 합 × 이것 (다 채우면 돌려받음, 못 채운 몫만큼 잃음)
-  urgent: { chance: 0.25, hours: 24, bonus: 0.10 }   # 긴급: 받은 뒤 24시간, 물량 1/3, 배수 +0.10
-  big: { stage: 4, bonus: 0.08, size: 2.5 }          # 대형: 4단계부터, 배수 +0.08, 물량 × 2.5
+  urgent: { chance: 0.25, hours: 24, bonus: 0.10 }   # 긴급: 받은 뒤 24시간, 팔레트 수 1/3 (올림), 배수 +0.10
+  big: { stage: 4, bonus: 0.08, size: 2 }            # 대형: 4단계부터, 배수 +0.08, 팔레트 수 × 2
   curve: 0.002                 # 지난주 같은 제품이 계약으로 1팔레트 납품될 때마다 이번 주 배수 -0.2%
   curve-floor: 0.8             # 곡선으로 내려가는 최저 (배수 × 0.8)
   stage-ratio: [1.00, 1.08, 1.18, 1.27, 1.35]        # 공장 단계마다 계약 값에 곱함

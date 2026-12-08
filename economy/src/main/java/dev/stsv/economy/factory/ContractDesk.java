@@ -77,13 +77,14 @@ final class ContractDesk {
         }
         List<Contracts.Offer> stored = Contracts.decodeOffers(state.get("board"));
         board = Contracts.withBuyers(stored, cs().buyers());   // boards rolled before the buyers had names
+        board = board.stream().map(o -> Contracts.fit(o, cs())).toList();   // and before they asked for a few pallets
         boolean renamed = !board.equals(stored);
         for (Company c : m.companies()) {
             for (int i = 0; i < c.deals.size(); i++) {
                 Contracts.Deal d = c.deals.get(i);
-                String b = Contracts.buyer(d.offer().buyer(), d.offer().idx(), cs().buyers());
-                if (b.equals(d.offer().buyer())) continue;
-                c.deals.set(i, new Contracts.Deal(d.week(), Contracts.withBuyers(List.of(d.offer()), cs().buyers()).get(0), d.deadline(), d.done(), d.deposit()));
+                Contracts.Offer o = Contracts.fit(Contracts.withBuyers(List.of(d.offer()), cs().buyers()).get(0), cs());
+                if (o.equals(d.offer())) continue;
+                c.deals.set(i, new Contracts.Deal(d.week(), o, d.deadline(), d.done(), d.deposit()));
                 m.changed(c);
             }
         }
@@ -101,7 +102,7 @@ final class ContractDesk {
             thisWeek = new HashMap<>();
         }
         week = newWeek;
-        board = Contracts.board(cs(), spec(), seed, week, lastWeek, id -> m.rawOf(id));
+        board = Contracts.board(cs(), spec(), seed, week, lastWeek);
         save();
     }
 
