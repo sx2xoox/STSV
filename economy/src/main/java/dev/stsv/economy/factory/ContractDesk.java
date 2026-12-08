@@ -210,7 +210,8 @@ final class ContractDesk {
                 meta.lore(List.of(
                         Lang.item("factory.deal-progress", "done", d.done(), "all", d.offer().pallets(), "bar", bar(d.done(), d.offer().pallets())),
                         Lang.item("factory.deal-until", "when", WHEN.format(Instant.ofEpochMilli(d.deadline()))),
-                        Lang.item("factory.deal-deposit", "deposit", EconomyModule.format(d.deposit()))));
+                        Lang.item("factory.deal-deposit", "deposit", EconomyModule.format(d.deposit())),
+                        Lang.item(d.full() ? "factory.deal-done" : "factory.deal-how")));
             });
             b.inventory.setItem(36 + i, icon);
             b.deals.put(36 + i, i);
