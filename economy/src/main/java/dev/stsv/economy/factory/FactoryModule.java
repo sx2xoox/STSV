@@ -137,6 +137,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     FactoryOffice offices;
     /** 2단계 컨베이어: seconds since the last automatic step, by owner; when an owner was last online (ms) */
     private final Map<UUID, Integer> autoClock = new HashMap<>();
+    private final Map<UUID, Integer> autoClock2 = new HashMap<>();
     private final Map<UUID, Long> lastSeen = new HashMap<>();
     /** with two companies: is /회사 about the 2번째 공장 now (the last one touched)? */
     private final Map<UUID, Boolean> onSecond = new HashMap<>();
@@ -2237,6 +2238,14 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             autoClock.put(c.owner, 0);
             autoStep(c, st);
         }
+        // 3단계 자동화동: the second line, its robots run by the 직원 on shift, beside the first
+        for (Company c : companies.values()) {
+            if (building(c.owner) || !line2Runs(c)) continue;
+            int t = autoClock2.merge(c.owner, 1, Integer::sum);
+            if (t < autoSeconds(c)) continue;
+            autoClock2.put(c.owner, 0);
+            line2Step(c, spec.stage(c.stage));
+        }
         staff.tick(companies.values());
         belt.tick(companies.values());
         refitOld();
@@ -2256,6 +2265,70 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         for (Gauging g : gauges.values()) if (g.company == c) return true;
         FactorySpec.Stage st = spec.stage(c.stage);
         return st.auto() && !c.paused && c.work.processRefusal(shelf(c)) == null && running(c, st);
+    }
+
+    /**
+     * Does the 자동화동's second line run now (3단계 and up: 직원 on shift, the line running as the first does)? It makes
+     * the same order as the first line, from the same 입고장, into the same 출하 랙.
+     */
+    boolean line2Runs(Company c) {
+        FactorySpec.Stage st = spec.stage(c.stage);
+        return st.awayHours() > 0 && !c.paused && c.site != null && staffed(c) && running(c, st);
+    }
+
+    /** One step of the second line: load the order from the stock, process a batch, pack, or ship a full pallet. */
+    private void line2Step(Company c, FactorySpec.Stage st) {
+        FactoryWork w = c.line2;
+        java.util.concurrent.ThreadLocalRandom rnd = java.util.concurrent.ThreadLocalRandom.current();
+        Location robots = robotLoc(c);
+        if (!w.busy()) {
+            FactorySpec.Size order = c.work.order;
+            if (order == null) return;
+            long raw = spec.raw(c.job, order, base);
+            Map<String, Integer> take = picks(c, raw);
+            if (take == null) return;
+            double save = equipLevel(c, "save") * equipCfg("save", 0.015) + staffBest(c)[2] * dev.stsv.economy.driver.DriverModule.FACTORY_SAVE;
+            if (rnd.nextDouble() >= save) {
+                for (Map.Entry<String, Integer> e : take.entrySet()) {
+                    int left = c.work.stock.getOrDefault(e.getKey(), 0) - e.getValue();
+                    if (left <= 0) c.work.stock.remove(e.getKey());
+                    else c.work.stock.put(e.getKey(), left);
+                }
+            }
+            w.load(order, Map.of(), raw, spec.work().batches(raw));
+            changed(c);
+            if (robots != null) robots.getWorld().playSound(robots, Sound.BLOCK_COMPOSTER_FILL_SUCCESS, 0.4f, 0.9f);
+            return;
+        }
+        if (w.full()) {
+            w.ship(FactorySpec.palletId(c.job, w.loaded, spec.work().quality(w.hits, w.batches)));
+            w.rack.forEach((id, n) -> c.work.rack.merge(id, n, Integer::sum));
+            w.rack.clear();
+            changed(c);
+            eco.drivers().factoryShipped(c.boss);
+            Location at = stationLoc(c, FactoryLayout.Role.RACK);
+            if (at != null) at.getWorld().playSound(at, Sound.BLOCK_NOTE_BLOCK_BELL, 0.6f, 1.4f);
+            return;
+        }
+        if (w.shelf > 0 && (w.processed >= w.batches || w.shelf >= shelf(c))) {
+            w.pack(spec.work().boxesPerBatch());
+            changed(c);
+            if (robots != null) robots.getWorld().playSound(robots, Sound.ITEM_BOOK_PAGE_TURN, 0.5f, 0.8f);
+            return;
+        }
+        if (w.processRefusal(shelf(c)) != null) return;
+        boolean hit = rnd.nextDouble() < autoHit(c, st);
+        w.processed(hit);
+        changed(c);
+        if (robots != null) robots.getWorld().playSound(robots, Sound.BLOCK_PISTON_EXTEND, 0.35f, hit ? 1.5f : 1.0f);
+    }
+
+    /** The middle of the 자동화동's robots (for their sounds). */
+    private Location robotLoc(Company c) {
+        World w = c.site == null ? null : Bukkit.getWorld(c.site.world());
+        if (w == null) return null;
+        double[] q = c.site.at(FactoryLayout.CX0 + 4, 1, 18.5);
+        return new Location(w, q[0], q[1], q[2]);
     }
 
     /** Is this company's automatic line running now: its owner on, or away within the stage's hours? */

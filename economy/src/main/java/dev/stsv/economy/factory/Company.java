@@ -28,6 +28,8 @@ public final class Company {
     /** the upkeep could not be paid: the line stops until the 금고 has it */
     public boolean paused;
     public FactoryWork work = new FactoryWork();
+    /** 3단계 자동화동's second line (its robots, run by the 직원): its pallet only; the stock and the 출하 랙 are work's */
+    public FactoryWork line2 = new FactoryWork();
     /** the 수출 계약 it took (this week's and any not settled yet) */
     public java.util.List<Contracts.Deal> deals = new java.util.ArrayList<>();
     /** later stages' settings, kept as key=value lines (stsv_company.extra): read by FactoryModule */
@@ -35,6 +37,8 @@ public final class Company {
 
     /** deals and more, as stored (one key=value a line). */
     public String extraText() {
+        if (line2.busy()) more.put("line2", line2.encode());
+        else more.remove("line2");
         StringBuilder b = new StringBuilder("deals=").append(Contracts.encodeDeals(deals));
         for (var e : more.entrySet()) b.append('\n').append(e.getKey()).append('=').append(e.getValue().replace('\n', ' '));
         return b.toString();
@@ -51,6 +55,7 @@ public final class Company {
             if (k.equals("deals")) deals = Contracts.decodeDeals(v);
             else more.put(k, v);
         }
+        line2 = FactoryWork.decode(more.get("line2"));
         String b = more.get("boss");
         if (b != null) {
             try {

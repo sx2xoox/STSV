@@ -176,81 +176,196 @@ def stock_rack():
 
 
 # ================================================================================================
-# ① 투입구: on the belt, about 1.6 wide, 2.4 high
+# 3.169.0 redraw: clean paints, angled panels (22.5 / 45 degree boxes like the 후원 탈것), octagon rounds
+# ================================================================================================
+
+C_STEEL = Paint("steel", 3, "grain", axis="y", noise=0.01)
+C_STEEL_X = Paint("steel", 3, "grain", axis="x", noise=0.01)
+C_STEEL_D = Paint("iron", 1, "metal", noise=0.015)
+C_DARK = Paint("iron", 0, "metal", noise=0.015)
+C_YEL = Paint("hazard", 1, "metal", noise=0.015)
+C_YEL_D = Paint("hazard", 0, "metal", noise=0.015)
+C_GREEN = Paint("sign_green", 1, "metal", noise=0.015)
+C_GREEN_L = Paint("sign_green", 2, "metal", noise=0.015)
+C_RED = Paint("signal_red", 2, "metal", noise=0.01)
+C_WHITE = Paint("car_white", 3, noise=0.005)
+
+
+def _stripes(c):
+    """Black chevrons on a yellow edge (any side face)."""
+    if c.face in ("up", "down"):
+        return None
+    return ("soot", 1) if int((c.p[0] + c.p[1] + c.p[2]) // 2) % 2 else None
+
+
+HAZARD = Paint("hazard", 2, "metal", noise=0.01, decal=_stripes)
+
+
+def _rbox(L, name, a, b, paint, axis, deg, o):
+    """A box turned deg (a multiple of 22.5, at most 45) round axis through o, drawn in the lot's frame."""
+    L.m.box(name, (a[0], a[1], -b[2]), (b[0], b[1], -a[2]), paint,
+            rotation=(axis, deg if axis == "z" else -deg, (o[0], o[1], -o[2])))
+
+
+def _bar(L, name, p0, p1, t, paint, axis):
+    """A straight bar t thick from p0 to p1 in the plane across axis (axis "x": points are (y, z) at L._bar_x; "z": (x, y)
+    at L._bar_z), turned to lie along them: its slope snapped to 22.5 degrees (a steep one is a box standing up, turned)."""
+    import math
+    if axis == "x":
+        (y0, z0), (y1, z1) = p0, p1
+        ca, cy, da, dy = (z0 + z1) / 2, (y0 + y1) / 2, z1 - z0, y1 - y0
+    else:
+        (x0, y0), (x1, y1) = p0, p1
+        ca, cy, da, dy = (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0
+    ln = math.hypot(da, dy)
+    ang = math.degrees(math.atan2(dy, da))
+    ang = (ang + 90) % 180 - 90          # -90 .. 90 from the flat axis
+    steep = abs(ang) > 45 + 1e-6
+    if steep:
+        rot = ang - 90 if ang > 0 else ang + 90   # from standing up
+    else:
+        rot = ang
+    rot = round(rot / 22.5) * 22.5
+    if axis == "x":
+        x = L._bar_x
+        if steep:
+            a, b = (x - t / 2, cy - ln / 2, ca - t / 2), (x + t / 2, cy + ln / 2, ca + t / 2)
+            deg = rot          # turning +y towards +z
+        else:
+            a, b = (x - t / 2, cy - t / 2, ca - ln / 2), (x + t / 2, cy + t / 2, ca + ln / 2)
+            deg = -rot
+        _rbox(L, name, a, b, paint, "x", -deg if steep else deg, (x, cy, ca))
+    else:
+        z = L._bar_z
+        if steep:
+            a, b = (ca - t / 2, cy - ln / 2, z - t / 2), (ca + t / 2, cy + ln / 2, z + t / 2)
+        else:
+            a, b = (ca - ln / 2, cy - t / 2, z - t / 2), (ca + ln / 2, cy + t / 2, z + t / 2)
+        _rbox(L, name, a, b, paint, "z", rot, (ca, cy, z))
+
+
+def _oct(L, name, c, d, lo, hi, paint, axis="y", fine=False):
+    """A round thing. fine: a true octagon (4 boxes: two crossed bars and the same turned 45 degrees); else two crossed
+    bars (2 boxes, rounded enough for small knobs and lamps)."""
+    r, a = d / 2, d / 2 * (0.4142 if fine else 0.62)
+
+    def put(u0, v0, u1, v1, turn):
+        if axis == "y":
+            frm, to, o = (c[0] + u0, lo, c[1] + v0), (c[0] + u1, hi, c[1] + v1), (c[0], lo, c[1])
+        elif axis == "x":   # c = (y, z)
+            frm, to, o = (lo, c[0] + u0, c[1] + v0), (hi, c[0] + u1, c[1] + v1), (lo, c[0], c[1])
+        else:               # axis z: c = (x, y)
+            frm, to, o = (c[0] + u0, c[1] + v0, lo), (c[0] + u1, c[1] + v1, hi), (c[0], c[1], lo)
+        if turn:
+            _rbox(L, name, frm, to, paint, axis, 45, o)
+        else:
+            L.box(name, frm, to, paint)
+    put(-r, -a, r, a, False)
+    put(-a, -r, a, r, False)
+    if fine:
+        put(-r, -a, r, a, True)
+        put(-a, -r, a, r, True)
+
+
+# ================================================================================================
+# ① 투입구: a stainless feed hopper (a real sloped funnel) on a braced yellow frame, a control box with a mushroom button
 # ================================================================================================
 
 def hopper():
     L = Lz("factory_hopper", gui=0.3)
-    L.group("legs")
-    for (x, z) in ((-12, -7), (10, -7), (-12, 5), (10, 5)):
-        L.box("leg", (x, 0, z), (x + 2, 22, z + 2), YELLOW_D)
-    L.box("rail", (-12, 12, -7), (12, 13.5, -5), YELLOW_D)
-    L.box("rail", (-12, 12, 5), (12, 13.5, 7), YELLOW_D)
+    L.group("frame")
+    for (x, z) in ((-12, -8), (10, -8), (-12, 6), (10, 6)):
+        L.box("leg", (x, 1, z), (x + 2, 27, z + 2), C_YEL)
+    for x in (-12, 10):
+        L.box("skid", (x - 1, 0, -10), (x + 3, 1.5, 10), C_DARK)
+        L._bar_x = x + 1
+        _bar(L, "brace", (4, -6), (16, 6), 1.2, C_YEL_D, "x")
+        _bar(L, "brace", (4, 6), (16, -6), 1.2, C_YEL_D, "x")
+    L.box("ring", (-12.5, 22, -8.5), (12.5, 24, 8.5), C_YEL_D)
     L.group("funnel")
-    for i, (w, y0, y1) in enumerate(((5, 14, 18), (8, 18, 22), (11, 22, 27), (13, 27, 33))):
-        L.box("funnel", (-w, y0, -w + 1), (w, y1, w - 1), STEEL if i % 2 else STEEL_L)
-    L.box("rim", (-14, 33, -13), (14, 35, 13), YELLOW)
-    L.box("mouth", (-12, 34.5, -11), (12, 35, 11), DARK)
-    L.box("grate", (-11, 35, -1), (11, 35.5, 1), STEEL_D)
-    L.box("grate", (-1, 35, -10), (1, 35.5, 10), STEEL_D)
-    L.box("chute", (-3, 8, -3), (3, 14, 3), STEEL_D)
+    L.box("collar", (-13, 27, -13), (13, 33, 13), Paint("steel", 3, "grain", axis="y", noise=0.01,
+          decal=marks(Rule("side", ("soot", 1), y=(0.0, 0.2)), Rule(("east",), ("glass", 1), y=(0.35, 0.85), z=(0.42, 0.58)),
+                      Rule(("east",), ("glow_amber", 2), y=(0.35, 0.55), z=(0.44, 0.56)))))
+    L.box("lip", (-14, 33, -14), (14, 35, 14), HAZARD)
+    L.box("mouth", (-12, 34.6, -12), (12, 35.1, 12), Paint("iron", 0, "metal", noise=0.01,
+          decal=lambda c: ("steel", 2) if c.face == "up" and (int(c.p[0]) % 4 == 0 or int(c.p[2]) % 4 == 0) else None))
+    _oct(L, "core", (0, 0), 12, 12, 27, C_STEEL_D, fine=True)
+    for sgn in (-1, 1):
+        # a V trough: two sloped sides, 45 degrees from the collar (13 out) down to 4 out at y 18
+        # a plank 12.7 long down the slope, turned 45 degrees: its top edge under the collar, its foot at the core
+        _rbox(L, "slope", (-12, 22, sgn * 8.5 - 6.4), (12, 23.5, sgn * 8.5 + 6.4), C_STEEL, "x", -45 * sgn, (0, 22.75, sgn * 8.5))
+    _oct(L, "chute", (0, 0), 6, 9.5, 14, C_STEEL_D)
     L.group("controls")
-    L.box("box", (14, 14, -4), (20, 26, 4), Paint("hazard", 1, "metal"))
-    L.box("face", (20, 15, -3), (20.5, 25, 3), STEEL_D)
-    L.box("lamp_g", (20.5, 21, -2), (21, 23, 0), LAMP_G)
-    L.box("lamp_r", (20.5, 21, 1), (21, 23, 3), LAMP_R)
-    L.box("estop", (20.5, 16, -1), (22, 19, 2), Paint("signal_red", 2, noise=0))
-    L.box("arm", (12, 18, -1), (14, 20, 1), YELLOW_D)
-    L.box("sign", (-6, 28, -12.5), (6, 31, -12), PAPER)
+    L.box("conduit", (12.5, 18, -1), (14, 30, 1), C_DARK)
+    L.box("box", (14, 13, -5), (20, 25, 5), C_YEL)
+    _rbox(L, "cap", (14, 25, -5.5), (20.5, 26.5, 5.5), C_YEL_D, "z", -22.5, (17, 25.75, 0))
+    L.box("face", (20, 14, -4), (20.5, 24, 4), Paint("iron", 1, "metal", noise=0.01,
+          decal=marks(Rule(("east",), ("glow_cyan", 2), y=(0.62, 0.9), z=(0.15, 0.85)))))
+    L.box("lamp_g", (20.5, 19, -3), (21, 20.5, -1.5), LAMP_G)
+    L.box("lamp_r", (20.5, 19, 1.5), (21, 20.5, 3), LAMP_R)
+    _oct(L, "estop", (16, 0), 3.5, 20.5, 22, C_RED, axis="x")
     return L.m
 
 
 # ================================================================================================
-# ② 가공기: 2 wide (x -8..24), 1 deep (z -8..8), 2.3 high, the belt runs through its tunnel
+# ② 가공기: a chamfered green process cabinet over the belt (octagon in plan), a pitched hood, the kiln window, a round
+#    stack and a 45 degree exhaust, the operator's tilted console with a round dial and the lever
 # ================================================================================================
 
 def processor(run=False):
     """The 가공기 (factory_processor: its kiln window dark) and the same working (factory_processor_run: the window glows,
-    the amber lamp is on), shown while a batch is in it."""
+    the amber lamp on), shown while a batch is in it."""
     L = Lz("factory_processor_run" if run else "factory_processor", gui=0.22)
     L.group("body")
-    L.box("plinth", (-9, 0, -8), (9, 3, 8), DARK)
-    L.box("left", (-9, 3, -8), (-6, 14, 8), STEEL)
-    L.box("right", (6, 3, -8), (9, 14, 8), STEEL)
-    L.box("cabinet", (-9, 14, -8), (9, 34, 8), Paint("sign_green", 1, "metal"))
-    L.box("tunnel_top", (-6, 12, -8.5), (6, 14, 8.5), STEEL_D)
-    for z in (-8.5, 8):
-        L.box("curtain", (-5.5, 6, z), (5.5, 12, z + 0.5), Paint("rubber", 0, "grain", axis="y", noise=0.02))
-    L.box("roof", (-10, 34, -9), (10, 36, 9), STEEL_D)
+    L.box("plinth", (-9.5, 0, -8.5), (9.5, 3, 8.5), HAZARD)
+    L.box("left", (-9, 3, -7), (-6, 12, 7), C_STEEL_D)
+    L.box("right", (6, 3, -7), (9, 12, 7), C_STEEL_D)
+    L.box("cabinet", (-9, 12, -6), (9, 33, 6), C_GREEN)
+    L.box("cabinet", (-7, 12, -8), (7, 33, 8), C_GREEN)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            _rbox(L, "corner", (sx * 8 - 1.42, 12, sz * 7 - 1.42), (sx * 8 + 1.42, 33, sz * 7 + 1.42), C_GREEN_L, "y", 45,
+                  (sx * 8, 12, sz * 7))
+    L.box("band", (-9.25, 30, -6.25), (9.25, 31, 6.25), C_STEEL)
+    L.box("hood", (-10, 33, -9), (10, 35, 9), C_STEEL_D)
+    for sgn in (-1, 1):
+        _rbox(L, "roof", (-9.5, 35, sgn * 4.5 - 5), (9.5, 36.5, sgn * 4.5 + 5), C_STEEL, "x", -22.5 * sgn, (0, 35, sgn * 4.5))
+    L.box("ridge", (-9.5, 36.5, -1), (9.5, 38.5, 1), C_DARK)
     L.group("kiln")
-    L.box("window_frame", (-6, 18, -8.5), (6, 28, -8), STEEL_D)
-    L.box("window", (-5, 19, -8.75), (5, 27, -8.5), GLOW_FIRE if run else Paint("soot", 2, noise=0.04))
-    for x in (-3, 0, 3):
-        L.box("bar", (x - 0.5, 19, -9), (x + 0.5, 27, -8.75), DARK)
-    L.box("vent", (-7, 30, -8.5), (7, 32, -8), Paint("iron", 0, "grain", axis="x"))
+    L.box("window_frame", (-6, 17, -8.5), (6, 28, -8), C_DARK)
+    glow = Paint("fire", 3, noise=0.1, light=False, glow=True,
+                 decal=lambda c: ("soot", 1) if int(c.p[0] + 100) % 3 == 0 else None) if run else \
+        Paint("soot", 2, noise=0.02, decal=lambda c: ("iron", 1) if int(c.p[0] + 100) % 3 == 0 else None)
+    L.box("window", (-5, 18, -8.75), (5, 27, -8.5), glow)
     L.group("stack")
-    L.cyl("pipe", (-4, 3), 5, 36, 48, STEEL_D)
-    L.box("cap", (-7, 48, 0), (-1, 49, 6), DARK)
-    L.cyl("pipe2", (4, -2), 3, 36, 42, STEEL)
-    L.box("elbow", (3, 41, -3), (12, 43, -1), STEEL)
-    L.group("panel")   # the operator's side (+x): dial, buttons, the lever
-    L.box("panel", (9, 14, -6), (13, 30, 6), STEEL_D)
-    L.box("panel_face", (13, 15, -5), (13.5, 29, 5), Paint("iron", 2, "metal"))
-    L.cyl("dial_ring", (21, 0), 7, 13.5, 14, STEEL_L, axis="x")
-    L.cyl("dial", (21, 0), 5, 13.75, 14.25, DIAL, axis="x")
-    L.box("needle", (14.25, 21, -0.4), (14.5, 23.5, 0.4), DRUM_RED)
-    L.box("btn_g", (13.5, 16, -4), (14.5, 18, -2), LAMP_G)
-    L.box("btn_r", (13.5, 16, 2), (14.5, 18, 4), LAMP_R)
-    L.box("lamp_y", (13.5, 27, -1), (14.5, 28.5, 1), LAMP_Y if run else Paint("glow_amber", 0, noise=0))
-    L.box("lever_base", (13, 6, 4), (16, 11, 8), DARK)
-    L.box("lever", (15, 10, 5.5), (16, 19, 6.5), STEEL_L)
-    L.box("knob", (14.5, 19, 5), (16.5, 21, 7), DRUM_RED)
-    L.box("hazard", (-9, 3, -8.5), (9, 4.5, -8), YELLOW)
+    _oct(L, "pipe", (-4, 3), 6, 38, 50, C_STEEL_D, fine=True)
+    _oct(L, "cap", (-4, 3), 8, 50, 52, C_DARK)
+    L.box("pipe2", (3, 38, -3), (6, 42, 0), C_STEEL)
+    L._bar_z = -1.5
+    _bar(L, "pipe2", (4.5, 41), (10, 46.5), 3, C_STEEL, "z")
+    L.group("tunnel")
+    for sgn in (-1, 1):
+        _rbox(L, "hood", (-7, 12, sgn * 8 - 0.75), (7, 15, sgn * 8 + 0.75), C_STEEL_D, "x", 22.5 * sgn, (0, 12, sgn * 8))
+        L.box("curtain", (-5.5, 8.75, sgn * 8 - 0.25), (5.5, 12, sgn * 8 + 0.25),
+              Paint("rubber", 0, "grain", axis="y", noise=0.02, decal=lambda c: ("rubber", 2) if int(c.p[0] + 100) % 2 == 0 else None))
+    L.group("panel")   # the operator's side (+x): a console tilted to him, a round dial, buttons, the lever
+    L.box("console", (9, 3, -6), (13, 22, 6), C_STEEL_D)
+    _rbox(L, "desk", (9, 22, -6.5), (16, 23.5, 6.5), Paint("iron", 2, "metal", noise=0.01), "z", -22.5, (9, 22, 0))
+    _oct(L, "dial", (27, 0), 7, 13, 14, C_WHITE, axis="x")
+    L.box("needle", (14, 26.5, -0.4), (14.25, 29.5, 0.4), C_RED)
+    L.box("btn_g", (13, 17, -4.5), (14, 19, -2.5), LAMP_G)
+    L.box("btn_r", (13, 17, 2.5), (14, 19, 4.5), LAMP_R)
+    L.box("lamp_y", (13, 32, -1), (14, 33.5, 1), LAMP_Y if run else Paint("glow_amber", 0, noise=0))
+    L.box("lever_base", (13, 6, 4), (16, 10, 8), C_DARK)
+    L._bar_z = 6
+    _bar(L, "lever", (14.5, 9), (17.5, 19), 1.2, C_STEEL_X, "z")
+    _oct(L, "knob", (18, 6), 2.5, 19, 21.5, C_RED)
     return L.m
 
 
 # ================================================================================================
-# ③ 포장대: 3 wide (x -24..24), 1 deep, the belt passes under its middle
+# ③ 포장대: a stainless packing bench across the belt (lipped top, braced legs), a carton being packed on the rollers,
+#    flat cartons, a label printer, a tape gun, a roll of stretch film, a screen on an arm
 # ================================================================================================
 
 def pack_table():
@@ -258,38 +373,47 @@ def pack_table():
     L.group("table")
     for x in (-23, 21):
         for z in (-7, 5):
-            L.box("leg", (x, 0, z), (x + 2, 14, z + 2), STEEL)
+            L.box("leg", (x, 0, z), (x + 2, 14, z + 2), C_STEEL)
+        L._bar_x = x + 1
+        _bar(L, "brace", (1, -5), (13, 5), 1, C_STEEL_D, "x")
     for x0, x1 in ((-24, -7), (7, 24)):
-        L.box("top", (x0, 14, -8), (x1, 16, 8), STAINLESS)
-        L.box("shelf", (x0 + 1, 4, -7), (x1 - 1, 5, 7), STEEL)
-    L.box("bridge", (-7, 14, -8), (7, 15, -6), STEEL)
-    L.box("bridge", (-7, 14, 6), (7, 15, 8), STEEL)
-    for x in range(-6, 7, 3):
-        L.box("roller", (x, 14, -6), (x + 2, 15.5, 6), STEEL_L)
+        L.box("top", (x0, 13.5, -8), (x1, 15.5, 8), Paint("steel", 3, "grain", axis="x", noise=0.01,
+              decal=marks(Rule("up", ("steel", 2), z=(0.0, 0.08)), Rule("up", ("steel", 2), z=(0.92, 1.0)))))
+        L.box("shelf", (x0 + 1, 4, -7), (x1 - 1, 5, 7), C_STEEL_D)
+        _rbox(L, "lip", (x0, 13.5, -8.75), (x1, 15, -7.5), C_STEEL_X, "x", 45, (0, 15, -8))
+    L.box("rollers", (-7, 13.5, -7), (7, 15, 7), Paint("iron", 1, "metal", noise=0.01,
+          decal=lambda c: ("steel", 3) if c.face == "up" and int(c.p[0] + 100) % 3 == 0 else None))
     L.group("left")   # flat cartons waiting, a stack under the table
-    for i in range(5):
-        L.box("flat", (-22, 16 + i, -6), (-10, 17 + i, 6), CARTON if i % 2 else CARTON_D)
-    L.box("stack", (-22, 5, -6), (-10, 13, 6), CARTON_D)
-    L.group("right")  # the tape gun, the label printer, a roll of film
-    L.box("printer", (9, 16, -6), (17, 22, 0), WHITE)
-    L.box("printer_slot", (10, 19, -6.5), (16, 20, -6), BLACK)
-    L.box("label", (11, 17, -7), (15, 19, -6.5), PAPER)
-    L.box("printer_lamp", (15, 21, -6.5), (16, 22, -6), LAMP_G)
-    L.box("gun_frame", (18, 16, 1), (22, 19, 3), DRUM_RED)
-    L.cyl("tape_roll", (20, 2), 6, 19, 21, TAPE)
-    L.cyl("film_roll", (10, 4), 5, 16, 28, FILM)
-    L.box("film_core", (9.5, 28, 3.5), (10.5, 29, 4.5), CARTON_D)
-    L.box("knife", (17, 16, -5), (21, 16.5, -4), STEEL_L)
-    L.group("box")   # a carton being packed on the rollers, flaps up
-    L.box("box", (-5, 15.5, -5), (5, 24, 5), CARTON)
-    L.box("flap", (-5, 24, -5), (-4, 28, 5), CARTON_D)
-    L.box("flap", (4, 24, -5), (5, 28, 5), CARTON_D)
-    L.box("tape_strip", (-0.75, 15.5, -5.25), (0.75, 24.25, -5), TAPE)
+    L.box("flats", (-22, 15.5, -6), (-10, 19.5, 6), Paint("clay", 3, noise=0.03,
+          decal=lambda c: ("clay", 2) if c.face != "up" and int(c.p[1] * 2) % 2 == 0 else None))
+    L.box("stack", (-22, 5, -6), (-10, 13, 6), Paint("clay", 2, noise=0.03,
+          decal=marks(Rule("side", ("clay", 4), y=(0.4, 0.55)), Rule("side", ("soot", 2), y=(0.7, 0.85), x=(0.15, 0.4)))))
+    L.group("box")   # a carton being packed, flaps opened out
+    L.box("box", (-5, 15, -5), (5, 23, 5), Paint("clay", 3, noise=0.03,
+          decal=marks(Rule("side", ("clay", 4), x=(0.45, 0.55)), Rule("side", ("soot", 2), y=(0.25, 0.4), z=(0.2, 0.5)))))
+    for sgn in (-1, 1):
+        _rbox(L, "flap", (sgn * 5 - 0.5, 23, -5), (sgn * 5 + 0.5, 28, 5), Paint("clay", 2, noise=0.03), "z", -22.5 * sgn, (sgn * 5, 23, 0))
+    L.group("right")  # the label printer, the tape gun, a roll of film, the screen
+    L.box("printer", (9, 15.5, -6), (17, 21, 0), C_WHITE)
+    _rbox(L, "printer_top", (9, 21, -6.5), (17, 22.5, 0), C_WHITE, "x", 22.5, (13, 21, -6))
+    L.box("label", (11, 16.5, -7), (15, 19.5, -6), Paint("paper", 3, noise=0.01,
+          decal=lambda c: ("soot", 1) if int(c.p[0] + 100) % 2 == 0 and c.p[1] > 17.5 else None))
+    L.box("printer_lamp", (15.5, 21, -6.5), (16.5, 22, -6), LAMP_G)
+    L.box("gun_body", (18, 15.5, 1), (22, 18, 3), C_RED)
+    L._bar_z = 2
+    _bar(L, "gun_grip", (19, 18), (21.5, 23), 1.5, C_DARK, "z")
+    _oct(L, "tape", (20, 2), 5, 18, 20, Paint("clay", 4, noise=0.01), axis="y")
+    _oct(L, "film", (11, 4), 5, 15.5, 27, Paint("glass", 3, noise=0.02), fine=True)
+    L.box("film_core", (10.5, 27, 3.5), (11.5, 28, 4.5), Paint("clay", 2, noise=0.02))
+    L.box("pole", (21.5, 15.5, 5.5), (22.5, 27, 6.5), C_STEEL_D)   # a small screen on a pole, turned to the packer (+x)
+    _rbox(L, "screen", (21.5, 26, 3), (23, 31, 9), Paint("iron", 0, "metal", noise=0.01), "z", -22.5, (22.5, 26, 6))
+    _rbox(L, "screen_glow", (23, 26.5, 3.5), (23.25, 30.5, 8.5), Paint("glow_cyan", 2, noise=0.03, light=False, glow=True,
+          decal=lambda c: ("signal_green", 3) if c.p[1] < 28 else None), "z", -22.5, (22.5, 26, 6))
     return L.m
 
 
 # ================================================================================================
-# the belt: 1 wide, 10 long (z -80..80 round the line's middle), 0.6 high
+# the belt: 1 wide, 10 long (z -80..80 round the line's middle), 0.6 high: braced legs, round end drums, the motor
 # ================================================================================================
 
 def conveyor(run=False):
@@ -297,54 +421,66 @@ def conveyor(run=False):
     line works)."""
     L = Lz("factory_conveyor_run" if run else "factory_conveyor", gui=0.1)
     L.group("frame")
-    L.box("side", (-8, 5, -76), (-6.5, 9, 76), STEEL)
-    L.box("side", (6.5, 5, -76), (8, 9, 76), STEEL)
-    for z in range(-72, 73, 24):
-        L.box("leg", (-8, 0, z), (-6.5, 5, z + 1.5), STEEL_D)
-        L.box("leg", (6.5, 0, z), (8, 5, z + 1.5), STEEL_D)
-        L.box("foot", (-9, 0, z - 0.5), (-5.5, 0.5, z + 2), DARK)
-        L.box("foot", (5.5, 0, z - 0.5), (9, 0.5, z + 2), DARK)
-    for z in range(-72, 73, 12):
-        L.box("roller", (-6.5, 7, z), (6.5, 8, z + 2), STEEL_L)
+    rail = Paint("steel", 3, "grain", axis="z", noise=0.01,
+                 decal=lambda c: ("iron", 0) if c.face in ("east", "west") and int(c.p[2] + 200) % 12 < 2 and 6.5 < c.p[1] < 8 else None)
+    L.box("side", (-8, 5, -76), (-6.5, 9, 76), rail)
+    L.box("side", (6.5, 5, -76), (8, 9, 76), rail)
+    for sgn in (-1, 1):
+        _rbox(L, "guard", (sgn * 7.75 - 0.6, 9, -76), (sgn * 7.75 + 0.6, 10.5, 76), HAZARD if False else C_YEL, "z", 22.5 * sgn, (sgn * 7.75, 9, 0))
+    for z in range(-66, 67, 33):
+        L.box("leg", (-8, 0, z - 0.75), (-6.5, 5, z + 0.75), C_STEEL_D)
+        L.box("leg", (6.5, 0, z - 0.75), (8, 5, z + 0.75), C_STEEL_D)
+        L.box("foot", (-9, 0, z - 1.5), (9, 0.75, z + 1.5), C_DARK)
+        L._bar_z = z
+        _bar(L, "brace", (-6.5, 1), (6.5, 4.5), 0.8, C_STEEL_D, "z") if False else None
     L.group("belt")
     if run:
-        # cleats every 4 model px (the texel grid: 16 a block) that move one a frame towards the drawing's front (model +z,
-        # Lz flips it: the line's end): one loop in 4 frames
         def cleats(c):
             if c.face != "up":
                 return None
             return ("rubber", 3) if (c.p[2] - c.frame) % 4 < 1 else None
-        L.box("belt", (-6.25, 8, -76), (6.25, 8.75, 76), Paint("rubber", 1, "grain", axis="x", noise=0.04, decal=cleats, frames=4, frametime=2))
+        L.box("belt", (-6.25, 8, -76), (6.25, 8.75, 76), Paint("rubber", 1, "grain", axis="x", noise=0.02, decal=cleats, frames=4, frametime=2))
     else:
-        L.box("belt", (-6.25, 8, -76), (6.25, 8.75, 76), Paint("rubber", 1, "grain", axis="x", noise=0.04,
+        L.box("belt", (-6.25, 8, -76), (6.25, 8.75, 76), Paint("rubber", 1, "grain", axis="x", noise=0.02,
                                                            decal=lambda c: ("rubber", 3) if c.face == "up" and c.p[2] % 4 < 1 else None))
-    L.box("drum", (-6.5, 5.5, -79), (6.5, 9, -76), STEEL_D)
-    L.box("drum", (-6.5, 5.5, 76), (6.5, 9, 79), STEEL_D)
-    L.box("motor", (8, 2, 70), (13, 7, 77), Paint("sign_green", 1, "metal"))
+    for z in (-77.5, 77.5):
+        _oct(L, "drum", (7, z), 4, -6.75, 6.75, C_STEEL_D, axis="x", fine=True)
+    L.group("motor")
+    _oct(L, "motor", (4.5, 74), 5, 8, 14, C_GREEN, axis="x", fine=True)
+    L.box("gearbox", (8, 0, 71), (12, 4, 77), C_DARK)
+    L.box("fan_cover", (14, 2.5, 71.5), (14.5, 6.5, 76.5), Paint("iron", 2, "metal", noise=0.01,
+          decal=lambda c: ("iron", 0) if int(c.p[1] * 2) % 2 == 0 else None))
     if run:
-        L.box("motor_lamp", (13, 5, 72), (13.5, 6, 74), LAMP_G)
-    L.box("guard", (-8, 9, -76), (-7.5, 10, 76), YELLOW)
-    L.box("guard", (7.5, 9, -76), (8, 10, 76), YELLOW)
+        L.box("motor_lamp", (12, 7, 72.5), (12.5, 8, 73.5), LAMP_G)
+    L.group("stop")
+    L.box("estop_post", (8, 0, -74), (9.5, 11, -72.5), C_YEL)
+    _oct(L, "estop", (12, -73.25), 2.5, 9.5, 10.5, C_RED, axis="x")
     return L.m
 
 
 # ================================================================================================
-# ④ 적재 칸: a floor scale, a readout post
+# ④ 적재 칸: a floor scale with hazard edges and a ramp, corner bollards, a readout on a post with a beacon
 # ================================================================================================
 
 def pallet_bay():
     L = Lz("factory_pallet_bay", gui=0.3)
     L.group("scale")
-    L.box("plate", (-12, 0, -12), (12, 1, 12), Paint("iron", 2, "metal"))
+    L.box("plate", (-12, 0, -12), (12, 1, 12), Paint("iron", 2, "metal", noise=0.01,
+          decal=lambda c: ("iron", 1) if c.face == "up" and (int(c.p[0] + c.p[2] + 200) % 4 == 0) else None))
     for x0, z0, x1, z1 in ((-13, -13, 13, -11), (-13, 11, 13, 13), (-13, -11, -11, 11), (11, -11, 13, 11)):
-        L.box("edge", (x0, 0, z0), (x1, 1.25, z1), YELLOW)
-    for (x, z) in ((-10, -10), (8, -10), (-10, 8), (8, 8)):
-        L.box("pad", (x, 1, z), (x + 2, 1.5, z + 2), DARK)
+        L.box("edge", (x0, 0, z0), (x1, 1.25, z1), HAZARD)
+    _rbox(L, "ramp", (-13, -0.5, -17), (13, 1, -12.5), C_DARK, "x", 22.5, (0, 0, -13))
+    for (x, z) in ((-14.5, 14.5), (14.5, 14.5)):
+        _oct(L, "bollard", (x, z), 2.5, 0, 9, C_YEL)
+        L.box("bollard_band", (x - 1.3, 6, z - 1.3), (x + 1.3, 7, z + 1.3), C_DARK)
     L.group("readout")
-    L.box("post", (-20, 0, 10), (-18, 26, 12), STEEL_D)
-    L.box("display", (-22, 22, 7), (-16, 28, 11), STEEL)
-    L.box("digits", (-21.5, 23.5, 6.5), (-16.5, 26.5, 7), Paint("signal_green", 3, noise=0, light=False, glow=True))
-    L.box("printer", (-21, 16, 9), (-17, 19, 12), WHITE)
+    _oct(L, "post", (-19, 11), 2, 0, 24, C_STEEL_D)
+    L.box("display", (-22.5, 22, 7.5), (-15.5, 28, 11), C_STEEL)
+    _rbox(L, "visor", (-23, 28, 6.5), (-15, 29, 11.5), C_DARK, "x", 22.5, (-19, 28, 11.5))
+    L.box("digits", (-21.5, 23.5, 7), (-16.5, 26.5, 7.5), Paint("signal_green", 3, noise=0, light=False, glow=True,
+          decal=lambda c: ("soot", 1) if int(c.p[0] + 100) % 2 == 0 and int(c.p[1]) % 3 == 0 else None))
+    L.box("printer", (-21.5, 16, 8.5), (-16.5, 19.5, 12), C_WHITE)
+    _oct(L, "beacon", (-19, 9.25), 2.5, 29, 31.5, LAMP_Y)
     return L.m
 
 

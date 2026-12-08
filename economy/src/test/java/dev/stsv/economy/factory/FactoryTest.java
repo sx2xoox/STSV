@@ -477,6 +477,26 @@ class FactoryTest {
     }
 
     @Test
+    void theSecondLineIsKeptWithTheCompanyAndUsesTheSameStockAndRack() {
+        Company c = new Company(java.util.UUID.randomUUID(), "금빛농산", "farmer", "#3d7be0", 1L);
+        assertFalse(c.line2.busy());
+        assertFalse(c.extraText().contains("line2="), "an idle second line is not stored");
+        c.line2.load(FactorySpec.Size.BASIC, Map.of(), 18_200, 2);
+        c.line2.processed(true);
+        Company back = new Company(c.owner, c.name, c.job, c.color, 1L);
+        back.readExtra(c.extraText());
+        assertTrue(back.line2.busy());
+        assertEquals(1, back.line2.processed);
+        assertEquals(2, back.line2.batches);
+        assertTrue(back.line2.stock.isEmpty() && back.line2.rack.isEmpty(), "its stock and rack are the first line's");
+        // the 4단계 yard: the silos' intake is a 입고장, the crane's stand a 출하 랙
+        FactoryLayout.Layout l = FactoryLayout.of(4);
+        assertTrue(l.stations().contains(new FactoryLayout.Station(FactoryLayout.Role.STOCK, FactoryLayout.SILO_IN_X, 0, FactoryLayout.SILO_IN_Z)));
+        assertTrue(l.stations().contains(new FactoryLayout.Station(FactoryLayout.Role.RACK, FactoryLayout.CRANE_X, 0, FactoryLayout.CRANE_Z)));
+        assertFalse(FactoryLayout.of(3).stations().contains(new FactoryLayout.Station(FactoryLayout.Role.STOCK, FactoryLayout.SILO_IN_X, 0, FactoryLayout.SILO_IN_Z)));
+    }
+
+    @Test
     void anOldBigImportCrateBecomesFiveOfTheNewOnes() {
         FactoryWork w = new FactoryWork();
         w.stockIn(FactoryWork.OLD_IMPORT, 2);

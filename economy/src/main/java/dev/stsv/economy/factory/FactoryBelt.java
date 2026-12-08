@@ -39,7 +39,8 @@ final class FactoryBelt {
     private static final NamespacedKey BELT = new NamespacedKey("economy", "model/factory_conveyor"),
             BELT_RUN = new NamespacedKey("economy", "model/factory_conveyor_run"),
             KILN = new NamespacedKey("economy", "model/factory_processor"),
-            KILN_RUN = new NamespacedKey("economy", "model/factory_processor_run");
+            KILN_RUN = new NamespacedKey("economy", "model/factory_processor_run"),
+            ARM = new NamespacedKey("economy", "model/factory_robot_arm");
 
     /** Where the goods stop (lot x, on the belt): under ①, in ②, out of ②, in line before ③, under ③, on ④. */
     static final double WAIT_X = FactoryLayout.INPUT_X - 0.9, IN_X = FactoryLayout.PROCESS_X + 0.5,
@@ -70,6 +71,9 @@ final class FactoryBelt {
         long load;
         Boolean belt, kiln;
         int clock;
+        /** the 자동화동's robot arms (3단계): they swing while its second line works */
+        List<ItemDisplay> arms;
+        boolean armsOn;
 
         List<Piece> all() {
             List<Piece> l = new ArrayList<>(queue);
@@ -124,6 +128,8 @@ final class FactoryBelt {
         r.processed = -1;
         r.shelf = 0;
         r.load = 0;
+        r.arms = null;
+        r.armsOn = false;
     }
 
     private boolean near(Company c, World w) {
@@ -239,11 +245,34 @@ final class FactoryBelt {
         } else {
             kiln(c, w, r, false);
         }
+        if (c.stage >= 3) robots(c, w, r, m.line2Runs(c) && c.line2.busy());
         for (Piece p : r.all()) if (r.clock < p.until) moving = true;
         if (r.belt == null || r.belt != moving) {
             swap(c, w, BELT, BELT_RUN, moving);
             r.belt = moving;
         }
+    }
+
+    /** The robot arms swing to and fro (on) or rest at their drawn turn. */
+    private void robots(Company c, World w, Run r, boolean on) {
+        if (r.arms == null || r.arms.stream().anyMatch(d -> !d.isValid())) {
+            r.arms = new ArrayList<>();
+            for (Entity e : FactoryBuilder.tagged(w, c.owner, c.site)) {
+                if (!(e instanceof ItemDisplay d)) continue;
+                ItemStack it = d.getItemStack();
+                if (it != null && it.hasItemMeta() && it.getItemMeta().hasItemModel() && ARM.equals(it.getItemMeta().getItemModel())) r.arms.add(d);
+            }
+            r.armsOn = true;   // set them right once
+        }
+        if (!on && !r.armsOn) return;
+        float base = c.site.yaw(180);   // as FactoryLayout draws them
+        for (int i = 0; i < r.arms.size(); i++) {
+            ItemDisplay d = r.arms.get(i);
+            float swing = on ? ((r.clock + i * 2) % 4 < 2 ? 45 : -45) : 0;
+            d.setTeleportDuration(on ? 30 : 10);
+            d.setRotation(base + swing, 0);
+        }
+        r.armsOn = on;
     }
 
     private void kiln(Company c, World w, Run r, boolean on) {

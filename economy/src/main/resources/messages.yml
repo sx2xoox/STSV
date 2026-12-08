@@ -1775,6 +1775,8 @@ factory:
   oi-line-idle: "<gray>지금은 쉬는 중 · ① 투입구에서 시작"
   oi-line-rack: "<gray>출하 랙에 팔레트 <white>{count}개"
   oi-line-staff: "<green>직원이 사장 없을 때도 라인을 돌림"
+  oi-line2-busy: "<aqua>자동화동 2번 라인</aqua> <white>{product}</white> <gray>가공 <white>{done}/{all}"
+  oi-line2-idle: "<aqua>자동화동 2번 라인</aqua> <gray>쉬는 중 · 직원이 있으면 1번 라인과 같은 팔레트를 만듦"
   oi-line-no-staff: "<yellow>직원이 없어서 사장이 나가면 라인이 멈춤"
   oi-order-name: "<white>{product}"
   oi-order-name-off: "<dark_gray>{product}"

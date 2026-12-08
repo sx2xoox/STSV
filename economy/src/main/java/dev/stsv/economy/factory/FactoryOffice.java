@@ -123,6 +123,9 @@ final class FactoryOffice {
         }
         line.add(Lang.item("factory.oi-line-rack", "count", w.rack.values().stream().mapToInt(Integer::intValue).sum()));
         if (st.awayHours() > 0) line.add(Lang.item(m.staffed(c) ? "factory.oi-line-staff" : "factory.oi-line-no-staff"));
+        if (st.awayHours() > 0) line.add(c.line2.busy()
+                ? Lang.item("factory.oi-line2-busy", "product", spec.productName(c.job, c.line2.loaded), "done", c.line2.processed, "all", c.line2.batches)
+                : Lang.item("factory.oi-line2-idle"));
         String loadedModel = w.loaded == null ? null : FactorySpec.palletId(c.job, w.loaded, 1);
         v.inventory.setItem(LINE, loadedModel == null ? icon(Material.HOPPER, Lang.item("factory.oi-line"), line, false)
                 : icon(loadedModel, Material.HOPPER, Lang.item("factory.oi-line"), line, false));

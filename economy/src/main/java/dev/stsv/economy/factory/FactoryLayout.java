@@ -330,7 +330,7 @@ public final class FactoryLayout {
 
         if (stage >= 2) annex(b);
         if (stage >= 3) automation(b);
-        if (stage >= 4) bigYard(b);
+        if (stage >= 4) bigYard(b, st);
         if (stage >= 5) headOffice(b);
         if (big) grounds(b, st);
 
@@ -345,7 +345,11 @@ public final class FactoryLayout {
         }
         if (stage >= 2) labels.add(new Label(-18, 3.2, 13.9, 180, "<white>포장동", 1.0f, 0x99000000, false));
         if (stage >= 3) labels.add(new Label((CX0 + CX1) / 2.0 + 0.5, 3.2, CZ0 - 0.1, 180, "<white>자동화동", 1.0f, 0x99000000, false));
-        if (stage >= 4) labels.add(new Label(-18.5, 10.6, 4.5, 0, "<white>원료 사일로", 1.0f, 0x99000000, true));
+        if (stage >= 4) {
+            labels.add(new Label(-18.5, 10.6, 4.5, 0, "<white>원료 사일로", 1.0f, 0x99000000, true));
+            labels.add(new Label(SILO_IN_X + 0.5, 2.2, SILO_IN_Z + 0.5, 0, "<white>입고장", 0.8f, 0x66000000, true));
+            labels.add(new Label(CRANE_X + 0.5, 2.2, CRANE_Z + 0.5, 0, "<white>" + Role.RACK.word, 0.8f, 0x66000000, true));
+        }
         if (big) {
             labels.add(new Label((WX0 + WX1) / 2.0 + 0.5, WWALL + 0.2, WZ0 - 0.1, 180, "<white><b>물류 창고</b>", 2.0f, 0xFF000000 | rgb(c), false));
             labels.add(new Label((TG0 + TG1) / 2.0 + 0.5, 3.4, 0.5, 0, "<white>화물 출입구", 1.2f, 0xCC1F2A44, true));
@@ -382,7 +386,7 @@ public final class FactoryLayout {
     }
 
     /** Which look of the line a factory standing in the world has (Company more "decor"): 3 = the line across the hall. */
-    public static final String DECOR = "4";
+    public static final String DECOR = "5";
 
     /**
      * What turns a factory built before today's line into today's, without building the whole lot again: 1동 (walls,
@@ -395,6 +399,11 @@ public final class FactoryLayout {
         for (HallLayout.Block b : l.blocks()) now.put(B.key(b.x(), b.y(), b.z()), b);
         List<int[]> boxes = new ArrayList<>();
         boxes.add(new int[]{BX0 - 1, -1, BZ0 - 1, BX1 + 1, CLEAR_TOP, BZ1 + 1});
+        if (stage >= 2) boxes.add(new int[]{-5, 4, 2, 4, 5, 10});   // the 출하장 canopy's roof (glass since DECOR 5)
+        if (stage >= 4) {   // the silos' intake and the crane's stand (since DECOR 5)
+            boxes.add(new int[]{SILO_IN_X, 0, SILO_IN_Z, SILO_IN_X, 0, SILO_IN_Z});
+            boxes.add(new int[]{CRANE_X, 0, CRANE_Z, CRANE_X, 0, CRANE_Z});
+        }
         if (stage >= 3) {
             boxes.add(new int[]{BX1 + 2, -1, CZ0, CX0 - 1, CWALL, CZ1});
             boxes.add(new int[]{CX0 + 1, -1, CZ0 + 1, CX1 - 1, CWALL, CZ1 - 1});
@@ -470,7 +479,7 @@ public final class FactoryLayout {
      * 4단계 대형 공장: two raw-material silos at the front left (white towers, a ladder, a cone of a top), a gantry over the
      * 출하장 canopy (yellow beams), a second truck bay marked on the yard.
      */
-    private static void bigYard(B b) {
+    private static void bigYard(B b, List<Station> st) {
         for (int[] at : new int[][]{{-21, 4}, {-17, 4}}) {
             int cx = at[0], cz = at[1];
             for (int y = 0; y <= 8; y++) {
@@ -483,17 +492,28 @@ public final class FactoryLayout {
             for (int y = 1; y <= 8; y++) b.set(cx, y, cz - 2, "minecraft:ladder[facing=north]");
         }
         b.fill(-20, 9, 4, -18, 9, 4, "minecraft:iron_bars[east=true,west=true]");
+        // between the silos their intake: another 입고장 (what goes in fills the silos)
+        b.set(SILO_IN_X, 0, SILO_IN_Z, "minecraft:barrier");
+        st.add(new Station(Role.STOCK, SILO_IN_X, 0, SILO_IN_Z));
+        b.prop(SILO_IN_X + 0.5, SILO_IN_Z + 0.5, "factory_hopper", 0, 2.5f);
         // the gantry: yellow posts by the canopy, a beam over it, a hook
         for (int x : new int[]{-7, 6}) b.fill(x, 0, 6, x, 7, 6, "minecraft:yellow_concrete");
         b.fill(-7, 8, 6, 6, 8, 6, "minecraft:yellow_concrete");
         b.set(0, 7, 6, "minecraft:chain[axis=y]");
         b.set(0, 6, 6, "minecraft:lightning_rod[facing=down]");
+        // by the gantry's right post the crane's pallet stand: another 출하 랙 (what the crane lifts onto the trucks)
+        b.set(CRANE_X, 0, CRANE_Z, "minecraft:barrier");
+        st.add(new Station(Role.RACK, CRANE_X, 0, CRANE_Z));
+        b.prop(CRANE_X + 0.5, CRANE_Z + 0.5, "factory_ship_rack", 90, 2.5f);
         // a second truck bay on the right of the yard (yellow lines)
         for (int z = 3; z <= 9; z++) {
             b.set(8, -1, z, "minecraft:yellow_concrete");
             b.set(12, -1, z, "minecraft:yellow_concrete");
         }
     }
+
+    /** 4단계 yard: the silos' intake (a 입고장) between the silos, the crane's pallet stand (a 출하 랙) by the gantry. */
+    public static final int SILO_IN_X = -19, SILO_IN_Z = 4, CRANE_X = 7, CRANE_Z = 6;
 
     /** The 본사 (5단계): a glass office tower at the front right, x {@value #HX0} .. {@value #HX1}, z {@value #HZ0} .. {@value #HZ1}. */
     public static final int HX0 = 15, HX1 = 21, HZ0 = 2, HZ1 = 9, HTOP = 13;
@@ -672,11 +692,14 @@ public final class FactoryLayout {
         }
         for (int x = AX0 + 2; x <= AX0 + 4; x++) b.set(x, 0, AZ0 + 2, "minecraft:barrier");
         b.prop(AX0 + 3.5, AZ0 + 2.5, "factory_pack_table", 0);
-        // the 출하장 canopy: four posts, a blue roof over the yellow box (a truck stands under it)
+        // the 출하장 canopy: four posts, a glass roof over the yellow box (a truck stands under it; the company's sign
+        // on the gable shows through it), a blue trim on its sides, two lanterns hung from it
         for (int x : new int[]{-5, 4}) for (int z : new int[]{2, 10}) b.fill(x, 0, z, x, 4, z, "minecraft:polished_andesite_wall");
-        b.fill(-5, 5, 2, 4, 5, 10, "minecraft:blue_concrete");
-        b.set(-1, 5, 6, "minecraft:sea_lantern");
-        b.set(0, 5, 6, "minecraft:sea_lantern");
+        b.fill(-5, 5, 2, 4, 5, 10, "minecraft:light_blue_stained_glass");
+        b.fill(-5, 5, 2, -5, 5, 10, "minecraft:blue_concrete");
+        b.fill(4, 5, 2, 4, 5, 10, "minecraft:blue_concrete");
+        b.set(-4, 4, 6, "minecraft:lantern[hanging=true]");
+        b.set(3, 4, 6, "minecraft:lantern[hanging=true]");
     }
 
     private static Station first(List<Station> st, Role r) {
