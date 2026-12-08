@@ -142,6 +142,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     private final Map<UUID, Integer> streaks = new HashMap<>();
     /** the 직원 seen at the lines */
     private final FactoryStaff staff = new FactoryStaff(this);
+    private final FactoryBelt belt = new FactoryBelt(this);
     /** 수입 원자재: one crate's raw value, its price (× value), the most of a 모듬 팔레트 it may fill, how near a 수출항 it is bought */
     private long importValue = 100_000;
     /** 회사 부품 (factory.yml parts) */
@@ -213,6 +214,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         for (UUID u : new ArrayList<>(gauges.keySet())) endGauge(u, false);
         for (UUID u : new ArrayList<>(carries.keySet())) endCarry(u, null);
         staff.clearAll();
+        belt.clearAll();
         for (List<org.bukkit.entity.Display> l : stacks.values()) l.forEach(Entity::remove);
         stacks.clear();
         if (job != null) job.cancel();
@@ -1866,7 +1868,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         World w = Bukkit.getWorld(c.site.world());
         if (w == null) return 0;
         FactoryLayout.Layout l = layout(c);
-        double[] from = c.site.at(l.pallet().x() + 0.5, l.pallet().y(), l.pallet().z() + 0.5);
+        double[] from = c.site.at(l.pallet().x(), l.pallet().y(), l.pallet().z());
         HallLayout.Box sb = l.ship();
         double[] to = c.site.at((sb.minX() + sb.maxX() + 1) / 2.0, 0, (sb.minZ() + sb.maxZ() + 1) / 2.0);
         double dx = to[0] - from[0], dz = to[2] - from[2], len = Math.max(1e-6, Math.hypot(dx, dz));
@@ -2018,29 +2020,58 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     }
 
     /**
-     * A factory built before the 3D line pieces (no more "decor"): once all its chunks are loaded, its old station
-     * blocks become barriers, the blocks a piece now draws go, and its labels come back with the pieces. In place: nothing
-     * else of the lot is touched, nothing is cleared or returned.
+     * A factory built before today's line (its "decor" older): once all its chunks are loaded and nobody is using its line,
+     * 1동 (and the 자동화동's inside) is rebuilt in place as the layout has it now (FactoryLayout.refit); what was in
+     * chests there goes to the boss by mail, the old states go into the undo file, the pieces and labels come back.
      */
     private void refitOld() {
         if (job != null && job.running()) return;
         for (Company c : companies.values()) {
             if (c.site == null || FactoryLayout.DECOR.equals(c.more.get("decor"))) continue;
+            if (carries.values().stream().anyMatch(o -> o.company == c) || gauges.values().stream().anyMatch(g -> g.company == c)) continue;
             World w = Bukkit.getWorld(c.site.world());
             if (w == null) continue;
             boolean loaded = true;
             for (long[] ch : FactoryBuilder.chunks(c.site, big(c))) loaded &= w.isChunkLoaded((int) ch[0], (int) ch[1]);
             if (!loaded) continue;
-            for (HallLayout.Block b : FactoryLayout.refit(c.stage)) {
-                int[] at = c.site.block(b.x(), b.y(), b.z());
-                w.getBlockAt(at[0], at[1], at[2]).setBlockData(Bukkit.createBlockData(c.site.state(b.data())), false);
+            List<HallLayout.Block> blocks = FactoryLayout.refit(c.stage, big(c));
+            List<int[]> places = new ArrayList<>();
+            for (HallLayout.Block b : blocks) places.add(c.site.block(b.x(), b.y(), b.z()));
+            try {
+                FactoryBuilder.recordBefore(undoFile(c.owner), w, places);
+            } catch (IOException e) {
+                eco.getLogger().warning("[회사] " + c.name + " 되돌리기 파일을 못 써서 새 라인으로 안 바꿈: " + e);
+                c.more.put("decor", FactoryLayout.DECOR);
+                continue;
+            }
+            dropStack(c.owner);
+            belt.reset(c.owner);
+            int mailed = 0;
+            for (int i = 0; i < blocks.size(); i++) {
+                int[] at = places.get(i);
+                Block b = w.getBlockAt(at[0], at[1], at[2]);
+                BlockData want = Bukkit.createBlockData(c.site.state(blocks.get(i).data()));
+                if (b.getBlockData().equals(want)) continue;
+                if (b.getState(false) instanceof Container box) {
+                    for (ItemStack it : box.getInventory().getContents()) {
+                        if (it != null && !it.isEmpty()) {
+                            eco.mail().deliver(c.boss, it.clone(), "factory_cleared");
+                            mailed++;
+                        }
+                    }
+                    box.getInventory().clear();
+                }
+                b.setBlockData(want, false);
             }
             FactoryBuilder.removeEntities(w, c.owner, c.site);
             FactoryBuilder.spawnLabels(w, c.owner, c.site, FactoryLayout.of(c.stage, c.name, c.color, big(c)));
             c.more.put("decor", FactoryLayout.DECOR);
             changed(c);
+            reindex();
             refreshStack(c);
-            eco.getLogger().info("[회사] " + c.name + " 공장 라인을 3D 로 바꿈");
+            Player boss = Bukkit.getPlayer(c.boss);
+            if (boss != null) boss.sendMessage(Lang.msg("factory.refit-done", "name", c.name, "mailed", mailed));
+            eco.getLogger().info("[회사] " + c.name + " 공장 라인을 새 배치로 바꿈 (우편 " + mailed + ")");
             return;   // one a second
         }
     }
@@ -2203,6 +2234,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             autoStep(c, st);
         }
         staff.tick(companies.values());
+        belt.tick(companies.values());
         refitOld();
         // the pallet spots of loaded factories with someone near show their boxes
         for (Company c : companies.values()) {
@@ -2213,6 +2245,16 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             if ((l == null ? 0 : l.size()) == want && (valid || want == 0)) continue;
             refreshStack(c);
         }
+    }
+
+    /**
+     * Is the line working now (its belt runs, goods ride it): a pallet on the line not yet full, not paused, and someone
+     * running it (the owner on; from 2단계 the line by itself, as long as it runs).
+     */
+    boolean lineRuns(Company c) {
+        if (!c.work.busy() || c.work.full() || c.paused) return false;
+        FactorySpec.Stage st = spec.stage(c.stage);
+        return st.auto() ? running(c, st) : Bukkit.getPlayer(c.boss) != null;
     }
 
     /** Is this company's automatic line running now: its owner on, or away within the stage's hours? */

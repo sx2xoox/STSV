@@ -1769,7 +1769,7 @@ factory:
   oi-vault: "<gold>금고 {vault} G"
   oi-vault-lore: ["<gray>하루 유지비 <white>{upkeep} G</white> (매일 05시)", "<gray>지금 {state}", "<dark_gray>/회사 금고 넣기 · 빼기 <금액>"]
   oi-company: "<color:{color}><b>{name}</b></color>"
-  oi-company-lore: ["<white>{factory} <gray>· {stage}단계 {what}", "<gray>입고장 원료값 <white>{value} G</white> · {kinds}종"]
+  oi-company-lore: ["<white>{factory} <gray>· {stage}단계 {what}", "<gray>입고장 재료 값 <white>{value} G</white> · {kinds}종"]
   oi-line: "<white>라인"
   oi-line-busy: ["<white>{product}", "<gray>가공 <white>{done}/{all}</white> · 선반 {shelf}판 · 상자 <white>{boxes}/{full}</white>"]
   oi-line-idle: "<gray>지금은 쉬는 중 · ① 투입구에서 시작"
@@ -1778,7 +1778,7 @@ factory:
   oi-line-no-staff: "<yellow>직원이 없어서 사장이 나가면 라인이 멈춤"
   oi-order-name: "<white>{product}"
   oi-order-name-off: "<dark_gray>{product}"
-  oi-order-lore: ["<gray>원료값 <white>{raw} G</white> · 가공 {batches}번"]
+  oi-order-lore: ["<gray>재료 값 <white>{raw} G</white> · 가공 {batches}번"]
   oi-order-inputs: "<gray>재료 {inputs}"
   oi-order-now: "<green>▶ 지금 이걸 만드는 중"
   oi-order-click: "<yellow>클릭: 다음 팔레트로 주문"
@@ -1821,8 +1821,8 @@ factory:
   office-line: "<gray> 라인: <white>{product}</white> · 가공 {done}/{all}판 · 선반 {shelf} · 상자 {boxes}/{full}"
   office-rack: "<gray> 출하 랙: <white>팔레트 {count}개"
   office-pick: "<gray> 주문 고르기:"
-  order-btn: "<hover:show_text:'원료값 {raw} G · 가공 {batches}판'><aqua>[{product}]</aqua></hover>"
-  order-on: "<hover:show_text:'원료값 {raw} G · 가공 {batches}판'><green><b>[{product}]</b></green></hover>"
+  order-btn: "<hover:show_text:'재료 값 {raw} G · 가공 {batches}판'><aqua>[{product}]</aqua></hover>"
+  order-on: "<hover:show_text:'재료 값 {raw} G · 가공 {batches}판'><green><b>[{product}]</b></green></hover>"
   office-basic: "<dark_gray> {product}: {inputs}"
   office-cmds: "<dark_gray> /회사 금고 · /회사 이전 · 입고장(뒤 선반) → ① 투입구 → ② 가공기 → ③ 포장대 → ④ 팔레트 → 출하장"
   ordered: "<green>주문: {product}</green> <gray>· ① 투입구를 우클릭하면 창고에서 재료가 들어가요."
@@ -1880,7 +1880,7 @@ factory:
   board-big: " <light_purple>· 대형"
   board-urgent: " <red>· 긴급"
   board-amount: "<gray>{pallets}팔레트 · 품질 {quality} 이상"
-  board-price: "<gray>팔레트당 <gold>{pay} G</gold> <dark_gray>(원료값의 {pct}%)"
+  board-price: "<gray>팔레트당 <gold>{pay} G</gold> <dark_gray>(재료 값의 {pct}%)"
   board-spot: "<dark_gray>현물 매입이면 {spot} G"
   board-deposit: "<gray>보증금 {deposit} G <dark_gray>(다 채우면 돌려받음)"
   board-deadline: "<gray>마감: 다음 월요일 05시"
@@ -1947,7 +1947,7 @@ factory:
   freight-off: "<gold>정기 화물차</gold> <red>끔</red> <gray>· 직접 트럭으로 수출항에 가면 수수료 없음"
   freight-name: "정기 화물차"
   freight-done: "<gold>정기 화물차</gold><gray>가 팔레트 <white>{count}개</white>를 싣고 갔어요 · <gold>{paid} G</gold> <dark_gray>(수수료 {fee}%)"
-  import-info: "<gold>수입 원자재 상자</gold> <gray>원료값 {value} G · 한 상자 <gold>{price} G</gold> · 오늘 남은 한도 <white>{left}상자</white> (하루 {cap} G) · 수출항에서 <white>/회사 수입 [개수|전부]"
+  import-info: "<gold>수입 원자재 상자</gold> <gray>재료 값 {value} G · 한 상자 <gold>{price} G</gold> · 오늘 남은 한도 <white>{left}상자</white> (하루 {cap} G) · 수출항에서 <white>/회사 수입 [개수|전부]"
   import-not-here: "<red>수출항 근처({near}블록 안)에서만 살 수 있어요."
   import-cap: "<red>오늘 수입 한도를 다 썼어요. 05시에 다시 채워져요."
   import-cap-left: "<red>오늘은 {left}상자까지만 살 수 있어요."
@@ -1983,6 +1983,7 @@ factory:
   btn-grow-go: "<hover:show_text:'바로 짓기 시작'><green><b>[넓히기]</b></green></hover>"
   growing: "<gray>부지 공사를 시작했어요. 다 되면 알려 드릴게요."
   grown: "<gold>[{name}]</gold> <white>물류 창고 완공!</white> <gray>새 땅에 있던 블록 {returned}묶음은 우편으로 보냈어요."
+  refit-done: "<gold>[{name}]</gold> <white>공장 안을 새로 꾸몄어요!</white> <gray>라인이 홀을 가로질러 넓어졌어요. 상자 속 물건 {mailed}묶음은 우편으로 보냈어요."
   upgraded: "<gold>[{name}]</gold> <white>{stage}단계 {what}</white> <gray>완공!"
   announce-upgrade: "<gold>{player}</gold><gray>님의 <gold>[{name}]</gold> 이(가) <white>{stage}단계 {what}</white>(으)로 커졌습니다!"
   admin-usage: "<red>/관리자 회사 {usage}"

@@ -44,11 +44,13 @@ def main(stage, out):
         if y >= 6 or (z <= 12 and y >= 1 and x >= -12 and x <= 11 and z >= 12):   # cut open: no roof, no 1동 front wall
             continue
         els += D.shape(name, x, y, z, 0)
-    for x, y, z, model, yaw in data["props"]:
+    for prop in data["props"]:
+        x, y, z, model, yaw = prop[:5]
+        k = prop[5] if len(prop) > 5 else 4      # the display's scale (4 = real size)
         pv = FL.ALL[model]().to_preview()
         textures.update(pv["textures"])
         ex, ey, ez = -x * 16, y * 16, z * 16
-        fn = lambda p: [ex + (p[0] - 8) * 4, ey + (p[1] - 8) * 4 + 16, ez + (p[2] - 8) * 4]
+        fn = lambda p, k=k: [ex + (p[0] - 8) * k, ey + (p[1] - 8) * k + 4 * k, ez + (p[2] - 8) * k]
         for e in pv["elements"]:
             e = json.loads(json.dumps(e))
             a, b = fn(e["from"]), fn(e["to"])

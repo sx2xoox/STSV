@@ -150,6 +150,25 @@ public final class Contracts {
         return Math.round(spec.deposit() * raw * o.pallets());
     }
 
+    /**
+     * A buyer the board knows (one of buyers); an older name (a country only, from before the buyers had names) becomes one
+     * of them, the same one every time for the same old name and offer.
+     */
+    public static String buyer(String old, int idx, List<String> buyers) {
+        if (buyers.isEmpty() || buyers.contains(old)) return old;
+        return buyers.get(Math.floorMod(old.hashCode() * 31 + idx, buyers.size()));
+    }
+
+    /** The offers with every buyer one the board knows ({@link #buyer}). */
+    public static List<Offer> withBuyers(List<Offer> offers, List<String> buyers) {
+        List<Offer> out = new ArrayList<>();
+        for (Offer o : offers) {
+            String b = buyer(o.buyer(), o.idx(), buyers);
+            out.add(b.equals(o.buyer()) ? o : new Offer(o.idx(), b, o.job(), o.size(), o.pallets(), o.ratio(), o.minQuality(), o.urgent(), o.big()));
+        }
+        return out;
+    }
+
     // ------------------------------------------------------------------------------------------ stored as text
 
     /** offers: idx,buyer,job,size,pallets,ratio,minQ,urgent,big joined by '/' */

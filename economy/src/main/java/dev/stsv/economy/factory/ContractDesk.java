@@ -75,11 +75,23 @@ final class ContractDesk {
             seed = ThreadLocalRandom.current().nextLong(1, Long.MAX_VALUE);
             m.store().putState("seed", String.valueOf(seed));
         }
-        board = Contracts.decodeOffers(state.get("board"));
+        List<Contracts.Offer> stored = Contracts.decodeOffers(state.get("board"));
+        board = Contracts.withBuyers(stored, cs().buyers());   // boards rolled before the buyers had names
+        boolean renamed = !board.equals(stored);
+        for (Company c : m.companies()) {
+            for (int i = 0; i < c.deals.size(); i++) {
+                Contracts.Deal d = c.deals.get(i);
+                String b = Contracts.buyer(d.offer().buyer(), d.offer().idx(), cs().buyers());
+                if (b.equals(d.offer().buyer())) continue;
+                c.deals.set(i, new Contracts.Deal(d.week(), Contracts.withBuyers(List.of(d.offer()), cs().buyers()).get(0), d.deadline(), d.done(), d.deposit()));
+                m.changed(c);
+            }
+        }
         thisWeek = Contracts.decodeCounts(state.get("curve"));
         lastWeek = Contracts.decodeCounts(state.get("curve-last"));
         int now = eco.calendar().week();
         if (week != now || board.isEmpty()) roll(now, week != now);
+        else if (renamed) save();
     }
 
     /** A new week's board (newWeek: last week's deliveries become the 곡선). */

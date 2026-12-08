@@ -371,8 +371,8 @@ public final class FactoryBuilder {
 
     /** The factory's printed text (banner, station signs) and its 3D line pieces: displays tagged with the owner. */
     public static void spawnLabels(World world, UUID owner, HallLayout.Site site, FactoryLayout.Layout layout) {
-        float k = FactoryLayout.PROP_SCALE;
         for (FactoryLayout.Prop pr : layout.props()) {
+            float k = pr.scale();
             double[] at = site.at(pr.x(), pr.y(), pr.z());
             org.bukkit.inventory.ItemStack shown = new org.bukkit.inventory.ItemStack(org.bukkit.Material.PAPER);
             shown.editMeta(m -> m.setItemModel(new NamespacedKey("economy", "model/" + pr.model())));
@@ -381,7 +381,7 @@ public final class FactoryBuilder {
                 d.setItemStack(shown);
                 d.setItemDisplayTransform(org.bukkit.entity.ItemDisplay.ItemDisplayTransform.FIXED);
                 // drawn at a quarter (factory_line.py): the floor of the drawing is 1 block under the entity at this scale
-                d.setTransformation(new Transformation(new Vector3f(0, 1.0f, 0), new Quaternionf(), new Vector3f(k, k, k), new Quaternionf()));
+                d.setTransformation(new Transformation(new Vector3f(0, k / FactoryLayout.PROP_SCALE, 0), new Quaternionf(), new Vector3f(k, k, k), new Quaternionf()));
                 d.setViewRange(0.6f);
                 d.getPersistentDataContainer().set(TAG, PersistentDataType.STRING, owner.toString());
             });
@@ -399,6 +399,29 @@ public final class FactoryBuilder {
                 d.setViewRange(t.billboard() ? 0.35f : 1.0f);
                 d.getPersistentDataContainer().set(TAG, PersistentDataType.STRING, owner.toString());
             });
+        }
+    }
+
+    /**
+     * Before changing blocks in place (a refit): what stood at each place, appended to the undo file unless it already
+     * holds that place (its first state is the one to give back when the factory goes).
+     */
+    public static void recordBefore(Path undo, World world, List<int[]> places) throws IOException {
+        if (undo == null) return;
+        Files.createDirectories(undo.toAbsolutePath().getParent());
+        java.util.Set<Long> had = new java.util.HashSet<>();
+        if (Files.exists(undo)) {
+            for (String line : Files.readAllLines(undo, StandardCharsets.UTF_8)) {
+                String[] p = line.split(" ", 4);
+                if (p.length == 4) had.add(pack(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2])));
+            }
+        }
+        try (var out = Files.newBufferedWriter(undo, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND)) {
+            for (int[] q : places) {
+                if (!had.add(pack(q[0], q[1], q[2]))) continue;
+                out.write(q[0] + " " + q[1] + " " + q[2] + " " + world.getBlockAt(q[0], q[1], q[2]).getBlockData().getAsString());
+                out.newLine();
+            }
         }
     }
 

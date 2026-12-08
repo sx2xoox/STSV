@@ -29,14 +29,17 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 final class FactoryStaff {
 
-    /** Where each shift place stands (lot block space, 0.5 = a block's middle), facing (local yaw), what is in hand. */
-    record Post(String role, double x, double z, float yaw, Material hand) {}
+    /**
+     * Where each shift place stands (lot space, 0.5 = a block's middle), the point of the line they look at, what is in
+     * hand: in front of their station, on the hall's side, facing it.
+     */
+    record Post(String role, double x, double z, double lookX, double lookZ, Material hand) {}
 
     static final List<Post> POSTS = List.of(
-            new Post("input", FactoryLayout.LINE_X - 1.6, 23.5, -90, Material.BUNDLE),
-            new Post("process", FactoryLayout.LINE_X + 2.6, 20.5, 90, Material.AIR),
-            new Post("pack", FactoryLayout.LINE_X + 2.7, 17.5, 90, Material.PAPER),
-            new Post("load", FactoryLayout.LINE_X - 1.6, 14.5, -90, Material.WRITABLE_BOOK));
+            new Post("input", FactoryLayout.INPUT_X + 2.7, FactoryLayout.LINE_Z + 0.5, FactoryLayout.INPUT_X + 0.5, FactoryLayout.LINE_Z + 0.5, Material.BUNDLE),
+            new Post("process", FactoryLayout.PROCESS_X + 0.5, FactoryLayout.LINE_Z - 1.9, FactoryLayout.PROCESS_X + 0.5, FactoryLayout.LINE_Z, Material.AIR),
+            new Post("pack", FactoryLayout.PACK_X + 0.5, FactoryLayout.LINE_Z - 2.6, FactoryLayout.PACK_X + 0.5, FactoryLayout.LINE_Z, Material.PAPER),
+            new Post("load", FactoryLayout.PALLET_X - 2.4, FactoryLayout.LINE_Z + 0.5, FactoryLayout.PALLET_X + 0.5, FactoryLayout.LINE_Z + 0.5, Material.WRITABLE_BOOK));
 
     private static final double NEAR = 48;
 
@@ -88,7 +91,7 @@ final class FactoryStaff {
         if (c.site == null || !m.staffed(c) || m.isBuilding(c)) return List.of();
         World w = Bukkit.getWorld(c.site.world());
         if (w == null) return List.of();
-        double[] mid = c.site.at(FactoryLayout.LINE_X, 0, 19);
+        double[] mid = c.site.at((FactoryLayout.PALLET_X + FactoryLayout.INPUT_X) / 2.0, 0, FactoryLayout.LINE_Z);
         if (!w.isChunkLoaded((int) Math.floor(mid[0]) >> 4, (int) Math.floor(mid[2]) >> 4)) return List.of();
         boolean near = false;
         for (Player p : w.getPlayers()) {
@@ -115,8 +118,9 @@ final class FactoryStaff {
         for (int i = 0; i < crew.size(); i++) {
             Driver d = crew.get(i);
             Post post = POSTS.get(i);
-            double[] at = c.site.at(post.x() - 0.5, 0, post.z() - 0.5);
-            Location l = new Location(w, at[0], at[1], at[2], c.site.yaw(post.yaw()), 0);
+            double[] at = c.site.at(post.x(), 0, post.z()), look = c.site.at(post.lookX(), 0, post.lookZ());
+            float yaw = (float) Math.toDegrees(Math.atan2(-(look[0] - at[0]), look[2] - at[2]));   // facing their station
+            Location l = new Location(w, at[0], at[1], at[2], yaw, 0);
             String label = "<white>" + d.name() + " <gray>· " + Lang.raw(switch (post.role()) {
                 case "input" -> "factory.staff-input";
                 case "process" -> "factory.staff-process";

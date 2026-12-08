@@ -9,6 +9,7 @@ over barrier blocks (the barriers take the clicks and the bumps, the models give
     factory_pack_table     ③ 포장대: a stainless packing table across the belt, flat cartons, a tape gun, a label
                            printer, a roll of stretch film
     factory_conveyor       the belt from ① to ④: rubber band on a steel frame with rollers and legs
+    factory_conveyor_run   the same, running (its cleats slide along: an animated texture), shown while the line works
     factory_pallet_bay     ④ 적재 칸: a floor scale with a hazard edge and a weight readout on a post
     factory_office         사무실: a desk with a monitor (glowing), a chair, a filing cabinet, a whiteboard, a safe,
                            a water cooler and a plant
@@ -288,8 +289,10 @@ def pack_table():
 # the belt: 1 wide, 10 long (z -80..80 round the line's middle), 0.6 high
 # ================================================================================================
 
-def conveyor():
-    L = Lz("factory_conveyor", gui=0.1)
+def conveyor(run=False):
+    """The belt (factory_conveyor) and the same belt running (factory_conveyor_run: its cleats slide along, shown while the
+    line works)."""
+    L = Lz("factory_conveyor_run" if run else "factory_conveyor", gui=0.1)
     L.group("frame")
     L.box("side", (-8, 5, -76), (-6.5, 9, 76), STEEL)
     L.box("side", (6.5, 5, -76), (8, 9, 76), STEEL)
@@ -301,10 +304,22 @@ def conveyor():
     for z in range(-72, 73, 12):
         L.box("roller", (-6.5, 7, z), (6.5, 8, z + 2), STEEL_L)
     L.group("belt")
-    L.box("belt", (-6.25, 8, -76), (6.25, 8.75, 76), BELT)
+    if run:
+        # cleats every 4 model px (the texel grid: 16 a block) that move one a frame towards the drawing's front (model +z,
+        # Lz flips it: the line's end): one loop in 4 frames
+        def cleats(c):
+            if c.face != "up":
+                return None
+            return ("rubber", 3) if (c.p[2] - c.frame) % 4 < 1 else None
+        L.box("belt", (-6.25, 8, -76), (6.25, 8.75, 76), Paint("rubber", 1, "grain", axis="x", noise=0.04, decal=cleats, frames=4, frametime=2))
+    else:
+        L.box("belt", (-6.25, 8, -76), (6.25, 8.75, 76), Paint("rubber", 1, "grain", axis="x", noise=0.04,
+                                                           decal=lambda c: ("rubber", 3) if c.face == "up" and c.p[2] % 4 < 1 else None))
     L.box("drum", (-6.5, 5.5, -79), (6.5, 9, -76), STEEL_D)
     L.box("drum", (-6.5, 5.5, 76), (6.5, 9, 79), STEEL_D)
     L.box("motor", (8, 2, 70), (13, 7, 77), Paint("sign_green", 1, "metal"))
+    if run:
+        L.box("motor_lamp", (13, 5, 72), (13.5, 6, 74), LAMP_G)
     L.box("guard", (-8, 9, -76), (-7.5, 10, 76), YELLOW)
     L.box("guard", (7.5, 9, -76), (8, 10, 76), YELLOW)
     return L.m
@@ -454,6 +469,7 @@ ALL = {
     "factory_processor": processor,
     "factory_pack_table": pack_table,
     "factory_conveyor": conveyor,
+    "factory_conveyor_run": lambda: conveyor(run=True),
     "factory_pallet_bay": pallet_bay,
     "factory_office": office,
     "factory_ship_rack": ship_rack,
