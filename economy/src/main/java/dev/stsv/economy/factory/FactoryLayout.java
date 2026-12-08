@@ -323,8 +323,8 @@ public final class FactoryLayout {
         return "minecraft:smooth_quartz";
     }
 
-    /** Which look of the factory one standing in the world has (Company more "decor"): 8 = the 4 x 3 lot of the owner's drawing, 9 = the same lit, with flat pallet rows (3.175.0). */
-    public static final String DECOR = "9";
+    /** Which look of the factory one standing in the world has (Company more "decor"): 8 = the 4 x 3 lot of the owner's drawing, 9 = the same lit, with flat pallet rows (3.175.0), 10 = the office furnished (3.176.0). */
+    public static final String DECOR = "10";
 
     // ------------------------------------------------------------------------------------------ the ground
 
@@ -701,6 +701,7 @@ public final class FactoryLayout {
         machine(b, st, Role.DESK, 0, OFFICE_X, OFFICE_X, OFFICE_Z - 1, OFFICE_Z + 1, 0);
         b.prop(OFFICE_X + 0.5, OFFICE_Z + 0.5, "factory_office", 90);
         labels.add(new Label(OFFICE_X + 0.5, 2.9, OFFICE_Z + 0.5, 0, "<white>" + Role.DESK.word, 0.8f, 0x66000000, true));
+        officeRoom(b, labels, s);
 
         // the clutter of the stage
         if (s == 1) {
@@ -750,7 +751,51 @@ public final class FactoryLayout {
             labels.add(new Label(BX0 + 2.0, 4.6, 19.0, 0, "<aqua>견학로", 0.8f, 0x66000000, true));
             // frames on the office wall: awards
             labels.add(new Label(BX1 - 0.1, 2.0, 10.0, 90, "<gold><b>🏆 올해의 수출 기업</b>", 0.7f, 0xEE3B2A12, false));
-            labels.add(new Label(BX1 - 0.1, 2.0, 15.0, 90, "<gold><b>품질 인증</b>\n<gray>KS · ISO 9001", 0.7f, 0xEE3B2A12, false));
+            labels.add(new Label(BX1 - 0.1, 2.0, 12.5, 90, "<gold><b>품질 인증</b>\n<gray>KS · ISO 9001", 0.7f, 0xEE3B2A12, false));
+        }
+    }
+
+    /**
+     * The office round the desk (x 25 .. 34, z 6 .. 20; the desk's model stands in the middle): a sofa against the front
+     * wall on a rug with a low table, bookshelves on the back wall, a counter with the coffee machine, plants, a floor
+     * lamp, a board of the week's figures. 1단계 old and dusty, 5단계 smart.
+     */
+    private static void officeRoom(B b, List<Label> labels, int s) {
+        boolean old = s == 1, smart = s >= 5;
+        // the sofa (its back to the front wall), the rug, the low table
+        String seat = old ? "minecraft:oak_stairs" : smart ? "minecraft:polished_blackstone_stairs" : "minecraft:dark_oak_stairs";
+        for (int x = 25; x <= 28; x++) b.set(x, 0, BZ0 + 1, seat + "[facing=north]");
+        String rug = old ? "minecraft:brown_carpet" : smart ? "minecraft:light_gray_carpet" : "minecraft:gray_carpet";
+        for (int x = 25; x <= 28; x++) for (int z = BZ0 + 2; z <= BZ0 + 4; z++) b.set(x, 0, z, rug);
+        String top = old ? "minecraft:oak_slab[type=bottom]" : smart ? "minecraft:smooth_quartz_slab[type=bottom]" : "minecraft:spruce_slab[type=bottom]";
+        b.set(26, 0, BZ0 + 3, top);
+        b.set(27, 0, BZ0 + 3, top);
+        b.set(29, 0, BZ0 + 1, old ? "minecraft:potted_dead_bush" : "minecraft:potted_bamboo");
+        // the back wall: bookshelves (1단계 one, the rest planks and cobwebs)
+        for (int z = BZ0 + 1; z <= BZ0 + 4; z++)
+            for (int y = 0; y <= 2; y++) {
+                if (old && z > BZ0 + 1) {
+                    if (y == 0) b.set(BX1 - 1, y, z, "minecraft:oak_planks");
+                    continue;
+                }
+                b.set(BX1 - 1, y, z, "minecraft:bookshelf");
+            }
+        if (old) b.set(BX1 - 1, 1, BZ0 + 3, "minecraft:cobweb");
+        // the counter by the door to the hall: the coffee machine, cups, a plant
+        String counter = old ? "minecraft:oak_slab[type=top]" : smart ? "minecraft:smooth_quartz_slab[type=top]" : "minecraft:spruce_slab[type=top]";
+        for (int z = 18; z <= 20; z++) b.set(BX1 - 1, 0, z, counter);
+        b.set(BX1 - 1, 1, 18, "minecraft:lodestone");
+        b.set(BX1 - 1, 1, 20, old ? "minecraft:potted_dead_bush" : "minecraft:potted_flowering_azalea_bush");
+        labels.add(new Label(BX1 - 0.5, 2.3, 18.5, 0, "<white>☕", 0.6f, 0x00000000, true));
+        // a plant in the corner by the desk, a floor lamp by the door
+        b.set(BX1 - 1, 0, 11, old ? "minecraft:potted_dead_bush" : "minecraft:potted_fern");
+        b.fill(25, 0, 20, 25, 1, 20, old ? "minecraft:oak_fence" : "minecraft:polished_blackstone_wall");
+        b.set(25, 2, 20, "minecraft:lantern[hanging=false]");
+        // the board of the week's figures on the back wall, a clock over the sofa
+        if (!old) {
+            labels.add(new Label(BX1 - 0.1, 2.2, 16.0, 90, "<white><b>생산 현황판</b>\n<gray>이번 주 목표 <green>▮▮▮▮▯\n<gray>무사고 <yellow>365일", 0.6f,
+                    0xEE1E2A3A, false));
+            labels.add(new Label(26.5, 2.6, BZ0 + 0.6, 0, "<white>🕒", 0.9f, 0x00000000, false));
         }
     }
 

@@ -160,20 +160,20 @@ staff:
   hire: 150000
   dorm: { base: 3, max: 8, price: 500000 }
   roll: { lo: 0.1, hi: 1.0, power: 2.0 }
-  # 얼굴 (직원 스킨) · 이름 앞말. 이름 = "<label> <성>씨"
+  # 얼굴 (직원 스킨: tools/assetgen/economy_bus_skins.py WORKER_NPCS) · 이름 앞말. 이름 = "<label> <성>씨" (예전 직원도 이 표대로 보임)
   faces:
-    trucker_1: { skin: "economy:entity/bus/driver_trucker_1", label: "생산직" }
-    trucker_2: { skin: "economy:entity/bus/driver_trucker_2", label: "생산직" }
-    trucker_3: { skin: "economy:entity/bus/driver_trucker_3", label: "생산직" }
-    trucker_4: { skin: "economy:entity/bus/driver_trucker_4 slim", label: "생산직" }
-    young_1: { skin: "economy:entity/bus/driver_young_1", label: "신입" }
-    young_2: { skin: "economy:entity/bus/driver_young_2 slim", label: "신입" }
-    veteran_1: { skin: "economy:entity/bus/driver_veteran_1", label: "베테랑" }
-    racer_1: { skin: "economy:entity/bus/driver_racer_1", label: "기술자" }
-    guard_1: { skin: "economy:entity/bus/driver_guard_1", label: "반장" }
-    cold_1: { skin: "economy:entity/bus/driver_cold_1", label: "포장 담당" }
-    hazmat_1: { skin: "economy:entity/bus/driver_hazmat_1", label: "현장 출신" }
-    grandpa_1: { skin: "economy:entity/bus/driver_grandpa_1 slim", label: "공장장님" }
+    trucker_1: { skin: "economy:entity/bus/worker_line_1", label: "생산직" }
+    trucker_2: { skin: "economy:entity/bus/worker_pack_1", label: "포장 담당" }
+    trucker_3: { skin: "economy:entity/bus/worker_fork_1", label: "지게차 기사" }
+    trucker_4: { skin: "economy:entity/bus/worker_line_2 slim", label: "생산직" }
+    young_1: { skin: "economy:entity/bus/worker_young_1", label: "신입" }
+    young_2: { skin: "economy:entity/bus/worker_young_2 slim", label: "신입" }
+    veteran_1: { skin: "economy:entity/bus/worker_veteran_1", label: "베테랑" }
+    racer_1: { skin: "economy:entity/bus/worker_qc_1", label: "품질 검사" }
+    guard_1: { skin: "economy:entity/bus/worker_chief_1", label: "반장" }
+    cold_1: { skin: "economy:entity/bus/worker_pack_2 slim", label: "포장 담당" }
+    hazmat_1: { skin: "economy:entity/bus/worker_line_1", label: "현장 출신" }
+    grandpa_1: { skin: "economy:entity/bus/worker_veteran_1", label: "공장장님" }
   surnames: ["김", "이", "박", "최", "정", "강", "조", "윤", "장", "임", "한", "오", "서", "신", "권", "황", "안", "송", "류", "홍", "문", "양", "손", "배", "백", "허", "남", "구", "방", "민"]
 
 # 수입 원자재 상자 (3단계부터, 수출항 근처에서 /회사 수입): 원료값 value, 값 = value × price (사라지는 돈),

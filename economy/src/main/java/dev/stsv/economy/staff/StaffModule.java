@@ -109,6 +109,12 @@ public final class StaffModule extends EcoModule {
         problems.forEach(p -> eco.getLogger().warning("[factory.yml] " + p));
     }
 
+    /** A worker's skin as their face looks now (factory.yml staff.faces; the one saved with them if the face is gone). */
+    public String skinOf(Worker w) {
+        StaffSpec.Face f = spec.faces().get(w.type());
+        return f != null && f.skin() != null ? f.skin() : w.skin();
+    }
+
     public StaffSpec spec() {
         return spec;
     }
@@ -289,6 +295,7 @@ public final class StaffModule extends EcoModule {
             x.setRemoveWhenFarAway(false);
             x.customName(Text.mm(label));
             x.setCustomNameVisible(true);
+            x.setDescription(net.kyori.adventure.text.Component.empty());   // no "NPC" line under the name
             if (skin == null) return;
             boolean slim = skin.endsWith(" slim");
             String key = slim ? skin.substring(0, skin.length() - 5).trim() : skin.trim();
@@ -304,7 +311,7 @@ public final class StaffModule extends EcoModule {
 
     /** A worker as a card: the three stats as bars, what it does at a line, whether it is on the shift. */
     ItemStack card(Worker w) {
-        ItemStack it = head(w.skin());
+        ItemStack it = head(skinOf(w));
         double[] fx = spec.effects(w.stats());
         List<Component> lore = new ArrayList<>();
         lore.add(Lang.item("staff.card-stat", "stat", Lang.raw("staff.stat-speed"), "bar", bar(w.speed), "v", two(w.speed)));

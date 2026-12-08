@@ -1195,6 +1195,10 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             return;
         }
         if (e.getAction() != Action.RIGHT_CLICK_BLOCK || e.getClickedBlock() == null) return;
+        if (placing.containsKey(p.getUniqueId()) && placeWorker(p, e.getClickedBlock(), e.getBlockFace())) {
+            e.setCancelled(true);
+            return;
+        }
         Hit h = stations.get(Pos.of(e.getClickedBlock()));
         if (h == null) return;
         e.setCancelled(true);
@@ -1260,6 +1264,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         endPreview(u);
         endGauge(u, false);
         endCarry(u, null);
+        placing.remove(u);
         lastSeen.put(u, now());
         Company c = companies.get(u);
         if (c != null) {
@@ -1864,46 +1869,187 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
 
     // ------------------------------------------------------------------------------------------ ④ 적재 (forklift)
 
-    /** A full pallet being carried to the 출하장: the company, the boxes shown in front of the player, since when. */
+    /** The parked forklift's seat (FactoryYard: an Interaction over it): the company's key. */
+    static final NamespacedKey FORK_KEY = new NamespacedKey("economy", "factory_fork");
+
+    /**
+     * Someone on this company's forklift: driven by hand from its bay (pick a pallet up at ④ or the 적재 임시 보관 by
+     * driving the forks to it, take it to the 출하장, drive back into the bay to park), or, without the vehicle model,
+     * one pallet carried on foot.
+     */
     final class Carry {
         final Company company;
         final List<org.bukkit.entity.Display> shown = new ArrayList<>();
-        final long since = now();
+        /** since the last thing done (the run's time limit counts from it) */
+        long since = now();
         /** the factory forklift (a temporary vehicle the player drives), or 0: carried on foot (no vehicle model loaded) */
         long forklift;
-        /** a pallet taken from the 적재 임시 보관 (its id), or null: line 1's pallet from ④ */
+        /** a pallet on the forks */
+        boolean loaded;
+        /** that pallet from the 적재 임시 보관 (its id, already out of the hold), or null: line 1's pallet from ④ */
         String held;
+        /** the forklift has left its bay (driving back in parks it) */
+        boolean out;
+        int trips;
 
         Carry(Company company) {
             this.company = company;
         }
     }
 
-    /** 적재 임시 보관 clicked: the forklift takes one of the 직원's pallets to the 출하장. */
+    /** Is line 1's finished pallet on the forks now? (then ④ shows nothing and the 직원 leave it) */
+    private boolean lifting(Company c) {
+        for (Carry o : carries.values()) if (o.company == c && o.loaded && o.held == null) return true;
+        return false;
+    }
+
+    /** Can the forklift be driven? (the vehicle and its model are there) */
+    private boolean forkliftReady() {
+        return core.vehicles() != null && core.content().item("economy:factory_forklift").isPresent();
+    }
+
+    /** Someone moving a worker: whose, which, its name, until when. */
+    private record Placing(UUID company, long worker, String name, long until) {}
+
+    private final Map<UUID, Placing> placing = new HashMap<>();
+
+    /** A 직원 at the line right-clicked by the boss: put them somewhere else (sneaking: back to their own place). */
+    @EventHandler(priority = EventPriority.LOW)
+    public void onStaffClick(org.bukkit.event.player.PlayerInteractEntityEvent e) {
+        if (!(e.getRightClicked() instanceof org.bukkit.entity.Mannequin mq)) return;
+        String tag = mq.getPersistentDataContainer().get(FactoryStaff.STAFF_KEY, PersistentDataType.STRING);
+        if (tag == null) return;
+        e.setCancelled(true);
+        if (e.getHand() != EquipmentSlot.HAND) return;
+        String[] t = tag.split(";", 3);
+        if (t.length < 3) return;
+        Player p = e.getPlayer();
+        Company c;
+        long worker;
+        try {
+            c = companies.get(UUID.fromString(t[0]));
+            worker = Long.parseLong(t[1]);
+        } catch (IllegalArgumentException ex) {
+            return;
+        }
+        if (c == null || c.site == null) return;
+        if (!c.boss.equals(p.getUniqueId()) && !p.hasPermission("stsv.economy.admin")) {
+            HudModule.flash(p, Lang.mm("factory.not-yours", "name", c.name));
+            return;
+        }
+        if (p.isSneaking()) {
+            if (c.more.remove("spot." + worker) != null) changed(c);
+            placing.remove(p.getUniqueId());
+            HudModule.flash(p, Lang.mm("factory.staff-home", "name", t[2]));
+            return;
+        }
+        placing.put(p.getUniqueId(), new Placing(c.owner, worker, t[2], now() + 60_000));
+        mq.swingMainHand();
+        p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 1.4f);
+        HudModule.flash(p, Lang.mm("factory.staff-pick", "name", t[2]));
+    }
+
+    /** The floor clicked while moving a worker: they stand there, facing the way the boss looks. True: the click was that. */
+    private boolean placeWorker(Player p, org.bukkit.block.Block clicked, org.bukkit.block.BlockFace face) {
+        Placing pl = placing.get(p.getUniqueId());
+        if (pl == null) return false;
+        if (now() > pl.until()) {
+            placing.remove(p.getUniqueId());
+            return false;
+        }
+        Company c = companies.get(pl.company());
+        if (c == null || c.site == null || !clicked.getWorld().getName().equals(c.site.world())) {
+            placing.remove(p.getUniqueId());
+            return false;
+        }
+        org.bukkit.block.Block on = face == org.bukkit.block.BlockFace.UP ? clicked.getRelative(face) : clicked;
+        double[] at = FactoryStaff.local(c.site, on.getX() + 0.5, on.getZ() + 0.5);
+        if (!FactoryStaff.inHall(at[0], at[1]) || on.getType().isSolid() || on.getRelative(org.bukkit.block.BlockFace.UP).getType().isSolid()) {
+            HudModule.flash(p, Lang.mm("factory.staff-pick-bad"));
+            return true;
+        }
+        float yaw = ((p.getLocation().getYaw() - c.site.yaw(0)) % 360f + 360f) % 360f;
+        c.more.put("spot." + pl.worker(), String.format(java.util.Locale.ROOT, "%.2f;%.2f;%.0f", at[0], at[1], yaw));
+        changed(c);
+        placing.remove(p.getUniqueId());
+        p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.7f, 1.5f);
+        HudModule.flash(p, Lang.mm("factory.staff-placed", "name", pl.name()));
+        return true;
+    }
+
+    /** The parked forklift right-clicked: get on it. */
+    @EventHandler(priority = EventPriority.LOW)
+    public void onForklift(org.bukkit.event.player.PlayerInteractEntityEvent e) {
+        if (!(e.getRightClicked() instanceof org.bukkit.entity.Interaction it)) return;
+        String key = it.getPersistentDataContainer().get(FORK_KEY, PersistentDataType.STRING);
+        if (key == null) return;
+        e.setCancelled(true);
+        if (e.getHand() != EquipmentSlot.HAND) return;
+        Player p = e.getPlayer();
+        Company c;
+        try {
+            c = companies.get(UUID.fromString(key));
+        } catch (IllegalArgumentException ex) {
+            return;
+        }
+        if (c == null || c.site == null || building(c.owner) || !standing(c)) return;
+        if (!c.boss.equals(p.getUniqueId()) && !p.hasPermission("stsv.economy.admin")) {
+            HudModule.flash(p, Lang.mm("factory.not-yours", "name", c.name));
+            return;
+        }
+        if (c.boss.equals(p.getUniqueId())) onSecond.put(p.getUniqueId(), c.second());
+        for (Carry o : carries.values()) if (o.company == c) return;
+        if (carries.containsKey(p.getUniqueId()) || p.isInsideVehicle()) return;
+        double[] bay = c.site.at((FactoryLayout.FORK_X0 + FactoryLayout.FORK_X1 + 1) / 2.0, 0, (FactoryLayout.AISLE_Z0 + FactoryLayout.AISLE_Z1 + 1) / 2.0);
+        Carry carry = new Carry(c);
+        carry.forklift = spawnForklift(p, c, new Location(p.getWorld(), bay[0], bay[1], bay[2]));
+        if (carry.forklift == 0) return;
+        carries.put(p.getUniqueId(), carry);
+        yard.refresh(c);
+        p.playSound(p.getLocation(), Sound.BLOCK_PISTON_EXTEND, 0.7f, 0.5f);
+        HudModule.flash(p, Lang.mm("factory.forklift-start"));
+    }
+
+    /** 적재 임시 보관 clicked: drive the forklift's forks to it (on foot, without the vehicle: one pallet carried). */
     private void fromHold(Player p, Company c) {
         if (c.hold.isEmpty()) {
             HudModule.flash(p, Lang.mm("factory.hold-empty"));
             return;
         }
+        if (forkliftReady()) {
+            if (!carries.containsKey(p.getUniqueId())) HudModule.flash(p, Lang.mm("factory.forklift-go"));
+            return;
+        }
         for (Carry o : carries.values()) if (o.company == c) return;
         if (carries.containsKey(p.getUniqueId())) return;
-        String id = c.hold.keySet().iterator().next();
         Carry carry = new Carry(c);
-        carry.held = id;
-        World world = p.getWorld();
-        carry.forklift = spawnForklift(p, c, p.getLocation());
-        FactorySpec.Pallet pl = FactorySpec.pallet(id);
-        String model = pl == null ? null : FactorySpec.palletId(pl.job(), pl.size(), 1);
-        if (model != null) model = model.substring(model.indexOf(':') + 1, model.length() - 2);
-        carry.shown.addAll(stackDisplays(world, p.getLocation(), 6, carry.forklift == 0, model));
+        carry.loaded = true;
+        carry.held = takeHeld(c);
+        carry.shown.addAll(stackDisplays(p.getWorld(), p.getLocation(), 6, true, heldModel(carry.held)));
         carries.put(p.getUniqueId(), carry);
-        if (carry.forklift == 0) p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 20 * CARRY_SECONDS, 0, false, false, false));
+        p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 20 * CARRY_SECONDS, 0, false, false, false));
         p.playSound(p.getLocation(), Sound.BLOCK_PISTON_EXTEND, 0.7f, 0.5f);
-        HudModule.flash(p, Lang.mm(carry.forklift == 0 ? "factory.carry-start" : "factory.forklift-start"));
+        HudModule.flash(p, Lang.mm("factory.carry-start"));
         yard.refresh(c);
     }
 
-    /** How long a forklift run may take (s): the long way round, out of the back door to the 출하장. */
+    /** One pallet out of the 적재 임시 보관 (its id). */
+    private String takeHeld(Company c) {
+        String id = c.hold.keySet().iterator().next();
+        int n = c.hold.get(id);
+        if (n <= 1) c.hold.remove(id);
+        else c.hold.put(id, n - 1);
+        changed(c);
+        return id;
+    }
+
+    private static String heldModel(String id) {
+        FactorySpec.Pallet pl = FactorySpec.pallet(id);
+        String model = pl == null ? null : FactorySpec.palletId(pl.job(), pl.size(), 1);
+        return model == null ? null : model.substring(model.indexOf(':') + 1, model.length() - 2);
+    }
+
+    /** How long the forklift may go without doing anything (s), and a pallet carried on foot at most. */
     static final int CARRY_SECONDS = 240;
 
     private void pallet(Player p, Company c) {
@@ -1916,39 +2062,36 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             HudModule.flash(p, Lang.mm("factory.pallet-filling", "boxes", w.boxes, "full", w.boxesFull(spec.work().boxesPerBatch())));
             return;
         }
+        if (forkliftReady()) {
+            if (!carries.containsKey(p.getUniqueId())) HudModule.flash(p, Lang.mm("factory.forklift-go"));
+            return;
+        }
         for (Carry o : carries.values()) if (o.company == c) return;
         if (carries.containsKey(p.getUniqueId())) return;
         Carry carry = new Carry(c);
-        World world = p.getWorld();
-        carry.forklift = spawnForklift(p, c, null);
-        carry.shown.addAll(stackDisplays(world, p.getLocation(), 6, carry.forklift == 0, palletModel(c)));
+        carry.loaded = true;
+        carry.shown.addAll(stackDisplays(p.getWorld(), p.getLocation(), 6, true, palletModel(c)));
         carries.put(p.getUniqueId(), carry);
         dropStack(c.owner);
-        if (carry.forklift == 0) p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 20 * CARRY_SECONDS, 0, false, false, false));
+        p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 20 * CARRY_SECONDS, 0, false, false, false));
         p.playSound(p.getLocation(), Sound.BLOCK_PISTON_EXTEND, 0.7f, 0.5f);
-        HudModule.flash(p, Lang.mm(carry.forklift == 0 ? "factory.carry-start" : "factory.forklift-start"));
+        HudModule.flash(p, Lang.mm("factory.carry-start"));
     }
 
     /**
-     * The factory forklift (items/factory.yml factory_forklift) beside the pallet spot, facing the 출하장, with this player at
-     * its wheel; its id, or 0 when there is none (the pallet is carried on foot).
+     * The factory forklift (items/factory.yml factory_forklift) at a place (its bay), facing along the lane to the back
+     * door, with this player at its wheel; its id, or 0 when there is none.
      */
-    private long spawnForklift(Player p, Company c, Location near) {
+    private long spawnForklift(Player p, Company c, Location at) {
         var vm = core.vehicles();
         var item = vm == null ? java.util.Optional.<dev.stsv.core.content.CustomItem>empty() : core.content().item("economy:factory_forklift");
         if (item.isEmpty() || c.site == null) return 0;
         World w = Bukkit.getWorld(c.site.world());
         if (w == null) return 0;
-        FactoryLayout.Layout l = layout(c);
-        // from ④ it stands two blocks on, toward the lane behind the lines (its forks over the pallet spot); at the
-        // 적재 임시 보관 where the player stands, facing the lane
-        double[] from = near != null ? new double[]{near.getX(), near.getY(), near.getZ()} : c.site.at(l.pallet().x(), l.pallet().y(), l.pallet().z());
-        double[] to = c.site.at(l.pallet().x(), 0, FactoryLayout.AISLE_Z0 + 2.5);
-        if (near != null) to = c.site.at(FactoryLayout.BACK_X0 + 2.5, 0, FactoryLayout.AISLE_Z0 + 2.5);
-        double dx = to[0] - from[0], dz = to[2] - from[2], len = Math.max(1e-6, Math.hypot(dx, dz));
+        double[] to = c.site.at(FactoryLayout.BACK_X0 + 2.5, 0, (FactoryLayout.AISLE_Z0 + FactoryLayout.AISLE_Z1 + 1) / 2.0);
+        double dx = to[0] - at.getX(), dz = to[2] - at.getZ(), len = Math.max(1e-6, Math.hypot(dx, dz));
         float yaw = (float) Math.toDegrees(Math.atan2(-dx / len, dz / len));
-        double step = near != null ? 0.0 : 2.2;
-        long id = vm.spawnTemporary(item.get(), w, from[0] + dx / len * step, from[1], from[2] + dz / len * step, yaw, null, p);
+        long id = vm.spawnTemporary(item.get(), w, at.getX(), at.getY(), at.getZ(), yaw, null, p);
         if (id != 0) vm.letOutOfTemporary(id);
         return id;
     }
@@ -1957,7 +2100,12 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         for (Map.Entry<UUID, Carry> e : new ArrayList<>(carries.entrySet())) {
             Player p = Bukkit.getPlayer(e.getKey());
             Carry c = e.getValue();
-            if (p == null || c.company.site == null || !p.getWorld().getName().equals(c.company.site.world()) || now() - c.since > CARRY_SECONDS * 1000L) {
+            if (p == null || c.company.site == null || !p.getWorld().getName().equals(c.company.site.world())) {
+                endCarry(e.getKey(), null);
+                continue;
+            }
+            if (now() - c.since > CARRY_SECONDS * 1000L) {
+                HudModule.flash(p, Lang.mm("factory.forklift-idle"));
                 endCarry(e.getKey(), null);
                 continue;
             }
@@ -1988,66 +2136,129 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             int[] ship = s.box(lay.ship());
             HallLayout.Box lb = lay.bounds();
             int[] lot = s.box(new HallLayout.Box(lb.minX(), -2, lb.minZ(), lb.maxX(), FactoryLayout.CLEAR_TOP, lb.maxZ()));
-            if (in(l, ship)) {
-                endCarry(e.getKey(), p);
-                continue;
-            }
             if (!in(l, lot)) {
                 HudModule.flash(p, Lang.mm("factory.carry-out"));
                 endCarry(e.getKey(), null);
+                continue;
+            }
+            if (c.forklift == 0) {
+                if (in(l, ship)) endCarry(e.getKey(), p);
+                continue;
+            }
+            int[] bay = s.box(new HallLayout.Box(FactoryLayout.FORK_X0, -1, FactoryLayout.AISLE_Z0, FactoryLayout.FORK_X1, 3, FactoryLayout.AISLE_Z1));
+            boolean inBay = in(l, bay);
+            if (!inBay) c.out = true;
+            if (c.loaded) {
+                if (in(l, ship) || in(front, ship)) ship(c, p);
+            } else if (c.out && inBay) {
+                p.playSound(p.getLocation(), Sound.BLOCK_IRON_TRAPDOOR_CLOSE, 0.8f, 0.7f);
+                HudModule.flash(p, Lang.mm("factory.forklift-parked", "trips", c.trips));
+                endCarry(e.getKey(), null);
+            } else {
+                pickUp(p, c, front);
             }
         }
+    }
+
+    /** Empty forks near ④'s finished pallet or at the 적재 임시 보관: the pallet goes up on them. */
+    private void pickUp(Player p, Carry c, Location front) {
+        Company co = c.company;
+        HallLayout.Site s = co.site;
+        String model = null;
+        boolean got = false;
+        if (co.work.busy() && co.work.full()) {
+            HallLayout.Point pt = FactoryLayout.palletPoint(1);
+            double[] at = s.at(pt.x(), pt.y(), pt.z());
+            double dx = front.getX() - at[0], dz = front.getZ() - at[2];
+            if (dx * dx + dz * dz < 2.2 * 2.2 && Math.abs(front.getY() - at[1]) < 2.5) {
+                model = palletModel(co);
+                c.held = null;
+                got = true;
+            }
+        }
+        if (!got && !co.hold.isEmpty()) {
+            int[] hb = s.box(new HallLayout.Box(FactoryLayout.HOLD_X0 - 2, -1, FactoryLayout.HOLD_Z0 - 2, FactoryLayout.HOLD_X1 + 2, 3, FactoryLayout.HOLD_Z1 + 1));
+            if (in(front, hb)) {
+                c.held = takeHeld(co);
+                model = heldModel(c.held);
+                got = true;
+            }
+        }
+        if (!got) return;
+        c.loaded = true;
+        c.since = now();
+        c.shown.addAll(stackDisplays(front.getWorld(), front, 6, true, model));
+        if (c.held == null) dropStack(co.owner);
+        else yard.refresh(co);
+        p.playSound(front, Sound.BLOCK_PISTON_EXTEND, 0.8f, 0.6f);
+        p.playSound(front, Sound.BLOCK_CHAIN_PLACE, 0.8f, 0.8f);
+        HudModule.flash(p, Lang.mm("factory.forklift-loaded"));
     }
 
     private static boolean in(Location l, int[] b) {
         return l.getX() >= b[0] && l.getX() < b[3] + 1 && l.getZ() >= b[2] && l.getZ() < b[5] + 1 && l.getY() >= b[1] - 1 && l.getY() < b[4] + 2;
     }
 
-    /** The carry ends: shipped (at the 출하장, by this player) or not (the pallet stays full on its spot). */
-    private void endCarry(UUID u, Player shippedBy) {
-        Carry c = carries.remove(u);
-        if (c == null) return;
-        c.shown.forEach(Entity::remove);
-        if (c.forklift != 0 && core.vehicles() != null) core.vehicles().removeTemporary(c.forklift);
-        Player p = Bukkit.getPlayer(u);
-        if (p != null && c.forklift == 0) p.removePotionEffect(PotionEffectType.SLOWNESS);
+    /** The pallet on the forks is set down at the 출하장: on the 출하 랙 (the forks are empty again). */
+    private void ship(Carry c, Player p) {
         Company co = c.company;
-        if (shippedBy != null && companies.get(co.owner) == co && c.held != null) {
-            Integer n = co.hold.get(c.held);
-            if (n != null && n > 0) {
-                if (n == 1) co.hold.remove(c.held);
-                else co.hold.put(c.held, n - 1);
-                co.work.rack.merge(c.held, 1, Integer::sum);
-                changed(co);
-                FactorySpec.Pallet pl = FactorySpec.pallet(c.held);
-                String product = pl == null ? c.held : spec.productName(pl.job(), pl.size());
-                String q = pl == null ? "" : FactorySpec.QUALITY[Math.clamp(pl.quality(), 1, FactorySpec.QUALITY.length - 1)];
-                shippedBy.playSound(shippedBy.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 0.9f, 1.3f);
-                HudModule.flash(shippedBy, Lang.mm("factory.shipped", "product", product, "quality", q));
-                shippedBy.sendMessage(Lang.msg("factory.shipped-chat", "product", product, "quality", q,
-                        "rack", co.work.rack.values().stream().mapToInt(Integer::intValue).sum()));
-            }
-            yard.refresh(co);
-            return;
-        }
-        if (c.held != null) {
-            yard.refresh(co);
-            return;
-        }
-        if (shippedBy != null && companies.get(co.owner) == co && co.work.full()) {
+        boolean done = false;
+        if (companies.get(co.owner) == co && c.held != null) {
+            co.work.rack.merge(c.held, 1, Integer::sum);
+            changed(co);
+            FactorySpec.Pallet pl = FactorySpec.pallet(c.held);
+            String product = pl == null ? c.held : spec.productName(pl.job(), pl.size());
+            String q = pl == null ? "" : FactorySpec.QUALITY[Math.clamp(pl.quality(), 1, FactorySpec.QUALITY.length - 1)];
+            shippedNote(p, co, product, q);
+            done = true;
+        } else if (companies.get(co.owner) == co && co.work.full()) {
             int q = quality(co, co.work.hits, co.work.batches);
             String id = FactorySpec.palletId(co.job, co.work.loaded, q);
             if (q == FactorySpec.LUXURY) luxury(co, co.work.loaded);
             String product = spec.productName(co.job, co.work.loaded);
             co.work.ship(id);
             changed(co);
-            shippedBy.playSound(shippedBy.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 0.9f, 1.3f);
-            shippedBy.playSound(shippedBy.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 0.9f, 1.0f);
-            HudModule.flash(shippedBy, Lang.mm("factory.shipped", "product", product, "quality", FactorySpec.QUALITY[q]));
-            shippedBy.sendMessage(Lang.msg("factory.shipped-chat", "product", product, "quality", FactorySpec.QUALITY[q],
-                    "rack", co.work.rack.values().stream().mapToInt(Integer::intValue).sum()));
+            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 0.9f, 1.0f);
+            shippedNote(p, co, product, FactorySpec.QUALITY[q]);
+            done = true;
+        }
+        c.loaded = false;
+        c.held = null;
+        c.shown.forEach(Entity::remove);
+        c.shown.clear();
+        c.since = now();
+        if (done) {
+            c.trips++;
+            if (c.forklift != 0 && c.trips == 1) p.sendMessage(Lang.msg("factory.forklift-back"));
         }
         refreshStack(co);
+        yard.refresh(co);
+    }
+
+    private void shippedNote(Player p, Company co, String product, String quality) {
+        p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 0.9f, 1.3f);
+        HudModule.flash(p, Lang.mm("factory.shipped", "product", product, "quality", quality));
+        p.sendMessage(Lang.msg("factory.shipped-chat", "product", product, "quality", quality,
+                "rack", co.work.rack.values().stream().mapToInt(Integer::intValue).sum()));
+    }
+
+    /** The forklift run ends: shipped first if this player brought it to the 출하장 on foot; a pallet still on the forks goes back. */
+    private void endCarry(UUID u, Player shippedBy) {
+        Carry c = carries.get(u);
+        if (c == null) return;
+        if (shippedBy != null && c.loaded) ship(c, shippedBy);
+        carries.remove(u);
+        c.shown.forEach(Entity::remove);
+        if (c.forklift != 0 && core.vehicles() != null) core.vehicles().removeTemporary(c.forklift);
+        Player p = Bukkit.getPlayer(u);
+        if (p != null && c.forklift == 0) p.removePotionEffect(PotionEffectType.SLOWNESS);
+        Company co = c.company;
+        if (c.loaded && c.held != null && companies.get(co.owner) == co) {
+            co.hold.merge(c.held, 1, Integer::sum);   // back where it was taken from
+            changed(co);
+        }
+        refreshStack(co);
+        yard.refresh(co);
     }
 
     // ------------------------------------------------------------------------------------------ the boxes on the pallet spot
@@ -2154,7 +2365,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     private int stackShown(Company c) {
         int levels = c.work.levels(spec.work().boxesPerBatch());
         if (!c.work.busy() || levels == 0) return 0;
-        for (Carry o : carries.values()) if (o.company == c) return 0;
+        if (lifting(c)) return 0;
         return c.work.full() && palletModel(c) != null ? 1 : levels + 1;
     }
 
@@ -2162,7 +2373,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     private void refreshStack(Company c) {
         dropStack(c.owner);
         if (c.site == null) return;
-        for (Carry o : carries.values()) if (o.company == c) return;
+        if (lifting(c)) return;
         int levels = c.work.levels(spec.work().boxesPerBatch());
         if (!c.work.busy() || levels == 0) return;
         World w = Bukkit.getWorld(c.site.world());
@@ -2451,7 +2662,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             return;
         }
         boolean staffed = staffed(c);
-        if (staffed && w.full() && !carried(c)) {
+        if (staffed && w.full() && !lifting(c)) {
             // 3단계 직원: ④ 적재 too, into the 적재 임시 보관 (the forklift takes it on to the 출하장)
             int q = quality(c, w.hits, w.batches);
             String id = FactorySpec.palletId(c.job, w.loaded, q);

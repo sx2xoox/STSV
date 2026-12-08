@@ -199,6 +199,14 @@ final class FactoryYard {
                     d.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(2, 2, 2), new Quaternionf()));
                     d.setViewRange(0.6f);
                 }));
+                // its seat: right-click to get on (FactoryModule.onForklift)
+                out.add(w.spawn(at, org.bukkit.entity.Interaction.class, it -> {
+                    it.setPersistent(false);
+                    it.setInteractionWidth(2.2f);
+                    it.setInteractionHeight(2.0f);
+                    it.setResponsive(true);
+                    it.getPersistentDataContainer().set(FactoryModule.FORK_KEY, org.bukkit.persistence.PersistentDataType.STRING, c.owner.toString());
+                }));
             }
         }
         return out;

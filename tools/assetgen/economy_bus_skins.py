@@ -6071,9 +6071,9 @@ def build_clerks():
     return out
 
 
-def write_clerks(sheet_path=None):
-    """only the 화물 직원: their two skins, and a preview (front and back, 8x) if a path is given"""
-    built = build_clerks()
+def write_clerks(sheet_path=None, built=None):
+    """only the 화물 직원 (or another group: built): their skins, and a preview (front and back, 8x) if a path is given"""
+    built = built or build_clerks()
     OUT.mkdir(parents=True, exist_ok=True)
     for key, (im, slim) in built.items():
         im.save(OUT / f"{key}.png")
@@ -6095,6 +6095,238 @@ def write_clerks(sheet_path=None):
             img.alpha_composite(fr.resize((8, 16), Image.BOX), (x + 288, y + 170))
         Path(sheet_path).parent.mkdir(parents=True, exist_ok=True)
         img.save(sheet_path)
+
+
+# ---------------------------------------------------------------------------------------------
+# 공장 직원 (WORKER_NPCS): the factory's staff standing at the line (economy factory.yml staff.faces), drawn the same
+# way; work clothes, no logos, no lettering
+# ---------------------------------------------------------------------------------------------
+
+def jumpsuit(s, col, sk, collar=None, zip_col=None, pockets=True, belt=None):
+    """a one-piece work suit (작업복): body, arms and legs one colour, a collar, a zip down the front, chest pockets,
+    a belt line"""
+    K = C(col)
+    Z = C(zip_col) if zip_col else shade(K, 0.72)
+    L = C(collar) if collar else shade(K, 1.25)
+
+    def suit(fc, x, y, w, h):
+        if fc == "front":
+            if y == 0:
+                return C(sk) if x in (3, 4) else (L if x in (2, 5) else K)
+            if x == 4 and y >= 1:
+                return Z
+            if pockets and y in (2, 3) and x in (1, 2, 6):
+                return shade(K, 0.82) if y == 2 else shade(K, 0.9)
+        if belt and y == 11 and fc not in ("top", "bottom"):
+            return C(belt)
+        return K
+    body(s, suit)
+    arms(s, col, sk, sleeve=10, cuff=shade_hex(col, 0.8))
+    legs(s, col, "24201e", shoe_rows=2)
+    for lg in ("rleg", "lleg"):
+        s.paint(lg, lambda fc, x, y, w, h: shade(K, 0.86) if fc == "front" and y == 5 else None)   # the knee seam
+
+
+def safety_glasses(frame="2a2e36", lens="cfe8f4"):
+    """clear safety glasses (outer layer): a wrap lens over both eyes"""
+    F, Lc = C(frame), C(lens)
+    return lambda s: s.paint("head", lambda fc, x, y, w, h: (Lc if fc == "front" and y == 4 and 1 <= x <= 6 else
+                                                           (F if fc == "front" and y == 3 and 1 <= x <= 6 else
+                                                            (F if fc in SIDES and y == 4 and fwd(fc, x, 8) <= 2 else None))), 1)
+
+
+def ear_muffs(col, band):
+    """ear defenders (outer layer): a cup on each side over the ear, the band over the top"""
+    K, B = C(col), C(band)
+
+    def f(fc, x, y, w, h):
+        if fc in SIDES and 3 <= y <= 6 and 2 <= fwd(fc, x, 8) <= 5:
+            return K
+        if fc == "top" and x in (3, 4):
+            return B
+        return None
+    return lambda s: s.paint("head", f, 1)
+
+
+def hat_stripe(col):
+    """a band round a hard hat's dome (반장: one stripe)"""
+    K = C(col)
+    return lambda s: s.paint("head", lambda fc, x, y, w, h: K if fc not in ("top", "bottom") and y == 1 else None, 1)
+
+
+def armband(s, col, arm="larm"):
+    """an armband high on one sleeve (반장 완장)"""
+    K = C(col)
+    s.paint(arm, lambda fc, x, y, w, h: K if fc not in ("top", "bottom") and y in (2, 3) else None, 1)
+
+
+def worker_line_1():
+    """생산직: a navy jumpsuit, a yellow hard hat, cotton gloves, safety boots, a steady face"""
+    s, sk = Skin(), "e0ae88"
+    head(s, sk, "2a2220", "short", brows="3a2a22", mouth="9a4e44", extra=[hard_hat("f2c22a")])
+    jumpsuit(s, "2c3e6e", sk, collar="3e5490", belt="1a1c22")
+    coverall_bands(s, "d8dee4", body_rows=(7,), arm_rows=(7,), leg_rows=(8,))
+    gloves(s, "ece6d2", cuff="b4aa90")
+    boots(s, "24201e", rows=3, top="3a3632")
+    return s
+
+
+def worker_line_2():
+    """생산직 (slim): a grey work jacket with a green yoke, navy trousers, a white hard hat, safety glasses, a ponytail"""
+    s, sk = Skin(slim=True), "f0c6a4"
+    head(s, sk, "3a2620", "long", brows="4a3228", mouth="b85a58", extra=[hard_hat("f4f4f0"), safety_glasses(),
+                                                                            ponytail("3a2620", "2a8a5a")])
+    G, Y = C("8a9098"), C("2f8a5a")
+
+    def top(fc, x, y, w, h):
+        if fc == "top" or y <= 1:
+            return Y
+        if fc == "front" and x == 4:
+            return shade(G, 0.75)
+        return G
+    body(s, top)
+    for a in ("rarm", "larm"):
+        s.paint(a, lambda fc, x, y, w, h: C(sk) if fc == "bottom" else (Y if fc == "top" or y <= 1 else G))
+    legs(s, "2a3450", "24201e", shoe_rows=2)
+    gloves(s, "3a6ab8", cuff="2a4a88")
+    boots(s, "24201e", rows=2, top="3a3632")
+    return s
+
+
+def worker_pack_1():
+    """포장 담당: a light blue work shirt, a dark green apron, a navy cap, sleeves rolled, a tape gun pouch"""
+    s, sk = Skin(), "d8a47c"
+    head(s, sk, "1e1a18", "buzz", brows="1e1a18", mouth="8a4a3e", extra=[cap("22305e", "151d3c"), smile("8a4a3e")])
+    B = C("8ab4dc")
+    body(s, lambda fc, x, y, w, h: (C(sk) if fc == "front" and y == 0 and x in (3, 4) else B))
+    arms(s, "8ab4dc", sk, sleeve=6, cuff="6a94bc")
+    legs(s, "3a3c44", "2a2420", shoe_rows=2)
+    apron(s, "2e5a3e", "1e3a28", pocket=True, bib=True, legs_rows=3)
+    return s
+
+
+def worker_pack_2():
+    """포장 담당 (slim): a white food-factory coat and cap, a mask under the chin, blue gloves, white boots"""
+    s, sk = Skin(slim=True), "f2cbaa"
+    head(s, sk, "2a1e1a", "bob", brows="3a2a22", mouth="c0645e", extra=[happy_eyes("2a1e1a")])
+    W = C("f2f4f6")
+    s.paint("head", lambda fc, x, y, w, h: (W if fc != "bottom" and (fc == "top" or y <= 1) else None), 1)   # the white cap
+    s.paint("head", lambda fc, x, y, w, h: C("cfe2ee") if fc == "front" and y == 7 and 1 <= x <= 6 else None, 1)   # the mask, pulled down
+    body(s, lambda fc, x, y, w, h: shade(W, 0.86) if fc == "front" and x == 4 and y >= 1 else W)
+    arms(s, "f2f4f6", sk, sleeve=10, cuff="dfe4ea")
+    legs(s, "e6eaee", "f4f6f8", shoe_rows=3)
+    gloves(s, "4a8ad8", cuff="3a6ab8")
+    return s
+
+
+def worker_fork_1():
+    """지게차 기사: a grey work shirt under an orange hi-vis vest, a white hard hat, ear defenders, stubble"""
+    s, sk = Skin(), "c8916a"
+    head(s, sk, "2a2220", "short", brows="2a2220", mouth="7a3c34", extra=[stubble("5a4a3e"), hard_hat("f4f4f0"),
+                                                                           ear_muffs("d8362a", "2a2a2e")])
+    body(s, lambda fc, x, y, w, h: C(sk) if fc == "front" and y == 0 and x in (3, 4) else C("6e747c"))
+    arms(s, "6e747c", sk, sleeve=10, cuff="585e66")
+    legs(s, "34373f", "24201e", shoe_rows=2)
+    hivis(s, "f07a1e", "e6ecee")
+    gloves(s, "3a3a40", cuff="2a2a2e")
+    boots(s, "24201e", rows=3, top="3a3632")
+    return s
+
+
+def worker_qc_1():
+    """품질 검사: a white lab coat over a navy shirt, a blue hard hat, glasses, a pen in the pocket"""
+    s, sk = Skin(), "eebe98"
+    head(s, sk, "2a2a2e", "part", brows="3a3a3e", mouth="a8584f", extra=[glasses("2a2a2e"), hard_hat("2f6ac8")])
+    W, N = C("f4f6f8"), C("2a3c78")
+
+    def coat(fc, x, y, w, h):
+        if fc == "front":
+            if y <= 2 and x in (3, 4):
+                return N if y else C(sk)
+            if x in (3, 4) and y >= 3:
+                return shade(W, 0.88)
+            if (x, y) == (1, 3):
+                return C("2456c8")
+            if x in (1, 2) and y in (4, 5):
+                return shade(W, 0.9)
+        return W
+    body(s, coat)
+    arms(s, "f4f6f8", sk, sleeve=10, cuff="dfe4ea")
+    legs(s, "34373f", "1e1c1c", shoe_rows=2)
+    for lg in ("rleg", "lleg"):
+        s.paint(lg, lambda fc, x, y, w, h: W if fc not in ("top", "bottom") and y <= 3 else None, 1)   # the coat's hem
+    return s
+
+
+def worker_chief_1():
+    """반장: a navy work jacket with a yellow armband, a white hard hat with a green stripe, a moustache, a whistle"""
+    s, sk = Skin(), "cc9670"
+    head(s, sk, "1e1a18", "short", brows="1e1a18", mouth="7a3c34", extra=[mustache("2a2220"), hard_hat("f4f4f0"),
+                                                                           hat_stripe("2f8a5a")])
+    jumpsuit(s, "24345e", sk, collar="34487a", belt="141618")
+    armband(s, "f2c22a")
+    s.paint("body", lambda fc, x, y, w, h: (C("c8cdd4") if fc == "front" and (x, y) in ((5, 4), (5, 5)) else
+                                             (C("e8ecef") if fc == "front" and x == 5 and 1 <= y <= 3 else None)), 1)   # the whistle on its cord
+    boots(s, "24201e", rows=3, top="3a3632")
+    return s
+
+
+def worker_veteran_1():
+    """공장장님: grey hair, a grey work jumper over a check shirt collar, a red hard hat, wrinkles, a warm smile"""
+    s, sk = Skin(), "d6a07a"
+    head(s, sk, "aaa69e", "short", brows="c8c4bc", mouth="7a3a34", extra=[wrinkles(sk), smile("7a3a34"), hard_hat("c8322a")])
+    G = C("7e848c")
+
+    def top(fc, x, y, w, h):
+        if fc == "front" and y == 0 and 2 <= x <= 5:
+            return C("7a9ac8") if x in (2, 5) else C("3a5a8a")   # the shirt's collar
+        if fc == "front" and x == 4 and y >= 1:
+            return shade(G, 0.75)
+        return G
+    body(s, top)
+    arms(s, "7e848c", sk, sleeve=10, cuff="6a7078")
+    legs(s, "3a3e48", "3a2418", shoe_rows=2)
+    gloves(s, "ece6d2", cuff="b4aa90")
+    return s
+
+
+def worker_young_1():
+    """신입: a light grey jumpsuit still crisp, a yellow hard hat a bit big, wide eyes"""
+    s, sk = Skin(), "f0c09c"
+    head(s, sk, "3a2a20", "messy", brows="4a3428", mouth="b0605a", extra=[hard_hat("f2c22a")])
+    jumpsuit(s, "b8bec6", sk, collar="2f6ac8", zip_col="8a9098", belt="3a3e48")
+    gloves(s, "ece6d2", cuff="b4aa90")
+    boots(s, "24201e", rows=2, top="3a3632")
+    return s
+
+
+def worker_young_2():
+    """신입 (slim): a navy jumpsuit, a yellow hard hat over a bun, orange gloves"""
+    s, sk = Skin(slim=True), "f2cbaa"
+    head(s, sk, "2a1e1a", "long", brows="3a2a22", mouth="c0645e", extra=[hard_hat("f2c22a"), bun("2a1e1a", "c8322a")])
+    jumpsuit(s, "2c3e6e", sk, collar="3e5490", belt="1a1c22")
+    coverall_bands(s, "d8dee4", body_rows=(7,), arm_rows=(7,), leg_rows=(8,))
+    gloves(s, "f07a1e", cuff="c85a10")
+    boots(s, "24201e", rows=2, top="3a3632")
+    return s
+
+
+# the 공장 직원 (economy factory.yml staff.faces): id -> fn
+WORKER_NPCS = {
+    "worker_line_1": worker_line_1, "worker_line_2": worker_line_2, "worker_pack_1": worker_pack_1,
+    "worker_pack_2": worker_pack_2, "worker_fork_1": worker_fork_1, "worker_qc_1": worker_qc_1,
+    "worker_chief_1": worker_chief_1, "worker_veteran_1": worker_veteran_1, "worker_young_1": worker_young_1,
+    "worker_young_2": worker_young_2,
+}
+
+
+def build_workers():
+    """id -> (skin image, slim) of the 공장 직원 (WORKER_NPCS)"""
+    out = {}
+    for nid, fn in WORKER_NPCS.items():
+        s = fn()
+        out[nid] = (s.finish(), s.slim)
+    return out
 
 
 def build():
@@ -6346,14 +6578,19 @@ def main():
     ap.add_argument("--shiny-sheet", help="also write the 별난 손님 preview sheet here")
     ap.add_argument("--clerks", nargs="?", const="", metavar="SHEET",
                     help="write only the 화물 직원 skins (clerk_*), and their preview sheet here if given, then stop")
+    ap.add_argument("--workers", nargs="?", const="", metavar="SHEET",
+                    help="write only the 공장 직원 skins (worker_*), and their preview sheet here if given, then stop")
     args = ap.parse_args()
+    if args.workers is not None:
+        write_clerks(args.workers or None, build_workers())
+        return
     if args.clerks is not None:
         write_clerks(args.clerks or None)
         return
     skins = build()
     shinies = build_shiny()
     OUT.mkdir(parents=True, exist_ok=True)
-    npcs = {**build_npcs(), **build_drivers(), **build_clerks()}
+    npcs = {**build_npcs(), **build_drivers(), **build_clerks(), **build_workers()}
     for key, (im, slim) in {**skins, **shinies, **npcs}.items():
         im.save(OUT / f"{key}.png")
         print(f"economy:entity/bus/{key}  {'slim' if slim else 'wide'}")

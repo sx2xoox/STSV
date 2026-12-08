@@ -1,6 +1,7 @@
 package dev.stsv.economy.factory;
 
 import dev.stsv.core.util.Lang;
+import dev.stsv.economy.hwatu.hall.HallLayout;
 import dev.stsv.economy.staff.StaffModule;
 import dev.stsv.economy.staff.Worker;
 import org.bukkit.Bukkit;
@@ -70,7 +71,7 @@ final class FactoryStaff {
         for (Company c : companies) {
             seen.add(c.owner);
             List<Worker> crew = want(c);
-            String sig = sig(crew) + "@" + c.stage;
+            String sig = sig(crew) + "@" + c.stage + spots(c);
             List<Mannequin> now = shown.get(c.owner);
             boolean ok = now != null && now.stream().allMatch(Mannequin::isValid) && sig.equals(who.get(c.owner));
             if (!ok) {
@@ -135,6 +136,12 @@ final class FactoryStaff {
             Post post = posts.get(i);
             double[] at = c.site.at(post.x(), 0, post.z()), look = c.site.at(post.lookX(), 0, post.lookZ());
             float yaw = (float) Math.toDegrees(Math.atan2(-(look[0] - at[0]), look[2] - at[2]));   // facing their station
+            double[] spot = spot(c, d.id());
+            if (spot != null) {
+                // the boss put them here (lot space, its own yaw)
+                at = c.site.at(spot[0], 0, spot[1]);
+                yaw = c.site.yaw((float) spot[2]);
+            }
             Location l = new Location(w, at[0], at[1], at[2], yaw, 0);
             String label = "<white>" + d.name() + " <gray>· " + (post.line() > 1 ? post.line() + "번 " : "") + Lang.raw(switch (post.role()) {
                 case "input" -> "factory.staff-input";
@@ -142,7 +149,8 @@ final class FactoryStaff {
                 case "pack" -> "factory.staff-pack";
                 default -> "factory.staff-load";
             });
-            Mannequin mq = StaffModule.mannequin(l, d.skin(), label, m.eco().getLogger());
+            Mannequin mq = StaffModule.mannequin(l, m.eco().staff().skinOf(d), label, m.eco().getLogger());
+            mq.getPersistentDataContainer().set(STAFF_KEY, org.bukkit.persistence.PersistentDataType.STRING, c.owner + ";" + d.id() + ";" + d.name());
             if (post.hand() != Material.AIR) mq.getEquipment().setItem(EquipmentSlot.HAND, new ItemStack(post.hand()));
             out.add(mq);
         }
@@ -150,6 +158,43 @@ final class FactoryStaff {
         who.put(c.owner, sig);
         Location hi = out.isEmpty() ? null : out.getFirst().getLocation();
         if (hi != null) hi.getWorld().playSound(hi, Sound.BLOCK_IRON_DOOR_OPEN, 0.3f, 1.4f);
+    }
+
+    /** A worker's mannequin: "company key;worker id;name" (FactoryModule: click it to move them). */
+    static final org.bukkit.NamespacedKey STAFF_KEY = new org.bukkit.NamespacedKey("economy", "factory_staff");
+
+    /** Company more "spot.<worker id>" = "x;z;yaw" in lot space: where the boss put this worker, or null (their post). */
+    static double[] spot(Company c, long worker) {
+        String v = c.more.get("spot." + worker);
+        if (v == null) return null;
+        String[] p = v.split(";");
+        if (p.length != 3) return null;
+        try {
+            double x = Double.parseDouble(p[0]), z = Double.parseDouble(p[1]);
+            if (!inHall(x, z)) return null;
+            return new double[]{x, z, Double.parseDouble(p[2])};
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** Inside the hall, off its walls (where a worker may be put). */
+    static boolean inHall(double x, double z) {
+        return x >= FactoryLayout.BX0 + 1 && x < FactoryLayout.BX1 && z >= FactoryLayout.BZ0 + 1 && z < FactoryLayout.BZ1;
+    }
+
+    private static String spots(Company c) {
+        StringBuilder b = new StringBuilder();
+        for (Map.Entry<String, String> e : new java.util.TreeMap<>(c.more).entrySet())
+            if (e.getKey().startsWith("spot.")) b.append('|').append(e.getKey()).append('=').append(e.getValue());
+        return b.toString();
+    }
+
+    /** A world point in the lot's space {right, forward} (block space, as Site.at takes it). */
+    static double[] local(HallLayout.Site s, double wx, double wz) {
+        double[] o = s.at(0, 0, 0), r = s.at(1, 0, 0), f = s.at(0, 0, 1);
+        double dx = wx - o[0], dz = wz - o[2];
+        return new double[]{dx * (r[0] - o[0]) + dz * (r[2] - o[2]), dx * (f[0] - o[0]) + dz * (f[2] - o[2])};
     }
 
     void clear(UUID key) {
