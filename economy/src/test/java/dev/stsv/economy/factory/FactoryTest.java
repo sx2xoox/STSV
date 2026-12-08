@@ -88,7 +88,7 @@ class FactoryTest {
             long v = FactorySpec.basicValue(k.basic(), base);
             assertTrue(v >= 3_000 && v <= 25_000, k.job() + ": " + v);
             double h = machineHours(k.basic().inputs(), m);
-            assertTrue(h >= 2 && h <= 8, k.job() + ": a 기본 팔레트 is a few machine hours, not dozens: " + h);
+            assertTrue(h >= 1 && h <= 8, k.job() + ": a 기본 팔레트 is an hour or a few, not dozens: " + h);
         }
     }
 
@@ -137,20 +137,20 @@ class FactoryTest {
     void exportPortPaysRawTimesMixedTimesQuality() {
         FactorySpec s = spec();
         Map<String, Double> base = FactorySpec.bases(shop());
-        assertEquals(90_000, s.exportValue("economy:pallet_farmer_l_1", base), 1e-6, "모듬 대 · 보통 = 10만 x 0.9");
-        assertEquals(100_000 * 0.9 * 1.10, s.exportValue("economy:pallet_farmer_l_3", base), 1e-6, "최상 +10%");
+        assertEquals(27_000, s.exportValue("economy:pallet_farmer_l_1", base), 1e-6, "모듬 대 · 보통 = 3만 x 0.9");
+        assertEquals(30_000 * 0.9 * 1.10, s.exportValue("economy:pallet_farmer_l_3", base), 1e-6, "최상 +10%");
         long rice = s.raw("farmer", FactorySpec.Size.BASIC, base);
         assertEquals(rice * 1.05, s.exportValue("economy:pallet_farmer_basic_2", base), 1e-6, "기본 팔레트: no 모듬 cut");
         DockGoods export = s.exportGoods(base);
         assertTrue(export.buys("economy:pallet_cook_m_2"));
         assertFalse(export.buys("economy:kimchi"), "an export port buys pallets only");
         assertEquals(1.0, export.ratio(), 1e-9);
-        // weight: raw / 1000, so a 1톤 truck (payload 1000) takes ten big pallets
+        // weight: raw / 1000, so a 1톤 truck (payload 1000) takes 33 big pallets
         Map<String, Double> w = s.weights(base);
-        assertEquals(100, w.get("economy:pallet_farmer_l_1"), 1e-9);
-        assertEquals(10, w.get("economy:pallet_farmer_s_3"), 1e-9);
+        assertEquals(30, w.get("economy:pallet_farmer_l_1"), 1e-9);
+        assertEquals(5, w.get("economy:pallet_farmer_s_3"), 1e-9);
         WeightTable t = WeightTable.NONE.withWeights(w);
-        assertEquals(10, (int) Math.floor(1000 / t.weight("economy:pallet_miner_l_2")));
+        assertEquals(33, (int) Math.floor(1000 / t.weight("economy:pallet_miner_l_2")));
     }
 
     @Test
@@ -164,7 +164,7 @@ class FactoryTest {
         assertEquals(2, any.plan(bed).lines().size(), "the manifest at the terminal: both");
         assertEquals(1, goods.plan(bed).lines().size(), "a 하역장: the rice");
         assertEquals(1, export.plan(bed).lines().size(), "a 수출항: the pallet");
-        assertEquals(90_000, export.plan(bed).total());
+        assertEquals(27_000, export.plan(bed).total());
         assertEquals(DockLayout.Kind.EXPORT, DockLayout.Kind.of("수출항"));
         assertTrue(DockLayout.Kind.EXPORT.port(), "laid out as a port");
         Dock d = new Dock("부산", DockLayout.Kind.EXPORT, "world", 0, 64, 0, 0, "", 0);

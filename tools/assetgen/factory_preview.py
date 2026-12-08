@@ -23,7 +23,7 @@ REPO = HERE.parent.parent
 BUILD = HERE / "build"
 
 MORE = {
-    "barrier": None, "iron_bars": (110, 112, 116), "light_gray_stained_glass_pane": (170, 178, 184), "glass_pane": (176, 214, 226),
+    "barrier": None, "light": None, "iron_bars": (110, 112, 116), "light_gray_stained_glass_pane": (170, 178, 184), "glass_pane": (176, 214, 226),
     "iron_block": (216, 216, 216), "iron_trapdoor": (190, 190, 190), "polished_blackstone": (53, 49, 57), "smoker": (90, 86, 80),
     "oak_trapdoor": (162, 131, 79), "bricks": (150, 80, 60), "campfire": (240, 150, 40), "cauldron": (70, 70, 75), "oak_slab": (162, 131, 79),
     "spruce_slab": (115, 85, 49), "barrel": (140, 100, 60), "lightning_rod": (200, 120, 80), "chain": (60, 64, 74), "ladder": (150, 115, 70),

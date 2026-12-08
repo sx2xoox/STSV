@@ -135,7 +135,15 @@ public final class FactoryWork {
         if (hit) hits++;
     }
 
-    /** Packs the whole shelf: boxes per batch each; how many batches it packed. */
+    /** ③ by hand: packs one batch from the shelf (boxes per batch); 1, or 0 when the shelf is empty. */
+    public int packOne(int boxesPerBatch) {
+        if (shelf <= 0) return 0;
+        boxes += boxesPerBatch;
+        shelf--;
+        return 1;
+    }
+
+    /** Packs the whole shelf (the staff, at their speed): boxes per batch each; how many batches it packed. */
     public int pack(int boxesPerBatch) {
         int n = shelf;
         boxes += n * boxesPerBatch;

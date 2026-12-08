@@ -1821,7 +1821,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             Company c = v.company;
             p.closeInventory();
             if (companies.get(c.owner) != c || c.work.shelf <= 0) return;
-            int n = c.work.pack(spec.work().boxesPerBatch());
+            int n = c.work.packOne(spec.work().boxesPerBatch());
             changed(c);
             refreshStack(c);
             Location at = stationLoc(c, FactoryLayout.Role.PACK);
@@ -1829,7 +1829,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
                 at.getWorld().playSound(at, Sound.ITEM_BOOK_PAGE_TURN, 1f, 0.6f);
                 at.getWorld().playSound(at, Sound.BLOCK_WOOL_PLACE, 0.8f, 0.8f);
             }
-            HudModule.flash(p, Lang.mm(c.work.full() ? "factory.packed-full" : "factory.packed", "batches", n, "boxes", c.work.boxes,
+            HudModule.flash(p, Lang.mm(c.work.full() ? "factory.packed-full" : "factory.packed", "batches", n, "shelf", c.work.shelf, "boxes", c.work.boxes,
                     "full", c.work.boxesFull(spec.work().boxesPerBatch())));
             return;
         }

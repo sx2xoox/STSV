@@ -17,6 +17,8 @@ over barrier blocks (the barriers take the clicks and the bumps, the models give
     factory_ship_rack      출하 랙: a short orange rack outside the shutter, wrapped pallets on it
     factory_robot_arm      자동화동: a yellow six-axis robot arm on a base (two of them)
     factory_packer         자동화동: a boxed packing robot with a window and a stack light
+    factory_extinguisher   소화기: a red ABC extinguisher (gauge, black valve and lever, hose to a nozzle) in a steel
+                           floor stand, a red "소화기" board on a post over it
 
 Drawn in the lot's own frame so the layout can place them as they are: px (16 a block) round the prop's point, floor
 y = 0, x = the lot's x (its right when facing the yard's back), z = the lot's z (towards the back wall). The item
@@ -604,6 +606,44 @@ def packer():
     return L.m
 
 
+# ================================================================================================
+# 소화기: a red extinguisher in its stand by a door (1 block, about 1.3 high with its board)
+# ================================================================================================
+
+EXT_RED = Paint("signal_red", 2, "metal", noise=0.01,
+                decal=marks(Rule(("north",), ("car_white", 3), y=(0.35, 0.7), x=(0.2, 0.8)),
+                            Rule(("north",), ("signal_red", 1), y=(0.45, 0.6), x=(0.3, 0.7))))
+EXT_BOARD = Paint("signal_red", 2, noise=0,
+                  decal=marks(Rule(("north", "south"), ("car_white", 3), y=(0.3, 0.7), x=(0.12, 0.88)),
+                              Rule(("north", "south"), ("signal_red", 2), y=(0.42, 0.58), x=(0.2, 0.8))))
+
+
+def extinguisher():
+    L = Lz("factory_extinguisher", gui=0.5)
+    L.group("stand")
+    L.box("base", (-5, 0, -4), (5, 1, 4), C_STEEL_D)
+    L.box("back", (-4.5, 1, 2.5), (4.5, 9, 3.5), C_STEEL)
+    L.box("hoop", (-4, 6, -3.5), (4, 7, 3.5), C_STEEL)
+    L.group("bottle")
+    _oct(L, "body", (0, 0), 6, 1, 13, EXT_RED, fine=True)
+    _oct(L, "shoulder", (0, 0), 4.6, 13, 14.2, C_RED)
+    _oct(L, "neck", (0, 0), 2.2, 14.2, 15.4, C_DARK)
+    L.box("valve", (-1.4, 15.4, -1.2), (1.4, 17, 1.2), C_DARK)
+    L.box("handle", (-0.6, 16.4, -4.2), (0.6, 17, 0.6), C_DARK)
+    L.box("lever", (-0.6, 17.4, -3.8), (0.6, 18, 1.2), C_STEEL)
+    L.box("pin", (1.4, 16.2, -0.4), (2.4, 16.8, 0.4), Paint("hazard", 2, noise=0))
+    L.box("gauge", (-1.2, 15.2, -1.7), (1.2, 17.2, -1.2), Paint("signal_green", 3, noise=0, light=False))
+    L.group("hose")
+    L.box("hose_top", (1.4, 14.8, -0.5), (3.8, 15.8, 0.5), RUBBER)
+    L.box("hose_down", (2.8, 4, -0.5), (3.8, 15.8, 0.5), RUBBER)
+    L.box("hose_clip", (2.6, 7, -0.7), (4, 8, 0.7), C_STEEL)
+    L.box("nozzle", (2.6, 2, -0.8), (4, 4.6, 0.8), BLACK)
+    L.group("board")
+    L.box("post", (-0.6, 1, 3.5), (0.6, 21, 4.5), C_STEEL)
+    L.box("sign", (-5, 17, 3.3), (5, 22, 3.6), EXT_BOARD)
+    return L.m
+
+
 ALL = {
     "factory_stock_rack": stock_rack,
     "factory_hopper": hopper,
@@ -617,4 +657,5 @@ ALL = {
     "factory_ship_rack": ship_rack,
     "factory_robot_arm": robot_arm,
     "factory_packer": packer,
+    "factory_extinguisher": extinguisher,
 }

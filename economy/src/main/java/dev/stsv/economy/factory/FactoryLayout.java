@@ -187,21 +187,21 @@ public final class FactoryLayout {
 
     /** 입고장 piles (their middles): 4 across, 2 deep. */
     public static final List<double[]> STOCK_SLOTS;
-    /** 적재 임시 보관 places (3 x 3), each two pallets high. */
+    /** 적재 임시 보관 places: rows two pallets wide with a walk between, one pallet each, flat on the floor. */
     public static final List<double[]> HOLD_SLOTS;
-    /** 출하 물품 places (2 x 4), each three pallets high. */
+    /** 출하 물품 places: the same, in the yard. */
     public static final List<double[]> YARD_SLOTS;
-    public static final int HOLD_HIGH = 2, YARD_HIGH = 3;
+    public static final int HOLD_HIGH = 1, YARD_HIGH = 1;
 
     static {
         List<double[]> s = new ArrayList<>();
         for (double z : new double[]{9.75, 11.3}) for (int i = 0; i < 4; i++) s.add(new double[]{STOCK_X0 + 1.375 + i * 2.75, z});
         STOCK_SLOTS = List.copyOf(s);
         List<double[]> h = new ArrayList<>();
-        for (int z : new int[]{25, 28, 31}) for (int x : new int[]{25, 28, 31}) h.add(new double[]{x + 0.5, z + 0.5});
+        for (int z = HOLD_Z0; z <= HOLD_Z1 - 1; z++) for (int x : new int[]{24, 25, 27, 28, 30, 31}) h.add(new double[]{x + 0.5, z + 0.5});
         HOLD_SLOTS = List.copyOf(h);
         List<double[]> y = new ArrayList<>();
-        for (int z : new int[]{22, 25, 28, 31}) for (int x : new int[]{-22, -19}) y.add(new double[]{x + 0.5, z + 0.5});
+        for (int z = YARD_Z0 + 1; z <= YARD_Z1 - 1; z++) for (int x : new int[]{-23, -22, -20, -19}) y.add(new double[]{x + 0.5, z + 0.5});
         YARD_SLOTS = List.copyOf(y);
     }
 
@@ -282,6 +282,7 @@ public final class FactoryLayout {
         hall(b, stage, c);
         inside(b, st, labels, stage);
         outside(b, labels, stage, name, c);
+        lights(b);
 
         // the company's name big on the hall's front gable, readable from the gate; 1단계 a cloth banner, then a steel sign
         if (!name.isEmpty()) {
@@ -297,8 +298,33 @@ public final class FactoryLayout {
                 palletPoint(1), List.copyOf(b.props));
     }
 
-    /** Which look of the factory one standing in the world has (Company more "decor"): 8 = the 4 x 3 lot of the owner's drawing. */
-    public static final String DECOR = "8";
+    /**
+     * Light blocks (unseen) where nothing else is: a grid under the hall's roof and over the lot, so no corner goes
+     * dark enough for bats and mobs.
+     */
+    private static void lights(B b) {
+        for (int x = BX0 + 3; x <= BX1 - 2; x += 6)
+            for (int z = BZ0 + 3; z <= BZ1 - 2; z += 6) if (b.at(x, WALL - 1, z) == null) b.set(x, WALL - 1, z, LIGHT);
+        for (int x = X0 + 3; x <= X1 - 1; x += 7)
+            for (int z = 2; z <= Z1 - 1; z += 7) {
+                if (inHall(x, z)) continue;
+                int y = 5;
+                while (y < 8 && b.at(x, y, z) != null) y++;
+                if (b.at(x, y, z) == null) b.set(x, y, z, LIGHT);
+            }
+    }
+
+    static final String LIGHT = "minecraft:light[level=15]";
+
+    /** 5단계's floor: polished white tiles, a pale grey joint every 4, darker strips where the forklift runs. */
+    private static String floor5(int x, int z) {
+        if (z >= AISLE_Z0 && z <= AISLE_Z1) return "minecraft:polished_andesite";
+        if (Math.floorMod(x - BX0, 4) == 0 || Math.floorMod(z - BZ0, 4) == 0) return "minecraft:light_gray_concrete";
+        return "minecraft:smooth_quartz";
+    }
+
+    /** Which look of the factory one standing in the world has (Company more "decor"): 8 = the 4 x 3 lot of the owner's drawing, 9 = the same lit, with flat pallet rows (3.175.0). */
+    public static final String DECOR = "9";
 
     // ------------------------------------------------------------------------------------------ the ground
 
@@ -469,8 +495,8 @@ public final class FactoryLayout {
         b.set(-21, 4, SHIP_Z1 - 4, "minecraft:lantern[hanging=true]");
         if (s >= 4) {
             // the yard gets a canopy too, and the truck bays numbered posts with lamps
-            for (int x : new int[]{LEFT_X0, LEFT_X1}) for (int z : new int[]{YARD_Z0 + 1, YARD_Z1 - 1}) b.fill(x, 0, z, x, 4, z, "minecraft:polished_andesite_wall");
-            for (int x = LEFT_X0; x <= LEFT_X1; x++) for (int z = YARD_Z0 + 1; z <= YARD_Z1 - 1; z++)
+            for (int x : new int[]{LEFT_X0, LEFT_X1}) for (int z : new int[]{YARD_Z0, YARD_Z1}) b.fill(x, 0, z, x, 4, z, "minecraft:polished_andesite_wall");
+            for (int x = LEFT_X0; x <= LEFT_X1; x++) for (int z = YARD_Z0; z <= YARD_Z1; z++)
                 b.set(x, 5, z, x == LEFT_X0 || x == LEFT_X1 ? "minecraft:blue_concrete" : "minecraft:light_blue_stained_glass");
             for (int z : new int[]{PARK_Z0 + 1, PARK_Z1}) {
                 b.fill(LEFT_X1, 0, z, LEFT_X1, 2, z, "minecraft:polished_andesite_wall");
@@ -591,13 +617,13 @@ public final class FactoryLayout {
                 if (s == 1) {
                     int k = h(x, -1, z);
                     f = k < 55 ? "minecraft:stone" : k < 80 ? "minecraft:andesite" : k < 93 ? "minecraft:cobblestone" : "minecraft:gravel";
-                } else if (s >= 5) f = "minecraft:waxed_oxidized_copper";
+                } else if (s >= 5) f = floor5(x, z);
                 else f = "minecraft:smooth_stone";
                 b.set(x, -1, z, f);
             }
         }
-        for (int x = SHUTTER_X0; x <= SHUTTER_X1; x++) b.set(x, -1, BZ0, s >= 5 ? "minecraft:waxed_oxidized_copper" : "minecraft:smooth_stone");
-        for (int x = BACK_X0; x <= BACK_X1; x++) b.set(x, -1, BZ1, s >= 5 ? "minecraft:waxed_oxidized_copper" : "minecraft:smooth_stone");
+        for (int x = SHUTTER_X0; x <= SHUTTER_X1; x++) b.set(x, -1, BZ0, s >= 5 ? "minecraft:smooth_quartz" : "minecraft:smooth_stone");
+        for (int x = BACK_X0; x <= BACK_X1; x++) b.set(x, -1, BZ1, s >= 5 ? "minecraft:smooth_quartz" : "minecraft:smooth_stone");
         String mark = s == 1 ? "minecraft:yellow_terracotta" : "minecraft:yellow_concrete";
 
         // 입고장: the goods stand in piles here (FactoryYard shows them); a yellow box round it, barriers for the clicks
@@ -684,8 +710,6 @@ public final class FactoryLayout {
             b.set(BX0 + 1, 1, 21, "minecraft:barrel[facing=up]");
             for (int[] d : new int[][]{{BX0 + 1, BZ0 + 1}, {BX1 - 1, BZ0 + 1}, {BX0 + 1, BZ1 - 1}, {BX1 - 1, BZ1 - 1}, {14, BZ1 - 1}, {6, BZ0 + 1}})
                 b.set(d[0], WALL - 1, d[1], "minecraft:cobweb");
-            for (int z = BZ0 + 1; z <= BZ1 - 1; z++) b.set(BX1 - 1, WALL - 1, z, "minecraft:chain[axis=z]");
-            b.set(BX1 - 1, WALL - 2, 30, "minecraft:pointed_dripstone[vertical_direction=down,thickness=tip]");
         } else {
             b.set(BX0 + 1, 0, BZ0 + 1, "minecraft:cauldron");
             b.set(BX0 + 2, 0, BZ0 + 1, "minecraft:cauldron");
@@ -694,8 +718,9 @@ public final class FactoryLayout {
             // walkways marked along the lines, safety signs, extinguishers by the doors
             for (int z = STOCK_Z1 + 2; z <= AISLE_Z0 - 1; z++) b.set(BX0 + 2, -1, z, "minecraft:lime_concrete");
             for (int[] e : new int[][]{{SHUTTER_X0 - 1, BZ0 + 1}, {SHUTTER_X1 + 1, BZ0 + 1}, {BACK_X1 + 2, BZ1 - 1}, {BX0 + 1, BZ0 + 5}}) {
-                b.set(e[0], 0, e[1], "minecraft:red_concrete");
-                labels.add(new Label(e[0] + 0.5, 1.4, e[1] + 0.5, 0, "<red>소화기", 0.5f, 0x00000000, true));
+                b.set(e[0], 0, e[1], "minecraft:barrier");
+                b.prop(e[0] + 0.5, e[1] + 0.5, "factory_extinguisher", e[1] > BZ0 + 2 && e[0] == BX0 + 1 ? 270 : e[1] > 30 ? 180 : 0);
+                labels.add(new Label(e[0] + 0.5, 1.7, e[1] + 0.5, 0, "<white><b>소화기", 0.45f, 0xCCB01E1E, true));
             }
             labels.add(new Label(BX0 + 0.1, 3.2, 16.0, 270, "<yellow><b>안전 제일</b>", 1.6f, 0xCC2A2A2A, false));
             labels.add(new Label(BX0 + 0.1, 3.2, 28.0, 270, "<white>정리 · 정돈 · 청결", 1.2f, 0xCC1E5E2E, false));
@@ -710,8 +735,6 @@ public final class FactoryLayout {
             for (int x = BX0 + 1; x <= 22; x++) b.set(x, WALL, 24, "minecraft:yellow_concrete");
             b.set(10, WALL - 1, 24, "minecraft:chain[axis=y]");
             b.set(10, WALL - 2, 24, "minecraft:lightning_rod[facing=down]");
-            // LED strips hanging over each line
-            for (int i = 0; i < lines(s); i++) for (int z = INPUT_Z; z <= PALLET_Z; z += 3) b.set(LINE_X[i] + 3, WALL - 1, z, "minecraft:end_rod[facing=down]");
         }
         if (s >= 5) {
             // the visitors' gallery along the left wall (up a stair), glass rail
@@ -743,7 +766,7 @@ public final class FactoryLayout {
         String hit = "minecraft:barrier";
         b.fill(lx, 0, BELT_Z0, lx, 0, BELT_Z1, hit);   // only the belt itself: between the machines, room to stand on both sides
         b.prop(lx + 0.5, (BELT_Z0 + BELT_Z1 + 1) / 2.0, "factory_conveyor", LINE_YAW, LINE_SCALE);
-        machine(b, st, Role.INPUT, i, lx - 2, lx + 1, INPUT_Z, INPUT_Z, 1);
+        machine(b, st, Role.INPUT, i, lx - 1, lx + 1, INPUT_Z, INPUT_Z, 1);
         b.prop(lx + 0.5, INPUT_Z + 0.5, "factory_hopper", LINE_YAW, MACHINE_SCALE);
         machine(b, st, Role.PROCESS, i, lx - 1, lx + 1, PROCESS_Z, PROCESS_Z, 2);
         b.prop(lx + 0.5, PROCESS_Z + 0.5, "factory_processor", LINE_YAW, MACHINE_SCALE);

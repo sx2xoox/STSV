@@ -734,7 +734,7 @@ cargo_truck:
   name: "<#e9eef5>대형 카고 트럭"
   lore:
     - "<gray>5세대 · 2인승 3축 카고 트럭 (9×2.4×3칸)"
-    - "<white>6.5블록/초 · 팔레트 12개"
+    - "<white>6.5블록/초 · 팔레트 108개"
     - "<gray>공장 팔레트만 실림 · 대형 면허"
     - "<dark_gray>W·S·A·D 운전 · 스페이스: 경적 · 웅크리기: 내리기"
     - "<yellow>우클릭: 세우기 · 타기"
@@ -771,8 +771,8 @@ cargo_truck:
             vanilla: block.note_block.didgeridoo, pitch: 0.6, times: 2, gap: 6 }
     engine: { sound: stsv:vehicle.box_truck.engine, volume: 0.5, idle-volume: 0.25, idle-pitch: 0.5, top-pitch: 1.15, segment-ticks: 10 }
     cargo:
-      slots: 54
-      payload: 6000          # 적재 무게 (큰 팔레트 = 원료값 10만 G = 무게 100: 54칸이 먼저 참)
+      slots: 108
+      payload: 6000          # 적재 무게 (큰 팔레트 = 원료값 3만 G = 무게 30: 108칸이 먼저 참)
       behind: 2.2
       at: [0, 0, 0]
       stages: [cargo_truck_load_1, cargo_truck_load_2, cargo_truck_load_3, cargo_truck_load_4]
@@ -783,7 +783,7 @@ cargo_truck_bonnet:
   name: "<#ff5a4a>대형 카고 트럭 · 레드 보닛"
   lore:
     - "<gray>5세대 · 2인승 3축 카고 트럭 (9×2.4×3칸)"
-    - "<white>6.5블록/초 · 팔레트 12개"
+    - "<white>6.5블록/초 · 팔레트 108개"
     - "<gray>공장 팔레트만 실림 · 대형 면허"
     - "<dark_gray>W·S·A·D 운전 · 스페이스: 경적 · 웅크리기: 내리기"
     - "<yellow>우클릭: 세우기 · 타기"
@@ -820,8 +820,8 @@ cargo_truck_bonnet:
             vanilla: block.note_block.didgeridoo, pitch: 0.6, times: 2, gap: 6 }
     engine: { sound: stsv:vehicle.box_truck.engine, volume: 0.5, idle-volume: 0.25, idle-pitch: 0.5, top-pitch: 1.15, segment-ticks: 10 }
     cargo:
-      slots: 54
-      payload: 6000          # 적재 무게 (큰 팔레트 = 원료값 10만 G = 무게 100: 54칸이 먼저 참)
+      slots: 108
+      payload: 6000          # 적재 무게 (큰 팔레트 = 원료값 3만 G = 무게 30: 108칸이 먼저 참)
       behind: 2.2
       at: [0, 0, 0]
       stages: [cargo_truck_load_1, cargo_truck_load_2, cargo_truck_load_3, cargo_truck_load_4]
@@ -830,7 +830,7 @@ cargo_truck_curtain:
   name: "<#6f8cff>대형 카고 트럭 · 네이비 커튼"
   lore:
     - "<gray>5세대 · 2인승 3축 카고 트럭 (9×2.4×3칸)"
-    - "<white>6.5블록/초 · 팔레트 12개"
+    - "<white>6.5블록/초 · 팔레트 108개"
     - "<gray>공장 팔레트만 실림 · 대형 면허"
     - "<dark_gray>W·S·A·D 운전 · 스페이스: 경적 · 웅크리기: 내리기"
     - "<yellow>우클릭: 세우기 · 타기"
@@ -867,8 +867,8 @@ cargo_truck_curtain:
             vanilla: block.note_block.didgeridoo, pitch: 0.6, times: 2, gap: 6 }
     engine: { sound: stsv:vehicle.box_truck.engine, volume: 0.5, idle-volume: 0.25, idle-pitch: 0.5, top-pitch: 1.15, segment-ticks: 10 }
     cargo:
-      slots: 54
-      payload: 6000          # 적재 무게 (큰 팔레트 = 원료값 10만 G = 무게 100: 54칸이 먼저 참)
+      slots: 108
+      payload: 6000          # 적재 무게 (큰 팔레트 = 원료값 3만 G = 무게 30: 108칸이 먼저 참)
       behind: 2.2
       at: [0, 0, 0]
       stages: [cargo_truck_load_1, cargo_truck_load_2, cargo_truck_load_3, cargo_truck_load_4]
@@ -877,7 +877,7 @@ cargo_truck_retro:
   name: "<#8fe3c8>대형 카고 트럭 · 민트 레트로"
   lore:
     - "<gray>5세대 · 2인승 3축 카고 트럭 (9×2.4×3칸)"
-    - "<white>6.5블록/초 · 팔레트 12개"
+    - "<white>6.5블록/초 · 팔레트 108개"
     - "<gray>공장 팔레트만 실림 · 대형 면허"
     - "<dark_gray>W·S·A·D 운전 · 스페이스: 경적 · 웅크리기: 내리기"
     - "<yellow>우클릭: 세우기 · 타기"
@@ -914,8 +914,8 @@ cargo_truck_retro:
             vanilla: block.note_block.didgeridoo, pitch: 0.6, times: 2, gap: 6 }
     engine: { sound: stsv:vehicle.box_truck.engine, volume: 0.5, idle-volume: 0.25, idle-pitch: 0.5, top-pitch: 1.15, segment-ticks: 10 }
     cargo:
-      slots: 54
-      payload: 6000          # 적재 무게 (큰 팔레트 = 원료값 10만 G = 무게 100: 54칸이 먼저 참)
+      slots: 108
+      payload: 6000          # 적재 무게 (큰 팔레트 = 원료값 3만 G = 무게 30: 108칸이 먼저 참)
       behind: 2.2
       at: [0, 0, 0]
       stages: [cargo_truck_load_1, cargo_truck_load_2, cargo_truck_load_3, cargo_truck_load_4]
@@ -924,7 +924,7 @@ cargo_truck_black:
   name: "<#c9c9c9>대형 카고 트럭 · 블랙 에디션"
   lore:
     - "<gray>5세대 · 2인승 3축 카고 트럭 (9×2.4×3칸)"
-    - "<white>6.5블록/초 · 팔레트 12개"
+    - "<white>6.5블록/초 · 팔레트 108개"
     - "<gray>공장 팔레트만 실림 · 대형 면허"
     - "<dark_gray>W·S·A·D 운전 · 스페이스: 경적 · 웅크리기: 내리기"
     - "<yellow>우클릭: 세우기 · 타기"
@@ -961,8 +961,8 @@ cargo_truck_black:
             vanilla: block.note_block.didgeridoo, pitch: 0.6, times: 2, gap: 6 }
     engine: { sound: stsv:vehicle.box_truck.engine, volume: 0.5, idle-volume: 0.25, idle-pitch: 0.5, top-pitch: 1.15, segment-ticks: 10 }
     cargo:
-      slots: 54
-      payload: 6000          # 적재 무게 (큰 팔레트 = 원료값 10만 G = 무게 100: 54칸이 먼저 참)
+      slots: 108
+      payload: 6000          # 적재 무게 (큰 팔레트 = 원료값 3만 G = 무게 30: 108칸이 먼저 참)
       behind: 2.2
       at: [0, 0, 0]
       stages: [cargo_truck_load_1, cargo_truck_load_2, cargo_truck_load_3, cargo_truck_load_4]

@@ -1698,7 +1698,7 @@ factory:
   pack-late: "<yellow>시간이 지났어요 · 다시"
   pack-nothing: "<yellow>포장할 게 없어요 · ② 가공기부터"
   pack-full: "<yellow>팔레트가 다 찼어요 · ④ 지게차로 옮기기"
-  packed: "<green>포장 {batches}판</green> <gray>· 상자 {boxes}/{full}"
+  packed: "<green>한 판 포장!</green> <gray>· 상자 {boxes}/{full} · 선반에 {shelf}판 남음"
   packed-full: "<gold><b>팔레트 완성!</b></gold> <gray>④ 팔레트를 우클릭해 지게차로 출하장까지"
   pallet-empty: "<gray>빈 팔레트"
   pallet-filling: "<gray>상자 {boxes}/{full}"
