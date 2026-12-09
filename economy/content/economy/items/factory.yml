@@ -728,7 +728,7 @@ pallet_alchemist_basic_4:
   browse-tab: goods
 
 # 대형 카고 트럭: 5세대 회사 트럭 (3축, 알루미늄 적재함). 짐칸엔 공장 팔레트만 (출발 터미널 검사에서 막힘).
-# 몸체는 4배 작게 그려 body-scale 4 로 보여 줌 (tools/assetgen/models/factory_vehicles.py), 짐 모델은 팔레트 3 / 6 / 9 / 12개.
+# 몸체는 4배 작게 그려 body-scale 4 로 보여 줌 (tools/assetgen/models/factory_vehicles.py), 짐 모델은 팔레트 3 / 6 / 9 / 12개 (보이는 모양만, 실리는 건 108칸).
 cargo_truck:
   material: paper
   name: "<#e9eef5>대형 카고 트럭"
