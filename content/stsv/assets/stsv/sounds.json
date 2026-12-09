@@ -188,6 +188,27 @@
       }
     ]
   },
+  "vehicle.cargo_truck.horn": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/cargo_truck_horn"
+      }
+    ]
+  },
+  "vehicle.cargo_truck.horn_end": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/cargo_truck_horn_end"
+      }
+    ]
+  },
+  "vehicle.cargo_truck.engine": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/cargo_truck_engine"
+      }
+    ]
+  },
   "vehicle.sports_car.horn": {
     "sounds": [
       {
@@ -500,6 +521,20 @@
     "sounds": [
       {
         "name": "stsv:vehicle/tractor_trailer_engine_stop"
+      }
+    ]
+  },
+  "vehicle.cargo_truck.engine_start": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/cargo_truck_engine_start"
+      }
+    ]
+  },
+  "vehicle.cargo_truck.engine_stop": {
+    "sounds": [
+      {
+        "name": "stsv:vehicle/cargo_truck_engine_stop"
       }
     ]
   },

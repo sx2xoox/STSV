@@ -767,9 +767,9 @@ cargo_truck:
     seats:
       - { at: [-0.56, 1.3, 3.1] }
       - { at: [0.56, 1.3, 3.1] }
-    horn: { sound: stsv:vehicle.box_truck.horn, release: stsv:vehicle.box_truck.horn_end, volume: 1.7,
-            vanilla: block.note_block.didgeridoo, pitch: 0.6, times: 2, gap: 6 }
-    engine: { sound: stsv:vehicle.box_truck.engine, volume: 0.5, idle-volume: 0.25, idle-pitch: 0.5, top-pitch: 1.15, segment-ticks: 10 }
+    horn: { sound: stsv:vehicle.cargo_truck.horn, release: stsv:vehicle.cargo_truck.horn_end, volume: 1.9,
+            vanilla: block.note_block.didgeridoo, pitch: 0.5, times: 2, gap: 6 }
+    engine: { sound: stsv:vehicle.cargo_truck.engine, volume: 0.55, idle-volume: 0.28, idle-pitch: 0.5, top-pitch: 1.1, segment-ticks: 10 }
     cargo:
       slots: 108
       payload: 6000          # 적재 무게 (큰 팔레트 = 원료값 3만 G = 무게 30: 108칸이 먼저 참)
@@ -816,9 +816,9 @@ cargo_truck_bonnet:
     seats:
       - { at: [-0.56, 1.3, 2.85] }
       - { at: [0.56, 1.3, 2.85] }
-    horn: { sound: stsv:vehicle.box_truck.horn, release: stsv:vehicle.box_truck.horn_end, volume: 1.7,
-            vanilla: block.note_block.didgeridoo, pitch: 0.6, times: 2, gap: 6 }
-    engine: { sound: stsv:vehicle.box_truck.engine, volume: 0.5, idle-volume: 0.25, idle-pitch: 0.5, top-pitch: 1.15, segment-ticks: 10 }
+    horn: { sound: stsv:vehicle.cargo_truck.horn, release: stsv:vehicle.cargo_truck.horn_end, volume: 1.9,
+            vanilla: block.note_block.didgeridoo, pitch: 0.5, times: 2, gap: 6 }
+    engine: { sound: stsv:vehicle.cargo_truck.engine, volume: 0.55, idle-volume: 0.28, idle-pitch: 0.5, top-pitch: 1.1, segment-ticks: 10 }
     cargo:
       slots: 108
       payload: 6000          # 적재 무게 (큰 팔레트 = 원료값 3만 G = 무게 30: 108칸이 먼저 참)
@@ -863,15 +863,20 @@ cargo_truck_curtain:
     seats:
       - { at: [-0.56, 1.3, 3.1] }
       - { at: [0.56, 1.3, 3.1] }
-    horn: { sound: stsv:vehicle.box_truck.horn, release: stsv:vehicle.box_truck.horn_end, volume: 1.7,
-            vanilla: block.note_block.didgeridoo, pitch: 0.6, times: 2, gap: 6 }
-    engine: { sound: stsv:vehicle.box_truck.engine, volume: 0.5, idle-volume: 0.25, idle-pitch: 0.5, top-pitch: 1.15, segment-ticks: 10 }
+    horn: { sound: stsv:vehicle.cargo_truck.horn, release: stsv:vehicle.cargo_truck.horn_end, volume: 1.9,
+            vanilla: block.note_block.didgeridoo, pitch: 0.5, times: 2, gap: 6 }
+    engine: { sound: stsv:vehicle.cargo_truck.engine, volume: 0.55, idle-volume: 0.28, idle-pitch: 0.5, top-pitch: 1.1, segment-ticks: 10 }
     cargo:
       slots: 108
       payload: 6000          # 적재 무게 (큰 팔레트 = 원료값 3만 G = 무게 30: 108칸이 먼저 참)
       behind: 2.2
       at: [0, 0, 0]
       stages: [cargo_truck_load_1, cargo_truck_load_2, cargo_truck_load_3, cargo_truck_load_4]
+    # 윙바디 날개 (models/factory_vehicles.py cargo_truck_curtain_wing_l/_r): 달릴 땐 닫힘, 시동을 끄고 서면 가운데 용마루를
+    #   축으로 양쪽 날개가 위로 열림 (parked)
+    movers:
+      - { model: cargo_truck_curtain_wing_l, hinge: [0, 3.0625, 0], axis: [0, 0, 1], turn: 80, when: parked, ticks: 40 }
+      - { model: cargo_truck_curtain_wing_r, hinge: [0, 3.0625, 0], axis: [0, 0, 1], turn: -80, when: parked, ticks: 40 }
 cargo_truck_retro:
   material: paper
   name: "<#8fe3c8>대형 카고 트럭 · 민트 레트로"
@@ -910,9 +915,9 @@ cargo_truck_retro:
     seats:
       - { at: [-0.56, 1.3, 3.1] }
       - { at: [0.56, 1.3, 3.1] }
-    horn: { sound: stsv:vehicle.box_truck.horn, release: stsv:vehicle.box_truck.horn_end, volume: 1.7,
-            vanilla: block.note_block.didgeridoo, pitch: 0.6, times: 2, gap: 6 }
-    engine: { sound: stsv:vehicle.box_truck.engine, volume: 0.5, idle-volume: 0.25, idle-pitch: 0.5, top-pitch: 1.15, segment-ticks: 10 }
+    horn: { sound: stsv:vehicle.cargo_truck.horn, release: stsv:vehicle.cargo_truck.horn_end, volume: 1.9,
+            vanilla: block.note_block.didgeridoo, pitch: 0.5, times: 2, gap: 6 }
+    engine: { sound: stsv:vehicle.cargo_truck.engine, volume: 0.55, idle-volume: 0.28, idle-pitch: 0.5, top-pitch: 1.1, segment-ticks: 10 }
     cargo:
       slots: 108
       payload: 6000          # 적재 무게 (큰 팔레트 = 원료값 3만 G = 무게 30: 108칸이 먼저 참)
@@ -957,9 +962,9 @@ cargo_truck_black:
     seats:
       - { at: [-0.56, 1.3, 3.1] }
       - { at: [0.56, 1.3, 3.1] }
-    horn: { sound: stsv:vehicle.box_truck.horn, release: stsv:vehicle.box_truck.horn_end, volume: 1.7,
-            vanilla: block.note_block.didgeridoo, pitch: 0.6, times: 2, gap: 6 }
-    engine: { sound: stsv:vehicle.box_truck.engine, volume: 0.5, idle-volume: 0.25, idle-pitch: 0.5, top-pitch: 1.15, segment-ticks: 10 }
+    horn: { sound: stsv:vehicle.cargo_truck.horn, release: stsv:vehicle.cargo_truck.horn_end, volume: 1.9,
+            vanilla: block.note_block.didgeridoo, pitch: 0.5, times: 2, gap: 6 }
+    engine: { sound: stsv:vehicle.cargo_truck.engine, volume: 0.55, idle-volume: 0.28, idle-pitch: 0.5, top-pitch: 1.1, segment-ticks: 10 }
     cargo:
       slots: 108
       payload: 6000          # 적재 무게 (큰 팔레트 = 원료값 3만 G = 무게 30: 108칸이 먼저 참)

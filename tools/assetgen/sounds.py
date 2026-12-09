@@ -429,6 +429,25 @@ ENGINE_LEVEL.update({"cargo_bicycle": 0.5, "delivery_scooter": 0.75, "atv": 0.8,
 
 
 # ----------------------------------------------------------------------------------------------
+# 5세대 대형 카고 트럭 (economy items/factory.yml cargo_truck*): an air horn chord "빠아앙" (three low reeds a minor
+# chord apart, driven hard, a big trumpet bell) and the heaviest diesel here (a slow deep beat, lots of clatter)
+# ----------------------------------------------------------------------------------------------
+
+HORNS["cargo_truck"] = dict(tones=(146.8, 174.6, 220.0), rolloff=0.8, drive=3.4, formant=(760.0, 420.0, 2.4), top=3600, seed=81)
+
+
+def cargo_truck_engine(n, t):
+    """A big six-cylinder diesel: lower than the box truck (26 Hz), more harmonics left in, a hard clatter on top."""
+    rng = np.random.default_rng(82)
+    return combustion(n, t, rng, f0=26.0, count=22, rolloff=0.75, bandwidth=10.0, floor=0.6, warmth=850, clatter=0.55)
+
+
+VEHICLES = VEHICLES + ("cargo_truck",)
+ENGINES["cargo_truck"] = cargo_truck_engine
+ENGINE_LEVEL["cargo_truck"] = 0.9
+
+
+# ----------------------------------------------------------------------------------------------
 # Writing
 # ----------------------------------------------------------------------------------------------
 

@@ -239,7 +239,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         List<String> problems = new ArrayList<>();
         spec = FactorySpec.parse(eco.data("factory.yml"), problems);
         problems.forEach(p -> eco.getLogger().warning("[factory.yml] " + p));
-        base = new HashMap<>(FactorySpec.bases(eco.shop().catalog()));
+        base = FactorySpec.withReference(new HashMap<>(FactorySpec.bases(eco.shop().catalog())), eco.data("jobs.yml"));
         var imp = eco.data("factory.yml").getConfigurationSection("import");
         importValue = imp == null ? 100_000 : Math.max(1000, imp.getLong("value", 100_000));
         importPrice = imp == null ? 0.9 : Math.clamp(imp.getDouble("price", 0.9), 0.1, 5);
@@ -2404,15 +2404,31 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         yard.refresh(co);
     }
 
-    /** The pallets on the forks drawn again (one more went up). */
+    /**
+     * The pallets on the forks: one more went up, so only it is added on top of those already shown (nothing taken away
+     * and put back, which would blink); drawn whole only when what is shown is not the forks with the loads under it.
+     */
     private void showLoads(Carry c, Location front) {
-        c.shown.forEach(Entity::remove);
-        c.shown.clear();
         List<String> models = new ArrayList<>();
         for (String id : c.loads) {
             String model = id.equals(LINE1) ? palletModel(c.company) : heldModel(id);
             if (model != null) models.add(model);
         }
+        int have = c.shown.size() - 1;
+        boolean onForks = have >= 0 && have < models.size() && c.shown.stream().allMatch(Entity::isValid)
+                && c.shown.getFirst() instanceof BlockDisplay;
+        if (onForks) {
+            float lift = 0.35f;
+            for (int i = 0; i < have; i++) lift += FactoryYard.HEIGHTS.getOrDefault(models.get(i), 16f) / 16f;
+            Location base = c.shown.getFirst().getLocation();
+            for (int i = have; i < models.size(); i++) {
+                c.shown.add(palletDisplay(front.getWorld(), base, models.get(i), lift));
+                lift += FactoryYard.HEIGHTS.getOrDefault(models.get(i), 16f) / 16f;
+            }
+            return;
+        }
+        c.shown.forEach(Entity::remove);
+        c.shown.clear();
         c.shown.addAll(forkDisplays(front.getWorld(), front, models, true));
     }
 

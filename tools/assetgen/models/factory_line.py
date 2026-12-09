@@ -519,8 +519,13 @@ def office():
     L.box("cabinet", (-40, 0, 20), (-28, 34, 32),
           Paint("steel", 2, "metal", decal=marks(Rule("side", ("steel", 1), y=(0.0, 0.05, 3)), Rule("side", ("iron", 0), y=(0.62, 0.7, 3), x=(0.3, 0.7)),
                                                  Rule("side", ("iron", 0), y=(0.62, 0.7, 3), z=(0.3, 0.7)))))
-    L.group("board")     # the whiteboard on the back wall, a sales chart drawn on it
+    L.group("board")     # a rolling whiteboard on its own stand (two legs, feet with casters), a sales chart drawn on it
     L.box("frame", (-28, 16, 39), (28, 40, 40), STEEL_L)
+    for x in (-29.5, 28):
+        L.box("leg", (x, 0.75, 38.75), (x + 1.5, 41, 40.25), STEEL_L)
+        L.box("foot", (x - 0.25, 0.75, 34), (x + 1.75, 2, 45), STEEL_L)
+        L.box("caster", (x, 0, 34.5), (x + 1.5, 0.75, 44.5), BLACK)
+    L.box("tray", (-26, 16, 37.5), (26, 16.75, 39), STEEL_L)
     bars = [Rule("all", ("police_blue", 3), x=(0.12 + i * 0.13, 0.19 + i * 0.13), y=(0.1, 0.1 + h)) for i, h in enumerate((0.25, 0.38, 0.33, 0.5))]
     bars.append(Rule("all", ("signal_red", 2), x=(0.64, 0.71), y=(0.1, 0.75)))
     bars.append(Rule("all", ("soot", 2), x=(0.08, 0.9), y=(0.06, 0.1)))

@@ -54,6 +54,24 @@ def _scaled_part(name, at, ox, rot=None, pivot=None):
 
 VP.part = _scaled_part
 
+def movers(vid, ox, opened):
+    """A vehicle's moving parts (items movers:): shut, or turned their whole way (a wing body standing parked)."""
+    spec = items()[vid]["vehicle"]
+    k = spec.get("body-scale", 1)
+    textures, elements = {}, []
+    for mv in spec.get("movers", []):
+        data = VP.V.ALL[mv["model"]]().to_preview()
+        textures.update(data["textures"])
+        rot = None
+        if opened and mv.get("turn"):
+            # the item's hinge is [right, up, forward] in the display's frame (+x the vehicle's left): drawn px it is
+            # (-right, up, -forward); the display's +z (forward) is the drawing's -z, so the angle flips
+            h = mv["hinge"]
+            rot = ["z", -mv["turn"], [-h[0] * 16 + ox[0], h[1] * 16, -h[2] * 16 + ox[2]]]
+        elements += VP._xf(data["elements"], lambda p: [(p[0] - 8) * k + ox[0], (p[1] - 8) * k, (p[2] - 8) * k + ox[2]], rot)
+    return textures, elements
+
+
 VIEWS = [("앞 왼쪽", -38, 18, 1.0), ("뒤 오른쪽", 142, 22, 1.0), ("옆", -90, 4, 1.05), ("뒤 위", 160, 48, 1.0)]
 
 
@@ -63,9 +81,13 @@ def main(out, stage):
     textures = {**player["textures"], "ref_rider": VP._solid((222, 152, 60)), "ref_passenger": VP._solid((120, 160, 120))}
     elements, views, labels = [], [], []
     cw, ch, head = 480, 300, 30
-    for r, vid in enumerate(ORDER):
+    rows = [(v, False) for v in ORDER] + [("cargo_truck_curtain", True)]
+    for r, (vid, opened) in enumerate(rows):
         ox = (r * 2400, 0, 0)
-        t, e, spec = VP.vehicle(vid, ox, cargo=stage or None, steer=15)
+        t, e, spec = VP.vehicle(vid, ox, cargo=stage or None, steer=0 if opened else 15, riders=not opened)
+        textures.update(t)
+        elements += e
+        t, e = movers(vid, ox, opened)
         textures.update(t)
         elements += e
         L, W, H = spec["size"]
@@ -73,13 +95,14 @@ def main(out, stage):
         for c, (label, az, el, kk) in enumerate(VIEWS):
             views.append({"x": c * cw, "y": r * ch, "w": cw, "h": ch, "az": az, "el": el, "k": 2.9 * kk,
                           "radius": L * 8 * 1.05, "fov": 26, "far": 8000, "center": [ox[0], H * 7, 0]})
-            labels.append((c * cw, r * (ch + head), cw, f"{ko[vid]} · {label}" if c == 0 else label))
-    data = {"textures": textures, "elements": elements, "grid": False, "size": [cw * 4, len(ORDER) * ch], "views": views}
+            name = ko[vid] + (" · 정차 (날개 열림)" if opened else "")
+            labels.append((c * cw, r * (ch + head), cw, f"{name} · {label}" if c == 0 else label))
+    data = {"textures": textures, "elements": elements, "grid": False, "size": [cw * 4, len(rows) * ch], "views": views}
     im = VP.render(data, "trucks")
     font = ImageFont.truetype(VP.FONT, 18)
-    sheet = Image.new("RGB", (cw * 4, len(ORDER) * (ch + head)), (27, 29, 34))
+    sheet = Image.new("RGB", (cw * 4, len(rows) * (ch + head)), (27, 29, 34))
     d = ImageDraw.Draw(sheet)
-    for r in range(len(ORDER)):
+    for r in range(len(rows)):
         for c in range(4):
             x, y = c * cw, r * ch
             sheet.paste(im.crop((x, y, x + cw, y + ch)), (x, r * (ch + head) + head))
@@ -98,6 +121,9 @@ def fronts(out):
     for r, vid in enumerate(ORDER):
         ox = (r * 2400, 0, 0)
         t, e, spec = VP.vehicle(vid, ox, cargo=None, riders=False, steer=0)
+        textures.update(t)
+        elements += e
+        t, e = movers(vid, ox, False)
         textures.update(t)
         elements += e
         L, W, H = spec["size"]

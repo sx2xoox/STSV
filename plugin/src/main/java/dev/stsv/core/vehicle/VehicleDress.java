@@ -121,6 +121,7 @@ final class VehicleDress {
      * How far a trigger wants to be on now (0 .. 1). door: open while a rider of one of its seats got in or out
      * lately and the car stands. speed: out from half of {@code from} of the top speed, fully at {@code from}.
      * brake: braking (the other pedal than the way it goes) at a quarter of the top speed or faster. engine: it runs.
+     * parked: the engine off and the vehicle standing (a wing body's wings swing open to load).
      */
     static float want(VehicleSpec.Channel c, VehicleSpec.Mover mv, double speed, double top, boolean braking, boolean engine, boolean doorOpen) {
         return switch (c) {
@@ -131,6 +132,7 @@ final class VehicleDress {
             }
             case BRAKE -> braking && top > 0 && speed >= top / 4 ? 1f : 0f;
             case ENGINE -> engine ? 1f : 0f;
+            case PARKED -> !engine && Math.abs(speed) < DOOR_SPEED ? 1f : 0f;
             case NONE -> 0f;
         };
     }

@@ -98,7 +98,7 @@ factories:
       in: { economy:gamasot: 25, economy:copper_pot: 40, economy:refined_oil: 30 }   # + 정제유(압착기)
     high:
       name: "기계 부품 팔레트"
-      in: { economy:steel_ingot: 100, economy:tempering_stone: 15, economy:cut_crystal: 50 }   # + 세공 수정(광부)
+      in: { economy:steel_ingot: 100, economy:tempering_stone: 9, economy:cut_crystal: 50 }   # + 세공 수정(광부)
   cook:
     name: "식품 공장"
     short: "식품"

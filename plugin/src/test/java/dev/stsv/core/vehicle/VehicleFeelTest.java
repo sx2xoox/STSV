@@ -293,7 +293,14 @@ class VehicleFeelTest {
         VehicleFeel.File f = shipped(problems);
         assertEquals(List.of(), problems);
         List<String> items = vehicleItems();
-        for (String key : f.vehicles().keySet()) assertTrue(items.contains(key.substring("stsv:".length())), key + " is a vehicle item");
+        for (String key : f.vehicles().keySet()) {
+            if (key.startsWith("economy:")) {
+                // the economy's 5세대 대형 카고 트럭 (its items/factory.yml): felt here, the core does the feel for every vehicle
+                YamlConfiguration eco = YamlConfiguration.loadConfiguration(CONTENT.getParent().resolve("economy/content/economy/items/factory.yml").toFile());
+                assertTrue(eco.isConfigurationSection(key.substring("economy:".length()) + ".vehicle"), key + " is an economy vehicle item");
+                assertTrue(f.vehicles().get(key).reverseBeep() && f.vehicles().get(key).ignition(), key + " starts, stops and beeps");
+            } else assertTrue(items.contains(key.substring("stsv:".length())), key + " is a vehicle item");
+        }
         for (String id : List.of("police_car", "light_truck", "golf_cart", "hand_cart", "cargo_bicycle", "delivery_scooter", "atv",
                 "cargo_van", "box_truck", "village_bus", "mini_bus", "limousine_bus", "ox_cart", "power_tiller", "tractor_trailer", "jige"))
             assertNotNull(f.vehicles().get("stsv:" + id), id + " has its feel");

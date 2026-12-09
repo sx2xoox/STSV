@@ -11,6 +11,7 @@ the item file's body-scale. Wheels are the core's (stsv:model/wheel_cart, stsv:m
 
 from stsv_assets.bake import BModel, Paint, cyl
 from models.vehicles import _held_display, glass
+from models.marks import Rule, marks
 
 YELLOW = Paint("hazard", 1, noise=0.02)
 YELLOW_DARK = Paint("hazard", 0, noise=0.02)
@@ -99,55 +100,17 @@ FLOOR_Y = 18                 # the bed's floor top
 
 def cargo_truck():
     m = _truck("cargo_truck")
-    # --- the frame and the running gear ------------------------------------------------------------
-    m.group("frame")
-    for x in (-11, 8):
-        m.box("rail", (x, 9, CZ0 + 6), (x + 3, 14, BZ1 - 2), FRAME)
-    m.box("tank", (H - 5, 9, -30), (H - 0.5, 15, -12), CHROME)
-    m.box("airtank", (-H + 0.5, 9, -30), (-H + 5, 14, -16), Paint("iron", 2, noise=0))
-    m.box("battery", (-H + 0.5, 9, -14), (-H + 6, 14, -6), FRAME)
-    for z in (28, 62):
-        m.box("flap", (-H, 2, z), (-H + 6, 10, z + 0.5), FRAME)
-        m.box("flap", (H - 6, 2, z), (H, 10, z + 0.5), FRAME)
-    m.box("underrun", (-H + 2, 6, BZ1 - 1), (H - 2, 10, BZ1 + 1), Paint("signal_red", 2, noise=0))
-    m.box("underrun_white", (-4, 6.5, BZ1 + 1), (4, 9.5, BZ1 + 1.5), WHITE_BAR)
+    _frame(m)
     # --- the cab -----------------------------------------------------------------------------------
-    m.group("cab")
-    m.box("cab_floor", (-H, 12, CZ0 + 2), (H, 16, CZ1), CAB_SHADE)
-    _face(m, CAB, CAB_SHADE, CHROME, CAB)
-    m.box("stripe", (-H - 0.25, 16, CZ0 + 3), (-H + 0.5, 22, CZ1 - 2), STRIPE)
-    m.box("stripe", (H - 0.5, 16, CZ0 + 3), (H + 0.25, 22, CZ1 - 2), STRIPE)
-    m.box("side", (-H, 22, CZ0 + 3), (-H + 1, 29, CZ1 - 2), CAB)          # under the side windows (the door)
-    m.box("side", (H - 1, 22, CZ0 + 3), (H, 29, CZ1 - 2), CAB)
-    m.box("back", (-H, 16, CZ1 - 2), (H, 48, CZ1), CAB_SHADE)
-    m.box("pillar", (-H, 29, CZ0 + 1), (-H + 2, 46, CZ0 + 3), CAB)
-    m.box("pillar", (H - 2, 29, CZ0 + 1), (H, 46, CZ0 + 3), CAB)
-    m.box("bpillar", (-H, 29, CZ1 - 6), (-H + 1, 46, CZ1 - 2), CAB)
-    m.box("bpillar", (H - 1, 29, CZ1 - 6), (H, 46, CZ1 - 2), CAB)
-    m.box("windshield", (-H + 2, 29, CZ0 + 2), (H - 2, 44, CZ0 + 2.5), glass(sun=2, wipers=True))
-    m.box("window", (-H + 0.25, 29, CZ0 + 3), (-H + 0.75, 44, CZ1 - 6), glass(sun=1))
-    m.box("window", (H - 0.75, 29, CZ0 + 3), (H - 0.25, 44, CZ1 - 6), glass(sun=1))
-    m.box("visor", (-H + 1, 44, CZ0 - 1), (H - 1, 46, CZ0 + 2.5), Paint("rubber", 1, noise=0))
-    m.box("roof", (-H, 46, CZ0 + 1), (H, 48, CZ1 - 2), CAB)
-    m.box("deflector", (-H + 2, 48, CZ0 + 6), (H - 2, 53, CZ1 - 1), CAB_SHADE)
-    for x in (-12, -6, -1, 4, 9):
-        m.box("marker", (x, 48, CZ0 + 3), (x + 3, 50, CZ0 + 5), AMBER)
-    m.box("steps", (-H - 0.5, 4, CZ0 + 8), (-H + 1, 12, CZ0 + 14), FRAME)
-    m.box("steps", (H - 1, 4, CZ0 + 8), (H + 0.5, 12, CZ0 + 14), FRAME)
-    for sx in (-1, 1):
-        x0 = -H - 5 if sx < 0 else H + 1
-        m.box("mirror_arm", (min(x0, x0 + 4), 38, CZ0 + 4), (max(x0, x0 + 4), 39, CZ0 + 5), MIRROR)
-        m.box("mirror", (x0 - 0.5 if sx < 0 else x0 + 3, 30, CZ0 + 3), ((x0 + 1.5) if sx < 0 else x0 + 4.5, 41, CZ0 + 6), MIRROR)
-    # inside: two seats, a big wheel lying low
-    m.box("seat", (-14, 16, CZ1 - 12), (-4, 20, CZ1 - 4), Paint("tint", 1, noise=0.02))
-    m.box("seat", (4, 16, CZ1 - 12), (14, 20, CZ1 - 4), Paint("tint", 1, noise=0.02))
-    m.box("seatback", (-14, 20, CZ1 - 5), (-4, 32, CZ1 - 2), Paint("tint", 1, noise=0.02))
-    m.box("seatback", (4, 20, CZ1 - 5), (14, 32, CZ1 - 2), Paint("tint", 1, noise=0.02))
-    m.box("dash", (-H + 1, 16, CZ0 + 3), (H - 1, 26, CZ0 + 8), Paint("rubber", 1, noise=0))
-    cyl(m, "wheel", (-9, CZ0 + 10), 9, 27, 28, Paint("rubber", 0, noise=0), axis="y")
+    def roof(mm):
+        mm.box("visor", (-H + 1, 44, CZ0 - 1), (H - 1, 46, CZ0 + 2.5), Paint("rubber", 1, noise=0))
+        mm.box("deflector", (-H + 2, 48, CZ0 + 6), (H - 2, 53, CZ1 - 1), CAB_SHADE)
+        for x in (-12, -6, -1, 4, 9):
+            mm.box("marker", (x, 48, CZ0 + 3), (x + 3, 50, CZ0 + 5), AMBER)
+    _cabover(m, CAB, CAB_SHADE, GRILLE, stripe=STRIPE, roof_extra=roof, bars=CHROME, bumper=CAB)
     # --- the bed ---------------------------------------------------------------------------------------
     m.group("bed")
-    m.box("bed_floor", (-H, 14, BZ0), (H, FLOOR_Y, BZ1), FLOOR)
+    m.box("bed_floor", (-H, 16.75, BZ0), (H, FLOOR_Y, BZ1), FLOOR)
     m.box("headboard", (-H, FLOOR_Y, BZ0), (H, 40, BZ0 + 2), Paint("steel", 2, "grain", axis="y", noise=0))
     for side, x0 in ((-1, -H), (1, H - 1)):
         for i in range(3):
@@ -205,16 +168,38 @@ def cargo_truck_load(stage):
 # stake bed, 윙바디 (cargo_truck_curtain) wings swung up, 레트로 a canvas 호로, 블랙 a steel flatbed. Picked at /회사 트럭.
 # ================================================================================================
 
-def _frame(m, frame=FRAME, tank=CHROME, flap=FRAME, cz0=CZ0):
+def _strapped(p):
+    """A tank's paint with two dark straps round it."""
+    return Paint(p.ramp, p.base, noise=0, grad=0, decal=marks(Rule("all", ("rubber", 1), z=(0.16, 0.24)), Rule("all", ("rubber", 1), z=(0.76, 0.84))))
+
+
+# the wheels (items/factory.yml wheels: radius 0.5, x ±1.0): front axle z -54.4, the tandem z 36.8 and 52.8 (drawn px);
+# a wheel is 16 px across and 3 wide (x 14.5 .. 17.5): nothing of the body may come lower than y 16.25 over them
+FRONT_WHEEL = (-63.5, -45.5)
+REAR_WHEELS = (27.5, 62)
+
+
+def _frame(m, frame=FRAME, tank=CHROME, flap=FRAME, cz0=CZ0, guard=None):
     m.group("frame")
     for x in (-11, 8):
         m.box("rail", (x, 9, cz0 + 6), (x + 3, 14, BZ1 - 2), frame)
-    m.box("tank", (H - 5, 9, -30), (H - 0.5, 15, -12), tank)
-    m.box("airtank", (-H + 0.5, 9, -30), (-H + 5, 14, -16), Paint("iron", 2, noise=0))
-    m.box("battery", (-H + 0.5, 9, -14), (-H + 6, 14, -6), frame)
-    for z in (28, 62):
-        m.box("flap", (-H, 2, z), (-H + 6, 10, z + 0.5), flap)
-        m.box("flap", (H - 6, 2, z), (H, 10, z + 0.5), flap)
+    m.box("subframe", (-12, 14, BZ0), (12, 16.75, BZ1 - 2), frame)
+    for x0 in (-H, H - 1):
+        m.box("sill", (x0, 13.5, BZ0), (x0 + 1, 16.75, BZ1), frame)
+    m.box("tank", (H - 5, 9, -30), (H - 0.5, 15, -12), _strapped(tank))
+    m.box("airtank", (-H + 0.5, 9, -30), (-H + 5, 14, -16), _strapped(Paint("iron", 2, noise=0)))
+    m.box("battery", (-H + 0.5, 9, -14), (-H + 6, 14, -6), Paint(frame.ramp, frame.base, noise=0,
+          decal=marks(Rule("side", ("steel", 3), y=(0.7, 0.85), z=(0.1, 0.9)))))
+    # side guards between the axles (Korean trucks wear them), clear of the tanks
+    g = guard or Paint("steel", 3, "grain", axis="z", noise=0)
+    for sd in (-1, 1):
+        x0, x1 = (-H - 0.25, -H + 0.5) if sd < 0 else (H - 0.5, H + 0.25)
+        m.box("guard", (x0, 7, -40), (x1, 9, REAR_WHEELS[0] - 1), g)
+        # the tandem's fender: a black arch over both wheels, a mud flap behind
+        fx0, fx1 = (-H - 0.25, -13.25) if sd < 0 else (13.25, H + 0.25)
+        m.box("fender", (fx0, 16.25, REAR_WHEELS[0]), (fx1, 17.5, REAR_WHEELS[1]), Paint("rubber", 1, "grain", axis="z", noise=0))
+        m.box("flap", (fx0 + 0.5, 3, REAR_WHEELS[1]), (fx1 - 0.5, 16.25, REAR_WHEELS[1] + 0.5),
+              Paint(flap.ramp, flap.base, noise=0, decal=marks(Rule(("north", "south"), ("steel", 3), y=(0.15, 0.25)))))
     m.box("underrun", (-H + 2, 6, BZ1 - 1), (H - 2, 10, BZ1 + 1), Paint("signal_red", 2, noise=0))
     m.box("underrun_white", (-4, 6.5, BZ1 + 1), (4, 9.5, BZ1 + 1.5), WHITE_BAR)
 
@@ -226,7 +211,7 @@ def _tail(m):
 
 
 def _bed_floor(m, headboard):
-    m.box("bed_floor", (-H, 14, BZ0), (H, FLOOR_Y, BZ1), FLOOR)
+    m.box("bed_floor", (-H, 16.75, BZ0), (H, FLOOR_Y, BZ1), FLOOR)
     m.box("headboard", (-H, FLOOR_Y, BZ0), (H, 40, BZ0 + 2), headboard)
 
 
@@ -282,16 +267,46 @@ def _face(m, cab, shade, bars, bumper_top, round_lamps=False, plate=None):
     m.box("step", (-5, 12, CZ0 - 1), (5, 13.5, CZ0 - 0.5), Paint("steel", 3, "grain", axis="x", noise=0))
 
 
+def _door(cab, stripe=None, seam=("rubber", 0)):
+    """A cab side (y 16 .. 29 over CZ0 + 3 .. the back): the door's seams, its handle and a step-in grip painted on, the
+    body colour's stripe along its foot."""
+    rules = [Rule("side", seam, z=(0.03, 0.07)), Rule("side", seam, z=(0.76, 0.8)),
+             Rule("side", ("blade", 3), y=(0.7, 0.8), z=(0.6, 0.72)),           # the handle
+             Rule("side", seam, y=(0.0, 0.05))]
+    if stripe is not None:
+        rules.append(Rule("side", stripe, y=(0.08, 0.42)))
+    return Paint(cab.ramp, cab.base, noise=0, grad=0, decal=marks(*rules))
+
+
+def _wheel_arch(m, shade, z0=None, front=CZ0 + 3):
+    """The cab's front wheel arch: a black fender lip over the wheel, the body's skirt down in front of it."""
+    z0 = z0 if z0 is not None else front
+    lip = Paint("rubber", 1, "grain", axis="z", noise=0)
+    for sd in (-1, 1):
+        x0, x1 = (-H - 0.25, -13.75) if sd < 0 else (13.75, H + 0.25)
+        m.box("fender", (x0, 16, FRONT_WHEEL[0]), (x1, 17.25, FRONT_WHEEL[1]), lip)
+        sx0, sx1 = (-H, -14.75) if sd < 0 else (14.75, H)
+        m.box("skirt", (sx0, 9, z0), (sx1, 16, FRONT_WHEEL[0]), shade)
+
+
+def _steps(m, z1, paint=None):
+    """Two-tread steps behind the front wheel, up to the door."""
+    paint = paint or Paint("rubber", 1, noise=0, decal=marks(Rule("side", ("steel", 3), y=(0.42, 0.52)), Rule("up", ("steel", 3), x=(0.0, 1.0))))
+    for sd in (-1, 1):
+        x0, x1 = (-H - 0.75, -15.5) if sd < 0 else (15.5, H + 0.75)
+        m.box("steps", (x0, 4, FRONT_WHEEL[1] + 0.25), (x1, 16, z1), paint)
+
+
 def _cabover(m, cab, shade, grille, stripe=None, cz1=CZ1, roof_extra=None, round_lamps=False, bumper=None, bars=None, plate=None):
-    """A flat-faced cab over the front axle (CZ0 .. cz1), its glass, mirrors, steps and inside."""
+    """A flat-faced cab over the front axle (CZ0 .. cz1): its face, doors with seams and handles, the wheel arch, glass,
+    mirrors, steps and inside."""
     m.group("cab")
-    m.box("cab_floor", (-H, 12, CZ0 + 2), (H, 16, cz1), shade)
+    m.box("cab_floor", (-13.5, 12, CZ0 + 2), (13.5, 16, cz1), shade)
     _face(m, cab, shade, bars or CHROME, bumper or cab, round_lamps=round_lamps, plate=plate)
-    if stripe:
-        m.box("stripe", (-H - 0.25, 16, CZ0 + 3), (-H + 0.5, 22, cz1 - 2), stripe)
-        m.box("stripe", (H - 0.5, 16, CZ0 + 3), (H + 0.25, 22, cz1 - 2), stripe)
-    m.box("side", (-H, 22, CZ0 + 3), (-H + 1, 29, cz1 - 2), cab)
-    m.box("side", (H - 1, 22, CZ0 + 3), (H, 29, cz1 - 2), cab)
+    door = _door(cab, (stripe.ramp, stripe.base) if stripe else None)
+    m.box("side", (-H, 16, CZ0 + 3), (-H + 1, 29, cz1 - 2), door)
+    m.box("side", (H - 1, 16, CZ0 + 3), (H, 29, cz1 - 2), door)
+    _wheel_arch(m, shade)
     m.box("back", (-H, 16, cz1 - 2), (H, 48, cz1), shade)
     for x0 in (-H, H - 2):
         m.box("pillar", (x0, 29, CZ0 + 1), (x0 + 2, 46, CZ0 + 3), cab)
@@ -303,17 +318,20 @@ def _cabover(m, cab, shade, grille, stripe=None, cz1=CZ1, roof_extra=None, round
     m.box("roof", (-H, 46, CZ0 + 1), (H, 48, cz1 - 2), cab)
     if roof_extra:
         roof_extra(m)
-    m.box("steps", (-H - 0.5, 4, CZ0 + 8), (-H + 1, 12, CZ0 + 14), FRAME)
-    m.box("steps", (H - 1, 4, CZ0 + 8), (H + 0.5, 12, CZ0 + 14), FRAME)
+    _steps(m, cz1 - 1)
     _mirrors(m, CZ0)
     _inside(m, CZ0, cz1)
 
 
 def _mirrors(m, z0, y=30):
+    """West-coast mirrors on two arms: a tall main glass, a round wide-angle one under it."""
+    glassy = Paint("rubber", 1, noise=0, decal=marks(Rule(("north", "south"), ("glass", 3), x=(0.2, 0.8), y=(0.08, 0.92))))
     for sx in (-1, 1):
         x0 = -H - 5 if sx < 0 else H + 1
-        m.box("mirror_arm", (min(x0, x0 + 4), y + 8, z0 + 4), (max(x0, x0 + 4), y + 9, z0 + 5), MIRROR)
-        m.box("mirror", (x0 - 0.5 if sx < 0 else x0 + 3, y, z0 + 3), ((x0 + 1.5) if sx < 0 else x0 + 4.5, y + 11, z0 + 6), MIRROR)
+        m.box("mirror_arm", (min(x0, x0 + 4), y + 9, z0 + 4), (max(x0, x0 + 4), y + 10, z0 + 5), MIRROR)
+        mx0, mx1 = (x0 - 1, x0 + 1.5) if sx < 0 else (x0 + 2.5, x0 + 5)
+        m.box("mirror", (mx0, y + 2, z0 + 3), (mx1, y + 11, z0 + 5.5), glassy)
+        m.box("mirror_wide", (mx0, y - 3.5, z0 + 3.25), (mx1, y + 1, z0 + 5.25), glassy)
 
 
 def _inside(m, z0, z1, seat=None):
@@ -349,13 +367,13 @@ def cargo_truck_bonnet():
     m.box("bumper", (-H, 7, CZ0), (H, 13, CZ0 + 3), CHROME)
     m.box("bonnet", (-13, 13, CZ0 + 2), (13, 30, BN), red)
     m.box("bonnet_top", (-11, 30, CZ0 + 3), (11, 32, BN), red)
-    m.box("grille", (-10, 14, CZ0 + 1.5), (10, 31, CZ0 + 2), CHROME)
-    for y in range(16, 30, 3):
-        m.box("grille_bar", (-9, y, CZ0 + 1), (9, y + 1, CZ0 + 1.5), Paint("rubber", 0, noise=0))
+    m.box("grille", (-10, 14, CZ0 + 1.5), (10, 31, CZ0 + 2), Paint("blade", 2, noise=0, grad=0,
+          decal=marks(Rule(("north", "south"), ("rubber", 0), x=(0.06, 0.94), y=(0.6, 1.0, 6)))))
     m.box("emblem_bar", (-3, 31.5, CZ0 + 2.5), (3, 33, CZ0 + 3.5), CHROME)
     for sx in (-1, 1):
         x0, x1 = (-H + 0.25, -13) if sx < 0 else (13, H - 0.25)
-        m.box("wing", (x0, 13, CZ0 + 4), (x1, 21, BN - 0.5), red_d)
+        m.box("wing", (x0, 16.25, CZ0 + 4), (x1, 21, BN - 0.5), red_d)        # over the front wheel
+        m.box("apron", (x0 + (0.5 if sx < 0 else 0), 9, CZ0 + 4), (x1 - (0 if sx < 0 else 0.5), 16.25, FRONT_WHEEL[0]), red_d)
         m.box("wing_top", (x0 + (1 if sx < 0 else 0), 21, CZ0 + 6), (x1 - (0 if sx < 0 else 1), 22, BN), red)
         cx = (x0 + x1) / 2
         cyl(m, "headlamp_rim", (cx, 17), 5, CZ0 + 3.5, CZ0 + 4.5, CHROME, axis="z")
@@ -364,10 +382,11 @@ def cargo_truck_bonnet():
         m.box("airfilter", (x1 - 2 if sx < 0 else x0 - 0.5, 22, BN - 4.5), (x1 + 0.5 if sx < 0 else x0 + 2, 34, BN - 0.75), CHROME)
     m.group("cab")
     cz0, cz1 = BN, BZ0 - 1
-    m.box("cab_floor", (-H, 12, cz0), (H, 16, cz1), red_d)
+    m.box("cab_floor", (-13.5, 12, cz0), (13.5, 16, cz1), red_d)
     m.box("firewall", (-H, 16, cz0), (H, 29, cz0 + 2), red)
-    m.box("side", (-H, 16, cz0 + 2), (-H + 1, 29, cz1 - 1), red)
-    m.box("side", (H - 1, 16, cz0 + 2), (H, 29, cz1 - 1), red)
+    door = _door(red, None, seam=("signal_red", 0))
+    m.box("side", (-H, 16, cz0 + 2), (-H + 1, 29, cz1 - 1), door)
+    m.box("side", (H - 1, 16, cz0 + 2), (H, 29, cz1 - 1), door)
     m.box("back", (-H, 16, cz1 - 1), (H, 50, cz1), red_d)
     for x0 in (-H, H - 2):
         m.box("pillar", (x0, 29, cz0), (x0 + 2, 48, cz0 + 2), red)
@@ -385,8 +404,10 @@ def cargo_truck_bonnet():
         m.box("stack", (x0, 16, cz1 - 3), (x0 + 3, 62, cz1), CHROME)
         m.box("stack_top", (x0 - 0.25, 62, cz1 - 3.25), (x0 + 3.25, 63, cz1 + 0.25), Paint("rubber", 0, noise=0))
         m.box("stack_guard", (x0 - 0.5, 26, cz1 - 3.5), (x0 + 3.5, 36, cz1 + 0.5), Paint("steel", 4, "grain", axis="y"))
-    m.box("steps", (-H - 0.5, 4, cz0 + 2), (-H + 1, 12, cz0 + 8), CHROME)
-    m.box("steps", (H - 1, 4, cz0 + 2), (H + 0.5, 12, cz0 + 8), CHROME)
+    for sd in (-1, 1):
+        x0, x1 = (-H - 0.25, -13.75) if sd < 0 else (13.75, H + 0.25)
+        m.box("fender", (x0, 16, BN - 0.5), (x1, 17.25, FRONT_WHEEL[1]), Paint("rubber", 1, "grain", axis="z", noise=0))
+    _steps(m, cz1 - 0.5, Paint("blade", 2, noise=0, grad=0, decal=marks(Rule("side", ("rubber", 1), y=(0.42, 0.52)))))
     _mirrors(m, cz0 - 2, y=32)
     seat = Paint("leather", 1, noise=0.02)
     m.box("seat", (-14, 16, cz1 - 9), (-4, 20, cz1 - 2), seat)
@@ -396,7 +417,7 @@ def cargo_truck_bonnet():
     m.box("dash", (-H + 1, 16, cz0 + 2), (H - 1, 27, cz0 + 5), Paint("rubber", 1, noise=0))
     cyl(m, "wheel", (-9, cz0 + 6), 9, 27, 28, Paint("rubber", 0, noise=0), axis="y")
     m.group("bed")
-    m.box("bed_floor", (-H, 14, BZ0 + 1), (H, FLOOR_Y, BZ1), Paint("wood_dark", 2, "planks", axis="z", width=3))
+    m.box("bed_floor", (-H, 16.75, BZ0 + 1), (H, FLOOR_Y, BZ1), Paint("wood_dark", 2, "planks", axis="z", width=3))
     _stake_bed(m, red, red_d)
     _tail(m)
     return _done(m)
@@ -439,7 +460,7 @@ def cargo_truck_curtain():
     alu_in = Paint("steel", 3, "grain", axis="z", noise=0)
     frame = Paint("steel", 3, "metal")
     TOP = FLOOR_Y + 30
-    m.box("bed_floor", (-H, 14, BZ0), (H, FLOOR_Y, BZ1), Paint("wood_dark", 1, "planks", axis="z", width=3))
+    m.box("bed_floor", (-H, 16.75, BZ0), (H, FLOOR_Y, BZ1), Paint("wood_dark", 1, "planks", axis="z", width=3))
     m.box("box_front", (-H, FLOOR_Y, BZ0), (H, TOP + 1, BZ0 + 2), alu)
     m.box("front_edge", (-H - 0.25, TOP - 2, BZ0 - 0.25), (H + 0.25, TOP + 1.25, BZ0 + 2.25), navy)
     for x0 in (-H, H - 2):
@@ -451,21 +472,35 @@ def cargo_truck_curtain():
     for x in (-12, -5, 4, 11):
         m.box("lock_bar", (x, FLOOR_Y + 1, BZ1), (x + 1, TOP - 2, BZ1 + 0.75), CHROME)
     m.box("ridge", (-1, TOP, BZ0 + 2), (1, TOP + 2, BZ1 - 1), frame)
-    # the wings, swung up: each roof half stands on the ridge, its side lies out flat over the bed
-    W = 30                       # a side's height (its reach out when open)
-    for sd in (-1, 1):
-        rx0, rx1 = (-1.75, -0.75) if sd < 0 else (0.75, 1.75)
-        m.box("wing_roof", (rx0, TOP + 1, BZ0 + 2.5), (rx1, TOP + 1 + H, BZ1 - 1.5), alu_in if sd < 0 else alu)
-        sx0, sx1 = (rx0 - W, rx1) if sd < 0 else (rx0, rx1 + W)
-        hinge = ((rx0 + rx1) / 2, TOP + H + 0.5, (BZ0 + BZ1) / 2)
-        droop = ("z", 22.5 * sd, hinge)          # the sides hang a little below level, as a wing body's do
-        m.box("wing_side", (sx0, TOP + H, BZ0 + 2.5), (sx1, TOP + H + 1, BZ1 - 1.5), alu, rotation=droop)
-        ex0, ex1 = (sx0 - 0.25, sx0 + 1.5) if sd < 0 else (sx1 - 1.5, sx1 + 0.25)
-        m.box("wing_edge", (ex0, TOP + H - 0.25, BZ0 + 2.25), (ex1, TOP + H + 1.25, BZ1 - 1.25), navy, rotation=droop)
-        m.box("strut", (sd * 3 - 0.5, TOP + 2, (BZ0 + BZ1) / 2 - 0.5), (sd * 3 + 0.5, TOP + H, (BZ0 + BZ1) / 2 + 0.5), CHROME)
+    # the wings themselves are moving parts (cargo_truck_curtain_wing_l / _r, items/factory.yml movers): shut while it
+    # drives, swung up on the ridge while it stands with the engine off
     m.box("reflector", (-H - 0.25, 15, BZ0 + 4), (-H, 16.5, BZ1 - 4), REFLECT)
     m.box("reflector", (H, 15, BZ0 + 4), (H + 0.25, 16.5, BZ1 - 4), REFLECT)
     _tail(m)
+    return _done(m)
+
+
+WING_TOP = FLOOR_Y + 30          # the wing body's box top (its roof halves lie on it, hinged on the middle ridge)
+
+
+def cargo_truck_curtain_wing(side):
+    """One wing of the 윙바디, drawn shut in the body's space: the roof half from the ridge out, the side panel down to the
+    sill, a navy edge along its foot and a rain gutter at the eave. The vehicle turns it up about the ridge (movers)."""
+    sd = -1 if side == "l" else 1          # l = the vehicle's left (-x drawn)
+    m = _truck("cargo_truck_curtain_wing_" + side)
+    alu = Paint("car_white", 2, "planks", axis="z", width=8, rim=0.4)
+    navy = Paint("police_blue", 1, noise=0, grad=0)
+    m.group("wing")
+    rx0, rx1 = (-H, -1) if sd < 0 else (1, H)
+    m.box("roof", (rx0, WING_TOP, BZ0 + 2.5), (rx1, WING_TOP + 1, BZ1 - 1.5), alu)
+    x0, x1 = (-H, -H + 1) if sd < 0 else (H - 1, H)
+    m.box("side", (x0, FLOOR_Y + 6, BZ0 + 2.5), (x1, WING_TOP, BZ1 - 1.5),
+          Paint("car_white", 2, "planks", axis="z", width=8, rim=0.4, decal=marks(Rule("side", ("police_blue", 1), y=(0.0, 0.12)),
+                                                                                 Rule("side", ("police_blue", 1), y=(0.88, 0.94)))))
+    gx0, gx1 = (-H - 0.5, -H + 0.5) if sd < 0 else (H - 0.5, H + 0.5)
+    m.box("gutter", (gx0, WING_TOP - 0.5, BZ0 + 2.25), (gx1, WING_TOP + 1.25, BZ1 - 1.25), navy)
+    for z in (BZ0 + 30, BZ0 + 72):
+        m.box("handle", (x0 - 0.4 if sd < 0 else x1, FLOOR_Y + 8, z), (x0 if sd < 0 else x1 + 0.4, FLOOR_Y + 9.5, z + 6), CHROME)
     return _done(m)
 
 
@@ -533,12 +568,11 @@ def cargo_truck_black():
     # 평판: a flat bed of black checker plate with no sides, a chrome headache rack, stake pockets and a red line along
     # its edges, toolboxes under it, LED strips at the back
     plate = Paint("blacksteel", 1, "metal")
-    m.box("bed_floor", (-H, 14, BZ0), (H, FLOOR_Y, BZ1), plate)
+    m.box("bed_floor", (-H, 16.75, BZ0), (H, FLOOR_Y, BZ1), plate)
     for sd, x0 in ((-1, -H - 0.5), (1, H - 0.5)):
-        m.box("edge", (x0, 13.5, BZ0), (x0 + 1, 17, BZ1), CHROME)
+        m.box("edge", (x0, 13.5, BZ0), (x0 + 1, 17, BZ1), Paint("blade", 2, noise=0, grad=0,
+              decal=marks(Rule("side", ("blacksteel", 2), y=(0.55, 1.0), z=(0.0, 0.14, 6)))))
         m.box("pinline", (x0 - 0.1 if sd < 0 else x0 + 1, 15, BZ0 + 1), (x0 if sd < 0 else x0 + 1.1, 15.6, BZ1 - 1), Paint("signal_red", 1, noise=0, grad=0))
-        for z in range(BZ0 + 8, BZ1 - 4, 18):
-            m.box("pocket", (x0 - 0.5 if sd < 0 else x0 + 1, 15.8, z), (x0 if sd < 0 else x0 + 1.5, 17.8, z + 3), Paint("blacksteel", 2, noise=0))
         tz = 12 if sd < 0 else -8          # clear of the tanks and the battery
         m.box("toolbox", (x0 + (1 if sd < 0 else -6), 4, tz), (x0 + (7 if sd < 0 else 0), 13, tz + 14), black)
         m.box("toolbox_lid", (x0 + (0.5 if sd < 0 else -6.5), 12.5, tz - 0.5), (x0 + (7.5 if sd < 0 else 0.5), 13.5, tz + 14.5), CHROME)
@@ -564,4 +598,6 @@ ALL = {
     "factory_forklift": factory_forklift,
     **STYLES,
     **{f"cargo_truck_load_{i}": (lambda i=i: cargo_truck_load(i)) for i in range(1, 5)},
+    "cargo_truck_curtain_wing_l": lambda: cargo_truck_curtain_wing("l"),
+    "cargo_truck_curtain_wing_r": lambda: cargo_truck_curtain_wing("r"),
 }

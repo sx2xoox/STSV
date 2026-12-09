@@ -206,6 +206,11 @@ class FactoryTest {
         assertEquals(30_000 * 0.9 * 1.10, s.exportValue("economy:pallet_farmer_l_3", base), 1e-6, "최상 +10%");
         long rice = s.raw("farmer", FactorySpec.Size.BASIC, base);
         assertEquals(rice * 1.05, s.exportValue("economy:pallet_farmer_basic_2", base), 1e-6, "기본 팔레트: no 모듬 cut");
+        // 한지 · 담금질 숫돌 (jobs.yml materials: the shop never buys them) count at their 거래 참고가
+        Map<String, Double> full = FactorySpec.withReference(new java.util.HashMap<>(base), yaml("jobs.yml"));
+        assertEquals(s.raw("blacksmith", FactorySpec.Size.HIGH, base) + 9 * full.get("economy:tempering_stone"),
+                s.raw("blacksmith", FactorySpec.Size.HIGH, full), 1e-6, "기계 부품 팔레트 counts its 숫돌");
+        assertTrue(full.get("economy:hanji") > 0);
         DockGoods export = s.exportGoods(base);
         assertTrue(export.buys("economy:pallet_cook_m_2"));
         assertFalse(export.buys("economy:kimchi"), "an export port buys pallets only");
@@ -216,6 +221,25 @@ class FactoryTest {
         assertEquals(5, w.get("economy:pallet_farmer_s_3"), 1e-9);
         WeightTable t = WeightTable.NONE.withWeights(w);
         assertEquals(33, (int) Math.floor(1000 / t.weight("economy:pallet_miner_l_2")));
+    }
+
+    @Test
+    void aYardPalletThatStaysKeepsItsPlace() {
+        // 3 places, 2 high: floor first, row by row
+        String[] a = FactoryYard.place(null, List.of("x", "x", "y", "z"), 3, 2);
+        assertArrayEquals(new String[] {"x", "x", "y", "z", null, null}, a);
+        // one x taken: the other pallets stay where they were (the top one goes, not a shuffle)
+        String[] b = FactoryYard.place(a, List.of("x", "y", "z"), 3, 2);
+        assertArrayEquals(new String[] {"x", null, "y", "z", null, null}, b);
+        // y taken, a new w: it takes the lowest free place
+        String[] c = FactoryYard.place(b, List.of("x", "z", "w"), 3, 2);
+        assertArrayEquals(new String[] {"x", "w", null, "z", null, null}, c);
+        // the one under another taken: the one on top comes down onto the floor
+        String[] d = FactoryYard.place(FactoryYard.place(null, List.of("p", "q", "r", "s"), 3, 2), List.of("q", "r", "s"), 3, 2);
+        assertArrayEquals(new String[] {"s", "q", "r", null, null, null}, d);
+        // more than the places: the first ones
+        assertEquals(6, java.util.Arrays.stream(FactoryYard.place(null, List.of("a", "a", "a", "a", "a", "a", "a"), 3, 2))
+                .filter(java.util.Objects::nonNull).count());
     }
 
     @Test

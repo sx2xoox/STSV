@@ -209,7 +209,8 @@ hyper_car:
       - { at: [0.34, 0.05, -0.1] }
     # 움직이는 부품 (몸체와 같은 자리에 그린 모델을 경첩 hinge 둘레로 turn 도 돌리거나 slide 만큼 밀어 냄).
     #   when / slide-when: door = 그 좌석(seats)에 타고 내릴 때 잠깐 열림, speed = 최고 속도의 from 비율에서 다 나옴(절반부터 시작),
-    #   brake = 달리다 브레이크(반대 페달)를 밟는 동안, engine = 시동이 걸려 있는 동안. ticks = 다 움직이는 데 걸리는 틱.
+    #   brake = 달리다 브레이크(반대 페달)를 밟는 동안, engine = 시동이 걸려 있는 동안, parked = 시동이 꺼져 서 있는 동안 (윙바디 날개).
+    #   ticks = 다 움직이는 데 걸리는 틱.
     movers:
       # 문: 앞 위 모서리를 축으로 위로 열림 (시저 도어)
       - { model: hyper_car_door_l, hinge: [-0.84, 0.72, 0.81], axis: [1, 0, 0], turn: -62, when: door, seats: [0], ticks: 9 }

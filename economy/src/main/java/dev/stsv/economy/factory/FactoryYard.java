@@ -27,20 +27,30 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * What piles up in a factory, seen (README "회사 · 공장"): the 입고장's goods as piles (higher the more there is) with
  * their name and count over each, the 직원's pallets in the 적재 임시 보관, the finished pallets in the open 출하 물품
  * yard (each spot three high), the boxes on lines 2 and 3's pallet spots, and the forklift in its bay when nobody drives
- * it. Displays only, never saved, only while someone is near; drawn again when what they show changes.
+ * it. Displays only, never saved, only while someone is near. When what a part shows changes only what differs is
+ * touched: a pallet that stays keeps its display and its place (one taken away or put down never makes the rest blink),
+ * a count is new text on the same label.
  */
 final class FactoryYard {
 
     private static final double NEAR = 56;
 
     private final FactoryModule m;
-    private final Map<UUID, Map<String, List<Entity>>> shown = new HashMap<>();
+    /** owner -> part -> key (where and what) -> its display */
+    private final Map<UUID, Map<String, Map<String, Entity>>> shown = new HashMap<>();
     private final Map<UUID, Map<String, String>> sigs = new HashMap<>();
+    /** owner -> part -> which pallet stands on each place (layer by layer), so one that stays keeps its place */
+    private final Map<UUID, Map<String, String[]>> placed = new HashMap<>();
+
+    /** One display wanted: its key, how to make it, and how to bring the one already there up to date (null: as it is). */
+    private record Want(String key, Supplier<Entity> make, Consumer<Entity> update) {}
 
     FactoryYard(FactoryModule m) {
         this.m = m;
@@ -51,32 +61,56 @@ final class FactoryYard {
         java.util.Set<UUID> seen = new java.util.HashSet<>();
         for (Company c : companies) {
             seen.add(c.owner);
-            World w = c.site == null ? null : Bukkit.getWorld(c.site.world());
-            if (w == null || m.isBuilding(c) || !m.standing(c) || !near(c, w)) {
-                reset(c.owner);
-                continue;
-            }
-            Map<String, List<Entity>> parts = shown.computeIfAbsent(c.owner, k -> new HashMap<>());
-            Map<String, String> was = sigs.computeIfAbsent(c.owner, k -> new HashMap<>());
-            for (String part : PARTS) {
-                String sig = sig(c, part);
-                List<Entity> now = parts.get(part);
-                if (now != null && sig.equals(was.get(part)) && now.stream().allMatch(Entity::isValid)) continue;
-                if (now != null) for (Entity e : now) if (e.isValid()) e.remove();
-                parts.put(part, draw(c, w, part));
-                was.put(part, sig);
-            }
+            update(c);
         }
         for (UUID u : new ArrayList<>(shown.keySet())) if (!seen.contains(u)) reset(u);
     }
 
-    /** Something it shows changed: nothing to do (each part sees its own change at the next tick and only it is drawn again). */
-    void refresh(Company c) {}
+    /**
+     * Something it shows changed: the parts that differ are brought up to date now, in the same tick as the change (a
+     * forklift parked shows in its bay as the driven one goes, a pallet set down shows as it leaves the forks).
+     */
+    void refresh(Company c) {
+        update(c);
+    }
+
+    private void update(Company c) {
+        World w = c.site == null ? null : Bukkit.getWorld(c.site.world());
+        if (w == null || m.isBuilding(c) || !m.standing(c) || !near(c, w)) {
+            reset(c.owner);
+            return;
+        }
+        Map<String, Map<String, Entity>> parts = shown.computeIfAbsent(c.owner, k -> new HashMap<>());
+        Map<String, String> was = sigs.computeIfAbsent(c.owner, k -> new HashMap<>());
+        for (String part : PARTS) {
+            String sig = sig(c, part);
+            Map<String, Entity> now = parts.get(part);
+            if (now != null && sig.equals(was.get(part)) && now.values().stream().allMatch(Entity::isValid)) continue;
+            parts.put(part, settle(now == null ? new HashMap<>() : now, draw(c, w, part)));
+            was.put(part, sig);
+        }
+    }
+
+    /** The displays there made what is wanted: those that stay are kept (brought up to date), the rest go, the new ones come. */
+    private static Map<String, Entity> settle(Map<String, Entity> have, List<Want> wants) {
+        Map<String, Entity> next = new HashMap<>();
+        for (Want want : wants) {
+            if (next.containsKey(want.key())) continue;
+            Entity e = have.remove(want.key());
+            if (e != null && e.isValid()) {
+                if (want.update() != null) want.update().accept(e);
+            } else e = want.make().get();
+            next.put(want.key(), e);
+        }
+        for (Entity e : have.values()) if (e.isValid()) e.remove();
+        return next;
+    }
 
     void reset(UUID owner) {
-        Map<String, List<Entity>> l = shown.remove(owner);
+        Map<String, Map<String, Entity>> l = shown.remove(owner);
         sigs.remove(owner);
-        if (l != null) for (List<Entity> part : l.values()) for (Entity e : part) if (e.isValid()) e.remove();
+        placed.remove(owner);
+        if (l != null) for (Map<String, Entity> part : l.values()) for (Entity e : part.values()) if (e.isValid()) e.remove();
     }
 
     void clearAll() {
@@ -124,27 +158,25 @@ final class FactoryYard {
         return b.toString();
     }
 
-    private List<Entity> draw(Company c, World w, String part) {
+    private List<Want> draw(Company c, World w, String part) {
         return switch (part) {
             case "stock" -> drawStock(c, w);
-            case "hold" -> drawHold(c, w);
-            case "pile" -> drawPile(c, w);
-            case "rack" -> drawRack(c, w);
+            case "hold" -> stack(c, w, part, list(less(c.hold, m.haul.away(c))), FactoryLayout.HOLD_SLOTS, FactoryLayout.HOLD_HIGH);
+            case "pile" -> stack(c, w, part, list(c.pile), FactoryLayout.PILE_SLOTS, FactoryLayout.PILE_HIGH);
+            case "rack" -> stack(c, w, part, list(c.work.rack), FactoryLayout.YARD_SLOTS, FactoryLayout.YARD_HIGH);
             case "lines" -> drawLines(c, w);
             default -> drawForks(c, w);
         };
     }
 
     /** 입고장: a pile of crates as high as there is of it, the thing itself on top, its name and count over it. */
-    private List<Entity> drawStock(Company c, World w) {
-        List<Entity> out = new ArrayList<>();
+    private List<Want> drawStock(Company c, World w) {
+        List<Want> out = new ArrayList<>();
         HallLayout.Site s = c.site;
         float yaw = s.yaw(0);
-        // 입고장: a pile of crates as high as there is of it, the thing itself on top, its name and count over it
         List<Map.Entry<String, Integer>> piles = piles(c);
         BlockData crate = Bukkit.createBlockData(switch (c.job) {
             case "farmer" -> "minecraft:hay_block";
-            case "miner", "blacksmith" -> "minecraft:barrel[facing=up]";
             default -> "minecraft:barrel[facing=up]";
         });
         for (int i = 0; i < piles.size(); i++) {
@@ -153,75 +185,55 @@ final class FactoryYard {
             int n = piles.get(i).getValue();
             int levels = n <= 32 ? 1 : n <= 128 ? 2 : n <= 512 ? 3 : 4;
             Location base = loc(w, s, slot[0], 0, slot[1], yaw);
+            String at = "s" + i + ":" + id;
             for (int lv = 0; lv < levels; lv++) {
                 float y = lv * 0.42f;
                 float shrink = lv * 0.12f;
-                out.add(block(w, base, crate, new Vector3f(-1.05f + shrink, y, -0.6f + shrink / 2), new Vector3f(2.1f - shrink * 2, 0.4f, 1.2f - shrink)));
+                out.add(new Want(at + ":c" + lv, () -> block(w, base, crate, new Vector3f(-1.05f + shrink, y, -0.6f + shrink / 2),
+                        new Vector3f(2.1f - shrink * 2, 0.4f, 1.2f - shrink)), null));
             }
-            ItemStack it = Items.create(id, 1).orElse(new ItemStack(Material.PAPER));
             Location top = loc(w, s, slot[0], levels * 0.42 + 0.3, slot[1], yaw);
-            out.add(w.spawn(top, ItemDisplay.class, d -> {
+            out.add(new Want(at + ":item", () -> w.spawn(top, ItemDisplay.class, d -> {
                 d.setPersistent(false);
-                d.setItemStack(it);
+                d.setItemStack(Items.create(id, 1).orElse(new ItemStack(Material.PAPER)));
                 d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.GROUND);
                 d.setBillboard(Display.Billboard.VERTICAL);
                 d.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(0.9f, 0.9f, 0.9f), new Quaternionf()));
                 d.setViewRange(0.5f);
-            }));
+            }), e -> moveTo(e, top)));
             String text = Items.mmName(id) + " <white>×" + String.format("%,d", n);
             Location label = loc(w, s, slot[0], levels * 0.42 + 0.95, slot[1], yaw);
-            out.add(w.spawn(label, TextDisplay.class, d -> {
+            out.add(new Want(at + ":label", () -> w.spawn(label, TextDisplay.class, d -> {
                 d.setPersistent(false);
                 d.text(Text.mm(text));
                 d.setBillboard(Display.Billboard.CENTER);
                 d.setBackgroundColor(Color.fromARGB(0x88, 0, 0, 0));
                 d.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(0.55f, 0.55f, 0.55f), new Quaternionf()));
                 d.setViewRange(0.3f);
+            }), e -> {
+                moveTo(e, label);
+                if (e instanceof TextDisplay t) t.text(Text.mm(text));
             }));
         }
         if (c.work.stock.size() > piles.size()) {
-            int more = c.work.stock.size() - piles.size();
+            String text = "<gray>외 " + (c.work.stock.size() - piles.size()) + "종";
             Location at = loc(w, s, (FactoryLayout.STOCK_X0 + FactoryLayout.STOCK_X1 + 1) / 2.0, 2.4, FactoryLayout.STOCK_Z0 - 0.6, yaw);
-            out.add(w.spawn(at, TextDisplay.class, d -> {
+            out.add(new Want("more", () -> w.spawn(at, TextDisplay.class, d -> {
                 d.setPersistent(false);
-                d.text(Text.mm("<gray>외 " + more + "종"));
+                d.text(Text.mm(text));
                 d.setBillboard(Display.Billboard.CENTER);
                 d.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(0.6f, 0.6f, 0.6f), new Quaternionf()));
                 d.setViewRange(0.3f);
+            }), e -> {
+                if (e instanceof TextDisplay t) t.text(Text.mm(text));
             }));
         }
-        return out;
-    }
-
-    /** 적재 임시 보관: its pallets stacked (not those a 직원 is moving). */
-    private List<Entity> drawHold(Company c, World w) {
-        List<Entity> out = new ArrayList<>();
-        HallLayout.Site s = c.site;
-        float yaw = s.yaw(0);
-        stack(out, w, s, yaw, list(less(c.hold, m.haul.away(c))), FactoryLayout.HOLD_SLOTS, FactoryLayout.HOLD_HIGH);
-        return out;
-    }
-
-    /** 1번 라인 ④: the finished pallets waiting either side of the scale. */
-    private List<Entity> drawPile(Company c, World w) {
-        List<Entity> out = new ArrayList<>();
-        HallLayout.Site s = c.site;
-        stack(out, w, s, s.yaw(0), list(c.pile), FactoryLayout.PILE_SLOTS, FactoryLayout.PILE_HIGH);
-        return out;
-    }
-
-    /** 출하 물품: the finished pallets, stacked. */
-    private List<Entity> drawRack(Company c, World w) {
-        List<Entity> out = new ArrayList<>();
-        HallLayout.Site s = c.site;
-        float yaw = s.yaw(0);
-        stack(out, w, s, yaw, list(c.work.rack), FactoryLayout.YARD_SLOTS, FactoryLayout.YARD_HIGH);
         return out;
     }
 
     /** Lines 2 and 3: the boxes packed so far on their pallet spots, or the finished pallet. */
-    private List<Entity> drawLines(Company c, World w) {
-        List<Entity> out = new ArrayList<>();
+    private List<Want> drawLines(Company c, World w) {
+        List<Want> out = new ArrayList<>();
         HallLayout.Site s = c.site;
         float yaw = s.yaw(0);
         for (int line = 2; line <= FactoryLayout.lines(c.stage); line++) {
@@ -230,82 +242,131 @@ final class FactoryYard {
             HallLayout.Point pt = FactoryLayout.palletPoint(line);
             Location at = loc(w, s, pt.x(), pt.y(), pt.z(), yaw);
             if (lw.full() && lw.loaded != null) {
-                out.add(pallet(w, at, model(FactorySpec.palletId(c.job, lw.loaded, 1)), 0));
+                String model = model(FactorySpec.palletId(c.job, lw.loaded, 1));
+                out.add(new Want("l" + line + ":" + model, () -> pallet(w, at, model, 0), null));
                 continue;
             }
             int levels = lw.levels(m.spec().work().boxesPerBatch());
             if (levels == 0) continue;
-            out.add(block(w, at, Material.OAK_SLAB.createBlockData(), new Vector3f(-0.5f, 0, -0.5f), new Vector3f(1, 1, 1)));
+            out.add(new Want("l" + line + ":slab", () -> block(w, at, Material.OAK_SLAB.createBlockData(), new Vector3f(-0.5f, 0, -0.5f),
+                    new Vector3f(1, 1, 1)), null));
             BlockData box = Bukkit.createBlockData("minecraft:barrel[facing=up]");
             for (int i = 0; i < levels; i++) {
                 float y = 0.5f + i * 0.27f;
-                out.add(block(w, at, box, new Vector3f(-0.42f, y, -0.42f), new Vector3f(0.84f, 0.26f, 0.84f)));
+                out.add(new Want("l" + line + ":box" + i, () -> block(w, at, box, new Vector3f(-0.42f, y, -0.42f),
+                        new Vector3f(0.84f, 0.26f, 0.84f)), null));
             }
         }
         return out;
     }
 
-    /** The forklifts standing at their places. */
-    private List<Entity> drawForks(Company c, World w) {
-        List<Entity> out = new ArrayList<>();
+    /** The forklifts standing at their places (each one only while nobody drives it). */
+    private List<Want> drawForks(Company c, World w) {
+        List<Want> out = new ArrayList<>();
         HallLayout.Site s = c.site;
-        float yaw = s.yaw(0);
+        if (Items.create("economy:factory_forklift", 1).isEmpty()) return out;
         // lines 2 and 3's forklifts beside their ④ (not while their 직원 drive them)
         for (int line = 2; line <= FactoryLayout.lines(c.stage); line++) {
             if (m.haul.busy(c, line)) continue;
-            var fork = Items.create("economy:factory_forklift", 1);
-            if (fork.isEmpty()) break;
             double[] p = FactoryHaul.park(line);
             Location at = loc(w, s, p[0], 0, p[1], s.yaw(180));
-            out.add(w.spawn(at, ItemDisplay.class, d -> {
-                d.setPersistent(false);
-                d.setItemStack(fork.get());
-                d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
-                d.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(2, 2, 2), new Quaternionf()));
-                d.setViewRange(0.6f);
-            }));
+            out.add(new Want("f" + line, () -> forklift(w, at), null));
         }
         // the forklift in its bay (not while someone drives it, the boss or a 직원)
         if (!m.carriedNow(c) && !m.haul.busy(c, 1)) {
-            var fork = Items.create("economy:factory_forklift", 1);
-            if (fork.isPresent()) {
-                Location at = loc(w, s, (FactoryLayout.FORK_X0 + FactoryLayout.FORK_X1 + 1) / 2.0, 0, (FactoryLayout.AISLE_Z0 + FactoryLayout.AISLE_Z1 + 1) / 2.0,
-                        s.yaw(180));
-                out.add(w.spawn(at, ItemDisplay.class, d -> {
-                    d.setPersistent(false);
-                    d.setItemStack(fork.get());
-                    d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
-                    d.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(2, 2, 2), new Quaternionf()));
-                    d.setViewRange(0.6f);
-                }));
-                // its seat: right-click to get on (FactoryModule.onForklift)
-                out.add(w.spawn(at, org.bukkit.entity.Interaction.class, it -> {
-                    it.setPersistent(false);
-                    it.setInteractionWidth(2.2f);
-                    it.setInteractionHeight(2.0f);
-                    it.setResponsive(true);
-                    it.getPersistentDataContainer().set(FactoryModule.FORK_KEY, org.bukkit.persistence.PersistentDataType.STRING, c.owner.toString());
-                }));
-            }
+            Location at = loc(w, s, (FactoryLayout.FORK_X0 + FactoryLayout.FORK_X1 + 1) / 2.0, 0, (FactoryLayout.AISLE_Z0 + FactoryLayout.AISLE_Z1 + 1) / 2.0,
+                    s.yaw(180));
+            out.add(new Want("f1", () -> forklift(w, at), null));
+            // its seat: right-click to get on (FactoryModule.onForklift)
+            out.add(new Want("f1:seat", () -> w.spawn(at, org.bukkit.entity.Interaction.class, it -> {
+                it.setPersistent(false);
+                it.setInteractionWidth(2.2f);
+                it.setInteractionHeight(2.0f);
+                it.setResponsive(true);
+                it.getPersistentDataContainer().set(FactoryModule.FORK_KEY, org.bukkit.persistence.PersistentDataType.STRING, c.owner.toString());
+            }), null));
         }
         return out;
     }
 
+    private static Entity forklift(World w, Location at) {
+        ItemStack fork = Items.create("economy:factory_forklift", 1).orElse(new ItemStack(Material.PAPER));
+        return w.spawn(at, ItemDisplay.class, d -> {
+            d.setPersistent(false);
+            d.setItemStack(fork);
+            d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
+            d.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(2, 2, 2), new Quaternionf()));
+            d.setViewRange(0.6f);
+        });
+    }
 
     /**
-     * Pallets (ids, one an entry) on places: the floor first, row by row, then a second layer on top of the first, and so
-     * on up to high; each stands right on the one under it (its model's own height, HEIGHTS).
+     * Pallets (ids, one an entry) on places, each right on the one under it (its model's own height, HEIGHTS), up to high.
+     * One that was there and still is stays on its place; one gone leaves its place (those over it come down); a new
+     * one takes the lowest free place, the floor first, row by row.
      */
-    private void stack(List<Entity> out, World w, HallLayout.Site s, float yaw, List<String> ids, List<double[]> slots, int high) {
-        int most = slots.size() * high;
+    private List<Want> stack(Company c, World w, String part, List<String> ids, List<double[]> slots, int high) {
+        String[] cells = place(placed.computeIfAbsent(c.owner, k -> new HashMap<>()).get(part), ids, slots.size(), high);
+        placed.get(c.owner).put(part, cells);
+        HallLayout.Site s = c.site;
+        float yaw = s.yaw(0);
+        List<Want> out = new ArrayList<>();
         float[] top = new float[slots.size()];
-        for (int i = 0; i < Math.min(most, ids.size()); i++) {
+        for (int i = 0; i < cells.length; i++) {
+            if (cells[i] == null) continue;
             int j = i % slots.size();
             double[] slot = slots.get(j);
-            String model = model(ids.get(i));
-            out.add(pallet(w, loc(w, s, slot[0], 0, slot[1], yaw), model, top[j]));
+            String model = model(cells[i]);
+            float lift = top[j];
+            Location at = loc(w, s, slot[0], 0, slot[1], yaw);
+            out.add(new Want(j + ":" + i / slots.size() + ":" + model, () -> pallet(w, at, model, lift), e -> {
+                if (e instanceof Display d && Math.abs(d.getTransformation().getTranslation().y - (0.5f + lift)) > 1e-3)
+                    d.setTransformation(new Transformation(new Vector3f(0, 0.5f + lift, 0), new Quaternionf(), new Vector3f(1, 1, 1), new Quaternionf()));
+            }));
             top[j] += HEIGHTS.getOrDefault(model, 16f) / 16f;
         }
+        return out;
+    }
+
+    /**
+     * Which pallet goes on each place (index layer × slots + slot) given what stood there (was, or null) and what there is
+     * now: those still there keep their place (the lowest kept first), each column closes up from the floor, and the
+     * new ones fill the lowest free places in order.
+     */
+    static String[] place(String[] was, List<String> ids, int slots, int high) {
+        String[] cells = new String[slots * high];
+        List<String> want = ids.size() > cells.length ? ids.subList(0, cells.length) : ids;
+        Map<String, Integer> need = new HashMap<>();
+        for (String id : want) need.merge(id, 1, Integer::sum);
+        if (was != null && was.length == cells.length) {
+            for (int i = 0; i < cells.length; i++) {
+                if (was[i] == null || need.getOrDefault(was[i], 0) <= 0) continue;
+                cells[i] = was[i];
+                need.merge(was[i], -1, Integer::sum);
+            }
+            for (int j = 0; j < slots; j++) {
+                int to = 0;
+                for (int lv = 0; lv < high; lv++) {
+                    String id = cells[lv * slots + j];
+                    cells[lv * slots + j] = null;
+                    if (id != null) cells[to++ * slots + j] = id;
+                }
+            }
+        }
+        int free = 0;
+        for (String id : want) {
+            if (need.getOrDefault(id, 0) <= 0) continue;
+            while (free < cells.length && cells[free] != null) free++;
+            if (free >= cells.length) break;
+            cells[free] = id;
+            need.merge(id, -1, Integer::sum);
+        }
+        return cells;
+    }
+
+    private static void moveTo(Entity e, Location at) {
+        Location l = e.getLocation();
+        if (l.distanceSquared(at) > 1e-6) e.teleport(at);
     }
 
     /** How high each pallet model stands (px, 16 a block: the top of its bbmodel; FactoryTest checks them). */

@@ -141,7 +141,7 @@ public record VehicleSpec(
     }
 
     /** What moves a part: someone getting in or out, the speed, braking, the engine running. */
-    public enum Channel { NONE, DOOR, SPEED, BRAKE, ENGINE }
+    public enum Channel { NONE, DOOR, SPEED, BRAKE, ENGINE, PARKED }
 
     /**
      * A moving part: a model drawn in the body's own space (it lies on the body at rest), turned about a hinge and
@@ -502,7 +502,7 @@ public record VehicleSpec(
         try {
             return Channel.valueOf(name.trim().toUpperCase(java.util.Locale.ROOT));
         } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException(what + " 는 door · speed · brake · engine 중 하나");
+            throw new IllegalArgumentException(what + " 는 door · speed · brake · engine · parked 중 하나");
         }
     }
 
@@ -524,7 +524,7 @@ public record VehicleSpec(
             if (from <= 0 || from > 1) throw new IllegalArgumentException("vehicle.movers.from 은 0 초과 1 이하 (최고 속도의 비율)");
             int ticks = s.getInt("ticks", 8);
             if (ticks < 1 || ticks > 100) throw new IllegalArgumentException("vehicle.movers.ticks 는 1 ~ 100");
-            if (turns && when == Channel.NONE) throw new IllegalArgumentException("vehicle.movers.when 이 없음 (door · speed · brake · engine)");
+            if (turns && when == Channel.NONE) throw new IllegalArgumentException("vehicle.movers.when 이 없음 (door · speed · brake · engine · parked)");
             movers.add(new Mover(model(s.getString("model"), "vehicle.movers.model", namespace, modelExists),
                     turns ? vec(s, "hinge", "vehicle.movers.hinge") : zero, axis, turn, turns ? when : Channel.NONE, slide,
                     s.contains("slide") ? slideWhen : Channel.NONE, List.copyOf(s.getIntegerList("seats")), from, ticks));

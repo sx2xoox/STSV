@@ -343,6 +343,42 @@ vehicles:
     engine-stop: { sound: stsv:vehicle.box_truck.engine_stop, volume: 0.7 }
     idle-shake: 0.008
     bounce: 0.7
+  # 5세대 대형 카고 트럭 5종 (경제 플러그인 items/factory.yml): 전용 에어혼 · 대형 디젤의 시동, 후진 경고음, 큰 공회전 떨림
+  economy:cargo_truck:
+    power: engine
+    reverse-beep: true
+    engine-start: { sound: stsv:vehicle.cargo_truck.engine_start, volume: 0.85, ticks: 32 }
+    engine-stop: { sound: stsv:vehicle.cargo_truck.engine_stop, volume: 0.7 }
+    idle-shake: 0.014
+    bounce: 0.85
+  economy:cargo_truck_bonnet:
+    power: engine
+    reverse-beep: true
+    engine-start: { sound: stsv:vehicle.cargo_truck.engine_start, volume: 0.85, ticks: 32 }
+    engine-stop: { sound: stsv:vehicle.cargo_truck.engine_stop, volume: 0.7 }
+    idle-shake: 0.014
+    bounce: 0.85
+  economy:cargo_truck_curtain:
+    power: engine
+    reverse-beep: true
+    engine-start: { sound: stsv:vehicle.cargo_truck.engine_start, volume: 0.85, ticks: 32 }
+    engine-stop: { sound: stsv:vehicle.cargo_truck.engine_stop, volume: 0.7 }
+    idle-shake: 0.014
+    bounce: 0.85
+  economy:cargo_truck_retro:
+    power: engine
+    reverse-beep: true
+    engine-start: { sound: stsv:vehicle.cargo_truck.engine_start, volume: 0.85, ticks: 32 }
+    engine-stop: { sound: stsv:vehicle.cargo_truck.engine_stop, volume: 0.7 }
+    idle-shake: 0.014
+    bounce: 0.85
+  economy:cargo_truck_black:
+    power: engine
+    reverse-beep: true
+    engine-start: { sound: stsv:vehicle.cargo_truck.engine_start, volume: 0.85, ticks: 32 }
+    engine-stop: { sound: stsv:vehicle.cargo_truck.engine_stop, volume: 0.7 }
+    idle-shake: 0.014
+    bounce: 0.85
   ox_cart:
     power: animal
     bounce: 0.8

@@ -320,6 +320,23 @@ public record FactorySpec(Found found, long upkeep, Work work, Export export, Ma
         return base;
     }
 
+    /**
+     * Adds the 거래 참고가 of jobs.yml materials and specials (한지, 담금질 숫돌 …: the shop never buys them) where the shop has no
+     * price, so a pallet that takes them counts them in its raw value.
+     */
+    public static Map<String, Double> withReference(Map<String, Double> base, ConfigurationSection jobs) {
+        if (jobs == null) return base;
+        for (String part : List.of("materials", "specials")) {
+            var s = jobs.getConfigurationSection(part);
+            if (s == null) continue;
+            for (String k : s.getKeys(false)) {
+                double v = s.getDouble(k + ".value", 0);
+                if (v > 0) base.putIfAbsent(k.contains(":") ? k : "economy:" + k, v);
+            }
+        }
+        return base;
+    }
+
     /** A product's name for people: "농산 모듬 팔레트 (대)", "포장 쌀 팔레트". */
     public String productName(String job, Size size) {
         Kind k = kinds.get(job);

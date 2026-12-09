@@ -31,6 +31,8 @@ ENGINES = {
     "light_truck": dict(idle=38 * 0.55, crank=(7.0, 0.65), rev=2.0, clatter=0.35, warmth=950, start=1.2 + FADE, stop=0.8, seed=63),
     "box_truck": dict(idle=30 * 0.55, crank=(6.0, 0.8), rev=1.9, clatter=0.45, warmth=900, start=1.4 + FADE, stop=0.9, seed=64),
     "tractor_trailer": dict(idle=30 * 0.6, crank=(6.5, 0.75), rev=1.9, clatter=0.4, warmth=900, start=1.4 + FADE, stop=0.9, seed=65),
+    # 5세대 대형 카고 트럭: a long slow starter, a deep heavy catch
+    "cargo_truck": dict(idle=26 * 0.5, crank=(5.5, 0.95), rev=1.8, clatter=0.5, warmth=850, start=1.6 + FADE, stop=1.0, seed=83),
     "delivery_scooter": dict(idle=85 * 0.7, crank=(14.0, 0.25), rev=2.4, clatter=0.25, warmth=2400, start=0.8 + FADE, stop=0.5, seed=66),
     "atv": dict(idle=28 * 0.6 * 2, crank=(9.0, 0.35), rev=2.3, clatter=0.2, warmth=1200, start=0.9 + FADE, stop=0.6, seed=67),
     # the sports car: a quick starter, a big bark of revs as it catches
