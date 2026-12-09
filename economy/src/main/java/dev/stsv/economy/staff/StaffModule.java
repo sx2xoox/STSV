@@ -36,7 +36,7 @@ import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * 직원 (README "회사 · 공장" 직원): the workers of a 3단계 공장 or more. /직원 lists them: 고용 공고 (a worker with three
- * stats rolled: 속도 · 꼼꼼함 · 행운), 숙소 (how many one keeps), a click on one opens it (해고). The best of each stat among
+ * stats rolled: 속도 · 꼼꼼함 · 행운), 숙소 (how many one keeps), 쉬프트 + 우클릭 twice on one fires them. The best of each stat among
  * the shift (the best {@link #SHIFT}) works at the owner's line: FactoryModule reads {@link #best} and {@link #shift}.
  * <p>
  * Until 3.173.0 these were 기사 who also drove: their rows are read as workers (their 교육 and level folded into the stats
@@ -44,7 +44,7 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 public final class StaffModule extends EcoModule {
 
-    public static final String MENU = "economy:staff", DETAIL = "economy:staff_worker";
+    public static final String MENU = "economy:staff";
     /** The factory stage from which players keep 직원 (3단계 자동화). */
     public static final int FACTORY_STAGE = 3;
     /** How many of an owner's staff work a line at most (투입 · 가공 · 포장 · 적재). */
@@ -79,9 +79,13 @@ public final class StaffModule extends EcoModule {
                 w.speed = st[0];
                 w.care = st[1];
                 w.luck = st[2];
-                w.name = renamed(w.name, spec.faces().get(w.type));
                 store.save(w);
                 folded++;
+            }
+            String named = renamed(w.name, spec.title(w.stats()));
+            if (named != null && !named.equals(w.name)) {
+                w.name = named;   // the title follows the stats (3.184.0)
+                store.save(w);
             }
             workers.put(w.id, w);
         }
@@ -119,11 +123,11 @@ public final class StaffModule extends EcoModule {
         return spec;
     }
 
-    /** "운송 담당 김씨" → "생산직 김씨": the face's word of today before the surname (the last word). */
-    static String renamed(String name, StaffSpec.Face face) {
-        if (name == null || face == null) return name;
+    /** "운송 담당 김씨" → "숙련공 김씨": the title their stats earn before the surname (the last word). */
+    static String renamed(String name, String title) {
+        if (name == null || title == null) return name;
         String last = name.contains(" ") ? name.substring(name.lastIndexOf(' ') + 1) : name;
-        return face.label() + " " + last;
+        return title + " " + last;
     }
 
     private void bringHome() {
@@ -197,7 +201,7 @@ public final class StaffModule extends EcoModule {
         StaffSpec.Face face = faces.get(r.nextInt(faces.size()));
         String surname = spec.surnames().get(r.nextInt(spec.surnames().size()));
         double[] st = stats != null ? stats : new double[]{spec.roll(r.nextDouble()), spec.roll(r.nextDouble()), spec.roll(r.nextDouble())};
-        return new Worker(0, owner, face.label() + " " + surname + "씨", face.id(), face.skin(), st[0], st[1], st[2], now());
+        return new Worker(0, owner, spec.title(st) + " " + surname + "씨", face.id(), face.skin(), st[0], st[1], st[2], now());
     }
 
     /** 고용 공고: null = hired (the result comes in a message), else why not (a message key). */
@@ -318,7 +322,9 @@ public final class StaffModule extends EcoModule {
         lore.add(Lang.item("staff.card-stat", "stat", Lang.raw("staff.stat-care"), "bar", bar(w.care), "v", two(w.care)));
         lore.add(Lang.item("staff.card-stat", "stat", Lang.raw("staff.stat-luck"), "bar", bar(w.luck), "v", two(w.luck)));
         lore.add(Lang.item("staff.card-effect", "speed", pct(fx[0]), "green", pct(fx[1]), "luxury", pct(fx[2])));
-        lore.add(Lang.item(shift(w.owner).contains(w) ? "staff.state-line" : "staff.state-dorm"));
+        var f = eco.factory();
+        String[] place = f == null ? null : f.placeOf(w);
+        lore.add(place == null ? Lang.item("staff.state-dorm") : Lang.item("staff.state-line", "line", place[0], "role", place[1]));
         it.editMeta(m -> {
             m.itemName(Lang.item("staff.card-name", "name", w.name));
             m.lore(lore);
@@ -373,7 +379,14 @@ public final class StaffModule extends EcoModule {
             List<ItemStack> out = new ArrayList<>();
             for (Worker w : of(v.player().getUniqueId())) {
                 ids.add(w.id);
-                out.add(card(w));
+                ItemStack card = card(w);
+                boolean armedNow = armed.on("fire:" + w.id, now());
+                card.editMeta(m -> {
+                    List<Component> lore = new ArrayList<>(m.lore() == null ? List.of() : m.lore());
+                    lore.add(Lang.item(armedNow ? "staff.card-fire-armed" : "staff.card-fire"));
+                    m.lore(lore);
+                });
+                out.add(card);
             }
             shown = ids;
             if (out.isEmpty()) {
@@ -386,9 +399,19 @@ public final class StaffModule extends EcoModule {
 
         @Override
         public void onListClick(MenuView v, int index, ClickType click) {
-            if (index < 0 || index >= shown.size()) return;
+            if (index < 0 || index >= shown.size() || click != ClickType.SHIFT_RIGHT) return;
             long id = shown.get(index);
-            Bukkit.getScheduler().runTask(eco, () -> openWorker(v.player(), id));
+            Player p = v.player();
+            Worker w = workers.get(id);
+            if (w == null || !w.owner.equals(p.getUniqueId())) return;
+            if (!armed.click("fire:" + id, now())) {
+                p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.4f);
+                v.refresh();
+                return;
+            }
+            fire(p, w);
+            p.playSound(p.getLocation(), Sound.BLOCK_WOODEN_DOOR_CLOSE, 0.7f, 1.0f);
+            v.refresh();
         }
 
         @Override
@@ -410,6 +433,11 @@ public final class StaffModule extends EcoModule {
                     else lore.add(Lang.item("staff.dorm-lore", "all", now, "price", EconomyModule.format(spec.dormPrice()), "max", spec.dormMax()));
                     if (armed.on("staff:dorm", now())) lore.add(Lang.item("staff.confirm"));
                 }
+                case "staff:office" -> lore.add(Lang.item("staff.office-lore"));
+                case "staff:unplace" -> {
+                    lore.add(Lang.item("staff.unplace-lore"));
+                    if (armed.on("staff:unplace", now())) lore.add(Lang.item("staff.confirm"));
+                }
                 case "staff:info" -> {
                     double[] fx = spec.effects(best(u));
                     lore.addAll(Lang.items("staff.info-lore", "shift", SHIFT));
@@ -426,6 +454,21 @@ public final class StaffModule extends EcoModule {
         @Override
         public void onAction(MenuView v, String action, ClickType click) {
             Player p = v.player();
+            if (action.equals("staff:office")) {
+                if (eco.factory() != null) Bukkit.getScheduler().runTask(eco, () -> eco.factory().openOffice(p));
+                return;
+            }
+            if (action.equals("staff:unplace")) {
+                if (!armed.click(action, now())) {
+                    p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.4f);
+                    v.refresh();
+                    return;
+                }
+                if (eco.factory() != null) eco.factory().unplaceAll(p.getUniqueId());
+                p.sendMessage(Lang.msg("staff.unplaced"));
+                v.refresh();
+                return;
+            }
             if (!action.equals("staff:hire") && !action.equals("staff:dorm")) return;
             if (!armed.click(action, now())) {
                 p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.4f);
@@ -440,63 +483,6 @@ public final class StaffModule extends EcoModule {
                 return;
             }
             v.refresh();
-        }
-    }
-
-    void openWorker(Player p, long id) {
-        Worker w = workers.get(id);
-        if (w == null || !w.owner.equals(p.getUniqueId())) {
-            open(p);
-            return;
-        }
-        core.menus().open(p, DETAIL, new DetailMenu(id));
-    }
-
-    private final class DetailMenu implements MenuHandler {
-        private final long id;
-        private final Armed armed = new Armed();
-
-        DetailMenu(long id) {
-            this.id = id;
-        }
-
-        private Worker worker(Player p) {
-            Worker w = workers.get(id);
-            return w != null && w.owner.equals(p.getUniqueId()) ? w : null;
-        }
-
-        @Override
-        public Map<String, String> placeholders(MenuView v) {
-            Worker w = worker(v.player());
-            return Map.of("name", w == null ? "-" : w.name);
-        }
-
-        @Override
-        public ItemStack button(MenuView v, MenuSpec.Button b, ItemStack base) {
-            if (base == null) return null;
-            Worker w = worker(v.player());
-            if (w == null) return base;
-            if (b.key() == 'S') return card(w);
-            if (b.action().equals("staff:fire") && armed.on("staff:fire", now())) base.editMeta(m -> m.lore(List.of(Lang.item("staff.confirm"))));
-            return base;
-        }
-
-        @Override
-        public void onAction(MenuView v, String action, ClickType click) {
-            Player p = v.player();
-            Worker w = worker(p);
-            if (action.equals("staff:back") || w == null) {
-                Bukkit.getScheduler().runTask(eco, () -> open(p));
-                return;
-            }
-            if (!action.equals("staff:fire")) return;
-            if (!armed.click(action, now())) {
-                p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.4f);
-                v.refresh();
-                return;
-            }
-            fire(p, w);
-            Bukkit.getScheduler().runTask(eco, () -> open(p));
         }
     }
 

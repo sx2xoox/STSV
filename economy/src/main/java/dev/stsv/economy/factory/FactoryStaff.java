@@ -53,6 +53,21 @@ final class FactoryStaff {
         return out;
     }
 
+    /**
+     * 대기: where the workers the boss has not put at a place stand (two rows by the office's glass, facing the hall);
+     * they do not work, a click picks them up like any other.
+     */
+    static final List<Post> WAITING = waiting();
+
+    private static List<Post> waiting() {
+        List<Post> out = new ArrayList<>();
+        for (int i = 0; i < 20; i++) {
+            double x = i % 2 == 0 ? 22.5 : 23.5, z = FactoryLayout.BZ0 + 1.5 + i / 2;
+            out.add(new Post("wait", 0, x, z, x - 4, z, Material.AIR));
+        }
+        return List.copyOf(out);
+    }
+
     private static final double NEAR = 48;
 
     private final FactoryModule m;
@@ -75,24 +90,34 @@ final class FactoryStaff {
     }
 
     /**
-     * Who stands where: each place of the stage's lines (posts(c)) and its worker. First those the boss put at a place,
-     * then the others (best first) at the places left, in the order of posts(c); a place nobody fills is not in it.
+     * Who works where: each place of the stage's lines (posts(c)) the boss put a worker at (EM 2026-12-09: by hand only,
+     * nobody is placed by themselves). A place nobody fills is not in it.
      */
     Map<Post, Worker> crew(Company c) {
         Map<Post, Worker> out = new java.util.LinkedHashMap<>();
-        if (m.eco().staff() == null || !m.staffed(c)) return out;
+        if (m.eco().staff() == null || m.spec().stage(c.stage).awayHours() <= 0) return out;
         List<Post> posts = posts(c);
-        List<Worker> rest = new ArrayList<>();
-        for (Worker w : m.eco().staff().shift(c.boss)) {
+        for (Worker w : m.eco().staff().of(c.boss)) {
             String v = c.more.get(postKey(w.id()));
-            Post want = null;
-            if (v != null) for (Post p : posts) if (postValue(p).equals(v) && !out.containsKey(p)) want = p;
-            if (want != null) out.put(want, w);
-            else rest.add(w);
+            if (v == null) continue;
+            for (Post p : posts)
+                if (postValue(p).equals(v) && !out.containsKey(p)) {
+                    out.put(p, w);
+                    break;
+                }
         }
-        for (Post p : posts) {
-            if (rest.isEmpty()) break;
-            if (!out.containsKey(p)) out.put(p, rest.removeFirst());
+        return out;
+    }
+
+    /** Everyone shown: the crew at their places, the rest at 대기. */
+    private Map<Post, Worker> everyone(Company c) {
+        Map<Post, Worker> out = crew(c);
+        java.util.Set<Long> placed = new java.util.HashSet<>();
+        for (Worker w : out.values()) placed.add(w.id());
+        int i = 0;
+        for (Worker w : m.eco().staff().of(c.boss)) {
+            if (placed.contains(w.id()) || i >= WAITING.size()) continue;
+            out.put(WAITING.get(i++), w);
         }
         return out;
     }
@@ -160,14 +185,19 @@ final class FactoryStaff {
         List<Mannequin> now = shown.get(c.owner);
         if (now == null) return false;
         java.util.Set<Long> driving = m.haul.drivers(c);
+        List<Post> posts = at.get(c.owner);
         boolean changed = false;
-        for (Mannequin x : now) {
+        for (int i = 0; i < now.size(); i++) {
+            Mannequin x = now.get(i);
             String tag = x.getPersistentDataContainer().get(STAFF_KEY, org.bukkit.persistence.PersistentDataType.STRING);
             String[] t = tag == null ? new String[0] : tag.split(";", 3);
             boolean gone = t.length >= 2 && driving.stream().anyMatch(d -> t[1].equals(Long.toString(d)));
             if (x.isInvisible() == gone) continue;
             x.setInvisible(gone);
             x.setCustomNameVisible(!gone);
+            // what they hold goes with them (an invisible body still shows its tool in the air)
+            Material hand = gone || posts == null || i >= posts.size() ? Material.AIR : posts.get(i).hand();
+            x.getEquipment().setItem(EquipmentSlot.HAND, hand == Material.AIR ? null : new ItemStack(hand));
             changed = true;
         }
         return changed;
@@ -194,7 +224,8 @@ final class FactoryStaff {
 
     /** Who should stand at this company's line now (none: no staff, no one near, not loaded). */
     private Map<Post, Worker> want(Company c) {
-        if (c.site == null || !m.staffed(c) || m.isBuilding(c) || !m.standing(c)) return Map.of();
+        if (c.site == null || m.eco().staff() == null || m.spec().stage(c.stage).awayHours() <= 0 || m.eco().staff().of(c.boss).isEmpty()
+                || m.isBuilding(c) || !m.standing(c)) return Map.of();
         World w = Bukkit.getWorld(c.site.world());
         if (w == null) return Map.of();
         double[] mid = c.site.at(FactoryLayout.LINE_X[1], 0, (FactoryLayout.INPUT_Z + FactoryLayout.PALLET_Z) / 2.0);
@@ -208,7 +239,7 @@ final class FactoryStaff {
             }
         }
         if (!near) return Map.of();
-        return crew(c);
+        return everyone(c);
     }
 
     private static String sig(Map<Post, Worker> crew) {
@@ -227,7 +258,7 @@ final class FactoryStaff {
             double[] at = c.site.at(post.x(), 0, post.z()), look = c.site.at(post.lookX(), 0, post.lookZ());
             float yaw = (float) Math.toDegrees(Math.atan2(-(look[0] - at[0]), look[2] - at[2]));   // facing their station
             Location l = new Location(w, at[0], at[1], at[2], yaw, 0);
-            String label = "<white>" + d.name() + " <gray>· " + post.line() + "번 " + Lang.raw(switch (post.role()) {
+            String label = post.line() == 0 ? "<white>" + d.name() + " <gray>· " + Lang.raw("factory.staff-wait") : "<white>" + d.name() + " <gray>· " + post.line() + "번 " + Lang.raw(switch (post.role()) {
                 case "input" -> "factory.staff-input";
                 case "process" -> "factory.staff-process";
                 case "pack" -> "factory.staff-pack";

@@ -20,13 +20,16 @@ import java.util.Map;
  * @param power   ... as lo + (hi - lo) × r^power (above 1: high ones are rare)
  */
 public record StaffSpec(double speed, double care, double max, double luxury, long hire, int dormBase, int dormMax, long dormPrice,
-                        double lo, double hi, double power, Map<String, Face> faces, List<String> surnames) {
+                        double lo, double hi, double power, Map<String, Face> faces, List<String> surnames, List<Title> titles) {
+
+    /** The word before the surname for a worker whose three stats average at least min (factory.yml staff.titles). */
+    public record Title(double min, String label) {}
 
     /** A face: the skin (a texture key, " slim" after it for the slim model) and the word before the surname. */
     public record Face(String id, String skin, String label) {}
 
     public static final StaffSpec NONE = new StaffSpec(0.30, 0.25, 0.95, 0.01, 150_000, 3, 8, 500_000, 0.1, 1.0, 2.0,
-            Map.of("worker", new Face("worker", null, "직원")), List.of("김"));
+            Map.of("worker", new Face("worker", null, "직원")), List.of("김"), List.of(new Title(0, "직원")));
 
     public static StaffSpec parse(ConfigurationSection c, List<String> problems) {
         if (c == null) return NONE;
@@ -45,11 +48,25 @@ public record StaffSpec(double speed, double care, double max, double luxury, lo
         }
         List<String> surnames = new ArrayList<>(c.getStringList("surnames"));
         if (surnames.isEmpty()) surnames = NONE.surnames;
+        List<Title> titles = new ArrayList<>();
+        ConfigurationSection t = c.getConfigurationSection("titles");
+        if (t != null) for (String label : t.getKeys(false)) titles.add(new Title(t.getDouble(label), label));
+        titles.sort(java.util.Comparator.comparingDouble(Title::min));
+        if (titles.isEmpty()) titles = NONE.titles;
+        else if (titles.getFirst().min() > 0) problems.add("staff.titles: 가장 낮은 칭호는 0 부터");
         double lo = Math.clamp(c.getDouble("roll.lo", NONE.lo), 0, 1), hi = Math.clamp(c.getDouble("roll.hi", NONE.hi), lo, 1);
         return new StaffSpec(Math.clamp(c.getDouble("speed", NONE.speed), 0, 0.9), c.getDouble("care", NONE.care),
                 c.getDouble("max", NONE.max), Math.clamp(c.getDouble("luxury", NONE.luxury), 0, 1), Math.max(0, c.getLong("hire", NONE.hire)),
                 Math.max(1, c.getInt("dorm.base", NONE.dormBase)), Math.max(1, c.getInt("dorm.max", NONE.dormMax)),
-                Math.max(0, c.getLong("dorm.price", NONE.dormPrice)), lo, hi, Math.max(0.1, c.getDouble("roll.power", NONE.power)), faces, surnames);
+                Math.max(0, c.getLong("dorm.price", NONE.dormPrice)), lo, hi, Math.max(0.1, c.getDouble("roll.power", NONE.power)), faces, surnames, List.copyOf(titles));
+    }
+
+    /** The title for these stats {속도, 꼼꼼함, 행운}: their average picks it (better workers, bigger names). */
+    public String title(double[] stats) {
+        double avg = (stats[0] + stats[1] + stats[2]) / 3;
+        String out = titles.getFirst().label();
+        for (Title x : titles) if (avg + 1e-9 >= x.min()) out = x.label();
+        return out;
     }
 
     /** One stat of a new worker from a uniform r in [0, 1). */

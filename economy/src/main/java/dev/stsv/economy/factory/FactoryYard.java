@@ -101,7 +101,7 @@ final class FactoryYard {
     }
 
     /** The parts drawn, each again only when what it shows changed (a pallet moved redraws its pile, not the yard). */
-    private static final String[] PARTS = {"stock", "hold", "rack", "lines", "forks"};
+    private static final String[] PARTS = {"stock", "hold", "pile", "rack", "lines", "forks"};
 
     private String sig(Company c, String part) {
         StringBuilder b = new StringBuilder();
@@ -111,6 +111,7 @@ final class FactoryYard {
                 b.append(c.work.stock.size());
             }
             case "hold" -> b.append(less(c.hold, m.haul.away(c)));
+            case "pile" -> b.append(c.pile);
             case "rack" -> b.append(c.work.rack);
             case "lines" -> {
                 for (int line = 2; line <= FactoryLayout.lines(c.stage); line++) {
@@ -127,6 +128,7 @@ final class FactoryYard {
         return switch (part) {
             case "stock" -> drawStock(c, w);
             case "hold" -> drawHold(c, w);
+            case "pile" -> drawPile(c, w);
             case "rack" -> drawRack(c, w);
             case "lines" -> drawLines(c, w);
             default -> drawForks(c, w);
@@ -197,6 +199,14 @@ final class FactoryYard {
         HallLayout.Site s = c.site;
         float yaw = s.yaw(0);
         stack(out, w, s, yaw, list(less(c.hold, m.haul.away(c))), FactoryLayout.HOLD_SLOTS, FactoryLayout.HOLD_HIGH);
+        return out;
+    }
+
+    /** 1번 라인 ④: the finished pallets waiting either side of the scale. */
+    private List<Entity> drawPile(Company c, World w) {
+        List<Entity> out = new ArrayList<>();
+        HallLayout.Site s = c.site;
+        stack(out, w, s, s.yaw(0), list(c.pile), FactoryLayout.PILE_SLOTS, FactoryLayout.PILE_HIGH);
         return out;
     }
 

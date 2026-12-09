@@ -341,7 +341,14 @@ class FactoryTest {
             // the piles' places are inside their zones
             for (double[] p : FactoryLayout.STOCK_SLOTS) assertTrue(p[0] > FactoryLayout.STOCK_X0 && p[0] < FactoryLayout.STOCK_X1 + 1 && p[1] > FactoryLayout.STOCK_Z0 && p[1] < FactoryLayout.STOCK_Z1 + 1);
             for (double[] p : FactoryLayout.YARD_SLOTS) assertEquals("minecraft:barrier", blocks.get((int) Math.floor(p[0]) + ",0," + (int) Math.floor(p[1])));
-            for (double[] p : FactoryLayout.HOLD_SLOTS) assertEquals("minecraft:barrier", blocks.get((int) Math.floor(p[0]) + ",0," + (int) Math.floor(p[1])));
+            // the 적재 임시 보관 has no barriers (forklifts drive in among its pallets); its floor still takes the clicks
+            for (double[] p : FactoryLayout.HOLD_SLOTS) {
+                int x = (int) Math.floor(p[0]), z = (int) Math.floor(p[1]);
+                assertNull(blocks.get(x + ",0," + z), "nothing to bump into at the hold " + x + "," + z);
+                assertTrue(l.stations().stream().anyMatch(t -> t.role() == FactoryLayout.Role.HOLD && t.x() == x && t.z() == z));
+            }
+            // 1번 라인 ④'s pile stands on the scale's own barriers
+            for (double[] p : FactoryLayout.PILE_SLOTS) assertEquals("minecraft:barrier", blocks.get((int) Math.floor(p[0]) + ",0," + (int) Math.floor(p[1])));
             // the banner
             assertTrue(l.labels().stream().anyMatch(t -> t.text().contains("금빛농산") && t.scale() >= 4));
             assertTrue(FactoryLayout.roof(15) > FactoryLayout.roof(FactoryLayout.BX0), "a gable");

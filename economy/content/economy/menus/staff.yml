@@ -1,5 +1,6 @@
-# /직원: 내 공장 직원 목록 (한 명에 한 칸, 클릭 = 그 직원 화면). 위 = 안내 · 고용 공고, 아래 = 숙소 늘리기 · 닫기
-# 직원이 없으면 목록 첫 칸에 안내 한 줄, 고용 공고가 반짝임. 고용 · 숙소는 두 번 클릭해 확정
+# /직원: 내 공장 직원 목록 (한 명에 한 칸, 쉬프트 + 우클릭 두 번 = 해고). 위 = 안내 · 고용 공고, 아래 = 숙소 늘리기 ·
+# 사무실로 · 모두 대기로 · 닫기 (배경의 버튼 칸 네 개에 하나씩). 직원이 없으면 목록 첫 칸에 안내 한 줄, 고용 공고가 반짝임.
+# 고용 · 숙소 · 모두 대기로는 두 번 클릭해 확정
 # 배경은 인물 도감과 같음 (economy:gui/people). 자리표시자: {have} 직원 수 · {all} 숙소 칸
 staff:
   title: "<#f0e2b0>직원 <#b9a6d6>· {have}/{all}"
@@ -11,7 +12,7 @@ staff:
     - "LLLLLLLLL"
     - "LLLLLLLLL"
     - "LLLLLLLLL"
-    - "R.......X"
+    - "R.O...A.X"
   list: L
   buttons:
     I:
@@ -34,35 +35,14 @@ staff:
       icon: stsv:gui/house
       material: RED_BED
       name: "<yellow>숙소 늘리기"
-
-# 직원 한 명: 위 = 직원 카드, 아래 = 목록 · 해고 (두 번 클릭) · 닫기
-# 배경은 경매 입찰과 같음 (economy:gui/auction_bid). 자리표시자: {name} 직원 이름
-staff_worker:
-  title: "<#f0e2b0>직원 <#b9a6d6>· {name}"
-  rows: 4
-  background: economy:gui/auction_bid
-  layout:
-    - "....S...."
-    - "........."
-    - "....T...."
-    - "B.......X"
-  buttons:
-    S:
-      action: ""
-      material: PLAYER_HEAD
-      name: "<white>{name}"
-    T:
-      action: "staff:fire"
-      icon: economy:gui/cancel
-      material: BARRIER
-      name: "<red>해고"
-    B:
-      action: "staff:back"
+    O:
+      action: "staff:office"
       icon: economy:gui/back
       material: ARROW
-      name: "<white>직원 목록"
-    X:
-      action: close
-      icon: stsv:gui/exit
-      material: OAK_DOOR
-      name: "<red>닫기"
+      name: "<white>사무실로"
+    A:
+      action: "staff:unplace"
+      icon: economy:gui/cancel
+      material: BARRIER
+      name: "<white>모두 대기로"
+

@@ -477,6 +477,33 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
      * The company /회사 means for this player: with two, the one whose lot they stand on, else the one they last touched
      * (a station, /회사 1공장 · 2공장).
      */
+    /** /직원's 사무실로: the 사무실 screen of the factory the boss is at. */
+    public void openOffice(Player p) {
+        Company c = current(p);
+        if (c == null) p.sendMessage(Lang.msg("factory.none"));
+        else offices.open(p, c);
+    }
+
+    /** /직원's 모두 대기로: every worker of this boss off their place (both factories). */
+    public void unplaceAll(UUID boss) {
+        for (Company c : java.util.Arrays.stream(new Company[]{companies.get(boss), second(boss)}).filter(java.util.Objects::nonNull).toList()) {
+            if (c.more.keySet().removeIf(k -> k.startsWith("post."))) changed(c);
+        }
+    }
+
+    /** Where this worker stands: {line, role} of the factory the boss is at, or null at 대기. */
+    public String[] placeOf(dev.stsv.economy.staff.Worker w) {
+        for (Company c : new Company[]{companies.get(w.owner()), second(w.owner())}) {
+            if (c == null) continue;
+            String v = c.more.get(FactoryStaff.postKey(w.id()));
+            if (v == null) continue;
+            int colon = v.indexOf(':');
+            if (colon <= 0) continue;
+            return new String[]{v.substring(0, colon), FactoryStaff.roleName(v.substring(colon + 1))};
+        }
+        return null;
+    }
+
     Company current(Player p) {
         UUID u = p.getUniqueId();
         Company one = companies.get(u), two = second(u);
@@ -1460,7 +1487,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         FactoryWork w = c.work;
         long raw = spec.raw(c.job, w.order, base);
         if (w.order.mixed()) {
-            FactoryWork.Pick pick = FactoryWork.pickMixed(w.stock, mixable.getOrDefault(c.job, Set.of()), base, raw);
+            FactoryWork.Pick pick = mixedPick(c, w.stock, raw);
             if (pick == null) {
                 long have = 0;
                 for (Map.Entry<String, Integer> e : w.stock.entrySet()) {
@@ -1896,6 +1923,10 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         final List<String> loads = new ArrayList<>();
         /** when the last one went up (the next waits a moment: the forks are lowered to it) */
         long picked;
+        /** set down at the 적재 임시 보관 just now: nothing is picked up there again until the forks leave it */
+        boolean stashed;
+        /** a finished pallet from ④ is on the forks (it may go to the 적재 임시 보관 or the 출하장) */
+        boolean fromLine;
         /** the forklift has left its bay (driving back in parks it) */
         boolean out;
         int trips;
@@ -2114,7 +2145,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     private void pallet(Player p, Company c) {
         FactoryWork w = c.work;
         if (!w.busy()) {
-            HudModule.flash(p, Lang.mm("factory.pallet-empty"));
+            HudModule.flash(p, !c.pile.isEmpty() && forkliftReady() ? Lang.mm("factory.forklift-go") : Lang.mm("factory.pallet-empty"));
             return;
         }
         if (!w.full()) {
@@ -2227,7 +2258,10 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             int[] bay = s.box(new HallLayout.Box(FactoryLayout.FORK_X0, -1, FactoryLayout.AISLE_Z0, FactoryLayout.FORK_X1, 3, FactoryLayout.AISLE_Z1));
             boolean inBay = in(l, bay);
             if (!inBay) c.out = true;
+            int[] hold = holdBox(s);
+            if (!in(front, hold)) c.stashed = false;
             if (c.loaded() && (in(l, ship) || in(front, ship))) ship(c, p);
+            else if (c.fromLine && in(front, hold)) stash(c, p);
             else if (!c.loaded() && c.out && inBay) {
                 p.playSound(p.getLocation(), Sound.BLOCK_IRON_TRAPDOOR_CLOSE, 0.8f, 0.7f);
                 HudModule.flash(p, Lang.mm("factory.forklift-parked", "trips", c.trips));
@@ -2246,27 +2280,128 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         Company co = c.company;
         HallLayout.Site s = co.site;
         String got = null;
-        if (co.work.busy() && co.work.full() && !c.loads.contains(LINE1)) {
+        if (co.work.busy() && co.work.full()) {
             HallLayout.Point pt = FactoryLayout.palletPoint(1);
             double[] at = s.at(pt.x(), pt.y(), pt.z());
             double dx = front.getX() - at[0], dz = front.getZ() - at[2];
             if (dx * dx + dz * dz < 2.2 * 2.2 && Math.abs(front.getY() - at[1]) < 2.5) got = LINE1;
         }
-        if (got == null && !co.hold.isEmpty()) {
-            int[] hb = s.box(new HallLayout.Box(FactoryLayout.HOLD_X0 - 2, -1, FactoryLayout.HOLD_Z0 - 2, FactoryLayout.HOLD_X1 + 2, 3, FactoryLayout.HOLD_Z1 + 1));
-            if (in(front, hb)) got = takeHeld(co);
+        if (got == null && !co.pile.isEmpty()) {
+            HallLayout.Point pt = FactoryLayout.palletPoint(1);
+            double[] at = s.at(pt.x(), pt.y(), pt.z());
+            double dx = front.getX() - at[0], dz = front.getZ() - at[2];
+            if (dx * dx + dz * dz < 3.2 * 3.2 && Math.abs(front.getY() - at[1]) < 2.5) {
+                got = co.pile.keySet().iterator().next();
+                take(co.pile, got);
+                changed(co);
+                c.fromLine = true;
+            }
         }
+        if (got == null && !co.hold.isEmpty() && !c.stashed && !c.fromLine && in(front, holdBox(s))) got = takeHeld(co);
         if (got == null) return;
+        if (got.equals(LINE1)) {
+            // off the scale at once: the line starts the next pallet while this one rides on the forks
+            int q = quality(co, co.work.hits, co.work.batches, 1);
+            String id = FactorySpec.palletId(co.job, co.work.loaded, q);
+            if (q == FactorySpec.LUXURY) luxury(co, co.work.loaded);
+            co.work.ship(id);
+            if (!co.work.takeOut(id)) {
+                changed(co);
+                refreshStack(co);
+                return;
+            }
+            changed(co);
+            c.fromLine = true;
+            got = id;
+            refreshStack(co);
+        }
         c.loads.add(got);
         c.since = now();
         c.picked = now();
         showLoads(c, front);
-        if (got.equals(LINE1)) dropStack(co.owner);
-        else yard.refresh(co);
+        yard.refresh(co);
         p.playSound(front, Sound.BLOCK_PISTON_EXTEND, 0.8f, 0.6f);
         p.playSound(front, Sound.BLOCK_CHAIN_PLACE, 0.8f, 0.8f);
         HudModule.flash(p, c.loads.size() == 1 ? Lang.mm("factory.forklift-loaded")
                 : Lang.mm("factory.forklift-more", "n", c.loads.size(), "max", FactoryHaul.FORKS));
+    }
+
+    /** How many pallets the pile at 1번 라인's ④ holds; more go straight to the 적재 임시 보관. */
+    static final int PILE_MAX = FactoryLayout.PILE_SLOTS.size() * FactoryLayout.PILE_HIGH;
+
+    /**
+     * 1번 라인's finished pallet off the scale onto the pile beside it (the line starts the next one); with 직원 on
+     * shift the pile goes to the 적재 임시 보관 one a second, their forklift fetching each.
+     */
+    private void pileUp(Company c) {
+        FactoryWork w = c.work;
+        boolean staffed = staffed(c);
+        if (staffed && !c.pile.isEmpty()) {
+            String id = c.pile.keySet().iterator().next();
+            take(c.pile, id);
+            c.hold.merge(id, 1, Integer::sum);
+            haul.finished(c, 1, id);
+            changed(c);
+            yard.refresh(c);
+        }
+        if (staffed || !w.busy() || !w.full() || lifting(c)) return;
+        for (Gauging g : gauges.values()) if (g.company == c) return;
+        int q = quality(c, w.hits, w.batches, 1);
+        String id = FactorySpec.palletId(c.job, w.loaded, q);
+        if (q == FactorySpec.LUXURY) luxury(c, w.loaded);
+        w.ship(id);
+        if (w.takeOut(id)) (c.piled() < PILE_MAX ? c.pile : c.hold).merge(id, 1, Integer::sum);
+        changed(c);
+        refreshStack(c);
+        yard.refresh(c);
+        Location at = stationLoc(c, FactoryLayout.Role.PALLET);
+        if (at != null) at.getWorld().playSound(at, Sound.BLOCK_WOOD_PLACE, 0.8f, 0.8f);
+    }
+
+    private static void take(Map<String, Integer> counts, String id) {
+        int n = counts.getOrDefault(id, 0);
+        if (n <= 1) counts.remove(id);
+        else counts.put(id, n - 1);
+    }
+
+    /** Where the forks reach the 적재 임시 보관 (to pick up or to set down). */
+    private static int[] holdBox(HallLayout.Site s) {
+        return s.box(new HallLayout.Box(FactoryLayout.HOLD_X0 - 2, -1, FactoryLayout.HOLD_Z0 - 2, FactoryLayout.HOLD_X1 + 2, 3, FactoryLayout.HOLD_Z1 + 1));
+    }
+
+    /**
+     * Line 1's finished pallet (and whatever is on top of it) set down at the 적재 임시 보관: the boss's own ④ into
+     * the hold, like the 직원 do; the 직원's forklifts take it on to the 출하장 later.
+     */
+    private void stash(Carry c, Player p) {
+        Company co = c.company;
+        if (companies.get(co.owner) != co) return;
+        int done = 0;
+        for (String held : c.loads) {
+            if (!held.equals(LINE1)) {
+                co.hold.merge(held, 1, Integer::sum);
+                done++;
+            } else if (co.work.full()) {
+                int q = quality(co, co.work.hits, co.work.batches, 1);
+                String id = FactorySpec.palletId(co.job, co.work.loaded, q);
+                if (q == FactorySpec.LUXURY) luxury(co, co.work.loaded);
+                co.work.ship(id);
+                if (co.work.takeOut(id)) co.hold.merge(id, 1, Integer::sum);
+                done++;
+            }
+        }
+        changed(co);
+        c.loads.clear();
+        c.fromLine = false;
+        c.shown.forEach(Entity::remove);
+        c.shown.clear();
+        c.since = now();
+        c.stashed = true;
+        p.playSound(p.getLocation(), Sound.BLOCK_PISTON_CONTRACT, 0.8f, 0.6f);
+        p.playSound(p.getLocation(), Sound.BLOCK_WOOD_PLACE, 0.9f, 0.8f);
+        HudModule.flash(p, Lang.mm("factory.forklift-stashed", "n", done));
+        refreshStack(co);
+        yard.refresh(co);
     }
 
     /** The pallets on the forks drawn again (one more went up). */
@@ -2332,6 +2467,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         }
         if (done > 1) HudModule.flash(p, Lang.mm("factory.shipped-many", "n", done));
         c.loads.clear();
+        c.fromLine = false;
         c.shown.forEach(Entity::remove);
         c.shown.clear();
         c.since = now();
@@ -2372,6 +2508,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             if (back) changed(co);
         }
         c.loads.clear();
+        c.fromLine = false;
         refreshStack(co);
         yard.refresh(co);
     }
@@ -2644,6 +2781,8 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
                 lineStep(c, spec.stage(c.stage), line);
             }
         }
+        // 1번 라인 ④: a finished pallet goes on the pile beside the scale, so the line never waits for the forklift
+        for (Company c : companies.values()) if (standing(c) && !building(c.owner)) pileUp(c);
         // the 직원 drive the forklift whenever it is free: ④ → 적재 임시 보관 → 출하장
         haul.second(companies.values());
         staff.tick(companies.values());
@@ -2685,7 +2824,13 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     boolean lineRuns(Company c, int line) {
         if (line <= 1) return true;
         FactorySpec.Stage st = spec.stage(c.stage);
-        return line <= FactoryLayout.lines(c.stage) && st.awayHours() > 0 && !c.paused && standing(c) && staffed(c) && running(c, st);
+        return line <= FactoryLayout.lines(c.stage) && st.awayHours() > 0 && !c.paused && standing(c) && onLine(c, line) && running(c, st);
+    }
+
+    /** Has the boss put anyone at this line? (a line nobody works stands still) */
+    boolean onLine(Company c, int line) {
+        for (FactoryStaff.Post p : staff.crew(c).keySet()) if (p.line() == line) return true;
+        return false;
     }
 
     /** Line 2 (kept for callers): does it run now? */
@@ -3027,9 +3172,9 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         return staffed(c) ? staff.at(c, line, role) : null;
     }
 
-    /** Does this company's line have staff on shift (3단계 자동화 and someone hired, idle)? */
+    /** Does this company have staff at work (3단계 자동화 and someone the boss put at a place)? */
     boolean staffed(Company c) {
-        return spec.stage(c.stage).awayHours() > 0 && eco.staff() != null && !eco.staff().shift(c.boss).isEmpty();
+        return spec.stage(c.stage).awayHours() > 0 && eco.staff() != null && !staff.crew(c).isEmpty();
     }
 
     /**
@@ -3234,6 +3379,19 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     }
 
     /** What the next pallet of the order takes from the stock, or null when the stock is short. */
+    /**
+     * A 모듬 팔레트's goods from the stock: first leaving alone what this kind's 특산 팔레트 (기본 · 중급 · 고급) are made
+     * of, and only if the rest is not enough, those too.
+     */
+    private FactoryWork.Pick mixedPick(Company c, Map<String, Integer> stock, long raw) {
+        Set<String> all = mixable.getOrDefault(c.job, Set.of());
+        FactorySpec.Kind k = spec.kinds().get(c.job);
+        Set<String> free = new java.util.HashSet<>(all);
+        if (k != null) for (FactorySpec.Basic b : new FactorySpec.Basic[]{k.basic(), k.mid(), k.high()}) if (b != null) free.removeAll(b.inputs().keySet());
+        FactoryWork.Pick pick = free.size() < all.size() ? FactoryWork.pickMixed(stock, free, base, raw) : null;
+        return pick != null ? pick : FactoryWork.pickMixed(stock, all, base, raw);
+    }
+
     private Map<String, Integer> picks(Company c, long raw) {
         FactoryWork w = c.work;
         if (w.order == null) return null;
@@ -3245,7 +3403,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             Map<String, Integer> own = new java.util.TreeMap<>(w.stock);
             own.remove(IMPORT);
             FactoryWork.Pick pick = rest <= 0 ? new FactoryWork.Pick(Map.of(), 0)
-                    : FactoryWork.pickMixed(own, mixable.getOrDefault(c.job, Set.of()), base, rest);
+                    : mixedPick(c, own, rest);
             if (pick == null) return null;
             Map<String, Integer> take = new LinkedHashMap<>(pick.take());
             if (crates > 0) take.put(IMPORT, crates);

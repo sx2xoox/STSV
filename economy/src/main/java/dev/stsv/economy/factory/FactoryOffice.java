@@ -148,6 +148,7 @@ final class FactoryOffice {
                     ? Lang.item("factory.oi-line2-busy", "line", n, "product", spec.productName(c.job, lw.loaded), "done", lw.processed, "all", lw.batches)
                     : Lang.item("factory.oi-line2-idle", "line", n));
         }
+        if (c.piled() > 0) line.add(Lang.item("factory.oi-line-pile", "count", c.piled()));
         if (c.held() > 0) line.add(Lang.item("factory.oi-line-hold", "count", c.held()));
         if (FactoryLayout.lines(c.stage) < 3) line.add(Lang.item("factory.oi-line-more", "stage", FactoryLayout.lineStage(FactoryLayout.lines(c.stage) + 1),
                 "line", FactoryLayout.lines(c.stage) + 1));

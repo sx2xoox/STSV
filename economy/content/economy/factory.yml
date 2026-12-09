@@ -158,9 +158,19 @@ staff:
   max: 0.95
   luxury: 0.01
   hire: 150000
-  dorm: { base: 3, max: 8, price: 500000 }
+  dorm: { base: 3, max: 20, price: 500000 }
   roll: { lo: 0.1, hi: 1.0, power: 2.0 }
-  # 얼굴 (직원 스킨: tools/assetgen/economy_bus_skins.py WORKER_NPCS) · 이름 앞말. 이름 = "<label> <성>씨" (예전 직원도 이 표대로 보임)
+  # 이름 = "<칭호> <성>씨": 칭호는 세 능력치 평균이 이 값 이상인 것 중 가장 높은 것 (예전 직원도 서버 켤 때 이 표대로 바뀜)
+  titles:
+    견습생: 0
+    신입: 0.25
+    생산직: 0.38
+    숙련공: 0.5
+    베테랑: 0.62
+    반장: 0.74
+    공장장급: 0.84
+    명장: 0.92
+  # 얼굴 (직원 스킨: tools/assetgen/economy_bus_skins.py WORKER_NPCS). label 은 이제 이름에 안 씀 (칭호 표가 정함)
   faces:
     trucker_1: { skin: "economy:entity/bus/worker_line_1", label: "생산직" }
     trucker_2: { skin: "economy:entity/bus/worker_pack_1", label: "포장 담당" }

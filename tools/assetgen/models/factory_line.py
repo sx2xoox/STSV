@@ -17,6 +17,8 @@ over barrier blocks (the barriers take the clicks and the bumps, the models give
     factory_ship_rack      출하 랙: a short orange rack outside the shutter, wrapped pallets on it
     factory_robot_arm      자동화동: a yellow six-axis robot arm on a base (two of them)
     factory_packer         자동화동: a boxed packing robot with a window and a stack light
+    factory_sofa[_old|_smart], factory_coffee_table[_old|_smart], factory_bookcase, factory_coffee_bar,
+    factory_floor_lamp[_old|_smart], factory_plant[_old]: 사무실 가구 (FactoryLayout.officeRoom)
     factory_extinguisher   소화기: a red ABC extinguisher (gauge, black valve and lever, hose to a nozzle) in a steel
                            floor stand, a red "소화기" board on a post over it
 
@@ -644,6 +646,160 @@ def extinguisher():
     return L.m
 
 
+# ================================================================================================
+# 사무실 가구 (FactoryLayout.officeRoom): each its own prop over barriers, drawn in the lot's frame round its point
+# ================================================================================================
+
+def sofa(kind=""):
+    """A three-seat sofa 4 blocks long along x, its back to -z (the front wall): base, three seat and back cushions,
+    rolled arms, short legs. kind: "_old" a worn brown one with a patch, "" grey fabric, "_smart" black leather."""
+    L = Lz("factory_sofa" + kind, gui=0.15)
+    body, cush, leg = {
+        "_old": (Paint("bean", 1, "weave"), Paint("bean", 2, "weave"), WOOD_D),
+        "_smart": (Paint("leather", 0, noise=0.02), Paint("leather", 1, noise=0.02), STEEL_L),
+    }.get(kind, (Paint("test_grey", 1, "weave"), Paint("test_grey", 2, "weave"), BLACK))
+    L.group("sofa")
+    L.box("base", (-30, 2, -6), (30, 7, 7), body)
+    L.box("back", (-30, 7, -7), (30, 17, -3), body)
+    for i in range(3):
+        x0 = -27 + i * 18
+        L.box("seat", (x0 + 0.25, 7, -3), (x0 + 17.75, 9.5, 7), cush)
+        L.box("pillow", (x0 + 0.5, 9.5, -3), (x0 + 17.5, 16, -1), cush)
+    for sx in (-1, 1):
+        x0, x1 = (-32, -27) if sx < 0 else (27, 32)
+        L.box("arm", (x0, 2, -7), (x1, 12, 7), body)
+        L.box("arm_top", (x0 - 0.25, 12, -6.5), (x1 + 0.25, 13, 6.5), cush)
+        for z in (-6, 5):
+            L.box("leg", (x0 + 1, 0, z), (x0 + 2.5, 2, z + 1.5), leg)
+    if kind == "_old":
+        L.box("patch", (-8, 9.5, 2), (-3, 9.75, 6), Paint("fabric_red", 1, "weave"))
+    return L.m
+
+
+def coffee_table(kind=""):
+    """A low table 2 blocks across: a top, a shelf under it with magazines, four legs; a mug and a tray on it."""
+    L = Lz("factory_coffee_table" + kind, gui=0.25)
+    top = {"_old": Paint("wood", 1, "planks", axis="x", width=4), "_smart": Paint("glass", 3, noise=0.01)}.get(kind, Paint("wood_dark", 2, "planks", axis="x", width=4))
+    leg = STEEL_L if kind == "_smart" else WOOD_D
+    L.group("table")
+    L.box("top", (-15, 7, -7), (15, 8.5, 7), top)
+    L.box("shelf", (-13, 2, -6), (13, 3, 6), leg)
+    for x in (-14, 12.5):
+        for z in (-6.5, 5):
+            L.box("leg", (x, 0, z), (x + 1.5, 7, z + 1.5), leg)
+    L.box("magazine", (-10, 3, -4), (-2, 3.5, 2), Paint("police_blue", 2, noise=0))
+    L.box("magazine", (-8, 3.5, -3), (0, 4, 3), Paint("signal_red", 2, noise=0))
+    L.box("tray", (2, 8.5, -4), (10, 9, 3), Paint("steel", 3, noise=0))
+    L.box("mug", (4, 9, -2), (6.5, 12, 0.5), WHITE)
+    L.box("mug", (7, 9, 0), (9.5, 12, 2.5), Paint("signal_red", 3, noise=0))
+    L.box("book", (-12, 8.5, 1), (-5, 9.5, 6), Paint("bottle_green", 2, noise=0))
+    return L.m
+
+
+def bookcase():
+    """A bookcase 4 blocks long along z, 3 high, its back to +x (the wall): side panels, four shelves, rows of books
+    in many colours leaning a little, binders, a trophy and a plant on top."""
+    L = Lz("factory_bookcase", gui=0.12)
+    wood = Paint("wood_dark", 2, "grain", axis="y")
+    L.group("case")
+    L.box("back", (5, 0, -32), (7, 46, 32), Paint("wood_dark", 1, "planks", axis="z", width=4))
+    for z in (-32, 30):
+        L.box("side", (-7, 0, z), (7, 46, z + 2), wood)
+    for y in (0, 11, 22, 33, 44):
+        L.box("shelf", (-7, y, -30), (7, y + 2, 30), wood)
+    colours = [("police_blue", 2), ("signal_red", 1), ("bottle_green", 2), ("cream", 3), ("wine", 2), ("hazard", 2), ("soot", 2), ("bean", 2)]
+    L.group("books")
+    for r, y in enumerate((2, 13, 24, 35)):
+        z = -29.5
+        i = r * 3
+        while z < 26:
+            w = 2 + (i * 7) % 3
+            h = 7 + (i * 5) % 3
+            if (i + r) % 5 == 4:
+                z += 3                       # a gap: a few books gone
+            else:
+                L.box("book", (-5 + (i % 2), y, z), (5, y + h, z + w * 1.5), Paint(*colours[i % len(colours)], noise=0.02))
+                z += w * 1.5 + 0.25
+            i += 1
+    L.box("binders", (-5, 24, 18), (5, 33, 28), Paint("police_blue", 3, noise=0, decal=marks(Rule("side", ("car_white", 3), y=(0.55, 0.75), z=(0.1, 0.9)))))
+    L.group("top")
+    L.box("trophy_base", (-2, 46, -20), (2, 48, -16), Paint("wood_dark", 1))
+    L.box("trophy", (-1.5, 48, -19.5), (1.5, 54, -16.5), Paint("gold", 2, noise=0))
+    _round(L, "pot", 0, 18, 6, 46, 52, POT)
+    for (z, h) in ((18, 62), (16, 58), (20, 59)):
+        L.box("leaf", (-2, 51, z - 2), (2, h, z + 2), LEAF)
+    return L.m
+
+
+def coffee_bar():
+    """The coffee corner 3 blocks long along z, its back to +x: a cabinet counter with doors, a stone top, an espresso
+    machine (portafilter, steam wand, cup tray), a grinder, an electric kettle, a stack of cups, mugs on a rack."""
+    L = Lz("factory_coffee_bar", gui=0.15)
+    L.group("counter")
+    L.box("cabinet", (-6, 0, -24), (7, 13, 24),
+          Paint("wood", 2, "planks", axis="y", width=4, decal=marks(Rule("side", ("steel", 3), y=(0.55, 0.65), z=(0.31, 0.35)), Rule("side", ("steel", 3), y=(0.55, 0.65), z=(0.65, 0.69)))))
+    L.box("plinth", (-5, 0, -23.5), (6, 1, 23.5), BLACK)
+    L.box("top", (-7, 13, -24.5), (7, 15, 24.5), Paint("stone", 3, "speckle"))
+    L.group("espresso")   # at z -12
+    L.box("body", (-3, 15, -19), (6, 27, -7), Paint("steel", 3, "grain", axis="y", noise=0))
+    L.box("top_tray", (-3, 27, -19), (6, 28, -7), Paint("steel", 2, "metal"))
+    L.box("panel", (-3.25, 21, -18), (-3, 26, -8), Paint("soot", 1, noise=0))
+    L.box("lamp", (-3.5, 24, -14), (-3.25, 25, -12), LAMP_G)
+    L.box("group_head", (-5, 18, -14.5), (-3, 20, -11.5), Paint("steel", 3, noise=0))
+    L.box("portafilter", (-8, 17, -13.5), (-3, 18, -12.5), BLACK)
+    L.box("drip_tray", (-6, 15, -16), (-3, 15.75, -9), Paint("steel", 2, "metal"))
+    L.box("cup", (-5.5, 15.75, -14), (-3.5, 17.5, -12), WHITE)
+    L.box("wand", (-5, 15.75, -8.5), (-4, 21, -7.5), Paint("steel", 3, noise=0))
+    for z in (-18, -15, -11):
+        L.box("cup_top", (-1, 28, z), (1.5, 30, z + 2.5), WHITE)
+    L.group("grinder")
+    L.box("base", (-2, 15, -5), (4, 21, 0), BLACK)
+    L.box("hopper", (-1, 21, -4), (3, 27, -1), Paint("glass", 2, noise=0.02, decal=marks(Rule("side", ("bean", 1), y=(0.0, 0.6)))))
+    L.group("kettle")
+    L.box("kettle_base", (-2, 15, 5), (3, 16, 10), BLACK)
+    L.box("kettle", (-1.5, 16, 5.5), (2.5, 22, 9.5), Paint("car_white", 3, noise=0))
+    L.box("handle", (2.5, 17, 6.75), (3.5, 21.5, 8.25), BLACK)
+    L.box("spout", (-3, 20, 7), (-1.5, 21, 8), Paint("car_white", 3, noise=0))
+    L.group("cups")
+    L.box("cups", (-3, 15, 13), (0, 22, 16), Paint("paper", 3, "grain", axis="y"))
+    L.box("rack", (4, 15, 13), (5, 24, 22), STEEL_L)
+    for i, y in enumerate((16, 19.5)):
+        for j, z in enumerate((14, 18)):
+            L.box("mug", (1.5, y, z), (4, y + 3, z + 3), Paint(("signal_red", "police_blue", "hazard", "bottle_green")[i * 2 + j], 2, noise=0))
+    L.box("sugar", (-4, 15, 19), (-1, 18, 22), Paint("cream", 3, noise=0))
+    return L.m
+
+
+def floor_lamp(kind=""):
+    """A standing lamp: a round foot, a thin pole, a glowing drum shade."""
+    L = Lz("factory_floor_lamp" + kind, gui=0.3)
+    metal = STEEL_L if kind == "_smart" else Paint("brass", 2, noise=0) if kind == "" else Paint("iron", 1, noise=0.05)
+    L.group("lamp")
+    _round(L, "foot", 0, 0, 9, 0, 1, metal)
+    L.box("pole", (-0.6, 1, -0.6), (0.6, 26, 0.6), metal)
+    _oct(L, "shade", (0, 0), 9, 26, 34, Paint("cream", 3, noise=0.02, light=False, glow=True), fine=True)
+    L.box("bulb", (-1.5, 27, -1.5), (1.5, 29, 1.5), LAMP_Y)
+    return L.m
+
+
+def plant(kind=""):
+    """A potted plant on the floor: a ceramic pot with soil, a trunk, broad leaves at different heights (kind "_old":
+    a dried-out one in a cracked clay pot)."""
+    L = Lz("factory_plant" + kind, gui=0.3)
+    L.group("pot")
+    pot = POT if kind == "_old" else Paint("car_white", 3, noise=0.01)
+    _oct(L, "pot", (0, 0), 10, 0, 10, pot, fine=True)
+    L.box("soil", (-4, 9.5, -4), (4, 10, 4), Paint("soil", 1, "speckle"))
+    leaf = Paint("bean", 2, "speckle") if kind == "_old" else LEAF
+    L.group("plant")
+    L.box("trunk", (-0.75, 10, -0.75), (0.75, 26, 0.75), Paint("bark", 1, "grain", axis="y"))
+    for (x, y, z, w) in ((-4, 15, 0, 5), (3, 18, -2, 5), (0, 22, 3, 6), (-2, 26, -3, 6), (2, 28, 1, 5), (0, 31, 0, 4)):
+        L.box("leaf", (x - w / 2, y, z - w / 2), (x + w / 2, y + 1.5, z + w / 2), leaf)
+    if kind != "_old":
+        L.box("leaf_up", (-1.5, 26, -1.5), (1.5, 34, 1.5), leaf)
+    return L.m
+
+
 ALL = {
     "factory_stock_rack": stock_rack,
     "factory_hopper": hopper,
@@ -658,4 +814,17 @@ ALL = {
     "factory_robot_arm": robot_arm,
     "factory_packer": packer,
     "factory_extinguisher": extinguisher,
+    "factory_sofa_old": lambda: sofa("_old"),
+    "factory_sofa": sofa,
+    "factory_sofa_smart": lambda: sofa("_smart"),
+    "factory_coffee_table_old": lambda: coffee_table("_old"),
+    "factory_coffee_table": coffee_table,
+    "factory_coffee_table_smart": lambda: coffee_table("_smart"),
+    "factory_bookcase": bookcase,
+    "factory_coffee_bar": coffee_bar,
+    "factory_floor_lamp_old": lambda: floor_lamp("_old"),
+    "factory_floor_lamp": floor_lamp,
+    "factory_floor_lamp_smart": lambda: floor_lamp("_smart"),
+    "factory_plant_old": lambda: plant("_old"),
+    "factory_plant": plant,
 }

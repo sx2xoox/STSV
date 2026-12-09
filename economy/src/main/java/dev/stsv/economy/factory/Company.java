@@ -34,6 +34,8 @@ public final class Company {
     public FactoryWork line3 = new FactoryWork();
     /** 적재 임시 보관: pallets the 직원 finished (pallet id -> count), waiting for the forklift to the 출하장 */
     public final java.util.Map<String, Integer> hold = new java.util.TreeMap<>();
+    /** 1번 라인 ④ 적재: finished pallets stacked beside the scale while the line goes on (pallet id -> count) */
+    public final java.util.Map<String, Integer> pile = new java.util.TreeMap<>();
     /** the 수출 계약 it took (this week's and any not settled yet) */
     public java.util.List<Contracts.Deal> deals = new java.util.ArrayList<>();
     /** later stages' settings, kept as key=value lines (stsv_company.extra): read by FactoryModule */
@@ -45,12 +47,8 @@ public final class Company {
         else more.remove("line2");
         if (line3.busy()) more.put("line3", line3.encode());
         else more.remove("line3");
-        if (hold.isEmpty()) more.remove("hold");
-        else {
-            StringBuilder h = new StringBuilder();
-            hold.forEach((id, n) -> h.append(h.isEmpty() ? "" : ",").append(id).append('*').append(n));
-            more.put("hold", h.toString());
-        }
+        counts("hold", hold);
+        counts("pile", pile);
         StringBuilder b = new StringBuilder("deals=").append(Contracts.encodeDeals(deals));
         for (var e : more.entrySet()) b.append('\n').append(e.getKey()).append('=').append(e.getValue().replace('\n', ' '));
         return b.toString();
@@ -69,20 +67,8 @@ public final class Company {
         }
         line2 = FactoryWork.decode(more.get("line2"));
         line3 = FactoryWork.decode(more.get("line3"));
-        hold.clear();
-        String h = more.get("hold");
-        if (h != null) {
-            for (String part : h.split(",")) {
-                int star = part.lastIndexOf('*');
-                if (star <= 0) continue;
-                try {
-                    int n = Integer.parseInt(part.substring(star + 1));
-                    if (n > 0) hold.merge(part.substring(0, star), n, Integer::sum);
-                } catch (NumberFormatException ignored) {
-                    // a broken entry: dropped
-                }
-            }
-        }
+        readCounts(more.get("hold"), hold);
+        readCounts(more.get("pile"), pile);
         String b = more.get("boss");
         if (b != null) {
             try {
@@ -91,6 +77,39 @@ public final class Company {
                 boss = owner;
             }
         }
+    }
+
+    /** pallet counts into more as "id*n,id*n" (none: the key goes) */
+    private void counts(String key, java.util.Map<String, Integer> map) {
+        if (map.isEmpty()) {
+            more.remove(key);
+            return;
+        }
+        StringBuilder h = new StringBuilder();
+        map.forEach((id, n) -> h.append(h.isEmpty() ? "" : ",").append(id).append('*').append(n));
+        more.put(key, h.toString());
+    }
+
+    private static void readCounts(String h, java.util.Map<String, Integer> map) {
+        map.clear();
+        if (h == null) return;
+        for (String part : h.split(",")) {
+            int star = part.lastIndexOf('*');
+            if (star <= 0) continue;
+            try {
+                int n = Integer.parseInt(part.substring(star + 1));
+                if (n > 0) map.merge(part.substring(0, star), n, Integer::sum);
+            } catch (NumberFormatException ignored) {
+                // a broken entry: dropped
+            }
+        }
+    }
+
+    /** Pallets stacked at 1번 라인's ④. */
+    public int piled() {
+        int n = 0;
+        for (int v : pile.values()) n += v;
+        return n;
     }
 
     /** A line's work (1 .. 3). */

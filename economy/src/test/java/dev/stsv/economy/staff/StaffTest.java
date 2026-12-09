@@ -71,8 +71,8 @@ class StaffTest {
         assertEquals(1, StaffSpec.level(0));
         assertEquals(10, StaffSpec.level(810));
         assertEquals(30, StaffSpec.level(1e9));
-        assertEquals("생산직 김씨", StaffModule.renamed("운송 담당 김씨", new StaffSpec.Face("trucker_1", null, "생산직")));
-        assertEquals("포장 담당 이씨", StaffModule.renamed("냉동창고 출신 이씨", new StaffSpec.Face("cold_1", null, "포장 담당")));
+        assertEquals("생산직 김씨", StaffModule.renamed("운송 담당 김씨", "생산직"));
+        assertEquals("명장 이씨", StaffModule.renamed("포장 담당 이씨", "명장"));
     }
 
     @Test

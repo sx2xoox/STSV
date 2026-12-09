@@ -191,7 +191,12 @@ public final class FactoryLayout {
     public static final List<double[]> HOLD_SLOTS;
     /** 출하 물품 places: the same, in the yard. */
     public static final List<double[]> YARD_SLOTS;
-    public static final int HOLD_HIGH = 3, YARD_HIGH = 3;
+    public static final int HOLD_HIGH = 3, YARD_HIGH = 3, PILE_HIGH = 3;
+    /** 1번 라인 ④: finished pallets wait either side of the scale (three a side, three high) for a forklift */
+    public static final List<double[]> PILE_SLOTS = List.of(
+            new double[]{LINE_X[0] - 0.5, PALLET_Z - 0.5}, new double[]{LINE_X[0] + 2.5, PALLET_Z - 0.5},
+            new double[]{LINE_X[0] - 0.5, PALLET_Z + 0.5}, new double[]{LINE_X[0] + 2.5, PALLET_Z + 0.5},
+            new double[]{LINE_X[0] - 0.5, PALLET_Z + 1.5}, new double[]{LINE_X[0] + 2.5, PALLET_Z + 1.5});
 
     static {
         List<double[]> s = new ArrayList<>();
@@ -324,7 +329,7 @@ public final class FactoryLayout {
     }
 
     /** Which look of the factory one standing in the world has (Company more "decor"): 8 = the 4 x 3 lot of the owner's drawing, 9 = the same lit, with flat pallet rows (3.175.0), 10 = the office furnished (3.176.0). */
-    public static final String DECOR = "10";
+    public static final String DECOR = "11";
 
     // ------------------------------------------------------------------------------------------ the ground
 
@@ -685,7 +690,7 @@ public final class FactoryLayout {
         for (double[] at : HOLD_SLOTS) {
             int x = (int) Math.floor(at[0]), z = (int) Math.floor(at[1]);
             b.set(x, -1, z, s == 1 ? "minecraft:oak_planks" : "minecraft:polished_andesite");
-            machine(b, st, Role.HOLD, 0, x, x, z, z, 1);
+            st.add(new Station(Role.HOLD, x, -1, z, 0));   // the floor only: forklifts drive in among the pallets
         }
         labels.add(new Label((HOLD_X0 + HOLD_X1 + 1) / 2.0, 3.4, HOLD_Z0 - 0.5, 0, "<white><b>" + Role.HOLD.word + "</b>", 0.9f, 0x88000000, true));
 
@@ -720,7 +725,7 @@ public final class FactoryLayout {
             for (int z = STOCK_Z1 + 2; z <= AISLE_Z0 - 1; z++) b.set(BX0 + 2, -1, z, "minecraft:lime_concrete");
             for (int[] e : new int[][]{{SHUTTER_X0 - 1, BZ0 + 1}, {SHUTTER_X1 + 1, BZ0 + 1}, {BACK_X1 + 2, BZ1 - 1}, {BX0 + 1, BZ0 + 5}}) {
                 b.set(e[0], 0, e[1], "minecraft:barrier");
-                b.prop(e[0] + 0.5, e[1] + 0.5, "factory_extinguisher", e[1] > BZ0 + 2 && e[0] == BX0 + 1 ? 270 : e[1] > 30 ? 180 : 0);
+                b.prop(e[0] + 0.5, e[1] + 0.5, "factory_extinguisher", e[1] > BZ0 + 2 && e[0] == BX0 + 1 ? 90 : e[1] > 30 ? 0 : 180);   // its board faces the room
                 labels.add(new Label(e[0] + 0.5, 1.7, e[1] + 0.5, 0, "<white><b>소화기", 0.45f, 0xCCB01E1E, true));
             }
             labels.add(new Label(BX0 + 0.1, 3.2, 16.0, 270, "<yellow><b>안전 제일</b>", 1.6f, 0xCC2A2A2A, false));
@@ -762,35 +767,29 @@ public final class FactoryLayout {
      */
     private static void officeRoom(B b, List<Label> labels, int s) {
         boolean old = s == 1, smart = s >= 5;
-        // the sofa (its back to the front wall), the rug, the low table
-        String seat = old ? "minecraft:oak_stairs" : smart ? "minecraft:polished_blackstone_stairs" : "minecraft:dark_oak_stairs";
-        for (int x = 25; x <= 28; x++) b.set(x, 0, BZ0 + 1, seat + "[facing=north]");
+        String v = old ? "_old" : smart ? "_smart" : "";
+        String hit = "minecraft:barrier";
+        // the sofa (its back to the front wall), the rug, the low table: 3D pieces over barriers
+        b.fill(25, 0, BZ0 + 1, 28, 0, BZ0 + 1, hit);
+        b.prop(27.0, BZ0 + 1.5, "factory_sofa" + v, 0);
         String rug = old ? "minecraft:brown_carpet" : smart ? "minecraft:light_gray_carpet" : "minecraft:gray_carpet";
         for (int x = 25; x <= 28; x++) for (int z = BZ0 + 2; z <= BZ0 + 4; z++) b.set(x, 0, z, rug);
-        String top = old ? "minecraft:oak_slab[type=bottom]" : smart ? "minecraft:smooth_quartz_slab[type=bottom]" : "minecraft:spruce_slab[type=bottom]";
-        b.set(26, 0, BZ0 + 3, top);
-        b.set(27, 0, BZ0 + 3, top);
-        b.set(29, 0, BZ0 + 1, old ? "minecraft:potted_dead_bush" : "minecraft:potted_bamboo");
-        // the back wall: bookshelves (1단계 one, the rest planks and cobwebs)
-        for (int z = BZ0 + 1; z <= BZ0 + 4; z++)
-            for (int y = 0; y <= 2; y++) {
-                if (old && z > BZ0 + 1) {
-                    if (y == 0) b.set(BX1 - 1, y, z, "minecraft:oak_planks");
-                    continue;
-                }
-                b.set(BX1 - 1, y, z, "minecraft:bookshelf");
-            }
-        if (old) b.set(BX1 - 1, 1, BZ0 + 3, "minecraft:cobweb");
-        // the counter by the door to the hall: the coffee machine, cups, a plant
-        String counter = old ? "minecraft:oak_slab[type=top]" : smart ? "minecraft:smooth_quartz_slab[type=top]" : "minecraft:spruce_slab[type=top]";
-        for (int z = 18; z <= 20; z++) b.set(BX1 - 1, 0, z, counter);
-        b.set(BX1 - 1, 1, 18, "minecraft:lodestone");
-        b.set(BX1 - 1, 1, 20, old ? "minecraft:potted_dead_bush" : "minecraft:potted_flowering_azalea_bush");
+        b.fill(26, 0, BZ0 + 3, 27, 0, BZ0 + 3, hit);
+        b.prop(27.0, BZ0 + 3.5, "factory_coffee_table" + v, 0);
+        b.set(29, 0, BZ0 + 1, hit);
+        b.prop(29.5, BZ0 + 1.5, old ? "factory_plant_old" : "factory_plant", 0);
+        // the back wall: a bookcase
+        b.fill(BX1 - 1, 0, BZ0 + 1, BX1 - 1, 2, BZ0 + 4, hit);
+        b.prop(BX1 - 0.5, BZ0 + 3.0, "factory_bookcase", 0);
+        // the coffee corner by the door to the hall
+        b.fill(BX1 - 1, 0, 18, BX1 - 1, 0, 20, hit);
+        b.prop(BX1 - 0.5, 19.5, "factory_coffee_bar", 0);
         labels.add(new Label(BX1 - 0.5, 2.3, 18.5, 0, "<white>☕", 0.6f, 0x00000000, true));
         // a plant in the corner by the desk, a floor lamp by the door
-        b.set(BX1 - 1, 0, 11, old ? "minecraft:potted_dead_bush" : "minecraft:potted_fern");
-        b.fill(25, 0, 20, 25, 1, 20, old ? "minecraft:oak_fence" : "minecraft:polished_blackstone_wall");
-        b.set(25, 2, 20, "minecraft:lantern[hanging=false]");
+        b.set(BX1 - 1, 0, 11, hit);
+        b.prop(BX1 - 0.5, 11.5, old ? "factory_plant_old" : "factory_plant", 0);
+        b.fill(25, 0, 20, 25, 1, 20, hit);
+        b.prop(25.5, 20.5, "factory_floor_lamp" + v, 0);
         // the board of the week's figures on the back wall, a clock over the sofa
         if (!old) {
             labels.add(new Label(BX1 - 0.1, 2.2, 16.0, 90, "<white><b>생산 현황판</b>\n<gray>이번 주 목표 <green>▮▮▮▮▯\n<gray>무사고 <yellow>365일", 0.6f,
