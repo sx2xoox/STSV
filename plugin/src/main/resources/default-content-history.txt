@@ -1197,6 +1197,7 @@ c6d96386769d195ec9e315cb682fade37a049172 stsv/items/toys.yml
 5a5d45bf0bdeb7e828c1335ad9e1118ad2c823b2 stsv/items/vehicles.yml
 793ca7c0fa4a47d56a58681fbac3e01b8f59ece9 stsv/items/vehicles.yml
 7d86bc8c5935252db7768cd5122a54d123444e73 stsv/items/vehicles.yml
+843bf1c0ccbde925166eaad6eecaadae817769d5 stsv/items/vehicles.yml
 8a0dded9759ce549a5b576155cee4a6819560aee stsv/items/vehicles.yml
 97160ed4e059173285d6887212927efb008bf8d7 stsv/items/vehicles.yml
 9d64e62bbf78a95eacd27db4bb6cbded0cd300a9 stsv/items/vehicles.yml
@@ -1248,6 +1249,7 @@ a09ab4070a3931d1feff942e3f484db4dab1860f stsv/items/vehicles_road.yml
 ddee03687e32422e8b61ab1d74b02dbd55b696fd stsv/items/vehicles_road.yml
 e8621ce185d46443eb303c84cdd154370a2abfef stsv/items/vehicles_road.yml
 ef2faf247a7e808d9d3d7611cfbd0c57ffeeafb7 stsv/items/vehicles_road.yml
+fe49efe48402927706121067f4f213d1243cd40f stsv/items/vehicles_road.yml
 4a5c595f1591ed4e7a6e3deaecc606afafbaf5f5 stsv/items/vehicles_truck5.yml
 dea666f7bf455f7169d1404b42761c1d6fe21cbc stsv/items/vehicles_truck5.yml
 eba6d783837ee3530137405f29041d28c128885f stsv/items/vehicles_truck5.yml
