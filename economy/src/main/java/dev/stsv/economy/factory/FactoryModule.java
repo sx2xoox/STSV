@@ -1984,7 +1984,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         changed(c);
         placing.remove(p.getUniqueId());
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.7f, 1.5f);
-        HudModule.flash(p, Lang.mm("factory.staff-placed", "name", pl.name(), "line", line, "role", Lang.raw("factory.staff-" + (role.equals("load") ? "load" : role))));
+        HudModule.flash(p, Lang.mm("factory.staff-placed", "name", pl.name(), "line", line, "role", FactoryStaff.roleName(role)));
         return true;
     }
 

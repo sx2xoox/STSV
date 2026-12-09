@@ -111,6 +111,16 @@ final class FactoryStaff {
         return null;
     }
 
+    /** A place's name ("투입" · "가공" · "포장" · "적재"). */
+    static String roleName(String role) {
+        return Lang.raw(switch (role) {
+            case "input" -> "factory.staff-input";
+            case "process" -> "factory.staff-process";
+            case "pack" -> "factory.staff-pack";
+            default -> "factory.staff-load";
+        });
+    }
+
     /** A station's role as a place's: ① input, ② process, ③ pack, ④ load (null: no place there). */
     static String role(FactoryLayout.Role r) {
         return switch (r) {

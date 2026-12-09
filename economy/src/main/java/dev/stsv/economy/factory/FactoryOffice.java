@@ -129,7 +129,7 @@ final class FactoryOffice {
             for (int n = 1; n <= FactoryLayout.lines(c.stage); n++) {
                 for (String role : new String[]{"input", "process", "pack", "load"}) {
                     dev.stsv.economy.staff.Worker wk = m.worker(c, n, role);
-                    String where = Lang.raw("factory.staff-" + role);
+                    String where = FactoryStaff.roleName(role);
                     if (wk == null) {
                         line.add(Lang.item("factory.oi-post-empty", "line", n, "role", where));
                         continue;
