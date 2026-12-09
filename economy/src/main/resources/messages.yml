@@ -1590,6 +1590,7 @@ factory:
   announce: "<gold>{player}</gold><gray>님이 <white>{factory}</white> <gold>[{name}]</gold> 을(를) 세웠습니다!"
   error: "<red>공장 오류: {error}"
   not-yours: "<gray>{name} 의 공장이에요."
+  wall-locked: "<gray>공장 건물은 부술 수 없어요."
   move-holding: "<gray>공장을 옮기는 중이에요. 설계도로 새 자리에 지으세요."
   move-ask-free: "<yellow>공장을 걷어 내고 설계도를 돌려받아요 (지은 지 24시간 안이라 무료). 창고 · 랙 · 금고는 그대로."
   move-ask: "<yellow>공장을 걷어 내고 설계도를 돌려받아요. 새 자리에 지을 때 {cost} G. 창고 · 랙 · 금고는 그대로."

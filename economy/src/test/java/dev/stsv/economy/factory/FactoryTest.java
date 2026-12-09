@@ -748,4 +748,27 @@ class FactoryTest {
         List<Integer> arrive = f.getIntegerList("contracts.arrive");
         assertTrue(arrive.size() == 2 && arrive.get(0) <= arrive.get(1) && arrive.get(1) <= 180, "바이어는 3분 안에 와요");
     }
+
+    @Test
+    void theFactoryBuildingIsGuarded() {
+        for (int facing = 0; facing < 4; facing++) {
+            HallLayout.Site site = new HallLayout.Site("world", 100, 64, -200, facing);
+            for (int[] q : new int[][]{{0, 0, 0}, {-24, 5, 47}, {39, -3, 12}, {7, 20, 30}}) {
+                int[] w = site.block(q[0], q[1], q[2]);
+                assertArrayEquals(q, FactoryGuard.local(site, w[0], w[1], w[2]), "facing " + facing);
+            }
+        }
+        for (int stage = 1; stage <= 5; stage++) {
+            Map<Long, String> shape = FactoryGuard.shape(stage);
+            assertTrue(shape.size() > 1000, stage + "단계: " + shape.size());
+            for (String d : shape.values()) assertFalse(FactoryGuard.air(d), d);
+            // the hall's side walls (x -4 and 35) stand all along
+            for (int z = 8; z <= 38; z += 6) {
+                assertTrue(shape.containsKey(FactoryGuard.key(-4, 2, z)) && shape.containsKey(FactoryGuard.key(35, 2, z)), stage + "단계 벽 z " + z);
+            }
+        }
+        assertTrue(FactoryGuard.air("minecraft:air") && FactoryGuard.air("cave_air") && !FactoryGuard.air("minecraft:stairs"));
+        assertNotEquals(FactoryGuard.key(1, 2, 3), FactoryGuard.key(3, 2, 1));
+        assertNotEquals(FactoryGuard.key(-24, -6, 0), FactoryGuard.key(-24, -5, 0));
+    }
 }

@@ -163,6 +163,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     /** the 직원 on the forklift: ④ → 적재 임시 보관 → 출하장 */
     final FactoryHaul haul = new FactoryHaul(this);
     final FactoryBuyer buyer = new FactoryBuyer(this);
+    final FactoryGuard guard = new FactoryGuard(this);
     /** 수입 원자재: one crate's raw value, its price (× value), the most of a 모듬 팔레트 it may fill, how near a 수출항 it is bought */
     private long importValue = 100_000;
     /** 회사 부품 (factory.yml parts) */
@@ -1281,7 +1282,60 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
 
     @EventHandler(ignoreCancelled = true)
     public void onBreak(BlockBreakEvent e) {
-        if (stations.containsKey(Pos.of(e.getBlock()))) e.setCancelled(true);
+        if (stations.containsKey(Pos.of(e.getBlock()))) {
+            e.setCancelled(true);
+            return;
+        }
+        // 공장 건물: nobody breaks it (the boss neither), only an admin
+        if (e.getPlayer().hasPermission("stsv.economy.admin") || !guard.guarded(e.getBlock())) return;
+        e.setCancelled(true);
+        HudModule.flash(e.getPlayer(), Lang.mm("factory.wall-locked"));
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onBlockExplode(org.bukkit.event.block.BlockExplodeEvent e) {
+        e.blockList().removeIf(guard::guarded);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onEntityExplode(org.bukkit.event.entity.EntityExplodeEvent e) {
+        e.blockList().removeIf(guard::guarded);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onPistonPush(org.bukkit.event.block.BlockPistonExtendEvent e) {
+        if (e.getBlocks().stream().anyMatch(guard::guarded)) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onPistonPull(org.bukkit.event.block.BlockPistonRetractEvent e) {
+        if (e.getBlocks().stream().anyMatch(guard::guarded)) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onBurn(org.bukkit.event.block.BlockBurnEvent e) {
+        if (guard.guarded(e.getBlock())) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onDecay(org.bukkit.event.block.LeavesDecayEvent e) {
+        if (guard.guarded(e.getBlock())) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onFade(org.bukkit.event.block.BlockFadeEvent e) {
+        if (guard.guarded(e.getBlock())) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onFlow(org.bukkit.event.block.BlockFromToEvent e) {
+        if (guard.guarded(e.getToBlock())) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onMobChange(org.bukkit.event.entity.EntityChangeBlockEvent e) {
+        if (e.getEntity() instanceof Player) return;
+        if (guard.guarded(e.getBlock())) e.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -2813,6 +2867,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         // the 직원 drive the forklift whenever it is free: ④ → 적재 임시 보관 → 출하장
         haul.second(companies.values());
         buyer.second(companies.values());
+        guard.second(companies.values());
         staff.tick(companies.values());
         belt.tick(companies.values());
         yard.tick(companies.values());
