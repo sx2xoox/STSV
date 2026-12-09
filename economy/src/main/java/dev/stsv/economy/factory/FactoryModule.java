@@ -151,6 +151,8 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     /** the 직원 seen at the lines */
     private final FactoryStaff staff = new FactoryStaff(this);
     private final FactoryBelt belt = new FactoryBelt(this);
+    /** the 직원 on the forklift: ④ → 적재 임시 보관 → 출하장 */
+    final FactoryHaul haul = new FactoryHaul(this);
     /** 수입 원자재: one crate's raw value, its price (× value), the most of a 모듬 팔레트 it may fill, how near a 수출항 it is bought */
     private long importValue = 100_000;
     /** 회사 부품 (factory.yml parts) */
@@ -221,6 +223,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         for (UUID u : new ArrayList<>(previews.keySet())) endPreview(u);
         for (UUID u : new ArrayList<>(gauges.keySet())) endGauge(u, false);
         for (UUID u : new ArrayList<>(carries.keySet())) endCarry(u, null);
+        haul.clearAll();
         staff.clearAll();
         belt.clearAll();
         yard.clearAll();
@@ -827,6 +830,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         }
         gaugesTick();
         carriesTick();
+        haul.frame();
     }
 
     private long ticks;
@@ -1885,10 +1889,13 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         long since = now();
         /** the factory forklift (a temporary vehicle the player drives), or 0: carried on foot (no vehicle model loaded) */
         long forklift;
-        /** a pallet on the forks */
-        boolean loaded;
-        /** that pallet from the 적재 임시 보관 (its id, already out of the hold), or null: line 1's pallet from ④ */
-        String held;
+        /**
+         * the pallets on the forks, bottom first (up to FactoryHaul.FORKS): each one's id, out of the 적재 임시 보관
+         * already, or {@link #LINE1} for line 1's finished pallet from ④ (still counted there until it is shipped)
+         */
+        final List<String> loads = new ArrayList<>();
+        /** when the last one went up (the next waits a moment: the forks are lowered to it) */
+        long picked;
         /** the forklift has left its bay (driving back in parks it) */
         boolean out;
         int trips;
@@ -1905,11 +1912,18 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         Carry(Company company) {
             this.company = company;
         }
+
+        boolean loaded() {
+            return !loads.isEmpty();
+        }
     }
+
+    /** On the forks: line 1's finished pallet from ④ (not an id). */
+    static final String LINE1 = "";
 
     /** Is line 1's finished pallet on the forks now? (then ④ shows nothing and the 직원 leave it) */
     private boolean lifting(Company c) {
-        for (Carry o : carries.values()) if (o.company == c && o.loaded && o.held == null) return true;
+        for (Carry o : carries.values()) if (o.company == c && o.loads.contains(LINE1)) return true;
         return false;
     }
 
@@ -2001,7 +2015,9 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     /** The parked forklift right-clicked: get on it. */
     @EventHandler(priority = EventPriority.LOW)
     public void onForklift(org.bukkit.event.player.PlayerInteractEntityEvent e) {
-        if (!(e.getRightClicked() instanceof org.bukkit.entity.Interaction it)) return;
+        // its seat, or a 직원 driving it (the boss takes over)
+        Entity it = e.getRightClicked();
+        if (!(it instanceof org.bukkit.entity.Interaction) && !(it instanceof org.bukkit.entity.Mannequin)) return;
         String key = it.getPersistentDataContainer().get(FORK_KEY, PersistentDataType.STRING);
         if (key == null) return;
         e.setCancelled(true);
@@ -2036,9 +2052,14 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         }
         if (carries.containsKey(p.getUniqueId()) || p.isInsideVehicle()) return;
         double[] bay = c.site.at((FactoryLayout.FORK_X0 + FactoryLayout.FORK_X1 + 1) / 2.0, 0, (FactoryLayout.AISLE_Z0 + FactoryLayout.AISLE_Z1 + 1) / 2.0);
+        double[] took = haul.yield(c);   // the 직원 get off where they are: the boss drives on from there
         Carry carry = new Carry(c);
         carry.forklift = spawnForklift(p, c, new Location(p.getWorld(), bay[0], bay[1], bay[2]));
         if (carry.forklift == 0) return;
+        if (took != null) {
+            core.vehicles().placeTemporary(carry.forklift, took[0], took[1], took[2], (float) took[3]);
+            p.sendMessage(Lang.msg("factory.forklift-took"));
+        }
         carries.put(p.getUniqueId(), carry);
         yard.refresh(c);
         p.playSound(p.getLocation(), Sound.BLOCK_PISTON_EXTEND, 0.7f, 0.5f);
@@ -2047,7 +2068,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
 
     /** 적재 임시 보관 clicked: drive the forklift's forks to it (on foot, without the vehicle: one pallet carried). */
     private void fromHold(Player p, Company c) {
-        if (c.hold.isEmpty()) {
+        if (haul.free(c, 1).isEmpty()) {
             HudModule.flash(p, Lang.mm("factory.hold-empty"));
             return;
         }
@@ -2058,9 +2079,10 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         for (Carry o : carries.values()) if (o.company == c) return;
         if (carries.containsKey(p.getUniqueId())) return;
         Carry carry = new Carry(c);
-        carry.loaded = true;
-        carry.held = takeHeld(c);
-        carry.shown.addAll(stackDisplays(p.getWorld(), p.getLocation(), 6, true, heldModel(carry.held)));
+        String held = takeHeld(c);
+        if (held == null) return;
+        carry.loads.add(held);
+        carry.shown.addAll(stackDisplays(p.getWorld(), p.getLocation(), 6, true, heldModel(held)));
         carries.put(p.getUniqueId(), carry);
         p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 20 * CARRY_SECONDS, 0, false, false, false));
         p.playSound(p.getLocation(), Sound.BLOCK_PISTON_EXTEND, 0.7f, 0.5f);
@@ -2068,9 +2090,11 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         yard.refresh(c);
     }
 
-    /** One pallet out of the 적재 임시 보관 (its id). */
+    /** One pallet out of the 적재 임시 보관 that the 직원 are not moving (its id), or null. */
     private String takeHeld(Company c) {
-        String id = c.hold.keySet().iterator().next();
+        List<String> free = haul.free(c, 1);
+        if (free.isEmpty()) return null;
+        String id = free.getFirst();
         int n = c.hold.get(id);
         if (n <= 1) c.hold.remove(id);
         else c.hold.put(id, n - 1);
@@ -2104,7 +2128,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         for (Carry o : carries.values()) if (o.company == c) return;
         if (carries.containsKey(p.getUniqueId())) return;
         Carry carry = new Carry(c);
-        carry.loaded = true;
+        carry.loads.add(LINE1);
         carry.shown.addAll(stackDisplays(p.getWorld(), p.getLocation(), 6, true, palletModel(c)));
         carries.put(p.getUniqueId(), carry);
         dropStack(c.owner);
@@ -2203,86 +2227,115 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             int[] bay = s.box(new HallLayout.Box(FactoryLayout.FORK_X0, -1, FactoryLayout.AISLE_Z0, FactoryLayout.FORK_X1, 3, FactoryLayout.AISLE_Z1));
             boolean inBay = in(l, bay);
             if (!inBay) c.out = true;
-            if (c.loaded) {
-                if (in(l, ship) || in(front, ship)) ship(c, p);
-            } else if (c.out && inBay) {
+            if (c.loaded() && (in(l, ship) || in(front, ship))) ship(c, p);
+            else if (!c.loaded() && c.out && inBay) {
                 p.playSound(p.getLocation(), Sound.BLOCK_IRON_TRAPDOOR_CLOSE, 0.8f, 0.7f);
                 HudModule.flash(p, Lang.mm("factory.forklift-parked", "trips", c.trips));
                 endCarry(e.getKey(), null);
-            } else {
+            } else if (c.loads.size() < FactoryHaul.FORKS && now() - c.picked > 1200) {
                 pickUp(p, c, front);
             }
         }
     }
 
-    /** Empty forks near ④'s finished pallet or at the 적재 임시 보관: the pallet goes up on them. */
+    /**
+     * Forks near ④'s finished pallet or at the 적재 임시 보관 with room on them: one more pallet goes up, on top of
+     * what is there (up to FactoryHaul.FORKS; one at a time, a moment apart).
+     */
     private void pickUp(Player p, Carry c, Location front) {
         Company co = c.company;
         HallLayout.Site s = co.site;
-        String model = null;
-        boolean got = false;
-        if (co.work.busy() && co.work.full()) {
+        String got = null;
+        if (co.work.busy() && co.work.full() && !c.loads.contains(LINE1)) {
             HallLayout.Point pt = FactoryLayout.palletPoint(1);
             double[] at = s.at(pt.x(), pt.y(), pt.z());
             double dx = front.getX() - at[0], dz = front.getZ() - at[2];
-            if (dx * dx + dz * dz < 2.2 * 2.2 && Math.abs(front.getY() - at[1]) < 2.5) {
-                model = palletModel(co);
-                c.held = null;
-                got = true;
-            }
+            if (dx * dx + dz * dz < 2.2 * 2.2 && Math.abs(front.getY() - at[1]) < 2.5) got = LINE1;
         }
-        if (!got && !co.hold.isEmpty()) {
+        if (got == null && !co.hold.isEmpty()) {
             int[] hb = s.box(new HallLayout.Box(FactoryLayout.HOLD_X0 - 2, -1, FactoryLayout.HOLD_Z0 - 2, FactoryLayout.HOLD_X1 + 2, 3, FactoryLayout.HOLD_Z1 + 1));
-            if (in(front, hb)) {
-                c.held = takeHeld(co);
-                model = heldModel(c.held);
-                got = true;
-            }
+            if (in(front, hb)) got = takeHeld(co);
         }
-        if (!got) return;
-        c.loaded = true;
+        if (got == null) return;
+        c.loads.add(got);
         c.since = now();
-        c.shown.addAll(stackDisplays(front.getWorld(), front, 6, true, model));
-        if (c.held == null) dropStack(co.owner);
+        c.picked = now();
+        showLoads(c, front);
+        if (got.equals(LINE1)) dropStack(co.owner);
         else yard.refresh(co);
         p.playSound(front, Sound.BLOCK_PISTON_EXTEND, 0.8f, 0.6f);
         p.playSound(front, Sound.BLOCK_CHAIN_PLACE, 0.8f, 0.8f);
-        HudModule.flash(p, Lang.mm("factory.forklift-loaded"));
+        HudModule.flash(p, c.loads.size() == 1 ? Lang.mm("factory.forklift-loaded")
+                : Lang.mm("factory.forklift-more", "n", c.loads.size(), "max", FactoryHaul.FORKS));
+    }
+
+    /** The pallets on the forks drawn again (one more went up). */
+    private void showLoads(Carry c, Location front) {
+        c.shown.forEach(Entity::remove);
+        c.shown.clear();
+        List<String> models = new ArrayList<>();
+        for (String id : c.loads) {
+            String model = id.equals(LINE1) ? palletModel(c.company) : heldModel(id);
+            if (model != null) models.add(model);
+        }
+        c.shown.addAll(forkDisplays(front.getWorld(), front, models, true));
+    }
+
+    /**
+     * Pallets (their models, bottom first) as carried on forks (carried: lifted a little, a yellow fork under them) or
+     * standing on the floor, each right on the one under it (FactoryYard.HEIGHTS). Not saved.
+     */
+    List<org.bukkit.entity.Display> forkDisplays(World w, Location at, List<String> models, boolean carried) {
+        List<org.bukkit.entity.Display> out = new ArrayList<>();
+        Location base = at.clone();
+        base.setPitch(0);
+        if (carried) out.add(w.spawn(base, BlockDisplay.class, d -> look(d, Material.YELLOW_CONCRETE.createBlockData(), new Vector3f(-0.45f, 0.05f, -0.9f),
+                new Vector3f(0.12f, 0.3f, 0.5f))));
+        float lift = carried ? 0.35f : 0f;
+        for (String model : models) {
+            out.add(palletDisplay(w, base, model, lift));
+            lift += FactoryYard.HEIGHTS.getOrDefault(model, 16f) / 16f;
+        }
+        return out;
     }
 
     private static boolean in(Location l, int[] b) {
         return l.getX() >= b[0] && l.getX() < b[3] + 1 && l.getZ() >= b[2] && l.getZ() < b[5] + 1 && l.getY() >= b[1] - 1 && l.getY() < b[4] + 2;
     }
 
-    /** The pallet on the forks is set down at the 출하장: on the 출하 랙 (the forks are empty again). */
+    /** The pallets on the forks are set down at the 출하장: on the 출하 랙 (the forks are empty again). */
     private void ship(Carry c, Player p) {
         Company co = c.company;
-        boolean done = false;
-        if (companies.get(co.owner) == co && c.held != null) {
-            co.work.rack.merge(c.held, 1, Integer::sum);
-            changed(co);
-            FactorySpec.Pallet pl = FactorySpec.pallet(c.held);
-            String product = pl == null ? c.held : spec.productName(pl.job(), pl.size());
-            String q = pl == null ? "" : FactorySpec.QUALITY[Math.clamp(pl.quality(), 1, FactorySpec.QUALITY.length - 1)];
-            shippedNote(p, co, product, q);
-            done = true;
-        } else if (companies.get(co.owner) == co && co.work.full()) {
-            int q = quality(co, co.work.hits, co.work.batches, 1);
-            String id = FactorySpec.palletId(co.job, co.work.loaded, q);
-            if (q == FactorySpec.LUXURY) luxury(co, co.work.loaded);
-            String product = spec.productName(co.job, co.work.loaded);
-            co.work.ship(id);
-            changed(co);
-            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 0.9f, 1.0f);
-            shippedNote(p, co, product, FactorySpec.QUALITY[q]);
-            done = true;
+        int done = 0;
+        boolean live = companies.get(co.owner) == co;
+        for (String held : c.loads) {
+            if (!live) break;
+            if (!held.equals(LINE1)) {
+                co.work.rack.merge(held, 1, Integer::sum);
+                changed(co);
+                FactorySpec.Pallet pl = FactorySpec.pallet(held);
+                String product = pl == null ? held : spec.productName(pl.job(), pl.size());
+                String q = pl == null ? "" : FactorySpec.QUALITY[Math.clamp(pl.quality(), 1, FactorySpec.QUALITY.length - 1)];
+                shippedNote(p, co, product, q);
+                done++;
+            } else if (co.work.full()) {
+                int q = quality(co, co.work.hits, co.work.batches, 1);
+                String id = FactorySpec.palletId(co.job, co.work.loaded, q);
+                if (q == FactorySpec.LUXURY) luxury(co, co.work.loaded);
+                String product = spec.productName(co.job, co.work.loaded);
+                co.work.ship(id);
+                changed(co);
+                p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 0.9f, 1.0f);
+                shippedNote(p, co, product, FactorySpec.QUALITY[q]);
+                done++;
+            }
         }
-        c.loaded = false;
-        c.held = null;
+        if (done > 1) HudModule.flash(p, Lang.mm("factory.shipped-many", "n", done));
+        c.loads.clear();
         c.shown.forEach(Entity::remove);
         c.shown.clear();
         c.since = now();
-        if (done) {
+        if (done > 0) {
             c.trips++;
             if (c.forklift != 0 && c.trips == 1) p.sendMessage(Lang.msg("factory.forklift-back"));
         }
@@ -2301,7 +2354,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     private void endCarry(UUID u, Player shippedBy) {
         Carry c = carries.get(u);
         if (c == null) return;
-        if (shippedBy != null && c.loaded) ship(c, shippedBy);
+        if (shippedBy != null && c.loaded()) ship(c, shippedBy);
         carries.remove(u);
         c.dropSeat();
         c.shown.forEach(Entity::remove);
@@ -2309,10 +2362,16 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         Player p = Bukkit.getPlayer(u);
         if (p != null && c.forklift == 0) p.removePotionEffect(PotionEffectType.SLOWNESS);
         Company co = c.company;
-        if (c.loaded && c.held != null && companies.get(co.owner) == co) {
-            co.hold.merge(c.held, 1, Integer::sum);   // back where it was taken from
-            changed(co);
+        if (companies.get(co.owner) == co) {
+            boolean back = false;
+            for (String held : c.loads) {
+                if (held.equals(LINE1)) continue;
+                co.hold.merge(held, 1, Integer::sum);   // back where it was taken from
+                back = true;
+            }
+            if (back) changed(co);
         }
+        c.loads.clear();
         refreshStack(co);
         yard.refresh(co);
     }
@@ -2392,7 +2451,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         if (job != null && job.running()) return;
         for (Company c : companies.values()) {
             if (c.site == null || !big(c) || FactoryLayout.DECOR.equals(c.more.get("decor")) || rebuildFailed.contains(c.owner)) continue;
-            if (carries.values().stream().anyMatch(o -> o.company == c) || gauges.values().stream().anyMatch(g -> g.company == c)) continue;
+            if (carries.values().stream().anyMatch(o -> o.company == c) || haul.busy(c) || gauges.values().stream().anyMatch(g -> g.company == c)) continue;
             if (Bukkit.getWorld(c.site.world()) == null) continue;
             dropStack(c.owner);
             belt.reset(c.owner);
@@ -2584,17 +2643,9 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
                 t[line] = 0;
                 lineStep(c, spec.stage(c.stage), line);
             }
-            // while the owner is away the 직원 drive the forklift too: a pallet from the 적재 임시 보관 to the 출하장 a minute
-            if (!c.hold.isEmpty() && staffed(c) && Bukkit.getPlayer(c.boss) == null && running(c, spec.stage(c.stage)) && ++t[0] >= 60) {
-                t[0] = 0;
-                String id = c.hold.keySet().iterator().next();
-                int n = c.hold.get(id);
-                if (n <= 1) c.hold.remove(id);
-                else c.hold.put(id, n - 1);
-                c.work.rack.merge(id, 1, Integer::sum);
-                changed(c);
-            }
         }
+        // the 직원 drive the forklift whenever it is free: ④ → 적재 임시 보관 → 출하장
+        haul.second(companies.values());
         staff.tick(companies.values());
         belt.tick(companies.values());
         yard.tick(companies.values());
@@ -2670,7 +2721,10 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             int q = quality(c, w.hits, w.batches, line);
             w.ship(FactorySpec.palletId(c.job, w.loaded, q));
             if (q == FactorySpec.LUXURY) luxury(c, w.loaded);
-            w.rack.forEach((id, n) -> c.hold.merge(id, n, Integer::sum));
+            w.rack.forEach((id, n) -> {
+                c.hold.merge(id, n, Integer::sum);
+                for (int i = 0; i < n; i++) haul.finished(c, line, id);
+            });
             w.rack.clear();
             changed(c);
             Location at = stationLoc(c, FactoryLayout.Role.PALLET, line);
@@ -2726,7 +2780,10 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             String id = FactorySpec.palletId(c.job, w.loaded, q);
             if (q == FactorySpec.LUXURY) luxury(c, w.loaded);
             w.ship(id);
-            if (w.takeOut(id)) c.hold.merge(id, 1, Integer::sum);
+            if (w.takeOut(id)) {
+                c.hold.merge(id, 1, Integer::sum);
+                haul.finished(c, 1, id);
+            }
             changed(c);
             refreshStack(c);
             staffCheer(c);
@@ -2756,6 +2813,36 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     /** Is someone driving this company's forklift now? */
     boolean carriedNow(Company c) {
         return carried(c);
+    }
+
+    dev.stsv.core.vehicle.VehicleModule vehicles() {
+        return core.vehicles() != null && core.content().item("economy:factory_forklift").isPresent() ? core.vehicles() : null;
+    }
+
+    boolean yardNear(Company c, World w) {
+        return yard.near(c, w);
+    }
+
+    void yardRefresh(Company c) {
+        yard.refresh(c);
+    }
+
+    /** Is this company's automatic work going on now (its owner on, or away within the stage's hours)? */
+    boolean runningNow(Company c) {
+        return running(c, spec.stage(c.stage));
+    }
+
+    /** Is this still the company the factory has (not moved or closed meanwhile)? */
+    boolean companyLive(Company c) {
+        return companies.get(c.owner) == c;
+    }
+
+    dev.stsv.economy.staff.Worker staffAt(Company c, int line, String role) {
+        return staffed(c) ? staff.at(c, line, role) : null;
+    }
+
+    java.util.Collection<dev.stsv.economy.staff.Worker> staffCrew(Company c) {
+        return staff.crew(c).values();
     }
 
     /** Is someone carrying this company's pallet on the forklift now? */

@@ -144,12 +144,33 @@ final class FactoryStaff {
             if (!ok) {
                 clear(c.owner);
                 if (!crew.isEmpty()) spawn(c, crew, sig);
+                away(c);
+            } else if (away(c)) {
+                // someone got on or off the forklift
             } else if (ThreadLocalRandom.current().nextInt(4) == 0 && !now.isEmpty()) {
                 Mannequin w = now.get(ThreadLocalRandom.current().nextInt(now.size()));
                 w.swingMainHand();
             }
         }
         for (UUID u : new ArrayList<>(shown.keySet())) if (!seen.contains(u)) clear(u);
+    }
+
+    /** The worker driving the forklift is not at their place meanwhile (FactoryHaul); true when someone came or went. */
+    private boolean away(Company c) {
+        List<Mannequin> now = shown.get(c.owner);
+        if (now == null) return false;
+        long driving = m.haul.driver(c);
+        boolean changed = false;
+        for (Mannequin x : now) {
+            String tag = x.getPersistentDataContainer().get(STAFF_KEY, org.bukkit.persistence.PersistentDataType.STRING);
+            String[] t = tag == null ? new String[0] : tag.split(";", 3);
+            boolean gone = t.length >= 2 && t[1].equals(Long.toString(driving));
+            if (x.isInvisible() == gone) continue;
+            x.setInvisible(gone);
+            x.setCustomNameVisible(!gone);
+            changed = true;
+        }
+        return changed;
     }
 
     /** The station of this role did something (on this line): its worker swings (and a ship: everyone cheers a little). */

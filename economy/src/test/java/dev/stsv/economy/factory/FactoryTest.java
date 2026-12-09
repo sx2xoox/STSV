@@ -105,6 +105,50 @@ class FactoryTest {
     }
 
     @Test
+    void theStaffForkliftDrivesOnlyWhereItIsFree() {
+        for (int stage = 1; stage <= 5; stage++) {
+            FactoryLayout.Layout l = FactoryLayout.of(stage, "금빛농산", "#3d7be0");
+            Map<String, String> blocks = new HashMap<>();
+            for (HallLayout.Block b : l.blocks()) blocks.put(b.x() + "," + b.y() + "," + b.z(), b.data());
+            List<List<FactoryHaul.Leg>> drives = new ArrayList<>();
+            for (int line = 1; line <= FactoryLayout.lines(stage); line++) drives.add(FactoryHaul.inLegs(line));
+            drives.add(FactoryHaul.outLegs());
+            for (List<FactoryHaul.Leg> legs : drives) {
+                double x = FactoryHaul.BAY_X, z = FactoryHaul.AISLE_Z;
+                for (FactoryHaul.Leg leg : legs) {
+                    double d = Math.hypot(leg.x() - x, leg.z() - z);
+                    for (double t = 0; t <= d; t += 0.25) {
+                        int bx = (int) Math.floor(x + (leg.x() - x) * (d == 0 ? 0 : t / d)), bz = (int) Math.floor(z + (leg.z() - z) * (d == 0 ? 0 : t / d));
+                        for (int y = 0; y <= 2; y++) {
+                            String b = blocks.get(bx + "," + y + "," + bz);
+                            assertTrue(b == null || b.contains("grass") || b.contains("fern") || b.contains("bush") || b.contains("carpet") || b.contains("light"),
+                                    stage + "단계 " + bx + "," + y + "," + bz + ": " + b);
+                        }
+                    }
+                    // the forks reach what they lift and where they set it down
+                    double[] front = Math.abs(leg.x() - x) > Math.abs(leg.z() - z) ? new double[]{leg.x() + 1.6 * Math.signum(leg.x() - x), leg.z()}
+                            : new double[]{leg.x(), leg.z() + 1.6 * Math.signum(leg.z() - z)};
+                    if (leg.pick() && legs != drives.getLast()) {
+                        int line = drives.indexOf(legs) + 1;
+                        HallLayout.Point pt = FactoryLayout.palletPoint(line);
+                        assertTrue(Math.hypot(front[0] - pt.x(), front[1] - pt.z()) < 1.0, "the forks under line " + line + "'s pallet");
+                    }
+                    if (leg.drop() && legs == drives.getLast()) {
+                        HallLayout.Box ship = l.ship();
+                        assertTrue(front[0] >= ship.minX() && front[0] < ship.maxX() + 1 && front[1] >= ship.minZ() && front[1] < ship.maxZ() + 1, "set down in the 출하장");
+                    }
+                    if (leg.drop() && legs != drives.getLast() || leg.pick() && legs == drives.getLast())
+                        assertTrue(front[0] >= FactoryLayout.HOLD_X0 && front[0] <= FactoryLayout.HOLD_X1 && front[1] <= FactoryLayout.HOLD_Z1 + 1, "at the 적재 임시 보관");
+                    x = leg.x();
+                    z = leg.z();
+                }
+                assertEquals(FactoryHaul.BAY_X, x);
+                assertEquals(FactoryHaul.AISLE_Z, z);
+            }
+        }
+    }
+
+    @Test
     void stackedPalletsStandOnTheirModelsOwnHeight() throws IOException {
         try (var files = Files.list(PACK.resolve("models"))) {
             for (Path f : files.filter(x -> x.getFileName().toString().matches("pallet_.*\\.bbmodel")).toList()) {

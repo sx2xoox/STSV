@@ -82,7 +82,7 @@ final class FactoryYard {
         for (UUID u : new ArrayList<>(shown.keySet())) reset(u);
     }
 
-    private boolean near(Company c, World w) {
+    boolean near(Company c, World w) {
         double[] mid = c.site.at(8, 0, 24);
         if (!w.isChunkLoaded((int) Math.floor(mid[0]) >> 4, (int) Math.floor(mid[2]) >> 4)) return false;
         for (Player p : w.getPlayers()) {
@@ -95,7 +95,7 @@ final class FactoryYard {
     private String sig(Company c) {
         StringBuilder b = new StringBuilder();
         for (Map.Entry<String, Integer> e : piles(c)) b.append(e.getKey()).append('=').append(e.getValue()).append(',');
-        b.append('|').append(c.hold).append('|').append(c.work.rack).append('|').append(m.carriedNow(c));
+        b.append('|').append(c.hold).append('|').append(m.haul.away(c)).append('|').append(c.work.rack).append('|').append(m.carriedNow(c)).append(m.haul.busy(c));
         for (int line = 2; line <= FactoryLayout.lines(c.stage); line++) {
             FactoryWork w = c.line(line);
             b.append('|').append(w.busy() ? w.levels(m.spec().work().boxesPerBatch()) + (w.full() ? "f" : "") + w.loaded : "-");
@@ -165,7 +165,7 @@ final class FactoryYard {
             }));
         }
         // 적재 임시 보관 and 출하 물품: the pallets themselves, stacked
-        stack(out, w, s, yaw, list(c.hold), FactoryLayout.HOLD_SLOTS, FactoryLayout.HOLD_HIGH);
+        stack(out, w, s, yaw, list(less(c.hold, m.haul.away(c))), FactoryLayout.HOLD_SLOTS, FactoryLayout.HOLD_HIGH);
         stack(out, w, s, yaw, list(c.work.rack), FactoryLayout.YARD_SLOTS, FactoryLayout.YARD_HIGH);
         // lines 2 and 3: the boxes packed so far on their pallet spots, or the finished pallet
         for (int line = 2; line <= FactoryLayout.lines(c.stage); line++) {
@@ -186,8 +186,8 @@ final class FactoryYard {
                 out.add(block(w, at, box, new Vector3f(-0.42f, y, -0.42f), new Vector3f(0.84f, 0.26f, 0.84f)));
             }
         }
-        // the forklift in its bay (not while someone drives it)
-        if (!m.carriedNow(c)) {
+        // the forklift in its bay (not while someone drives it, the boss or a 직원)
+        if (!m.carriedNow(c) && !m.haul.busy(c)) {
             var fork = Items.create("economy:factory_forklift", 1);
             if (fork.isPresent()) {
                 Location at = loc(w, s, (FactoryLayout.FORK_X0 + FactoryLayout.FORK_X1 + 1) / 2.0, 0, (FactoryLayout.AISLE_Z0 + FactoryLayout.AISLE_Z1 + 1) / 2.0,
@@ -244,6 +244,17 @@ final class FactoryYard {
         Map<String, Float> m = new HashMap<>();
         for (int i = 0; i + 1 < kv.length; i += 2) m.put((String) kv[i], ((Number) kv[i + 1]).floatValue());
         return Map.copyOf(m);
+    }
+
+    /** counts less what is away (never below 0) */
+    private static Map<String, Integer> less(Map<String, Integer> counts, Map<String, Integer> away) {
+        if (away.isEmpty()) return counts;
+        Map<String, Integer> out = new java.util.LinkedHashMap<>();
+        for (Map.Entry<String, Integer> e : counts.entrySet()) {
+            int n = e.getValue() - away.getOrDefault(e.getKey(), 0);
+            if (n > 0) out.put(e.getKey(), n);
+        }
+        return out;
     }
 
     private static List<String> list(Map<String, Integer> counts) {
