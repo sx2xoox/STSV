@@ -1090,6 +1090,7 @@ bd692481a8b6a862773bc8448de32d1f68528a4c economy/factory.yml
 dc2a6b6e6ba260b3adb73662478159714eb9b154 economy/factory.yml
 de276c014653e09925571697ffe583ac59aa02cb economy/factory.yml
 f77df246a17425c2734b5a8fe790d7440d4f295b economy/factory.yml
+fa7b15a8a18cd656aca6c573d5fba27656a9b893 economy/factory.yml
 046d9ed876421f1af2893a0258664a37a74f5465 economy/fish.yml
 12231bc95e9a6e0332d5c50ab8c35b0a98733dfa economy/fish.yml
 26ec3dcf964c4025a015c86e088e34eb9af4cefc economy/fish.yml

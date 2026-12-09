@@ -443,6 +443,7 @@ b848bcee1c6fc1e4965b8fdd04ce48a102af68e5 stsv/assets/stsv/models/item/test_cross
 5a83c3edef7a74a579c484433cb77e836709c849 stsv/assets/stsv/sounds.json
 6a714b19be1984fc2456d4c7d2ff303dacb91498 stsv/assets/stsv/sounds.json
 6f2a47613326681da3aec77ff711adb7bee5f131 stsv/assets/stsv/sounds.json
+82d23a8ea2f8473278cfca064afdfaec868892d8 stsv/assets/stsv/sounds.json
 908692a0fc4f9d730cfc34ac037427e108f941b4 stsv/assets/stsv/sounds.json
 9bdd532e7777a41e22ea5f10246720f2c15b0fdb stsv/assets/stsv/sounds.json
 b32972af723cbb95a44757a83682e77cac11f809 stsv/assets/stsv/sounds.json
@@ -569,6 +570,18 @@ f706010445dee21a300076cf6bd95a366b0f2c29 stsv/assets/stsv/sounds/ability/wind_gu
 4eb43ab5f30a7227c95f4766eda8b5eda41ef93e stsv/assets/stsv/sounds/ability/wind_inhale.ogg
 1eb1ecc32bac28a9cf39b0918bb32abea5bb7f89 stsv/assets/stsv/sounds/ability/wind_jump.ogg
 2bbf7cb9202b0a5035f919da31edf286ffe63e16 stsv/assets/stsv/sounds/ability/wind_tornado.ogg
+35cc2ac3e9df9ce9d6042be6d76ab5e107e30463 stsv/assets/stsv/sounds/npc/high_hmm.ogg
+c1e0f4f0311aedd41018599ffb6d1d28987f5055 stsv/assets/stsv/sounds/npc/high_laugh.ogg
+3b972eef4e0fa06924f7915630304a2ede53ebf5 stsv/assets/stsv/sounds/npc/high_talk_1.ogg
+6346eb23655bc5e0b26e8d174a08eeaab4d16376 stsv/assets/stsv/sounds/npc/high_talk_2.ogg
+63315e58650b8fdcbc1a4439bd508488e6a0eb55 stsv/assets/stsv/sounds/npc/high_talk_3.ogg
+559823ed63ca421219f3acb2a018af25fe3c9d2f stsv/assets/stsv/sounds/npc/high_talk_4.ogg
+a64964ea407642026322ea7e23a0fb013f296f54 stsv/assets/stsv/sounds/npc/low_hmm.ogg
+fa525f8cb75c33fd435ef20081b5909ba1f42cc6 stsv/assets/stsv/sounds/npc/low_laugh.ogg
+1c599a74dcb0ef50989671af6d26f794b5c3e088 stsv/assets/stsv/sounds/npc/low_talk_1.ogg
+fb842d586fdf6ba2b1b304a9b4e5b7410eeeb3a6 stsv/assets/stsv/sounds/npc/low_talk_2.ogg
+5bc85583b45bcaaabd5a9d23256d5b5f6a698a75 stsv/assets/stsv/sounds/npc/low_talk_3.ogg
+4c3d7276eefc9eb81b7b3d345c6ef94c1a9f6a19 stsv/assets/stsv/sounds/npc/low_talk_4.ogg
 b3b5720798adb690642be2458c7ee0f6f808b396 stsv/assets/stsv/sounds/vehicle/agent_sedan_engine.ogg
 6528fc329471ab7fc947cb14dec217d1f7eea603 stsv/assets/stsv/sounds/vehicle/agent_sedan_engine_start.ogg
 63b6fa35924c48e30092416f865c2349eca75a14 stsv/assets/stsv/sounds/vehicle/agent_sedan_engine_stop.ogg
