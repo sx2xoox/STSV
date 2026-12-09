@@ -430,6 +430,7 @@ dccf5e18f91877e03ba923a980976bf729eac2c6 stsv/assets/stsv/models/item/test_cross
 11f3aad65b011817a3d3d705c94a8858baa5bea1 stsv/assets/stsv/models/item/test_crossbow_pulling_1.json
 b848bcee1c6fc1e4965b8fdd04ce48a102af68e5 stsv/assets/stsv/models/item/test_crossbow_pulling_2.json
 05e6833609afba1ffafefe9d2cfa14f81d3a5289 stsv/assets/stsv/sounds.json
+08d3c260546447a11b51886b319f65b4f0cd6a50 stsv/assets/stsv/sounds.json
 119dedb1f517b5936a65f81180f6d700ed45916c stsv/assets/stsv/sounds.json
 1262a0c0381248c6c7db902c710d3e0062b4fd80 stsv/assets/stsv/sounds.json
 1ec35dd14c1ded3e0be4915aa47f1d2c43a1b963 stsv/assets/stsv/sounds.json
@@ -587,6 +588,11 @@ ee9e890db113b9b35d29e1c21534aa171ba8de2a stsv/assets/stsv/sounds/vehicle/box_tru
 eed66e06acd125925fcb5ac16506a02c40a3bb40 stsv/assets/stsv/sounds/vehicle/cargo_bicycle_engine.ogg
 e93bafa7e62cfd57667c86750a443abe81d38b15 stsv/assets/stsv/sounds/vehicle/cargo_bicycle_horn.ogg
 586c5a9804ec357792921daa29bcd7a59215b55d stsv/assets/stsv/sounds/vehicle/cargo_bicycle_horn_end.ogg
+076a4adf71292860bf2de10a89c4923d771e5df2 stsv/assets/stsv/sounds/vehicle/cargo_truck_engine.ogg
+e759e29a64e3fb60e634e58ee97248982d727783 stsv/assets/stsv/sounds/vehicle/cargo_truck_engine_start.ogg
+52aa3912d809b536b3cc4331ab9c4e286aeabea7 stsv/assets/stsv/sounds/vehicle/cargo_truck_engine_stop.ogg
+557b12e38bf9f42239069d1bfe77da06b904e5f7 stsv/assets/stsv/sounds/vehicle/cargo_truck_horn.ogg
+745949764bf805600b2be94b012bd0bbb155bf90 stsv/assets/stsv/sounds/vehicle/cargo_truck_horn_end.ogg
 1cde4a4cfe5736e34e0821cd83429bad486c1ac4 stsv/assets/stsv/sounds/vehicle/cargo_van_engine.ogg
 2f9423fc88c982c7d30d9295c39120231e8f1664 stsv/assets/stsv/sounds/vehicle/cargo_van_engine_start.ogg
 07e3cdd921563f592604d968561556723b8ed317 stsv/assets/stsv/sounds/vehicle/cargo_van_engine_stop.ogg
@@ -1183,6 +1189,7 @@ c6d96386769d195ec9e315cb682fade37a049172 stsv/items/toys.yml
 428b5ca6c6d24df7d50e2bf1518654d71fd3fb42 stsv/items/vehicles.yml
 491ae8864c01a755666c8324f97b965f4edda0b2 stsv/items/vehicles.yml
 4a29b11ffa64f17c747470b43c494f1f90050512 stsv/items/vehicles.yml
+4e29999b906dadc193c1ed8a2c2636129f0cfe6c stsv/items/vehicles.yml
 51ad9fdad6db3446f949533e1aecbe8e5b699f06 stsv/items/vehicles.yml
 51f80a2b981422e11cd37f25b880c574cc1821de stsv/items/vehicles.yml
 5224490b8b942437a1cfbcd2f357722e323db22d stsv/items/vehicles.yml
@@ -4391,6 +4398,7 @@ fbd51d2ed003db486c357f6655c06a3666b78632 stsv/titles/titles.yml
 ff41499c606083f73e1d60bbfeb04013dd14bb72 stsv/titles/titles.yml
 0e2939a5022dec1437df7a6ffb0a4f2f603b8d56 stsv/tool_skins.yml
 0a2613f6be8af617b2e01698d89c064894b29dc3 stsv/vehicle_feel.yml
+24d34d38ab05c664a30a6990c1ed73f46dbb26eb stsv/vehicle_feel.yml
 352b361c0ea743fbf909cd333f723ed51d73b505 stsv/vehicle_feel.yml
 39a927f73be7c655fff46674eff80181c9656d00 stsv/vehicle_feel.yml
 44423dd85138a9ab98e3792a4d06153ed48a4e88 stsv/vehicle_feel.yml
