@@ -113,6 +113,15 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         TRUCKS = java.util.Collections.unmodifiableMap(t);
     }
 
+    /** The beds that take 팔레트 and 수입 원자재 besides the 대형 카고 트럭 (factory.yml carriers: the 4세대 trucks and vans up). */
+    private volatile Set<String> carriers = Set.of();
+
+    /** Why this stack may not go into the bed of this vehicle (its item key): factory goods ride only in the carriers. */
+    private net.kyori.adventure.text.Component bedRefusal(String vehicle, ItemStack it) {
+        if (!isFactoryGoods(it) || isCargoTruck(vehicle) || carriers.contains(vehicle)) return null;
+        return Lang.mm("factory.bed-no-pallets");
+    }
+
     /** Is this item one of the 대형 카고 트럭? */
     public static boolean isCargoTruck(String id) {
         return id != null && TRUCKS.containsKey(id);
@@ -203,6 +212,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             }
         }
         reindex();
+        if (core.vehicles() != null) core.vehicles().cargoAccept(this::bedRefusal);
         desk = new ContractDesk(this, eco, core);
         offices = new FactoryOffice(this);
         desk.load(store.loadState());
@@ -217,6 +227,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
 
     @Override
     protected void stop() {
+        if (core.vehicles() != null) core.vehicles().cargoAccept(null);
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (p.getOpenInventory().getTopInventory().getHolder() instanceof StockView v) absorb(p, v);
         }
@@ -239,6 +250,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         List<String> problems = new ArrayList<>();
         spec = FactorySpec.parse(eco.data("factory.yml"), problems);
         problems.forEach(p -> eco.getLogger().warning("[factory.yml] " + p));
+        carriers = Set.copyOf(eco.data("factory.yml").getStringList("carriers"));
         base = FactorySpec.withReference(new HashMap<>(FactorySpec.bases(eco.shop().catalog())), eco.data("jobs.yml"));
         var imp = eco.data("factory.yml").getConfigurationSection("import");
         importValue = imp == null ? 100_000 : Math.max(1000, imp.getLong("value", 100_000));

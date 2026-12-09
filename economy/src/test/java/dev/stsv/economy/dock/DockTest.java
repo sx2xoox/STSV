@@ -271,13 +271,13 @@ class DockTest {
         assertEquals(500, tiller[0], 1e-9);
         assertEquals(360, tiller[1], 1e-9);
         assertEquals(1000, truck[0], 1e-9);
-        assertEquals(450, truck[1], 1e-9);
+        assertEquals(45, truck[1], 1e-9);
         for (String crop : List.of("minecraft:wheat", "minecraft:potato", "economy:tomato", "minecraft:cod", "minecraft:oak_log", "minecraft:cobblestone")) {
             // the hand cart full of 64-stacks: every slot used, weight to spare
             assertEquals(135, stacks(crop, cart, w), crop + ": a cart takes a full stack in each of its 135 slots");
             assertTrue(135 * 64 * w.weight(crop) <= 150, crop);
             assertEquals(360, stacks(crop, tiller, w), crop + " on a tiller");
-            assertEquals(450, stacks(crop, truck, w), crop + " on a truck");
+            assertEquals(45, stacks(crop, truck, w), crop + " on a truck");
         }
         // every vehicle is slot-limited for raw hauls, but the two smallest (짐자전거 20, 지게 30: one stack per 1)
         for (Map.Entry<String, double[]> e : all.entrySet()) {

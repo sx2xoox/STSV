@@ -125,4 +125,29 @@ class CargoPagesTest {
         assertTrue(CargoPages.store(small, 1, i -> "x"));
         assertEquals(9, CargoPages.used(small), "only the 9 slots of page 2");
     }
+
+    @Test
+    void aBedCutDownKeepsItsLoadAndShrinksOnceEmptied() {
+        // a 1톤 트럭 of 450 slots made 45: what is past 45 moves into the free slots, the rest stays to take out
+        String[] bed = new String[450];
+        for (int i = 0; i < 40; i++) bed[i] = "a" + i;
+        bed[100] = "x";
+        bed[200] = "y";
+        bed[449] = "z";
+        bed[3] = null;
+        String[] out = CargoPages.settle(bed, 45, String[]::new);
+        assertEquals(45, out.length, "all fitted: cut to 45");
+        assertEquals("x", out[3]);
+        assertEquals(List.of("y", "z"), List.of(out[40], out[41]));
+        assertEquals(42, CargoPages.used(out));
+        // a full bed: nothing lost, the bed stays long until taken out
+        String[] full = new String[90];
+        for (int i = 0; i < 90; i++) full[i] = "b" + i;
+        String[] kept = CargoPages.settle(full, 45, String[]::new);
+        assertEquals(90, kept.length);
+        assertEquals(90, CargoPages.used(kept));
+        // already its size: the same bed
+        String[] small = new String[45];
+        assertSame(small, CargoPages.settle(small, 45, String[]::new));
+    }
 }

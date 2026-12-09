@@ -96,4 +96,28 @@ public final class CargoPages {
         if (bed != null) System.arraycopy(bed, 0, out, 0, Math.min(bed.length, out.length));
         return out;
     }
+
+    /**
+     * A bed left bigger than its vehicle's slots (the item file gave it fewer): what lies past the end moves into empty
+     * slots inside it, in order, and the bed is cut back to its slots once nothing is left past them (what does not fit
+     * stays where it is, to be taken out). The same array when nothing moved and nothing was cut.
+     */
+    public static <T> T[] settle(T[] bed, int slots, IntFunction<T[]> make) {
+        if (bed == null || slots <= 0 || bed.length <= slots) return bed;
+        int free = 0;
+        for (int i = slots; i < bed.length; i++) {
+            if (bed[i] == null) continue;
+            while (free < slots && bed[free] != null) free++;
+            if (free >= slots) break;
+            bed[free] = bed[i];
+            bed[i] = null;
+        }
+        int last = 0;
+        for (int i = 0; i < bed.length; i++) if (bed[i] != null) last = i + 1;
+        int size = Math.max(slots, last);
+        if (size == bed.length) return bed;
+        T[] out = make.apply(size);
+        System.arraycopy(bed, 0, out, 0, size);
+        return out;
+    }
 }

@@ -601,6 +601,15 @@ public final class JigeModule implements StsvModule, Listener, TabExecutor {
             e.setCancelled(true);   // a view no longer its 지게's (taken off under it)
             return;
         }
+        if (e.getWhoClicked() instanceof Player p && plugin.vehicles() != null) {
+            CargoGuard.Move m = CargoGuard.click(e, top);
+            var no = m.in() == null || m.inAmount() <= 0 ? null : plugin.vehicles().bedRefusal(s.item.key().asString(), m.in());
+            if (no != null) {   // what this bed does not take (팔레트: trucks and vans only)
+                e.setCancelled(true);
+                HudModule.flash(p, no);
+                return;
+            }
+        }
         if (weighs() && e.getWhoClicked() instanceof Player p) {
             CargoGuard.Move m = CargoGuard.click(e, top);
             if (m.refused()) {
@@ -629,6 +638,15 @@ public final class JigeModule implements StsvModule, Listener, TabExecutor {
         if (s == null) {
             e.setCancelled(true);
             return;
+        }
+        if (e.getWhoClicked() instanceof Player p && plugin.vehicles() != null) {
+            boolean intoBed = e.getRawSlots().stream().anyMatch(raw -> raw < top.getSize());
+            var no = intoBed ? plugin.vehicles().bedRefusal(s.item.key().asString(), e.getOldCursor()) : null;
+            if (no != null) {
+                e.setCancelled(true);
+                HudModule.flash(p, no);
+                return;
+            }
         }
         if (weighs() && e.getWhoClicked() instanceof Player p) {
             double now = viewWeight(top), adding = CargoGuard.dragged(e, top) * plugin.vehicles().weightOf(e.getOldCursor().asOne());

@@ -1720,6 +1720,7 @@ factory:
   forklift-left: "<yellow>지게차를 여기 세워 뒀어요</yellow> <gray>· 우클릭: 다시 타기 · 다 쓰면 주차 칸에 세워 두세요"
   forklift-again: "<gold>다시 탔어요!</gold> <gray>· 포크에 실린 건 그대로예요"
   forklift-go: "<yellow>지게차를 타고 오세요</yellow> <gray>· 라인 뒤 왼쪽 주차 칸의 지게차를 우클릭"
+  bed-no-pallets: "<red>팔레트는 1톤 트럭 · 화물 밴부터 실을 수 있어요"
   forklift-loaded: "<gold>팔레트 올렸어요!</gold> <gray>· 더 대면 위로 쌓아요 (3개까지) · 출하장이나 적재 임시 보관에 내려요"
   forklift-more: "<gold>한 판 더!</gold> <white>{n}/{max}</white> <gray>· 뒷문으로 나가 노란 선 출하장까지"
   forklift-stashed: "<gold>적재 임시 보관에 내렸어요!</gold> <white>{n}판</white> <gray>· 출하장엔 직원 지게차가 옮기거나 다시 실어 가요"

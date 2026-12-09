@@ -92,9 +92,9 @@ class VehicleContentTest {
         assertEquals(1, police.horn().times());
         assertTrue(cart.horn().pitch() > police.horn().pitch() && police.horn().pitch() > truck.horn().pitch(), "high, mid, low");
         assertNotNull(truck.cargo());
-        assertTrue(truck.cargo().slots() > 54, "bigger than a large chest");
-        assertEquals(450, truck.cargo().slots(), "the truck: 450 (10 pages), generation 4 of the ladder");
-        assertEquals(10, truck.cargo().pages());
+        assertEquals(45, truck.cargo().slots(), "one page (450 until 0.164.0)");
+        assertEquals(45, truck.cargo().slots(), "the truck: one page (450 until 0.164.0: a 4세대 truck must not carry more pallets than the 대형 카고 트럭)");
+        assertEquals(1, truck.cargo().pages(), "one page");
         for (VehicleSpec s : v.values()) assertFalse(s.pulled(), "driven, not pulled");
         assertEquals(4, truck.cargo().stages().size());
         assertTrue(truck.cargo().behind() < truck.length() / 2 && truck.cargo().behind() > -truck.length() / 2);
@@ -167,7 +167,7 @@ class VehicleContentTest {
         assertEquals(135, cart.cargo().slots(), "generation 1: three pages (was 270)");
         assertEquals(3, cart.cargo().pages(), "three pages of 45");
         assertEquals(4, cart.cargo().stages().size(), "a load shown by how full it is");
-        assertTrue(cart.cargo().slots() < all.get("light_truck").cargo().slots(), "less than the truck (generation 4)");
+        assertTrue(cart.cargo().payload() < all.get("light_truck").cargo().payload(), "lighter loads than the truck (generation 4)");
 
         VehicleSpec.Pull pull = cart.pull();
         assertEquals(0.4, pull.slowdown(), 1e-9, "40 % slower while pulling (was 30 %)");
@@ -248,7 +248,8 @@ class VehicleContentTest {
                             assertFalse(text0.contains(id), "only generations 1-4 are sold: " + id);
                         continue;
                     }
-                    String text = Files.readString(f);
+                    // factory.yml carriers: which beds take 팔레트 (it hands out no vehicle)
+                    String text = Files.readString(f).replaceAll("(?m)^carriers:.*$", "");
                     for (String id : ALL) assertFalse(text.contains(id), f + " mentions " + id);
                 }
             }

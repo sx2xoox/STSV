@@ -840,6 +840,7 @@ vehicle:
   cargo-busy: "<red>누군가 짐칸을 보고 있어요."
   cargo-denied: "<red>{owner}님의 짐칸이에요. <dark_gray>(주인 · 허락받은 사람만)"
   cargo-moving: "<red>멈춘 뒤 짐칸을 열 수 있어요."
+  cargo-past: "<red>이 칸은 꺼내기만 돼요. 짐칸이 줄었어요."
   cargo-pulled: "<red>누가 끌고 있는 동안에는 짐칸을 열 수 없어요. <gray>(손을 놓은 뒤)"
   cargo-title: "<dark_gray>{vehicle} 짐칸 ({page}/{pages})"
   cargo-prev: "<yellow>이전 쪽"

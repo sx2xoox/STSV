@@ -195,6 +195,7 @@ public final class VehicleModule implements StsvModule, Listener {
     private java.util.function.ToDoubleFunction<ItemStack> cargoWeight;
     private java.util.function.ToDoubleFunction<Block> surfaceBonus;
     private BiPredicate<Player, Hauled> cargoClick;
+    private java.util.function.BiFunction<String, ItemStack, Component> cargoAccept;
     private java.util.function.BiFunction<Player, String, net.kyori.adventure.text.Component> license;
     /** the economy server's 출발 터미널: why a load (by Hauled id) is sealed now, or null */
     private java.util.function.LongFunction<net.kyori.adventure.text.Component> cargoSeal;
@@ -390,6 +391,29 @@ public final class VehicleModule implements StsvModule, Listener {
         this.cargoWeight = weight;
         weightEpoch++;
         restage();
+    }
+
+    /**
+     * Which beds take what (the economy server: 팔레트 only in the trucks and vans that carry them): given the vehicle's item
+     * key (a 지게's too) and a stack going in, why it may not go there, or null. null = any bed takes anything.
+     */
+    public void cargoAccept(java.util.function.BiFunction<String, ItemStack, Component> accept) {
+        this.cargoAccept = accept;
+    }
+
+    /** Why this stack may not go into the bed of the vehicle with this item key ({@link #cargoAccept}), or null. */
+    public Component bedRefusal(String vehicleKey, ItemStack it) {
+        var a = cargoAccept;
+        return a == null || it == null || it.isEmpty() ? null : a.apply(vehicleKey, it);
+    }
+
+    /**
+     * The slots a bed may be filled up to: its vehicle's (a bed left bigger by fewer slots in the item file keeps what is
+     * past them, to be taken out, never filled again). A train's bed: all of it.
+     */
+    private static int bedLimit(LiveVehicle v) {
+        if (v.cargo == null) return 0;
+        return v.train != null || v.spec.cargo() == null ? v.cargo.length : Math.min(v.cargo.length, v.spec.cargo().slots());
     }
 
     /** What stacks weigh changed (the content plugin read its weights again): every bed is weighed again when next asked. */
@@ -3000,6 +3024,15 @@ public final class VehicleModule implements StsvModule, Listener {
         }
         syncCargo(v);
         if (v.cargo == null) v.cargo = resized(null, v.spec);
+        if (v.train == null && v.spec.cargo() != null && v.cargo.length > v.spec.cargo().slots()) {
+            // a bed bigger than its vehicle's slots now: what is past them moves in where there is room (the rest stays to take out)
+            ItemStack[] before = v.cargo.clone();
+            ItemStack[] settled = CargoPages.settle(v.cargo, v.spec.cargo().slots(), ItemStack[]::new);
+            if (settled != v.cargo || !java.util.Arrays.equals(before, settled)) {
+                v.cargo = settled;
+                cargoChanged(v, false);
+            }
+        }
         int pages = CargoPages.pages(v.cargo.length);   // a load left past a smaller bed (fewer slots in the file) stays reachable
         page = CargoPages.clamp(page, pages);
         CargoHolder h = new CargoHolder(v.id, page);
@@ -3116,10 +3149,31 @@ public final class VehicleModule implements StsvModule, Listener {
             }
             return;
         }
+        if (e.getWhoClicked() instanceof Player p && !bedAllows(v, p, e, top, h.page)) return;
         if (cargoWeight != null && e.getWhoClicked() instanceof Player p && !payloadAllows(v, p, e, top)) return;
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (cargoOf(top) == v) syncCargo(v);
         });
+    }
+
+    /**
+     * A click that would put something into the bed: refused when this bed does not take it ({@link #cargoAccept}) or it
+     * would land past the vehicle's slots ({@link #bedLimit}: those are for taking out only).
+     */
+    private boolean bedAllows(LiveVehicle v, Player p, InventoryClickEvent e, Inventory top, int page) {
+        CargoGuard.Move m = CargoGuard.click(e, top);
+        if (m.in() == null || m.inAmount() <= 0) return true;
+        Component no = bedRefusal(v.item.key().asString(), m.in());
+        if (no == null) {
+            int limit = bedLimit(v);
+            boolean past = e.getClickedInventory() == top ? CargoPages.index(page, e.getSlot()) >= limit
+                    : CargoPages.index(page, 0) + CargoPages.PAGE > limit;
+            if (limit < v.cargo.length && past) no = Lang.mm("vehicle.cargo-past");
+        }
+        if (no == null) return true;
+        e.setCancelled(true);
+        refuse(p, no);
+        return false;
     }
 
     /**
@@ -3164,6 +3218,17 @@ public final class VehicleModule implements StsvModule, Listener {
         for (int raw : e.getRawSlots()) {
             if (v == null || (raw < top.getSize() && (raw >= prev(top) || !CargoPages.inBed(v.cargo.length, ((CargoHolder) top.getHolder(false)).page, raw)))) {
                 e.setCancelled(true);
+                return;
+            }
+        }
+        if (e.getWhoClicked() instanceof Player p) {
+            boolean intoBed = e.getRawSlots().stream().anyMatch(raw -> raw < top.getSize());
+            Component no = intoBed ? bedRefusal(v.item.key().asString(), e.getOldCursor()) : null;
+            int limit = bedLimit(v), page = ((CargoHolder) top.getHolder(false)).page;
+            for (int raw : e.getRawSlots()) if (no == null && raw < prev(top) && CargoPages.index(page, raw) >= limit) no = Lang.mm("vehicle.cargo-past");
+            if (no != null) {
+                e.setCancelled(true);
+                refuse(p, no);
                 return;
             }
         }

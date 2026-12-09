@@ -55,7 +55,7 @@ class VehicleRoadContentTest {
                 "cargo_bicycle", new double[]{1, 6.5, 27},
                 "delivery_scooter", new double[]{2, 9.5, 54},
                 "atv", new double[]{1, 8, 54},
-                "cargo_van", new double[]{2, 8.5, 360},
+                "cargo_van", new double[]{2, 8.5, 45},
                 "box_truck", new double[]{2, 7.5, 720});
         for (Map.Entry<String, VehicleSpec> e : v.entrySet()) {
             VehicleSpec s = e.getValue();
@@ -76,7 +76,7 @@ class VehicleRoadContentTest {
         // the paging: 27 (one short page), 54 (45 + 9), 360 (8), 720 (16)
         assertEquals(1, v.get("cargo_bicycle").cargo().pages());
         assertEquals(2, v.get("delivery_scooter").cargo().pages());
-        assertEquals(8, v.get("cargo_van").cargo().pages());
+        assertEquals(1, v.get("cargo_van").cargo().pages(), "one page (8 until 0.164.0)");
         assertEquals(16, v.get("box_truck").cargo().pages());
 
         // two-wheelers: one wheel steers, the other follows, both in the middle; they lean into turns; one rider each in the middle
@@ -120,10 +120,12 @@ class VehicleRoadContentTest {
         for (Map.Entry<String, VehicleSpec> e : v.entrySet()) {
             if (e.getValue() != truck) assertTrue(truck.turnRate() < e.getValue().turnRate(), "turns slower than the " + e.getKey());
         }
-        // capacities up the ladder: the two-wheelers carry little (but ride), then the hand cart, the van, the 1-ton truck, the box truck
+        // payloads up the ladder: the two-wheelers carry little (but ride), then the hand cart, the van, the 1-ton truck, the box
+        // truck (the van and the 1-ton truck hold one page since 0.164.0: weight, not slots, is what they carry more of)
         VehicleSpec cart = spec(items("vehicles.yml"), "hand_cart"), lightTruck = spec(items("vehicles.yml"), "light_truck");
-        assertTrue(v.get("delivery_scooter").cargo().slots() < cart.cargo().slots() && cart.cargo().slots() < v.get("cargo_van").cargo().slots());
-        assertTrue(v.get("cargo_van").cargo().slots() < lightTruck.cargo().slots() && lightTruck.cargo().slots() < truck.cargo().slots());
+        assertTrue(v.get("delivery_scooter").cargo().payload() < cart.cargo().payload() && cart.cargo().payload() < v.get("cargo_van").cargo().payload());
+        assertTrue(v.get("cargo_van").cargo().payload() < lightTruck.cargo().payload() && lightTruck.cargo().payload() < truck.cargo().payload());
+        assertEquals(45, lightTruck.cargo().slots());
     }
 
     /** Every road vehicle honks (the bicycle rings its bell) and sounds (the bicycle's chain ticks) with its own clips. */
@@ -176,7 +178,8 @@ class VehicleRoadContentTest {
                     if (f.getFileName().toString().startsWith("vehicle")) continue;   // vehicles*.yml, vehicle_feel.yml
                     if (f.getFileName().toString().equals("bus.yml")) continue;   // the economy's 마을버스: which vehicle is a bus
                     if (f.getFileName().toString().equals("licenses.yml")) continue;   // the economy's 운전면허: which licence a bus needs
-                    String text = Files.readString(f);
+                    // factory.yml carriers: which beds take 팔레트 (it hands out no vehicle)
+                    String text = Files.readString(f).replaceAll("(?m)^carriers:.*$", "");
                     boolean shop = f.getFileName().toString().equals("shop.yml");   // generations 1-4 are sold there (4세대 패치)
                     for (String id : Stream.concat(ROAD.stream(), BUSES.stream()).toList()) {
                         if (shop && java.util.Set.of("hand_cart", "jige", "cargo_bicycle", "ox_cart", "delivery_scooter", "power_tiller", "cargo_van", "light_truck", "combine", "village_bus",
