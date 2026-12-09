@@ -101,7 +101,7 @@ effects:
   focus:           { name: "장인의 집중", desc: "기계 작업이 끝날 때 이 확률로 그 줄의 다음 작업이 절반 시간", slot: earring, max: 0.8, format: pct, cap: 1.0, activity: machine }
   machine_haste:   { name: "기계 가속", desc: "내 기계의 작업 시간이 줄어듦", slot: earring, max: 0.4, format: pct, sign: "−", cap: 0.8, activity: machine }
   timber:          { name: "벌목 회오리", desc: "통나무를 벨 때 이 확률로 나무 한 그루가 한꺼번에 베어짐", slot: earring, max: 1.0, format: pct, cap: 1.0, activity: wood }
-  quake:           { name: "땅울림", desc: "흙 · 돌 등을 팔 때 이 확률로 둘레 3×3 을 같이 팜", slot: earring, max: 1.0, format: pct, cap: 1.0, activity: dig }
+  quake:           { name: "땅울림", desc: "흙 · 모래 · 자갈 등을 팔 때 이 확률로 둘레 3×3 을 같이 팜", slot: earring, max: 1.0, format: pct, cap: 1.0, activity: dig }
   vein_sight:      { name: "광맥 투시", desc: "웅크리면 이 거리 안의 광석이 벽 너머로 빛나 보임 (나에게만)", slot: earring, format: flat, unit: "칸", ranges: { common: [6, 8], fine: [8, 12], masterwork: [12, 19], treasure: [19, 30] }, activity: mine, sub: false }
   refine_hand:     { name: "제련의 손", desc: "제련할 때 이 확률로 두 번 굴려 높은 쪽을 가짐", slot: earring, max: 1.0, format: pct, cap: 1.0, activity: refine }
   move_speed:      { name: "이동 속도", desc: "걷는 속도가 빨라짐", slot: belt, max: 0.7, format: pct, sign: "+", activity: walk }
