@@ -706,6 +706,7 @@ contents/mypack/
 - **로데오 황소**: 크고 사나운 기계 황소(빨갛게 빛나는 눈, 큰 뿔, 받침 옆에 큰 빨간 버튼). 들썩이기·뒷발질·앞발 들기·미친 듯이 돌기를 섞어 하고, 돌다가 반대로 휙 돌기도 함. 오래 탈수록 빨라지고 사나워짐. **A·D 로 균형**(화면 아래 막대의 ◆ 를 가운데로: 황소가 도는 쪽 키). 한쪽으로 쏠리면 몸무게 때문에 점점 더 쏠려서 가만히 있으면 몇 초 만에 떨어지고, 빨리 반응해도 10초쯤이 고작(단위 테스트: 가만히 평균 3.7초, 반응 0.15초면 10초, 0.5초면 6.7초). 떨어지면 하늘 높이 날아가고(슬라이드 휘슬), 황소는 앞발을 들고 울부짖으며 이긴 척. **버틴 시간**과 **최고 기록**(플레이어마다 저장)이 나옴.
 - **떨어질 때**: 떠 있거나 뛰는 탈것(빗자루·풍선 의자·스카이콩콩·로데오 황소·보드)과 넘어지는 탈것(킥보드·세그웨이·썰매)에서 내리거나 날아가면 그 탈것 밑 땅까지는 낙하 피해가 없음(그보다 더 떨어지면 보통처럼 다침).
 - 소리: 고무오리 삑, 스프링 보잉·뾰옹, 슬픈 트롬본, 슬라이드 휘슬은 `tools/assetgen/sounds_fun.py` 가 만듦(`sounds.py` 가 함께 씀). 나머지는 바닐라 소리와 짐자전거 벨·골프 카트 소리.
+- 사람 말소리 (코어 0.165.0): `stsv:npc.<low|high>.talk_1..4 · hmm · laugh` = 뜻 없는 사람 말소리(남 · 여), 생각하는 "음~", 짧은 웃음. `tools/assetgen/sounds_voice.py` 가 만듦(`python3 sounds.py --npc-only`). 경제의 수출 바이어가 말풍선과 함께 냄.
 - 설정: `vehicle:` 안의 `fun:`(파일 맨 위 설명: `stand` · `hop` · `ollie` · `hover` · `toss` · `heel` · `surface` · `crash` · `buck` · `amphibious` · `pivot`/`tilt`/`dizzy` · `tip` · `bail` · `waddle` · `toot` · `roll` · `look-steer` · `trail` · `part`). 없으면 보통 탈것이라 다른 탈것은 그대로. 플러그인 `FunSpec`(설정), `FunPhysics`(움직임, 단위 테스트), `FunView`(소리·파티클·모습·장난), `StandingRiders`·`RiderPose`(서서 타는 인형, 자세는 단위 테스트), 감정표현 쪽 `RiderPuppet`. 모델 `tools/assetgen/models/vehicles_fun.py`(오리와 황소는 45도로 모서리를 깎은 팔각 단면을 이어 매끈하게, 그림자는 한 번의 부드러운 그라데이션), 아이콘 `vehicle_icons_fun.py`, 미리보기 `python3 vehicle_preview_fun.py` → `docs/previews/vehicles_fun.png` (서 있는 인형 포함, `--one <id> out.png` = 하나 크게).
 
 ![특별 탈것](docs/previews/vehicles_fun.png)

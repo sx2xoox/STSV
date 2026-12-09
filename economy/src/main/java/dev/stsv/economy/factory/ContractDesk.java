@@ -38,6 +38,12 @@ final class ContractDesk {
     private final STSVPlugin core;
 
     List<Contracts.Offer> board = List.of();
+    /** the most deals a company has open at once (the board's two lower rows) */
+    static final int OPEN_MAX = 18;
+    /** what the board's offers were made by: rolled again (keeping the week) when it changes (eco 3.190.0: lower ratios) */
+    static final String BOARD_VERSION = "2";
+    /** the next offer number: every offer ever on a board has its own (a deal is known by week and number) */
+    private int nextIdx;
     int week;
     long seed;
     /** pallets delivered on contracts per product: this week (the 곡선 of next week's board) and last week (this board's) */
@@ -89,8 +95,15 @@ final class ContractDesk {
         }
         thisWeek = Contracts.decodeCounts(state.get("curve"));
         lastWeek = Contracts.decodeCounts(state.get("curve-last"));
+        try {
+            nextIdx = Integer.parseInt(state.getOrDefault("next-idx", "0"));
+        } catch (NumberFormatException e) {
+            nextIdx = 0;
+        }
+        for (Contracts.Offer o : board) nextIdx = Math.max(nextIdx, o.idx() + 1);
+        for (Company c : m.companies()) for (Contracts.Deal d : c.deals) if (d.week() == week) nextIdx = Math.max(nextIdx, d.offer().idx() + 1);
         int now = eco.calendar().week();
-        if (week != now || board.isEmpty()) roll(now, week != now);
+        if (week != now || board.isEmpty() || !BOARD_VERSION.equals(state.get("board-v"))) roll(now, week != now);
         else if (renamed) save();
     }
 
@@ -101,7 +114,8 @@ final class ContractDesk {
             thisWeek = new HashMap<>();
         }
         week = newWeek;
-        board = Contracts.board(cs(), spec(), seed, week, lastWeek);
+        board = Contracts.board(cs(), spec(), seed, week, lastWeek, nextIdx);
+        nextIdx += board.size();
         save();
     }
 
@@ -110,6 +124,21 @@ final class ContractDesk {
         m.store().putState("board", Contracts.encodeOffers(board));
         m.store().putState("curve", Contracts.encodeCounts(thisWeek));
         m.store().putState("curve-last", Contracts.encodeCounts(lastWeek));
+        m.store().putState("next-idx", String.valueOf(nextIdx));
+        m.store().putState("board-v", BOARD_VERSION);
+    }
+
+    /** A filled contract: its place on the board gets a new offer of the same job (big stays big), for anyone to take. */
+    void renew(int idx) {
+        List<Contracts.Offer> next = new ArrayList<>(board);
+        for (int i = 0; i < next.size(); i++) {
+            Contracts.Offer o = next.get(i);
+            if (o.idx() != idx) continue;
+            next.set(i, Contracts.offer(cs(), new java.util.Random(seed ^ (nextIdx * 0x9E3779B97F4A7C15L)), nextIdx++, o.job(), o.big(), lastWeek));
+            board = List.copyOf(next);
+            save();
+            return;
+        }
     }
 
     /** Every day (and at a new week): deals past their deadline end; the undelivered share of the deposit is lost. */
@@ -198,7 +227,7 @@ final class ContractDesk {
         }
         // my deals (the row under a divider)
         ItemStack line = new ItemStack(Material.CLOCK);
-        line.editMeta(meta -> meta.displayName(Lang.item("factory.board-mine", "n", c.deals.size(), "max", cs().perPlayer(c.stage))));
+        line.editMeta(meta -> meta.displayName(Lang.item("factory.board-mine", "n", c.deals.size(), "max", OPEN_MAX)));
         b.inventory.setItem(31, line);
         for (int i = 0; i < c.deals.size() && i < 18; i++) {
             Contracts.Deal d = c.deals.get(i);
@@ -259,9 +288,9 @@ final class ContractDesk {
             p.sendMessage(Lang.msg("factory.deal-taken"));
             return;
         }
-        long thisWeekTaken = c.deals.stream().filter(d -> d.week() == week).count();
-        if (thisWeekTaken >= cs().perPlayer(c.stage)) {
-            p.sendMessage(Lang.msg("factory.deal-max", "max", cs().perPlayer(c.stage)));
+        // no weekly limit (EM): only as many open at once as the board's lower rows show
+        if (c.deals.size() >= OPEN_MAX) {
+            p.sendMessage(Lang.msg("factory.deal-max", "max", OPEN_MAX));
             return;
         }
         long raw = m.rawOf(FactorySpec.palletId(o.job(), o.size(), 1));
@@ -354,7 +383,10 @@ final class ContractDesk {
             if (full) p.sendMessage(Lang.mm("factory.deal-thanks", "buyer", buyer, "line", thanks.replace("<", "‹")));
             p.playSound(p.getLocation(), full ? Sound.ENTITY_VILLAGER_CELEBRATE : Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, 1.1f);
         }
-        if (full) settle(0);
+        if (full) {
+            for (Contracts.Deal d : c.deals) if (key(d).equals(key)) renew(d.offer().idx());
+            settle(0);
+        }
         m.changed(c);
         m.store().putState("curve", Contracts.encodeCounts(thisWeek));
     }

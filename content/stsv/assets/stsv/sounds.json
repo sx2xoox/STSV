@@ -1846,5 +1846,89 @@
         "name": "stsv:ability/illusion_vanish"
       }
     ]
+  },
+  "npc.low.talk_1": {
+    "sounds": [
+      {
+        "name": "stsv:npc/low_talk_1"
+      }
+    ]
+  },
+  "npc.low.talk_2": {
+    "sounds": [
+      {
+        "name": "stsv:npc/low_talk_2"
+      }
+    ]
+  },
+  "npc.low.talk_3": {
+    "sounds": [
+      {
+        "name": "stsv:npc/low_talk_3"
+      }
+    ]
+  },
+  "npc.low.talk_4": {
+    "sounds": [
+      {
+        "name": "stsv:npc/low_talk_4"
+      }
+    ]
+  },
+  "npc.high.talk_1": {
+    "sounds": [
+      {
+        "name": "stsv:npc/high_talk_1"
+      }
+    ]
+  },
+  "npc.high.talk_2": {
+    "sounds": [
+      {
+        "name": "stsv:npc/high_talk_2"
+      }
+    ]
+  },
+  "npc.high.talk_3": {
+    "sounds": [
+      {
+        "name": "stsv:npc/high_talk_3"
+      }
+    ]
+  },
+  "npc.high.talk_4": {
+    "sounds": [
+      {
+        "name": "stsv:npc/high_talk_4"
+      }
+    ]
+  },
+  "npc.low.hmm": {
+    "sounds": [
+      {
+        "name": "stsv:npc/low_hmm"
+      }
+    ]
+  },
+  "npc.high.hmm": {
+    "sounds": [
+      {
+        "name": "stsv:npc/high_hmm"
+      }
+    ]
+  },
+  "npc.low.laugh": {
+    "sounds": [
+      {
+        "name": "stsv:npc/low_laugh"
+      }
+    ]
+  },
+  "npc.high.laugh": {
+    "sounds": [
+      {
+        "name": "stsv:npc/high_laugh"
+      }
+    ]
   }
 }

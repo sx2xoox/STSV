@@ -117,32 +117,44 @@ public final class Contracts {
      * each product (Offer#product) were delivered on contracts the week before (the 수출 곡선 lowers their ratio).
      */
     public static List<Offer> board(Spec spec, FactorySpec fs, long seed, int week, Map<String, Integer> lastWeek) {
-        Random rnd = new Random(seed * 31 + week * 7919L);
+        return board(spec, fs, seed, week, lastWeek, 0);
+    }
+
+    /** The same, its offers numbered from base (a board rolled again within a week keeps clear of the old numbers). */
+    public static List<Offer> board(Spec spec, FactorySpec fs, long seed, int week, Map<String, Integer> lastWeek, int base) {
+        Random rnd = new Random(seed * 31 + week * 7919L + base * 104_729L);
         List<String> jobs = new ArrayList<>(fs.kinds().keySet());
         List<Offer> out = new ArrayList<>();
         if (jobs.isEmpty()) return out;
         for (int i = 0; i < spec.perWeek(); i++) {
             // every job turns up (rotated by the week), then at random
             String job = i < jobs.size() ? jobs.get((i + week) % jobs.size()) : jobs.get(rnd.nextInt(jobs.size()));
-            FactorySpec.Size size = switch (rnd.nextInt(5)) {
-                case 0, 1 -> FactorySpec.Size.BASIC;
-                case 2 -> FactorySpec.Size.S;
-                case 3 -> FactorySpec.Size.M;
-                default -> FactorySpec.Size.L;
-            };
             boolean big = i == spec.perWeek() - 1 && spec.perWeek() >= 4;   // the last one: a 대형 contract
-            boolean urgent = !big && rnd.nextDouble() < spec.urgentChance();
-            int pallets = spec.pallets(spec.minPallets() + rnd.nextInt(spec.maxPallets() - spec.minPallets() + 1), urgent, big);
-            double ratio = spec.minRatio() + rnd.nextDouble() * (spec.maxRatio() - spec.minRatio());
-            if (urgent) ratio += spec.urgentBonus();
-            if (big) ratio += spec.bigBonus();
-            int sold = lastWeek.getOrDefault(job + "_" + size.id, 0);
-            ratio *= Math.max(spec.curveFloor(), 1 - spec.curve() * sold);
-            ratio = Math.round(ratio * 100) / 100.0;
-            int q = rnd.nextInt(10) < 6 ? 1 : rnd.nextInt(10) < 7 ? 2 : 3;
-            out.add(new Offer(i, spec.buyers().get(rnd.nextInt(spec.buyers().size())), job, size, pallets, ratio, q, urgent, big));
+            out.add(offer(spec, rnd, base + i, job, big, lastWeek));
         }
         return out;
+    }
+
+    /**
+     * One offer of a job (a filled contract's place on the board gets a new one of the same job, and big stays big):
+     * size, pallets, ratio (lowered by the 곡선: sold = this product's contract pallets of the week before), quality, buyer.
+     */
+    public static Offer offer(Spec spec, Random rnd, int idx, String job, boolean big, Map<String, Integer> sold) {
+        FactorySpec.Size size = switch (rnd.nextInt(5)) {
+            case 0, 1 -> FactorySpec.Size.BASIC;
+            case 2 -> FactorySpec.Size.S;
+            case 3 -> FactorySpec.Size.M;
+            default -> FactorySpec.Size.L;
+        };
+        boolean urgent = !big && rnd.nextDouble() < spec.urgentChance();
+        int pallets = spec.pallets(spec.minPallets() + rnd.nextInt(spec.maxPallets() - spec.minPallets() + 1), urgent, big);
+        double ratio = spec.minRatio() + rnd.nextDouble() * (spec.maxRatio() - spec.minRatio());
+        if (urgent) ratio += spec.urgentBonus();
+        if (big) ratio += spec.bigBonus();
+        ratio *= Math.max(spec.curveFloor(), 1 - spec.curve() * sold.getOrDefault(job + "_" + size.id, 0));
+        ratio = Math.round(ratio * 100) / 100.0;
+        int q = rnd.nextInt(10) < 6 ? 1 : rnd.nextInt(10) < 7 ? 2 : 3;
+        return new Offer(idx, spec.buyers().get(rnd.nextInt(spec.buyers().size())), job, size, pallets, ratio, q, urgent, big);
     }
 
     /** What one pallet of this offer pays (its contract price) for a company of this stage, at this quality (1 .. 3). */

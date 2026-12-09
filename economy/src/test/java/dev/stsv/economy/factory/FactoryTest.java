@@ -719,7 +719,7 @@ class FactoryTest {
     }
 
     @Test
-    void everyBuyerHasAVisit() {
+    void everyBuyerHasAVisit() throws IOException {
         YamlConfiguration f = yaml("factory.yml");
         Set<String> countries = new HashSet<>();
         for (String b : f.getStringList("contracts.buyers")) countries.add(b.substring(0, b.indexOf(' ')));
@@ -732,6 +732,9 @@ class FactoryTest {
             String file = skin.replace(" slim", "").substring("economy:".length());
             assertTrue(Files.exists(PACK.resolve("assets/economy/textures/" + file + ".png")), who + ": " + file);
             assertTrue(FactoryModule.isCargoTruck(f.getString(at + ".truck")), who + " drives a cargo truck");
+            String voice = f.getString(at + ".voice", "low");
+            assertTrue(voice.equals("low") || voice.equals("high"), who + ": voice " + voice);
+            assertEquals(skin.endsWith(" slim"), voice.equals("high"), who + ": the voice goes with the skin");
             List<String> check = f.getStringList(at + ".check"), thanks = f.getStringList(at + ".thanks");
             assertTrue(check.size() >= 3 && thanks.size() >= 1, who);
             List<String> all = new ArrayList<>(check);
@@ -741,10 +744,18 @@ class FactoryTest {
                 FactoryBuyer.Talk t = FactoryBuyer.Talk.of(line);
                 assertNotNull(t, who);
                 assertFalse(t.said().isEmpty() || t.means().isEmpty(), who + ": " + line);
+                assertTrue(t.means().endsWith("뜻"), "말풍선 아래는 \"(… 라는 뜻)\": " + line);
                 assertFalse(line.contains("<"), who + ": " + line);
             }
         }
         assertTrue(f.getInt("contracts.inspect") == 30);
+        // their voices are in the core pack (sounds_voice.py)
+        String sounds = Files.readString(Path.of(System.getProperty("stsv.content")).getParent().resolve("../content/stsv/assets/stsv/sounds.json").normalize());
+        for (String voice : List.of("low", "high")) {
+            for (String kind : List.of("talk_1", "talk_2", "talk_3", "talk_4", "hmm", "laugh")) {
+                assertTrue(sounds.contains("\"npc." + voice + "." + kind + "\""), "sounds.json: npc." + voice + "." + kind);
+            }
+        }
         List<Integer> arrive = f.getIntegerList("contracts.arrive");
         assertTrue(arrive.size() == 2 && arrive.get(0) <= arrive.get(1) && arrive.get(1) <= 180, "바이어는 3분 안에 와요");
     }

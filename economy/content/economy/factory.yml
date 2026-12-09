@@ -251,15 +251,15 @@ contracts:
            "캐나다인 루카스", "태국인 솜차이", "태국인 낫차", "프랑스인 피에르", "프랑스인 클로에", "싱가포르인 웨이 밍",
            "멕시코인 카를로스", "멕시코인 루시아", "중국인 왕웨이", "중국인 리나", "영국인 해리", "인도인 아르준",
            "브라질인 가브리엘", "몽골인 바트", "필리핀인 마리아", "튀르키예인 메흐메트"]
-  ratio: [1.05, 1.20]          # 원료값의 배수 (모듬 팔레트는 export.mixed 를 또 곱함, 품질도 곱함)
+  ratio: [1.02, 1.10]          # 원료값의 배수 (모듬 팔레트는 export.mixed 를 또 곱함, 품질도 곱함)
   pallets: [6, 18]             # 계약 하나의 팔레트 수 (긴급 · 대형은 아래대로 줄이고 늘림)
   deposit: 0.05                # 보증금 = 계약 원료값 합 × 이것 (다 채우면 돌려받음, 못 채운 몫만큼 잃음)
-  urgent: { chance: 0.25, hours: 24, bonus: 0.10 }   # 긴급: 받은 뒤 24시간, 팔레트 수 1/3 (올림), 배수 +0.10
-  big: { stage: 4, bonus: 0.08, size: 2 }            # 대형: 4단계부터, 배수 +0.08, 팔레트 수 × 2
+  urgent: { chance: 0.25, hours: 24, bonus: 0.06 }   # 긴급: 받은 뒤 24시간, 팔레트 수 1/3 (올림), 배수 +0.06
+  big: { stage: 4, bonus: 0.05, size: 2 }            # 대형: 4단계부터, 배수 +0.05, 팔레트 수 × 2
   curve: 0.002                 # 지난주 같은 제품이 계약으로 1팔레트 납품될 때마다 이번 주 배수 -0.2%
   curve-floor: 0.8             # 곡선으로 내려가는 최저 (배수 × 0.8)
-  stage-ratio: [1.00, 1.08, 1.18, 1.27, 1.35]        # 공장 단계마다 계약 값에 곱함
-  per-player: [2, 3, 4, 5, 6]  # 단계마다 한 주에 받을 수 있는 계약 수
+  stage-ratio: [1.00, 1.04, 1.08, 1.12, 1.16]        # 공장 단계마다 계약 값에 곱함 (3.190.0: 바이어가 직접 실어 가서 낮춤)
+  # 한 주에 받을 수 있는 계약 수 제한 없음 (동시에 18개까지). 다 채운 계약 자리엔 같은 직업의 새 계약이 올라옴
   # 계약을 다 채우면 바이어가 보내는 한마디 (바이어 이름의 첫 낱말 = 나라 사람). 없으면 default
   thanks:
     미국인: ["Awesome! 이 품질이면 다음 주도 무조건 당신 회사예요", "Right on time! 창고에 바로 넣었어요, Thanks!"]
@@ -283,109 +283,111 @@ contracts:
   # 바이어가 직접 트럭을 몰고 와서 실어 감 (사무실 계약 게시판에서 내 계약을 누르면 부름: 출하장에 맞는 팔레트가 있을 때)
   # arrive = 부른 뒤 도착까지 [최소, 최대] 초, inspect = 검사 초. 근처(약 50블록)에 아무도 없으면 연출 없이 도착 때 바로 실어 감
   # visit.<나라 사람>: skin (economy_bus_skins.py --buyers), truck (대형 카고 트럭 5종 중), check = 검사하며 하는 말,
-  # thanks = 다 싣고 하는 인사, none = 출하장에 맞는 팔레트가 없을 때. "원문|뜻" (뜻은 아래 줄에 작게)
+  # thanks = 다 싣고 하는 인사, none = 출하장에 맞는 팔레트가 없을 때. "원문|뜻" (뜻은 아래 줄에 작게 "(… 라는 뜻)")
+  # voice = 말소리 low (남자, 기본) | high (여자): stsv:npc.<voice>.talk_1..4 · hmm · laugh (sounds_voice.py)
   arrive: [60, 180]
   inspect: 30
   visit:
     미국인:
       skin: "economy:entity/bus/buyer_us"
       truck: economy:cargo_truck
-      check: ["Let me check the labels...|라벨 좀 볼게요", "Hmm, the wrapping looks solid.|음, 포장 튼튼하네요", "Count checks out. Nice!|수량 맞네요. 좋아요!", "Quality looks great.|품질 좋아 보여요"]
-      thanks: ["Thanks a lot! See you next week!|고마워요! 다음 주에 봬요!", "Pleasure doing business!|거래 즐거웠어요!"]
-      none: "Huh, where's my order?|어, 내 주문은 어디 있죠?"
+      check: ["Let me check the labels...|라벨 좀 본다는 뜻", "Hmm, the wrapping looks solid.|음, 포장이 튼튼하다는 뜻", "Count checks out. Nice!|수량 맞고 좋다는 뜻", "Quality looks great.|품질이 좋아 보인다는 뜻"]
+      thanks: ["Thanks a lot! See you next week!|고맙고 다음 주에 뵙자는 뜻", "Pleasure doing business!|거래 즐거웠다는 뜻"]
+      none: "Huh, where's my order?|어, 내 주문은 어디 있냐는 뜻"
     일본인:
       skin: "economy:entity/bus/buyer_jp"
       truck: economy:cargo_truck_curtain
-      check: ["ラベルを確認しますね…|라벨 확인할게요", "梱包、きれいですね。|포장 깔끔하네요", "数量、問題なしです。|수량 문제없어요", "品質もばっちりです！|품질도 완벽해요!"]
-      thanks: ["ありがとうございました！|감사했습니다!", "また来週よろしくお願いします。|다음 주도 잘 부탁해요"]
-      none: "あれ、荷物がありませんね…|어라, 물건이 없네요"
+      check: ["ラベルを確認しますね…|라벨 확인한다는 뜻", "梱包、きれいですね。|포장이 깔끔하다는 뜻", "数量、問題なしです。|수량은 문제없다는 뜻", "品質もばっちりです！|품질도 완벽하다는 뜻"]
+      thanks: ["ありがとうございました！|감사했다는 뜻", "また来週よろしくお願いします。|다음 주도 잘 부탁한다는 뜻"]
+      none: "あれ、荷物がありませんね…|어라, 물건이 없다는 뜻"
     베트남인:
       skin: "economy:entity/bus/buyer_vn slim"
+      voice: high
       truck: economy:cargo_truck_retro
-      check: ["Để tôi kiểm tra nhãn...|라벨 확인할게요", "Đóng gói chắc chắn quá.|포장이 튼튼하네요", "Số lượng đủ rồi.|수량 맞아요", "Chất lượng tốt lắm!|품질 좋아요!"]
-      thanks: ["Cảm ơn nhiều nhé!|정말 고마워요!", "Hẹn gặp lại tuần sau!|다음 주에 또 봐요!"]
-      none: "Ơ, hàng đâu rồi?|어, 물건이 어디 갔죠?"
+      check: ["Để tôi kiểm tra nhãn...|라벨 확인한다는 뜻", "Đóng gói chắc chắn quá.|포장이 튼튼하다는 뜻", "Số lượng đủ rồi.|수량이 맞다는 뜻", "Chất lượng tốt lắm!|품질이 좋다는 뜻"]
+      thanks: ["Cảm ơn nhiều nhé!|정말 고맙다는 뜻", "Hẹn gặp lại tuần sau!|다음 주에 또 보자는 뜻"]
+      none: "Ơ, hàng đâu rồi?|어, 물건이 어디 갔냐는 뜻"
     독일인:
       skin: "economy:entity/bus/buyer_de"
       truck: economy:cargo_truck_black
-      check: ["Ich prüfe kurz die Etiketten...|라벨 좀 확인할게요", "Ordentlich verpackt.|꼼꼼하게 포장됐네요", "Die Menge stimmt genau.|수량 딱 맞아요", "Sehr gute Qualität!|품질 아주 좋아요!"]
-      thanks: ["Vielen Dank! Bis nächste Woche!|정말 고마워요! 다음 주에 봐요!", "Danke, alles bestens!|고마워요, 다 완벽해요!"]
-      none: "Nanu, wo ist die Ware?|어라, 물건이 어디 있죠?"
+      check: ["Ich prüfe kurz die Etiketten...|라벨 좀 확인한다는 뜻", "Ordentlich verpackt.|포장이 꼼꼼하다는 뜻", "Die Menge stimmt genau.|수량이 딱 맞다는 뜻", "Sehr gute Qualität!|품질이 아주 좋다는 뜻"]
+      thanks: ["Vielen Dank! Bis nächste Woche!|정말 고맙고 다음 주에 보자는 뜻", "Danke, alles bestens!|고맙고 다 완벽하다는 뜻"]
+      none: "Nanu, wo ist die Ware?|어라, 물건이 어디 있냐는 뜻"
     호주인:
       skin: "economy:entity/bus/buyer_au"
       truck: economy:cargo_truck_bonnet
-      check: ["Let's have a squiz at the labels...|라벨 좀 볼게요", "Packed nice and tight, mate.|포장 단단하네요", "Numbers are all good.|수량 다 맞아요", "Bonza quality!|품질 끝내줘요!"]
-      thanks: ["Cheers mate! See ya next week!|고마워요! 다음 주에 봐요!", "No worries, top job!|별말씀을, 최고예요!"]
-      none: "Strewth, where's the stock?|이런, 물건이 어디 있죠?"
+      check: ["Let's have a squiz at the labels...|라벨 좀 본다는 뜻", "Packed nice and tight, mate.|포장이 단단하다는 뜻", "Numbers are all good.|수량이 다 맞다는 뜻", "Bonza quality!|품질이 끝내준다는 뜻"]
+      thanks: ["Cheers mate! See ya next week!|고맙고 다음 주에 보자는 뜻", "No worries, top job!|별말씀을, 최고라는 뜻"]
+      none: "Strewth, where's the stock?|이런, 물건이 어디 있냐는 뜻"
     캐나다인:
       skin: "economy:entity/bus/buyer_ca"
       truck: economy:cargo_truck_bonnet
-      check: ["Just checking the labels, eh...|라벨 좀 볼게요", "Vérifions l'emballage...|포장 확인해 볼게요", "Count's good, eh.|수량 맞네요", "Super qualité!|품질 최고예요!"]
-      thanks: ["Thanks a bunch! Merci!|정말 고마워요!", "See you next week, eh!|다음 주에 봐요!"]
-      none: "Sorry, eh... where's the order?|미안한데, 주문한 거 어디 있죠?"
+      check: ["Just checking the labels, eh...|라벨 좀 본다는 뜻", "Vérifions l'emballage...|포장을 확인해 본다는 뜻", "Count's good, eh.|수량이 맞다는 뜻", "Super qualité!|품질 최고라는 뜻"]
+      thanks: ["Thanks a bunch! Merci!|정말 고맙다는 뜻", "See you next week, eh!|다음 주에 또 보자는 뜻"]
+      none: "Sorry, eh... where's the order?|미안한데 주문한 거 어디 있냐는 뜻"
     태국인:
       skin: "economy:entity/bus/buyer_th"
       truck: economy:cargo_truck_retro
-      check: ["ขอเช็คฉลากก่อนนะครับ...|라벨 먼저 확인할게요", "แพ็คของเรียบร้อยดีครับ|포장 깔끔하네요", "จำนวนครบครับ|수량 다 맞아요", "คุณภาพดีมากครับ!|품질 아주 좋아요!"]
-      thanks: ["ขอบคุณมากครับ!|정말 고마워요!", "แล้วเจอกันสัปดาห์หน้านะครับ|다음 주에 또 봐요"]
-      none: "เอ๊ะ ของอยู่ไหนครับ?|어, 물건이 어디 있죠?"
+      check: ["ขอเช็คฉลากก่อนนะครับ...|라벨부터 확인한다는 뜻", "แพ็คของเรียบร้อยดีครับ|포장이 깔끔하다는 뜻", "จำนวนครบครับ|수량이 다 맞다는 뜻", "คุณภาพดีมากครับ!|품질이 아주 좋다는 뜻"]
+      thanks: ["ขอบคุณมากครับ!|정말 고맙다는 뜻", "แล้วเจอกันสัปดาห์หน้านะครับ|다음 주에 또 보자는 뜻"]
+      none: "เอ๊ะ ของอยู่ไหนครับ?|어, 물건이 어디 있냐는 뜻"
     프랑스인:
       skin: "economy:entity/bus/buyer_fr"
       truck: economy:cargo_truck_curtain
-      check: ["Je vérifie les étiquettes...|라벨 확인할게요", "L'emballage est impeccable.|포장이 완벽하네요", "La quantité est bonne.|수량 맞아요", "Très belle qualité !|품질 정말 좋네요!"]
-      thanks: ["Merci beaucoup ! À la semaine prochaine !|정말 고마워요! 다음 주에 봐요!", "C'était un plaisir !|즐거웠어요!"]
-      none: "Tiens, où est la marchandise ?|어, 물건이 어디 있죠?"
+      check: ["Je vérifie les étiquettes...|라벨 확인한다는 뜻", "L'emballage est impeccable.|포장이 완벽하다는 뜻", "La quantité est bonne.|수량이 맞다는 뜻", "Très belle qualité !|품질이 정말 좋다는 뜻"]
+      thanks: ["Merci beaucoup ! À la semaine prochaine !|정말 고맙고 다음 주에 보자는 뜻", "C'était un plaisir !|즐거웠다는 뜻"]
+      none: "Tiens, où est la marchandise ?|어, 물건이 어디 있냐는 뜻"
     싱가포르인:
       skin: "economy:entity/bus/buyer_sg"
       truck: economy:cargo_truck
-      check: ["Let me check the labels first lah...|라벨 먼저 볼게요", "Packing very neat leh.|포장 엄청 깔끔하네요", "Quantity all correct.|수량 다 맞아요", "Quality steady!|품질 좋네요!"]
-      thanks: ["Thanks ah! Next week see you!|고마워요! 다음 주에 봐요!", "Shiok! Very good deal.|최고! 좋은 거래였어요"]
-      none: "Eh, where got the goods?|어, 물건 어디 있어요?"
+      check: ["Let me check the labels first lah...|라벨부터 본다는 뜻", "Packing very neat leh.|포장이 엄청 깔끔하다는 뜻", "Quantity all correct.|수량이 다 맞다는 뜻", "Quality steady!|품질이 좋다는 뜻"]
+      thanks: ["Thanks ah! Next week see you!|고맙고 다음 주에 보자는 뜻", "Shiok! Very good deal.|최고, 좋은 거래였다는 뜻"]
+      none: "Eh, where got the goods?|어, 물건 어디 있냐는 뜻"
     멕시코인:
       skin: "economy:entity/bus/buyer_mx"
       truck: economy:cargo_truck_retro
-      check: ["Déjame revisar las etiquetas...|라벨 좀 볼게요", "Muy bien empacado.|포장 잘 됐네요", "La cantidad está completa.|수량 다 맞아요", "¡Excelente calidad!|품질 훌륭해요!"]
-      thanks: ["¡Muchas gracias! ¡Hasta la próxima semana!|정말 고마워요! 다음 주에 봐요!", "¡Un placer hacer negocios!|거래 즐거웠어요!"]
-      none: "¿Y la mercancía?|물건은요?"
+      check: ["Déjame revisar las etiquetas...|라벨 좀 본다는 뜻", "Muy bien empacado.|포장이 잘 됐다는 뜻", "La cantidad está completa.|수량이 다 맞다는 뜻", "¡Excelente calidad!|품질이 훌륭하다는 뜻"]
+      thanks: ["¡Muchas gracias! ¡Hasta la próxima semana!|정말 고맙고 다음 주에 보자는 뜻", "¡Un placer hacer negocios!|거래 즐거웠다는 뜻"]
+      none: "¿Y la mercancía?|물건은 어디 있냐는 뜻"
     중국인:
       skin: "economy:entity/bus/buyer_cn"
       truck: economy:cargo_truck
-      check: ["我先看看标签…|라벨 먼저 볼게요", "包装很结实。|포장 튼튼하네요", "数量没问题。|수량 문제없어요", "质量很好！|품질 좋아요!"]
-      thanks: ["谢谢！下周见！|고마워요! 다음 주에 봐요!", "合作愉快！|거래 즐거웠어요!"]
-      none: "咦，货呢？|어, 물건은요?"
+      check: ["我先看看标签…|라벨부터 본다는 뜻", "包装很结实。|포장이 튼튼하다는 뜻", "数量没问题。|수량은 문제없다는 뜻", "质量很好！|품질이 좋다는 뜻"]
+      thanks: ["谢谢！下周见！|고맙고 다음 주에 보자는 뜻", "合作愉快！|거래 즐거웠다는 뜻"]
+      none: "咦，货呢？|어, 물건은 어디 있냐는 뜻"
     영국인:
       skin: "economy:entity/bus/buyer_gb"
       truck: economy:cargo_truck_black
-      check: ["Right, let me check the labels...|자, 라벨 좀 볼게요", "Lovely packing, this.|포장 훌륭하네요", "Count's spot on.|수량 딱 맞아요", "Brilliant quality!|품질 끝내주네요!"]
-      thanks: ["Cheers! See you next week!|고마워요! 다음 주에 봐요!", "Splendid, thank you ever so much!|훌륭해요, 정말 고마워요!"]
-      none: "I say, where are the goods?|저기, 물건은 어디 있죠?"
+      check: ["Right, let me check the labels...|자, 라벨 좀 본다는 뜻", "Lovely packing, this.|포장이 훌륭하다는 뜻", "Count's spot on.|수량이 딱 맞다는 뜻", "Brilliant quality!|품질이 끝내준다는 뜻"]
+      thanks: ["Cheers! See you next week!|고맙고 다음 주에 보자는 뜻", "Splendid, thank you ever so much!|훌륭하고 정말 고맙다는 뜻"]
+      none: "I say, where are the goods?|저기, 물건은 어디 있냐는 뜻"
     인도인:
       skin: "economy:entity/bus/buyer_in"
       truck: economy:cargo_truck_curtain
-      check: ["Main label check karta hoon...|라벨 확인할게요", "Packing bahut badhiya hai.|포장 아주 좋네요", "Ginti bilkul sahi hai.|수량 딱 맞아요", "Quality shandaar hai!|품질 훌륭해요!"]
-      thanks: ["Bahut bahut dhanyavaad!|정말 고마워요!", "Agle hafte milte hain!|다음 주에 봐요!"]
-      none: "Arre, maal kahan hai?|어, 물건 어디 있죠?"
+      check: ["Main label check karta hoon...|라벨 확인한다는 뜻", "Packing bahut badhiya hai.|포장이 아주 좋다는 뜻", "Ginti bilkul sahi hai.|수량이 딱 맞다는 뜻", "Quality shandaar hai!|품질이 훌륭하다는 뜻"]
+      thanks: ["Bahut bahut dhanyavaad!|정말 고맙다는 뜻", "Agle hafte milte hain!|다음 주에 또 보자는 뜻"]
+      none: "Arre, maal kahan hai?|어, 물건 어디 있냐는 뜻"
     브라질인:
       skin: "economy:entity/bus/buyer_br"
       truck: economy:cargo_truck_bonnet
-      check: ["Deixa eu conferir as etiquetas...|라벨 좀 볼게요", "Embalagem caprichada!|포장 정성스럽네요!", "A quantidade bate certinho.|수량 딱 맞아요", "Qualidade top!|품질 최고!"]
-      thanks: ["Muito obrigado! Até semana que vem!|정말 고마워요! 다음 주에 봐요!", "Valeu demais!|정말 고마워요!"]
-      none: "Ué, cadê a mercadoria?|어, 물건 어디 갔어요?"
+      check: ["Deixa eu conferir as etiquetas...|라벨 좀 본다는 뜻", "Embalagem caprichada!|포장에 정성이 담겼다는 뜻", "A quantidade bate certinho.|수량이 딱 맞다는 뜻", "Qualidade top!|품질 최고라는 뜻"]
+      thanks: ["Muito obrigado! Até semana que vem!|정말 고맙고 다음 주에 보자는 뜻", "Valeu demais!|정말 고맙다는 뜻"]
+      none: "Ué, cadê a mercadoria?|어, 물건 어디 갔냐는 뜻"
     몽골인:
       skin: "economy:entity/bus/buyer_mn"
       truck: economy:cargo_truck_black
-      check: ["Шошгыг шалгая...|라벨 확인할게요", "Савлагаа сайхан байна.|포장 좋네요", "Тоо ширхэг зөв байна.|수량 맞아요", "Чанар маш сайн!|품질 아주 좋아요!"]
-      thanks: ["Баярлалаа! Дараа долоо хоногт уулзъя!|고마워요! 다음 주에 봐요!", "Их баярлалаа!|정말 고마워요!"]
-      none: "Бараа хаана байна?|물건 어디 있죠?"
+      check: ["Шошгыг шалгая...|라벨 확인한다는 뜻", "Савлагаа сайхан байна.|포장이 좋다는 뜻", "Тоо ширхэг зөв байна.|수량이 맞다는 뜻", "Чанар маш сайн!|품질이 아주 좋다는 뜻"]
+      thanks: ["Баярлалаа! Дараа долоо хоногт уулзъя!|고맙고 다음 주에 보자는 뜻", "Их баярлалаа!|정말 고맙다는 뜻"]
+      none: "Бараа хаана байна?|물건 어디 있냐는 뜻"
     필리핀인:
       skin: "economy:entity/bus/buyer_ph"
       truck: economy:cargo_truck
-      check: ["Titingnan ko muna ang mga label...|라벨 먼저 볼게요", "Ang ayos ng pagkakabalot!|포장 잘 됐네요!", "Tama ang bilang.|수량 맞아요", "Ang ganda ng kalidad!|품질 좋네요!"]
-      thanks: ["Maraming salamat po! Kita tayo sa susunod na linggo!|정말 고마워요! 다음 주에 봐요!", "Salamat po!|고마워요!"]
-      none: "Teka, nasaan ang order?|잠깐, 주문한 건 어디 있죠?"
+      check: ["Titingnan ko muna ang mga label...|라벨부터 본다는 뜻", "Ang ayos ng pagkakabalot!|포장이 잘 됐다는 뜻", "Tama ang bilang.|수량이 맞다는 뜻", "Ang ganda ng kalidad!|품질이 좋다는 뜻"]
+      thanks: ["Maraming salamat po! Kita tayo sa susunod na linggo!|정말 고맙고 다음 주에 보자는 뜻", "Salamat po!|고맙다는 뜻"]
+      none: "Teka, nasaan ang order?|잠깐, 주문한 건 어디 있냐는 뜻"
     튀르키예인:
       skin: "economy:entity/bus/buyer_tr"
       truck: economy:cargo_truck_curtain
-      check: ["Etiketleri bir kontrol edeyim...|라벨 좀 볼게요", "Ambalaj çok sağlam.|포장 튼튼하네요", "Miktar tamam.|수량 맞아요", "Kalite harika!|품질 끝내줘요!"]
-      thanks: ["Çok teşekkürler! Haftaya görüşürüz!|정말 고마워요! 다음 주에 봐요!", "Elinize sağlık!|수고하셨어요!"]
-      none: "Mallar nerede?|물건은 어디 있죠?"
+      check: ["Etiketleri bir kontrol edeyim...|라벨 좀 본다는 뜻", "Ambalaj çok sağlam.|포장이 튼튼하다는 뜻", "Miktar tamam.|수량이 맞다는 뜻", "Kalite harika!|품질이 끝내준다는 뜻"]
+      thanks: ["Çok teşekkürler! Haftaya görüşürüz!|정말 고맙고 다음 주에 보자는 뜻", "Elinize sağlık!|수고하셨다는 뜻"]
+      none: "Mallar nerede?|물건은 어디 있냐는 뜻"

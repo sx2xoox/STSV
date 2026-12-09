@@ -592,7 +592,27 @@ def sounds_json():
     for mod in _ability():
         for a, kind in mod.NAMES:
             out[f"ability.{a}.{kind}"] = {"sounds": [{"name": f"stsv:ability/{a}_{kind}"}]}
+    import sounds_voice
+    for v, kind in sounds_voice.NAMES:
+        out[f"npc.{v}.{kind}"] = {"sounds": [{"name": f"stsv:npc/{v}_{kind}"}]}
     return out
+
+
+# people's voices (sounds_voice.py: the 수출 바이어 talking under their speech bubbles): files under sounds/npc/, events
+# stsv:npc.<voice>.<kind>
+NPC_OUT = CONTENT / "assets" / "stsv" / "sounds" / "npc"
+
+
+def write_npc():
+    """Only the voices (and sounds.json)."""
+    import sounds_voice
+    written = []
+    for (v, kind), (samples, quality) in sounds_voice.clips().items():
+        path = NPC_OUT / f"{v}_{kind}.ogg"
+        encode(samples, path, quality)
+        written.append((path, path.stat().st_size))
+    SOUNDS_JSON.write_text(json.dumps(sounds_json(), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return written
 
 
 # 능력자 대전's sounds, one module per worker (sounds_ability_a .. _e, each with NAMES [(ability id, kind)] and clips()
@@ -647,9 +667,10 @@ def write():
             encode(samples, path, quality)
             written.append((path, path.stat().st_size))
     written += write_ability()
+    written += write_npc()
     # nothing else of ours under sounds/vehicle: drop clips of vehicles or kinds that no longer exist
     keep = {p for p, _ in written}
-    for stale in list(OUT.glob("*.ogg")) + list(ABILITY_OUT.glob("*.ogg")):
+    for stale in list(OUT.glob("*.ogg")) + list(ABILITY_OUT.glob("*.ogg")) + list(NPC_OUT.glob("*.ogg")):
         if stale not in keep:
             stale.unlink()
     SOUNDS_JSON.write_text(json.dumps(sounds_json(), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -657,7 +678,7 @@ def write():
 
 
 def main():
-    written = write_ability() if "--ability-only" in sys.argv else write()
+    written = write_ability() if "--ability-only" in sys.argv else write_npc() if "--npc-only" in sys.argv else write()
     for path, size in written:
         print(f"sound   {path.relative_to(REPO)}  {size / 1024:.1f} KB")
     print(f"sound   {SOUNDS_JSON.relative_to(REPO)} ({len(sounds_json())} events)")

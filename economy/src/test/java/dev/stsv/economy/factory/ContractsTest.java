@@ -102,4 +102,21 @@ class ContractsTest {
         assertEquals(c.deals, r.deals);
         assertEquals("1", r.more.get("autoin"));
     }
+
+    @Test
+    void aFilledContractsPlaceGetsANewOfferOfTheSameJob() {
+        FactorySpec s = FactoryTest.spec();
+        Contracts.Spec cs = s.contracts();
+        List<Contracts.Offer> a = Contracts.board(cs, s, 42, 7, Map.of(), 100);
+        assertEquals(100, a.getFirst().idx());
+        assertNotEquals(a, Contracts.board(cs, s, 42, 7, Map.of(), 109), "rolled again within the week: new offers");
+        Contracts.Offer old = a.getLast();
+        Contracts.Offer next = Contracts.offer(cs, new java.util.Random(5), 500, old.job(), old.big(), Map.of());
+        assertEquals(old.job(), next.job());
+        assertEquals(old.big(), next.big());
+        assertEquals(500, next.idx());
+        // 3.190.0: the buyer comes for it, so a contract pays a little less (at most about a quarter over spot at 5단계)
+        assertTrue(cs.stageRatio(5) <= 1.16 + 1e-9 && cs.maxRatio() <= 1.10 + 1e-9, "lower contract ratios");
+        assertTrue(cs.minRatio() > 1.0, "still above the spot price");
+    }
 }
