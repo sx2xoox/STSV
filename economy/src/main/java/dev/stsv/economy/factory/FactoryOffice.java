@@ -125,9 +125,22 @@ final class FactoryOffice {
         line.add(Lang.item("factory.oi-line-rack", "count", w.rack.values().stream().mapToInt(Integer::intValue).sum()));
         if (st.awayHours() > 0) line.add(Lang.item(m.staffed(c) ? "factory.oi-line-staff" : "factory.oi-line-no-staff"));
         if (m.staffed(c)) {
-            double[] b = m.staffBonus(c);
-            line.add(Lang.item("factory.oi-line-staff-bonus", "speed", Math.round(b[0] * 100), "green", Math.round(b[1] * 100),
-                    "luxury", String.format(java.util.Locale.ROOT, "%.2f", b[2] * 100)));
+            // each place and its 직원: what they add there (empty: the plain speed)
+            for (int n = 1; n <= FactoryLayout.lines(c.stage); n++) {
+                for (String role : new String[]{"input", "process", "pack", "load"}) {
+                    dev.stsv.economy.staff.Worker wk = m.worker(c, n, role);
+                    String where = Lang.raw("factory.staff-" + role);
+                    if (wk == null) {
+                        line.add(Lang.item("factory.oi-post-empty", "line", n, "role", where));
+                        continue;
+                    }
+                    double[] b = m.postBonus(c, n, role);
+                    String fx = Lang.raw("factory.oi-fx-speed", "v", Math.round(b[0] * 100));
+                    if (role.equals("process")) fx += Lang.raw("factory.oi-fx-green", "v", Math.round(b[1] * 100));
+                    if (role.equals("load")) fx += Lang.raw("factory.oi-fx-luxury", "v", String.format(java.util.Locale.ROOT, "%.2f", b[2] * 100));
+                    line.add(Lang.item("factory.oi-post", "line", n, "role", where, "name", wk.name(), "fx", fx));
+                }
+            }
         }
         for (int n = 2; n <= FactoryLayout.lines(c.stage); n++) {
             FactoryWork lw = c.line(n);

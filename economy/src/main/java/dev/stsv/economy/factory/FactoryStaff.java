@@ -1,7 +1,6 @@
 package dev.stsv.economy.factory;
 
 import dev.stsv.core.util.Lang;
-import dev.stsv.economy.hwatu.hall.HallLayout;
 import dev.stsv.economy.staff.StaffModule;
 import dev.stsv.economy.staff.Worker;
 import org.bukkit.Bukkit;
@@ -57,12 +56,70 @@ final class FactoryStaff {
     private static final double NEAR = 48;
 
     private final FactoryModule m;
-    /** a company's key: its workers now, and the driver ids they show */
+    /** a company's key: its workers now, the places they stand at, and what they show */
     private final Map<UUID, List<Mannequin>> shown = new HashMap<>();
+    private final Map<UUID, List<Post>> at = new HashMap<>();
     private final Map<UUID, String> who = new HashMap<>();
 
     FactoryStaff(FactoryModule m) {
         this.m = m;
+    }
+
+    /** Company more "post.<worker id>" = "line:role": the place the boss put this worker at. */
+    static String postKey(long worker) {
+        return "post." + worker;
+    }
+
+    static String postValue(Post p) {
+        return p.line() + ":" + p.role();
+    }
+
+    /**
+     * Who stands where: each place of the stage's lines (posts(c)) and its worker. First those the boss put at a place,
+     * then the others (best first) at the places left, in the order of posts(c); a place nobody fills is not in it.
+     */
+    Map<Post, Worker> crew(Company c) {
+        Map<Post, Worker> out = new java.util.LinkedHashMap<>();
+        if (m.eco().staff() == null || !m.staffed(c)) return out;
+        List<Post> posts = posts(c);
+        List<Worker> rest = new ArrayList<>();
+        for (Worker w : m.eco().staff().shift(c.boss)) {
+            String v = c.more.get(postKey(w.id()));
+            Post want = null;
+            if (v != null) for (Post p : posts) if (postValue(p).equals(v) && !out.containsKey(p)) want = p;
+            if (want != null) out.put(want, w);
+            else rest.add(w);
+        }
+        for (Post p : posts) {
+            if (rest.isEmpty()) break;
+            if (!out.containsKey(p)) out.put(p, rest.removeFirst());
+        }
+        return out;
+    }
+
+    /** The 속도 · 꼼꼼함 · 행운 of the worker at this line's place of this role ("input" · "process" · "pack" · "load"), 0s if empty. */
+    double[] stats(Company c, int line, String role) {
+        for (Map.Entry<Post, Worker> e : crew(c).entrySet())
+            if (e.getKey().line() == line && e.getKey().role().equals(role)) return e.getValue().stats();
+        return new double[3];
+    }
+
+    /** The worker at that place, or null. */
+    Worker at(Company c, int line, String role) {
+        for (Map.Entry<Post, Worker> e : crew(c).entrySet())
+            if (e.getKey().line() == line && e.getKey().role().equals(role)) return e.getValue();
+        return null;
+    }
+
+    /** A station's role as a place's: ① input, ② process, ③ pack, ④ load (null: no place there). */
+    static String role(FactoryLayout.Role r) {
+        return switch (r) {
+            case INPUT -> "input";
+            case PROCESS -> "process";
+            case PACK -> "pack";
+            case PALLET -> "load";
+            default -> null;
+        };
     }
 
     /** Once a second: each company's workers there when they should be, gone when not; idle ones work a little. */
@@ -70,8 +127,8 @@ final class FactoryStaff {
         java.util.Set<UUID> seen = new java.util.HashSet<>();
         for (Company c : companies) {
             seen.add(c.owner);
-            List<Worker> crew = want(c);
-            String sig = sig(crew) + "@" + c.stage + spots(c);
+            Map<Post, Worker> crew = want(c);
+            String sig = sig(crew) + "@" + c.stage;
             List<Mannequin> now = shown.get(c.owner);
             boolean ok = now != null && now.stream().allMatch(Mannequin::isValid) && sig.equals(who.get(c.owner));
             if (!ok) {
@@ -85,28 +142,32 @@ final class FactoryStaff {
         for (UUID u : new ArrayList<>(shown.keySet())) if (!seen.contains(u)) clear(u);
     }
 
-    /** The station of this role did something: its worker swings (and a ship: everyone cheers a little). */
+    /** The station of this role did something (on this line): its worker swings (and a ship: everyone cheers a little). */
     void worked(Company c, String role) {
+        worked(c, role, 1);
+    }
+
+    void worked(Company c, String role, int line) {
         List<Mannequin> now = shown.get(c.owner);
-        if (now == null) return;
-        List<Post> posts = posts(c);
+        List<Post> posts = at.get(c.owner);
+        if (now == null || posts == null) return;
         for (int i = 0; i < now.size() && i < posts.size(); i++) {
             Mannequin w = now.get(i);
             if (!w.isValid()) continue;
             if (role.equals("ship")) {
                 w.swingMainHand();
                 if (i == now.size() - 1) w.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, w.getLocation().add(0, 2.1, 0), 6, 0.3, 0.2, 0.3);
-            } else if (posts.get(i).role().equals(role) && posts.get(i).line() == 1) w.swingMainHand();
+            } else if (posts.get(i).role().equals(role) && posts.get(i).line() == line) w.swingMainHand();
         }
     }
 
     /** Who should stand at this company's line now (none: no staff, no one near, not loaded). */
-    private List<Worker> want(Company c) {
-        if (c.site == null || !m.staffed(c) || m.isBuilding(c) || !m.standing(c)) return List.of();
+    private Map<Post, Worker> want(Company c) {
+        if (c.site == null || !m.staffed(c) || m.isBuilding(c) || !m.standing(c)) return Map.of();
         World w = Bukkit.getWorld(c.site.world());
-        if (w == null) return List.of();
+        if (w == null) return Map.of();
         double[] mid = c.site.at(FactoryLayout.LINE_X[1], 0, (FactoryLayout.INPUT_Z + FactoryLayout.PALLET_Z) / 2.0);
-        if (!w.isChunkLoaded((int) Math.floor(mid[0]) >> 4, (int) Math.floor(mid[2]) >> 4)) return List.of();
+        if (!w.isChunkLoaded((int) Math.floor(mid[0]) >> 4, (int) Math.floor(mid[2]) >> 4)) return Map.of();
         boolean near = false;
         for (Player p : w.getPlayers()) {
             double dx = p.getX() - mid[0], dz = p.getZ() - mid[2];
@@ -115,35 +176,27 @@ final class FactoryStaff {
                 break;
             }
         }
-        if (!near) return List.of();
-        List<Worker> crew = m.eco().staff().shift(c.boss);
-        int places = posts(c).size();
-        return crew.size() > places ? crew.subList(0, places) : crew;
+        if (!near) return Map.of();
+        return crew(c);
     }
 
-    private static String sig(List<Worker> crew) {
+    private static String sig(Map<Post, Worker> crew) {
         StringBuilder b = new StringBuilder();
-        for (Worker d : crew) b.append(d.id()).append(',');
+        for (Map.Entry<Post, Worker> e : crew.entrySet()) b.append(e.getValue().id()).append('@').append(postValue(e.getKey())).append(',');
         return b.toString();
     }
 
-    private void spawn(Company c, List<Worker> crew, String sig) {
+    private void spawn(Company c, Map<Post, Worker> crew, String sig) {
         World w = Bukkit.getWorld(c.site.world());
         List<Mannequin> out = new ArrayList<>();
-        List<Post> posts = posts(c);
-        for (int i = 0; i < crew.size(); i++) {
-            Worker d = crew.get(i);
-            Post post = posts.get(i);
+        List<Post> places = new ArrayList<>();
+        for (Map.Entry<Post, Worker> e : crew.entrySet()) {
+            Worker d = e.getValue();
+            Post post = e.getKey();
             double[] at = c.site.at(post.x(), 0, post.z()), look = c.site.at(post.lookX(), 0, post.lookZ());
             float yaw = (float) Math.toDegrees(Math.atan2(-(look[0] - at[0]), look[2] - at[2]));   // facing their station
-            double[] spot = spot(c, d.id());
-            if (spot != null) {
-                // the boss put them here (lot space, its own yaw)
-                at = c.site.at(spot[0], 0, spot[1]);
-                yaw = c.site.yaw((float) spot[2]);
-            }
             Location l = new Location(w, at[0], at[1], at[2], yaw, 0);
-            String label = "<white>" + d.name() + " <gray>· " + (post.line() > 1 ? post.line() + "번 " : "") + Lang.raw(switch (post.role()) {
+            String label = "<white>" + d.name() + " <gray>· " + post.line() + "번 " + Lang.raw(switch (post.role()) {
                 case "input" -> "factory.staff-input";
                 case "process" -> "factory.staff-process";
                 case "pack" -> "factory.staff-pack";
@@ -153,8 +206,10 @@ final class FactoryStaff {
             mq.getPersistentDataContainer().set(STAFF_KEY, org.bukkit.persistence.PersistentDataType.STRING, c.owner + ";" + d.id() + ";" + d.name());
             if (post.hand() != Material.AIR) mq.getEquipment().setItem(EquipmentSlot.HAND, new ItemStack(post.hand()));
             out.add(mq);
+            places.add(post);
         }
         shown.put(c.owner, out);
+        at.put(c.owner, places);
         who.put(c.owner, sig);
         Location hi = out.isEmpty() ? null : out.getFirst().getLocation();
         if (hi != null) hi.getWorld().playSound(hi, Sound.BLOCK_IRON_DOOR_OPEN, 0.3f, 1.4f);
@@ -163,41 +218,8 @@ final class FactoryStaff {
     /** A worker's mannequin: "company key;worker id;name" (FactoryModule: click it to move them). */
     static final org.bukkit.NamespacedKey STAFF_KEY = new org.bukkit.NamespacedKey("economy", "factory_staff");
 
-    /** Company more "spot.<worker id>" = "x;z;yaw" in lot space: where the boss put this worker, or null (their post). */
-    static double[] spot(Company c, long worker) {
-        String v = c.more.get("spot." + worker);
-        if (v == null) return null;
-        String[] p = v.split(";");
-        if (p.length != 3) return null;
-        try {
-            double x = Double.parseDouble(p[0]), z = Double.parseDouble(p[1]);
-            if (!inHall(x, z)) return null;
-            return new double[]{x, z, Double.parseDouble(p[2])};
-        } catch (NumberFormatException e) {
-            return null;
-        }
-    }
-
-    /** Inside the hall, off its walls (where a worker may be put). */
-    static boolean inHall(double x, double z) {
-        return x >= FactoryLayout.BX0 + 1 && x < FactoryLayout.BX1 && z >= FactoryLayout.BZ0 + 1 && z < FactoryLayout.BZ1;
-    }
-
-    private static String spots(Company c) {
-        StringBuilder b = new StringBuilder();
-        for (Map.Entry<String, String> e : new java.util.TreeMap<>(c.more).entrySet())
-            if (e.getKey().startsWith("spot.")) b.append('|').append(e.getKey()).append('=').append(e.getValue());
-        return b.toString();
-    }
-
-    /** A world point in the lot's space {right, forward} (block space, as Site.at takes it). */
-    static double[] local(HallLayout.Site s, double wx, double wz) {
-        double[] o = s.at(0, 0, 0), r = s.at(1, 0, 0), f = s.at(0, 0, 1);
-        double dx = wx - o[0], dz = wz - o[2];
-        return new double[]{dx * (r[0] - o[0]) + dz * (r[2] - o[2]), dx * (f[0] - o[0]) + dz * (f[2] - o[2])};
-    }
-
     void clear(UUID key) {
+        at.remove(key);
         List<Mannequin> l = shown.remove(key);
         who.remove(key);
         if (l != null) for (Mannequin x : l) if (x.isValid()) x.remove();

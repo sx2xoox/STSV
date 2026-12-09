@@ -48,7 +48,7 @@ public final class StaffModule extends EcoModule {
     /** The factory stage from which players keep 직원 (3단계 자동화). */
     public static final int FACTORY_STAGE = 3;
     /** How many of an owner's staff work a line at most (투입 · 가공 · 포장 · 적재). */
-    public static final int SHIFT = 4;
+    public static final int SHIFT = 12;
     static final String HIRE = "staff_hire", DORM = "staff_dorm";
 
     private StaffSpec spec = StaffSpec.NONE;
@@ -158,7 +158,7 @@ public final class StaffModule extends EcoModule {
         return out;
     }
 
-    /** The workers on shift at this owner's line: the best by their three stats together, at most {@link #SHIFT}. */
+    /** The workers on shift at this owner's lines (one at each place: ① ~ ④ of each line), best first, at most {@link #SHIFT}. */
     public List<Worker> shift(UUID owner) {
         List<Worker> out = of(owner);
         out.sort(Comparator.comparingDouble((Worker w) -> -w.sum()).thenComparingLong(w -> w.id));

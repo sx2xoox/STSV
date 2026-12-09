@@ -1195,7 +1195,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             return;
         }
         if (e.getAction() != Action.RIGHT_CLICK_BLOCK || e.getClickedBlock() == null) return;
-        if (placing.containsKey(p.getUniqueId()) && placeWorker(p, e.getClickedBlock(), e.getBlockFace())) {
+        if (placing.containsKey(p.getUniqueId()) && placeWorker(p, e.getClickedBlock())) {
             e.setCancelled(true);
             return;
         }
@@ -1938,7 +1938,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             return;
         }
         if (p.isSneaking()) {
-            if (c.more.remove("spot." + worker) != null) changed(c);
+            if (c.more.remove(FactoryStaff.postKey(worker)) != null) changed(c);
             placing.remove(p.getUniqueId());
             HudModule.flash(p, Lang.mm("factory.staff-home", "name", t[2]));
             return;
@@ -1949,8 +1949,11 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         HudModule.flash(p, Lang.mm("factory.staff-pick", "name", t[2]));
     }
 
-    /** The floor clicked while moving a worker: they stand there, facing the way the boss looks. True: the click was that. */
-    private boolean placeWorker(Player p, org.bukkit.block.Block clicked, org.bukkit.block.BlockFace face) {
+    /**
+     * A station clicked while moving a worker: they work there now (① ~ ④ of any line the stage has); whoever stood
+     * there takes their old place. True: the click was that.
+     */
+    private boolean placeWorker(Player p, org.bukkit.block.Block clicked) {
         Placing pl = placing.get(p.getUniqueId());
         if (pl == null) return false;
         if (now() > pl.until()) {
@@ -1958,22 +1961,30 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             return false;
         }
         Company c = companies.get(pl.company());
-        if (c == null || c.site == null || !clicked.getWorld().getName().equals(c.site.world())) {
+        if (c == null || c.site == null) {
             placing.remove(p.getUniqueId());
             return false;
         }
-        org.bukkit.block.Block on = face == org.bukkit.block.BlockFace.UP ? clicked.getRelative(face) : clicked;
-        double[] at = FactoryStaff.local(c.site, on.getX() + 0.5, on.getZ() + 0.5);
-        if (!FactoryStaff.inHall(at[0], at[1]) || on.getType().isSolid() || on.getRelative(org.bukkit.block.BlockFace.UP).getType().isSolid()) {
+        Hit h = stations.get(Pos.of(clicked));
+        String role = h == null || !h.owner().equals(c.owner) ? null : FactoryStaff.role(h.role());
+        int line = h == null ? 0 : Math.max(1, h.line());
+        if (role == null || line > FactoryLayout.lines(c.stage)) {
             HudModule.flash(p, Lang.mm("factory.staff-pick-bad"));
             return true;
         }
-        float yaw = ((p.getLocation().getYaw() - c.site.yaw(0)) % 360f + 360f) % 360f;
-        c.more.put("spot." + pl.worker(), String.format(java.util.Locale.ROOT, "%.2f;%.2f;%.0f", at[0], at[1], yaw));
+        FactoryStaff.Post mine = null;
+        for (Map.Entry<FactoryStaff.Post, dev.stsv.economy.staff.Worker> e : staff.crew(c).entrySet())
+            if (e.getValue().id() == pl.worker()) mine = e.getKey();
+        dev.stsv.economy.staff.Worker there = staff.at(c, line, role);
+        if (there != null && there.id() != pl.worker()) {
+            if (mine != null) c.more.put(FactoryStaff.postKey(there.id()), FactoryStaff.postValue(mine));
+            else c.more.remove(FactoryStaff.postKey(there.id()));
+        }
+        c.more.put(FactoryStaff.postKey(pl.worker()), line + ":" + role);
         changed(c);
         placing.remove(p.getUniqueId());
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.7f, 1.5f);
-        HudModule.flash(p, Lang.mm("factory.staff-placed", "name", pl.name()));
+        HudModule.flash(p, Lang.mm("factory.staff-placed", "name", pl.name(), "line", line, "role", Lang.raw("factory.staff-" + (role.equals("load") ? "load" : role))));
         return true;
     }
 
@@ -2212,7 +2223,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             shippedNote(p, co, product, q);
             done = true;
         } else if (companies.get(co.owner) == co && co.work.full()) {
-            int q = quality(co, co.work.hits, co.work.batches);
+            int q = quality(co, co.work.hits, co.work.batches, 1);
             String id = FactorySpec.palletId(co.job, co.work.loaded, q);
             if (q == FactorySpec.LUXURY) luxury(co, co.work.loaded);
             String product = spec.productName(co.job, co.work.loaded);
@@ -2514,7 +2525,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             FactorySpec.Stage st = spec.stage(c.stage);
             if (!st.auto() || !standing(c) || c.paused || building(c.owner) || !running(c, st)) continue;
             int t = autoClock.merge(c.owner, 1, Integer::sum);
-            if (t < autoSeconds(c)) continue;
+            if (t < stepSeconds(c, 1, nextRole(c, 1))) continue;
             autoClock.put(c.owner, 0);
             autoStep(c, st);
         }
@@ -2524,7 +2535,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             int[] t = lineClock.computeIfAbsent(c.owner, k -> new int[4]);
             for (int line = 2; line <= 3; line++) {
                 if (!lineRuns(c, line)) continue;
-                if (++t[line] < autoSeconds(c)) continue;
+                if (++t[line] < stepSeconds(c, line, nextRole(c, line))) continue;
                 t[line] = 0;
                 lineStep(c, spec.stage(c.stage), line);
             }
@@ -2611,7 +2622,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             return;
         }
         if (w.full()) {
-            int q = quality(c, w.hits, w.batches);
+            int q = quality(c, w.hits, w.batches, line);
             w.ship(FactorySpec.palletId(c.job, w.loaded, q));
             if (q == FactorySpec.LUXURY) luxury(c, w.loaded);
             w.rack.forEach((id, n) -> c.hold.merge(id, n, Integer::sum));
@@ -2625,12 +2636,14 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             w.pack(spec.work().boxesPerBatch());
             changed(c);
             if (robots != null) robots.getWorld().playSound(robots, Sound.ITEM_BOOK_PAGE_TURN, 0.5f, 0.8f);
+            staff.worked(c, "pack", line);
             return;
         }
         if (w.processRefusal(shelf(c)) != null) return;
-        boolean hit = rnd.nextDouble() < autoHit(c, st);
+        boolean hit = rnd.nextDouble() < autoHit(c, st, line);
         w.processed(hit);
         changed(c);
+        staff.worked(c, "process", line);
         if (robots != null) robots.getWorld().playSound(robots, Sound.BLOCK_PISTON_EXTEND, 0.35f, hit ? 1.5f : 1.0f);
     }
 
@@ -2664,7 +2677,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         boolean staffed = staffed(c);
         if (staffed && w.full() && !lifting(c)) {
             // 3단계 직원: ④ 적재 too, into the 적재 임시 보관 (the forklift takes it on to the 출하장)
-            int q = quality(c, w.hits, w.batches);
+            int q = quality(c, w.hits, w.batches, 1);
             String id = FactorySpec.palletId(c.job, w.loaded, q);
             if (q == FactorySpec.LUXURY) luxury(c, w.loaded);
             w.ship(id);
@@ -2687,7 +2700,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             return;
         }
         if (w.processRefusal(shelf(c)) != null) return;
-        boolean hit = java.util.concurrent.ThreadLocalRandom.current().nextDouble() < autoHit(c, st);
+        boolean hit = java.util.concurrent.ThreadLocalRandom.current().nextDouble() < autoHit(c, st, 1);
         w.processed(hit);
         changed(c);
         staff.worked(c, "process");
@@ -2707,16 +2720,14 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     }
 
     /**
-     * How often an automatic batch hits green: the stage's rate, and from 3단계 (staffed) plus the owner's most careful 직원
-     * (꼼꼼함 × factory.yml staff.care, at most staff.max).
+     * How often an automatic batch on this line hits green: the stage's rate, the 검수기, and from 3단계 the 꼼꼼함 of the
+     * 직원 at that line's ② 가공 (× factory.yml staff.care, at most staff.max).
      */
-    double autoHit(Company c, FactorySpec.Stage st) {
+    double autoHit(Company c, FactorySpec.Stage st, int line) {
         double hit = st.autoHit() + equipLevel(c, "check") * equipCfg("check", 0.03);
         if (staffed(c)) {
-            double best = staffBest(c)[1];
             var ss = eco.staff().spec();
-            hit = hit + best * ss.care();
-            return Math.min(ss.max(), hit);
+            return Math.min(ss.max(), hit + staff.stats(c, line, "process")[1] * ss.care());
         }
         return Math.min(0.95, hit);
     }
@@ -2853,10 +2864,35 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         return out;
     }
 
-    /** Seconds between automatic steps: the gauge's, less the 속도 설비 (at least 2). */
-    int autoSeconds(Company c) {
-        double staff = staffBest(c)[0] * (eco.staff() == null ? 0 : eco.staff().spec().speed());
-        return Math.max(2, (int) Math.round(spec.work().gaugeSeconds() * (1 - equipLevel(c, "speed") * equipCfg("speed", 0.05)) * (1 - staff)));
+    /**
+     * Seconds before a line's next automatic step: the gauge's, less the 속도 설비, less the 속도 of the 직원 at the place
+     * that does that step (at least 2).
+     */
+    int stepSeconds(Company c, int line, String role) {
+        double fast = staffed(c) ? staff.stats(c, line, role)[0] * eco.staff().spec().speed() : 0;
+        return Math.max(2, (int) Math.round(spec.work().gaugeSeconds() * (1 - equipLevel(c, "speed") * equipCfg("speed", 0.05)) * (1 - fast)));
+    }
+
+    /** What a line does next by itself: "input" (load the order), "load" (the pallet out), "pack" or "process". */
+    String nextRole(Company c, int line) {
+        FactoryWork w = c.line(line);
+        if (!w.busy()) return "input";
+        if (w.full()) return "load";
+        if (w.shelf > 0 && (w.processed >= w.batches || w.shelf >= shelf(c))) return "pack";
+        return "process";
+    }
+
+    /** What the 직원 at a place adds there, as fractions: {sooner, green added (② only), 명품 chance (④ only)}. */
+    double[] postBonus(Company c, int line, String role) {
+        if (!staffed(c)) return new double[3];
+        double[] st = staff.stats(c, line, role);
+        double[] fx = eco.staff().spec().effects(st);
+        return new double[]{fx[0], role.equals("process") ? fx[1] : 0, role.equals("load") ? fx[2] : 0};
+    }
+
+    /** Who works at a place (null: nobody). */
+    dev.stsv.economy.staff.Worker worker(Company c, int line, String role) {
+        return staffed(c) ? staff.at(c, line, role) : null;
     }
 
     /** Does this company's line have staff on shift (3단계 자동화 and someone hired, idle)? */
@@ -2864,18 +2900,13 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         return spec.stage(c.stage).awayHours() > 0 && eco.staff() != null && !eco.staff().shift(c.boss).isEmpty();
     }
 
-    /** What the shift adds, as fractions: {steps sooner, green chance added, 명품 chance per pallet} (the office shows it). */
-    double[] staffBonus(Company c) {
-        return eco.staff() == null ? new double[3] : eco.staff().spec().effects(staffBest(c));
-    }
-
     /**
      * A pallet's quality: the gauge's green hits (보통 · 좋음 · 최상), or now and then 명품 (factory.yml staff.luxury × the
-     * shift's best 행운; never without staff).
+     * 행운 of the 직원 at that line's ④ 적재; never without one).
      */
-    int quality(Company c, int hits, int batches) {
+    int quality(Company c, int hits, int batches, int line) {
         int q = spec.work().quality(hits, batches);
-        double chance = staffBonus(c)[2];
+        double chance = postBonus(c, line, "load")[2];
         return chance > 0 && java.util.concurrent.ThreadLocalRandom.current().nextDouble() < chance ? FactorySpec.LUXURY : q;
     }
 
@@ -2886,11 +2917,6 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         Player p = Bukkit.getPlayer(c.boss);
         if (p != null) p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1.2f);
         Bukkit.broadcast(Lang.msg("factory.luxury", "company", c.name, "color", c.color, "product", product));
-    }
-
-    /** The best 속도 · 꼼꼼함 · 행운 on this company's shift (zeros without staff). */
-    double[] staffBest(Company c) {
-        return staffed(c) ? eco.staff().best(c.boss) : new double[3];
     }
 
     /** /회사 설비 [속도|절약|검수기]: the three, their levels and the next price; with a word, buys its next level. */
