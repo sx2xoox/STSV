@@ -212,14 +212,38 @@ final class FactoryYard {
         return out;
     }
 
-    /** Pallets (ids, one an entry) on places, each place this many high, filled place by place. */
+    /**
+     * Pallets (ids, one an entry) on places: the floor first, row by row, then a second layer on top of the first, and so
+     * on up to high; each stands right on the one under it (its model's own height, HEIGHTS).
+     */
     private void stack(List<Entity> out, World w, HallLayout.Site s, float yaw, List<String> ids, List<double[]> slots, int high) {
         int most = slots.size() * high;
+        float[] top = new float[slots.size()];
         for (int i = 0; i < Math.min(most, ids.size()); i++) {
-            double[] slot = slots.get(i / high);
-            int level = i % high;
-            out.add(pallet(w, loc(w, s, slot[0], 0, slot[1], yaw), model(ids.get(i)), level * 1.05f));
+            int j = i % slots.size();
+            double[] slot = slots.get(j);
+            String model = model(ids.get(i));
+            out.add(pallet(w, loc(w, s, slot[0], 0, slot[1], yaw), model, top[j]));
+            top[j] += HEIGHTS.getOrDefault(model, 16f) / 16f;
         }
+    }
+
+    /** How high each pallet model stands (px, 16 a block: the top of its bbmodel; FactoryTest checks them). */
+    static final Map<String, Float> HEIGHTS = heights(
+            "pallet_alchemist_basic", 11.10, "pallet_alchemist_high", 10.40, "pallet_alchemist_l", 15.00, "pallet_alchemist_m", 11.00,
+            "pallet_alchemist_mid", 9.80, "pallet_alchemist_s", 6.80, "pallet_blacksmith_basic", 15.60, "pallet_blacksmith_high", 13.51,
+            "pallet_blacksmith_l", 16.24, "pallet_blacksmith_m", 12.24, "pallet_blacksmith_mid", 12.50, "pallet_blacksmith_s", 8.24,
+            "pallet_cook_basic", 12.60, "pallet_cook_high", 10.90, "pallet_cook_l", 14.70, "pallet_cook_m", 10.70,
+            "pallet_cook_mid", 10.70, "pallet_cook_s", 6.54, "pallet_farmer_basic", 11.10, "pallet_farmer_high", 15.90,
+            "pallet_farmer_l", 16.38, "pallet_farmer_m", 11.82, "pallet_farmer_mid", 8.20, "pallet_farmer_s", 8.38,
+            "pallet_fisher_basic", 12.90, "pallet_fisher_high", 7.70, "pallet_fisher_l", 14.90, "pallet_fisher_m", 10.90,
+            "pallet_fisher_mid", 13.30, "pallet_fisher_s", 6.90, "pallet_miner_basic", 15.50, "pallet_miner_high", 14.50,
+            "pallet_miner_l", 16.10, "pallet_miner_m", 12.10, "pallet_miner_mid", 10.40, "pallet_miner_s", 8.10);
+
+    private static Map<String, Float> heights(Object... kv) {
+        Map<String, Float> m = new HashMap<>();
+        for (int i = 0; i + 1 < kv.length; i += 2) m.put((String) kv[i], ((Number) kv[i + 1]).floatValue());
+        return Map.copyOf(m);
     }
 
     private static List<String> list(Map<String, Integer> counts) {

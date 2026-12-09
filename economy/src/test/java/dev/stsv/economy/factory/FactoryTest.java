@@ -105,6 +105,21 @@ class FactoryTest {
     }
 
     @Test
+    void stackedPalletsStandOnTheirModelsOwnHeight() throws IOException {
+        try (var files = Files.list(PACK.resolve("models"))) {
+            for (Path f : files.filter(x -> x.getFileName().toString().matches("pallet_.*\\.bbmodel")).toList()) {
+                String name = f.getFileName().toString().replace(".bbmodel", "");
+                var root = com.google.gson.JsonParser.parseString(Files.readString(f)).getAsJsonObject();
+                double top = 0;
+                for (var e : root.getAsJsonArray("elements")) top = Math.max(top, e.getAsJsonObject().getAsJsonArray("to").get(1).getAsDouble());
+                assertTrue(FactoryYard.HEIGHTS.containsKey(name), name);
+                assertEquals(top, FactoryYard.HEIGHTS.get(name), 0.01, name + ": FactoryYard.HEIGHTS = the model's top");
+            }
+        }
+        assertEquals(3, FactoryLayout.HOLD_HIGH);
+    }
+
+    @Test
     void palletItemsAndModelsAreAllThere() throws IOException {
         FactorySpec s = spec();
         YamlConfiguration items = yaml("items/factory.yml");

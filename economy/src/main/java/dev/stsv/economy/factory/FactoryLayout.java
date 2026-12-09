@@ -187,11 +187,11 @@ public final class FactoryLayout {
 
     /** 입고장 piles (their middles): 4 across, 2 deep. */
     public static final List<double[]> STOCK_SLOTS;
-    /** 적재 임시 보관 places: rows two pallets wide with a walk between, one pallet each, flat on the floor. */
+    /** 적재 임시 보관 places: rows two pallets wide with a walk between; the floor fills first, then layers on top (HOLD_HIGH). */
     public static final List<double[]> HOLD_SLOTS;
     /** 출하 물품 places: the same, in the yard. */
     public static final List<double[]> YARD_SLOTS;
-    public static final int HOLD_HIGH = 1, YARD_HIGH = 1;
+    public static final int HOLD_HIGH = 3, YARD_HIGH = 3;
 
     static {
         List<double[]> s = new ArrayList<>();

@@ -1276,7 +1276,8 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     @EventHandler
     public void onHeld(PlayerItemHeldEvent e) {
         Carry c = carries.get(e.getPlayer().getUniqueId());
-        if (c != null) e.setCancelled(true);   // both hands on the forklift's levers
+        if (c != null && (c.forklift == 0 || core.vehicles() != null && core.vehicles().drivesTemporary(c.forklift, e.getPlayer())))
+            e.setCancelled(true);   // both hands on the forklift's levers
     }
 
     // ------------------------------------------------------------------------------------------ 입고장
@@ -1891,6 +1892,15 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         /** the forklift has left its bay (driving back in parks it) */
         boolean out;
         int trips;
+        /** the last place inside the lot it stood (it cannot be driven out): x, y, z, yaw; null before the first */
+        double[] last;
+        /** where it stands with nobody on it: the click to get back on (FORK_KEY), or null while driven */
+        org.bukkit.entity.Interaction seat;
+
+        void dropSeat() {
+            if (seat != null && seat.isValid()) seat.remove();
+            seat = null;
+        }
 
         Carry(Company company) {
             this.company = company;
@@ -2009,7 +2019,21 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             return;
         }
         if (c.boss.equals(p.getUniqueId())) onSecond.put(p.getUniqueId(), c.second());
-        for (Carry o : carries.values()) if (o.company == c) return;
+        for (Map.Entry<UUID, Carry> o : new ArrayList<>(carries.entrySet())) {
+            if (o.getValue().company != c) continue;
+            // the forklift left standing where someone got off: get back on it
+            Carry left = o.getValue();
+            var vm = core.vehicles();
+            if (left.forklift == 0 || vm == null || vm.temporaryDriver(left.forklift) != null || p.isInsideVehicle()) return;
+            if (!o.getKey().equals(p.getUniqueId()) && carries.containsKey(p.getUniqueId())) return;
+            if (!vm.seatTemporary(left.forklift, p)) return;
+            carries.remove(o.getKey());
+            carries.put(p.getUniqueId(), left);
+            left.dropSeat();
+            p.playSound(p.getLocation(), Sound.BLOCK_PISTON_EXTEND, 0.7f, 0.5f);
+            HudModule.flash(p, Lang.mm("factory.forklift-again"));
+            return;
+        }
         if (carries.containsKey(p.getUniqueId()) || p.isInsideVehicle()) return;
         double[] bay = c.site.at((FactoryLayout.FORK_X0 + FactoryLayout.FORK_X1 + 1) / 2.0, 0, (FactoryLayout.AISLE_Z0 + FactoryLayout.AISLE_Z1 + 1) / 2.0);
         Carry carry = new Carry(c);
@@ -2115,24 +2139,49 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
                 endCarry(e.getKey(), null);
                 continue;
             }
-            if (now() - c.since > CARRY_SECONDS * 1000L) {
-                HudModule.flash(p, Lang.mm("factory.forklift-idle"));
+            if (c.forklift == 0 && now() - c.since > CARRY_SECONDS * 1000L) {
                 endCarry(e.getKey(), null);
                 continue;
             }
             Location l = p.getLocation();
             Location front;
+            boolean driving = true;
+            HallLayout.Site s = c.company.site;
+            FactoryLayout.Layout lay = layout(c.company);
+            HallLayout.Box lb = lay.bounds();
+            int[] lot = s.box(new HallLayout.Box(lb.minX(), -2, lb.minZ(), lb.maxX(), FactoryLayout.CLEAR_TOP, lb.maxZ()));
             if (c.forklift != 0) {
                 var vm = core.vehicles();
                 var st = vm == null ? null : vm.temporaryState(c.forklift);
-                if (st == null || !vm.temporaryAlive(c.forklift) || !vm.drivesTemporary(c.forklift, p)) {
-                    HudModule.flash(p, Lang.mm("factory.forklift-left"));
+                if (st == null || !vm.temporaryAlive(c.forklift)) {
                     endCarry(e.getKey(), null);
                     continue;
+                }
+                driving = vm.drivesTemporary(c.forklift, p);
+                // it cannot leave the lot: driven past its edge it is put back where it last stood inside
+                if (!in(new Location(p.getWorld(), st.x, st.y, st.z), lot) && c.last != null) {
+                    vm.placeTemporary(c.forklift, c.last[0], c.last[1], c.last[2], (float) c.last[3]);
+                    if (driving) HudModule.flash(p, Lang.mm("factory.carry-out"));
+                } else {
+                    c.last = new double[]{st.x, st.y, st.z, st.yaw};
                 }
                 double rad = Math.toRadians(st.yaw);
                 l = new Location(p.getWorld(), st.x, st.y, st.z, (float) st.yaw, 0);
                 front = new Location(p.getWorld(), st.x - Math.sin(rad) * 1.6, st.y + 0.05, st.z + Math.cos(rad) * 1.6, (float) st.yaw, 0);
+                if (!driving) {
+                    // got off: it stays where it is (with what is on its forks) until someone gets back on
+                    if (c.seat == null || !c.seat.isValid()) {
+                        if (c.seat == null) HudModule.flash(p, Lang.mm("factory.forklift-left"));
+                        Company co = c.company;
+                        c.seat = p.getWorld().spawn(l, org.bukkit.entity.Interaction.class, it -> {
+                            it.setPersistent(false);
+                            it.setInteractionWidth(2.2f);
+                            it.setInteractionHeight(2.0f);
+                            it.setResponsive(true);
+                            it.getPersistentDataContainer().set(FORK_KEY, PersistentDataType.STRING, co.owner.toString());
+                        });
+                    } else c.seat.teleport(l);
+                } else c.dropSeat();
             } else {
                 org.bukkit.util.Vector dir = l.getDirection().setY(0);
                 if (dir.lengthSquared() < 1e-6) dir = new org.bukkit.util.Vector(0, 0, 1);
@@ -2142,18 +2191,13 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
                 front.setPitch(0);
             }
             for (org.bukkit.entity.Display d : c.shown) d.teleport(front);
-            HallLayout.Site s = c.company.site;
-            FactoryLayout.Layout lay = layout(c.company);
+            if (!driving) continue;
             int[] ship = s.box(lay.ship());
-            HallLayout.Box lb = lay.bounds();
-            int[] lot = s.box(new HallLayout.Box(lb.minX(), -2, lb.minZ(), lb.maxX(), FactoryLayout.CLEAR_TOP, lb.maxZ()));
-            if (!in(l, lot)) {
-                HudModule.flash(p, Lang.mm("factory.carry-out"));
-                endCarry(e.getKey(), null);
-                continue;
-            }
             if (c.forklift == 0) {
-                if (in(l, ship)) endCarry(e.getKey(), p);
+                if (!in(l, lot)) {
+                    HudModule.flash(p, Lang.mm("factory.carry-out"));
+                    endCarry(e.getKey(), null);
+                } else if (in(l, ship)) endCarry(e.getKey(), p);
                 continue;
             }
             int[] bay = s.box(new HallLayout.Box(FactoryLayout.FORK_X0, -1, FactoryLayout.AISLE_Z0, FactoryLayout.FORK_X1, 3, FactoryLayout.AISLE_Z1));
@@ -2259,6 +2303,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         if (c == null) return;
         if (shippedBy != null && c.loaded) ship(c, shippedBy);
         carries.remove(u);
+        c.dropSeat();
         c.shown.forEach(Entity::remove);
         if (c.forklift != 0 && core.vehicles() != null) core.vehicles().removeTemporary(c.forklift);
         Player p = Bukkit.getPlayer(u);
