@@ -98,7 +98,7 @@ FLOOR_Y = 18                 # the bed's floor top
 
 
 def cargo_truck():
-    m = BModel("cargo_truck", shift=(8, 8, 8), scale=4.0)
+    m = _truck("cargo_truck")
     # --- the frame and the running gear ------------------------------------------------------------
     m.group("frame")
     for x in (-11, 8):
@@ -119,10 +119,14 @@ def cargo_truck():
     m.box("fog", (H - 6, 9, CZ0 - 0.5), (H - 2, 12, CZ0), LAMP)
     m.box("face", (-H, 16, CZ0 + 1), (H, 29, CZ0 + 3), CAB)
     m.box("grille", (-12, 17, CZ0 + 0.5), (12, 27, CZ0 + 1), GRILLE)
+    for y in (18.5, 21.5, 24.5):
+        m.box("grille_bar", (-11.5, y, CZ0), (11.5, y + 1.2, CZ0 + 0.5), CHROME)
+    m.box("grille_frame", (-12.5, 27, CZ0 + 0.25), (12.5, 28, CZ0 + 1), CHROME)
     m.box("headlamp", (-H + 1, 18, CZ0 + 0.5), (-13, 22, CZ0 + 1), LAMP)
     m.box("headlamp", (13, 18, CZ0 + 0.5), (H - 1, 22, CZ0 + 1), LAMP)
     m.box("indicator", (-H + 1, 22, CZ0 + 0.5), (-13, 24, CZ0 + 1), AMBER)
     m.box("indicator", (13, 22, CZ0 + 0.5), (H - 1, 24, CZ0 + 1), AMBER)
+    m.box("bumper_step", (-6, 12.5, CZ0 - 0.5), (6, 14, CZ0 + 0.5), Paint("steel", 3, "grain", axis="x", noise=0))
     m.box("stripe", (-H - 0.25, 16, CZ0 + 3), (-H + 0.5, 22, CZ1 - 2), STRIPE)
     m.box("stripe", (H - 0.5, 16, CZ0 + 3), (H + 0.25, 22, CZ1 - 2), STRIPE)
     m.box("side", (-H, 22, CZ0 + 3), (-H + 1, 29, CZ1 - 2), CAB)          # under the side windows (the door)
@@ -163,9 +167,18 @@ def cargo_truck():
             m.box("drop_side", (x0, FLOOR_Y, z0), (x0 + 1, FLOOR_Y + 14, z0 + 35.6), ALU)
             m.box("latch", (x0 - 0.5 if side < 0 else x0 + 1, FLOOR_Y + 10, z0 + 16), (x0 if side < 0 else x0 + 1.5, FLOOR_Y + 12, z0 + 19), CHROME)
         m.box("reflector", (x0 - 0.25 if side < 0 else x0 + 1, 15, BZ0 + 4), (x0 if side < 0 else x0 + 1.25, 16.5, BZ1 - 4), REFLECT)
-        for z in range(BZ0 + 10, BZ1, 24):
+        for z in range(BZ0 + 10, BZ1, 36):
             m.box("side_marker", (x0 - 0.3 if side < 0 else x0 + 1, 12, z), (x0 if side < 0 else x0 + 1.3, 14, z + 3), AMBER)
     m.box("tailgate", (-H + 1, FLOOR_Y, BZ1 - 1), (H - 1, FLOOR_Y + 14, BZ1), ALU_PLAIN)
+    # a ladder rack over the headboard (the cab's guard), steel posts at the back corners
+    rack = Paint("steel", 2, "metal")
+    for x0 in (-H, H - 2):
+        m.box("rack_post", (x0, 40, BZ0), (x0 + 2, 52, BZ0 + 2), rack)
+        m.box("corner_post", (x0, FLOOR_Y, BZ1 - 2), (x0 + 2, FLOOR_Y + 18, BZ1), rack)
+    for y in (45, 51):
+        m.box("rack_bar", (-H + 2, y, BZ0 + 0.5), (H - 2, y + 1, BZ0 + 1.5), rack)
+    for x in range(-14, 15, 7):
+        m.box("rack_rung", (x, 40, BZ0 + 0.75), (x + 1, 51, BZ0 + 1.25), rack)
     m.box("taillight", (-H + 1, 10, BZ1), (-H + 6, 13, BZ1 + 0.5), RED)
     m.box("taillight", (H - 6, 10, BZ1), (H - 1, 13, BZ1 + 0.5), RED)
     m.box("reverse", (-2, 10, BZ1), (2, 13, BZ1 + 0.5), LAMP)
@@ -199,8 +212,9 @@ def cargo_truck_load(stage):
 
 
 # ================================================================================================
-# The other four 대형 카고 트럭 (items/factory.yml cargo_truck_<style>): the same size, wheels, bed floor and load
-# (cargo_truck_load_1..4 draw on BZ0 .. BZ1 at FLOOR_Y for all five), only the look differs. Picked at /회사 트럭.
+# The other four 대형 카고 트럭 (items/factory.yml cargo_truck_<style>): the same size, wheels, bed floor height and load
+# (cargo_truck_load_1..4 draw on BZ0 .. BZ1 at FLOOR_Y for all five); each its own cab and its own bed: 보닛 a wooden
+# stake bed, 윙바디 (cargo_truck_curtain) wings swung up, 레트로 a canvas 호로, 블랙 a steel flatbed. Picked at /회사 트럭.
 # ================================================================================================
 
 def _frame(m, frame=FRAME, tank=CHROME, flap=FRAME, cz0=CZ0):
@@ -371,16 +385,35 @@ def cargo_truck_bonnet():
     m.box("dash", (-H + 1, 16, cz0 + 2), (H - 1, 27, cz0 + 5), Paint("rubber", 1, noise=0))
     cyl(m, "wheel", (-9, cz0 + 6), 9, 27, 28, Paint("rubber", 0, noise=0), axis="y")
     m.group("bed")
-    m.box("bed_floor", (-H, 14, BZ0 + 1), (H, FLOOR_Y, BZ1), FLOOR)
-    m.box("headboard", (-H, FLOOR_Y, BZ0 + 1), (H, 42, BZ0 + 2.5), Paint("steel", 4, "grain", axis="x", noise=0))
-    _drop_sides(m, Paint("steel", 4, "planks", axis="y", width=3, rim=0.6), Paint("steel", 4, noise=0))
+    m.box("bed_floor", (-H, 14, BZ0 + 1), (H, FLOOR_Y, BZ1), Paint("wood_dark", 2, "planks", axis="z", width=3))
+    _stake_bed(m, red, red_d)
     _tail(m)
     return _done(m)
 
 
+def _stake_bed(m, stake, stake_d):
+    """A farm-style stake bed: tall sides of three long boards with gaps between them, red stakes in their pockets,
+    a boarded headboard and a rear gate of boards, a red rub rail along the floor's edge."""
+    board = Paint("wood", 2, "planks", axis="z", width=6, rim=0.5)
+    board_x = Paint("wood", 2, "planks", axis="x", width=6, rim=0.5)
+    TOP = FLOOR_Y + 26
+    for sd, x0 in ((-1, -H), (1, H - 1.5)):
+        for y in (FLOOR_Y + 2, FLOOR_Y + 11, FLOOR_Y + 20):
+            m.box("board", (x0, y, BZ0 + 2), (x0 + 1.5, y + 6, BZ1 - 1), board)
+        for z in (BZ0 + 2, BZ0 + 30, BZ0 + 58, BZ0 + 86, BZ1 - 3):
+            m.box("stake", (x0 - 0.5 if sd < 0 else x0, FLOOR_Y - 4, z), (x0 + 1.5 if sd < 0 else x0 + 2, TOP + 1, z + 2.5), stake)
+        m.box("rub_rail", (x0 - 0.75 if sd < 0 else x0 + 1, 13, BZ0 + 1), (x0 + 0.5 if sd < 0 else x0 + 2.25, 16, BZ1), stake_d)
+    m.box("headboard", (-H, FLOOR_Y, BZ0 + 1), (H, TOP + 2, BZ0 + 2.5), board_x)
+    for y in (FLOOR_Y + 2, FLOOR_Y + 11, FLOOR_Y + 20):
+        m.box("gate_board", (-H + 1.5, y, BZ1 - 1.5), (H - 1.5, y + 6, BZ1), board_x)
+    m.box("reflector", (-H - 0.25, 15, BZ1 - 8), (-H + 0.5, 16.5, BZ1 - 2), REFLECT)
+    m.box("reflector", (H - 0.5, 15, BZ1 - 8), (H + 0.25, 16.5, BZ1 - 2), REFLECT)
+
+
 def cargo_truck_curtain():
-    """커튼 트럭: a navy cab-over with a silver stripe, and over the bed a frame (posts, roof rails, a roof sheet) whose
-    side curtains are rolled up and tied at the posts so the pallets show; orange curtain rolls, a mesh head guard."""
+    """윙바디: a navy cab-over with a silver stripe and a white aluminium box behind it whose two halves (roof and side
+    in one) are swung up on the middle ridge like wings, so the pallets stand open to both sides: the roof halves upright,
+    the sides out flat over them, navy edging; a box front, rear doors with locking bars, low side sills."""
     m = _truck("cargo_truck_curtain")
     navy = Paint("police_blue", 1, noise=0, grad=0)
     navy_d = Paint("police_blue", 0, noise=0, grad=0)
@@ -391,24 +424,34 @@ def cargo_truck_curtain():
         mm.box("deflector_lip", (-H + 2, 56, CZ0 + 6), (H - 2, 57, CZ1 - 1), Paint("steel", 4, noise=0))
     _cabover(m, navy, navy_d, GRILLE, stripe=Paint("steel", 4, noise=0, grad=0), roof_extra=roof)
     m.group("bed")
-    _bed_floor(m, Paint("steel", 2, "grain", axis="y", noise=0))
+    alu = Paint("car_white", 2, "planks", axis="z", width=8, rim=0.4)
+    alu_in = Paint("steel", 3, "grain", axis="z", noise=0)
+    frame = Paint("steel", 3, "metal")
     TOP = FLOOR_Y + 30
-    post = Paint("steel", 2, "metal")
-    curtain = Paint("test_orange", 2, "weave")
-    for x0 in (-H, H - 1.5):
-        for z in (BZ0 + 2, BZ0 + 38, BZ0 + 74, BZ1 - 2):
-            m.box("post", (x0, FLOOR_Y, z), (x0 + 1.5, TOP, z + 1.5), post)
-        m.box("rail", (x0, TOP - 2, BZ0 + 2), (x0 + 1.5, TOP, BZ1), post)
-        m.box("sill", (x0, FLOOR_Y, BZ0 + 2), (x0 + 1.5, FLOOR_Y + 2, BZ1), post)
-        for z in (BZ0 + 4, BZ1 - 9):
-            m.box("curtain_roll", (x0 - 0.5, FLOOR_Y + 2, z), (x0 + 2, TOP - 2, z + 5), curtain)
-            for y in (FLOOR_Y + 8, FLOOR_Y + 20):
-                m.box("tie", (x0 - 0.75, y, z + 1), (x0 + 2.25, y + 1, z + 4), Paint("rubber", 1, noise=0))
-    m.box("roof_sheet", (-H, TOP, BZ0 + 2), (H, TOP + 1, BZ1), Paint("snow", 1, noise=0.02))
-    m.box("roof_band", (-H - 0.25, TOP - 4, BZ0 + 2), (-H + 0.25, TOP, BZ1), curtain)
-    m.box("roof_band", (H - 0.25, TOP - 4, BZ0 + 2), (H + 0.25, TOP, BZ1), curtain)
-    m.box("rear_door_frame", (-H + 0.5, TOP - 3, BZ1 - 1), (H - 0.5, TOP, BZ1), post)
-    m.box("tailgate", (-H + 1, FLOOR_Y, BZ1 - 1), (H - 1, FLOOR_Y + 6, BZ1), Paint("steel", 3, noise=0))
+    m.box("bed_floor", (-H, 14, BZ0), (H, FLOOR_Y, BZ1), Paint("wood_dark", 1, "planks", axis="z", width=3))
+    m.box("box_front", (-H, FLOOR_Y, BZ0), (H, TOP + 1, BZ0 + 2), alu)
+    m.box("front_edge", (-H - 0.25, TOP - 2, BZ0 - 0.25), (H + 0.25, TOP + 1.25, BZ0 + 2.25), navy)
+    for x0 in (-H, H - 2):
+        m.box("sill", (x0, FLOOR_Y, BZ0 + 2), (x0 + 2, FLOOR_Y + 6, BZ1 - 3), frame)
+        m.box("rear_post", (x0, FLOOR_Y, BZ1 - 3), (x0 + 2, TOP + 1, BZ1), frame)
+    m.box("rear_top", (-H + 2, TOP - 1, BZ1 - 3), (H - 2, TOP + 1, BZ1), frame)
+    for x0, x1 in ((-H + 2, -0.25), (0.25, H - 2)):
+        m.box("rear_door", (x0, FLOOR_Y, BZ1 - 1), (x1, TOP - 1, BZ1), alu)
+    for x in (-12, -5, 4, 11):
+        m.box("lock_bar", (x, FLOOR_Y + 1, BZ1), (x + 1, TOP - 2, BZ1 + 0.75), CHROME)
+    m.box("ridge", (-1, TOP, BZ0 + 2), (1, TOP + 2, BZ1 - 1), frame)
+    # the wings, swung up: each roof half stands on the ridge, its side lies out flat over the bed
+    W = 30                       # a side's height (its reach out when open)
+    for sd in (-1, 1):
+        rx0, rx1 = (-1.75, -0.75) if sd < 0 else (0.75, 1.75)
+        m.box("wing_roof", (rx0, TOP + 1, BZ0 + 2.5), (rx1, TOP + 1 + H, BZ1 - 1.5), alu_in if sd < 0 else alu)
+        sx0, sx1 = (rx0 - W, rx1) if sd < 0 else (rx0, rx1 + W)
+        hinge = ((rx0 + rx1) / 2, TOP + H + 0.5, (BZ0 + BZ1) / 2)
+        droop = ("z", 22.5 * sd, hinge)          # the sides hang a little below level, as a wing body's do
+        m.box("wing_side", (sx0, TOP + H, BZ0 + 2.5), (sx1, TOP + H + 1, BZ1 - 1.5), alu, rotation=droop)
+        ex0, ex1 = (sx0 - 0.25, sx0 + 1.5) if sd < 0 else (sx1 - 1.5, sx1 + 0.25)
+        m.box("wing_edge", (ex0, TOP + H - 0.25, BZ0 + 2.25), (ex1, TOP + H + 1.25, BZ1 - 1.25), navy, rotation=droop)
+        m.box("strut", (sd * 3 - 0.5, TOP + 2, (BZ0 + BZ1) / 2 - 0.5), (sd * 3 + 0.5, TOP + H, (BZ0 + BZ1) / 2 + 0.5), CHROME)
     m.box("reflector", (-H - 0.25, 15, BZ0 + 4), (-H, 16.5, BZ1 - 4), REFLECT)
     m.box("reflector", (H, 15, BZ0 + 4), (H + 0.25, 16.5, BZ1 - 4), REFLECT)
     _tail(m)
@@ -437,11 +480,23 @@ def cargo_truck_retro():
     m.box("face_tone", (-H, 26.5, CZ0 + 0.75), (H, 29, CZ0 + 1.25), cream)
     m.group("bed")
     _bed_floor(m, Paint("wood", 1, "planks", axis="x", width=3))
-    _drop_sides(m, Paint("wood", 3, "planks", axis="z", width=3), Paint("wood", 3, "planks", axis="x", width=3),
-                latch=Paint("iron", 1, noise=0), panels=2)
-    for sx in (-H - 0.4, H - 0.6):
-        for z in (BZ0 + 2, BZ1 - 3):
-            m.box("corner", (sx, FLOOR_Y, z), (sx + 1, FLOOR_Y + 14.5, z + 1), Paint("iron", 1, noise=0))
+    # 호로: low varnished sides, iron bows over the bed, a khaki canvas on them with its sides rolled up and tied
+    wood = Paint("wood", 3, "planks", axis="z", width=4, rim=0.5)
+    iron = Paint("iron", 1, noise=0)
+    canvas = Paint("burlap", 2, "weave")
+    TOP = FLOOR_Y + 32
+    for sd, x0 in ((-1, -H), (1, H - 1.5)):
+        m.box("side", (x0, FLOOR_Y, BZ0 + 2), (x0 + 1.5, FLOOR_Y + 9, BZ1 - 1), wood)
+        m.box("roll", (x0 - 1 if sd < 0 else x0, TOP - 6, BZ0 + 3), (x0 + 1.5 if sd < 0 else x0 + 2.5, TOP - 3, BZ1 - 1), canvas)
+        for z in (BZ0 + 3, (BZ0 + BZ1) / 2 - 0.75, BZ1 - 3):
+            m.box("bow", (x0, FLOOR_Y + 9, z), (x0 + 1.5, TOP, z + 1.5), iron)
+    for z in (BZ0 + 3, (BZ0 + BZ1) / 2 - 0.75, BZ1 - 3):
+        m.box("bow_top", (-H, TOP, z), (H, TOP + 1.5, z + 1.5), iron)
+    m.box("canvas_top", (-H - 0.5, TOP + 1.5, BZ0 + 2), (H + 0.5, TOP + 2.5, BZ1), canvas)
+    m.box("canvas_ridge", (-H + 4, TOP + 2.5, BZ0 + 2), (H - 4, TOP + 4, BZ1), canvas)
+    m.box("canvas_front", (-H - 0.5, FLOOR_Y + 9, BZ0 + 1.5), (H + 0.5, TOP + 2.5, BZ0 + 2.5), canvas)
+    m.box("tailgate", (-H + 1.5, FLOOR_Y, BZ1 - 1.5), (H - 1.5, FLOOR_Y + 9, BZ1), Paint("wood", 3, "planks", axis="x", width=4, rim=0.5))
+    m.box("tail_flap", (-H + 1, TOP - 7, BZ1 - 0.5), (H - 1, TOP + 2, BZ1 + 0.5), canvas)
     _tail(m)
     return _done(m)
 
@@ -465,8 +520,25 @@ def cargo_truck_black():
     _cabover(m, black, black_d, GRILLE, stripe=Paint("signal_red", 1, noise=0, grad=0), roof_extra=roof, bumper=CHROME)
     m.box("grille_frame", (-12.75, 16.25, CZ0 + 0.25), (12.75, 27.75, CZ0 + 0.5), CHROME)
     m.group("bed")
-    _bed_floor(m, Paint("rubber", 1, "grain", axis="y", noise=0))
-    _drop_sides(m, Paint("rubber", 1, "planks", axis="y", width=4, rim=0.6), Paint("rubber", 1, noise=0), latch=CHROME)
+    # 평판: a flat bed of black checker plate with no sides, a chrome headache rack, stake pockets and a red line along
+    # its edges, toolboxes under it, LED strips at the back
+    plate = Paint("blacksteel", 1, "metal")
+    m.box("bed_floor", (-H, 14, BZ0), (H, FLOOR_Y, BZ1), plate)
+    for sd, x0 in ((-1, -H - 0.5), (1, H - 0.5)):
+        m.box("edge", (x0, 13.5, BZ0), (x0 + 1, 17, BZ1), CHROME)
+        m.box("pinline", (x0 - 0.1 if sd < 0 else x0 + 1, 15, BZ0 + 1), (x0 if sd < 0 else x0 + 1.1, 15.6, BZ1 - 1), Paint("signal_red", 1, noise=0, grad=0))
+        for z in range(BZ0 + 8, BZ1 - 4, 18):
+            m.box("pocket", (x0 - 0.5 if sd < 0 else x0 + 1, 15.8, z), (x0 if sd < 0 else x0 + 1.5, 17.8, z + 3), Paint("blacksteel", 2, noise=0))
+        tz = 12 if sd < 0 else -8          # clear of the tanks and the battery
+        m.box("toolbox", (x0 + (1 if sd < 0 else -6), 4, tz), (x0 + (7 if sd < 0 else 0), 13, tz + 14), black)
+        m.box("toolbox_lid", (x0 + (0.5 if sd < 0 else -6.5), 12.5, tz - 0.5), (x0 + (7.5 if sd < 0 else 0.5), 13.5, tz + 14.5), CHROME)
+    m.box("rack_frame", (-H, FLOOR_Y, BZ0), (-H + 2, 48, BZ0 + 2), CHROME)
+    m.box("rack_frame", (H - 2, FLOOR_Y, BZ0), (H, 48, BZ0 + 2), CHROME)
+    m.box("rack_top", (-H, 46, BZ0), (H, 48, BZ0 + 2), CHROME)
+    m.box("rack_mesh", (-H + 2, FLOOR_Y, BZ0 + 0.5), (H - 2, 46, BZ0 + 1.5), Paint("blacksteel", 1, "weave"))
+    m.box("rack_led", (-H + 4, 44, BZ0 + 2), (H - 4, 45, BZ0 + 2.5), AMBER)
+    m.box("rear_bar", (-H, 14, BZ1 - 1.5), (H, 18, BZ1), CHROME)
+    m.box("led_strip", (-H + 7, 15, BZ1), (H - 7, 16, BZ1 + 0.4), RED)
     _tail(m)
     return _done(m)
 

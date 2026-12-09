@@ -20,12 +20,13 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * The 직원 on the forklift (README "회사 · 공장"): a pallet they finish at ④ is driven over to the 적재 임시 보관, and
- * whenever the forklift is free they take what waits there (up to {@link #FORKS} at a time) out through the back door to
- * the 출하장, the pallets stacked on the forks. Seen only while someone is near (FactoryYard's distance); with nobody
- * near the same work is done without the drive (a load every {@link #UNSEEN_SECONDS} s). The pallets stay in the
- * company's 적재 임시 보관 until they are set down at the 출하장, so a restart never loses one. The boss's own forklift
- * comes first: while someone drives it the 직원 wait, and getting on it ends their drive at once.
+ * The 직원 on the forklifts (README "회사 · 공장"): one forklift a line, driven by that line's ④ 적재 worker. A pallet
+ * finished at a line's ④ is driven over to the 적재 임시 보관 by its own forklift, and whenever a forklift is free it
+ * takes what waits there (up to {@link #FORKS} at a time) out through the back door to the 출하장, the pallets stacked on
+ * the forks. Line 1's forklift parks in the bay (the boss's too); the others beside their line's ④. Seen only while someone is near (FactoryYard's distance); with nobody
+ * near the same work is done without the drive (a load a line every {@link #UNSEEN_SECONDS} s). The pallets stay in
+ * the company's 적재 임시 보관 until they are set down at the 출하장, so a restart never loses one. The boss comes first:
+ * while they drive, line 1's forklift is theirs, and clicking a 직원 at the wheel takes that one over at once.
  */
 final class FactoryHaul {
 
@@ -63,6 +64,7 @@ final class FactoryHaul {
 
     private final class Trip {
         final Company c;
+        final int line;
         final List<Leg> legs;
         /** the pallets this drive is about (still counted in the 적재 임시 보관 until set down) */
         final List<String> ids;
@@ -79,8 +81,9 @@ final class FactoryHaul {
         boolean onForks, done;
         final List<Display> load = new ArrayList<>();
 
-        Trip(Company c, List<Leg> legs, List<String> ids, boolean in, Waiting from) {
+        Trip(Company c, int line, List<Leg> legs, List<String> ids, boolean in, Waiting from) {
             this.c = c;
+            this.line = line;
             this.legs = legs;
             this.ids = ids;
             this.in = in;
@@ -89,9 +92,16 @@ final class FactoryHaul {
     }
 
     private final FactoryModule m;
-    private final Map<UUID, Trip> trips = new HashMap<>();
+    /** by company: its forklifts on the move, by line */
+    private final Map<UUID, Map<Integer, Trip>> trips = new HashMap<>();
     private final Map<UUID, Deque<Waiting>> waiting = new HashMap<>();
-    private final Map<UUID, Integer> rest = new HashMap<>();
+    /** by company: seconds since each line's forklift came back (index = line), [0] the unseen clock */
+    private final Map<UUID, int[]> rest = new HashMap<>();
+
+    private java.util.Collection<Trip> of(Company c) {
+        Map<Integer, Trip> t = trips.get(c.owner);
+        return t == null ? List.of() : t.values();
+    }
 
     FactoryHaul(FactoryModule m) {
         this.m = m;
@@ -99,15 +109,22 @@ final class FactoryHaul {
 
     // ------------------------------------------------------------------------------------------ what the rest asks
 
-    /** Are the 직원 driving this company's forklift now? */
+    /** Are the 직원 driving any of this company's forklifts now? */
     boolean busy(Company c) {
-        return trips.containsKey(c.owner);
+        return !of(c).isEmpty();
     }
 
-    /** The worker at the wheel now (their place at the line stands empty meanwhile), or -1. */
-    long driver(Company c) {
-        Trip t = trips.get(c.owner);
-        return t == null ? -1 : t.worker;
+    /** Is this line's forklift out (not standing at its place)? */
+    boolean busy(Company c, int line) {
+        Map<Integer, Trip> t = trips.get(c.owner);
+        return t != null && t.containsKey(line);
+    }
+
+    /** The workers at the wheel now (their places at the line stand empty meanwhile). */
+    java.util.Set<Long> drivers(Company c) {
+        java.util.Set<Long> out = new java.util.HashSet<>();
+        for (Trip t : of(c)) if (t.worker >= 0) out.add(t.worker);
+        return out;
     }
 
     /**
@@ -118,8 +135,16 @@ final class FactoryHaul {
         Map<String, Integer> out = new HashMap<>();
         Deque<Waiting> q = waiting.get(c.owner);
         if (q != null) for (Waiting w : q) out.merge(w.id, 1, Integer::sum);
-        Trip t = trips.get(c.owner);
-        if (t != null && (t.in || t.onForks)) for (String id : t.ids) out.merge(id, 1, Integer::sum);
+        for (Trip t : of(c)) if (t.in || t.onForks) for (String id : t.ids) out.merge(id, 1, Integer::sum);
+        return out;
+    }
+
+    /** Pallets of the 적재 임시 보관 some forklift is about (waiting at a ④, or on a drive's list): not for another. */
+    private Map<String, Integer> taken(Company c) {
+        Map<String, Integer> out = new HashMap<>();
+        Deque<Waiting> q = waiting.get(c.owner);
+        if (q != null) for (Waiting w : q) out.merge(w.id, 1, Integer::sum);
+        for (Trip t : of(c)) for (String id : t.ids) out.merge(id, 1, Integer::sum);
         return out;
     }
 
@@ -132,7 +157,7 @@ final class FactoryHaul {
         x.shown = m.forkDisplays(w, loc(w, c, pt.x(), pt.z(), c.site.yaw(0)), List.of(FactoryHaul.model(id)), false).getFirst();
         Deque<Waiting> q = waiting.computeIfAbsent(c.owner, k -> new ArrayDeque<>());
         q.add(x);
-        while (q.size() > 3) drop(q.removeFirst());   // more than the forklift keeps up with: the oldest is just there
+        while (q.size() > 6) drop(q.removeFirst());   // more than the forklifts keep up with: the oldest is just there
         m.yardRefresh(c);
     }
 
@@ -140,19 +165,21 @@ final class FactoryHaul {
      * The boss gets on the forklift: the 직원 stop where they are (what they carried is set down where it belongs).
      * Where their forklift stood (x, y, z, yaw), or null when they were not driving.
      */
-    double[] yield(Company c) {
-        Trip t = trips.get(c.owner);
-        double[] at = t == null ? null : new double[]{t.x, t.y, t.z, t.yaw};
-        if (t != null) finish(t, true);
-        Deque<Waiting> q = waiting.remove(c.owner);
-        if (q != null) q.forEach(FactoryHaul::drop);
+    double[] yield(Company c, Entity clicked) {
+        Trip took = null;
+        for (Trip t : of(c)) if (t.driver != null && t.driver.equals(clicked)) took = t;
+        if (took == null) took = trips.getOrDefault(c.owner, Map.of()).get(1);
+        double[] at = took == null ? null : new double[]{took.x, took.y, took.z, took.yaw};
+        if (took != null) finish(took, true);
+        Trip one = trips.getOrDefault(c.owner, Map.of()).get(1);   // line 1's forklift is the boss's now
+        if (one != null) finish(one, true);
         m.yardRefresh(c);
         return at;
     }
 
     void reset(UUID owner) {
-        Trip t = trips.get(owner);
-        if (t != null) finish(t, true);
+        Map<Integer, Trip> ts = trips.get(owner);
+        if (ts != null) for (Trip t : new ArrayList<>(ts.values())) finish(t, true);
         Deque<Waiting> q = waiting.remove(owner);
         if (q != null) q.forEach(FactoryHaul::drop);
     }
@@ -167,40 +194,48 @@ final class FactoryHaul {
     void second(Iterable<Company> companies) {
         for (Company c : companies) {
             World w = world(c);
-            boolean able = w != null && m.staffed(c) && m.standing(c) && !m.isBuilding(c) && m.runningNow(c) && !m.carriedNow(c);
+            boolean able = w != null && m.staffed(c) && m.standing(c) && !m.isBuilding(c) && m.runningNow(c);
             if (!able) {
                 if (busy(c) || waiting.containsKey(c.owner)) reset(c.owner);
                 continue;
             }
+            int lines = FactoryLayout.lines(c.stage);
+            int[] r = rest.computeIfAbsent(c.owner, k -> new int[4]);
             boolean seen = m.yardNear(c, w) && m.vehicles() != null;
             if (!seen) {
                 if (busy(c) || waiting.containsKey(c.owner)) reset(c.owner);
-                // nobody near: a load out to the 출하장 now and then, not driven
-                int t = rest.merge(c.owner, 1, Integer::sum);
-                if (t < UNSEEN_SECONDS || c.hold.isEmpty()) continue;
-                rest.put(c.owner, 0);
-                List<String> ids = free(c, FORKS);
+                // nobody near: loads out to the 출하장 now and then (each line's forklift one), not driven
+                if (++r[0] < UNSEEN_SECONDS || c.hold.isEmpty()) continue;
+                r[0] = 0;
+                List<String> ids = free(c, FORKS * lines);
                 if (!ids.isEmpty()) toRack(c, ids);
                 continue;
             }
-            if (busy(c)) continue;
-            int t = rest.merge(c.owner, 1, Integer::sum);
-            if (t < REST_SECONDS) continue;
-            Deque<Waiting> q = waiting.get(c.owner);
-            if (q != null && !q.isEmpty()) {
-                Waiting x = q.removeFirst();
-                if (q.isEmpty()) waiting.remove(c.owner);
-                start(c, w, inLegs(x.line), new ArrayList<>(List.of(x.id)), true, x);
-                continue;
+            for (int line = 1; line <= lines; line++) {
+                if (busy(c, line) || line == 1 && m.carriedNow(c)) continue;   // out, or the boss has line 1's
+                if (++r[line] < REST_SECONDS) continue;
+                // first its own line's pallet waiting at ④, else a load from the 적재 임시 보관
+                Deque<Waiting> q = waiting.get(c.owner);
+                Waiting x = null;
+                if (q != null) for (Waiting y : q) if (y.line == line) {
+                    x = y;
+                    break;
+                }
+                if (x != null) {
+                    q.remove(x);
+                    if (q.isEmpty()) waiting.remove(c.owner);
+                    start(c, w, line, inLegs(line), new ArrayList<>(List.of(x.id)), true, x);
+                    continue;
+                }
+                List<String> ids = free(c, FORKS);
+                if (!ids.isEmpty()) start(c, w, line, outLegs(line), ids, false, null);
             }
-            List<String> ids = free(c, FORKS);
-            if (!ids.isEmpty()) start(c, w, outLegs(), ids, false, null);
         }
     }
 
     /** Up to n pallets of the 적재 임시 보관 nobody is moving (ids, one an entry). */
     List<String> free(Company c, int n) {
-        Map<String, Integer> away = away(c);
+        Map<String, Integer> away = taken(c);
         List<String> out = new ArrayList<>();
         for (Map.Entry<String, Integer> e : c.hold.entrySet()) {
             int left = e.getValue() - away.getOrDefault(e.getKey(), 0);
@@ -234,41 +269,71 @@ final class FactoryHaul {
             SHIP_Z = (FactoryLayout.SHIP_Z0 + FactoryLayout.SHIP_Z1 + 1) / 2.0 - 1,
             SHIP_X = FactoryLayout.LEFT_X1 - 0.6;
 
-    /** From the bay to a line's ④, the pallet up, over to the 적재 임시 보관, down, back to the bay. */
+    /** Where a line's forklift stands when it is not out (lot x, z): line 1 in the bay, the others beside their ④. */
+    static double[] park(int line) {
+        if (line <= 1) return new double[]{BAY_X, AISLE_Z};
+        return new double[]{FactoryLayout.LINE_X[Math.clamp(line, 1, 3) - 1] + 4.5, PARK_Z};
+    }
+
+    /** the parked forklifts beside the lines stand here, noses to the lines */
+    static final double PARK_Z = FactoryLayout.PALLET_Z + 2.5;
+
+    /** Out of its place into the lane behind the lines (backing out from beside a ④). */
+    private static List<Leg> out(int line) {
+        double[] p = park(line);
+        return line <= 1 ? List.of() : List.of(Leg.back(p[0], AISLE_Z));
+    }
+
+    /** Back along the lane into its place. */
+    private static List<Leg> home(int line) {
+        double[] p = park(line);
+        return line <= 1 ? List.of(Leg.go(BAY_X, AISLE_Z)) : List.of(Leg.go(p[0], AISLE_Z), Leg.go(p[0], p[1]));
+    }
+
+    /** From its place to the line's ④, the pallet up, over to the 적재 임시 보관, down, back to its place. */
     static List<Leg> inLegs(int line) {
         double lx = FactoryLayout.LINE_X[Math.clamp(line, 1, 3) - 1] + 0.5;
         double at = FactoryLayout.palletPoint(line).z() + 2.0;
-        return List.of(Leg.go(lx, AISLE_Z), new Leg(lx, at, false, true, false), Leg.back(lx, AISLE_Z),
-                Leg.go(HOLD_X, AISLE_Z), new Leg(HOLD_X, HOLD_FRONT, false, false, true), Leg.back(HOLD_X, AISLE_Z), Leg.go(BAY_X, AISLE_Z));
+        List<Leg> l = new ArrayList<>(out(line));
+        l.addAll(List.of(Leg.go(lx, AISLE_Z), new Leg(lx, at, false, true, false), Leg.back(lx, AISLE_Z),
+                Leg.go(HOLD_X, AISLE_Z), new Leg(HOLD_X, HOLD_FRONT, false, false, true), Leg.back(HOLD_X, AISLE_Z)));
+        l.addAll(home(line));
+        return l;
     }
 
-    /** From the bay to the 적재 임시 보관, the pallets up, out the back door, down the lane to the 출하장, down, home. */
-    static List<Leg> outLegs() {
-        return List.of(Leg.go(HOLD_X, AISLE_Z), new Leg(HOLD_X, HOLD_FRONT, false, true, false), Leg.back(DOOR_X, AISLE_Z + 1),
+    /** From its place to the 적재 임시 보관, the pallets up, out the back door, down the lane to the 출하장, down, home. */
+    static List<Leg> outLegs(int line) {
+        List<Leg> l = new ArrayList<>(out(line));
+        l.addAll(List.of(Leg.go(HOLD_X, AISLE_Z), new Leg(HOLD_X, HOLD_FRONT, false, true, false), Leg.back(DOOR_X, AISLE_Z + 1),
                 Leg.go(DOOR_X, LANE_Z), Leg.go(ROAD_X, LANE_Z), Leg.go(ROAD_X, SHIP_Z), new Leg(SHIP_X, SHIP_Z, false, false, true),
-                Leg.back(ROAD_X, SHIP_Z), Leg.go(ROAD_X, LANE_Z), Leg.go(DOOR_X, LANE_Z), Leg.go(DOOR_X, AISLE_Z), Leg.go(BAY_X, AISLE_Z));
+                Leg.back(ROAD_X, SHIP_Z), Leg.go(ROAD_X, LANE_Z), Leg.go(DOOR_X, LANE_Z), Leg.go(DOOR_X, AISLE_Z)));
+        l.addAll(home(line));
+        return l;
     }
 
-    private void start(Company c, World w, List<Leg> legs, List<String> ids, boolean in, Waiting from) {
+    private void start(Company c, World w, int line, List<Leg> legs, List<String> ids, boolean in, Waiting from) {
         var vm = m.vehicles();
-        double[] bay = c.site.at(BAY_X, 0, AISLE_Z);
+        double[] p = park(line);
+        double[] bay = c.site.at(p[0], 0, p[1]);
         double[] first = c.site.at(legs.getFirst().x(), 0, legs.getFirst().z());
-        float yaw = heading(bay[0], bay[2], first[0], first[2]);
+        float yaw = heading(bay[0], bay[2], first[0], first[2]) + (legs.getFirst().back() ? 180 : 0);
         long id = vm.spawnDriven("economy:factory_forklift", new Location(w, bay[0], bay[1], bay[2], yaw, 0), false, 0);
         if (id == 0) {
             if (from != null) drop(from);
             if (!in) toRack(c, ids);
             return;
         }
-        Trip t = new Trip(c, legs, ids, in, from);
+        Trip t = new Trip(c, line, legs, ids, in, from);
         t.vehicle = id;
         t.x = bay[0];
         t.y = bay[1];
         t.z = bay[2];
         t.yaw = yaw;
-        // at the wheel: the line's ④ worker (whoever is on otherwise)
-        Worker who = m.staffAt(c, in ? from.line : 1, "load");
-        if (who == null) for (Worker x : m.staffCrew(c)) {
+        // at the wheel: the line's ④ worker (whoever else is free otherwise)
+        java.util.Set<Long> driving = drivers(c);
+        Worker who = m.staffAt(c, line, "load");
+        if (who != null && driving.contains(who.id())) who = null;
+        if (who == null) for (Worker x : m.staffCrew(c)) if (!driving.contains(x.id())) {
             who = x;
             break;
         }
@@ -282,15 +347,17 @@ final class FactoryHaul {
                 t.worker = who.id();
             } else mq.remove();
         }
-        trips.put(c.owner, t);
-        rest.put(c.owner, 0);
+        trips.computeIfAbsent(c.owner, k -> new HashMap<>()).put(line, t);
+        rest.computeIfAbsent(c.owner, k -> new int[4])[line] = 0;
         w.playSound(new Location(w, bay[0], bay[1], bay[2]), Sound.BLOCK_PISTON_EXTEND, 0.7f, 0.5f);
         m.yardRefresh(c);
     }
 
     /** Every 2 ticks. */
     void frame() {
-        for (Trip t : new ArrayList<>(trips.values())) {
+        List<Trip> all = new ArrayList<>();
+        for (Map<Integer, Trip> ts : trips.values()) all.addAll(ts.values());
+        for (Trip t : all) {
             var vm = m.vehicles();
             if (vm == null || !vm.temporaryAlive(t.vehicle)) {
                 finish(t, true);
@@ -371,7 +438,10 @@ final class FactoryHaul {
 
     /** The drive ends: done, or cut short (now: what it was carrying goes where it was going). */
     private void finish(Trip t, boolean now) {
-        trips.remove(t.c.owner);
+        Map<Integer, Trip> ts = trips.get(t.c.owner);
+        if (ts == null || ts.get(t.line) != t) return;
+        ts.remove(t.line);
+        if (ts.isEmpty()) trips.remove(t.c.owner);
         if (now && !t.in && !t.ids.isEmpty() && m.companyLive(t.c)) {
             t.onForks = true;
             setDown(t);
@@ -382,7 +452,7 @@ final class FactoryHaul {
         if (t.driver != null && t.driver.isValid()) t.driver.remove();
         var vm = m.vehicles();
         if (vm != null && t.vehicle != 0) vm.removeTemporary(t.vehicle);
-        rest.put(t.c.owner, 0);
+        rest.computeIfAbsent(t.c.owner, k -> new int[4])[t.line] = 0;
         m.yardRefresh(t.c);
     }
 

@@ -827,7 +827,7 @@ cargo_truck_bonnet:
       stages: [cargo_truck_load_1, cargo_truck_load_2, cargo_truck_load_3, cargo_truck_load_4]
 cargo_truck_curtain:
   material: paper
-  name: "<#6f8cff>대형 카고 트럭 · 네이비 커튼"
+  name: "<#6f8cff>대형 카고 트럭 · 네이비 윙바디"
   lore:
     - "<gray>5세대 · 2인승 3축 카고 트럭 (9×2.4×3칸)"
     - "<white>6.5블록/초 · 팔레트 108개"

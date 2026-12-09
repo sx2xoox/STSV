@@ -39,8 +39,8 @@ final class FactoryYard {
     private static final double NEAR = 56;
 
     private final FactoryModule m;
-    private final Map<UUID, List<Entity>> shown = new HashMap<>();
-    private final Map<UUID, String> sigs = new HashMap<>();
+    private final Map<UUID, Map<String, List<Entity>>> shown = new HashMap<>();
+    private final Map<UUID, Map<String, String>> sigs = new HashMap<>();
 
     FactoryYard(FactoryModule m) {
         this.m = m;
@@ -56,26 +56,27 @@ final class FactoryYard {
                 reset(c.owner);
                 continue;
             }
-            String sig = sig(c);
-            List<Entity> now = shown.get(c.owner);
-            boolean valid = now != null && now.stream().allMatch(Entity::isValid);
-            if (valid && sig.equals(sigs.get(c.owner))) continue;
-            reset(c.owner);
-            shown.put(c.owner, draw(c, w));
-            sigs.put(c.owner, sig);
+            Map<String, List<Entity>> parts = shown.computeIfAbsent(c.owner, k -> new HashMap<>());
+            Map<String, String> was = sigs.computeIfAbsent(c.owner, k -> new HashMap<>());
+            for (String part : PARTS) {
+                String sig = sig(c, part);
+                List<Entity> now = parts.get(part);
+                if (now != null && sig.equals(was.get(part)) && now.stream().allMatch(Entity::isValid)) continue;
+                if (now != null) for (Entity e : now) if (e.isValid()) e.remove();
+                parts.put(part, draw(c, w, part));
+                was.put(part, sig);
+            }
         }
         for (UUID u : new ArrayList<>(shown.keySet())) if (!seen.contains(u)) reset(u);
     }
 
-    /** Drawn again at the next tick (something it shows changed). */
-    void refresh(Company c) {
-        sigs.remove(c.owner);
-    }
+    /** Something it shows changed: nothing to do (each part sees its own change at the next tick and only it is drawn again). */
+    void refresh(Company c) {}
 
     void reset(UUID owner) {
-        List<Entity> l = shown.remove(owner);
+        Map<String, List<Entity>> l = shown.remove(owner);
         sigs.remove(owner);
-        if (l != null) for (Entity e : l) if (e.isValid()) e.remove();
+        if (l != null) for (List<Entity> part : l.values()) for (Entity e : part) if (e.isValid()) e.remove();
     }
 
     void clearAll() {
@@ -92,17 +93,6 @@ final class FactoryYard {
         return false;
     }
 
-    private String sig(Company c) {
-        StringBuilder b = new StringBuilder();
-        for (Map.Entry<String, Integer> e : piles(c)) b.append(e.getKey()).append('=').append(e.getValue()).append(',');
-        b.append('|').append(c.hold).append('|').append(m.haul.away(c)).append('|').append(c.work.rack).append('|').append(m.carriedNow(c)).append(m.haul.busy(c));
-        for (int line = 2; line <= FactoryLayout.lines(c.stage); line++) {
-            FactoryWork w = c.line(line);
-            b.append('|').append(w.busy() ? w.levels(m.spec().work().boxesPerBatch()) + (w.full() ? "f" : "") + w.loaded : "-");
-        }
-        return b.toString();
-    }
-
     /** The 입고장's piles: the goods there, most first (as many as there are places). */
     private static List<Map.Entry<String, Integer>> piles(Company c) {
         List<Map.Entry<String, Integer>> l = new ArrayList<>(c.work.stock.entrySet());
@@ -110,7 +100,41 @@ final class FactoryYard {
         return l.size() > FactoryLayout.STOCK_SLOTS.size() ? l.subList(0, FactoryLayout.STOCK_SLOTS.size()) : l;
     }
 
-    private List<Entity> draw(Company c, World w) {
+    /** The parts drawn, each again only when what it shows changed (a pallet moved redraws its pile, not the yard). */
+    private static final String[] PARTS = {"stock", "hold", "rack", "lines", "forks"};
+
+    private String sig(Company c, String part) {
+        StringBuilder b = new StringBuilder();
+        switch (part) {
+            case "stock" -> {
+                for (Map.Entry<String, Integer> e : piles(c)) b.append(e.getKey()).append('=').append(e.getValue()).append(',');
+                b.append(c.work.stock.size());
+            }
+            case "hold" -> b.append(less(c.hold, m.haul.away(c)));
+            case "rack" -> b.append(c.work.rack);
+            case "lines" -> {
+                for (int line = 2; line <= FactoryLayout.lines(c.stage); line++) {
+                    FactoryWork w = c.line(line);
+                    b.append('|').append(w.busy() ? w.levels(m.spec().work().boxesPerBatch()) + (w.full() ? "f" : "") + w.loaded : "-");
+                }
+            }
+            default -> b.append(m.carriedNow(c)).append(m.haul.busy(c, 1)).append(m.haul.busy(c, 2)).append(m.haul.busy(c, 3)).append(c.stage);
+        }
+        return b.toString();
+    }
+
+    private List<Entity> draw(Company c, World w, String part) {
+        return switch (part) {
+            case "stock" -> drawStock(c, w);
+            case "hold" -> drawHold(c, w);
+            case "rack" -> drawRack(c, w);
+            case "lines" -> drawLines(c, w);
+            default -> drawForks(c, w);
+        };
+    }
+
+    /** 입고장: a pile of crates as high as there is of it, the thing itself on top, its name and count over it. */
+    private List<Entity> drawStock(Company c, World w) {
         List<Entity> out = new ArrayList<>();
         HallLayout.Site s = c.site;
         float yaw = s.yaw(0);
@@ -164,10 +188,32 @@ final class FactoryYard {
                 d.setViewRange(0.3f);
             }));
         }
-        // 적재 임시 보관 and 출하 물품: the pallets themselves, stacked
+        return out;
+    }
+
+    /** 적재 임시 보관: its pallets stacked (not those a 직원 is moving). */
+    private List<Entity> drawHold(Company c, World w) {
+        List<Entity> out = new ArrayList<>();
+        HallLayout.Site s = c.site;
+        float yaw = s.yaw(0);
         stack(out, w, s, yaw, list(less(c.hold, m.haul.away(c))), FactoryLayout.HOLD_SLOTS, FactoryLayout.HOLD_HIGH);
+        return out;
+    }
+
+    /** 출하 물품: the finished pallets, stacked. */
+    private List<Entity> drawRack(Company c, World w) {
+        List<Entity> out = new ArrayList<>();
+        HallLayout.Site s = c.site;
+        float yaw = s.yaw(0);
         stack(out, w, s, yaw, list(c.work.rack), FactoryLayout.YARD_SLOTS, FactoryLayout.YARD_HIGH);
-        // lines 2 and 3: the boxes packed so far on their pallet spots, or the finished pallet
+        return out;
+    }
+
+    /** Lines 2 and 3: the boxes packed so far on their pallet spots, or the finished pallet. */
+    private List<Entity> drawLines(Company c, World w) {
+        List<Entity> out = new ArrayList<>();
+        HallLayout.Site s = c.site;
+        float yaw = s.yaw(0);
         for (int line = 2; line <= FactoryLayout.lines(c.stage); line++) {
             FactoryWork lw = c.line(line);
             if (!lw.busy()) continue;
@@ -186,8 +232,31 @@ final class FactoryYard {
                 out.add(block(w, at, box, new Vector3f(-0.42f, y, -0.42f), new Vector3f(0.84f, 0.26f, 0.84f)));
             }
         }
+        return out;
+    }
+
+    /** The forklifts standing at their places. */
+    private List<Entity> drawForks(Company c, World w) {
+        List<Entity> out = new ArrayList<>();
+        HallLayout.Site s = c.site;
+        float yaw = s.yaw(0);
+        // lines 2 and 3's forklifts beside their ④ (not while their 직원 drive them)
+        for (int line = 2; line <= FactoryLayout.lines(c.stage); line++) {
+            if (m.haul.busy(c, line)) continue;
+            var fork = Items.create("economy:factory_forklift", 1);
+            if (fork.isEmpty()) break;
+            double[] p = FactoryHaul.park(line);
+            Location at = loc(w, s, p[0], 0, p[1], s.yaw(180));
+            out.add(w.spawn(at, ItemDisplay.class, d -> {
+                d.setPersistent(false);
+                d.setItemStack(fork.get());
+                d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
+                d.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(2, 2, 2), new Quaternionf()));
+                d.setViewRange(0.6f);
+            }));
+        }
         // the forklift in its bay (not while someone drives it, the boss or a 직원)
-        if (!m.carriedNow(c) && !m.haul.busy(c)) {
+        if (!m.carriedNow(c) && !m.haul.busy(c, 1)) {
             var fork = Items.create("economy:factory_forklift", 1);
             if (fork.isPresent()) {
                 Location at = loc(w, s, (FactoryLayout.FORK_X0 + FactoryLayout.FORK_X1 + 1) / 2.0, 0, (FactoryLayout.AISLE_Z0 + FactoryLayout.AISLE_Z1 + 1) / 2.0,
@@ -211,6 +280,7 @@ final class FactoryYard {
         }
         return out;
     }
+
 
     /**
      * Pallets (ids, one an entry) on places: the floor first, row by row, then a second layer on top of the first, and so

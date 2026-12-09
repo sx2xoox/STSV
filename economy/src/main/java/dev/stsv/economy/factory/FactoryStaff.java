@@ -159,12 +159,12 @@ final class FactoryStaff {
     private boolean away(Company c) {
         List<Mannequin> now = shown.get(c.owner);
         if (now == null) return false;
-        long driving = m.haul.driver(c);
+        java.util.Set<Long> driving = m.haul.drivers(c);
         boolean changed = false;
         for (Mannequin x : now) {
             String tag = x.getPersistentDataContainer().get(STAFF_KEY, org.bukkit.persistence.PersistentDataType.STRING);
             String[] t = tag == null ? new String[0] : tag.split(";", 3);
-            boolean gone = t.length >= 2 && t[1].equals(Long.toString(driving));
+            boolean gone = t.length >= 2 && driving.stream().anyMatch(d -> t[1].equals(Long.toString(d)));
             if (x.isInvisible() == gone) continue;
             x.setInvisible(gone);
             x.setCustomNameVisible(!gone);

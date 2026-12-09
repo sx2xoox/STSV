@@ -2052,7 +2052,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         }
         if (carries.containsKey(p.getUniqueId()) || p.isInsideVehicle()) return;
         double[] bay = c.site.at((FactoryLayout.FORK_X0 + FactoryLayout.FORK_X1 + 1) / 2.0, 0, (FactoryLayout.AISLE_Z0 + FactoryLayout.AISLE_Z1 + 1) / 2.0);
-        double[] took = haul.yield(c);   // the 직원 get off where they are: the boss drives on from there
+        double[] took = haul.yield(c, it);   // the 직원 get off where they are: the boss drives on from there
         Carry carry = new Carry(c);
         carry.forklift = spawnForklift(p, c, new Location(p.getWorld(), bay[0], bay[1], bay[2]));
         if (carry.forklift == 0) return;

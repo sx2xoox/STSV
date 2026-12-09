@@ -110,11 +110,17 @@ class FactoryTest {
             FactoryLayout.Layout l = FactoryLayout.of(stage, "금빛농산", "#3d7be0");
             Map<String, String> blocks = new HashMap<>();
             for (HallLayout.Block b : l.blocks()) blocks.put(b.x() + "," + b.y() + "," + b.z(), b.data());
-            List<List<FactoryHaul.Leg>> drives = new ArrayList<>();
-            for (int line = 1; line <= FactoryLayout.lines(stage); line++) drives.add(FactoryHaul.inLegs(line));
-            drives.add(FactoryHaul.outLegs());
+            // each line's forklift: its own ④ in, and loads out, from its place and back to it
+            for (int line = 1; line <= FactoryLayout.lines(stage); line++) {
+            List<List<FactoryHaul.Leg>> drives = List.of(FactoryHaul.inLegs(line), FactoryHaul.outLegs(line));
+            double[] park = FactoryHaul.park(line);
+            for (int py = 0; py <= 2; py++)
+                for (double dx = -1; dx <= 1; dx++) for (double dz = -1; dz <= 1; dz++) {
+                    String pb = blocks.get((int) Math.floor(park[0] + dx) + "," + py + "," + (int) Math.floor(park[1] + dz));
+                    assertTrue(pb == null || pb.contains("light") || pb.contains("carpet"), stage + "단계 " + line + "번 지게차 자리: " + pb);
+                }
             for (List<FactoryHaul.Leg> legs : drives) {
-                double x = FactoryHaul.BAY_X, z = FactoryHaul.AISLE_Z;
+                double x = park[0], z = park[1];
                 for (FactoryHaul.Leg leg : legs) {
                     double d = Math.hypot(leg.x() - x, leg.z() - z);
                     for (double t = 0; t <= d; t += 0.25) {
@@ -129,7 +135,6 @@ class FactoryTest {
                     double[] front = Math.abs(leg.x() - x) > Math.abs(leg.z() - z) ? new double[]{leg.x() + 1.6 * Math.signum(leg.x() - x), leg.z()}
                             : new double[]{leg.x(), leg.z() + 1.6 * Math.signum(leg.z() - z)};
                     if (leg.pick() && legs != drives.getLast()) {
-                        int line = drives.indexOf(legs) + 1;
                         HallLayout.Point pt = FactoryLayout.palletPoint(line);
                         assertTrue(Math.hypot(front[0] - pt.x(), front[1] - pt.z()) < 1.0, "the forks under line " + line + "'s pallet");
                     }
@@ -142,8 +147,9 @@ class FactoryTest {
                     x = leg.x();
                     z = leg.z();
                 }
-                assertEquals(FactoryHaul.BAY_X, x);
-                assertEquals(FactoryHaul.AISLE_Z, z);
+                assertEquals(park[0], x);
+                assertEquals(park[1], z);
+            }
             }
         }
     }
