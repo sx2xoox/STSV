@@ -202,7 +202,7 @@ equipment:
 # 회장: 5단계 그룹 본사로 증축하면 주는 칭호
 chairman-title: economy:chairman
 
-# 대형 카고 트럭 (/회사 → [대형 카고 트럭]): 사무실에서 파는 회사 트럭. 값은 사라지는 돈. 운전은 대형 면허 (licenses.yml)
+# 대형 카고 트럭 (/회사 → [대형 카고 트럭]): 사무실에서 파는 회사 트럭. 값은 사라지는 돈
 truck:
   cost: 15000000
   part: economy:vehicle_parts     # 그리고 차량 부품 parts 개 (제철소 회사가 만듦)

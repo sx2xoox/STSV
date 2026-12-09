@@ -1564,7 +1564,7 @@ public final class BusModule extends EcoModule {
 
     /** A passenger's fare (× factor: a failed 특급 손님 may pay less) to the driver. Returns whether they came on time. */
     private boolean pay(Player p, Run run, Rider r, BusStop at, double road, double factor) {
-        if (road > 0 && core.profiles() != null) core.profiles().add(p.getUniqueId(), "bus_riders", 1);   // 운전면허: the 버스 way up
+        if (road > 0 && core.profiles() != null) core.profiles().add(p.getUniqueId(), "bus_riders", 1);
         BusSpec.Fare f = spec.fare();
         BusSpec.Extra x = spec.extra();
         BusSpec.Bus bus = spec.bus(run.itemKey);

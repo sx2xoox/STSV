@@ -229,7 +229,6 @@ final class Commands {
             else if (a.length > 0 && a[0].equals("분해")) eco.accessories().openDismantle(p);
             else eco.accessories().open(p);
         }), (s, a) -> a.length == 1 ? List.of("공방", "효과", "분해") : List.of()));
-        eco.command("면허", new Simple(player((p, a) -> eco.licenses().command(p, a)), (s, a) -> eco.licenses().complete(a)));
         eco.command("회사", new Simple(player((p, a) -> eco.factory().command(p, a)), (s, a) -> eco.factory().complete(a)));
         eco.command("직원", new Simple(player((p, a) -> eco.staff().open(p)), (s, a) -> List.of()));
         eco.command("버스", new Simple(player((p, a) -> {

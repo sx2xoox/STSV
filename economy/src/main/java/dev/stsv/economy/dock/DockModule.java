@@ -825,8 +825,6 @@ public final class DockModule extends EcoModule {
             eco.work().hauled(p);
         }
         if (paid > 0) core.profiles().add(p.getUniqueId(), "dock_sales", 1);   // missions: a sale at a dock (README "미션")
-        // 운전면허: the seller's sales with this 세대 (a 지게 is the 1세대)
-        if (paid > 0 && eco.licenses() != null) eco.licenses().sold(p, h.id() < 0 ? 1 : core.vehicles() == null ? 0 : core.vehicles().generation(h.item()));
         // 수출항: the owner's 수출 계약 pay their contract price on top of the spot price (FactoryModule)
         if (here.kind() == DockLayout.Kind.EXPORT && eco.factory() != null) eco.factory().exported(owner, plan.lines(), s.dock.name());
         store.log(new DockStore.Sale(now(), s.dock.name(), h.id(), owner, p.getUniqueId(), items.toString(), paid, straight, odometer));

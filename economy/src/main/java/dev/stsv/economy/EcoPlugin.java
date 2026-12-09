@@ -87,7 +87,6 @@ public final class EcoPlugin extends JavaPlugin {
     private TradeRules rules;
     private dev.stsv.economy.dock.DockModule docks;
     private dev.stsv.economy.factory.FactoryModule factory;
-    private dev.stsv.economy.license.LicenseModule licenses;
     private dev.stsv.economy.road.RoadModule roads;
     private dev.stsv.economy.bus.BusModule bus;
     private dev.stsv.economy.people.PeopleModule people;
@@ -156,7 +155,6 @@ public final class EcoPlugin extends JavaPlugin {
         add(store = new dev.stsv.economy.store.StoreModule(this));   // after the bus and the people: its customers are theirs
         add(staff = new dev.stsv.economy.staff.StaffModule(this));   // the factory's workers (the old 기사 table)
         add(guide = new dev.stsv.economy.guide.GuideModule(this));
-        add(licenses = new dev.stsv.economy.license.LicenseModule(this));   // 운전면허: reads the guide, the jobs, the vehicles   // after everything it teaches (it reads them all)
         add(secrets = new dev.stsv.economy.secret.SecretModule(this));   // after what the secrets hide in (stocks, mail, machines, guide)
         add(hwatu = new dev.stsv.economy.hwatu.HwatuModule(this));   // before the ranking: chips are part of net worth
         add(rank = new RankModule(this));
@@ -307,7 +305,6 @@ public final class EcoPlugin extends JavaPlugin {
 
     /** 길라잡이 (null before it started) */
     public dev.stsv.economy.guide.GuideModule guide() { return guide; }
-    public dev.stsv.economy.license.LicenseModule licenses() { return licenses; }
     public dev.stsv.economy.secret.SecretModule secrets() { return secrets; }
     /** 화투방 (null before it started) */
     public dev.stsv.economy.hwatu.HwatuModule hwatu() { return hwatu; }
