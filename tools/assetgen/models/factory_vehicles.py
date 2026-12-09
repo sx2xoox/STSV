@@ -114,19 +114,7 @@ def cargo_truck():
     # --- the cab -----------------------------------------------------------------------------------
     m.group("cab")
     m.box("cab_floor", (-H, 12, CZ0 + 2), (H, 16, CZ1), CAB_SHADE)
-    m.box("bumper", (-H + 0.5, 8, CZ0), (H - 0.5, 16, CZ0 + 3), Paint("rubber", 2, noise=0))
-    m.box("fog", (-H + 2, 9, CZ0 - 0.5), (-H + 6, 12, CZ0), LAMP)
-    m.box("fog", (H - 6, 9, CZ0 - 0.5), (H - 2, 12, CZ0), LAMP)
-    m.box("face", (-H, 16, CZ0 + 1), (H, 29, CZ0 + 3), CAB)
-    m.box("grille", (-12, 17, CZ0 + 0.5), (12, 27, CZ0 + 1), GRILLE)
-    for y in (18.5, 21.5, 24.5):
-        m.box("grille_bar", (-11.5, y, CZ0), (11.5, y + 1.2, CZ0 + 0.5), CHROME)
-    m.box("grille_frame", (-12.5, 27, CZ0 + 0.25), (12.5, 28, CZ0 + 1), CHROME)
-    m.box("headlamp", (-H + 1, 18, CZ0 + 0.5), (-13, 22, CZ0 + 1), LAMP)
-    m.box("headlamp", (13, 18, CZ0 + 0.5), (H - 1, 22, CZ0 + 1), LAMP)
-    m.box("indicator", (-H + 1, 22, CZ0 + 0.5), (-13, 24, CZ0 + 1), AMBER)
-    m.box("indicator", (13, 22, CZ0 + 0.5), (H - 1, 24, CZ0 + 1), AMBER)
-    m.box("bumper_step", (-6, 12.5, CZ0 - 0.5), (6, 14, CZ0 + 0.5), Paint("steel", 3, "grain", axis="x", noise=0))
+    _face(m, CAB, CAB_SHADE, CHROME, CAB)
     m.box("stripe", (-H - 0.25, 16, CZ0 + 3), (-H + 0.5, 22, CZ1 - 2), STRIPE)
     m.box("stripe", (H - 0.5, 16, CZ0 + 3), (H + 0.25, 22, CZ1 - 2), STRIPE)
     m.box("side", (-H, 22, CZ0 + 3), (-H + 1, 29, CZ1 - 2), CAB)          # under the side windows (the door)
@@ -256,26 +244,49 @@ def _drop_sides(m, side, gate, latch=CHROME, panels=3):
     m.box("tailgate", (-H + 1, FLOOR_Y, BZ1 - 1), (H - 1, FLOOR_Y + 14, BZ1), gate)
 
 
-def _cabover(m, cab, shade, grille, stripe=None, cz1=CZ1, roof_extra=None, round_lamps=False, bumper=None):
+def _face(m, cab, shade, bars, bumper_top, round_lamps=False, plate=None):
+    """A cab-over's face (CZ0 .. CZ0 + 3, under the windshield): a recessed grille with horizontal bars and a trim, lamp
+    clusters in dark housings (main lamp, a DRL strip under it, an amber corner), corner panels wrapping the edges, a
+    two-tone bumper (dark lower lip, a body or chrome top) with fog lamps and a step. plate: a panel behind the bars in
+    place of the dark grille (the retro's cream)."""
+    dark = Paint("rubber", 1, noise=0)
+    m.box("face", (-H, 15, CZ0 + 1), (H, 29, CZ0 + 3), cab)
+    m.box("grille", (-11, 17, CZ0 + 0.5), (11, 27.5, CZ0 + 1), plate or GRILLE)
+    for y in (18.2, 20.6, 23.0, 25.4):
+        m.box("grille_bar", (-10.5, y, CZ0 + 0.1), (10.5, y + 1.1, CZ0 + 0.5), bars)
+    m.box("grille_trim", (-11.5, 27.5, CZ0 + 0.2), (11.5, 28.6, CZ0 + 1), bars)
+    for sx in (-1, 1):
+        def X(a, b):
+            return (min(sx * a, sx * b), max(sx * a, sx * b))
+        if round_lamps:
+            cx = sx * 15
+            cyl(m, "headlamp_rim", (cx, 21.5), 4.5, CZ0 + 0.25, CZ0 + 1, CHROME, axis="z")
+            cyl(m, "headlamp", (cx, 21.5), 3.25, CZ0 - 0.25, CZ0 + 0.25, LAMP, axis="z")
+            x0, x1 = X(12, 18)
+            m.box("indicator", (x0, 25.5, CZ0 + 0.4), (x1, 27, CZ0 + 1), AMBER)
+        else:
+            x0, x1 = X(11.75, H - 0.5)
+            m.box("lamp_housing", (x0, 16, CZ0 + 0.4), (x1, 23, CZ0 + 1), dark)
+            x0, x1 = X(12.5, 16.5)
+            m.box("headlamp", (x0, 17.75, CZ0 + 0.05), (x1, 22.25, CZ0 + 0.4), LAMP)
+            x0, x1 = X(16.75, H - 1)
+            m.box("indicator", (x0, 17.75, CZ0 + 0.05), (x1, 22.25, CZ0 + 0.4), AMBER)
+            x0, x1 = X(12.5, H - 1)
+            m.box("drl", (x0, 16.5, CZ0 + 0.05), (x1, 17.25, CZ0 + 0.4), LAMP)
+        x0, x1 = X(H - 1.5, H + 0.25)
+        m.box("corner", (x0, 15, CZ0 + 0.5), (x1, 29, CZ0 + 6), shade)
+        x0, x1 = X(12.5, 17)
+        m.box("fog", (x0, 9.5, CZ0 - 0.9), (x1, 11.75, CZ0 - 0.4), LAMP)
+    m.box("bumper", (-H + 0.25, 7, CZ0 - 0.5), (H - 0.25, 11.5, CZ0 + 3), dark)
+    m.box("bumper_top", (-H + 0.25, 11.5, CZ0 - 0.5), (H - 0.25, 15, CZ0 + 3), bumper_top)
+    m.box("step", (-5, 12, CZ0 - 1), (5, 13.5, CZ0 - 0.5), Paint("steel", 3, "grain", axis="x", noise=0))
+
+
+def _cabover(m, cab, shade, grille, stripe=None, cz1=CZ1, roof_extra=None, round_lamps=False, bumper=None, bars=None, plate=None):
     """A flat-faced cab over the front axle (CZ0 .. cz1), its glass, mirrors, steps and inside."""
     m.group("cab")
     m.box("cab_floor", (-H, 12, CZ0 + 2), (H, 16, cz1), shade)
-    m.box("bumper", (-H + 0.5, 8, CZ0), (H - 0.5, 16, CZ0 + 3), bumper or Paint("rubber", 2, noise=0))
-    m.box("fog", (-H + 2, 9, CZ0 - 0.5), (-H + 6, 12, CZ0), LAMP)
-    m.box("fog", (H - 6, 9, CZ0 - 0.5), (H - 2, 12, CZ0), LAMP)
-    m.box("face", (-H, 16, CZ0 + 1), (H, 29, CZ0 + 3), cab)
-    m.box("grille", (-12, 17, CZ0 + 0.5), (12, 27, CZ0 + 1), grille)
-    if round_lamps:
-        for cx in (-H + 4, H - 4):
-            cyl(m, "headlamp_rim", (cx, 21.5), 7, CZ0 + 0.25, CZ0 + 1, CHROME, axis="z")
-            cyl(m, "headlamp", (cx, 21.5), 5, CZ0 - 0.25, CZ0 + 0.25, LAMP, axis="z")
-        m.box("indicator", (-H + 1, 26, CZ0 + 0.5), (-H + 4, 28, CZ0 + 1), AMBER)
-        m.box("indicator", (H - 4, 26, CZ0 + 0.5), (H - 1, 28, CZ0 + 1), AMBER)
-    else:
-        m.box("headlamp", (-H + 1, 18, CZ0 + 0.5), (-13, 22, CZ0 + 1), LAMP)
-        m.box("headlamp", (13, 18, CZ0 + 0.5), (H - 1, 22, CZ0 + 1), LAMP)
-        m.box("indicator", (-H + 1, 22, CZ0 + 0.5), (-13, 24, CZ0 + 1), AMBER)
-        m.box("indicator", (13, 22, CZ0 + 0.5), (H - 1, 24, CZ0 + 1), AMBER)
+    _face(m, cab, shade, bars or CHROME, bumper or cab, round_lamps=round_lamps, plate=plate)
     if stripe:
         m.box("stripe", (-H - 0.25, 16, CZ0 + 3), (-H + 0.5, 22, cz1 - 2), stripe)
         m.box("stripe", (H - 0.5, 16, CZ0 + 3), (H + 0.25, 22, cz1 - 2), stripe)
@@ -422,7 +433,7 @@ def cargo_truck_curtain():
     def roof(mm):
         mm.box("deflector", (-H + 2, 48, CZ0 + 6), (H - 2, 56, CZ1 - 1), navy_d)
         mm.box("deflector_lip", (-H + 2, 56, CZ0 + 6), (H - 2, 57, CZ1 - 1), Paint("steel", 4, noise=0))
-    _cabover(m, navy, navy_d, GRILLE, stripe=Paint("steel", 4, noise=0, grad=0), roof_extra=roof)
+    _cabover(m, navy, navy_d, GRILLE, stripe=Paint("steel", 4, noise=0, grad=0), roof_extra=roof, bars=Paint("steel", 4, noise=0, grad=0))
     m.group("bed")
     alu = Paint("car_white", 2, "planks", axis="z", width=8, rim=0.4)
     alu_in = Paint("steel", 3, "grain", axis="z", noise=0)
@@ -473,11 +484,11 @@ def cargo_truck_retro():
             mm.box("rack_bar", (-H + 2, 49, z), (H - 2, 50, z + 1), CHROME)
         cyl(mm, "spare", (0, CZ0 + 15), 16, 50, 53, Paint("rubber", 1, noise=0.02), axis="y")
         cyl(mm, "spare_hub", (0, CZ0 + 15), 7, 53, 53.5, Paint("cream", 3, noise=0), axis="y")
-    _cabover(m, mint, Paint("celadon", 1, noise=0, grad=0), Paint("cream", 2, "grain", axis="x", noise=0),
-             roof_extra=roof, round_lamps=True, bumper=CHROME)
+    _cabover(m, mint, Paint("celadon", 1, noise=0, grad=0), None, roof_extra=roof, round_lamps=True, bumper=CHROME,
+             bars=CHROME, plate=Paint("cream", 2, "grain", axis="x", noise=0))
     m.box("two_tone", (-H - 0.25, 22, CZ0 + 3), (-H + 0.5, 29, CZ1 - 2), cream)
     m.box("two_tone", (H - 0.5, 22, CZ0 + 3), (H + 0.25, 29, CZ1 - 2), cream)
-    m.box("face_tone", (-H, 26.5, CZ0 + 0.75), (H, 29, CZ0 + 1.25), cream)
+    m.box("face_tone", (-H, 28.6, CZ0 + 0.75), (H, 29, CZ0 + 1.25), cream)
     m.group("bed")
     _bed_floor(m, Paint("wood", 1, "planks", axis="x", width=3))
     # 호로: low varnished sides, iron bows over the bed, a khaki canvas on them with its sides rolled up and tied
@@ -518,7 +529,6 @@ def cargo_truck_black():
         for x in (-12, -6, -1, 4, 9):
             mm.box("marker", (x, 53, CZ0 + 7), (x + 3, 54.5, CZ0 + 9), AMBER)
     _cabover(m, black, black_d, GRILLE, stripe=Paint("signal_red", 1, noise=0, grad=0), roof_extra=roof, bumper=CHROME)
-    m.box("grille_frame", (-12.75, 16.25, CZ0 + 0.25), (12.75, 27.75, CZ0 + 0.5), CHROME)
     m.group("bed")
     # 평판: a flat bed of black checker plate with no sides, a chrome headache rack, stake pockets and a red line along
     # its edges, toolboxes under it, LED strips at the back

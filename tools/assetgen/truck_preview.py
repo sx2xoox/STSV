@@ -90,5 +90,27 @@ def main(out, stage):
     print(f"sheet {out}")
 
 
+def fronts(out):
+    """The five faces close up: straight on, and from the front left."""
+    player, _ = VP._ref_models()
+    textures, elements, views, labels = {}, [], [], []
+    cw, ch = 480, 360
+    for r, vid in enumerate(ORDER):
+        ox = (r * 2400, 0, 0)
+        t, e, spec = VP.vehicle(vid, ox, cargo=None, riders=False, steer=0)
+        textures.update(t)
+        elements += e
+        L, W, H = spec["size"]
+        for c, (az, el) in enumerate(((0, 6), (-35, 14))):
+            views.append({"x": r * cw, "y": c * ch, "w": cw, "h": ch, "az": az, "el": el, "k": 2.9, "radius": 52,
+                          "fov": 26, "far": 8000, "center": [ox[0], 28, -L * 8 + 20]})
+    im = VP.render({"textures": textures, "elements": elements, "grid": False, "size": [cw * 5, ch * 2], "views": views}, "fronts")
+    im.save(out)
+    print(f"fronts {out}")
+
+
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "--front":
+        fronts(Path(sys.argv[2]))
+        sys.exit()
     main(Path(sys.argv[1]) if len(sys.argv) > 1 else REPO / "docs/previews/cargo_trucks.png", int(sys.argv[2]) if len(sys.argv) > 2 else 2)
