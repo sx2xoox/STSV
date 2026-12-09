@@ -6329,6 +6329,424 @@ def build_workers():
     return out
 
 
+
+# ---------------------------------------------------------------------------------------------
+# 수출 바이어 (BUYER_NPCS): the foreign buyers who drive to a factory to pick up a contract (economy factory.yml
+# contracts.visit.<나라>.skin), one a country; each in the clothes their country is known by
+# ---------------------------------------------------------------------------------------------
+
+def brim_hat(crown, band, brim=None, top_dent=False, tall=False):
+    """a hat with a brim (outer layer): the crown over the top and rows 0(-1), a band, the brim a lighter row all
+    round (cowboy, bush hat, bowler, sombrero by colour)"""
+    K, B = C(crown), C(band)
+    Br = C(brim) if brim else shade(K, 1.12)
+    band_row, brim_row = (2, 3) if tall else (1, 2)
+
+    def f(fc, x, y, w, h):
+        if fc == "bottom":
+            return None
+        if fc == "top":
+            return shade(K, 0.84) if top_dent and x in (3, 4) and 1 <= y <= 6 else K
+        if y < band_row:
+            return K
+        if y == band_row:
+            return B
+        if y == brim_row:
+            return Br
+        return None
+    return lambda s: s.paint("head", f, layer=1)
+
+
+def conical_hat(col, tie):
+    """a 논라 (nón lá): woven palm leaf from the top down to row 2, the rings of its weave, a chin tie"""
+    K, T = C(col), C(tie)
+
+    def f(fc, x, y, w, h):
+        if fc == "bottom":
+            return None
+        if fc == "top":
+            r = max(abs(x - 3.5), abs(y - 3.5))
+            return shade(K, 0.9) if int(r) % 2 else K
+        if y <= 2:
+            return shade(K, 0.92) if y == 1 else K
+        return None
+    s_tie = lambda fc, x, y, w, h: T if fc in SIDES and fwd(fc, x, 8) == 3 and 3 <= y <= 6 else None
+    return lambda s: (s.paint("head", f, layer=1), s.paint("head", s_tie, layer=1))
+
+
+def fez(col, tassel):
+    """a fez: a short flat-topped red cap over rows 0-1, a black tassel off the top hanging down the side"""
+    K, T = C(col), C(tassel)
+
+    def f(fc, x, y, w, h):
+        if fc == "bottom":
+            return None
+        if fc == "top":
+            return T if (x, y) in ((3, 3), (4, 3), (4, 4)) else K
+        if y <= 1:
+            return T if fc == "right" and fwd(fc, x, 8) == 5 and y <= 1 else K
+        return None
+    return lambda s: s.paint("head", f, layer=1)
+
+
+def turban(col, fold, jewel=None):
+    """a 파그리 (turban): wound cloth over the top and rows 0-2, the folds crossing at the front, a jewel"""
+    K, Fo = C(col), C(fold)
+
+    def f(fc, x, y, w, h):
+        if fc == "bottom":
+            return None
+        if fc == "top":
+            return Fo if (x + y) % 4 == 0 else K
+        if y <= 2:
+            if jewel and fc == "front" and (x, y) in ((3, 1), (4, 1)):
+                return C(jewel)
+            if fc == "front" and (x - y) in (2, 3):
+                return Fo
+            return Fo if (x + 2 * y) % 5 == 0 else K
+        return None
+    return lambda s: s.paint("head", f, layer=1)
+
+
+def tyrolean(col, band, feather):
+    """a Tyrolean hat: a green felt crown, a cord band, a feather standing up at the side"""
+    K, B, Fe = C(col), C(band), C(feather)
+
+    def f(fc, x, y, w, h):
+        if fc == "bottom":
+            return None
+        if fc == "top":
+            return K
+        if fc == "left" and fwd(fc, x, 8) in (5, 6) and y <= 1:
+            return Fe
+        if y == 0:
+            return K
+        if y == 1:
+            return B
+        if y == 2:
+            return shade(K, 1.12)
+        return None
+    return lambda s: s.paint("head", f, layer=1)
+
+
+def long_robe(s, col, trim=None, sash=None, side_slit=False, rows=12, pattern=None):
+    """a long robe or tunic (델, 아오자이, 쿠르타): the body's outer layer all over, the legs' outer layer down to
+    `rows`, a trim down the front edge, a sash round the waist"""
+    K = C(col)
+    Tr = C(trim) if trim else None
+    Sa = C(sash) if sash else None
+
+    def cloth(x, y):
+        return pattern(x, y) if pattern else K
+
+    def bf(fc, x, y, w, h):
+        if fc in ("top", "bottom"):
+            return None
+        if Sa and y in (8, 9):
+            return Sa
+        if Tr and fc == "front" and (x == 4 or (y == 0 and x in (2, 3, 4, 5))):
+            return Tr
+        return cloth(x, y)
+    s.paint("body", bf, 1)
+    for lg in ("rleg", "lleg"):
+        def lf(fc, x, y, w, h, lg=lg):
+            if fc in ("top", "bottom") or y >= rows:
+                return None
+            if side_slit and fc in SIDES:
+                return None
+            if Tr and y == rows - 1:
+                return Tr
+            return cloth(x, y + 12)
+        s.paint(lg, lf, 1)
+
+
+def buyer_us():
+    """미국인: a cowboy hat, a denim jacket over a red check shirt, a big belt buckle, jeans, boots, a broad grin"""
+    s, sk = Skin(), "f0c4a0"
+    head(s, sk, "8a5a2e", "short", brows="6a4422", mouth="9a4e44",
+         extra=[brim_hat("b07a42", "5a3a1e", brim="c48e52", top_dent=True), smile("9a4e44")])
+    red = plaid("c0323a", "8a1e26", "f0e0d0")
+    body(s, lambda fc, x, y, w, h: C("e8c25a") if fc == "front" and y == 10 and x in (3, 4) else
+         (C("4a3020") if y == 10 else red(x, y)))
+    pattern_jacket(s, lambda x, y: C("4a6ea8") if (x + y) % 5 else C("3e5e92"), open_rows=10, open_cols=(2, 5))
+    arms(s, "4a6ea8", sk, sleeve=11, cuff="3e5e92")
+    legs(s, "34507e", "6a4422", shoe_rows=3)
+    return s
+
+
+def buyer_jp():
+    """일본인: a dark navy suit, a white shirt and a blue tie, black-rimmed glasses, neat parted hair, a briefcase hand"""
+    s, sk = Skin(), "f2d0b0"
+    head(s, sk, "1a1a1e", "part", brows="1a1a1e", mouth="b06058", extra=[glasses("1a1a1e")])
+    N = C("22284a")
+
+    def b(fc, x, y, w, h):
+        if fc == "front" and x in (3, 4):
+            return C("2f6ac8") if y >= 1 else C("f4f4f6")
+        if fc == "front" and x in (2, 5) and y <= 5:
+            return C("f4f4f6")
+        return N
+    body(s, b)
+    arms(s, "22284a", sk, sleeve=11, cuff="f4f4f6")
+    legs(s, "22284a", "141416", shoe_rows=2)
+    return s
+
+
+def buyer_vn():
+    """베트남인: a 논라 (conical hat), a green 아오자이 with gold trim over white trousers, sandals"""
+    s, sk = Skin(slim=True), "e2b48c"
+    head(s, sk, "1a1414", "long", brows="1a1414", mouth="c0605a", extra=[conical_hat("e8d49a", "c0303a")])
+    body(s, lambda fc, x, y, w, h: C("2f8a5a"))
+    long_robe(s, "2f8a5a", trim="e8c25a", side_slit=True, rows=9)
+    arms(s, "2f8a5a", sk, sleeve=11, cuff="e8c25a")
+    legs(s, "f4f2ec", "8a5a3a", shoe_rows=1)
+    return s
+
+
+def buyer_de():
+    """독일인: a green Tyrolean hat with a feather, a white shirt, leather 레더호젠 with braces, knee socks, a beard"""
+    s, sk = Skin(), "f2c8a8"
+    head(s, sk, "c08a4a", "short", brows="a8743a", mouth="9a4e44",
+         extra=[tyrolean("3e6a3a", "a8743a", "e8e4dc"), beard("c08a4a")])
+    L = C("6a4426")
+
+    def b(fc, x, y, w, h):
+        if y >= 9:
+            return L
+        if fc in ("front", "back") and x in (1, 6) and y >= 1:
+            return L                                      # the braces
+        if fc == "front" and 1 <= x <= 6 and y == 5:
+            return shade(L, 1.1)                          # the chest strap
+        return C("f4f2ec")
+    body(s, b)
+    arms(s, "f4f2ec", sk, sleeve=6, cuff="e0ded6")
+    legs(s, "6a4426", "3a2418", shoe_rows=2, skin=sk, bare=4, sock="e8e2d0")
+    return s
+
+
+def buyer_au():
+    """호주인: a wide bush hat, a khaki shirt with the sleeves rolled, shorts, work boots, sun-browned"""
+    s, sk = Skin(), "d49a6e"
+    head(s, sk, "c89a5a", "messy", brows="a87a3a", mouth="8a4a3e",
+         extra=[brim_hat("8a6a3e", "3a2a1a", brim="9a7a48", top_dent=True), stubble("a87a3a")])
+    K = C("c8b080")
+    body(s, lambda fc, x, y, w, h: shade(K, 0.85) if fc == "front" and (x == 4 or (y in (2, 3) and x in (1, 2, 6))) else K)
+    arms(s, "c8b080", sk, sleeve=5, cuff="b09a6a")
+    legs(s, "7a6a4a", "5a3a22", shoe_rows=3, skin=sk, bare=5, sock="e8e0d0")
+    return s
+
+
+def buyer_ca():
+    """캐나다인: a red check flannel shirt, a knit toque with a pompom, a full beard, jeans, work boots"""
+    s, sk = Skin(), "f0c8a8"
+    head(s, sk, "6a3a1e", "short", brows="5a301a", mouth="9a4e44",
+         extra=[beanie("c0303a", cuff="f4f2ec", pom="f4f2ec"), beard("6a3a1e")])
+    red = plaid("c0323a", "1a1a1e", "5a1418")
+    body(s, lambda fc, x, y, w, h: red(x, y))
+    for a in ("rarm", "larm"):
+        s.paint(a, lambda fc, x, y, w, h: C(sk) if fc == "bottom" or y >= 11 else red(x, y))
+    legs(s, "34507e", "5a3a22", shoe_rows=3)
+    return s
+
+
+def buyer_th():
+    """태국인: a silk shirt in a bright woven pattern (gold on purple), loose elephant trousers, a smile"""
+    s, sk = Skin(), "d6a27a"
+    head(s, sk, "1a1414", "short", brows="1a1414", mouth="9a4e44", extra=[smile("9a4e44")])
+    P, G = C("6a2a8a"), C("e8c25a")
+    silk = lambda x, y: G if (x + y) % 4 == 0 or (x - y) % 4 == 0 else P
+    body(s, lambda fc, x, y, w, h: shade(P, 0.8) if fc == "front" and x in (3, 4) and y <= 1 else silk(x, y))
+    for a in ("rarm", "larm"):
+        s.paint(a, lambda fc, x, y, w, h: C(sk) if fc == "bottom" or y >= 6 else silk(x, y))
+    T = C("2a6ac8")
+    for lg in ("rleg", "lleg"):
+        s.paint(lg, lambda fc, x, y, w, h: shade(C("8a5a3a"), 0.8) if fc == "bottom" else
+                (C("8a5a3a") if y >= 11 else (C(sk) if y == 10 else (G if (x + 2 * y) % 6 == 0 else T))))
+    return s
+
+
+def buyer_fr():
+    """프랑스인: a black beret, a navy-and-white Breton stripe top, a red neck scarf, a curled moustache"""
+    s, sk = Skin(), "f2c8a8"
+    head(s, sk, "2a1e1a", "short", brows="2a1e1a", mouth="9a4e44", extra=[beret("1a1a1e"), curl_mustache("2a1e1a")])
+    st = stripes("f4f4f6", "22305e", 2)
+    body(s, lambda fc, x, y, w, h: C("c0303a") if y <= 1 and (fc != "front" or x not in (3, 4)) else
+         (C("c0303a") if fc == "front" and x == 2 and y <= 4 else st(x, y)))
+    for a in ("rarm", "larm"):
+        s.paint(a, lambda fc, x, y, w, h: C(sk) if fc == "bottom" or y >= 10 else st(x, y))
+    legs(s, "3a3c44", "3a2418", shoe_rows=2)
+    return s
+
+
+def buyer_sg():
+    """싱가포르인: a batik shirt (blue and teal swirls), smart dark trousers, slim glasses, a lanyard with a pass"""
+    s, sk = Skin(), "e8c09c"
+    head(s, sk, "1a1414", "part", brows="1a1414", mouth="a8584f", extra=[glasses("5a5a62")])
+    A, B, D = C("1e5a8a"), C("2aa8a0"), C("f2e6c8")
+    bat = lambda x, y: D if (x * x + y) % 7 == 0 else (B if (x + y) % 3 == 0 else A)
+    body(s, lambda fc, x, y, w, h: shade(A, 0.8) if fc == "front" and x == 4 and y >= 1 else bat(x, y))
+    for a in ("rarm", "larm"):
+        s.paint(a, lambda fc, x, y, w, h: C(sk) if fc == "bottom" or y >= 5 else bat(x, y))
+    legs(s, "2a2c34", "141416", shoe_rows=2)
+    lanyard("c0303a", "f4f4f6")(s)
+    return s
+
+
+def buyer_mx():
+    """멕시코인: a sombrero, a striped 세라페 (serape) over the shoulder, a thick moustache, a white shirt"""
+    s, sk = Skin(), "c88e64"
+    head(s, sk, "1a1414", "short", brows="1a1414", mouth="8a4a3e",
+         extra=[brim_hat("d8b46a", "c0303a", brim="e8c87a", tall=True), mustache("1a1414")])
+    bands = [C("c0303a"), C("e8c25a"), C("2f8a5a"), C("2a6ac8"), C("e8762a")]
+
+    def b(fc, x, y, w, h):
+        if fc in ("front", "back") and abs((x if fc == "front" else 7 - x) - y * 0.6 - 1) < 2:
+            return bands[(x + y) % 5]                     # the serape across the chest
+        return C("f4f2ec")
+    body(s, b)
+    arms(s, "f4f2ec", sk, sleeve=10, cuff="e0ded6")
+    legs(s, "3a3c44", "5a3a22", shoe_rows=2)
+    return s
+
+
+def buyer_cn():
+    """중국인: a red 탕좡 (Tang jacket) with gold frog buttons, black trousers, cloth shoes, short neat hair"""
+    s, sk = Skin(), "f0cca8"
+    head(s, sk, "1a1414", "short", brows="1a1414", mouth="a8584f", extra=[smile("a8584f")])
+    R, G = C("b8202a"), C("e8c25a")
+
+    def b(fc, x, y, w, h):
+        if fc == "front":
+            if y == 0 and 2 <= x <= 5:
+                return shade(R, 0.8)                      # the mandarin collar
+            if x in (3, 4) and y in (2, 4, 6, 8):
+                return G                                  # the knot buttons
+            if x == 4 and y >= 1:
+                return shade(R, 0.85)
+        return R if (x + y * 3) % 9 else shade(R, 1.1)
+    body(s, b)
+    arms(s, "b8202a", sk, sleeve=11, cuff="e8c25a")
+    legs(s, "1a1a1e", "2a2a2e", shoe_rows=1)
+    return s
+
+
+def buyer_gb():
+    """영국인: a black bowler hat, a grey three-piece suit, a white shirt and a striped tie, a neat moustache"""
+    s, sk = Skin(), "f4d2b8"
+    head(s, sk, "9a7a52", "part", brows="7a5a3a", mouth="a8584f", extra=[brim_hat("1a1a1e", "2a2a2e", brim="2a2a30"),
+                                                                         mustache("7a5a3a")])
+    G = C("5a5e66")
+
+    def b(fc, x, y, w, h):
+        if fc == "front":
+            if x in (3, 4) and y <= 7:
+                return (C("8a1e2e") if y % 2 else C("22305e")) if y >= 1 else C("f4f4f6")
+            if x in (2, 5) and y <= 3:
+                return C("f4f4f6")
+            if x in (2, 5) and 4 <= y <= 9:
+                return shade(G, 0.86)                     # the waistcoat
+        return G
+    body(s, b)
+    arms(s, "5a5e66", sk, sleeve=11, cuff="f4f4f6")
+    legs(s, "4e5258", "141416", shoe_rows=2)
+    return s
+
+
+def buyer_in():
+    """인도인: a saffron 파그리 (turban) with a jewel, a cream 쿠르타 to the knee, a trimmed beard, sandals"""
+    s, sk = Skin(), "a8704a"
+    head(s, sk, "1a1414", "short", brows="1a1414", mouth="7a3c34",
+         extra=[turban("e8862a", "c86a1a", jewel="c0303a"), beard("1a1414")])
+    Cr = C("f2e8d0")
+    body(s, lambda fc, x, y, w, h: C("c8a24a") if fc == "front" and x == 4 and y <= 5 else Cr)
+    long_robe(s, "f2e8d0", trim="c8a24a", rows=6)
+    arms(s, "f2e8d0", sk, sleeve=11, cuff="c8a24a")
+    legs(s, "f4f2ec", "8a5a3a", shoe_rows=1)
+    return s
+
+
+def buyer_br():
+    """브라질인: a yellow football shirt with a green collar and trim, blue shorts, white socks, boots, a big smile"""
+    s, sk = Skin(), "b07a52"
+    head(s, sk, "1a1414", "messy", brows="1a1414", mouth="7a3c34", extra=[smile("7a3c34")])
+    Y, Gr = C("f2d22a"), C("1e9a4a")
+
+    def b(fc, x, y, w, h):
+        if y == 0 or (fc in SIDES):
+            return Gr
+        if fc == "front" and (x, y) in ((2, 2), (2, 3)):
+            return Gr                                     # the crest
+        return Y
+    body(s, b)
+    for a in ("rarm", "larm"):
+        s.paint(a, lambda fc, x, y, w, h: C(sk) if fc == "bottom" or y >= 5 else (Gr if y == 4 else Y))
+    legs(s, "2a5ac8", "f4f4f6", shoe_rows=2, skin=sk, bare=4, sock="f4f4f6")
+    return s
+
+
+def buyer_mn():
+    """몽골인: a blue 델 (deel) robe with a gold sash, a fur-trimmed hat, riding boots, ruddy cheeks"""
+    s, sk = Skin(), "d8a47c"
+    head(s, sk, "1a1414", "short", brows="1a1414", mouth="9a4e44", blush="d87a6a", extra=[ushanka("8a5a2e", "c0303a")])
+    B = C("2a5ab8")
+    body(s, lambda fc, x, y, w, h: C("e8c25a") if y in (8, 9) else B)
+    long_robe(s, "2a5ab8", trim="e8c25a", sash="e8c25a", rows=9)
+    arms(s, "2a5ab8", sk, sleeve=11, cuff="e8c25a")
+    legs(s, "2a5ab8", "5a2a1a", shoe_rows=5)
+    return s
+
+
+def buyer_ph():
+    """필리핀인: a 바롱 타갈로그 (sheer cream shirt, embroidered down the front), black trousers, polished shoes"""
+    s, sk = Skin(), "c89670"
+    head(s, sk, "1a1414", "short", brows="1a1414", mouth="8a4a3e", extra=[smile("8a4a3e")])
+    Cr = C("f2ead6")
+
+    def b(fc, x, y, w, h):
+        if fc == "front" and 2 <= x <= 5 and 1 <= y <= 9 and (x + y) % 2 == 0:
+            return C("d8c8a0")                            # the embroidery
+        return Cr
+    body(s, b)
+    arms(s, "f2ead6", sk, sleeve=11, cuff="d8c8a0")
+    legs(s, "1a1a1e", "0e0e10", shoe_rows=2)
+    return s
+
+
+def buyer_tr():
+    """튀르키예인: a red fez with a tassel, an embroidered waistcoat over a white shirt, a thick moustache"""
+    s, sk = Skin(), "dcae88"
+    head(s, sk, "1a1414", "short", brows="1a1414", mouth="8a4a3e", extra=[fez("b8202a", "1a1a1e"), mustache("1a1414")])
+    V, G = C("2a2a5a"), C("e8c25a")
+
+    def b(fc, x, y, w, h):
+        if fc == "front" and 3 <= x <= 4:
+            return C("f4f2ec")
+        if (x + y) % 4 == 0 and fc in ("front", "back"):
+            return G                                      # the gold embroidery
+        return V if fc != "front" or y < 10 else C("c0303a")
+    body(s, b)
+    arms(s, "f4f2ec", sk, sleeve=11, cuff="e0ded6")
+    legs(s, "3a3c44", "3a2418", shoe_rows=2)
+    return s
+
+
+# the 수출 바이어 (economy factory.yml contracts.visit): id -> fn
+BUYER_NPCS = {
+    "buyer_us": buyer_us, "buyer_jp": buyer_jp, "buyer_vn": buyer_vn, "buyer_de": buyer_de, "buyer_au": buyer_au,
+    "buyer_ca": buyer_ca, "buyer_th": buyer_th, "buyer_fr": buyer_fr, "buyer_sg": buyer_sg, "buyer_mx": buyer_mx,
+    "buyer_cn": buyer_cn, "buyer_gb": buyer_gb, "buyer_in": buyer_in, "buyer_br": buyer_br, "buyer_mn": buyer_mn,
+    "buyer_ph": buyer_ph, "buyer_tr": buyer_tr,
+}
+
+
+def build_buyers():
+    """id -> (skin image, slim) of the 수출 바이어 (BUYER_NPCS)"""
+    out = {}
+    for nid, fn in BUYER_NPCS.items():
+        s = fn()
+        out[nid] = (s.finish(), s.slim)
+    return out
+
 def build():
     """id -> (skin image, slim)"""
     out = {}
@@ -6580,7 +6998,12 @@ def main():
                     help="write only the 화물 직원 skins (clerk_*), and their preview sheet here if given, then stop")
     ap.add_argument("--workers", nargs="?", const="", metavar="SHEET",
                     help="write only the 공장 직원 skins (worker_*), and their preview sheet here if given, then stop")
+    ap.add_argument("--buyers", nargs="?", const="", metavar="SHEET",
+                    help="write only the 수출 바이어 skins (buyer_*), and their preview sheet here if given, then stop")
     args = ap.parse_args()
+    if args.buyers is not None:
+        write_clerks(args.buyers or None, build_buyers())
+        return
     if args.workers is not None:
         write_clerks(args.workers or None, build_workers())
         return
@@ -6590,7 +7013,7 @@ def main():
     skins = build()
     shinies = build_shiny()
     OUT.mkdir(parents=True, exist_ok=True)
-    npcs = {**build_npcs(), **build_drivers(), **build_clerks(), **build_workers()}
+    npcs = {**build_npcs(), **build_drivers(), **build_clerks(), **build_workers(), **build_buyers()}
     for key, (im, slim) in {**skins, **shinies, **npcs}.items():
         im.save(OUT / f"{key}.png")
         print(f"economy:entity/bus/{key}  {'slim' if slim else 'wide'}")

@@ -5,7 +5,6 @@ import dev.stsv.core.economy.EconomyStore;
 import dev.stsv.economy.EcoPlugin;
 import dev.stsv.core.economy.EconomyModule;
 import dev.stsv.core.util.Lang;
-import dev.stsv.economy.dock.DockGoods;
 import dev.stsv.economy.util.Items;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
@@ -211,7 +210,9 @@ final class ContractDesk {
                         Lang.item("factory.deal-progress", "done", d.done(), "all", d.offer().pallets(), "bar", bar(d.done(), d.offer().pallets())),
                         Lang.item("factory.deal-until", "when", WHEN.format(Instant.ofEpochMilli(d.deadline()))),
                         Lang.item("factory.deal-deposit", "deposit", EconomyModule.format(d.deposit())),
-                        Lang.item(d.full() ? "factory.deal-done" : "factory.deal-how")));
+                        d.full() ? Lang.item("factory.deal-done")
+                                : m.buyer.coming(c, key(d)) ? Lang.item("factory.deal-coming")
+                                : Lang.item("factory.deal-how", "n", matching(c, d))));
             });
             b.inventory.setItem(36 + i, icon);
             b.deals.put(36 + i, i);
@@ -229,6 +230,12 @@ final class ContractDesk {
     }
 
     void click(Player p, Board b, int slot) {
+        Integer di = b.deals.get(slot);
+        if (di != null) {
+            if (di < b.company.deals.size()) m.buyer.call(p, b.company, b.company.deals.get(di));
+            draw(b);
+            return;
+        }
         Integer idx = b.offers.get(slot);
         if (idx == null) return;
         Contracts.Offer o = null;
@@ -274,66 +281,80 @@ final class ContractDesk {
 
     // ------------------------------------------------------------------------------------------ delivery
 
-    /**
-     * Pallets were sold at a 수출항 for this owner (the dock paid the spot price, ratio × the export value): each one that a
-     * deal of theirs takes is paid its contract price on top (the difference), counted toward the deal, and the 곡선.
+    /*
+     * A deal is delivered by its buyer (FactoryBuyer): called from the board, they drive to the factory and take its
+     * pallets off the 출하장 one by one, each paid the contract's price (the 수출항 no longer counts toward deals).
      */
-    void exported(UUID owner, List<DockGoods.Line> lines, String dock) {
-        int[] rest = new int[lines.size()];
-        for (int i = 0; i < rest.length; i++) rest[i] = lines.get(i).count();
-        // the 1공장's deals first, then the 2번째 공장's (README "회사 · 공장": 2번째 공장)
-        for (Company c : new Company[]{m.company(owner), m.second(owner)}) {
-            if (c != null && !c.deals.isEmpty()) exported(owner, c, lines, rest, dock);
-        }
+
+    /** A deal's key (stable while the list changes): its week and offer. */
+    static String key(Contracts.Deal d) {
+        return d.week() + ":" + d.offer().idx();
     }
 
-    /** What a buyer says when their deal is full (factory.yml contracts.thanks, by the first word of the name). */
-    private String thanks(String buyer) {
-        var y = eco.data("factory.yml");
-        String who = buyer.contains(" ") ? buyer.substring(0, buyer.indexOf(' ')) : buyer;
-        List<String> lines = y.getStringList("contracts.thanks." + who);
-        if (lines.isEmpty()) lines = y.getStringList("contracts.thanks.default");
-        if (lines.isEmpty()) return "";
-        return lines.get(ThreadLocalRandom.current().nextInt(lines.size())).replace("<", "‹");
-    }
-
-    private void exported(UUID owner, Company c, List<DockGoods.Line> lines, int[] rest, String dock) {
-        List<String> filled = new ArrayList<>();
-        long bonus = 0;
-        int counted = 0;
+    /** The company's deal with this key that still takes pallets now, or null. */
+    Contracts.Deal deal(Company c, String key) {
         long now = now();
-        for (int li = 0; li < lines.size(); li++) {
-            DockGoods.Line l = lines.get(li);
-            FactorySpec.Pallet pl = FactorySpec.pallet(l.id());
-            if (pl == null) continue;
-            int left = rest[li];
-            for (int i = 0; i < c.deals.size() && left > 0; i++) {
-                Contracts.Deal d = c.deals.get(i);
-                if (d.full() || d.deadline() <= now || !d.offer().takes(pl.job(), pl.size(), pl.quality())) continue;
-                int n = Math.min(left, d.left());
-                if (n >= d.left()) filled.add(d.offer().buyer());
-                long raw = m.rawOf(FactorySpec.palletId(pl.job(), pl.size(), 1));
-                long unit = Contracts.unitPay(spec(), cs(), d.offer(), c.stage, pl.quality(), raw);
-                bonus += Math.max(0, Math.round((unit - l.unit()) * n));
-                c.deals.set(i, d.delivered(n));
-                thisWeek.merge(d.offer().product(), n, Integer::sum);
-                left -= n;
-                counted += n;
-            }
-            rest[li] = left;
+        for (Contracts.Deal d : c.deals) if (key(d).equals(key) && !d.full() && d.deadline() > now) return d;
+        return null;
+    }
+
+    /** How many of the 출하장's pallets this deal would take now (at most what it still wants). */
+    int matching(Company c, Contracts.Deal d) {
+        int n = 0;
+        for (Map.Entry<String, Integer> e : c.work.rack.entrySet()) {
+            FactorySpec.Pallet pl = FactorySpec.pallet(e.getKey());
+            if (pl != null && d.offer().takes(pl.job(), pl.size(), pl.quality())) n += e.getValue();
         }
-        if (counted == 0) return;
-        if (bonus > 0) core.economy().move(null, owner, bonus, EconomyStore.Kind.FAUCET, "export_contract", dock + ": " + counted);
-        Player p = Bukkit.getPlayer(owner);
-        if (p != null) p.sendMessage(Lang.msg("factory.deal-delivered", "n", counted, "bonus", EconomyModule.format(bonus)));
-        if (p != null) {
-            for (String buyer : filled) {
-                p.sendMessage(Lang.mm("factory.deal-thanks", "buyer", buyer, "line", thanks(buyer)));
-                p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_CELEBRATE, 0.8f, 1.1f);
+        return Math.min(n, d.left());
+    }
+
+    /** The 출하장's best pallet this deal takes (the highest quality first), or null. */
+    String nextPallet(Company c, Contracts.Deal d) {
+        String best = null;
+        int q = -1;
+        for (Map.Entry<String, Integer> e : c.work.rack.entrySet()) {
+            FactorySpec.Pallet pl = FactorySpec.pallet(e.getKey());
+            if (pl == null || e.getValue() <= 0 || !d.offer().takes(pl.job(), pl.size(), pl.quality())) continue;
+            if (pl.quality() > q) {
+                q = pl.quality();
+                best = e.getKey();
             }
         }
-        // filled deals give the deposit back now
-        settle(0);
+        return best;
+    }
+
+    /**
+     * One pallet off the 출하장 onto the buyer's truck: counted toward the deal and paid its contract price to the boss.
+     * Returns what it paid (0: the deal or the pallet is gone).
+     */
+    long deliverOne(Company c, String key, String palletId) {
+        Contracts.Deal d = deal(c, key);
+        FactorySpec.Pallet pl = FactorySpec.pallet(palletId);
+        Integer have = c.work.rack.get(palletId);
+        if (d == null || pl == null || have == null || have <= 0 || !d.offer().takes(pl.job(), pl.size(), pl.quality())) return 0;
+        if (have <= 1) c.work.rack.remove(palletId);
+        else c.work.rack.put(palletId, have - 1);
+        long raw = m.rawOf(FactorySpec.palletId(pl.job(), pl.size(), 1));
+        long unit = Contracts.unitPay(spec(), cs(), d.offer(), c.stage, pl.quality(), raw);
+        for (int i = 0; i < c.deals.size(); i++) if (c.deals.get(i) == d) c.deals.set(i, d.delivered(1));
+        thisWeek.merge(d.offer().product(), 1, Integer::sum);
+        if (unit > 0) core.economy().move(null, c.boss, unit, EconomyStore.Kind.FAUCET, "export_contract", c.name + ": " + d.offer().buyer());
+        m.changed(c);
+        m.yardRefresh(c);
+        return unit;
+    }
+
+    /** The buyer drove off: what they took and paid, the deposit back when the deal is full. */
+    void visited(Company c, String key, String buyer, int n, long paid, String thanks) {
+        boolean full = false;
+        for (Contracts.Deal d : c.deals) if (key(d).equals(key)) full = d.full();
+        Player p = Bukkit.getPlayer(c.boss);
+        if (p != null && n > 0) {
+            p.sendMessage(Lang.msg("factory.deal-delivered", "buyer", buyer, "n", n, "pay", EconomyModule.format(paid)));
+            if (full) p.sendMessage(Lang.mm("factory.deal-thanks", "buyer", buyer, "line", thanks.replace("<", "‹")));
+            p.playSound(p.getLocation(), full ? Sound.ENTITY_VILLAGER_CELEBRATE : Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, 1.1f);
+        }
+        if (full) settle(0);
         m.changed(c);
         m.store().putState("curve", Contracts.encodeCounts(thisWeek));
     }

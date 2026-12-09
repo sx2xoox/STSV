@@ -717,4 +717,35 @@ class FactoryTest {
         assertEquals(boss, one.boss);
         assertFalse(one.second());
     }
+
+    @Test
+    void everyBuyerHasAVisit() {
+        YamlConfiguration f = yaml("factory.yml");
+        Set<String> countries = new HashSet<>();
+        for (String b : f.getStringList("contracts.buyers")) countries.add(b.substring(0, b.indexOf(' ')));
+        assertTrue(countries.size() >= 10);
+        for (String who : countries) {
+            String at = "contracts.visit." + who;
+            assertTrue(f.isConfigurationSection(at), "바이어 방문: " + who);
+            String skin = f.getString(at + ".skin");
+            assertNotNull(skin, who);
+            String file = skin.replace(" slim", "").substring("economy:".length());
+            assertTrue(Files.exists(PACK.resolve("assets/economy/textures/" + file + ".png")), who + ": " + file);
+            assertTrue(FactoryModule.isCargoTruck(f.getString(at + ".truck")), who + " drives a cargo truck");
+            List<String> check = f.getStringList(at + ".check"), thanks = f.getStringList(at + ".thanks");
+            assertTrue(check.size() >= 3 && thanks.size() >= 1, who);
+            List<String> all = new ArrayList<>(check);
+            all.addAll(thanks);
+            all.add(f.getString(at + ".none"));
+            for (String line : all) {
+                FactoryBuyer.Talk t = FactoryBuyer.Talk.of(line);
+                assertNotNull(t, who);
+                assertFalse(t.said().isEmpty() || t.means().isEmpty(), who + ": " + line);
+                assertFalse(line.contains("<"), who + ": " + line);
+            }
+        }
+        assertTrue(f.getInt("contracts.inspect") == 30);
+        List<Integer> arrive = f.getIntegerList("contracts.arrive");
+        assertTrue(arrive.size() == 2 && arrive.get(0) <= arrive.get(1) && arrive.get(1) <= 180, "바이어는 3분 안에 와요");
+    }
 }

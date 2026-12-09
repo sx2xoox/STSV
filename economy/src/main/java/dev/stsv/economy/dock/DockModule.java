@@ -826,7 +826,6 @@ public final class DockModule extends EcoModule {
         }
         if (paid > 0) core.profiles().add(p.getUniqueId(), "dock_sales", 1);   // missions: a sale at a dock (README "미션")
         // 수출항: the owner's 수출 계약 pay their contract price on top of the spot price (FactoryModule)
-        if (here.kind() == DockLayout.Kind.EXPORT && eco.factory() != null) eco.factory().exported(owner, plan.lines(), s.dock.name());
         store.log(new DockStore.Sale(now(), s.dock.name(), h.id(), owner, p.getUniqueId(), items.toString(), paid, straight, odometer));
         eco.getLogger().info("[하역장] " + s.dock.name() + ": " + p.getName() + " 님이 " + h.name() + " #" + Math.abs(h.id()) + " (주인 "
                 + h.ownerName() + ") 의 짐을 " + paid + " G 에 팜 (거리 " + Math.round(straight) + ", 주행 " + Math.round(odometer) + "): " + items);

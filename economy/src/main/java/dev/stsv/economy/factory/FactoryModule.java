@@ -162,6 +162,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     private final FactoryBelt belt = new FactoryBelt(this);
     /** the 직원 on the forklift: ④ → 적재 임시 보관 → 출하장 */
     final FactoryHaul haul = new FactoryHaul(this);
+    final FactoryBuyer buyer = new FactoryBuyer(this);
     /** 수입 원자재: one crate's raw value, its price (× value), the most of a 모듬 팔레트 it may fill, how near a 수출항 it is bought */
     private long importValue = 100_000;
     /** 회사 부품 (factory.yml parts) */
@@ -235,6 +236,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         for (UUID u : new ArrayList<>(gauges.keySet())) endGauge(u, false);
         for (UUID u : new ArrayList<>(carries.keySet())) endCarry(u, null);
         haul.clearAll();
+        buyer.clearAll();
         staff.clearAll();
         belt.clearAll();
         yard.clearAll();
@@ -308,10 +310,6 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         return spec.productName(o.job(), o.size());
     }
 
-    /** Pallets sold at a 수출항 (DockModule): what the owner's 수출 계약 pay on top. */
-    public void exported(UUID owner, List<DockGoods.Line> lines, String dock) {
-        if (desk != null) desk.exported(owner, lines, dock);
-    }
 
     @Override
     public void newWeek(int week, long weekStart) {
@@ -870,6 +868,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         gaugesTick();
         carriesTick();
         haul.frame();
+        buyer.frame();
     }
 
     private long ticks;
@@ -2813,6 +2812,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         for (Company c : companies.values()) if (standing(c) && !building(c.owner)) pileUp(c);
         // the 직원 drive the forklift whenever it is free: ④ → 적재 임시 보관 → 출하장
         haul.second(companies.values());
+        buyer.second(companies.values());
         staff.tick(companies.values());
         belt.tick(companies.values());
         yard.tick(companies.values());
@@ -3299,21 +3299,19 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             if (c.stage < from || c.site == null || "1".equals(c.more.get("freight-off")) || slot.equals(c.more.get("freight-slot"))) continue;
             c.more.put("freight-slot", slot);
             changed(c);
-            if (c.work.rack.isEmpty()) continue;
+            if (c.work.rack.isEmpty() || buyer.busy(c)) continue;   // a buyer on the way: the 출하장 is theirs this time
             freight(c, fee);
         }
     }
 
     /** Sells this company's rack at the 수출항's own default price, less the fee (never paid out: gone). */
     void freight(Company c, double fee) {
-        List<DockGoods.Line> lines = new ArrayList<>();
         long paid = 0;
         int count = 0;
         for (Map.Entry<String, Integer> e : new java.util.TreeMap<>(c.work.rack).entrySet()) {
             double unit = spec.exportValue(e.getKey(), base) * spec.export().ratio();
             int n = e.getValue();
             if (unit <= 0 || n <= 0) continue;
-            lines.add(new DockGoods.Line(e.getKey(), n, unit, unit * n, dev.stsv.economy.dock.DockBoost.Hit.NONE));
             paid += Math.round(unit * n * (1 - fee));
             count += n;
         }
@@ -3323,7 +3321,6 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         refreshStack(c);
         if (paid > 0) core.economy().move(null, c.boss, paid, EconomyStore.Kind.FAUCET, "freight_export", c.name + ": " + count);
         if (eco.work() != null && paid > 0) eco.work().sale(c.boss, "freight_export", c.name + ": " + count, paid);
-        exported(c.boss, lines, Lang.raw("factory.freight-name"));
         Player p = Bukkit.getPlayer(c.boss);
         if (p != null) p.sendMessage(Lang.msg("factory.freight-done", "count", count, "paid", EconomyModule.format(paid), "fee", Math.round(fee * 100)));
         eco.getLogger().info("[회사] " + c.name + " 정기 화물차: 팔레트 " + count + "개 " + paid + " G");
