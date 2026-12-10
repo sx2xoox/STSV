@@ -1,5 +1,6 @@
 package dev.stsv.economy.land;
 
+import dev.stsv.core.data.Db;
 import dev.stsv.core.nickname.Names;
 import dev.stsv.core.economy.EconomyModule;
 import dev.stsv.core.economy.EconomyStore;
@@ -49,6 +50,7 @@ import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.vehicle.VehicleDestroyEvent;
 
 import java.time.Instant;
@@ -65,7 +67,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * are bought, each dearer than the last. A land has one owner and any number of members who live
  * there together: all of them may build and use everything, and they share a 금고. The daily property
  * tax (05:00) is paid from the 금고 first, then from the owner's wallet; three days unpaid and the
- * newest chunks are released until the tax can be paid. The server's land protects the town.
+ * newest chunks are released until the tax can be paid. A land nobody of it has entered for tax.absent-days
+ * (14) is left empty: only its 금고 pays and it has no free chunks, so it goes once the 금고 is dry.
+ * The server's land protects the town.
  *
  * Worlds (core config.yml "worlds", rules in {@link LandAccess}): land is bought only in the 건축월드, where
  * nobody changes blocks outside a land they live on; the 야생월드 and its 지옥 and 엔드 are free (claims there
@@ -82,6 +86,8 @@ public final class LandModule extends EcoModule implements DailyListener {
     private final Map<UUID, Invite> invites = new ConcurrentHashMap<>();
     private final Map<UUID, Long> where = new ConcurrentHashMap<>();
     private final Map<UUID, Long> warned = new ConcurrentHashMap<>();
+    /** When each player was last here (core's profile table, then joins and quits): whether a land is left empty. */
+    private final Map<UUID, Long> seen = new ConcurrentHashMap<>();
 
     public LandModule(EcoPlugin eco) {
         super(eco);
@@ -100,6 +106,7 @@ public final class LandModule extends EcoModule implements DailyListener {
         notices.init();
         menu = new LandMenu(eco, this);
         rules = LandRules.parse(eco.data("land.yml"));
+        loadSeen();
         // 탈것: the people of the owner's land (where the owner lives) may drive it and open its bed
         if (core.vehicles() != null) core.vehicles().trust((owner, player) -> {
             Land home = store.index().home(owner);
@@ -126,6 +133,23 @@ public final class LandModule extends EcoModule implements DailyListener {
     }
 
     private static final String CLAIMED = "land.claimed.";
+
+    /** Last joins from core's profile table, so an empty land is still found after a restart or a lost playerdata file. */
+    private void loadSeen() {
+        seen.clear();
+        try {
+            for (Object[] r : core.db().sync(c -> Db.query(c, "SELECT player, last_seen FROM profile",
+                    rs -> new Object[]{rs.getString(1), rs.getLong(2)}))) {
+                try {
+                    seen.merge(UUID.fromString((String) r[0]), (Long) r[1], Math::max);
+                } catch (IllegalArgumentException ignored) {
+                    // not a player id
+                }
+            }
+        } catch (RuntimeException e) {
+            eco.getLogger().warning("땅: 마지막 접속 기록을 못 읽음 (게임 서버 기록만 씀): " + e.getMessage());
+        }
+    }
 
     /**
      * Chunks a player owns that they claimed themselves (the land achievements): a land handed over with /땅 양도
@@ -194,7 +218,37 @@ public final class LandModule extends EcoModule implements DailyListener {
     }
 
     public long tax(Land l) {
-        return l.server() ? 0 : rules.tax(l.size(), free(l), l.members.size(), taxMultiplier());
+        return tax(l, false);
+    }
+
+    /** empty: nobody of the land has come for the absent days, so no free chunks. */
+    long tax(Land l, boolean empty) {
+        return l.server() ? 0 : rules.tax(l.size(), empty ? 0 : free(l), l.members.size(), taxMultiplier());
+    }
+
+    /** When this player was last on the server (now while online; 0 = never seen). */
+    long lastSeen(UUID u) {
+        if (Bukkit.getPlayer(u) != null) return now();
+        long t = seen.getOrDefault(u, 0L);
+        try {
+            org.bukkit.OfflinePlayer o = Bukkit.getOfflinePlayer(u);
+            t = Math.max(t, Math.max(o.getLastSeen(), o.getLastLogin()));
+        } catch (RuntimeException ignored) {
+            // no playerdata: the profile table alone
+        }
+        return t;
+    }
+
+    /** When anyone of the land was last here. */
+    long lastSeen(Land l) {
+        long t = 0;
+        for (UUID u : l.people()) t = Math.max(t, lastSeen(u));
+        return t;
+    }
+
+    /** Nobody of this land has come for the absent days: only its 금고 pays, no free chunks. */
+    boolean empty(Land l) {
+        return !l.server() && rules.empty(lastSeen(l), now());
     }
 
     String ownerName(Land l) {
@@ -735,7 +789,36 @@ public final class LandModule extends EcoModule implements DailyListener {
         for (UUID m : l.members.keySet()) names.add(Players.name(m));
         p.sendMessage(dev.stsv.core.util.Text.msg("<gray>땅 #" + l.id + " <white>" + ownerName(l) + "</white> 청크 " + l.size()
                 + " (무료 " + free(l) + ") · 구성원 " + (names.isEmpty() ? "-" : String.join(", ", names))
-                + " · 금고 " + EconomyModule.format(l.vault) + " · 하루 세금 " + EconomyModule.format(tax(l)) + " · 미납 " + l.warnings + "일"));
+                + " · 금고 " + EconomyModule.format(l.vault) + " · 하루 세금 " + EconomyModule.format(tax(l)) + " · 미납 " + l.warnings + "일"
+                + (l.server() ? "" : emptyNote(l))));
+    }
+
+    /** " · 마지막 접속 3일 전", and for a land left empty what it pays now and how many days its 금고 lasts. */
+    private String emptyNote(Land l) {
+        long last = lastSeen(l), days = LandRules.daysAway(last, now());
+        String s = " · 마지막 접속 " + (last <= 0 ? "-" : days == 0 ? "오늘" : days + "일 전");
+        if (!rules.empty(last, now())) return s;
+        long tax = tax(l, true);
+        return s + " <red>· 빈 땅 (금고만, 하루 " + EconomyModule.format(tax) + ", " + (tax <= 0 ? "-" : l.vault / tax + "일치") + ")";
+    }
+
+    /** /관리자 땅 빈땅: every land nobody of it has entered for the absent days, longest away first. */
+    public void adminEmpty(org.bukkit.command.CommandSender s) {
+        if (rules.absentDays() <= 0) {
+            s.sendMessage(dev.stsv.core.util.Text.msg("<gray>land.yml tax.absent-days 가 0 이라 빈 땅 처리가 꺼져 있습니다."));
+            return;
+        }
+        List<Land> empty = new ArrayList<>();
+        for (Land l : store.index().players()) if (l.size() > 0 && empty(l)) empty.add(l);
+        empty.sort(java.util.Comparator.comparingLong(this::lastSeen));
+        s.sendMessage(dev.stsv.core.util.Text.msg("<gold>빈 땅 " + empty.size() + "곳 <gray>(" + rules.absentDays()
+                + "일 넘게 아무도 안 들어옴: 금고만 세금, 무료 청크 없음)"));
+        for (Land l : empty) {
+            long tax = tax(l, true);
+            s.sendMessage(dev.stsv.core.util.Text.msg("<gray> #" + l.id + " <white>" + ownerName(l) + "</white> 청크 " + l.size()
+                    + " · " + LandRules.daysAway(lastSeen(l), now()) + "일째 · 금고 " + EconomyModule.format(l.vault) + " · 하루 "
+                    + EconomyModule.format(tax) + " · 미납 " + l.warnings + "일"));
+        }
     }
 
     // ------------------------------------------------------------------------------------------
@@ -757,7 +840,8 @@ public final class LandModule extends EcoModule implements DailyListener {
     public void newDay(int day, long dayStart) {
         for (Land l : List.copyOf(store.index().players())) {
             if (l.size() == 0) continue;
-            long tax = tax(l);
+            boolean empty = empty(l);
+            long tax = tax(l, empty);
             if (tax <= 0) {
                 if (l.warnings != 0) {
                     l.warnings = 0;
@@ -765,7 +849,7 @@ public final class LandModule extends EcoModule implements DailyListener {
                 }
                 continue;
             }
-            if (!canPay(l, tax)) {
+            if (!canPay(l, tax, empty)) {
                 l.warnings++;
                 if (l.warnings < rules.warnDays()) {
                     store.save(l);
@@ -774,21 +858,22 @@ public final class LandModule extends EcoModule implements DailyListener {
                 }
                 // the newest chunks go until what is left can be paid
                 List<ChunkPos> gone = new ArrayList<>();
-                while (l.size() > 0 && !canPay(l, tax(l))) {
+                while (l.size() > 0 && !canPay(l, tax(l, empty), empty)) {
                     ChunkPos c = l.newest();
                     store.release(l, c);
                     gone.add(c);
                 }
                 int released = gone.size();
-                eco.getLogger().info("재산세 " + rules.warnDays() + "일 미납: " + ownerName(l) + " 의 땅에서 청크 " + released + "개 해제");
-                released(l, gone);
+                eco.getLogger().info("재산세 " + rules.warnDays() + "일 미납" + (empty ? " (" + LandRules.daysAway(lastSeen(l), now())
+                        + "일째 아무도 안 들어온 땅, 금고만)" : "") + ": " + ownerName(l) + " 의 땅에서 청크 " + released + "개 해제");
+                released(l, gone, empty);
                 if (l.size() == 0) {
                     disband(l, "land.disbanded-empty");
                     continue;
                 }
-                tax = tax(l);
+                tax = tax(l, empty);
             }
-            pay(l, tax);
+            pay(l, tax, empty);
             l.warnings = 0;
             store.save(l);
             if (rules.lowVaultDays() > 0 && l.vault < tax * rules.lowVaultDays()) {
@@ -797,59 +882,73 @@ public final class LandModule extends EcoModule implements DailyListener {
         }
     }
 
-    private boolean canPay(Land l, long tax) {
-        return tax <= 0 || l.vault + core.economy().balance(l.owner) >= tax;
+    /** The 금고 and the owner's wallet; a land left empty only the 금고. */
+    private boolean canPay(Land l, long tax, boolean empty) {
+        return LandRules.canPay(l.vault, empty || tax <= 0 ? 0 : core.economy().balance(l.owner), tax, empty);
     }
 
-    /** The 금고 first, the owner's wallet for the rest. (금고 money was held, not destroyed: it is destroyed now.) */
-    private void pay(Land l, long tax) {
+    /**
+     * The 금고 first, the owner's wallet for the rest (never for a land left empty: canPay made sure the 금고 covers it).
+     * (금고 money was held, not destroyed: it is destroyed now.)
+     */
+    private void pay(Land l, long tax, boolean empty) {
         long fromVault = Math.min(l.vault, tax);
         if (fromVault > 0) {
             store.vault(l, null, -fromVault, "tax", now());
             core.economy().burn(fromVault, "land_tax", "vault #" + l.id);
         }
         long rest = tax - fromVault;
-        if (rest > 0) core.economy().withdraw(l.owner, rest, "land_tax");
+        if (rest > 0 && !empty) core.economy().withdraw(l.owner, rest, "land_tax");
     }
 
     /**
      * Chunks released for unpaid tax: everyone of the land sees where (title, the coordinates, the chunks outlined); who is
      * offline sees it on their next join (LandNotices) and in the 자리 비운 사이 summary.
      */
-    private void released(Land l, List<ChunkPos> gone) {
+    private void released(Land l, List<ChunkPos> gone, boolean empty) {
         if (gone.isEmpty()) return;
         int size = l.size();
+        String away = empty ? "-away" : "";
         for (UUID u : l.people()) {
             Player p = Bukkit.getPlayer(u);
             if (p != null) {
-                showReleased(p, gone, size);
+                showReleased(p, gone, size, empty);
                 continue;
             }
-            notices.add(u, gone, size, now());
+            notices.add(u, gone, size, now(), empty);
             if (eco.digest() != null) eco.digest().post(u, dev.stsv.economy.digest.DigestModule.LAND,
-                    Lang.raw(size == 0 ? "land.digest-released-all" : "land.digest-released", "count", gone.size(), "size", size));
+                    Lang.raw((size == 0 ? "land.digest-released-all" : "land.digest-released") + away, "count", gone.size(), "size", size,
+                            "days", rules.absentDays()));
         }
     }
 
-    private void showReleased(Player p, List<ChunkPos> gone, int size) {
-        p.showTitle(net.kyori.adventure.title.Title.title(Lang.mm("land.released-title"), Lang.mm("land.released-subtitle", "count", gone.size()),
+    private void showReleased(Player p, List<ChunkPos> gone, int size, boolean empty) {
+        String away = empty ? "-away" : "";
+        p.showTitle(net.kyori.adventure.title.Title.title(Lang.mm("land.released-title"), Lang.mm("land.released-subtitle" + away, "count", gone.size()),
                 net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(300), java.time.Duration.ofMillis(4000), java.time.Duration.ofMillis(800))));
-        p.sendMessage(Lang.msg(size == 0 ? "land.released-all" : "land.released", "count", gone.size(), "size", size));
+        p.sendMessage(Lang.msg((size == 0 ? "land.released-all" : "land.released") + away, "count", gone.size(), "size", size,
+                "days", rules.absentDays()));
         p.sendMessage(Lang.mm("land.released-where", "places", LandNotices.places(gone, 12)));
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.8f, 0.7f);
         outline(p, gone, RELEASED_COLOR, 6);   // the chunks in the world they are in
     }
 
     @EventHandler
+    public void onQuit(PlayerQuitEvent e) {
+        seen.put(e.getPlayer().getUniqueId(), now());
+    }
+
+    @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         Player joined = e.getPlayer();
+        seen.put(joined.getUniqueId(), now());
         notices.list(joined.getUniqueId()).thenAccept(list -> {
             if (list.isEmpty()) return;
             Bukkit.getScheduler().runTaskLater(eco, () -> {
                 if (!joined.isOnline()) return;
                 List<ChunkPos> gone = new ArrayList<>();
                 for (LandNotices.Notice n : list) gone.addAll(n.chunks());
-                if (!gone.isEmpty()) showReleased(joined, gone, list.getLast().size());
+                if (!gone.isEmpty()) showReleased(joined, gone, list.getLast().size(), list.stream().anyMatch(LandNotices.Notice::empty));
                 notices.clear(joined.getUniqueId(), list.getLast().id());
             }, 40L);
         });

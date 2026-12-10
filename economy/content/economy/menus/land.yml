@@ -46,6 +46,7 @@ land:
         - "<gray>금고로 <white>{vault_days}일</white> 버팀"
         - "<gray>소유자 지갑까지 <white>{all_days}일"
         - "<gray>미납 <white>{warnings}/{warn_days}일</white> <dark_gray>(다 차면 최근 청크부터 풀림)"
+        - "<dark_gray>{absent_days}일 넘게 아무도 안 오면 금고로만 · 무료 칸 없음"
     S:
       action: "land:show"
       icon: stsv:gui/compass

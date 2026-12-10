@@ -680,11 +680,17 @@ land:
   tax-warning: "<red>재산세 {tax} 미납 ({n}/{max}). <gray>/땅 금고 입금 · {max}일째엔 최근 청크부터 해제"
   released: "<red>재산세 미납으로 청크 {count}개의 보호가 풀렸습니다. <gray>(남은 청크 {size})"
   released-all: "<red>재산세 미납으로 청크 {count}개가 모두 풀려 땅이 없어졌습니다."
+  # 땅 사람 모두 {days}일 넘게 안 들어온 땅: 금고로만 세금을 내고 무료 청크가 없음
+  released-away: "<red>{days}일 넘게 비운 땅이라 금고로만 세금을 내다가, 금고가 바닥나 청크 {count}개의 보호가 풀렸습니다. <gray>(남은 청크 {size})"
+  released-all-away: "<red>{days}일 넘게 비운 땅이라 금고로만 세금을 내다가, 금고가 바닥나 청크 {count}개가 모두 풀려 땅이 없어졌습니다."
   released-title: "<red>땅 보호가 풀렸어요"
   released-subtitle: "<gray>재산세 미납 · 청크 {count}개"
+  released-subtitle-away: "<gray>오래 비운 땅 · 청크 {count}개"
   released-where: " <gray>풀린 곳 (블록 좌표): <white>{places}"
   digest-released: "재산세 미납으로 청크 {count}개가 풀렸어요 <dark_gray>(남은 {size}청크)"
   digest-released-all: "재산세 미납으로 청크 {count}개가 모두 풀려 땅이 없어졌어요"
+  digest-released-away: "{days}일 넘게 비운 땅이라 금고로만 세금을 내다가 청크 {count}개가 풀렸어요 <dark_gray>(남은 {size}청크)"
+  digest-released-all-away: "{days}일 넘게 비운 땅이라 금고로만 세금을 내다가 청크 {count}개가 모두 풀려 땅이 없어졌어요"
   vault-low: "<yellow>땅 금고 부족:</yellow> {vault} <gray>(하루 {tax} · {days}일치)</gray> <white>/땅 금고 입금 <금액>"
   # /땅 메뉴 (menus/land.yml): 청크 지도 · 구성원 · 금고
   menu:

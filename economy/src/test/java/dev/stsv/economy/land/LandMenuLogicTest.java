@@ -76,17 +76,19 @@ class LandMenuLogicTest {
         try {
             LandNotices store = new LandNotices(db);
             store.init();
-            store.add(owner, gone.subList(0, 2), 5, 1).get();
-            store.add(member, gone.subList(0, 2), 5, 1).get();
+            store.add(owner, gone.subList(0, 2), 5, 1, false).get();
+            store.add(member, gone.subList(0, 2), 5, 1, true).get();
             LandNotices again = new LandNotices(db);   // a restart
             again.init();
             List<LandNotices.Notice> waiting = again.list(owner).get();
             assertEquals(1, waiting.size());
             assertEquals(gone.subList(0, 2), waiting.getFirst().chunks());
             assertEquals(5, waiting.getFirst().size());
+            assertFalse(waiting.getFirst().empty());
             again.clear(owner, waiting.getLast().id()).get();
             assertTrue(again.list(owner).get().isEmpty());
             assertEquals(1, again.list(member).get().size(), "each person sees it once on their own join");
+            assertTrue(again.list(member).get().getFirst().empty(), "released because nobody came: told so");
         } finally {
             db.close();
             Files.deleteIfExists(file);

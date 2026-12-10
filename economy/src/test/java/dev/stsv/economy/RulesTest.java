@@ -928,6 +928,34 @@ class RulesTest {
         // an old land.yml without the second step: only the first one
         LandRules old = new LandRules(2, 500, 50, 13, 10, 5, 2, 3, 3, 5);
         assertEquals(8 * 13 + 30 * 26, old.tax(40, 2, 0, 1));
+        assertFalse(old.empty(0, 400L * 86_400_000L), "an old land.yml: no empty lands");
+    }
+
+    @Test
+    void aLandNobodyComesToPaysFromItsVaultAlone() {
+        LandRules r = LandRules.parse(ContentTest.yaml("land.yml"));
+        long day = 86_400_000L, now = 1_000 * day;
+        assertEquals(14, r.absentDays());
+        assertFalse(r.empty(now - 13 * day, now), "13 days away: as before");
+        assertFalse(r.empty(now - 14 * day + 1, now));
+        assertTrue(r.empty(now - 14 * day, now), "14 days: left empty");
+        assertTrue(r.empty(0, now), "never seen");
+        assertFalse(r.empty(now + day, now), "seen just now (clock ahead)");
+        assertEquals(20, LandRules.daysAway(now - 20 * day - 5, now));
+        assertEquals(0, LandRules.daysAway(now + day, now));
+        // the wallet pays only while someone comes
+        assertTrue(LandRules.canPay(0, 190_000, 700, false), "a rich owner keeps paying");
+        assertFalse(LandRules.canPay(0, 190_000, 700, true), "left empty: the wallet is not touched");
+        assertTrue(LandRules.canPay(700, 0, 700, true), "the 금고 still pays");
+        assertFalse(LandRules.canPay(699, 0, 700, true));
+        assertTrue(LandRules.canPay(0, 0, 0, true), "no tax: nothing to pay");
+        assertTrue(LandRules.canPay(300, 400, 700, false), "금고 and wallet together");
+        // and no free chunks: a 3-chunk land alone costs 300 a day instead of 100, a 2-chunk one 200 instead of 0
+        assertEquals(100, r.tax(3, r.free(1), 0, 1));
+        assertEquals(300, r.tax(3, 0, 0, 1));
+        assertEquals(200, r.tax(2, 0, 0, 1));
+        LandRules off = new LandRules(2, 500, 50, 100, 10, 5, 2, 3, 3, 5, 25, 10, 3, 0);
+        assertFalse(off.empty(0, now), "absent-days 0: off");
     }
 
     // ------------------------------------------------------------------------------------------ requests, report

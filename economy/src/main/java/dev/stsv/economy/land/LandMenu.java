@@ -143,6 +143,7 @@ final class LandMenu {
             m.put("all_days", allDays < 0 ? "-" : String.valueOf(allDays));
             m.put("warnings", String.valueOf(l.warnings));
             m.put("warn_days", String.valueOf(r.warnDays()));
+            m.put("absent_days", r.absentDays() > 0 ? String.valueOf(r.absentDays()) : "-");
             return m;
         }
 

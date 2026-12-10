@@ -7,16 +7,20 @@ import org.bukkit.configuration.ConfigurationSection;
  * land brings freePerPerson chunks; chunks beyond the free ones are bought (each dearer than the
  * last) and taxed every day: progressiveFactor times past the progressive limit (base + perMember for every member), and
  * progressiveFactor2 times past the second limit (base2 + perMember2 for every member; 0 = no second step).
+ * A land nobody of it has entered for absentDays is left empty: the 금고 alone pays (never a wallet) and it has no free
+ * chunks, so it is released once the 금고 runs dry (0 = off).
  * Pure (unit-tested).
  */
 public record LandRules(int freePerPerson, long priceBase, long priceStep, double taxPerChunk, int progressiveBase,
                         int progressivePerMember, double progressiveFactor, int warnDays, int lowVaultDays, int inviteMinutes,
-                        int progressiveBase2, int progressivePerMember2, double progressiveFactor2) {
+                        int progressiveBase2, int progressivePerMember2, double progressiveFactor2, int absentDays) {
+
+    private static final long DAY_MS = 86_400_000L;
 
     public LandRules(int freePerPerson, long priceBase, long priceStep, double taxPerChunk, int progressiveBase,
                      int progressivePerMember, double progressiveFactor, int warnDays, int lowVaultDays, int inviteMinutes) {
         this(freePerPerson, priceBase, priceStep, taxPerChunk, progressiveBase, progressivePerMember, progressiveFactor, warnDays,
-                lowVaultDays, inviteMinutes, 0, 0, progressiveFactor);
+                lowVaultDays, inviteMinutes, 0, 0, progressiveFactor, 0);
     }
 
     public static LandRules parse(ConfigurationSection c) {
@@ -26,7 +30,23 @@ public record LandRules(int freePerPerson, long priceBase, long priceStep, doubl
                 Math.max(1, c.getDouble("tax.progressive-factor", 2)), Math.max(1, c.getInt("tax.warn-days", 3)),
                 Math.max(0, c.getInt("tax.low-vault-days", 3)), Math.max(1, c.getInt("invite-minutes", 5)),
                 Math.max(0, c.getInt("tax.progressive-base-2", 0)), Math.max(0, c.getInt("tax.progressive-per-member-2", 0)),
-                Math.max(1, c.getDouble("tax.progressive-factor-2", c.getDouble("tax.progressive-factor", 2))));
+                Math.max(1, c.getDouble("tax.progressive-factor-2", c.getDouble("tax.progressive-factor", 2))),
+                Math.max(0, c.getInt("tax.absent-days", 14)));
+    }
+
+    /** Nobody of the land has been here since lastSeen (the latest of them): is it left empty now? */
+    public boolean empty(long lastSeen, long now) {
+        return absentDays > 0 && now - lastSeen >= absentDays * DAY_MS;
+    }
+
+    /** Whole days since lastSeen (0 when in the future). */
+    public static long daysAway(long lastSeen, long now) {
+        return Math.max(0, now - lastSeen) / DAY_MS;
+    }
+
+    /** Can the land pay tax today? The 금고 and the owner's wallet; an empty land only the 금고. */
+    public static boolean canPay(long vault, long wallet, long tax, boolean empty) {
+        return tax <= 0 || vault + (empty ? 0 : wallet) >= tax;
     }
 
     public int free(int residents) {
