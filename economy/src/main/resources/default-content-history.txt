@@ -1081,6 +1081,7 @@ bceb0c402f2a9d2ea61ee6013e06d537fb3cccd1 economy/events.yml
 45c73aa5eec8b1460fc555579e759073b47a4d29 economy/factory.yml
 4a2088a9c0cc6c069bcf68d2dd5e9dba876899cb economy/factory.yml
 5b1dd679ec6b16c0f4051d411ceacc9423e516f3 economy/factory.yml
+8425eb5d8d772a459ee4103bb2f8dd2bdd385309 economy/factory.yml
 96fd779e009c3e9d90b7d94267878bb2c7252427 economy/factory.yml
 a47dea14b0366fff8b7c89a0f73a138227b8dd29 economy/factory.yml
 a6371099623f872c8f0d6938fab4d2f610d5de73 economy/factory.yml
@@ -1334,6 +1335,7 @@ c754ca9440445007d8ffdf32670ac2f355da4519 economy/menus/codex.yml
 836bd82b42dac1def21aaa838123c340ee60a68f economy/menus/drivers.yml
 8fa3ae79f84b151a859c9b8b18a5cc18399f09e3 economy/menus/drivers.yml
 d86e41d786461d375fe6ebea4e8adab2fcd69807 economy/menus/drivers.yml
+1d017d68c36f63ebaaa75a4fda84862cd395c19b economy/menus/factory.yml
 a3a290027e62936a7f811cd424f6fc2ed056676d economy/menus/factory.yml
 da8966e5f939387466eaaa6becc2885b6a7b43f6 economy/menus/factory.yml
 9edf5317dd7f2a84f8fc864b3132f7d3c12d299e economy/menus/freight.yml
