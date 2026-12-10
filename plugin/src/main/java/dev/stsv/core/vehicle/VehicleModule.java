@@ -4234,17 +4234,41 @@ public final class VehicleModule implements StsvModule, Listener {
     public void placeTemporary(long id, double x, double y, double z, float yaw) {
         LiveVehicle v = live.get(id);
         if (v == null || !v.temporary) return;
+        // driven by someone else's code (the economy's forklifts, the buyers' trucks): the wheels roll the way it went and the
+        // front ones turn into the bend, as if it drove itself
+        float to = VehiclePhysics.wrap(yaw);
+        double dx = x - v.st.x, dz = z - v.st.z, went = Math.hypot(dx, dz);
+        boolean turned = false;
+        if (went > 1e-4 && went < 4) {
+            double rad = Math.toRadians(to);
+            double dir = dx * -Math.sin(rad) + dz * Math.cos(rad) < 0 ? -1 : 1;
+            double rolled = dir * went / Math.max(0.05, v.spec.wheelRadius());
+            v.st.roll = (v.st.roll + rolled) % (Math.PI * 4);
+            v.spin += rolled;
+            double want = Math.clamp(-VehiclePhysics.wrap(to - v.st.yaw) * TEMP_STEER * dir, -VehiclePhysics.MAX_STEER, VehiclePhysics.MAX_STEER);
+            v.st.steer = v.st.steer * 0.6 + want * 0.4;
+            turned = true;
+        } else if (v.st.steer != 0) {
+            v.st.steer = Math.abs(v.st.steer) < 0.5 ? 0 : v.st.steer * 0.6;
+            turned = true;
+        }
         v.st.x = x;
         v.st.y = y;
         v.st.z = z;
-        v.st.yaw = VehiclePhysics.wrap(yaw);
+        v.st.yaw = to;
         v.st.speed = 0;
         v.st.vy = 0;
         v.st.slip = 0;
-        v.st.steer = 0;
         v.st.onGround = false;   // it settles onto the ground under it
         move(v);
+        if (turned && !v.spec.floats()) {
+            for (int i = 0; i < v.wheels.size(); i++) glide(v.wheels.get(i), wheel(v, i));
+            for (int i = 0; i < v.spinners.size(); i++) glide(v.spinners.get(i), spinner(v, i));
+        }
     }
+
+    /** A temporary vehicle placed by hand: its front wheels' angle for each degree it turned since the last place. */
+    static final double TEMP_STEER = 3.0;
 
     /** Shoves it sideways by (dx, dz) if that does not put it into a block (karts bumping); true when it moved. */
     public boolean nudgeTemporary(long id, double dx, double dz) {
