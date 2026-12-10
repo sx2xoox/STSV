@@ -9,8 +9,8 @@ import java.util.Map;
 import java.util.Random;
 
 /**
- * 주간 수출 계약 (README "회사 · 공장", factory.yml contracts): every Monday at 05:00 the 수출 게시판 shows a new set of
- * offers from foreign buyers. A company takes an offer (a deposit goes into escrow) and delivers its pallets to a 수출항
+ * 수출 계약 (README "회사 · 공장", factory.yml contracts): every day at 05:00 the 수출 게시판 shows a new set of offers
+ * from foreign buyers (a filled one is replaced at once); each taken contract has its own deadline (hours after taking it). A company takes an offer (a deposit goes into escrow) and delivers its pallets to a 수출항
  * before the deadline: each one is paid the contract's price instead of the spot price (the difference on top of the
  * dock's pay). A filled contract gives the deposit back; a missed one keeps the undelivered share of it (burnt).
  * The same product delivered a lot one week is offered lower the next (the server's 수출 곡선). Pure: no Bukkit.
@@ -23,10 +23,10 @@ public final class Contracts {
     /** factory.yml contracts */
     public record Spec(int perWeek, List<String> buyers, double minRatio, double maxRatio, int minPallets, int maxPallets,
                        double deposit, double urgentChance, int urgentHours, double urgentBonus, double curve, double curveFloor,
-                       double[] stageRatio, int[] perPlayer, int bigStage, double bigBonus, double bigSize) {
+                       double[] stageRatio, int[] perPlayer, int bigStage, double bigBonus, double bigSize, int hours) {
 
         public static final Spec NONE = new Spec(8, List.of("일본", "미국", "독일", "베트남"), 1.05, 1.2, 2, 6, 0.05,
-                0.25, 24, 0.10, 0.002, 0.8, new double[]{1.0, 1.08, 1.18, 1.27, 1.35}, new int[]{2, 3, 4, 5, 6}, 4, 0.08, 2);
+                0.25, 24, 0.10, 0.002, 0.8, new double[]{1.0, 1.08, 1.18, 1.27, 1.35}, new int[]{2, 3, 4, 5, 6}, 4, 0.08, 2, 24);
 
         /** The multiplier of a company of this stage (1 ..): later stages are paid more for the same contract. */
         public double stageRatio(int stage) {
@@ -66,7 +66,8 @@ public final class Contracts {
                     c.getDouble("deposit", NONE.deposit), c.getDouble("urgent.chance", NONE.urgentChance),
                     c.getInt("urgent.hours", NONE.urgentHours), c.getDouble("urgent.bonus", NONE.urgentBonus),
                     c.getDouble("curve", NONE.curve), c.getDouble("curve-floor", NONE.curveFloor), stage, perPlayer,
-                    c.getInt("big.stage", NONE.bigStage), c.getDouble("big.bonus", NONE.bigBonus), c.getDouble("big.size", NONE.bigSize));
+                    c.getInt("big.stage", NONE.bigStage), c.getDouble("big.bonus", NONE.bigBonus), c.getDouble("big.size", NONE.bigSize),
+                    Math.clamp(c.getInt("hours", NONE.hours), 1, 24 * 7));
             if (s.minRatio <= 0 || s.maxRatio < s.minRatio) problems.add("contracts.ratio: [작은 값, 큰 값]");
             if (s.minPallets <= 0 || s.maxPallets < s.minPallets) problems.add("contracts.pallets: [작은 수, 큰 수]");
             return s;

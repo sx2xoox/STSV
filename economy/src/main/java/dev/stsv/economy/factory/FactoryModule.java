@@ -224,6 +224,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         every(20, this::second);
         every(20 * 60, this::autoInTick);
         every(20 * 60, this::freightTick);
+        every(20 * 60, () -> desk.settle(System.currentTimeMillis()));   // each contract ends at its own hour
         every(100, this::flush);
     }
 
@@ -316,12 +317,17 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     public void newWeek(int week, long weekStart) {
         if (desk == null) return;
         desk.settle(System.currentTimeMillis());
-        desk.roll(week, true);
-        for (Player p : Bukkit.getOnlinePlayers()) if (companies.containsKey(p.getUniqueId())) p.sendMessage(Lang.msg("factory.board-new", "week", week));
+        boardNews();
     }
 
     void changed(Company c) {
         dirty.add(c.owner);
+    }
+
+    /** Every day at 05:00 a new 수출 계약 board (once, whichever of the day and week turns comes first). */
+    private void boardNews() {
+        if (!desk.refresh()) return;
+        for (Player p : Bukkit.getOnlinePlayers()) if (companies.containsKey(p.getUniqueId())) p.sendMessage(Lang.msg("factory.board-new"));
     }
 
     private void flush() {
@@ -706,7 +712,10 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
 
     @Override
     public void newDay(int day, long dayStart) {
-        if (desk != null) desk.settle(System.currentTimeMillis());
+        if (desk != null) {
+            desk.settle(System.currentTimeMillis());
+            boardNews();
+        }
         for (Company c : companies.values()) {
             c.more.remove("imported");
             if (c.site == null) continue;

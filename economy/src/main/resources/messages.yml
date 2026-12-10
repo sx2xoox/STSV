@@ -1635,7 +1635,7 @@ factory:
   oi-order-click: "<yellow>클릭: 다음 팔레트로 주문"
   oi-order-locked: "<red>{stage}단계 증축부터"
   oi-board: "<aqua>수출 계약 게시판"
-  oi-board-lore: ["<gray>이번 주 바이어들의 주문 · 받은 계약"]
+  oi-board-lore: ["<gray>오늘 바이어들의 주문 · 받은 계약"]
   oi-upgrade: "<aqua>증축"
   oi-upgrade-lore: ["<gray>{next}단계로 넓히기 · 값과 재료 보기"]
   oi-grow: "<green>부지 넓히기"
@@ -1741,7 +1741,7 @@ factory:
   rack-full: "<red>가방에 자리가 없어요"
   pallet-maker: "<color:{color}>[{name}]</color> <gray>제조"
   # 수출 계약 (게시판)
-  board-new: "<gold>수출 계약 게시판</gold><gray>에 {week}주차 계약이 새로 붙었어요. <white>/회사 계약"
+  board-new: "<gold>수출 계약 게시판</gold><gray>에 오늘의 계약이 새로 붙었어요. <white>/회사 계약"
   board-offer: "<white>[{buyer}]</white> <gold>{product}</gold>{tag}"
   board-big: " <light_purple>· 대형"
   board-urgent: " <red>· 긴급"
@@ -1749,7 +1749,7 @@ factory:
   board-price: "<gray>팔레트당 <gold>{pay} G</gold> <dark_gray>(재료 값의 {pct}%)"
   board-spot: "<dark_gray>현물 매입이면 {spot} G"
   board-deposit: "<gray>보증금 {deposit} G <dark_gray>(다 채우면 돌려받음)"
-  board-deadline: "<gray>마감: 다음 월요일 05시"
+  board-deadline: "<gray>마감: 받은 뒤 {hours}시간"
   board-deadline-urgent: "<red>마감: 받은 뒤 {hours}시간"
   board-other-job: "<dark_gray>다른 공장 계약"
   board-big-locked: "<dark_gray>{stage}단계부터 받을 수 있음"
@@ -1778,7 +1778,7 @@ factory:
   deal-delivered: "<gold>[{buyer}]</gold> <white>{n}팔레트</white> <gray>싣고 갔어요 · 계약가 <gold>+{pay} G"
   deal-thanks: "<gold>[{buyer}]</gold> <white>“{line}”</white> <green>계약 완료!"
   deal-missed: "<red>[{buyer}] {product} 계약 마감</red> <gray>· {done}/{all} 납품 · 보증금 {lost} G 잃음"
-  btn-board: "<hover:show_text:'이번 주 수출 계약'><gold>[수출 계약 게시판]</gold></hover>"
+  btn-board: "<hover:show_text:'오늘의 수출 계약'><gold>[수출 계약 게시판]</gold></hover>"
   btn-upgrade: "<hover:show_text:'다음 단계 공장으로'><aqua>[증축]</aqua></hover>"
   # 증축
   upgrade-max: "<gray>이미 가장 큰 공장이에요."

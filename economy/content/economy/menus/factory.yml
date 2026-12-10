@@ -70,7 +70,7 @@ factory_rack:
 
 # 수출 계약 게시판: 위 3줄 = 이번 주 계약, 가운데 = 내 계약 수, 아래 2줄 = 받은 계약
 factory_board:
-  title: "<white>수출 계약 게시판 <gray>· {week}주차"
+  title: "<white>수출 계약 게시판 <gray>· 매일 05시 새 계약"
   rows: 6
   theme: factory
   background: economy:gui/factory_board

@@ -41,10 +41,12 @@ final class ContractDesk {
     /** the most deals a company has open at once (the board's two lower rows) */
     static final int OPEN_MAX = 18;
     /** what the board's offers were made by: rolled again (keeping the week) when it changes (eco 3.190.0: lower ratios) */
-    static final String BOARD_VERSION = "2";
+    static final String BOARD_VERSION = "3";   // 3: eco 3.191.0, a day per contract, fewer pallets
     /** the next offer number: every offer ever on a board has its own (a deal is known by week and number) */
     private int nextIdx;
     int week;
+    /** the calendar day the board was rolled (a new board every day at 05:00) */
+    int day;
     long seed;
     /** pallets delivered on contracts per product: this week (the 곡선 of next week's board) and last week (this board's) */
     Map<String, Integer> thisWeek = new HashMap<>(), lastWeek = new HashMap<>();
@@ -102,18 +104,32 @@ final class ContractDesk {
         }
         for (Contracts.Offer o : board) nextIdx = Math.max(nextIdx, o.idx() + 1);
         for (Company c : m.companies()) for (Contracts.Deal d : c.deals) if (d.week() == week) nextIdx = Math.max(nextIdx, d.offer().idx() + 1);
+        try {
+            day = Integer.parseInt(state.getOrDefault("day", "-1"));
+        } catch (NumberFormatException e) {
+            day = -1;
+        }
         int now = eco.calendar().week();
-        if (week != now || board.isEmpty() || !BOARD_VERSION.equals(state.get("board-v"))) roll(now, week != now);
+        if (week != now || day != eco.calendar().day() || board.isEmpty() || !BOARD_VERSION.equals(state.get("board-v"))) roll(now, week != now);
         else if (renamed) save();
     }
 
-    /** A new week's board (newWeek: last week's deliveries become the 곡선). */
+    /** A new day (or week) began: a new board, once; true when it was rolled. */
+    boolean refresh() {
+        int w = eco.calendar().week(), d = eco.calendar().day();
+        if (w == week && d == day && !board.isEmpty()) return false;
+        roll(w, w != week);
+        return true;
+    }
+
+    /** A new board (newWeekStarted: last week's deliveries become the 곡선). */
     void roll(int newWeek, boolean newWeekStarted) {
         if (newWeekStarted) {
             lastWeek = thisWeek;
             thisWeek = new HashMap<>();
         }
         week = newWeek;
+        day = eco.calendar().day();
         board = Contracts.board(cs(), spec(), seed, week, lastWeek, nextIdx);
         nextIdx += board.size();
         save();
@@ -121,6 +137,7 @@ final class ContractDesk {
 
     private void save() {
         m.store().putState("week", String.valueOf(week));
+        m.store().putState("day", String.valueOf(day));
         m.store().putState("board", Contracts.encodeOffers(board));
         m.store().putState("curve", Contracts.encodeCounts(thisWeek));
         m.store().putState("curve-last", Contracts.encodeCounts(lastWeek));
@@ -212,7 +229,8 @@ final class ContractDesk {
                 lore.add(Lang.item("factory.board-spot", "spot", EconomyModule.format(Math.round(raw * (o.size().mixed() ? spec().export().mixed() : 1)
                         * spec().export().quality(Math.max(1, o.minQuality()))))));
                 lore.add(Lang.item("factory.board-deposit", "deposit", EconomyModule.format(Contracts.deposit(cs(), o, raw))));
-                lore.add(Lang.item(o.urgent() ? "factory.board-deadline-urgent" : "factory.board-deadline", "hours", cs().urgentHours()));
+                lore.add(Lang.item(o.urgent() ? "factory.board-deadline-urgent" : "factory.board-deadline", "hours",
+                        o.urgent() ? cs().urgentHours() : cs().hours()));
                 if (!o.job().equals(c.job)) lore.add(Lang.item("factory.board-other-job"));
                 else if (o.big() && c.stage < cs().bigStage()) lore.add(Lang.item("factory.board-big-locked", "stage", cs().bigStage()));
                 else if (taken) lore.add(Lang.item("factory.board-taken"));
@@ -299,8 +317,8 @@ final class ContractDesk {
             p.sendMessage(Lang.msg("factory.deal-poor", "deposit", EconomyModule.format(deposit)));
             return;
         }
-        long weekEnd = eco.calendar().days().next(java.time.DayOfWeek.MONDAY, now());
-        long deadline = o.urgent() ? Math.min(weekEnd, now() + cs().urgentHours() * 3_600_000L) : weekEnd;
+        // every contract its own deadline from when it is taken (EM: a day; 긴급 fewer hours)
+        long deadline = now() + (o.urgent() ? cs().urgentHours() : cs().hours()) * 3_600_000L;
         c.deals.add(new Contracts.Deal(week, o, deadline, 0, deposit));
         m.changed(c);
         p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_YES, 0.8f, 1.1f);

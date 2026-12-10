@@ -28,7 +28,7 @@ class ContractsTest {
         assertNotEquals(a, Contracts.board(s.contracts(), s, 42, 8, Map.of()), "a new week, a new board");
         for (Contracts.Offer o : a) {
             assertTrue(o.pallets() >= 1 && o.pallets() <= s.contracts().maxPallets(o.urgent(), o.big()), o.toString());
-            if (!o.urgent() && !o.big()) assertTrue(o.pallets() >= 6 && o.pallets() <= 18, "6 ~ 18 pallets: " + o);
+            if (!o.urgent() && !o.big()) assertTrue(o.pallets() >= 2 && o.pallets() <= 6, "2 ~ 6 pallets (a day): " + o);
             assertTrue(o.ratio() >= s.contracts().minRatio() - 1e-9, o.toString());
             assertTrue(o.minQuality() >= 1 && o.minQuality() <= 3);
         }
@@ -51,14 +51,16 @@ class ContractsTest {
     @Test
     void contractsAskForAFewPalletsNotDozens() {
         Contracts.Spec cs = FactoryTest.spec().contracts();
-        assertEquals(18, cs.maxPallets(false, false));
-        assertEquals(6, cs.maxPallets(true, false), "긴급 = a day's work");
-        assertEquals(36, cs.maxPallets(false, true), "대형 = twice");
+        assertEquals(6, cs.maxPallets(false, false));
+        assertEquals(24, cs.hours(), "a day for each contract");
+        assertEquals(8, cs.urgentHours());
+        assertEquals(2, cs.maxPallets(true, false), "긴급 = a third");
+        assertEquals(12, cs.maxPallets(false, true), "대형 = twice");
         assertEquals(1, cs.pallets(2, true, false));
         FactorySpec s = FactoryTest.spec();
         for (int week = 0; week < 40; week++)
             for (Contracts.Offer o : Contracts.board(cs, s, 77, week, Map.of()))
-                assertTrue(o.pallets() <= 36, o.toString());
+                assertTrue(o.pallets() <= 12, o.toString());
     }
 
     @Test
