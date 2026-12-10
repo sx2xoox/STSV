@@ -128,7 +128,7 @@ public final class CropModule implements StsvModule, Listener {
     private boolean running;
     /** view distance and culling box of the crop displays (config display.*) */
     private DisplayView.Settings view;
-    /** 허수아비: crops in their chunks grow with nobody near */
+    /** 허수아비: crops in their chunks grow and furnaces cook with nobody near */
     private Scarecrows scarecrows;
     /** a crop's growth speed when its chunk was last loaded (a scarecrow's crop grows on with it while unloaded) */
     private final Map<Long, Double> lastSpeed = new HashMap<>();
@@ -162,6 +162,7 @@ public final class CropModule implements StsvModule, Listener {
         Bukkit.getPluginManager().registerEvents(this, plugin);
         scarecrows = new Scarecrows(plugin);
         Bukkit.getPluginManager().registerEvents(scarecrows, plugin);
+        scarecrows.start();
         if (render == Render.BLOCKS) {
             tripwire = new CropTripwire(this, plugin, CropBlocks.Stray.of(plugin.getConfig().getString("crops.stray-tripwire")));
             tripwire.start();
