@@ -674,6 +674,7 @@ b2d529ed3f7284a5797c57db7f6dbefd7de7334b economy/assets/economy/textures/gui/auc
 e0cee6437ace6302afef58148af51b355e631362 economy/assets/economy/textures/gui/codex.png
 13755a5968e09a6ff1d58a332164ca944636bbf2 economy/assets/economy/textures/gui/factory_board.png
 e834cc4cef8f9c23278723385244cc994a3ba75c economy/assets/economy/textures/gui/factory_input.png
+1e5862627ced6025a16b889cc7f38b6fbcc70164 economy/assets/economy/textures/gui/factory_office.png
 8d5e6e280fa0b550eb1b03cdc30f2a1bc4b8d1f4 economy/assets/economy/textures/gui/factory_office.png
 de3384097a90f85351102c54c568c30956e9f2be economy/assets/economy/textures/gui/factory_pack.png
 0be561b51a2e93c730dc2b2da967fa9b7e986976 economy/assets/economy/textures/gui/factory_rack.png
@@ -1081,6 +1082,7 @@ bceb0c402f2a9d2ea61ee6013e06d537fb3cccd1 economy/events.yml
 45c73aa5eec8b1460fc555579e759073b47a4d29 economy/factory.yml
 4a2088a9c0cc6c069bcf68d2dd5e9dba876899cb economy/factory.yml
 5b1dd679ec6b16c0f4051d411ceacc9423e516f3 economy/factory.yml
+677958d1f7f9430ae4e36762ce5cd027e43060ae economy/factory.yml
 8425eb5d8d772a459ee4103bb2f8dd2bdd385309 economy/factory.yml
 96fd779e009c3e9d90b7d94267878bb2c7252427 economy/factory.yml
 a47dea14b0366fff8b7c89a0f73a138227b8dd29 economy/factory.yml
@@ -1161,6 +1163,7 @@ f80268540068bc8be1c581b9b7bea9614afee37b economy/items/drivers.yml
 5866772478fbb936c04fadb1fab7b5ff2ec2ed75 economy/items/factory.yml
 59f523c6a8d315b1e0cbf9bfc170b7fd44a57a84 economy/items/factory.yml
 61dc9a8bd8f3bc465507d772f33652e8aebd1836 economy/items/factory.yml
+74b08e0302227979af56619376d1600b3ebf033c economy/items/factory.yml
 772623e2a66d66fdc62c25af8977e7456c08cec2 economy/items/factory.yml
 82461a8d33e785aa6ef68f02831a5b000ca40117 economy/items/factory.yml
 832bf39c6d74f41a9e1dea078273ef306eeb3a2c economy/items/factory.yml
@@ -1340,6 +1343,7 @@ d86e41d786461d375fe6ebea4e8adab2fcd69807 economy/menus/drivers.yml
 1d017d68c36f63ebaaa75a4fda84862cd395c19b economy/menus/factory.yml
 a3a290027e62936a7f811cd424f6fc2ed056676d economy/menus/factory.yml
 da8966e5f939387466eaaa6becc2885b6a7b43f6 economy/menus/factory.yml
+f1736ead00cc9505a9af5e709b7277802172014d economy/menus/factory.yml
 9edf5317dd7f2a84f8fc864b3132f7d3c12d299e economy/menus/freight.yml
 a7ca32e504bf9af0fccf145639a8451d445b6e4d economy/menus/freight.yml
 c8dce0037d74f7206967e026a94cd998129aca05 economy/menus/freight.yml
