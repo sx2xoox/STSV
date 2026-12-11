@@ -1341,6 +1341,7 @@ c754ca9440445007d8ffdf32670ac2f355da4519 economy/menus/codex.yml
 8fa3ae79f84b151a859c9b8b18a5cc18399f09e3 economy/menus/drivers.yml
 d86e41d786461d375fe6ebea4e8adab2fcd69807 economy/menus/drivers.yml
 1d017d68c36f63ebaaa75a4fda84862cd395c19b economy/menus/factory.yml
+33b5076f0d7905e1818b2d3beddccdc5e6c74ff4 economy/menus/factory.yml
 a3a290027e62936a7f811cd424f6fc2ed056676d economy/menus/factory.yml
 da8966e5f939387466eaaa6becc2885b6a7b43f6 economy/menus/factory.yml
 f1736ead00cc9505a9af5e709b7277802172014d economy/menus/factory.yml
