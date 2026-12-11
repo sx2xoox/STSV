@@ -266,7 +266,7 @@ public final class AssetModule extends EcoModule implements DailyListener {
 
     /**
      * shop.yml sell base of an item (0: the shop does not buy it). The same reference price as the 관리자 성적 job split. A
-     * factory good the shop does not buy (a pallet, a 수입 원자재 상자, a 회사 부품) at what the factory counts it
+     * factory good the shop does not buy (a pallet) at what the factory counts it
      * ({@link dev.stsv.economy.factory.FactoryModule#goodsValue}), wherever it is.
      */
     double unit(String key) {

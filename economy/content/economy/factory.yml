@@ -14,7 +14,7 @@ found:
   cut: 8                 # 땅 고르기: 바닥보다 이만큼 높은 땅까지 깎음 (더 높으면 그 청크는 빨강)
   fill: 6                # 바닥보다 이만큼 낮은 땅까지 메움
 
-# 팔레트 · 수입 원자재를 실을 수 있는 짐칸: 대형 카고 트럭 5종과 이 탈것들 (4세대 1톤 트럭 · 화물 밴, 5세대 탑차).
+# 팔레트를 실을 수 있는 짐칸: 대형 카고 트럭 5종과 이 탈것들 (4세대 1톤 트럭 · 화물 밴, 5세대 탑차).
 # 그 밖의 탈것(소형 콤바인 · 경운기 · 리어카 · 배 …)과 지게에는 넣을 수 없음 (이미 든 것은 꺼낼 수 있음)
 carriers: [stsv:light_truck, stsv:cargo_van, stsv:box_truck]
 
@@ -71,7 +71,7 @@ factories:
       in: { economy:fishcake: 60, economy:flour: 40 }        # 어묵 + 밀가루(농부)
     mid:
       name: "생선 통조림 박스"
-      in: { economy:fish_meat: 250, economy:tin_can: 50 }      # + 통조림 캔(제철소 회사 부품, 수출항에서도 팖)
+      in: { economy:fish_meat: 250, economy:iron_plate: 35 }   # + 철판(대장장이: 통조림 캔이 되는 것)
     high:
       name: "굴비 선물 세트"
       in: { economy:gulbi_dureum: 10, economy:jeotgal: 30, economy:hanji: 10 }   # + 한지(농부)
@@ -144,12 +144,12 @@ colors:
 # 단계 (1단계는 위 found · upkeep · work.shelf). /회사 증축 = 다음 단계: 값 · 그 직업 4세대 재료 · 하루 유지비 · 대기 선반.
 #   auto: true = 컨베이어가 ① 투입 · ② 가공을 알아서 함 (사장이 접속 중일 때, gauge-seconds 마다 한 판, auto-hit 확률로 초록 칸)
 #   away-hours = 사장이 나가 있어도 이 시간까지 돎 (0 = 접속 중만)
-#   away-hours 가 있으면 (3단계부터) 직원이 ③ 포장 · ④ 적재도 하고, import-cap = 하루 수입 원자재 한도 (원료값 G)
+#   away-hours 가 있으면 (3단계부터) 직원이 ③ 포장 · ④ 적재도 함
 stages:
   - { name: "증축", cost: 6000000, materials: 60, upkeep: 30000, shelf: 12, auto: true, auto-hit: 0.6 }
-  - { name: "자동화", cost: 12000000, materials: 120, upkeep: 100000, shelf: 24, auto: true, auto-hit: 0.7, away-hours: 12, import-cap: 2000000 }
-  - { name: "대형 공장", cost: 25000000, materials: 200, upkeep: 250000, shelf: 36, auto: true, auto-hit: 0.75, away-hours: 24, import-cap: 5000000 }
-  - { name: "그룹 본사", cost: 50000000, materials: 300, upkeep: 500000, shelf: 48, auto: true, auto-hit: 0.8, away-hours: 24, import-cap: 10000000 }
+  - { name: "자동화", cost: 12000000, materials: 120, upkeep: 100000, shelf: 24, auto: true, auto-hit: 0.7, away-hours: 12 }
+  - { name: "대형 공장", cost: 25000000, materials: 200, upkeep: 250000, shelf: 36, auto: true, auto-hit: 0.75, away-hours: 24 }
+  - { name: "그룹 본사", cost: 50000000, materials: 300, upkeep: 500000, shelf: 48, auto: true, auto-hit: 0.8, away-hours: 24 }
 
 # 직원 (/직원, 3단계 공장부터): 능력치 셋 = 속도 · 꼼꼼함 · 행운 (0 ~ 1). 라인에 서는 건 셋 합이 높은 4명, 각 능력치는 그중 가장 높은 사람 것
 #   speed = 속도 1 일 때 공정이 이만큼 빨라짐 · care = 꼼꼼함 1 일 때 초록 칸 확률에 더함 (최대 max)
@@ -190,13 +190,13 @@ staff:
     grandpa_1: { skin: "economy:entity/bus/worker_veteran_1", label: "공장장님" }
   surnames: ["김", "이", "박", "최", "정", "강", "조", "윤", "장", "임", "한", "오", "서", "신", "권", "황", "안", "송", "류", "홍", "문", "양", "손", "배", "백", "허", "남", "구", "방", "민"]
 
-# 수입 원자재 상자 (3단계부터, 수출항 근처에서 /회사 수입): 원료값 value, 값 = value × price (사라지는 돈),
-#   모듬 팔레트 원료값의 share 까지 채움 (나머지는 내 직업 생산품), near = 수출항 하역 구역 가운데에서 이 블록 안
-import:
-  value: 20000
-  price: 0.9
-  share: 0.8
-  near: 64
+# 더 이상 쓰지 않는 물건 (3.195.0 에 수입 원자재 · 회사 부품을 뺌): 가방 · 상자 · 엔더 상자 · 우편 · 공장 입고장에서 보이면
+#   한 개에 이 값(G)을 주고 없앰. 수입 상자 = 산 값 (큰 상자 = 3.167.0 전의 10만짜리), 통조림 캔 = 수출항 값, 차량 부품 = 들어간 재료 값
+retired:
+  import_crate: 18000
+  import_goods: 90000
+  tin_can: 150
+  vehicle_parts: 117000
 
 # 정기 화물차 (4단계부터): 매일 times 시(한국 시간)에 출하 랙의 팔레트를 전부 싣고 가서 수출항 기본 매입가로 팖.
 #   수수료 fee (판 값에서 빠짐). /회사 화물차 = 켜기 · 끄기 (직접 몰고 가면 수수료 없음). 수출 계약도 채워짐
@@ -216,31 +216,9 @@ equipment:
 # 회장: 5단계 그룹 본사로 증축하면 주는 칭호
 chairman-title: economy:chairman
 
-# 대형 카고 트럭 (/회사 → [대형 카고 트럭]): 사무실에서 파는 회사 트럭. 값은 사라지는 돈
+# 대형 카고 트럭 (/회사 → [대형 카고 트럭]): 사무실에서 파는 회사 트럭, 돈만 냄. 값은 사라지는 돈
 truck:
   cost: 15000000
-  part: economy:vehicle_parts     # 그리고 차량 부품 parts 개 (제철소 회사가 만듦)
-  parts: 2
-
-# 회사 부품 (/회사 부품): 한 공장이 만들어 다른 공장 · 트럭에 쓰는 것. 거래소 · 직거래로 사고팔 수 있음
-#   maker 만드는 공장 · stage 그 단계부터 · makes 한 번에 몇 개 · in 입고장에서 쓰는 재료 · value 원료값 (팔레트에 들어갈 때)
-#   port-price = 수출항에서도 팖 (/회사 부품 사기, 비쌈: 만드는 회사가 없을 때)
-parts:
-  tin_can:
-    name: "통조림 캔"
-    maker: blacksmith
-    stage: 3
-    makes: 2
-    in: { economy:iron_plate: 1, economy:refined_oil: 1 }
-    value: 90
-    port-price: 150
-  vehicle_parts:
-    name: "차량 부품"
-    maker: blacksmith
-    stage: 4
-    makes: 1
-    in: { economy:steel_ingot: 200, economy:tempering_stone: 40, economy:cut_crystal: 100 }
-    value: 64000
 
 # 주간 수출 계약 (매주 월요일 05시 게시판에 새로 붙음: /회사 계약, 사무실 책상)
 contracts:

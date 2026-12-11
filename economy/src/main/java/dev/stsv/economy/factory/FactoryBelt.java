@@ -377,7 +377,7 @@ final class FactoryBelt {
         FactorySpec.Kind k = m.spec().kinds().get(c.job);
         FactorySpec.Basic b = k == null || work.loaded == null ? null : k.product(work.loaded);
         if (b != null) ids.addAll(b.inputs().keySet());
-        else for (String id : c.work.stock.keySet()) if (!FactoryWork.IMPORT.equals(id) && !FactoryWork.OLD_IMPORT.equals(id)) ids.add(id);
+        else ids.addAll(c.work.stock.keySet());
         for (int tries = 0; tries < ids.size(); tries++) {
             String id = ids.get(Math.floorMod(r.next++, ids.size()));
             var it = Items.create(id, 1);

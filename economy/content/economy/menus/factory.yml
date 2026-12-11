@@ -102,7 +102,7 @@ factory_office:
     - "........."
     - ".OOO.OOO."
     - "........."
-    - ".BUETSIP."
+    - "..BUETS.."
     - "...F.R..."
   buttons:
     V: { action: "", material: AIR, name: " ", accent: "#e0b04a" }
@@ -114,7 +114,5 @@ factory_office:
     E: { action: "", material: AIR, name: " " }
     T: { action: "", material: AIR, name: " " }
     S: { action: "", material: AIR, name: " " }
-    I: { action: "", material: AIR, name: " " }
-    P: { action: "", material: AIR, name: " " }
     F: { action: "", material: AIR, name: " " }
     R: { action: "", material: AIR, name: " " }

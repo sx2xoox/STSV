@@ -1540,7 +1540,7 @@ drop-log:
     removed: "서버가 치움"
 
 factory:
-  usage: "<gray>/회사 · 설립 <직업> <이름> [색] · 2공장 · 1공장 · 주문 <소|중|대|기본|중급|고급> · 계약 · 증축 · 자동입고 · 수입 [개수] · 설비 · 화물차 · 부품 · 트럭 · 부지 · 금고 [넣기|빼기 <금액>] · 이전"
+  usage: "<gray>/회사 · 설립 <직업> <이름> [색] · 2공장 · 1공장 · 주문 <소|중|대|기본|중급|고급> · 계약 · 증축 · 자동입고 · 설비 · 화물차 · 트럭 · 부지 · 금고 [넣기|빼기 <금액>] · 이전"
   none: "<gray>아직 회사가 없어요. <white>/회사 설립 <직업> <이름> [색]</white> 으로 공장 설계도부터 받으세요."
   kind-open: "  <color:{color}>■</color> <white>{factory}</white> <gray>({job} Lv35 승급) <green>세울 수 있음"
   kind-locked: "  <dark_gray>■ {factory} ({job} Lv35 승급 필요)"
@@ -1652,10 +1652,6 @@ factory:
   oi-truck-lore: ["<gray>디자인 5종 중에 골라 사기"]
   oi-staff: "<aqua>직원"
   oi-staff-lore: ["<gray>뽑기 · 숙소 · 누가 라인에 서는지"]
-  oi-import: "<aqua>수입 원자재"
-  oi-import-lore: ["<gray>수출항 근처에서 사는 원자재 상자"]
-  oi-parts: "<aqua>회사 부품"
-  oi-parts-lore: ["<gray>통조림 캔 · 차량 부품 만들기 · 사기"]
   oi-to-second: "<aqua>2공장으로 · {name}"
   oi-to-first: "<aqua>1공장으로 · {name}"
   oi-switch-lore: ["<gray>다른 공장 사무실 열기"]
@@ -1792,21 +1788,13 @@ factory:
   upgrade-carrying: "<red>지게차로 옮기는 팔레트를 먼저 내려놓으세요."
   upgrade-head: "<gold>{stage}단계 · {name}"
   upgrade-cost: "<gray>값 <gold>{cost} G</gold> + {item} ×{count} · 하루 유지비 {upkeep} G"
-  upgrade-what-2: "<gray>파란 샌드위치 패널 지붕 · 흰 벽 · 콘크리트 마당 · 형광등 · 출하장 캐노피 · 철판 간판 · 컨베이어가 ① 투입 · ② 가공을 알아서 함 (접속 중) · 대기 선반 12판 · 계약 값 ×1.08"
-  upgrade-what-3: "<gray><white>2번 라인</white> (직원이 돌림) · 직원이 ① ~ ④ 전부 (적재 임시 보관까지) · 나가 있어도 12시간 · 아스팔트 도로 · 가로등 · 화단 · 안전 표지 · <white>수입 원자재</white> 하루 200만 · 대기 선반 24판 · 계약 값 ×1.18"
-  upgrade-what-4: "<gray>가로수 · 잔디 · 벤치 · 경비실과 차단기 · 지붕 태양광 · 회사 색 띠 · 천장 크레인 · LED 조명 · <white>하루 종일 가동</white> · 수입 하루 500만 · 대형 계약 · <white>정기 화물차</white> (09시 · 21시 자동 출하) · 계약 값 ×1.27"
-  upgrade-what-5: "<gray><white>3번 라인</white> · 유리 커튼월 · 분수 · 깃대 · 빛나는 간판 탑 · 에폭시 바닥 · 견학로 · 수입 하루 1,000만 · 칭호 <gold>[회장]</gold> · 계약 값 ×1.35"
+  upgrade-what-2: "<gray>파란 샌드위치 패널 지붕 · 흰 벽 · 콘크리트 마당 · 형광등 · 출하장 캐노피 · 철판 간판 · 컨베이어가 ① 투입 · ② 가공을 알아서 함 (접속 중) · 대기 선반 12판 · 계약 값 ×1.04"
+  upgrade-what-3: "<gray><white>2번 라인</white> (직원이 돌림) · 직원이 ① ~ ④ 전부 (적재 임시 보관까지) · 나가 있어도 12시간 · 아스팔트 도로 · 가로등 · 화단 · 안전 표지 · 대기 선반 24판 · 계약 값 ×1.08"
+  upgrade-what-4: "<gray>가로수 · 잔디 · 벤치 · 경비실과 차단기 · 지붕 태양광 · 회사 색 띠 · 천장 크레인 · LED 조명 · <white>하루 종일 가동</white> · 대형 계약 · <white>정기 화물차</white> (09시 · 21시 자동 출하) · 계약 값 ×1.12"
+  upgrade-what-5: "<gray><white>3번 라인</white> · 유리 커튼월 · 분수 · 깃대 · 빛나는 간판 탑 · 에폭시 바닥 · 견학로 · 칭호 <gold>[회장]</gold> · 계약 값 ×1.16"
   autoin-locked: "<red>자동 입고는 2단계 공장부터예요."
-  import-locked: "<red>수입 원자재는 3단계 공장부터예요."
   office-special-locked: "  <dark_gray>{product} · {stage}단계부터"
   special-locked: "<red>{product}</red><gray>는 {stage}단계 공장부터 만들 수 있어요."
-  part-head: "<gold>회사 부품 <gray>(/회사 부품 [이름] [횟수] · 수출항에서 /회사 부품 사기 [이름] [개수])"
-  part-line: " {part} <gray>· {maker} {stage}단계 · 한 번에 {makes}개 · {inputs}{port}"
-  part-port: " <dark_gray>· 수출항 {price} G"
-  part-not-sold: "<red>수출항에서 파는 부품이 아니에요."
-  part-not-maker: "<red>{part}</red><gray>는 {maker} {stage}단계부터 만들어요. 거래소에서 사 보세요!"
-  part-made: "<gold>{part} {count}개</gold> <gray>만들었어요"
-  part-bought: "<gold>{part} {count}개</gold> <gray>샀어요 ({cost} G)"
   office-no-staff: "<yellow>직원이 없어서 포장 · 적재는 직접 해야 해요 <gray>· [직원] 에서 뽑으면 라인에 서서 일하고, 자리를 비워도 공장이 돌아가요"
   staff-input: "투입"
   staff-process: "가공"
@@ -1828,11 +1816,8 @@ factory:
   freight-off: "<gold>정기 화물차</gold> <red>끔</red> <gray>· 직접 트럭으로 수출항에 가면 수수료 없음"
   freight-name: "정기 화물차"
   freight-done: "<gold>정기 화물차</gold><gray>가 팔레트 <white>{count}개</white>를 싣고 갔어요 · <gold>{paid} G</gold> <dark_gray>(수수료 {fee}%)"
-  import-info: "<gold>수입 원자재 상자</gold> <gray>재료 값 {value} G · 한 상자 <gold>{price} G</gold> · 오늘 남은 한도 <white>{left}상자</white> (하루 {cap} G) · 수출항에서 <white>/회사 수입 [개수|전부]"
-  import-not-here: "<red>수출항 근처({near}블록 안)에서만 살 수 있어요."
-  import-cap: "<red>오늘 수입 한도를 다 썼어요. 05시에 다시 채워져요."
-  import-cap-left: "<red>오늘은 {left}상자까지만 살 수 있어요."
-  import-bought: "<gold>수입 원자재 {count}상자</gold> <gray>샀어요 ({cost} G) · 남은 한도 {left}상자 · 트럭에 싣고 공장 입고장으로"
+  retired-paid: "<gray>더 이상 쓰지 않는 물건을 돈으로 바꿨어요: {items} <gold>+{amount} G"
+  retired-stock: "<gray>[{name}] 입고장에 남아 있던 더 이상 쓰지 않는 물건을 돈으로 바꿨어요: {items} <gold>+{amount} G"
   autoin-on: "<green>자동 입고 켜짐</green> <gray>· 거래소 구매 주문으로 산 공장 재료는 우편함 대신 입고장으로 들어가요."
   autoin-off: "<gray>자동 입고 꺼짐"
   autoin-moved: "<gray>구매 주문으로 온 {item} ×{count} 을(를) 입고장에 넣었어요."
@@ -1851,7 +1836,7 @@ factory:
   truck-look-curtain: "남색 캡오버 · 날개를 펼친 윙바디"
   truck-look-retro: "민트 · 크림 투톤 · 동그란 헤드램프 · 호로 덮개"
   truck-look-black: "올블랙 · LED 라이트바 · 크롬 보호대 평판"
-  truck-cost: "<gray>값 <gold>{cost} G</gold> + {part} ×{count} · 짐칸엔 공장 팔레트만"
+  truck-cost: "<gray>값 <gold>{cost} G</gold> · 짐칸엔 공장 팔레트만"
   truck-bought: "{name} <white>출고!</white> <gray>우클릭으로 세우고 팔레트를 실어 보세요"
   upgrading: "<gray>{stage}단계 공사를 시작했어요. 다 되면 알려 드릴게요."
   # 부지 넓히기 (4단계부터 4 × 3 청크)

@@ -27,11 +27,10 @@ public record FactorySpec(Found found, long upkeep, Work work, Export export, Ma
     /**
      * A 단계 (1 가내 공장 .. 5 그룹 본사): what moving up to it costs (G and the job's 4세대 material), its daily upkeep,
      * its 대기 선반, whether ① 투입 · ② 가공 run by themselves while the owner is online (auto, 2단계 컨베이어: a batch
-     * hits green at autoHit), the hours the line keeps running with the owner away (3단계 직원), its daily cap of
-     * 수입 원자재 (G of raw value) and its lot (chunks across x along).
+     * hits green at autoHit), the hours the line keeps running with the owner away (3단계 직원) and its lot (chunks across x along).
      */
     public record Stage(String name, long cost, int materials, long upkeep, int shelf, boolean auto, double autoHit, int awayHours,
-                        long importCap, int lotX, int lotZ) {}
+                        int lotX, int lotZ) {}
 
     /** The stage (1 ..), the last one past the end. */
     public Stage stage(int n) {
@@ -155,7 +154,7 @@ public record FactorySpec(Found found, long upkeep, Work work, Export export, Ma
     public static final FactorySpec NONE = new FactorySpec(new Found(3_000_000, 30, 1, 24, 0.1, 8, 6), 10_000,
             new Work(25_000, 8, 0.22, 4, 2, 10, 0.6, 0.9), new Export(1, 1000, 0.9, new double[]{1, 1.05, 1.1, 3.0}, 1.05, 1.1),
             Map.of(Size.S, 50_000L, Size.M, 200_000L, Size.L, 500_000L), Map.of(), Map.of(), Contracts.Spec.NONE,
-            List.of(new Stage("가내 공장", 3_000_000, 30, 10_000, 4, false, 0, 0, 0, 3, 2)));
+            List.of(new Stage("가내 공장", 3_000_000, 30, 10_000, 4, false, 0, 0, 3, 2)));
 
     public static FactorySpec parse(ConfigurationSection c, List<String> problems) {
         if (c == null) return NONE;
@@ -197,7 +196,7 @@ public record FactorySpec(Found found, long upkeep, Work work, Export export, Ma
         if (cs != null) for (String n : cs.getKeys(false)) colors.put(n, cs.getString(n));
         long upkeep = Math.max(0, c.getLong("upkeep", 10_000));
         List<Stage> stages = new ArrayList<>();
-        stages.add(new Stage("가내 공장", found.cost(), found.materials(), upkeep, work.shelf(), false, 0, 0, 0, 3, 2));
+        stages.add(new Stage("가내 공장", found.cost(), found.materials(), upkeep, work.shelf(), false, 0, 0, 3, 2));
         for (Map<?, ?> raw : c.getMapList("stages")) {
             Map<String, Object> st = new java.util.HashMap<>();
             for (var en : raw.entrySet()) st.put(String.valueOf(en.getKey()), en.getValue());
@@ -206,7 +205,6 @@ public record FactorySpec(Found found, long upkeep, Work work, Export export, Ma
                         num(st, "materials").intValue(), num(st, "upkeep").longValue(), Math.max(1, num(st, "shelf").intValue()),
                         Boolean.TRUE.equals(st.get("auto")), st.containsKey("auto-hit") ? num(st, "auto-hit").doubleValue() : 0.5,
                         st.containsKey("away-hours") ? num(st, "away-hours").intValue() : 0,
-                        st.containsKey("import-cap") ? num(st, "import-cap").longValue() : 0,
                         st.containsKey("lot-x") ? num(st, "lot-x").intValue() : 3, st.containsKey("lot-z") ? num(st, "lot-z").intValue() : 2));
             } catch (RuntimeException ex) {
                 problems.add("stages[" + stages.size() + "]: " + ex.getMessage());

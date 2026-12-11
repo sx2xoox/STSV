@@ -200,15 +200,12 @@ class FactoryTest {
 
     /**
      * A pallet's description says what a 수출항 pays and what went in, at the prices the factory counts (FactoryModule.reload:
-     * the shop's base, jobs.yml 거래 참고가, 회사 부품 values). 3.175.0 lowered the 모듬 sizes and left the old numbers on the items.
+     * the shop's base, jobs.yml 거래 참고가). 3.175.0 lowered the 모듬 sizes and left the old numbers on the items.
      */
     @Test
     void everyPalletSaysWhatThePortPaysAndWhatWentIn() {
         FactorySpec s = spec();
         Map<String, Double> base = FactorySpec.withReference(new HashMap<>(FactorySpec.bases(shop())), yaml("jobs.yml"));
-        for (Parts.Part pt : Parts.parse(yaml("factory.yml").getConfigurationSection("parts"), new ArrayList<>()).all().values()) {
-            if (pt.value() > 0) base.putIfAbsent(pt.id(), (double) pt.value());
-        }
         YamlConfiguration items = yaml("items/factory.yml");
         List<String> wrong = new ArrayList<>();
         for (String id : s.palletIds()) {
@@ -573,15 +570,73 @@ class FactoryTest {
         assertFalse(c.extraText().contains("hold="), "an empty 적재 임시 보관 is not stored");
     }
 
+    /** 3.195.0 (EM): 수입 원자재 and the 회사 부품 are gone; what is left is paid back once, at what it cost or what went in. */
     @Test
-    void anOldBigImportCrateBecomesFiveOfTheNewOnes() {
-        FactoryWork w = new FactoryWork();
-        w.stockIn(FactoryWork.OLD_IMPORT, 2);
-        w.stockIn(FactoryWork.IMPORT, 1);
-        assertEquals(Map.of(FactoryWork.IMPORT, 11), w.stock);
-        FactoryWork back = FactoryWork.decode("s=" + FactoryWork.OLD_IMPORT + "*3");
-        assertEquals(15, back.stock.get(FactoryWork.IMPORT), "stored before 3.167.0");
-        assertEquals(20_000, yaml("factory.yml").getLong("import.value"));
+    void leftImportCratesAndPartsArePaidBackOnce() {
+        YamlConfiguration f = yaml("factory.yml");
+        Retired r = Retired.parse(f.getConfigurationSection("retired"));
+        assertEquals(18_000, r.refund("economy:import_crate"), "what one cost: 원료값 2만 × 0.9");
+        assertEquals(90_000, r.refund("economy:import_goods"), "the big crate of before 3.167.0: 10만 × 0.9");
+        assertEquals(150, r.refund("economy:tin_can"), "the 수출항 price");
+        Map<String, Double> base = FactorySpec.withReference(new HashMap<>(FactorySpec.bases(shop())), yaml("jobs.yml"));
+        assertEquals(Math.round(200 * base.get("economy:steel_ingot") + 40 * base.get("economy:tempering_stone")
+                + 100 * base.get("economy:cut_crystal")), r.refund("economy:vehicle_parts"), "차량 부품: what went in");
+        assertEquals(0, r.refund("economy:rice"));
+        assertEquals(0, r.refund(null));
+        // a 입고장 gives them up, the rest stays
+        FactoryWork w = FactoryWork.decode("s=economy:import_crate*3,economy:tin_can*50,economy:fish_meat*10");
+        Map<String, Integer> got = r.takeFrom(w.stock);
+        assertEquals(Map.of("economy:fish_meat", 10), w.stock);
+        assertEquals(3 * 18_000 + 50 * 150, r.worth(got));
+        assertEquals(Map.of(), r.takeFrom(w.stock), "paid once");
+        assertEquals(got, Retired.decode(Retired.encode(got)), "the note for the boss");
+        // nothing sells, makes or takes them any more; they stay defined (a leftover must still be known) with their look
+        assertFalse(f.contains("import"));
+        assertFalse(f.contains("parts"));
+        assertFalse(f.contains("truck.part"));
+        YamlConfiguration items = yaml("items/factory.yml");
+        for (String id : r.refunds().keySet()) {
+            String key = id.substring("economy:".length());
+            assertTrue(items.contains(key), key);
+            assertFalse(items.contains(key + ".browse-tab"), key + " is not browsed");
+            assertTrue(Files.exists(PACK.resolve("textures/" + items.getString(key + ".texture") + ".png")), key);
+            assertFalse(shop().goods().stream().anyMatch(g -> g.id().equals(id)), id + " is not sold");
+        }
+        for (FactorySpec.Kind k : spec().kinds().values()) {
+            for (FactorySpec.Basic b : new FactorySpec.Basic[]{k.basic(), k.mid(), k.high()}) {
+                for (String in : b.inputs().keySet()) assertEquals(0, r.refund(in), k.job() + " " + b.name() + " takes " + in);
+            }
+        }
+    }
+
+    /** Every key drawn on the 사무실 screen has its button, and every button sits on its key (no empty frame). */
+    @Test
+    void theOfficeButtonsSitOnTheirDrawnKeys() {
+        List<String> rows = yaml("menus/factory.yml").getStringList("factory_office.layout");
+        Map<Character, Integer> at = new HashMap<>();
+        for (int r = 0; r < rows.size(); r++) for (int c = 0; c < 9; c++) if (rows.get(r).charAt(c) != 'O') at.putIfAbsent(rows.get(r).charAt(c), r * 9 + c);
+        Map<Character, Integer> want = Map.of('V', FactoryOffice.VAULT, 'C', FactoryOffice.COMPANY, 'L', FactoryOffice.LINE,
+                'B', FactoryOffice.BOARD, 'U', FactoryOffice.UPGRADE, 'E', FactoryOffice.EQUIP, 'T', FactoryOffice.TRUCK,
+                'S', FactoryOffice.STAFF, 'F', FactoryOffice.SWITCH, 'R', FactoryOffice.RACK);
+        at.remove('.');
+        assertEquals(want, at);
+        for (int i = 0; i < FactoryOffice.ORDERS.length; i++) {
+            assertEquals('O', rows.get(FactoryOffice.ORDERS[i] / 9).charAt(FactoryOffice.ORDERS[i] % 9), "order " + i);
+        }
+    }
+
+    /** The 증축 card says the contract ratio of its stage (it said the ratios of before 3.190.0 until 3.195.0). */
+    @Test
+    void theUpgradeCardsSayTheirStagesContractRatio() {
+        YamlConfiguration m = YamlConfiguration.loadConfiguration(new java.io.File("src/main/resources/messages.yml"));
+        List<Double> ratios = yaml("factory.yml").getDoubleList("contracts.stage-ratio");
+        assertEquals(5, ratios.size());
+        for (int stage = 2; stage <= 5; stage++) {
+            String text = m.getString("factory.upgrade-what-" + stage, "");
+            String want = "계약 값 ×" + String.format(java.util.Locale.ROOT, "%.2f", ratios.get(stage - 1));
+            assertTrue(text.contains(want), stage + "단계: " + want + " in " + text);
+            assertFalse(text.contains("수입"), stage + "단계");
+        }
     }
 
     @Test
@@ -671,15 +726,14 @@ class FactoryTest {
     }
 
     @Test
-    void fromTheThirdStageStaffRunItAwayAndBuyImports() {
+    void fromTheThirdStageStaffRunItAway() {
         FactorySpec s = spec();
         assertEquals(5, s.maxStage());
         assertEquals(0, s.stage(2).awayHours(), "2단계: only while the owner is on");
-        assertEquals(0, s.stage(2).importCap());
         assertEquals(12, s.stage(3).awayHours());
         assertEquals(24, s.stage(4).awayHours());
         for (int i = 3; i <= 5; i++) {
-            assertTrue(s.stage(i).auto() && s.stage(i).importCap() > s.stage(i - 1).importCap(), i + "단계 imports more");
+            assertTrue(s.stage(i).auto(), i + "단계");
             assertTrue(s.stage(i).autoHit() >= s.stage(i - 1).autoHit());
         }
         YamlConfiguration f = yaml("factory.yml");
@@ -689,8 +743,6 @@ class FactoryTest {
         assertEquals(List.of(9, 21), f.getIntegerList("freight.times"));
         assertEquals("economy:chairman", f.getString("chairman-title"));
         assertTrue(yaml("titles/titles.yml").contains("chairman"));
-        assertTrue(f.getDouble("import.share") < 1, "수입 원자재 never fills a whole pallet");
-        assertTrue(Files.exists(PACK.resolve("textures/import_goods.png")));
     }
 
     @Test
@@ -709,7 +761,6 @@ class FactoryTest {
     void specialPalletsClimbWithTheStagesAndTakeAnotherJobsGoods() {
         FactorySpec s = spec();
         var base = FactorySpec.bases(shop());
-        base.put("economy:tin_can", 90.0);
         for (FactorySpec.Kind k : s.kinds().values()) {
             assertNotNull(k.mid(), k.job());
             assertNotNull(k.high(), k.job());
@@ -726,16 +777,9 @@ class FactoryTest {
         assertTrue(s.export().factor(FactorySpec.Size.MID) > s.export().factor(FactorySpec.Size.BASIC));
         assertEquals(FactorySpec.Size.MID, FactorySpec.Size.of("중급"));
         assertEquals(FactorySpec.Size.M, FactorySpec.Size.of("중"));
-        // 회사 부품: the 제철소 makes them, the 통조림 캔 goes into the 수산 공장's 중급
-        Parts parts = Parts.parse(yaml("factory.yml").getConfigurationSection("parts"), new ArrayList<>());
-        assertEquals("blacksmith", parts.find("tin_can").maker());
-        assertEquals("blacksmith", parts.find("차량 부품").maker());
-        assertTrue(s.kinds().get("fisher").mid().inputs().containsKey("economy:tin_can"));
-        assertEquals("economy:vehicle_parts", yaml("factory.yml").getString("truck.part"));
-        for (Parts.Part p : parts.all().values()) {
-            assertTrue(Files.exists(PACK.resolve("textures/" + p.id().substring(8) + ".png")), p.id());
-            for (String in : p.inputs().keySet()) assertTrue(in.startsWith("economy:"), in);
-        }
+        // 3.195.0: no 회사 부품; the 수산 공장's 중급 takes 철판 (the 대장장이's) where it took 통조림 캔, the truck is money only
+        assertTrue(s.kinds().get("fisher").mid().inputs().containsKey("economy:iron_plate"));
+        assertTrue(yaml("factory.yml").getLong("truck.cost") > 0);
     }
 
     @Test

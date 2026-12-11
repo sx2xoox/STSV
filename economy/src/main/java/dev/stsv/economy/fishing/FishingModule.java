@@ -457,7 +457,7 @@ public final class FishingModule extends EcoModule {
     }
 
     /** A real container the opener may take from (a chest, barrel, shulker box, a minecart's or a donkey's, their own ender chest): never a menu. */
-    private static boolean storage(org.bukkit.inventory.Inventory top, Player p) {
+    public static boolean storage(org.bukkit.inventory.Inventory top, Player p) {
         org.bukkit.inventory.InventoryHolder h = top.getHolder(false);
         if (top.getType() == org.bukkit.event.inventory.InventoryType.ENDER_CHEST) return h == p;
         if (h instanceof Player) return false;

@@ -972,19 +972,17 @@ cargo_truck_black:
       at: [0, 0, 0]
       stages: [cargo_truck_load_1, cargo_truck_load_2, cargo_truck_load_3, cargo_truck_load_4]
 
-# 수입 원자재 상자: 3단계 공장이 수출항에서 사는 재료 (/회사 수입). 입고장에 넣으면 모듬 팔레트의 80% 까지 채움. 거래 안 됨
+# 수입 원자재 상자 · 큰 상자 (3.195.0 에 뺌): 남은 것이 보이면 돈으로 바꿔 줌 (factory.yml retired). 그 때까지 모양만 남겨 둠
 import_crate:
   material: paper
   name: "<#c9a46a>수입 원자재 상자"
-  lore: ["<gray>재료 값 20,000 G어치 · 공장 입고장 전용", "<dark_gray>3단계 공장부터 · 모듬 팔레트의 80% 까지"]
+  lore: ["<dark_gray>더 이상 쓰지 않음 · 가방에 들어오면 18,000 G로 바뀜"]
   texture: import_goods
   max-stack: 16
-  browse-tab: goods
-# 3.167.0 전의 큰 상자 (10만 G어치): 입고장에 넣으면 새 상자 5개로 들어감
 import_goods:
   material: paper
   name: "<#c9a46a>수입 원자재 상자 (큰 상자)"
-  lore: ["<gray>재료 값 100,000 G어치 · 공장 입고장 전용", "<dark_gray>입고장에 넣으면 수입 원자재 상자 5개"]
+  lore: ["<dark_gray>더 이상 쓰지 않음 · 가방에 들어오면 90,000 G로 바뀜"]
   texture: import_goods
   max-stack: 16
 
@@ -1049,28 +1047,28 @@ pallet_fisher_mid_1:
   material: paper
   name: "<white>생선 통조림 박스 · 보통"
   max-stack: 1
-  lore: ["<gray>수출가 <gold>12,600 G</gold> <dark_gray>(수출항 기본 시세)", "<dark_gray>들어간 재료 값 12,000 G · 수출항에서만 팔림", "<dark_gray>중급 · 3단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  lore: ["<gray>수출가 <gold>12,689 G</gold> <dark_gray>(수출항 기본 시세)", "<dark_gray>들어간 재료 값 12,085 G · 수출항에서만 팔림", "<dark_gray>중급 · 3단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
   model: pallet_fisher_mid
   browse-tab: goods
 pallet_fisher_mid_2:
   material: paper
   name: "<#9be37a>생선 통조림 박스 · 좋음"
   max-stack: 1
-  lore: ["<gray>수출가 <gold>13,230 G</gold> <dark_gray>(수출항 기본 시세)", "<dark_gray>들어간 재료 값 12,000 G · 수출항에서만 팔림", "<dark_gray>중급 · 3단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  lore: ["<gray>수출가 <gold>13,324 G</gold> <dark_gray>(수출항 기본 시세)", "<dark_gray>들어간 재료 값 12,085 G · 수출항에서만 팔림", "<dark_gray>중급 · 3단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
   model: pallet_fisher_mid
   browse-tab: goods
 pallet_fisher_mid_3:
   material: paper
   name: "<#ffd36b>생선 통조림 박스 · 최상"
   max-stack: 1
-  lore: ["<gray>수출가 <gold>13,860 G</gold> <dark_gray>(수출항 기본 시세)", "<dark_gray>들어간 재료 값 12,000 G · 수출항에서만 팔림", "<dark_gray>중급 · 3단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  lore: ["<gray>수출가 <gold>13,958 G</gold> <dark_gray>(수출항 기본 시세)", "<dark_gray>들어간 재료 값 12,085 G · 수출항에서만 팔림", "<dark_gray>중급 · 3단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
   model: pallet_fisher_mid
   browse-tab: goods
 pallet_fisher_mid_4:
   material: paper
   name: "<gradient:#ffd36b:#ff7ad9><b>명품</b> 생선 통조림 박스</gradient>"
   max-stack: 1
-  lore: ["<light_purple>✦ 아주 드문 명품 팔레트", "<gray>수출가 <gold>37,800 G</gold> <dark_gray>(수출항 기본 시세)", "<dark_gray>들어간 재료 값 12,000 G · 수출항에서만 팔림", "<dark_gray>중급 · 3단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  lore: ["<light_purple>✦ 아주 드문 명품 팔레트", "<gray>수출가 <gold>38,068 G</gold> <dark_gray>(수출항 기본 시세)", "<dark_gray>들어간 재료 값 12,085 G · 수출항에서만 팔림", "<dark_gray>중급 · 3단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
   model: pallet_fisher_mid
   browse-tab: goods
 pallet_fisher_high_1:
@@ -1326,19 +1324,17 @@ pallet_alchemist_high_4:
   model: pallet_alchemist_high
   browse-tab: goods
 
-# 회사 부품 (factory.yml parts): 제철소 회사가 만듦. 거래할 수 있음
+# 회사 부품 (3.195.0 에 뺌): 남은 것이 보이면 돈으로 바꿔 줌 (factory.yml retired). 그 때까지 모양만 남겨 둠
 tin_can:
   material: paper
   name: "<#c9d1d9>통조림 캔"
-  lore: ["<gray>회사 부품 · 제철소 3단계", "<dark_gray>생선 통조림 박스 재료"]
+  lore: ["<dark_gray>더 이상 쓰지 않음 · 가방에 들어오면 150 G로 바뀜"]
   texture: tin_can
-  browse-tab: goods
 vehicle_parts:
   material: paper
   name: "<#9fb3c8>차량 부품"
-  lore: ["<gray>회사 부품 · 제철소 4단계", "<dark_gray>대형 카고 트럭에 2개"]
+  lore: ["<dark_gray>더 이상 쓰지 않음 · 가방에 들어오면 117,000 G로 바뀜"]
   texture: vehicle_parts
-  browse-tab: goods
 
 # 공정 화면 조각 (FactoryModule 의 ① 투입 · ③ 포장 화면에만 보임, 주지 않음). 그림: tools/assetgen/factory_art.py
 factory_ui_box:

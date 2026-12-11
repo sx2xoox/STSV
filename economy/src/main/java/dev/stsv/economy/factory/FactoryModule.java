@@ -113,7 +113,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         TRUCKS = java.util.Collections.unmodifiableMap(t);
     }
 
-    /** The beds that take 팔레트 and 수입 원자재 besides the 대형 카고 트럭 (factory.yml carriers: the 4세대 trucks and vans up). */
+    /** The beds that take 팔레트 besides the 대형 카고 트럭 (factory.yml carriers: the 4세대 trucks and vans up). */
     private volatile Set<String> carriers = Set.of();
 
     /** Why this stack may not go into the bed of this vehicle (its item key): factory goods ride only in the carriers. */
@@ -126,10 +126,6 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     public static boolean isCargoTruck(String id) {
         return id != null && TRUCKS.containsKey(id);
     }
-    /** 수입 원자재 상자 (3단계부터): bought at a 수출항, fills up to 80% of a 모듬 팔레트 (factory.yml import). */
-    public static final String IMPORT = FactoryWork.IMPORT;
-    /** The 수입 원자재 상자 from before 3.167.0 (원료값 10만): still taken, as FactoryWork.LEGACY_CRATES new ones. */
-    public static final String OLD_IMPORT = FactoryWork.OLD_IMPORT;
     /** On a blueprint: the factory's job, name, colour; who moves theirs with it; a test blueprint (nothing paid). */
     static final NamespacedKey BP_JOB = new NamespacedKey("economy", "factory_job"), BP_NAME = new NamespacedKey("economy", "factory_name"),
             BP_COLOR = new NamespacedKey("economy", "factory_color"), BP_MOVE = new NamespacedKey("economy", "factory_move"),
@@ -164,12 +160,8 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     final FactoryHaul haul = new FactoryHaul(this);
     final FactoryBuyer buyer = new FactoryBuyer(this);
     final FactoryGuard guard = new FactoryGuard(this);
-    /** 수입 원자재: one crate's raw value, its price (× value), the most of a 모듬 팔레트 it may fill, how near a 수출항 it is bought */
-    private long importValue = 100_000;
-    /** 회사 부품 (factory.yml parts) */
-    private Parts parts = Parts.NONE;
-    private double importPrice = 0.9, importShare = 0.8;
-    private int importNear = 64;
+    /** 수입 원자재 · 회사 부품 left over (3.195.0): G each, paid back where they turn up (factory.yml retired) */
+    private volatile Retired retired = Retired.NONE;
     private final Map<UUID, Company> companies = new LinkedHashMap<>();
     /** every station's world block -> its company and role */
     private final Map<Pos, Hit> stations = new HashMap<>();
@@ -214,6 +206,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             }
         }
         reindex();
+        retireStocks();
         if (core.vehicles() != null) core.vehicles().cargoAccept(this::bedRefusal);
         desk = new ContractDesk(this, eco, core);
         offices = new FactoryOffice(this);
@@ -257,17 +250,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         carriers = Set.copyOf(eco.data("factory.yml").getStringList("carriers"));
         // built whole, then set: the assets thread reads it (goodsValue, stockValue)
         Map<String, Double> b = FactorySpec.withReference(new HashMap<>(FactorySpec.bases(eco.shop().catalog())), eco.data("jobs.yml"));
-        var imp = eco.data("factory.yml").getConfigurationSection("import");
-        importValue = imp == null ? 100_000 : Math.max(1000, imp.getLong("value", 100_000));
-        importPrice = imp == null ? 0.9 : Math.clamp(imp.getDouble("price", 0.9), 0.1, 5);
-        importShare = imp == null ? 0.8 : Math.clamp(imp.getDouble("share", 0.8), 0, 1);
-        importNear = imp == null ? 64 : Math.max(8, imp.getInt("near", 64));
-        b.put(IMPORT, (double) importValue);
-        b.put(OLD_IMPORT, (double) importValue * FactoryWork.LEGACY_CRATES);
-        List<String> partProblems = new ArrayList<>();
-        parts = Parts.parse(eco.data("factory.yml").getConfigurationSection("parts"), partProblems);
-        partProblems.forEach(x -> eco.getLogger().warning("[factory.yml] " + x));
-        for (Parts.Part pt : parts.all().values()) if (pt.value() > 0) b.putIfAbsent(pt.id(), (double) pt.value());
+        retired = Retired.parse(eco.data("factory.yml").getConfigurationSection("retired"));
         base = b;
         DockGoods goods = DockGoods.of(eco.machines().specs(), eco.shop().catalog(), 1);
         Map<String, Set<String>> m = new HashMap<>();
@@ -286,10 +269,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
 
     /** Every pallet's weight in a bed. */
     public Map<String, Double> palletWeights() {
-        Map<String, Double> w = new HashMap<>(spec.weights(base));
-        w.put(IMPORT, importValue / spec.export().valuePerWeight());
-        w.put(OLD_IMPORT, importValue * FactoryWork.LEGACY_CRATES / spec.export().valuePerWeight());
-        return w;
+        return spec.weights(base);
     }
 
     public Company company(UUID owner) {
@@ -338,12 +318,11 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
 
     /**
      * 관리자 자산: the worth of one factory good the shop does not buy, 0 for anything else. A pallet: what a 수출항 pays for
-     * it (its export value × export.ratio, no contract bonus); a 수입 원자재 상자 and a 회사 부품: their 원료값.
+     * it (its export value × export.ratio, no contract bonus).
      */
     public double goodsValue(String id) {
         if (id == null) return 0;
         if (FactorySpec.pallet(id) != null) return spec.exportValue(id, base) * spec.export().ratio();
-        if (id.equals(IMPORT) || id.equals(OLD_IMPORT) || parts.all().containsKey(id)) return base.getOrDefault(id, 0.0);
         return 0;
     }
 
@@ -461,10 +440,6 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
                 Company c = mine(p);
                 if (c != null) upgrade(p, c, a.length > 1 && a[1].equals("확인"));
             }
-            case "수입" -> {
-                Company c = mine(p);
-                if (c != null) buyImport(p, c, a.length > 1 ? a[1] : null);
-            }
             case "화물차" -> {
                 Company c = mine(p);
                 if (c != null) freightToggle(p, c);
@@ -472,10 +447,6 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             case "설비" -> {
                 Company c = mine(p);
                 if (c != null) equipment(p, c, a.length > 1 ? a[1] : null);
-            }
-            case "부품" -> {
-                Company c = mine(p);
-                if (c != null) parts(p, c, a);
             }
             case "트럭" -> {
                 Company c = mine(p);
@@ -502,7 +473,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     }
 
     public List<String> complete(String[] a) {
-        if (a.length == 1) return List.of("정보", "설립", "2공장", "1공장", "이전", "금고", "주문", "계약", "증축", "수입", "설비", "화물차", "부품", "트럭", "자동입고", "부지", "도움말");
+        if (a.length == 1) return List.of("정보", "설립", "2공장", "1공장", "이전", "금고", "주문", "계약", "증축", "설비", "화물차", "트럭", "자동입고", "부지", "도움말");
         if (a.length == 2 && (a[0].equals("설립") || a[0].equals("2공장"))) return jobWords();
         if (a.length == 4 && (a[0].equals("설립") || a[0].equals("2공장"))) return new ArrayList<>(spec.colors().keySet());
         if (a.length == 2 && a[0].equals("금고")) return List.of("넣기", "빼기");
@@ -767,7 +738,6 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             boardNews();
         }
         for (Company c : companies.values()) {
-            c.more.remove("imported");
             if (c.site == null) continue;
             if (c.vault >= upkeep(c)) payUpkeep(c);
             else {
@@ -1460,6 +1430,102 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         }
     }
 
+    // ------------------------------------------------------------------------------------------ 3.195.0: 수입 원자재 · 회사 부품 끝
+
+    /** A boss whose 입고장 still held them when the server started: told once they are back (the money is in already). */
+    @EventHandler
+    public void onJoinRetire(org.bukkit.event.player.PlayerJoinEvent e) {
+        Player p = e.getPlayer();
+        Bukkit.getScheduler().runTaskLater(eco, () -> {
+            if (!p.isOnline()) return;
+            retire(p, p.getInventory(), p.getEnderChest());
+            for (Company c : companies.values()) {
+                String note = c.boss.equals(p.getUniqueId()) ? c.more.remove("retired-note") : null;
+                if (note == null) continue;
+                changed(c);
+                Map<String, Integer> got = Retired.decode(note);
+                p.sendMessage(Lang.msg("factory.retired-stock", "name", c.name, "items", names(got),
+                        "amount", EconomyModule.format(retired.worth(got))));
+            }
+        }, 40L);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onOpenRetire(org.bukkit.event.inventory.InventoryOpenEvent e) {
+        if (!(e.getPlayer() instanceof Player p) || retired.isEmpty()) return;
+        Inventory top = e.getView().getTopInventory();
+        retire(p, p.getInventory(), dev.stsv.economy.fishing.FishingModule.storage(top, p) ? top : null);
+    }
+
+    /** Taken out of a truck bed, a menu or the mail: the bag is looked at once it is closed. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onCloseRetire(InventoryCloseEvent e) {
+        if (!(e.getPlayer() instanceof Player p) || retired.isEmpty()) return;
+        Bukkit.getScheduler().runTask(eco, () -> {
+            if (p.isOnline()) retire(p, p.getInventory());
+        });
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPickupRetire(org.bukkit.event.entity.EntityPickupItemEvent e) {
+        if (!(e.getEntity() instanceof Player p) || retired.refund(Items.key(e.getItem().getItemStack())) <= 0) return;
+        Bukkit.getScheduler().runTask(eco, () -> {   // once it is in the bag
+            if (p.isOnline()) retire(p, p.getInventory());
+        });
+    }
+
+    /** Every 수입 원자재 상자 · 회사 부품 of these inventories taken out and paid to p (factory.yml retired), told in one line. */
+    void retire(Player p, Inventory... invs) {
+        if (retired.isEmpty()) return;
+        Map<String, Integer> got = new LinkedHashMap<>();
+        for (Inventory inv : invs) {
+            if (inv == null) continue;
+            ItemStack[] all = inv.getContents();
+            for (int i = 0; i < all.length; i++) {
+                ItemStack it = all[i];
+                if (it == null || it.isEmpty() || retired.refund(Items.key(it)) <= 0) continue;
+                got.merge(Items.key(it), it.getAmount(), Integer::sum);
+                inv.setItem(i, null);
+            }
+        }
+        if (got.isEmpty()) return;
+        long pay = retired.worth(got);
+        core.economy().move(null, p.getUniqueId(), pay, EconomyStore.Kind.FAUCET, "company_retired_refund", Retired.encode(got));
+        p.sendMessage(Lang.msg("factory.retired-paid", "items", names(got), "amount", EconomyModule.format(pay)));
+        p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.6f, 1.2f);
+        eco.getLogger().info("[회사] " + p.getName() + " 더 이상 쓰지 않는 물건 " + Retired.encode(got) + " → " + pay + " G");
+    }
+
+    /** Once, when the server starts: what the 입고장 still hold goes out, its worth to the boss (told when they are back). */
+    private void retireStocks() {
+        if (retired.isEmpty()) return;
+        for (Company c : companies.values()) {
+            boolean dirty = c.more.remove("imported") != null;   // the daily 수입 count
+            Map<String, Integer> got = new LinkedHashMap<>();
+            for (int i = 1; i <= 3; i++) retired.takeFrom(c.line(i).stock).forEach((id, n) -> got.merge(id, n, Integer::sum));
+            if (!got.isEmpty()) {
+                long pay = retired.worth(got);
+                core.economy().move(null, c.boss, pay, EconomyStore.Kind.FAUCET, "company_retired_refund", c.name + " " + Retired.encode(got));
+                Map<String, Integer> told = Retired.decode(c.more.get("retired-note"));
+                got.forEach((id, n) -> told.merge(id, n, Integer::sum));
+                c.more.put("retired-note", Retired.encode(told));
+                eco.getLogger().info("[회사] " + c.name + " 입고장의 더 이상 쓰지 않는 물건 " + Retired.encode(got) + " → 사장에게 " + pay + " G");
+                dirty = true;
+            }
+            if (dirty) store.save(c);   // at once: a crash before the next flush must not pay twice
+        }
+    }
+
+    /** "수입 원자재 상자 ×3 · 통조림 캔 ×50" */
+    private static String names(Map<String, Integer> got) {
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, Integer> e : got.entrySet()) {
+            if (!sb.isEmpty()) sb.append(" · ");
+            sb.append(Items.mmName(e.getKey())).append(" ×").append(e.getValue());
+        }
+        return sb.toString();
+    }
+
     @EventHandler
     public void onHeld(PlayerItemHeldEvent e) {
         Carry c = carries.get(e.getPlayer().getUniqueId());
@@ -1489,8 +1555,6 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         String id = Items.key(it);
         if (!Items.plain(it, id)) return false;
         if (mixable.getOrDefault(c.job, Set.of()).contains(id)) return true;
-        if (IMPORT.equals(id) || OLD_IMPORT.equals(id)) return spec.stage(c.stage).importCap() > 0;
-        if (parts.inputsFor(c.job).contains(id)) return true;
         FactorySpec.Kind k = spec.kinds().get(c.job);
         return k != null && k.specialInputs().contains(id);
     }
@@ -3183,114 +3247,6 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         return Math.min(0.95, hit);
     }
 
-    // ------------------------------------------------------------------------------------------ 회사 부품
-
-    /**
-     * /회사 부품: the parts (what each takes, who makes them). /회사 부품 &lt;이름&gt; [횟수]: the maker makes it out of its stock
-     * (into the bag). /회사 부품 사기 &lt;이름&gt; [개수]: buys one sold at a 수출항 (near one: a sink).
-     */
-    void parts(Player p, Company c, String[] a) {
-        if (a.length >= 3 && a[1].equals("사기")) {
-            Parts.Part pt = parts.find(a[2]);
-            if (pt == null || pt.portPrice() <= 0) {
-                p.sendMessage(Lang.msg("factory.part-not-sold"));
-                return;
-            }
-            if (!nearExportPort(p)) {
-                p.sendMessage(Lang.msg("factory.import-not-here", "near", importNear));
-                return;
-            }
-            int n = a.length > 3 ? parseCount(a[3]) : 1;
-            if (n <= 0 || n > 64 * 9) {
-                p.sendMessage(Lang.msg("factory.usage"));
-                return;
-            }
-            var item = Items.create(pt.id(), 1);
-            if (item.isEmpty()) return;
-            long cost = pt.portPrice() * n;
-            if (!core.economy().move(p.getUniqueId(), null, cost, EconomyStore.Kind.SINK, "company_part_buy", pt.name() + " ×" + n)) {
-                p.sendMessage(Lang.msg("factory.not-enough", "price", EconomyModule.format(cost)));
-                return;
-            }
-            give(p, item.get(), n, "company_part");
-            p.sendMessage(Lang.msg("factory.part-bought", "part", pt.name(), "count", n, "cost", EconomyModule.format(cost)));
-            return;
-        }
-        Parts.Part pt = a.length >= 2 ? parts.find(a[1]) : null;
-        if (pt == null) {
-            p.sendMessage(Lang.msg("factory.part-head"));
-            for (Parts.Part x : parts.all().values()) {
-                StringBuilder sb = new StringBuilder();
-                for (Map.Entry<String, Integer> e : x.inputs().entrySet()) {
-                    if (!sb.isEmpty()) sb.append(" · ");
-                    sb.append(Items.mmName(e.getKey())).append(" ×").append(e.getValue());
-                }
-                FactorySpec.Kind k = spec.kinds().get(x.maker());
-                p.sendMessage(Lang.mm("factory.part-line", "part", Items.mmName(x.id()), "maker", k == null ? x.maker() : k.name(), "stage", x.stage(),
-                        "makes", x.makes(), "inputs", sb.toString(), "port", x.portPrice() > 0
-                                ? Lang.raw("factory.part-port", "price", EconomyModule.format(x.portPrice())) : ""));
-            }
-            return;
-        }
-        if (!pt.maker().equals(c.job) || c.stage < pt.stage()) {
-            FactorySpec.Kind k = spec.kinds().get(pt.maker());
-            p.sendMessage(Lang.msg("factory.part-not-maker", "part", pt.name(), "maker", k == null ? pt.maker() : k.name(), "stage", pt.stage()));
-            return;
-        }
-        int times = a.length > 2 ? parseCount(a[2]) : 1;
-        if (times <= 0 || times > 1000) {
-            p.sendMessage(Lang.msg("factory.usage"));
-            return;
-        }
-        Map<String, Integer> need = new LinkedHashMap<>();
-        for (Map.Entry<String, Integer> e : pt.inputs().entrySet()) need.put(e.getKey(), e.getValue() * times);
-        Map<String, Integer> missing = FactoryWork.missing(c.work.stock, need);
-        if (!missing.isEmpty()) {
-            StringBuilder sb = new StringBuilder();
-            for (Map.Entry<String, Integer> e : missing.entrySet()) {
-                if (!sb.isEmpty()) sb.append(" · ");
-                sb.append(Items.mmName(e.getKey())).append(" ×").append(e.getValue());
-            }
-            p.sendMessage(Lang.msg("factory.input-short-basic", "missing", sb.toString()));
-            return;
-        }
-        var item = Items.create(pt.id(), 1);
-        if (item.isEmpty()) return;
-        for (Map.Entry<String, Integer> e : need.entrySet()) {
-            int left = c.work.stock.getOrDefault(e.getKey(), 0) - e.getValue();
-            if (left <= 0) c.work.stock.remove(e.getKey());
-            else c.work.stock.put(e.getKey(), left);
-        }
-        changed(c);
-        give(p, item.get(), pt.makes() * times, "company_part");
-        p.sendMessage(Lang.msg("factory.part-made", "part", pt.name(), "count", pt.makes() * times));
-        p.playSound(p.getLocation(), Sound.BLOCK_SMITHING_TABLE_USE, 0.8f, 1f);
-        eco.getLogger().info("[회사] " + c.name + " 부품 " + pt.name() + " ×" + pt.makes() * times);
-    }
-
-    private static int parseCount(String s) {
-        try {
-            return Integer.parseInt(s);
-        } catch (NumberFormatException e) {
-            return -1;
-        }
-    }
-
-    /** n of this item into the bag (stacks as it may), the rest by mail. */
-    private void give(Player p, ItemStack one, int n, String reason) {
-        int max = Math.max(1, one.getMaxStackSize());
-        while (n > 0) {
-            ItemStack it = one.clone();
-            it.setAmount(Math.min(max, n));
-            n -= it.getAmount();
-            for (ItemStack left : Items.give(p, it)) eco.mail().deliver(p.getUniqueId(), left, reason);
-        }
-    }
-
-    public Parts partsSpec() {
-        return parts;
-    }
-
     // ------------------------------------------------------------------------------------------ 설비 강화
 
     static final List<String> EQUIPMENT = List.of("speed", "save", "check");
@@ -3472,81 +3428,9 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         eco.getLogger().info("[회사] " + c.name + " 정기 화물차: 팔레트 " + count + "개 " + paid + " G");
     }
 
-    // ------------------------------------------------------------------------------------------ 수입 원자재 (3단계)
-
-    /**
-     * /회사 수입 [개수]: at a 수출항 (within import.near blocks of it), buys 수입 원자재 상자 at import.price × its value (the money
-     * goes: a sink), up to the stage's daily cap (import-cap, raw value). Without a count: what it costs and what is left today.
-     */
-    void buyImport(Player p, Company c, String countText) {
-        FactorySpec.Stage st = spec.stage(c.stage);
-        if (st.importCap() <= 0) {
-            p.sendMessage(Lang.msg("factory.import-locked"));
-            return;
-        }
-        long used = 0;
-        try {
-            used = Long.parseLong(c.more.getOrDefault("imported", "0"));
-        } catch (NumberFormatException ignored) {
-            // a broken count: nothing bought today
-        }
-        long leftValue = Math.max(0, st.importCap() - used);
-        int canBuy = (int) (leftValue / importValue);
-        long unit = Math.round(importValue * importPrice);
-        if (countText == null) {
-            p.sendMessage(Lang.msg("factory.import-info", "value", EconomyModule.format(importValue), "price", EconomyModule.format(unit),
-                    "left", canBuy, "cap", EconomyModule.format(st.importCap())));
-            return;
-        }
-        if (!nearExportPort(p)) {
-            p.sendMessage(Lang.msg("factory.import-not-here", "near", importNear));
-            return;
-        }
-        int n;
-        try {
-            n = countText.equals("전부") ? canBuy : Integer.parseInt(countText);
-        } catch (NumberFormatException e) {
-            n = -1;
-        }
-        if (n <= 0) {
-            p.sendMessage(Lang.msg(canBuy <= 0 ? "factory.import-cap" : "factory.usage"));
-            return;
-        }
-        if (n > canBuy) {
-            p.sendMessage(Lang.msg("factory.import-cap-left", "left", canBuy));
-            return;
-        }
-        var crate = Items.create(IMPORT, 1);
-        if (crate.isEmpty()) {
-            p.sendMessage(Lang.msg("factory.error", "error", IMPORT));
-            return;
-        }
-        long cost = unit * n;
-        if (!core.economy().move(p.getUniqueId(), null, cost, EconomyStore.Kind.SINK, "company_import", c.name + " ×" + n)) {
-            p.sendMessage(Lang.msg("factory.not-enough", "price", EconomyModule.format(cost)));
-            return;
-        }
-        c.more.put("imported", String.valueOf(used + (long) n * importValue));
-        changed(c);
-        for (int i = 0; i < n; i++) for (ItemStack left : Items.give(p, crate.get().clone())) eco.mail().deliver(p.getUniqueId(), left, "company_import");
-        p.sendMessage(Lang.msg("factory.import-bought", "count", n, "cost", EconomyModule.format(cost), "left", canBuy - n));
-        p.playSound(p.getLocation(), Sound.BLOCK_BARREL_CLOSE, 0.8f, 0.8f);
-    }
-
-    private boolean nearExportPort(Player p) {
-        if (eco.docks() == null) return false;
-        for (var d : eco.docks().docks()) {
-            if (d.kind() != dev.stsv.economy.dock.DockLayout.Kind.EXPORT || !d.world().equals(p.getWorld().getName())) continue;
-            double[] c = d.centre();
-            double dx = c[0] - p.getLocation().getX(), dz = c[c.length - 1] - p.getLocation().getZ();
-            if (dx * dx + dz * dz <= (double) importNear * importNear) return true;
-        }
-        return false;
-    }
-
-    /** May only a factory use this (its pallets, its 수입 원자재): not on the 거래소, 경매 or 직거래. */
+    /** May only a factory use this (its pallets): not on the 거래소, 경매 or 직거래. */
     public static boolean isFactoryGoods(ItemStack it) {
-        return isPallet(it) || (it != null && !it.isEmpty() && (IMPORT.equals(Items.key(it)) || OLD_IMPORT.equals(Items.key(it))));
+        return isPallet(it);
     }
 
     /** What the next pallet of the order takes from the stock, or null when the stock is short. */
@@ -3567,18 +3451,8 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         FactoryWork w = c.work;
         if (w.order == null) return null;
         if (w.order.mixed()) {
-            // 3단계 수입 가공: 수입 원자재 fill up to import.share of it, the job's own goods the rest
-            int crates = spec.stage(c.stage).importCap() <= 0 ? 0
-                    : (int) Math.min(w.stock.getOrDefault(IMPORT, 0), Math.floor(raw * importShare / importValue + 1e-9));
-            long rest = raw - (long) crates * importValue;
-            Map<String, Integer> own = new java.util.TreeMap<>(w.stock);
-            own.remove(IMPORT);
-            FactoryWork.Pick pick = rest <= 0 ? new FactoryWork.Pick(Map.of(), 0)
-                    : mixedPick(c, own, rest);
-            if (pick == null) return null;
-            Map<String, Integer> take = new LinkedHashMap<>(pick.take());
-            if (crates > 0) take.put(IMPORT, crates);
-            return take;
+            FactoryWork.Pick pick = mixedPick(c, w.stock, raw);
+            return pick == null ? null : pick.take();
         }
         FactorySpec.Kind k = spec.kinds().get(c.job);
         FactorySpec.Basic b = k == null ? null : k.product(w.order);
@@ -3642,8 +3516,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
 
     // ------------------------------------------------------------------------------------------ 증축
 
-    /** /회사 증축: what the next stage costs and brings (a button to go), then (확인) it is paid and built. */
-    /** 대형 카고 트럭 at the office: factory.yml truck.cost (gone from the game: a sink); the truck itself, into the bag or the mail. */
+    /** 대형 카고 트럭 at the office: factory.yml truck.cost only (gone from the game: a sink); the truck itself, into the bag or the mail. */
     void truck(Player p, Company c, boolean go) {
         if (go) {
             truck(p, c, CARGO_TRUCK, true);
@@ -3670,29 +3543,23 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
             p.sendMessage(Lang.msg("factory.error", "error", id));
             return;
         }
-        String partId = eco.data("factory.yml").getString("truck.part", "economy:vehicle_parts");
-        int partCount = Math.max(0, eco.data("factory.yml").getInt("truck.parts", 2));
         if (!go) {
             p.sendMessage(Lang.mm("factory.truck-chosen", "name", Items.mmName(id), "look", Lang.raw(TRUCKS.get(id))));
-            p.sendMessage(Lang.mm("factory.truck-cost", "cost", EconomyModule.format(cost), "part", Items.mmName(partId), "count", partCount));
+            p.sendMessage(Lang.mm("factory.truck-cost", "cost", EconomyModule.format(cost)));
             p.sendMessage(button("factory.btn-truck-go", q -> truck(q, c, id, true)));
-            return;
-        }
-        if (partCount > 0 && Items.count(p.getInventory(), x -> Items.plain(x, partId)) < partCount) {
-            p.sendMessage(Lang.msg("factory.no-materials", "item", Items.mmName(partId), "count", partCount));
             return;
         }
         if (cost > 0 && !core.economy().move(p.getUniqueId(), null, cost, EconomyStore.Kind.SINK, "company_truck", c.name)) {
             p.sendMessage(Lang.msg("factory.not-enough", "price", EconomyModule.format(cost)));
             return;
         }
-        if (partCount > 0) Items.remove(p.getInventory(), x -> Items.plain(x, partId), partCount);
         for (ItemStack left : p.getInventory().addItem(item.get()).values()) eco.mail().deliver(p.getUniqueId(), left, "company_truck");
         p.sendMessage(Lang.msg("factory.truck-bought", "name", Items.mmName(id)));
         p.playSound(p.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 0.8f);
         eco.getLogger().info("[회사] " + p.getName() + " (" + c.name + ") " + id + " 구매 " + cost + " G");
     }
 
+    /** /회사 증축: what the next stage costs and brings (a button to go), then (확인) it is paid and built. */
     void upgrade(Player p, Company c, boolean go) {
         if (c.stage >= spec.maxStage()) {
             p.sendMessage(Lang.msg("factory.upgrade-max"));
