@@ -1172,6 +1172,7 @@ c2ddddf6d3c83b986dfa68454669dce3688b190c economy/items/factory.yml
 ca74fd9d701535950b0704b2fcec2d2ffc3c961a economy/items/factory.yml
 e44c61c0e05795cdf69a9b6a4e5c34e5fbc9ab94 economy/items/factory.yml
 fd709ca1d7b21ceb6b285c9cf84dc53091203404 economy/items/factory.yml
+fe6269c53a831367fae1cb42d298c49cdc71656e economy/items/factory.yml
 11cfcccf963aa026f874900ef948543b214cf75d economy/items/fish.yml
 40576d08539a05dad2644eda8457b1784d9c5305 economy/items/fish.yml
 ebab05590b97010c6c68269cd99d669155026338 economy/items/fish.yml
