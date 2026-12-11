@@ -107,7 +107,7 @@ public record CustomItem(
 
     /**
      * A donation skin's effects (gold skins have none): a few particles at the hand while the tool is held, a burst of
-     * particles and a sound when it breaks a block, hits something or lands a fish.
+     * particles and a sound when it hits something or lands a fish (not on a broken block since 0.168.0).
      *
      * @param held   the particle at the hand (null: none)
      * @param colors the colours of a coloured particle (dust), picked in turn

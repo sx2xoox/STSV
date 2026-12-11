@@ -54,7 +54,7 @@ public final class SkinModule implements StsvModule, Listener {
     /** floats a hook would not take as a rider: moved to it every tick instead */
     private final java.util.Map<java.util.UUID, org.bukkit.entity.FishHook> followed = new java.util.HashMap<>();
     private org.bukkit.scheduler.BukkitTask floatTicker, fxTicker;
-    /** player -> the tick of their last burst sound (fast mining does not ring every block) */
+    /** player -> the tick of their last burst sound (fast hits do not ring every time) */
     private final java.util.Map<java.util.UUID, Long> lastBurst = new java.util.HashMap<>();
     private long fxTicks;
 
@@ -232,11 +232,7 @@ public final class SkinModule implements StsvModule, Listener {
         return Optional.empty();
     }
 
-    @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR, ignoreCancelled = true)
-    public void onFxBreak(org.bukkit.event.block.BlockBreakEvent e) {
-        CustomItem.SkinFx fx = fxOf(e.getPlayer().getInventory().getItemInMainHand());
-        if (fx != null) burst(e.getPlayer(), fx, e.getBlock().getLocation().add(0.5, 0.5, 0.5));
-    }
+    // no burst on a broken block (0.168.0, EM: digging with a donation tool showed it on every block)
 
     @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR, ignoreCancelled = true)
     public void onFxHit(org.bukkit.event.entity.EntityDamageByEntityEvent e) {

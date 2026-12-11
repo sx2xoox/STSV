@@ -102,7 +102,7 @@ factory_office:
     - "........."
     - ".OOO.OOO."
     - "........."
-    - "..BUETS.."
+    - ".BUETSXX."
     - "...F.R..."
   buttons:
     V: { action: "", material: AIR, name: " ", accent: "#e0b04a" }
@@ -114,5 +114,6 @@ factory_office:
     E: { action: "", material: AIR, name: " " }
     T: { action: "", material: AIR, name: " " }
     S: { action: "", material: AIR, name: " " }
+    X: { action: "", material: AIR, name: " " }   # 빈 버튼 (3.195.0 에 뺀 수입 · 부품 자리, 새 기능이 들어올 때까지)
     F: { action: "", material: AIR, name: " " }
     R: { action: "", material: AIR, name: " " }

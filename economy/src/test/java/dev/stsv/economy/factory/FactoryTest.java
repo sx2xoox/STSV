@@ -609,12 +609,20 @@ class FactoryTest {
         }
     }
 
-    /** Every key drawn on the 사무실 screen has its button, and every button sits on its key (no empty frame). */
+    /** Every key drawn on the 사무실 screen has its button or is one of the empty keys EM kept, and every button sits on its key. */
     @Test
     void theOfficeButtonsSitOnTheirDrawnKeys() {
         List<String> rows = yaml("menus/factory.yml").getStringList("factory_office.layout");
         Map<Character, Integer> at = new HashMap<>();
-        for (int r = 0; r < rows.size(); r++) for (int c = 0; c < 9; c++) if (rows.get(r).charAt(c) != 'O') at.putIfAbsent(rows.get(r).charAt(c), r * 9 + c);
+        for (int r = 0; r < rows.size(); r++) {
+            for (int c = 0; c < 9; c++) {
+                char k = rows.get(r).charAt(c);
+                int slot = r * 9 + c;
+                if (k == 'X') assertTrue(java.util.Arrays.stream(FactoryOffice.EMPTY).anyMatch(e -> e == slot), "empty key at " + slot);
+                else if (k != 'O') at.putIfAbsent(k, slot);
+            }
+        }
+        for (int e : FactoryOffice.EMPTY) assertEquals('X', rows.get(e / 9).charAt(e % 9), "empty key " + e);
         Map<Character, Integer> want = Map.of('V', FactoryOffice.VAULT, 'C', FactoryOffice.COMPANY, 'L', FactoryOffice.LINE,
                 'B', FactoryOffice.BOARD, 'U', FactoryOffice.UPGRADE, 'E', FactoryOffice.EQUIP, 'T', FactoryOffice.TRUCK,
                 'S', FactoryOffice.STAFF, 'F', FactoryOffice.SWITCH, 'R', FactoryOffice.RACK);

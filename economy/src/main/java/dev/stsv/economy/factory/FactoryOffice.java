@@ -24,7 +24,7 @@ import java.util.function.BiConsumer;
 /**
  * 사무실 (README "회사 · 공장"): the 사장 책상's screen (menus/factory.yml factory_office, the steel-panel theme): the
  * company at a glance on top (금고 · 회사 · 라인), the pallet to order in the middle (모듬 소 · 중 · 대 | 기본 · 특산), the
- * office's jobs below (계약 · 증축 · 설비 · 트럭 · 직원), and the 1공장 / 2공장 switch and the 출하 랙 at the
+ * office's jobs below (계약 · 증축 · 설비 · 트럭 · 직원, then two empty keys), and the 1공장 / 2공장 switch and the 출하 랙 at the
  * bottom. Every button does what its /회사 word does; the chat summary is still /회사 정보.
  */
 final class FactoryOffice {
@@ -32,7 +32,9 @@ final class FactoryOffice {
     /** The slots (factory_office's layout). */
     static final int VAULT = 2, COMPANY = 4, LINE = 6;
     static final int[] ORDERS = {19, 20, 21, 23, 24, 25};
-    static final int BOARD = 38, UPGRADE = 39, EQUIP = 40, TRUCK = 41, STAFF = 42;
+    static final int BOARD = 37, UPGRADE = 38, EQUIP = 39, TRUCK = 40, STAFF = 41;
+    /** Drawn keys with nothing on them yet (EM, 3.196.0: where 수입 · 부품 were, until something new goes there). */
+    static final int[] EMPTY = {42, 43};
     static final int SWITCH = 48, RACK = 50;
 
     final class View implements InventoryHolder {
