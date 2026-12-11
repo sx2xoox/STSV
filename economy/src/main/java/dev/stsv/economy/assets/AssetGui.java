@@ -104,22 +104,27 @@ final class AssetGui implements Listener {
             if (!c.money) {
                 lore.add("<gray>물건 <white>" + String.format("%,d", items) + "개" + (part != null && part.unpriced() > 0 ? " <dark_gray>(상점 값 없음 " + part.unpriced() + "개)" : ""));
                 if (part != null && !part.boxes().isEmpty()) lore.add("<gray>곳 <white>" + part.boxes().size() + "곳");
+                if (c == Assets.Category.COMPANY && part != null) {
+                    for (Assets.Line l : CompanyLines.summary(part.boxes())) lore.add("<dark_gray>· <gray>" + AssetModule.esc(l.name()) + " <white>" + gold(l.value()));
+                }
             } else if (part != null) {
                 for (Assets.Line l : part.lines()) lore.add("<dark_gray>· <gray>" + AssetModule.esc(l.name()) + " <white>" + gold(l.value()));
             }
             if (part != null) lore.add("<dark_gray>확인: " + m.date(part.checked()));
             if (part != null && part.note() != null) for (String w : wrap(part.note(), 34)) lore.add("<dark_gray>" + AssetModule.esc(w));
-            if (!c.money && (items > 0)) lore.add("<yellow>눌러서 보기");
+            boolean opens = !c.money && (items > 0 || part != null && !part.boxes().isEmpty());
+            if (opens) lore.add("<yellow>눌러서 보기");
             Material icon = Material.matchMaterial(c.icon);
             ItemStack it = icon(icon == null ? Material.PAPER : icon, (value > 0 || items > 0 ? "<#f0e2b0>" : "<dark_gray>") + c.ko, lore);
             if (value == 0 && items == 0) it.setAmount(1);
-            set(v, slot, it, !c.money && items > 0 ? () -> showLater(v, c) : null);
+            set(v, slot, it, opens ? () -> showLater(v, c) : null);
             slot++;
         }
         List<String> lore = new ArrayList<>();
         lore.add("<gray>물건 <white>" + String.format("%,d", s.items()) + "개");
         lore.add("<gray>모은 때 <white>" + m.date(s.at()) + (s.online() ? " <green>(접속 중)" : " <gray>(접속 안 함: 저장 파일)"));
         lore.add("<dark_gray>값 = 상점 매입 기준가 × 개수. 상점이 안 사는 것은 개수만.");
+        lore.add("<dark_gray>팔레트는 수출항 값, 회사는 공장 안 물건 · 금고만.");
         lore.add("<dark_gray>장신구는 개수만 셈 (값 없음).");
         lore.add("<dark_gray>셜커 상자·꾸러미·가방 안도 한 겹까지 셈.");
         lore.add("<dark_gray>읽기 전용: 아무것도 꺼낼 수 없음.");

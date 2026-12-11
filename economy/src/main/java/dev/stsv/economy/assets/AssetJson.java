@@ -97,9 +97,11 @@ public final class AssetJson {
             j.o().put("id", c.id()).put("name", c.ko).put("money", c.money).put("value", p.value()).put("items", p.items())
                     .put("unpriced", p.unpriced()).put("checked", p.checked()).put("checkedText", date.apply(p.checked()))
                     .put("note", p.note()).put("boxes", p.boxes().size());
-            if (c.money) {
+            // money: its lines; 회사: its places summed (입고 · 가공 중 · 출고 · 금고 · 보증금)
+            List<Assets.Line> sums = c.money ? p.lines() : c == Assets.Category.COMPANY ? CompanyLines.summary(p.boxes()) : null;
+            if (sums != null) {
                 j.key("lines").a();
-                for (Assets.Line l : p.lines()) j.o().put("name", l.name()).put("value", l.value()).close();
+                for (Assets.Line l : sums) j.o().put("name", l.name()).put("value", l.value()).close();
                 j.close();
             }
             j.close();

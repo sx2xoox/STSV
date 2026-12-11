@@ -180,7 +180,7 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
     /** the boxes on each company's pallet spot (not saved) */
     private final Map<UUID, List<org.bukkit.entity.Display>> stacks = new HashMap<>();
     private final Set<UUID> dirty = new java.util.HashSet<>();
-    private Map<String, Double> base = Map.of();
+    private volatile Map<String, Double> base = Map.of();
     private Map<String, Set<String>> mixable = Map.of();
 
     record Pos(String world, int x, int y, int z) {
@@ -255,18 +255,20 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         spec = FactorySpec.parse(eco.data("factory.yml"), problems);
         problems.forEach(p -> eco.getLogger().warning("[factory.yml] " + p));
         carriers = Set.copyOf(eco.data("factory.yml").getStringList("carriers"));
-        base = FactorySpec.withReference(new HashMap<>(FactorySpec.bases(eco.shop().catalog())), eco.data("jobs.yml"));
+        // built whole, then set: the assets thread reads it (goodsValue, stockValue)
+        Map<String, Double> b = FactorySpec.withReference(new HashMap<>(FactorySpec.bases(eco.shop().catalog())), eco.data("jobs.yml"));
         var imp = eco.data("factory.yml").getConfigurationSection("import");
         importValue = imp == null ? 100_000 : Math.max(1000, imp.getLong("value", 100_000));
         importPrice = imp == null ? 0.9 : Math.clamp(imp.getDouble("price", 0.9), 0.1, 5);
         importShare = imp == null ? 0.8 : Math.clamp(imp.getDouble("share", 0.8), 0, 1);
         importNear = imp == null ? 64 : Math.max(8, imp.getInt("near", 64));
-        base.put(IMPORT, (double) importValue);
-        base.put(OLD_IMPORT, (double) importValue * FactoryWork.LEGACY_CRATES);
+        b.put(IMPORT, (double) importValue);
+        b.put(OLD_IMPORT, (double) importValue * FactoryWork.LEGACY_CRATES);
         List<String> partProblems = new ArrayList<>();
         parts = Parts.parse(eco.data("factory.yml").getConfigurationSection("parts"), partProblems);
         partProblems.forEach(x -> eco.getLogger().warning("[factory.yml] " + x));
-        for (Parts.Part pt : parts.all().values()) if (pt.value() > 0) base.putIfAbsent(pt.id(), (double) pt.value());
+        for (Parts.Part pt : parts.all().values()) if (pt.value() > 0) b.putIfAbsent(pt.id(), (double) pt.value());
+        base = b;
         DockGoods goods = DockGoods.of(eco.machines().specs(), eco.shop().catalog(), 1);
         Map<String, Set<String>> m = new HashMap<>();
         for (FactorySpec.Kind k : spec.kinds().values()) m.put(k.job(), FactorySpec.mixable(k, eco.machines().specs(), goods));
@@ -300,6 +302,54 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
 
     CompanyStore store() {
         return store;
+    }
+
+    /**
+     * 관리자 자산: what a boss's companies (1공장 · 2공장) hold now, as copies. Main thread (the companies change there);
+     * valued afterwards on the assets thread.
+     */
+    public List<CompanyGoods> goods(UUID boss) {
+        List<CompanyGoods> out = new ArrayList<>();
+        for (Company c : companies.values()) {
+            if (!boss.equals(c.boss)) continue;
+            Map<String, Integer> stock = new java.util.TreeMap<>(), rack = new java.util.TreeMap<>(), forks = new java.util.TreeMap<>();
+            List<CompanyGoods.Making> making = new ArrayList<>();
+            for (int i = 1; i <= 3; i++) {
+                FactoryWork w = c.line(i);
+                w.stock.forEach((id, n) -> stock.merge(id, n, Integer::sum));
+                w.rack.forEach((id, n) -> rack.merge(id, n, Integer::sum));
+                if (w.busy()) making.add(new CompanyGoods.Making(i, spec.productName(c.job, w.loaded), FactorySpec.palletId(c.job, w.loaded, 1),
+                        w.value, w.processed, w.batches));
+            }
+            // on the forks: out of the 적재 임시 보관 already (line 1's own, LINE1, is still the line's)
+            for (Carry k : carries.values()) {
+                if (k.company != c) continue;
+                for (String id : k.loads) if (!id.equals(LINE1)) forks.merge(id, 1, Integer::sum);
+            }
+            long deposits = 0;
+            for (Contracts.Deal d : c.deals) deposits += d.deposit();
+            HallLayout.Site s = c.site;
+            out.add(new CompanyGoods(c.name, c.second(), s == null ? null : s.world(), s == null ? 0 : s.x(), s == null ? 0 : s.y(),
+                    s == null ? 0 : s.z(), stock, rack, new java.util.TreeMap<>(c.hold), new java.util.TreeMap<>(c.pile), forks, making,
+                    c.vault, deposits, c.deals.size()));
+        }
+        return out;
+    }
+
+    /**
+     * 관리자 자산: the worth of one factory good the shop does not buy, 0 for anything else. A pallet: what a 수출항 pays for
+     * it (its export value × export.ratio, no contract bonus); a 수입 원자재 상자 and a 회사 부품: their 원료값.
+     */
+    public double goodsValue(String id) {
+        if (id == null) return 0;
+        if (FactorySpec.pallet(id) != null) return spec.exportValue(id, base) * spec.export().ratio();
+        if (id.equals(IMPORT) || id.equals(OLD_IMPORT) || parts.all().containsKey(id)) return base.getOrDefault(id, 0.0);
+        return 0;
+    }
+
+    /** 관리자 자산: a good in the 입고장 at what the office counts it (the shop's base, else the jobs.yml 거래 참고가). */
+    public double stockValue(String id) {
+        return base.getOrDefault(id, 0.0);
     }
 
     /** A pallet's 원료값 (its product's, whatever the quality), 0 when it is not one. */

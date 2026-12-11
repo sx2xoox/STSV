@@ -42,6 +42,7 @@ public final class Assets {
         MACHINE("직업 기계", "BLAST_FURNACE", false),
         TRAP("통발 · 가두리", "COD", false),
         VEHICLE("탈것 짐칸 · 지게", "MINECART", false),
+        COMPANY("회사", "PISTON", false),
         LAND_BOX("내 땅의 보관함", "CHEST", false),
         WILD_BOX("땅 밖 보관함 (직접 놓은 것)", "BARREL", false);
 

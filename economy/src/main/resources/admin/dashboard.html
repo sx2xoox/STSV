@@ -159,7 +159,7 @@ td.wrap,th.wrap{white-space:normal;min-width:180px}
   </div>
   </div>
   <div id="v-assets" hidden>
-    <div class="notice" id="anotice">값 = 상점 매입 기준가 × 개수 (상점이 안 사는 것은 개수만 셈). 장신구는 개수만 셈 (값 없음). 셜커 상자·꾸러미·장신구 가방 안은 한 겹까지 셈.
+    <div class="notice" id="anotice">값 = 상점 매입 기준가 × 개수 (상점이 안 사는 것은 개수만 셈, 팔레트는 수출항 값). 회사 = 공장 안 물건 (입고 · 가공 중 · 출고) 과 금고 · 계약 보증금, 공장 자체는 안 셈. 장신구는 개수만 셈 (값 없음). 셜커 상자·꾸러미·장신구 가방 안은 한 겹까지 셈.
       접속 안 한 사람의 인벤토리·엔더 상자는 저장 파일 기준. 땅의 보관함은 마지막으로 본 때 기준 (청크를 일부러 불러오지 않음).
       <b>땅 밖에 이 기능 전에 놓은 보관함은 누구 것인지 알 수 없어 빠집니다.</b></div>
     <div class="kpis" id="akpis"></div>
@@ -727,7 +727,7 @@ function render(x){
   var parts = x.parts.filter(function(p){ return p.value || p.items; });
   var t = "<div class='tablebox'><table><thead><tr><th class='l'>분류</th><th>가치 G</th><th>물건</th><th>값 없음</th><th class='l'>확인</th></tr></thead><tbody>"
     + (parts.length ? parts.map(function(p){
-      var sub = p.money && p.lines && p.lines.length > 1 ? "<div class='muted' style='font-size:12px'>" + p.lines.map(function(l){ return esc(l.name) + " " + g(l.value); }).join(" · ") + "</div>" : "";
+      var sub = p.lines && p.lines.length > (p.money ? 1 : 0) ? "<div class='muted' style='font-size:12px'>" + p.lines.map(function(l){ return esc(l.name) + " " + g(l.value); }).join(" · ") + "</div>" : "";
       return "<tr style='cursor:default'><td class='l wrap'><span class='name'>" + esc(p.name) + "</span>" + (p.boxes ? " <span class='muted'>" + p.boxes + "곳</span>" : "")
         + (p.note ? "<div class='muted' style='font-size:12px'>" + esc(p.note) + "</div>" : "") + sub + "</td><td><b>" + g(p.value) + "</b></td><td>"
         + (p.money ? "<span class='none'>-</span>" : g(p.items)) + "</td><td>" + (p.unpriced ? g(p.unpriced) : "<span class='none'>-</span>") + "</td><td class='l muted'>" + esc(p.checkedText) + "</td></tr>";
@@ -738,7 +738,7 @@ function render(x){
   var boxes = "<div class='tablebox'><table><thead><tr><th class='l wrap'>곳 · 좌표</th><th>가치 G</th><th>물건</th><th class='l'>마지막으로 본 때</th><th class='l wrap'>주요 물건</th></tr></thead><tbody>"
     + (x.boxes.length ? x.boxes.map(function(b){
       var coord = b.world === "?" ? "<span class='none'>들고 다님</span>" : esc(b.world) + " " + b.x + ", " + b.y + ", " + b.z;
-      return "<tr style='cursor:default'><td class='l wrap'>" + esc(b.kind) + (b.wild ? " <span class='flag'>땅 밖</span>" : "") + " <span class='muted'>" + esc(b.catName) + "</span><div style='font-size:12px'>" + coord + "</div></td><td><b>" + g(b.value) + "</b></td><td>" + g(b.items)
+      return "<tr style='cursor:default'><td class='l wrap'>" + esc(b.kind) + (b.wild ? " <span class='flag'>땅 밖</span>" : "") + " <span class='muted'>" + esc(b.catName) + "</span><div style='font-size:12px'>" + coord + "</div></td><td><b>" + g(b.value) + "</b></td><td>" + (b.items ? g(b.items) : "<span class='none'>-</span>")
         + "</td><td class='l muted'>" + esc(b.seenText) + "</td><td class='l wrap muted'>" + (b.top ? b.top.map(function(t){ return esc(t.name) + " ×" + t.count; }).join(", ") : "") + "</td></tr>";
     }).join("") : "<tr><td colspan='5' class='empty'>없음</td></tr>") + "</tbody></table></div>"
     + (x.boxCount > x.boxes.length ? "<div class='sub'>가치가 큰 " + x.boxes.length + "곳만 (모두 " + x.boxCount + "곳). 모두 보기: 게임에서 /관리자 자산 " + esc(x.name) + "</div>" : "");

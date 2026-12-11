@@ -7,6 +7,7 @@ import dev.stsv.economy.EcoModule;
 import dev.stsv.economy.EcoPlugin;
 import dev.stsv.economy.auction.Auction;
 import dev.stsv.economy.calendar.DailyListener;
+import dev.stsv.economy.factory.CompanyGoods;
 import dev.stsv.economy.land.Land;
 import dev.stsv.economy.util.Days;
 import org.bukkit.Bukkit;
@@ -48,8 +49,8 @@ import java.util.logging.Level;
  * 관리자 자산 (README "관리자 자산"): everything a player owns, in one place, for the admins: money (balance, escrow, cheques,
  * shares, land, chips), the items on them and in their ender chest (online: live; offline: their saved file, read on the
  * assets thread, never written), what the server keeps for them (mail, listings, auctions, accessories and bags, machines,
- * traps, vehicle beds, a 지게, an inventory kept aside in the tutorial or a minigame) and the containers in the world that
- * are theirs ({@link Containers}).
+ * traps, vehicle beds, a 지게, an inventory kept aside in the tutorial or a minigame), what their companies hold (the goods
+ * inside the factory and its money, {@link CompanyLines}) and the containers in the world that are theirs ({@link Containers}).
  *
  * <p>Lag: the main thread only copies (an online player's inventory, a loaded container's items), in steps of a
  * {@link TickBudget} (config admin-assets.tick-budget-ms per tick); reading files, valuing, encoding and the database run
@@ -153,7 +154,7 @@ public final class AssetModule extends EcoModule implements DailyListener {
             }));
         }, 20L * 60 * 3);
         core.admin().add(EcoPlugin.ADMIN_OWNER, "자산", "<플레이어> | 순위 [개수] | 갱신 | 상태",
-                "관리자 자산: 플레이어가 가진 모든 것 (돈, 인벤토리·엔더 상자 (접속 안 했으면 저장 파일), 우편함, 거래소·경매, 장신구·가방, 기계, 통발, 탈것 짐칸, 땅과 직접 놓은 보관함). 읽기 전용",
+                "관리자 자산: 플레이어가 가진 모든 것 (돈, 인벤토리·엔더 상자 (접속 안 했으면 저장 파일), 우편함, 거래소·경매, 장신구·가방, 기계, 통발, 탈것 짐칸, 회사 (공장 안 물건 · 금고), 땅과 직접 놓은 보관함). 읽기 전용",
                 this::command, this::complete);
     }
 
@@ -263,12 +264,63 @@ public final class AssetModule extends EcoModule implements DailyListener {
     // Prices
     // ------------------------------------------------------------------------------------------
 
-    /** shop.yml sell base of an item (0: the shop does not buy it). The same reference price as the 관리자 성적 job split. */
+    /**
+     * shop.yml sell base of an item (0: the shop does not buy it). The same reference price as the 관리자 성적 job split. A
+     * factory good the shop does not buy (a pallet, a 수입 원자재 상자, a 회사 부품) at what the factory counts it
+     * ({@link dev.stsv.economy.factory.FactoryModule#goodsValue}), wherever it is.
+     */
     double unit(String key) {
         var shop = eco.shop();
         if (shop == null) return 0;
+        double ratio = eco.getConfig().getDouble("admin-assets.value-ratio");
         var e = shop.catalog().sell().get(key);
-        return e == null ? 0 : e.base() * eco.getConfig().getDouble("admin-assets.value-ratio");
+        if (e != null) return e.base() * ratio;
+        var f = eco.factory();
+        return f == null ? 0 : f.goodsValue(key) * ratio;
+    }
+
+    /** A company's goods: the 입고장 at the office's own count (the shop's, else the jobs.yml 거래 참고가), pallets as anywhere. */
+    private CompanyLines.Prices companyPrices() {
+        var f = eco.factory();
+        double ratio = eco.getConfig().getDouble("admin-assets.value-ratio");
+        Map<String, ItemStack> made = new HashMap<>();
+        return new CompanyLines.Prices() {
+            @Override
+            public double stock(String id) {
+                double u = unit(id);
+                return u > 0 || f == null ? u : f.stockValue(id) * ratio;
+            }
+
+            @Override
+            public double pallet(String id) {
+                return unit(id);
+            }
+
+            private ItemStack make(String id) {
+                return made.computeIfAbsent(id, k -> {
+                    try {
+                        return dev.stsv.economy.util.Items.create(k, 1).orElse(null);
+                    } catch (RuntimeException e) {
+                        return null;
+                    }
+                });
+            }
+
+            @Override
+            public String name(String id) {
+                ItemStack it = make(id);
+                return it == null ? id : ItemLines.name(it, id);
+            }
+
+            @Override
+            public Object item(String id, int count) {
+                ItemStack it = make(id);
+                if (it == null) return null;
+                ItemStack c = it.clone();
+                c.setAmount(Math.clamp(count, 1, Math.max(1, c.getMaxStackSize())));
+                return c;
+            }
+        };
     }
 
     private ItemLines lines() {
@@ -282,7 +334,7 @@ public final class AssetModule extends EcoModule implements DailyListener {
     /** What is read on the main thread: money, and an online player's items (copies). */
     record Live(UUID id, String name, boolean online, long at, long balance, long bids, long deposits, long escrow, long issued,
                 long stocks, long landSpent, long landVault, long chips, ItemStack[] inv, ItemStack cursor, ItemStack[] ender,
-                List<String> kept, ItemStack[] worn, Path world) {}
+                List<String> kept, ItemStack[] worn, List<CompanyGoods> companies, Path world) {}
 
     private Live live(UUID u) {
         long now = System.currentTimeMillis();
@@ -310,11 +362,12 @@ public final class AssetModule extends EcoModule implements DailyListener {
                 if (v != null) kept.add(v);
             }
         }
+        List<CompanyGoods> companies = eco.factory() == null ? List.of() : eco.factory().goods(u);
         Path world = Bukkit.getWorlds().isEmpty() ? null : Bukkit.getWorlds().getFirst().getWorldFolder().toPath();
         return new Live(u, p != null ? p.getName() : null, p != null, now, core.economy().balance(u), bids, deposits, escrow,
                 core.economy().store().outstanding(u), eco.stocks() == null ? 0 : Math.round(eco.stocks().value(u)),
                 eco.land() == null ? 0 : eco.land().store().spent(u), own == null ? 0 : own.vault,
-                eco.hwatu() == null ? 0 : eco.hwatu().worth(u), inv, cursor, ender, kept, worn, world);
+                eco.hwatu() == null ? 0 : eco.hwatu().worth(u), inv, cursor, ender, kept, worn, companies, world);
     }
 
     private static ItemStack[] copy(ItemStack[] in) {
@@ -552,6 +605,10 @@ public final class AssetModule extends EcoModule implements DailyListener {
         }
         boxes.put(Assets.Category.VEHICLE, vehicles);
         notes.put(Assets.Category.VEHICLE, "짐칸·지게: 마지막 저장 기준 (탈것 자체는 상점 값이 없으면 개수만)");
+
+        // the companies: what is inside the factories now (not the factory itself)
+        boxes.put(Assets.Category.COMPANY, CompanyLines.boxes(l.companies(), companyPrices(), now));
+        notes.put(Assets.Category.COMPANY, "지금 모습. 공장 안 물건만 셈 (공장 자체는 안 셈): 입고장 원료는 원료값, 다 만든 팔레트는 수출항 값, 가공 중인 팔레트는 넣은 원료값, 금고 · 계약 보증금은 그대로");
 
         // containers in the world
         List<Assets.Box> land = new ArrayList<>(), wild = new ArrayList<>();
