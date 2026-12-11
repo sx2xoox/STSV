@@ -337,6 +337,26 @@ public record FactorySpec(Found found, long upkeep, Work work, Export export, Ma
         return base;
     }
 
+    /**
+     * A pallet item's description brought up to today's (an item keeps the words it was made with: 3.175.0 lowered the 모듬
+     * sizes and pallets kept saying the old 10만): the maker line on top ("[회사] 제조") kept, the rest today's. Null when it
+     * already says that (as text).
+     */
+    public static <T> List<T> freshLore(List<T> have, List<T> today, java.util.function.Function<T, String> text) {
+        List<T> want = new ArrayList<>();
+        if (!have.isEmpty()) {
+            String top = text.apply(have.get(0));
+            if (top.startsWith("[") && top.endsWith("] 제조")) want.add(have.get(0));
+        }
+        want.addAll(today);
+        if (want.size() == have.size()) {
+            boolean same = true;
+            for (int i = 0; i < want.size() && same; i++) same = text.apply(want.get(i)).equals(text.apply(have.get(i)));
+            if (same) return null;
+        }
+        return want;
+    }
+
     /** A product's name for people: "농산 모듬 팔레트 (대)", "포장 쌀 팔레트". */
     public String productName(String job, Size size) {
         Kind k = kinds.get(job);

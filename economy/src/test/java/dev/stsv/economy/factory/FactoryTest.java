@@ -198,6 +198,46 @@ class FactoryTest {
         for (String id : ids) assertFalse(goods.buys(id), id);
     }
 
+    /**
+     * A pallet's description says what a 수출항 pays and what went in, at the prices the factory counts (FactoryModule.reload:
+     * the shop's base, jobs.yml 거래 참고가, 회사 부품 values). 3.175.0 lowered the 모듬 sizes and left the old numbers on the items.
+     */
+    @Test
+    void everyPalletSaysWhatThePortPaysAndWhatWentIn() {
+        FactorySpec s = spec();
+        Map<String, Double> base = FactorySpec.withReference(new HashMap<>(FactorySpec.bases(shop())), yaml("jobs.yml"));
+        for (Parts.Part pt : Parts.parse(yaml("factory.yml").getConfigurationSection("parts"), new ArrayList<>()).all().values()) {
+            if (pt.value() > 0) base.putIfAbsent(pt.id(), (double) pt.value());
+        }
+        YamlConfiguration items = yaml("items/factory.yml");
+        List<String> wrong = new ArrayList<>();
+        for (String id : s.palletIds()) {
+            String key = id.substring("economy:".length());
+            FactorySpec.Pallet p = FactorySpec.pallet(id);
+            String lore = String.join("\n", items.getStringList(key + ".lore"));
+            String pay = String.format("%,d", Math.round(s.exportValue(id, base) * s.export().ratio()));
+            String raw = String.format("%,d", s.raw(p.job(), p.size(), base));
+            if (!lore.contains("수출가 <gold>" + pay + " G</gold>") || !lore.contains("들어간 재료 값 " + raw + " G")) {
+                wrong.add(key + " → 수출가 " + pay + " · 재료 값 " + raw);
+            }
+        }
+        assertEquals(List.of(), wrong, "items/factory.yml pallet lore");
+    }
+
+    @Test
+    void anOldPalletGetsTodaysWordsAndKeepsItsMaker() {
+        List<String> today = List.of("수출가 27,000 G (수출항 기본 시세)", "들어간 재료 값 30,000 G · 수출항에서만 팔림", "트럭에 싣고 출발 터미널에서 봉인");
+        List<String> old = List.of("[하늘농산] 제조", "수출가 90,000 G (수출항 기본 시세)", "들어간 재료 값 100,000 G · 수출항에서만 팔림",
+                "트럭에 싣고 출발 터미널에서 봉인");
+        List<String> want = new ArrayList<>(List.of("[하늘농산] 제조"));
+        want.addAll(today);
+        assertEquals(want, FactorySpec.freshLore(old, today, x -> x), "maker kept, the prices today's");
+        assertNull(FactorySpec.freshLore(want, today, x -> x), "already today's: left alone");
+        assertEquals(today, FactorySpec.freshLore(old.subList(1, 4), today, x -> x), "no maker line (an admin's): just today's");
+        assertNull(FactorySpec.freshLore(today, today, x -> x));
+        assertEquals(today, FactorySpec.freshLore(List.of(), today, x -> x), "no words at all");
+    }
+
     @Test
     void exportPortPaysRawTimesMixedTimesQuality() {
         FactorySpec s = spec();

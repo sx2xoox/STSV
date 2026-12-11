@@ -1428,6 +1428,38 @@ public final class FactoryModule extends EcoModule implements DailyListener, dev
         }
     }
 
+    /** A player's own pallets say today's prices (pallets made before 3.194.0 said the 모듬 sizes of before 3.175.0). */
+    @EventHandler
+    public void onJoinFreshen(org.bukkit.event.player.PlayerJoinEvent e) {
+        freshen(e.getPlayer().getInventory());
+    }
+
+    /** Opening a chest (or any block's box) freshens its pallets and the player's own. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onOpenFreshen(org.bukkit.event.inventory.InventoryOpenEvent e) {
+        freshen(e.getPlayer().getInventory());
+        InventoryHolder h = e.getInventory().getHolder(false);
+        if (h instanceof Container || h instanceof org.bukkit.block.DoubleChest) freshen(e.getInventory());
+    }
+
+    /** Every pallet of this inventory with today's description (FactorySpec#freshLore), the maker line kept. */
+    private void freshen(Inventory inv) {
+        ItemStack[] all = inv.getContents();
+        for (int i = 0; i < all.length; i++) {
+            ItemStack it = all[i];
+            if (!isPallet(it)) continue;
+            List<Component> today = Items.create(Items.key(it), 1).map(x -> x.getItemMeta().lore()).orElse(null);
+            if (today == null) continue;
+            var meta = it.getItemMeta();
+            List<Component> want = FactorySpec.freshLore(meta.hasLore() ? meta.lore() : List.of(), today,
+                    c -> net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(c));
+            if (want == null) continue;
+            ItemStack fresh = it.clone();
+            fresh.editMeta(m -> m.lore(want));
+            inv.setItem(i, fresh);
+        }
+    }
+
     @EventHandler
     public void onHeld(PlayerItemHeldEvent e) {
         Carry c = carries.get(e.getPlayer().getUniqueId());
