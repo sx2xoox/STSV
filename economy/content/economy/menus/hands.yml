@@ -224,10 +224,10 @@ hand_tank:
       "off": { icon: stsv:gui/next_off, material: GRAY_DYE, name: "<dark_gray>마지막 페이지 ▶" }
 
 # 광차: 곳간과 같고, 아래 가운데는 다 꺼내기만. 자리표시자: {tier} · {fill}
-hand_cart:
+hand_ore_cart:
   title: "<#f0e2b0>광차 <#b9a6d6>· {tier} · {fill}"
   rows: 6
-  background: economy:gui/hand_cart
+  background: economy:gui/hand_ore_cart
   layout:
     - "I.......U"
     - "LLLLLLLLL"

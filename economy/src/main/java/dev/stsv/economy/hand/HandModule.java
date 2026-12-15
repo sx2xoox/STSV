@@ -68,7 +68,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class HandModule extends EcoModule {
 
     public static final String CHOOSE = "economy:staff_choose", LIST = "economy:hands", POST = "economy:hand_post",
-            GRANARY = "economy:hand_granary", TANK = "economy:hand_tank", CART = "economy:hand_cart";
+            GRANARY = "economy:hand_granary", TANK = "economy:hand_tank", CART = "economy:hand_ore_cart";
     public static final String FARM = "farm", FISH = "fish", MINE = "mine";
     /** a 창고 item's tier (kept when it is picked up) */
     public static final NamespacedKey TIER = new NamespacedKey("economy", "hand_bin_tier");

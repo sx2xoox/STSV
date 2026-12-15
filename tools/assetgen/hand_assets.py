@@ -21,7 +21,7 @@ sys.path.insert(0, str(HERE))
 REPO = HERE.parent.parent
 PACK = REPO / "economy" / "content" / "economy"
 BUILD = HERE / "build"
-MENUS = ("staff_choose", "hands", "hand_post", "hand_granary", "hand_tank", "hand_cart")
+MENUS = ("staff_choose", "hands", "hand_post", "hand_granary", "hand_tank", "hand_ore_cart")
 
 
 def models(only, render):
