@@ -431,6 +431,10 @@ fee2b7492ae43da26f77baa1e767d660c422bf92 economy/assets/economy/textures/entity/
 ffff2615ced66b5400637d5b02a5b892bf42e5e1 economy/assets/economy/textures/entity/bus/haenyeo_2.png
 8119912974efb45232a7ac9f240d575e3a0a1ddb economy/assets/economy/textures/entity/bus/haenyeo_3.png
 a593266c0e23476d442e5ea6acae303029f5dc39 economy/assets/economy/textures/entity/bus/haenyeo_s1.png
+c15bb746118cc3fa73e4263313030e1aec11b2cb economy/assets/economy/textures/entity/bus/hand_farm_1.png
+94ceb431ecb196ab5182d5ec881b10f1470f0371 economy/assets/economy/textures/entity/bus/hand_farm_2.png
+6d9d41fa0578f75a05577707cc6fc55b4562208b economy/assets/economy/textures/entity/bus/hand_fish_1.png
+e7ff4d32abe668c353009961209621b921b05658 economy/assets/economy/textures/entity/bus/hand_fish_2.png
 497c1701bcae1caa1f7a47ee56905736458f6490 economy/assets/economy/textures/entity/bus/hiker_1.png
 f777480e25a70142f3fbc6990fa0f3f517931c91 economy/assets/economy/textures/entity/bus/hiker_2.png
 be8a7aa6d87f8bf3a4c4a1294cdc51629ad570cd economy/assets/economy/textures/entity/bus/hiker_3.png
@@ -679,6 +683,10 @@ e834cc4cef8f9c23278723385244cc994a3ba75c economy/assets/economy/textures/gui/fac
 de3384097a90f85351102c54c568c30956e9f2be economy/assets/economy/textures/gui/factory_pack.png
 0be561b51a2e93c730dc2b2da967fa9b7e986976 economy/assets/economy/textures/gui/factory_rack.png
 32eba8584aff9b9ecf990fda9863d21b3c41d0de economy/assets/economy/textures/gui/factory_stock.png
+8a2808e839fd1d1ed14587e8358ebefcc7b7d1fd economy/assets/economy/textures/gui/hand_granary.png
+0d2e1edef20674d0aca718550e03aff5df50b067 economy/assets/economy/textures/gui/hand_post.png
+8a2808e839fd1d1ed14587e8358ebefcc7b7d1fd economy/assets/economy/textures/gui/hand_tank.png
+8a2808e839fd1d1ed14587e8358ebefcc7b7d1fd economy/assets/economy/textures/gui/hands.png
 0c0cd3064270ccd440ad060bb0140de9117a6b60 economy/assets/economy/textures/gui/hub.png
 57c2456f1faf6fdf171719b00fdf66bdf96d0b37 economy/assets/economy/textures/gui/hub.png
 5a393460dbf17b1b8c1a7d32e1284fbc78c1dab2 economy/assets/economy/textures/gui/hub.png
@@ -786,6 +794,7 @@ cfa9aa0d8f7b0949ca80e6e01159e7677601d047 economy/assets/economy/textures/gui/sho
 77eb7584c89b16d756a1f60354219975d2fcf0e8 economy/assets/economy/textures/gui/shop_sell.png
 13006a65b2b4356186afc790eef4be315fbd24ea economy/assets/economy/textures/gui/shop_sell_items.png
 8e865ee36e47d01d49b3d7dcb53ef01f7162b92a economy/assets/economy/textures/gui/shop_sell_items.png
+f23d6f61540ec71a7bd6038dad4d9bdbec5903c8 economy/assets/economy/textures/gui/staff_choose.png
 8dc672b4c13d6d8e23fe4076d765a298f65a7a4d economy/assets/economy/textures/gui/stall.png
 571acb346ca90a73c4a88bb165189d4ba1ca8be1 economy/assets/economy/textures/gui/stock.png
 60e04ba21a07c1ec139206e50cc34fb980ab0209 economy/assets/economy/textures/gui/stock.png
@@ -1131,6 +1140,7 @@ c2ccd754f9dffe056d20a43e68a2f600da952b88 economy/guide/topics/shop.yml
 66142fc56e112fe688709b36e782cf60ab1731c6 economy/guide/topics/stocks.yml
 719c022201812d1ba14c9bd0f350016eb4d46095 economy/guide/topics/trade.yml
 95793403d9fa2eef3d1062e804928101448f17b4 economy/guide/topics/trade.yml
+343c485497cf574d4f9bbf0ebb01281f8754d783 economy/hands.yml
 009cf1a2e7dd4dd3ea0fba35d0376dacb16dd109 economy/hwatu.yml
 0d94f0d3f80a8da2a4e875229ed3a79db21b89e9 economy/hwatu.yml
 27a7816a77e6035d309cdcc8c259830d02df643c economy/hwatu.yml
@@ -1185,6 +1195,7 @@ b738f86a0e1eaa2e47f8121340a724f99f3b1c42 economy/items/freight.yml
 9236136c724d7ca25d4a287c785edbf050ee3a2a economy/items/gamble.yml
 9c91be0068f387f78ca7e27519372daea57ea120 economy/items/gamble.yml
 bcbabd606438501df6098af7667fbf6481294075 economy/items/gamble.yml
+4a6ee8c31fd303e44f9bbeac529fb46ad68f458e economy/items/hands.yml
 135c895c5547bf3e019387d20b48d36496f81129 economy/items/hwatu.yml
 5f9b925f1007f30c9ab94da3f98f7cd982b17d73 economy/items/hwatu.yml
 0139400d76c3e775ec51758bb73d89cdbdbad4f7 economy/items/jobs.yml
@@ -1350,6 +1361,7 @@ a7ca32e504bf9af0fccf145639a8451d445b6e4d economy/menus/freight.yml
 c8dce0037d74f7206967e026a94cd998129aca05 economy/menus/freight.yml
 cc8e522007ac86902685d630b9cf88849d572f31 economy/menus/guide.yml
 e14636b852c3167da6b881bfdccb32f4f5da6f04 economy/menus/guide.yml
+dfdd17cc2a8d336e299dd2d37f5ccf9a61b79661 economy/menus/hands.yml
 047f4b387dbfa41d15112c4116149ca42d3e8c60 economy/menus/hub.yml
 0d095d7dd105e9d7eed4e6473a968a74c3a6afda economy/menus/hub.yml
 19afcc63cda04b9bf10861fbc361bf8b824a545d economy/menus/hub.yml
@@ -1696,6 +1708,7 @@ fb45cb2373758eabdaa0d54c254a5ebc269e0c56 economy/models/factory_sofa_smart.bbmod
 0785a39cf02c693e38b637874797fc8ccad49f0f economy/models/factory_stock_rack.bbmodel
 bcb45b07600258cf4396ccfc57c4509cbd58393e economy/models/factory_stock_rack.bbmodel
 f272803a08f2cb61549b6f42f6621bdcb4e66c41 economy/models/factory_stock_rack.bbmodel
+ba7a37e5deb7787a7d0f20626ef9e6996a67cbc0 economy/models/farm_office.bbmodel
 9e0f3d4cd9e9d0cdc033c416c4442d3096daecaa economy/models/fish_bench_0.bbmodel
 f0a275abb4915dc23710177e1b97da4362e2bd01 economy/models/fish_bench_1.bbmodel
 7b53bf8e4b64b877cc1074c441b93fc17694f898 economy/models/fish_bench_2.bbmodel
@@ -1706,8 +1719,14 @@ a76365b8c9d33dfbbebcff705c3f8ed594d98d44 economy/models/fish_bench_4.bbmodel
 2fee8a741d5b51087b5b0487cce0e3742fa12ba1 economy/models/fish_pen.bbmodel
 fcdf67107388beed9bead52ec8da843708c7b2ad economy/models/fish_pen.bbmodel
 2edf41c75712bf8257093f4916e403c19912f7b9 economy/models/fish_tank.bbmodel
+ac454cb4a7c149ae2c77c3bb703951f1632e7c42 economy/models/fish_tank_0.bbmodel
+39f3cca6d9abd83068f40ee8b29bcade64df5962 economy/models/fish_tank_1.bbmodel
+9929fc1c71b96268a1951ad4c2992075a5f0507e economy/models/fish_tank_2.bbmodel
+a46f1705a4ae342159fac5055bbf94c4c41bd47c economy/models/fish_tank_3.bbmodel
+cdbdc42fe499f912dbb0e2ec5a581b82e983f6ee economy/models/fish_tank_4.bbmodel
 67e919075de2639b665cf3fe9e395d1e43dbb04c economy/models/fish_trap.bbmodel
 7e715a654939867caaad0e61b859bad5877eb63f economy/models/fish_trap.bbmodel
+be84719aac40d4c27f3daa58ee9df5483ab58f55 economy/models/fishing_spot.bbmodel
 c99adc99c4c43c3217646e272707fe1eb46b5cc0 economy/models/forge_0.bbmodel
 d235285879f7edfa4f59e318a950c42c0126cbf0 economy/models/forge_0.bbmodel
 edaeb6d9c4ef9daf946fb7988e60d275bd9e49a3 economy/models/forge_0.bbmodel
@@ -1835,6 +1854,11 @@ f821aeaaf6d0b113bccf63152e16f2042e79ff2a economy/models/gem_bench_wheel_3.bbmode
 e81c481c59e072385ab0e7b460ad7bd6e00a8f3e economy/models/golden_wheat_1.bbmodel
 ddd1c89956ac7813583943365bb822b56ff69330 economy/models/golden_wheat_2.bbmodel
 8e0779e60bd8d0f718b2faf4be0af4e2b4e2ade9 economy/models/golden_wheat_3.bbmodel
+23b0db6ec5aa1c4dfd0b82b7dfb24bbc8b7e0c78 economy/models/granary_0.bbmodel
+2c9e71fb51642b2bf1067e62f5be5e744e837d59 economy/models/granary_1.bbmodel
+aeb816ff97d5577bc300784a102b5d2200bccb8f economy/models/granary_2.bbmodel
+69d59ea08220ef19a4463895eac28ffeba7e2f88 economy/models/granary_3.bbmodel
+278219c7fd63efb0023e9f0cd05ae02996fe9442 economy/models/granary_4.bbmodel
 523bc366b81da3a47f0b2a187485ef2907b78450 economy/models/grape_0.bbmodel
 80c182aa730eab7c94d1be2dea4193b918e71a22 economy/models/grape_0.bbmodel
 ab5f22795ee87bc59edf81d173b4e31ddb3f0f3d economy/models/grape_0.bbmodel
