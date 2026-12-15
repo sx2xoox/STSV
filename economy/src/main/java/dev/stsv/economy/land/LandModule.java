@@ -247,7 +247,7 @@ public final class LandModule extends EcoModule implements DailyListener {
     }
 
     /** Nobody of this land has come for the absent days: only its 금고 pays, no free chunks. */
-    boolean empty(Land l) {
+    public boolean empty(Land l) {
         return !l.server() && rules.empty(lastSeen(l), now());
     }
 

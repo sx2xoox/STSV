@@ -95,6 +95,7 @@ public final class EcoPlugin extends JavaPlugin {
     private dev.stsv.economy.hwatu.HwatuModule hwatu;
     private dev.stsv.economy.store.StoreModule store;
     private dev.stsv.economy.staff.StaffModule staff;
+    private dev.stsv.economy.hand.HandModule hands;
 
     public static EcoPlugin get() {
         return instance;
@@ -154,6 +155,7 @@ public final class EcoPlugin extends JavaPlugin {
         add(people = new dev.stsv.economy.people.PeopleModule(this));   // after the bus: its people are the bus's passengers
         add(store = new dev.stsv.economy.store.StoreModule(this));   // after the bus and the people: its customers are theirs
         add(staff = new dev.stsv.economy.staff.StaffModule(this));   // the factory's workers (the old 기사 table)
+        add(hands = new dev.stsv.economy.hand.HandModule(this));   // 일꾼: after the land, jobs, fish and staff (it reads them)
         add(guide = new dev.stsv.economy.guide.GuideModule(this));
         add(secrets = new dev.stsv.economy.secret.SecretModule(this));   // after what the secrets hide in (stocks, mail, machines, guide)
         add(hwatu = new dev.stsv.economy.hwatu.HwatuModule(this));   // before the ranking: chips are part of net worth
@@ -312,6 +314,7 @@ public final class EcoPlugin extends JavaPlugin {
     public dev.stsv.economy.store.StoreModule store() { return store; }
     /** 직원, the former 기사: admin-only for now (null before it started) */
     public dev.stsv.economy.staff.StaffModule staff() { return staff; }
+    public dev.stsv.economy.hand.HandModule hands() { return hands; }
     public RequestModule requests() { return requests; }
     public dev.stsv.economy.stamp.StampModule stamps() { return stamps; }
     public dev.stsv.economy.mission.MissionModule missions() { return missions; }

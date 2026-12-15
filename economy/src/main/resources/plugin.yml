@@ -47,7 +47,7 @@ commands:
     aliases: [company, factory]
     permission: stsv.economy.play
   직원:
-    description: 직원 (공장 일꾼 고용 · 숙소 · 해고, 3단계 공장부터)
+    description: 직원 (회사 직원 · 일꾼 고르기)
     aliases: [staff]
     permission: stsv.economy.play
   버스:

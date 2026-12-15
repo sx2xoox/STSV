@@ -1,0 +1,201 @@
+# /직원 → 먼저 고르는 화면: [회사 직원] (3단계 공장부터, 공장 직원 화면 그대로) · [일꾼] (땅이 있으면 누구나).
+# 큰 버튼 둘 (art: 16x16 그림, label: 아래 글씨). 배경은 tools/assetgen/hand_assets.py 가 이 배치로 그림
+staff_choose:
+  title: "<#f0e2b0>직원"
+  rows: 3
+  background: economy:gui/staff_choose
+  layout:
+    - ".CCC.HHH."
+    - ".CCC.HHH."
+    - ".CCC.HHH."
+  buttons:
+    C:
+      action: "hand:company"
+      icon: stsv:gui/blank
+      material: IRON_BLOCK
+      art: economy:factory_blueprint
+      label: "회사 직원"
+      name: "<white>회사 직원"
+    H:
+      action: "hand:hands"
+      icon: stsv:gui/blank
+      material: WHEAT
+      art: stsv:scarecrow_icon
+      label: "일꾼"
+      name: "<green>일꾼"
+
+# 일꾼 목록 (한 명에 한 칸, 쉬프트 + 우클릭 두 번 = 내보내기). 위 = 안내 · 고용, 아래 = 숙소 늘리기 · 농사 세트 · 낚시 세트 ·
+# 뒤로. 고용 · 숙소 · 세트는 두 번 클릭해 확정. 자리표시자: {have} 일꾼 수 · {all} 숙소 칸
+hands:
+  title: "<#f0e2b0>일꾼 <#b9a6d6>· {have}/{all}"
+  rows: 6
+  background: economy:gui/hands
+  layout:
+    - "I.......S"
+    - "LLLLLLLLL"
+    - "LLLLLLLLL"
+    - "LLLLLLLLL"
+    - "LLLLLLLLL"
+    - "R..F.G..B"
+  list: L
+  buttons:
+    I:
+      action: "hand:info"
+      icon: economy:gui/checklist
+      material: BOOK
+      name: "<white>일꾼은"
+    S:
+      action: "hand:hire"
+      icon: stsv:gui/coins
+      material: EMERALD
+      name: "<gold>일꾼 고용"
+    R:
+      action: "hand:dorm"
+      icon: stsv:gui/house
+      material: RED_BED
+      name: "<yellow>숙소 늘리기"
+    F:
+      action: "hand:set:farm"
+      icon: economy:farm_office
+      material: HAY_BLOCK
+      name: "<#d9b77e>농사 일터 세트"
+    G:
+      action: "hand:set:fish"
+      icon: economy:fishing_spot
+      material: FISHING_ROD
+      name: "<#4fc3f7>낚시 일터 세트"
+    B:
+      action: "hand:back"
+      icon: economy:gui/back
+      material: ARROW
+      name: "<white>뒤로"
+
+# 일터 (농장 관리소 · 낚시 자리) 우클릭: 위 = 이 일터 · 여기서 일하는 일꾼 (클릭 두 번: 숙소로), 목록 = 숙소에서 쉬는 내 일꾼
+# (클릭: 여기 맡기기), 아래 = 창고 열기. 자리표시자: {post} 일터 이름
+hand_post:
+  title: "<#f0e2b0>{post}"
+  rows: 6
+  background: economy:gui/hand_post
+  layout:
+    - "I.......W"
+    - "LLLLLLLLL"
+    - "LLLLLLLLL"
+    - "LLLLLLLLL"
+    - "LLLLLLLLL"
+    - "....C...."
+  list: L
+  buttons:
+    I:
+      action: "hand:post-info"
+      icon: economy:gui/checklist
+      material: BOOK
+      name: "<white>{post} <gray>· {job}"
+    W:
+      action: "hand:worker"
+      icon: economy:gui/pick
+      material: ARMOR_STAND
+      name: "<white>일꾼"
+    C:
+      action: "hand:open-bin"
+      icon: stsv:gui/chest
+      material: CHEST
+      name: "<white>창고 열기"
+
+# 곳간: 목록 = 쌓인 작물 (클릭: 그 묶음 꺼내기), 위 = 정보 · 강화, 아래 = 이전 페이지 · 씨앗 꺼내기 · 다 꺼내기 · 다음 페이지.
+# 자리표시자: {tier} 강화 · {fill} 찬 칸/전체
+hand_granary:
+  title: "<#f0e2b0>곳간 <#b9a6d6>· {tier} · {fill}칸"
+  rows: 6
+  background: economy:gui/hand_granary
+  layout:
+    - "I.......U"
+    - "LLLLLLLLL"
+    - "LLLLLLLLL"
+    - "LLLLLLLLL"
+    - "LLLLLLLLL"
+    - "P..S.T..N"
+  list: L
+  buttons:
+    I:
+      action: "hand:bin-info"
+      icon: economy:gui/checklist
+      material: BOOK
+      name: "<white>곳간"
+    U:
+      action: "hand:upgrade"
+      icon: economy:gui/hammer
+      material: ANVIL
+      name: "<gold>강화"
+    S:
+      action: "hand:seeds"
+      icon: economy:gui/bag
+      material: WHEAT_SEEDS
+      name: "<white>씨앗 꺼내기"
+    T:
+      action: "hand:take-all"
+      icon: stsv:gui/take_off
+      material: HOPPER
+      name: "<white>다 꺼내기"
+    P:
+      action: page:prev
+      icon: stsv:gui/prev
+      material: ARROW
+      name: "<yellow>◀ 이전 페이지"
+      lore: ["<gray>{page} / {pages}"]
+      "off": { icon: stsv:gui/prev_off, material: GRAY_DYE, name: "<dark_gray>◀ 첫 페이지" }
+    N:
+      action: page:next
+      icon: stsv:gui/next
+      material: ARROW
+      name: "<yellow>다음 페이지 ▶"
+      lore: ["<gray>{page} / {pages}"]
+      "off": { icon: stsv:gui/next_off, material: GRAY_DYE, name: "<dark_gray>마지막 페이지 ▶" }
+
+# 어창: 곳간과 같고, 씨앗 대신 흔한 물고기 놓아주기 (켜면 흔한 물고기는 담지 않음). 자리표시자: {tier} · {fill} 마리/전체
+hand_tank:
+  title: "<#f0e2b0>어창 <#b9a6d6>· {tier} · {fill}마리"
+  rows: 6
+  background: economy:gui/hand_tank
+  layout:
+    - "I.......U"
+    - "LLLLLLLLL"
+    - "LLLLLLLLL"
+    - "LLLLLLLLL"
+    - "LLLLLLLLL"
+    - "P..R.T..N"
+  list: L
+  buttons:
+    I:
+      action: "hand:bin-info"
+      icon: economy:gui/checklist
+      material: BOOK
+      name: "<white>어창"
+    U:
+      action: "hand:upgrade"
+      icon: economy:gui/hammer
+      material: ANVIL
+      name: "<gold>강화"
+    R:
+      action: "hand:release"
+      icon: economy:gui/wave
+      material: WATER_BUCKET
+      name: "<white>흔한 물고기 놓아주기"
+    T:
+      action: "hand:take-all"
+      icon: stsv:gui/take_off
+      material: HOPPER
+      name: "<white>다 꺼내기"
+    P:
+      action: page:prev
+      icon: stsv:gui/prev
+      material: ARROW
+      name: "<yellow>◀ 이전 페이지"
+      lore: ["<gray>{page} / {pages}"]
+      "off": { icon: stsv:gui/prev_off, material: GRAY_DYE, name: "<dark_gray>◀ 첫 페이지" }
+    N:
+      action: page:next
+      icon: stsv:gui/next
+      material: ARROW
+      name: "<yellow>다음 페이지 ▶"
+      lore: ["<gray>{page} / {pages}"]
+      "off": { icon: stsv:gui/next_off, material: GRAY_DYE, name: "<dark_gray>마지막 페이지 ▶" }

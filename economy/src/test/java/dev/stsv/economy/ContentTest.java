@@ -292,8 +292,8 @@ class ContentTest {
         // 연마 진주, its 북어포 and the 9 goods of the fisher's own line among them), 12 old 손질대 goods (예전 물건: the shop buys them, nothing makes them), 6 job machines + the press, the
         // 통발 and the 가두리, 3 crates of catch (원양 조업: fish.yml net), 32 crop items (15 seeds, 17 harvests), 98 fish
         assertEquals(6, jobs.jobs().size());
-        assertEquals(6 + 8 + 158 + 12 + 7 + 12 + 7 + 2 + 3 + 32 + 98 + 4 + 1 + 12 + 1 + 18 + 21 + 50 + 63 + 23 + 139 + 6 + 4 + 1 + 161, ours.size(),
-                "6 finds + 8 specials + 158 goods + 12 4세대 goods + 7 4세대 materials + 12 old goods + 7 machines + 2 fishing gear + 3 crates of catch + 32 crop items + 98 fish (6 떼물고기) + 4 장신구 (the one base item, box, fragment, 용궁 상자) + 1 골드 스킨북 상자 + 12 버스 분실물 (10 kinds, a spoiled lunchbox, a keepsake ball) + 1 버스 선물 (배) + 18 숨은 비밀 물건 (13 + 족보, 빛바랜 사진, 페인트 조각, 삐삐, 삐삐의 편지) + 21 화투방 (섯다 패 20장 + 뒷면) + 50 도박장 (items/gamble.yml: 탁자 2, 소품 7, 패 21, 칩 5, 주사위, 사발, 주사위 컵, 버튼 11, 화이트보드) + 63 도박장 별관 (세븐 포커 · 바카라 테이블 2, 트럼프 53, 바카라 칩 3, 버튼 5) + 23 버스 손님이 든 물건 (items/bus.yml bus_hold_*: 닭과 날개 편 닭, 21가지) + 139 편의점 (items/store.yml: 가구 26, 상품 33, 상자 5, 소품 4, 지폐 · 동전 6, 버튼 20, 스캐너, 조끼; 3차: 발주 단말기, 신분증, 점장 · 야간 조끼; §17: 가구 상태 12, 손에 드는 것 11, 엎지른 음료 2단계 · 미끄럼 주의 · 열린 상자 5, 다시 버튼; 영수증 2; 마무리: 유리문, 24시 스티커, 장바구니 · 빈 바구니, 점검표) + 6 편의점 2차 (items/store_extra.yml: 권리증 3, 근무자가 받는 음식 3 (사탕, 바나나우유, 폐기 삼각김밥)) + 4 글자가 번진 종이 (items/newcomer.yml) + 1 직원 교본 (items/drivers.yml) + 161 회사 (items/factory.yml: 설계도, 공장 지게차, 팔레트 144 (중급 · 고급 48, 명품 36), 대형 카고 트럭 5 (디자인 5종), 수입 원자재 상자 + 예전 큰 상자, 회사 부품 2, 공정 화면 조각 6)");
+        assertEquals(6 + 8 + 158 + 12 + 7 + 12 + 7 + 2 + 3 + 32 + 98 + 4 + 1 + 12 + 1 + 18 + 21 + 50 + 63 + 23 + 139 + 6 + 4 + 1 + 161 + 4, ours.size(),
+                "6 finds + 8 specials + 158 goods + 12 4세대 goods + 7 4세대 materials + 12 old goods + 7 machines + 2 fishing gear + 3 crates of catch + 32 crop items + 98 fish (6 떼물고기) + 4 장신구 (the one base item, box, fragment, 용궁 상자) + 1 골드 스킨북 상자 + 12 버스 분실물 (10 kinds, a spoiled lunchbox, a keepsake ball) + 1 버스 선물 (배) + 18 숨은 비밀 물건 (13 + 족보, 빛바랜 사진, 페인트 조각, 삐삐, 삐삐의 편지) + 21 화투방 (섯다 패 20장 + 뒷면) + 50 도박장 (items/gamble.yml: 탁자 2, 소품 7, 패 21, 칩 5, 주사위, 사발, 주사위 컵, 버튼 11, 화이트보드) + 63 도박장 별관 (세븐 포커 · 바카라 테이블 2, 트럼프 53, 바카라 칩 3, 버튼 5) + 23 버스 손님이 든 물건 (items/bus.yml bus_hold_*: 닭과 날개 편 닭, 21가지) + 139 편의점 (items/store.yml: 가구 26, 상품 33, 상자 5, 소품 4, 지폐 · 동전 6, 버튼 20, 스캐너, 조끼; 3차: 발주 단말기, 신분증, 점장 · 야간 조끼; §17: 가구 상태 12, 손에 드는 것 11, 엎지른 음료 2단계 · 미끄럼 주의 · 열린 상자 5, 다시 버튼; 영수증 2; 마무리: 유리문, 24시 스티커, 장바구니 · 빈 바구니, 점검표) + 6 편의점 2차 (items/store_extra.yml: 권리증 3, 근무자가 받는 음식 3 (사탕, 바나나우유, 폐기 삼각김밥)) + 4 글자가 번진 종이 (items/newcomer.yml) + 1 직원 교본 (items/drivers.yml) + 161 회사 (items/factory.yml: 설계도, 공장 지게차, 팔레트 144 (중급 · 고급 48, 명품 36), 대형 카고 트럭 5 (디자인 5종), 수입 원자재 상자 + 예전 큰 상자, 회사 부품 2, 공정 화면 조각 6) + 4 일꾼 (items/hands.yml: 농장 관리소, 낚시 자리, 곳간, 어창)");
         assertEquals(7, machines.size());
         assertEquals(158 + 12 + 7, machines.values().stream().flatMap(x -> x.recipes().stream()).map(MachineSpec.Recipe::output).distinct().count());
         YamlConfiguration legacy = yaml("shop.yml");
@@ -460,6 +460,15 @@ class ContentTest {
             for (var g : shop.goods()) if (g.id().equals(id)) problems.add("the shop sells a factory item: " + id);
             makeable.add(id);
         }
+        // 일꾼 (items/hands.yml): each work's 일터 and 창고 come as a set from the /직원 → 일꾼 screen (hands.yml jobs); the shop trades neither
+        var hands = dev.stsv.economy.hand.HandSpec.parse(yaml("hands.yml"), problems);
+        for (String key : yaml("items/hands.yml").getKeys(false)) {
+            String id = "economy:" + key;
+            if (hands.jobs().values().stream().noneMatch(j -> j.post().equals(id) || j.bin().equals(id))) problems.add("no 일꾼 set has " + id);
+            if (shop.sell().containsKey(id)) problems.add("the shop buys a 일꾼 item: " + id);
+            for (var g : shop.goods()) if (g.id().equals(id)) problems.add("the shop sells a 일꾼 item: " + id);
+            makeable.add(id);
+        }
         for (String id : ours) if (!makeable.contains(id) && !oldGoods.contains(id)) problems.add("nobody can make " + id);
         for (String id : oldGoods) if (makeable.contains(id)) problems.add("an old good is made again: " + id + " (move it out of sell.legacy)");
         assertTrue(problems.isEmpty(), String.join("\n", problems));
@@ -496,7 +505,7 @@ class ContentTest {
         List<String> problems = new ArrayList<>();
         List<MenuSpec> menus = MenuSpec.loadAll(List.of(new ContentPack("economy", "economy", PACK)), problems);
         assertTrue(problems.isEmpty(), String.join("\n", problems));
-        assertEquals(51, menus.size());   // 공장 6 (투입 · 포장 · 입고장 · 출하 랙 · 수출 계약 게시판 · 사무실: theme factory); 직원 1 (목록: the people background; the one-worker screen went in 3.184.0, 해고 is on the list); 땅 3 (지도 · 구성원 · 금고); 주식 시장 정보 (the stocks background); 수첩 (the mail background); 점프맵 코스 고르기 removed with 점프맵; 도박장 칩 창 1 (the mail background; the old 화투방 방 목록 · 판 screens are gone: tables are played in the hall); 도장 (the people background); 버스 내비 and 길라잡이 share the mail background; the hub is 7 menus (the first screen, 4 category pages, 2 minigame pages); 장신구 4 (칸 · 공방 · 효과 · 분해); 인물 도감
+        assertEquals(56, menus.size());   // 일꾼 5 (/직원 고르기, 일꾼 목록, 일터, 곳간, 어창); 공장 6 (투입 · 포장 · 입고장 · 출하 랙 · 수출 계약 게시판 · 사무실: theme factory); 직원 1 (목록: the people background; the one-worker screen went in 3.184.0, 해고 is on the list); 땅 3 (지도 · 구성원 · 금고); 주식 시장 정보 (the stocks background); 수첩 (the mail background); 점프맵 코스 고르기 removed with 점프맵; 도박장 칩 창 1 (the mail background; the old 화투방 방 목록 · 판 screens are gone: tables are played in the hall); 도장 (the people background); 버스 내비 and 길라잡이 share the mail background; the hub is 7 menus (the first screen, 4 category pages, 2 minigame pages); 장신구 4 (칸 · 공방 · 효과 · 분해); 인물 도감
         for (MenuSpec m : menus) {
             // the button grid is mirror-symmetric, row by row (the machine's lanes are fixed by its code; their
             // empty cells hold arrows, so they read as full rows)
@@ -585,6 +594,13 @@ class ContentTest {
         for (java.time.DayOfWeek w : java.time.DayOfWeek.values()) if (!messages.contains("weekday." + w)) missing.add("weekday." + w);
         for (String w : List.of("night", "dawn", "dusk", "rain", "thunder", "fullmoon")) if (!messages.contains("codex.when." + w)) missing.add("codex.when." + w);
         for (int r = 1; r <= 3; r++) if (!messages.contains("stock.risk." + r)) missing.add("stock.risk." + r);
+        // 일꾼 (HandModule): each work's names and lists, the 창고 tiers
+        for (String j : List.of("farm", "fish")) {
+            for (String k : List.of("hand.bin.", "hand.post.", "hand.post-info.", "hand.set-lore.", "hand.bin-info.")) {
+                if (!messages.contains(k + j)) missing.add(k + j);
+            }
+        }
+        for (int t = 0; t <= dev.stsv.economy.hand.HandSpec.MAX_TIER; t++) if (!messages.contains("hand.tier." + t)) missing.add("hand.tier." + t);
         for (String r : List.of("market_buy", "market_cancel", "market_expired", "buy_order", "buy_order_return", "auction_unsold", "auction_win", "auction_cancel",
                 "trade", "trade_cancel", "stall_release", "stall_evicted", "mission", "mission_bonus")) {
             if (!messages.contains("mail.reason." + r)) missing.add("mail.reason." + r);

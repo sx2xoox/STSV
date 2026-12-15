@@ -6331,6 +6331,90 @@ def build_workers():
 
 
 # ---------------------------------------------------------------------------------------------
+# 일꾼 (HAND_NPCS, economy hands.yml jobs.<일>.looks): the hired hands who farm a 농장 관리소's chunk or fish at a 낚시 자리,
+# two looks a work (one wide, one slim)
+# ---------------------------------------------------------------------------------------------
+
+def hand_farm_1():
+    """농사 일꾼: a straw hat with a green band, a towel round the neck, a faded olive work shirt with rolled sleeves,
+    grey work trousers, cotton gloves, green rubber boots, a sunburnt grin"""
+    s, sk = Skin(), "bf8456"
+    head(s, sk, "2a2320", "short", brows="2a2320", mouth="7a3c34", extra=[straw_hat("4f7a34"), smile("7a3c34")])
+    O = C("7c8448")
+
+    def top(fc, x, y, w, h):
+        if fc == "front" and y == 0 and x in (3, 4):
+            return C(sk)
+        if fc == "front" and (x, y) in ((1, 3), (2, 3), (1, 4), (2, 4)):
+            return shade(O, 0.85)                       # the chest pocket
+        return O
+    body(s, top)
+    neck_towel("f4f2ea", "4a7ac8")(s)
+    arms(s, "7c8448", sk, sleeve=5, cuff="6a7238")
+    legs(s, "6a6e74", "2a2420", shoe_rows=1)
+    gloves(s, "ece6d2", cuff="b4aa90")
+    boots(s, "3a7a3a", rows=4, top="2e6230")
+    return s
+
+
+def hand_farm_2():
+    """농사 일꾼 (slim): a wide straw hat over a head towel, a pink long-sleeved shirt, flowery 토시, a flowery 몸빼,
+    rubber shoes"""
+    s, sk = Skin(slim=True), "d89c74"
+    head(s, sk, "2a1e1a", "bob", brows="3a2a22", mouth="b0504a", blush="e8907a", extra=[straw_hat("e85d8f")])
+    P = C("e89ab4")
+    body(s, lambda fc, x, y, w, h: C(sk) if fc == "front" and y == 0 and x in (3, 4) else P)
+    arms(s, "e89ab4", sk, sleeve=10, cuff="d07a98")
+    toshi(s, plaid("f4f0e0", "7ab8e8", "4a8ad8"), "4a8ad8")
+    mombbae(s, flowers("6a4a9a", "f2c8e8", "ffe08a", leaf="7fc98a"), "c83a3a")
+    gloves(s, "f2c22a", cuff="d8a418")
+    return s
+
+
+def hand_fish_1():
+    """낚시 일꾼: a navy knit cap, a stubbly chin, a grey sweatshirt under an orange rubber apron, black rubber boots up to
+    the knee, yellow rubber gloves"""
+    s, sk = Skin(), "c48a62"
+    head(s, sk, "1e1a18", "short", brows="1e1a18", mouth="7a3e36", extra=[stubble("5a4a3e"), beanie("2a3a5e", "1e2a48")])
+    G = C("8a9098")
+    body(s, lambda fc, x, y, w, h: C(sk) if fc == "front" and y == 0 and x in (3, 4) else G)
+    arms(s, "8a9098", sk, sleeve=9, cuff="6e747c")
+    legs(s, "34373f", "1a1a1e", shoe_rows=1)
+    apron(s, "f07a1e", "c85a10", pocket=False, bib=True, legs_rows=4)
+    gloves(s, "f2c22a", cuff="d8a418")
+    boots(s, "1a1a1e", rows=5, top="2e2e34")
+    return s
+
+
+def hand_fish_2():
+    """낚시 일꾼 (slim): a faded red cap over a ponytail, a navy windbreaker, a dark green rubber apron, white rubber
+    boots, blue rubber gloves"""
+    s, sk = Skin(slim=True), "e8b28c"
+    head(s, sk, "2a1e1a", "long", brows="3a2a22", mouth="b85a58", extra=[cap("b8423a", "8a2a24"), ponytail("2a1e1a", "f2c22a")])
+    N = C("2a3c66")
+    body(s, lambda fc, x, y, w, h: C("f2f0ea") if fc == "front" and y == 0 and x in (3, 4) else N)
+    arms(s, "2a3c66", sk, sleeve=10, cuff="1e2c4e")
+    legs(s, "3a3e48", "e8ecee", shoe_rows=1)
+    apron(s, "2e5a3e", "1e3a28", pocket=False, bib=True, legs_rows=4)
+    gloves(s, "3a7ad8", cuff="2a5aa8")
+    boots(s, "e8ecee", rows=5, top="cfd6da")
+    return s
+
+
+# the 일꾼 (economy hands.yml jobs.farm / jobs.fish looks): id -> fn
+HAND_NPCS = {"hand_farm_1": hand_farm_1, "hand_farm_2": hand_farm_2, "hand_fish_1": hand_fish_1, "hand_fish_2": hand_fish_2}
+
+
+def build_hands():
+    """id -> (skin image, slim) of the 일꾼 (HAND_NPCS)"""
+    out = {}
+    for nid, fn in HAND_NPCS.items():
+        sk = fn()
+        out[nid] = (sk.finish(), sk.slim)
+    return out
+
+
+# ---------------------------------------------------------------------------------------------
 # 수출 바이어 (BUYER_NPCS): the foreign buyers who drive to a factory to pick up a contract (economy factory.yml
 # contracts.visit.<나라>.skin), one a country; each in the clothes their country is known by
 # ---------------------------------------------------------------------------------------------
@@ -6998,6 +7082,8 @@ def main():
                     help="write only the 화물 직원 skins (clerk_*), and their preview sheet here if given, then stop")
     ap.add_argument("--workers", nargs="?", const="", metavar="SHEET",
                     help="write only the 공장 직원 skins (worker_*), and their preview sheet here if given, then stop")
+    ap.add_argument("--hands", nargs="?", const="", metavar="SHEET",
+                    help="write only the 일꾼 skins (hand_*), and their preview sheet here if given, then stop")
     ap.add_argument("--buyers", nargs="?", const="", metavar="SHEET",
                     help="write only the 수출 바이어 skins (buyer_*), and their preview sheet here if given, then stop")
     args = ap.parse_args()
@@ -7007,13 +7093,16 @@ def main():
     if args.workers is not None:
         write_clerks(args.workers or None, build_workers())
         return
+    if args.hands is not None:
+        write_clerks(args.hands or None, build_hands())
+        return
     if args.clerks is not None:
         write_clerks(args.clerks or None)
         return
     skins = build()
     shinies = build_shiny()
     OUT.mkdir(parents=True, exist_ok=True)
-    npcs = {**build_npcs(), **build_drivers(), **build_clerks(), **build_workers(), **build_buyers()}
+    npcs = {**build_npcs(), **build_drivers(), **build_clerks(), **build_workers(), **build_hands(), **build_buyers()}
     for key, (im, slim) in {**skins, **shinies, **npcs}.items():
         im.save(OUT / f"{key}.png")
         print(f"economy:entity/bus/{key}  {'slim' if slim else 'wide'}")

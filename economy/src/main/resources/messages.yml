@@ -1420,6 +1420,142 @@ staff:
   admin-list: "<gold>{player}</gold><gray> 님의 직원 {count}/{all}"
   admin-line: "<gray>#{id} <white>{name}</white> 속도 {speed} · 꼼꼼함 {care} · 행운 {luck}"
   admin-given: "<green>{player} 님에게 {name} 지급 <gray>(속도 {speed} · 꼼꼼함 {care} · 행운 {luck})"
+hand:
+  # 일꾼 (hand 모듈, hands.yml). 이름은 "일꾼 김씨" 꼴이라 뒤에 "가 · 는" 이 붙어요
+  name: "일꾼 {surname}씨"
+  label: "<white>{name} <gray>· {job} Lv{level}"
+  bin:
+    farm: "곳간"
+    fish: "어창"
+  post:
+    farm: "농장 관리소"
+    fish: "낚시 자리"
+  tier:
+    "0": "기본"
+    "1": "1강"
+    "2": "2강"
+    "3": "3강"
+    "4": "4강"
+  size-farm: "{n}칸"
+  size-fish: "{n}마리"
+  # 놓기 · 치우기
+  place-build: "<red>일터는 건축월드 내 땅에만 놓을 수 있어요."
+  place-land: "<red>내 땅(같이 쓰는 땅 포함)에만 놓을 수 있어요."
+  post-chunk: "<red>이 청크엔 벌써 일터가 있어요. <gray>(청크 하나에 하나)"
+  bin-chunk: "<red>이 청크엔 벌써 창고가 있어요. <gray>(청크 하나에 하나)"
+  post-water: "<red>물 바로 옆에 놓아 주세요."
+  not-yours: "<gray>{owner} 님의 일터예요."
+  bin-not-empty: "<red>안에 든 걸 다 꺼내야 치울 수 있어요."
+  post-lost: "<red>이 일터 정보가 없어요. 치웠다가 다시 놓아 주세요."
+  post-placed-farm: "<green>농장 관리소를 놓았어요</green> <gray>· 이 청크 작물을 거둬요 · 같은 청크에 {bin}을 놓고 일꾼을 맡기세요"
+  post-placed-fish: "<green>낚시 자리를 놓았어요</green> <gray>· {water} · 같은 청크에 {bin}을 놓고 일꾼을 맡기세요"
+  post-no-bin: "<yellow>같은 청크에 {bin}이 있어야 일해요."
+  bin-placed: "<green>{bin}을 놓았어요</green> <gray>· {tier} · {size}"
+  bin-tier-lore: "<gray>{tier} · {size}"
+  # 일하다 생기는 일
+  level-up: "<gold>{name}</gold><gray>의 {job} 숙련도가 <white>Lv{level}</white>이 됐어요!"
+  legend: "<light_purple><b>전설!</b></light_purple> <white>{name}</white><gray>가 <light_purple>{fish}</light_purple>을(를) 낚아 어창에 넣었어요"
+  # /직원 고르기
+  choose-company:
+    - "<gray>공장 라인에서 일하는 직원"
+    - ""
+    - "<yellow>클릭: 열기"
+  choose-company-locked:
+    - "<gray>공장 라인에서 일하는 직원"
+    - "<red>{stage}단계 공장부터 <dark_gray>· /회사 증축"
+  choose-hands:
+    - "<gray>내 땅에서 농사 · 낚시를 맡아 해요"
+    - "<gray>일꾼 <white>{have}/{all}"
+    - ""
+    - "<yellow>클릭: 열기"
+  # 일꾼 목록
+  info-lore:
+    - "<gray>일터 세트를 내 땅에 놓고 일꾼을 맡기면 계속 일해요"
+    - "<gray>농사: 관리소 청크의 다 자란 작물을 거두고 다시 심어요"
+    - "<gray>낚시: 낚시 자리 앞 물에서 낚아요 · 전설도 나와요"
+    - "<dark_gray>일한 시간만큼 숙련도가 올라요 (Lv10 = Lv1의 두 배 속도)"
+    - "<dark_gray>창고가 차면 쉬어요 · 창고는 강화하면 커져요"
+    - "<dark_gray>주인도 같은 직업이면 조금 더 빨라요"
+  hire-price: "<gray>한 명 <gold>{price}"
+  hire-room: "<gray>숙소 <white>{have}/{all}"
+  confirm: "<gold><b>한 번 더 클릭해서 확정</b>"
+  dorm-lore: "<gray>지금 {all}칸 → 한 칸 <gold>{price}</gold> <dark_gray>(최대 {max}칸)"
+  dorm-max-lore: "<gray>숙소 {all}칸 (끝까지 늘림)"
+  dorm-full: "<red>숙소가 꽉 찼어요. <gray>(숙소 늘리기 또는 내보내기)"
+  dorm-max: "<red>숙소는 더 못 늘려요."
+  dorm-grown: "<green>숙소가 {slots}칸이 됐어요."
+  no-money: "<red>돈이 모자라요."
+  set-lore:
+    farm:
+      - "<gray>농장 관리소 + 곳간 <dark_gray>(허수아비 붙어 있음)"
+      - "<gray>곳간 {size} · 시간당 최대 <white>{per}~{top}</white>번 수확"
+      - "<dark_gray>앞 숫자 Lv1 · 뒤 숫자 Lv10"
+      - "<gold>{price}"
+    fish:
+      - "<gray>낚시 자리 + 어창 <dark_gray>(물 바로 옆에 놓기)"
+      - "<gray>어창 {size} · 시간당 <white>{per}~{top}</white>마리"
+      - "<dark_gray>앞 숫자 Lv1 · 뒤 숫자 Lv10"
+      - "<gold>{price}"
+  set-missing: "<red>지금은 이 세트를 살 수 없어요."
+  set-bought: "<green>{job} 일터 세트를 샀어요</green> <gray>· {post} + {bin}"
+  back-lore: "<gray>직원 고르는 화면으로"
+  hired: "<white>{name}</white><gray>가 왔어요! <dark_gray>(일터 우클릭 → 맡기기)"
+  fired: "<yellow>{name}가 떠났어요."
+  list-empty: "<gray>아직 일꾼이 없어요 · 오른쪽 위에서 고용하세요"
+  # 일꾼 카드
+  card-name: "<white>{name}"
+  card-skill: "<gray>{job} <white>Lv{level}</white> <dark_gray>({hours}/{next}시간)"
+  card-skill-max: "<gray>{job} <gold>Lv{level}</gold> <dark_gray>(최고)"
+  card-dorm: "<gray>숙소에서 쉬는 중"
+  card-post: "<green>{job} 중</green> <gray>{x}, {y}, {z} <dark_gray>· 시간당 {rate}번"
+  card-fire: "<dark_gray>쉬프트 + 우클릭 두 번: 내보내기"
+  card-fire-armed: "<red><b>쉬프트 + 우클릭 한 번 더: 내보내기"
+  card-assign: "<yellow>클릭: 여기 맡기기"
+  # 일터 화면
+  post-info:
+    farm:
+      - "<gray>이 청크의 다 자란 작물을 거두고 다시 심어요"
+    fish:
+      - "<gray>{water} 물고기를 낚아요"
+      - "<dark_gray>전설이 나오면 알려 드려요"
+  post-info-no-bin: "<red>같은 청크에 {bin}이 없어요"
+  post-info-resting: "<yellow>땅 주인이 오래 안 와서 쉬는 중"
+  post-info-scarecrow: "<dark_gray>허수아비가 있어 멀리 있어도 작물이 자라요"
+  worker-none: "<gray>일꾼 없음"
+  worker-none-lore:
+    - "<gray>아래에서 쉬는 일꾼을 클릭해 맡기세요"
+  worker-full: "<red>창고가 꽉 차서 쉬는 중"
+  worker-left: "<gray>창고가 차기까지 약 <white>{hours}시간"
+  worker-off: "<dark_gray>클릭 두 번: 숙소로 보내기"
+  worker-off-armed: "<red><b>한 번 더 클릭: 숙소로 보내기"
+  open-bin-lore: "<gray>{tier} · {fill}% 참"
+  assigned: "<green>{name}</green><gray>가 일을 시작했어요 <dark_gray>({job} Lv{level})"
+  unassigned: "<gray>{name}가 숙소로 돌아갔어요."
+  # 곳간 · 어창 화면
+  bin-info-size: "<gray>{tier} · {size} · {fill}% 참"
+  bin-info-idle: "<dark_gray>일하는 일꾼 없음"
+  bin-info-full: "<red>꽉 참 · {name}가 쉬는 중"
+  bin-info-left: "<gray>{name} · 차기까지 약 <white>{hours}시간"
+  bin-info:
+    farm:
+      - "<dark_gray>심고 남은 씨앗은 따로 모아요"
+      - "<dark_gray>치웠다 다시 놓아도 강화는 그대로"
+    fish:
+      - "<dark_gray>칸이 아니라 마리 수로 세요"
+      - "<dark_gray>치웠다 다시 놓아도 강화는 그대로"
+  upgrade-max: "<gold>끝까지 강화했어요"
+  upgrade-lore: "<gray>→ <white>{tier}</white> · {size} <gold>{price}"
+  upgrade-owner: "<red>주인만 강화할 수 있어요"
+  take-all-lore: "<gray>든 것 {count}개 꺼내기"
+  seeds-lore:
+    - "<gray>심고 남은 씨앗 <white>{count}개"
+  release-on:
+    - "<green>켜짐</green><gray> · 흔한 물고기는 놓아줘요"
+    - "<yellow>클릭: 끄기"
+  release-off:
+    - "<gray>꺼짐 · 다 담아요"
+    - "<yellow>클릭: 켜기"
+  upgraded: "<gold>{bin} {tier}!</gold> <gray>이제 {size}"
 timemachine:
   disabled: "<red>지금은 타임머신을 쓸 수 없어요."
   list-head: "<gold>⏱ 땅 타임머신</gold> <gray>· 시각을 누르면 그때 모습을 미리 봐요 <dark_gray>(백업 {count}개)"

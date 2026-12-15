@@ -114,6 +114,28 @@ public final class Scarecrows implements Listener {
         return List.copyOf(byChunk.values());
     }
 
+    /**
+     * A piece of another plugin that works as a scarecrow (the economy's 농장 관리소 has one built in): this chunk's scarecrow
+     * stands at that block from now on, unless the chunk has one already. True if it was added.
+     */
+    public boolean add(String world, int x, int y, int z, UUID owner) {
+        String k = key(world, x >> 4, z >> 4);
+        if (byChunk.containsKey(k)) return false;
+        byChunk.put(k, new Scarecrow(world, x, y, z, owner));
+        save();
+        return true;
+    }
+
+    /** Takes away a scarecrow added by {@link #add}: only the one standing at that very block. */
+    public void removeAt(String world, int x, int y, int z) {
+        String k = key(world, x >> 4, z >> 4);
+        Scarecrow s = byChunk.get(k);
+        if (s == null || s.x() != x || s.y() != y || s.z() != z) return;
+        byChunk.remove(k);
+        awaySince.remove(k);
+        save();
+    }
+
     private void load() {
         if (!file.isFile()) return;
         YamlConfiguration y = YamlConfiguration.loadConfiguration(file);

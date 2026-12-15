@@ -1292,4 +1292,153 @@ public final class CropModule implements StsvModule, Listener {
         String k = key(it);
         return Optional.ofNullable(k == null ? null : specs.get(seeds.get(k)));
     }
+
+    // ------------------------------------------------------------------------------------------
+    // 일꾼 (economy): a worker's harvest, with no player at all
+    // ------------------------------------------------------------------------------------------
+
+    /** Vanilla farmland crops a worker takes: the crop's block -> its max age (all 7 but beetroot's 3). */
+    private static int vanillaAges(Material m) {
+        return m == Material.BEETROOTS ? 3 : VANILLA.containsKey(m) ? 7 : 0;
+    }
+
+    /**
+     * The crops planted in a chunk between minY and maxY: crop id (ours its id, "economy:tomato"; vanilla its block,
+     * "minecraft:wheat") -> how many. Ours come from the plugin's state; vanilla ones are read from the blocks, so only
+     * while the chunk is loaded (none otherwise).
+     */
+    public Map<String, Integer> census(World w, int cx, int cz, int minY, int maxY) {
+        Map<String, Integer> out = new java.util.TreeMap<>();
+        for (Long id : byChunk.getOrDefault(chunkKey(w.getName(), cx, cz), Set.of())) {
+            CropState s = crops.get(id);
+            if (s != null && s.y >= minY && s.y <= maxY && specs.containsKey(s.crop)) out.merge(s.crop, 1, Integer::sum);
+        }
+        if (!w.isChunkLoaded(cx, cz)) return out;
+        Chunk c = w.getChunkAt(cx, cz);
+        int lo = Math.max(w.getMinHeight(), minY), hi = Math.min(w.getMaxHeight() - 1, maxY);
+        for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) for (int y = lo; y <= hi; y++) {
+            Block b = c.getBlock(x, y, z);
+            if (vanillaAges(b.getType()) > 0 && b.getRelative(BlockFace.DOWN).getType() == Material.FARMLAND) {
+                out.merge(b.getType().getKey().asString(), 1, Integer::sum);
+            }
+        }
+        return out;
+    }
+
+    /** The ripe crops (ours, and vanilla ones on farmland) of a loaded chunk between minY and maxY. */
+    public List<Block> ripeIn(Chunk c, int minY, int maxY) {
+        World w = c.getWorld();
+        List<Block> out = new ArrayList<>();
+        for (Long id : byChunk.getOrDefault(chunkKey(w.getName(), c.getX(), c.getZ()), Set.of())) {
+            CropState s = crops.get(id);
+            CropSpec spec = s == null ? null : specs.get(s.crop);
+            if (spec != null && spec.ripe(s.age) && s.y >= minY && s.y <= maxY) out.add(w.getBlockAt(s.x, s.y, s.z));
+        }
+        int lo = Math.max(w.getMinHeight(), minY), hi = Math.min(w.getMaxHeight() - 1, maxY);
+        for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) for (int y = lo; y <= hi; y++) {
+            Block b = c.getBlock(x, y, z);
+            if (vanillaAges(b.getType()) > 0 && ripeAt(b)) out.add(b);
+        }
+        return out;
+    }
+
+    /**
+     * The ages a crop grows through from one harvest to the next: ours its max-age less its regrow age (from 0 when it is
+     * replanted), vanilla its max age. 0 for anything that is not a crop.
+     */
+    public int cycleAges(String crop) {
+        CropSpec spec = specs.get(crop);
+        if (spec != null) return spec.maxAge() - Math.max(0, spec.regrow());
+        Material m = Material.matchMaterial(crop);
+        return m == null ? 0 : vanillaAges(m);
+    }
+
+    /**
+     * One harvest of a crop as a worker makes it, rolled (no Fortune, no job bonus), less the seed that replants it: for the
+     * harvests a worker made while nobody was near (they are only counted; no block changes).
+     */
+    public List<ItemStack> rollHarvest(String crop, java.util.Random r) {
+        List<ItemStack> out = new ArrayList<>();
+        CropSpec spec = specs.get(crop);
+        if (spec != null) {
+            for (CropSpec.Drop d : spec.harvest()) {
+                int n = d.max() > d.min() ? d.min() + r.nextInt(d.max() - d.min() + 1) : d.min();
+                if (n > 0) item(d.item(), n).ifPresent(out::add);
+            }
+            if (spec.regrow() < 0) takeSeed(out, spec.seed());
+            return out;
+        }
+        Material m = Material.matchMaterial(crop);
+        if (m == null || !VANILLA.containsKey(m)) return out;
+        int extra = 1;   // vanilla's ripe crop: the produce, and 1 + binomial(3, 4/7) of the seed or root
+        for (int i = 0; i < 3; i++) if (r.nextDouble() < 4.0 / 7) extra++;
+        switch (m) {
+            case WHEAT -> {
+                out.add(new ItemStack(Material.WHEAT));
+                out.add(new ItemStack(Material.WHEAT_SEEDS, extra));
+            }
+            case BEETROOTS -> {
+                out.add(new ItemStack(Material.BEETROOT));
+                out.add(new ItemStack(Material.BEETROOT_SEEDS, extra));
+            }
+            case CARROTS -> out.add(new ItemStack(Material.CARROT, extra));
+            case POTATOES -> {
+                out.add(new ItemStack(Material.POTATO, extra));
+                if (r.nextDouble() < 0.02) out.add(new ItemStack(Material.POISONOUS_POTATO));
+            }
+            default -> { }
+        }
+        takeSeed(out, VANILLA.get(m).getKey().asString());
+        return out;
+    }
+
+    /** One of `seed` out of the drops (the one that replants the crop), if there is one. */
+    private void takeSeed(List<ItemStack> drops, String seed) {
+        for (java.util.Iterator<ItemStack> it = drops.iterator(); it.hasNext(); ) {
+            ItemStack st = it.next();
+            if (!seed.equals(key(st))) continue;
+            if (st.getAmount() > 1) st.setAmount(st.getAmount() - 1);
+            else it.remove();
+            return;
+        }
+    }
+
+    /**
+     * A worker's harvest of the ripe crop at this block: its drops go to `into` (rolled as {@link #rollHarvest}: no Fortune, no
+     * job reward, no event; the caller answers for the land), and it grows again (ours from its regrow age, or replanted from
+     * one of the seeds it dropped; vanilla at age 0). False if there is no ripe crop here.
+     */
+    public boolean harvestBy(Block b, java.util.function.Consumer<ItemStack> into) {
+        if (!ripeAt(b)) return false;
+        java.util.Random r = ThreadLocalRandom.current();
+        Optional<CropState> ours = at(b);
+        Location loc = b.getLocation().add(0.5, 0.3, 0.5);
+        if (ours.isPresent()) {
+            CropState s = ours.get();
+            CropSpec spec = specs.get(s.crop);
+            rollHarvest(s.crop, r).forEach(into);
+            s.age = spec.regrow() >= 0 ? spec.regrow() : 0;
+            s.carry = null;
+            store.save(List.of(s));   // at once, as a hand's harvest: a crash must not make it ripe again
+            refresh(s);
+        } else {
+            rollHarvest(b.getType().getKey().asString(), r).forEach(into);
+            if (b.getBlockData() instanceof Ageable a) {
+                a.setAge(0);
+                b.setBlockData(a, false);
+            }
+        }
+        b.getWorld().playSound(loc, Sound.BLOCK_CROP_BREAK, 0.8f, 1f);
+        b.getWorld().spawnParticle(Particle.BLOCK, loc, 6, 0.25, 0.15, 0.25, 0, Material.WHEAT.createBlockData());
+        return true;
+    }
+
+    /** A seed and nothing else (wheat or beetroot seeds, a custom crop's seed that is not its produce), not a carrot or a potato. */
+    public boolean seedOnly(ItemStack it) {
+        if (it == null || it.isEmpty()) return false;
+        Optional<CropSpec> ours = seedOf(it);
+        if (ours.isPresent()) return !ours.get().produce().equals(ours.get().seed());
+        Material m = it.getType();
+        return (m == Material.WHEAT_SEEDS || m == Material.BEETROOT_SEEDS) && plugin.content().itemOf(it).isEmpty();
+    }
 }

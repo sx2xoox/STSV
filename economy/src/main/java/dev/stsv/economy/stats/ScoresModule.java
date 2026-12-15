@@ -113,6 +113,7 @@ public final class ScoresModule extends EcoModule {
         eco.activity().store().todayRows().forEach((u, r) -> act.add(new Scores.Act(today, u, r.seconds(), r.income())));
         Map<String, String> jobNames = new LinkedHashMap<>();
         eco.jobs().spec().jobs().forEach((id, j) -> jobNames.put(id, j.name()));
+        jobNames.put(WorkModule.AUTO, "자동");   // 일꾼이 만든 것 (WorkModule.automated)
         WorkModule w = eco.work();
         // the REAL date of each day (the calendar can run ahead of it: calendar.offset), "?" when it cannot be told
         List<String> dates = new ArrayList<>();

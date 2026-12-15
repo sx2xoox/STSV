@@ -452,6 +452,17 @@ public final class WorkModule extends EcoModule implements DailyListener {
         for (Map.Entry<String, Long> e : g.byJob().entrySet()) record(p.getUniqueId(), p.getName(), e.getKey(), e.getValue(), 0, g.clamped());
     }
 
+    /** 관리자 성적 "자동" (job id): what an owner's 일꾼 made, by item id and count (offline owners count: workers work on their own). */
+    public static final String AUTO = "auto";
+
+    public void automated(java.util.UUID owner, Map<String, Long> lines) {
+        if (owner == null || lines.isEmpty() || !prodOn()) return;
+        long sum = 0;
+        for (Map.Entry<String, Long> e : lines.entrySet()) sum = Production.add(sum, Production.value(price(e.getKey()), e.getValue()));
+        if (sum <= 0) return;
+        record(owner, dev.stsv.economy.util.Players.accountName(owner), AUTO, sum, 0, false);
+    }
+
     /**
      * A machine batch just finished (MachineModule): out x outCount made, inputs worth usedValue used up. op = the lane's operator
      * (who gets the XP); job = the machine's job (none: the product's). Offline operators count (machines run on their own).
