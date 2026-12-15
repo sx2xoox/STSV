@@ -21,6 +21,16 @@ z 0..16, y 0 its floor, model +x is the viewer's LEFT, the piece grows to +x and
                      3 a steel-framed glass live tank (fish behind the glass), an air pump with its hose and bubbles
                      4 a stainless live tank lit blue inside, a golden fish on its lid, a price board on a post
 
+    mine_entrance    갱도 입구 2x2x2: a timber-framed shaft mouth cut into a rocky mound, rails coming out of the dark onto
+                     the ground in front, a lantern under the lintel, a board over it, a pickaxe against the left post and a
+                     little pile of ore at the right
+    ore_cart_0..4    광차 2x1x1: a mine cart on a short piece of track, heaped with what came up:
+                     0 a plank cart heaped with coal, a shovel at its end
+                     1 + iron hoops round the cart, a crate of copper ore at the right
+                     2 a riveted iron cart, iron and copper in the heap, a lantern on a post at the left
+                     3 + gold in the heap and nuggets on top, a 광석 board on the post
+                     4 a steel cart with gold bands, diamonds and emeralds glinting in the heap, a gold pick on the board
+
 Machine budgets for the 창고 tiers (RenderBudget: a behavior and a tier look = 400/460/640/720/800 faces), furniture for
 the 일터 (440 the 2x2x2, 300 the 1x1).
 """
@@ -470,10 +480,147 @@ def _price_marks():
 
 
 # ================================================================================================
+# 갱도 입구 (2 x 2 x 2)
+# ================================================================================================
+
+ROCK = Paint("stone", 1, "stone", noise=0.04)
+ROCK_D = Paint("stone", 0, "stone", noise=0.04)
+VOID = flat("rubber", 0, ao=0, rim=0)
+COAL = Paint("soot", 1, "speckle", noise=0.05)
+COPPER = Paint("copper", 2, "speckle", noise=0.04)
+IRON_ORE = Paint("terracotta", 3, "speckle", noise=0.04)
+GOLD_ORE = Paint("gold", 2, "speckle", noise=0.03)
+
+
+def specks(colours, every=3):
+    """Decal: ore specks over a heap's faces, picked by a hash of the texel (colours = ramps, a speck about every `every` px)."""
+    def decal(c):
+        x, y, z = int(c.p[0] * 2), int(c.p[1] * 2), int(c.p[2] * 2)
+        h = (x * 73856093) ^ (y * 19349663) ^ (z * 83492791)
+        if h % (every * every * 2) != 0:
+            return None
+        return colours[(h // 7) % len(colours)]
+    return decal
+
+
+def mine_entrance():
+    """갱도 입구: a rocky mound with the shaft's dark mouth, two timber posts and a lintel with a cap, a board over it, the
+    track coming out of the dark onto the ground in front (ties under two iron rails), a lantern under the lintel, a
+    pickaxe leaning on the left post, a little pile of coal, copper and iron ore at the front right."""
+    m = BModel("mine_entrance")
+    m.group("mound")
+    m.box("rock", (0, 0, 8), (32, 20, 32), ROCK(decal=specks([("soot", 0), ("copper", 1)], 5)))
+    m.box("rock", (3, 20, 11), (29, 27, 32), ROCK_D)
+    m.box("rock", (8, 27, 15), (24, 31, 30), ROCK)
+    moss = Paint("cucumber", 1, "speckle", noise=0.08, decal=specks([("leaf_dark", 1), ("sprout", 1), ("stone", 2)], 2))
+    m.box("moss", (10, 31, 18), (19, 31.5, 27), moss)
+    m.box("moss", (3.5, 27, 22), (8, 27.5, 30), moss)
+    m.box("shaft", (9.5, 0, 7.75), (22.5, 16.5, 8.25), VOID)
+
+    m.group("frame")
+    for x in (7, 22.5):
+        m.box("post", (x, 0, 4.75), (x + 2.5, 18, 7.5), DARK_V)
+    m.box("lintel", (6, 18, 4.5), (26, 21, 7.75), DARK)
+    m.box("lintel_cap", (5.5, 21, 4), (26.5, 22, 8), BEAM)
+    m.box("board", (10.5, 22, 5.5), (21.5, 26, 6.25), Paint("cream", 2, noise=0, decal=_board_frame((10.5, 21.5), (22, 26), False)))
+
+    m.group("track")
+    for z in (-5.5, -2, 1.5, 5):
+        m.box("tie", (10, 0, z), (22, 0.5, z + 1.5), DARK)
+    for x in (12, 19):
+        m.box("rail", (x, 0.5, -6), (x + 1, 1.25, 7.5), IRON)
+
+    m.group("lantern")
+    lantern(m, 16, 18, 6, hang=0)
+
+    m.group("tools")
+    rot = ("z", -22.5, (3.5, 0, 3))
+    m.box("pick_handle", (3, 0, 2.5), (4, 15, 3.5), POST, rotation=rot)
+    m.box("pick_head", (0.5, 13.5, 2.25), (7.5, 15, 3.75), STEEL, rotation=rot)
+
+    m.group("ore")
+    m.box("ore", (24.5, 0, 0.5), (28.5, 2, 4), COAL)
+    m.box("ore", (27, 0, 2.5), (30.5, 1.75, 6), COPPER)
+    m.box("ore", (25.5, 2, 1.25), (28, 3.5, 3.5), IRON_ORE)
+    return display(m, (2, 2, 2), 0)
+
+
+# ================================================================================================
+# 광차 (2 wide x 1 deep x 1 high) in five looks
+# ================================================================================================
+
+def ore_cart(tier):
+    m = BModel(f"ore_cart_{tier}")
+    m.group("track")
+    for x in (1.5, 9.5, 17.5, 25.5):
+        m.box("tie", (x, 0, 1.5), (x + 2.5, 0.5, 14.5), DARK)
+    for z in (3.5, 11.5):
+        m.box("rail", (0, 0.5, z), (32, 1.25, z + 1), IRON)
+
+    m.group("cart")
+    steel = tier >= 2
+    if tier >= 4:
+        body = STEEL(decal=bands([("gold", 2), ("steel", 3), ("steel", 3), ("steel", 3)], 0, 2))
+    elif steel:
+        body = Paint("iron", 1, "metal", decal=ring_marks(3, ("iron", 0), 0, 5))
+    elif tier == 1:
+        body = WOOD(decal=ring_marks(5, ("iron", 0), 0, 5))
+    else:
+        body = WOOD
+    m.box("cart", (5, 3, 2.75), (25, 10.5, 13.25), body)
+    m.box("cart_rim", (4.5, 10.5, 2.25), (25.5, 11.25, 13.75), STEEL_D if steel else DARK)
+    for x in (6.5, 19.5):
+        for z in (2, 13.25):
+            m.box("wheel", (x, 0.75, z), (x + 4, 4.75, z + 0.75), flat("blacksteel", 1))
+    m.box("axle", (7, 2.25, 2.75), (24, 3, 13.25), STEEL_D)
+
+    m.group("heap")
+    colours = [("soot", 0), ("soot", 1)]
+    if tier >= 1:
+        colours.append(("copper", 2))
+    if tier >= 2:
+        colours.append(("terracotta", 3))
+    if tier >= 3:
+        colours.append(("gold", 3))
+    heap = Paint("soot", 1, "speckle", noise=0.05, decal=specks(colours, 2))
+    m.box("heap", (5.5, 11.25, 3.25), (24.5, 12.75, 12.75), heap)
+    m.box("heap", (8, 12.75, 4.5), (21.5, 14.25, 11.5), heap)
+    m.box("lump", (10.5, 14.25, 6), (14, 15.5, 9), COAL)
+    if tier >= 3:
+        m.box("nugget", (16, 14.25, 7), (18, 15.25, 9), GOLD)
+        m.box("nugget", (12, 12.75, 10.75), (13.5, 13.75, 12), GOLD)
+    if tier >= 4:
+        m.box("gem", (18.5, 14.25, 5.5), (20, 16, 7), Paint("glow_cyan", 3, noise=0), glow=True)
+        m.box("gem", (14.5, 15.5, 7), (15.75, 16.75, 8.25), Paint("ice", 3, noise=0), glow=True)
+        m.box("gem", (9, 12.75, 4.75), (10.5, 14.25, 6.25), flat("bottle_green", 2), glow=True)
+
+    m.group("side")
+    if tier == 0:
+        m.box("shovel_handle", (27, 0.5, 12), (28, 13, 13), POST)
+        m.box("shovel_blade", (26, 0.5, 11.5), (29, 4, 12), STEEL)
+    elif tier == 1:
+        m.box("crate", (26, 1.25, 3.5), (31, 6, 12.5), WOOD)
+        m.box("crate_ore", (26.5, 6, 4), (30.5, 7.25, 12), COPPER)
+    else:
+        m.box("post", (1, 0.5, 7), (2.5, 22, 8.5), POST)
+        lantern(m, 3.75, 20, 7.75, hang=0)
+        m.box("lantern_arm", (2.5, 20, 7.25), (4.25, 20.75, 8.25), DARK)
+        if tier >= 3:
+            m.box("board", (-0.5, 12, 6.25), (4, 17, 7), Paint("cream", 2, noise=0, decal=_board_frame((-0.5, 4), (12, 17), tier >= 4)))
+        if tier >= 4:
+            m.box("gold_pick", (-0.25, 17.5, 6.5), (3.75, 18.5, 7), GOLD)
+            m.box("gold_pick_handle", (1.25, 15.25, 6.5), (2, 18, 7), GOLD_D)
+        m.box("crate", (26, 1.25, 3.5), (31, 6, 12.5), STEEL_D if tier >= 3 else WOOD)
+        m.box("crate_ore", (26.5, 6, 4), (30.5, 7.25, 12), GOLD_ORE if tier >= 3 else IRON_ORE)
+    return display(m, (2, 1, 1), 0)
+
+
+# ================================================================================================
 # Registry
 # ================================================================================================
 
-ALL = {"farm_office": farm_office, "fishing_spot": fishing_spot}
+ALL = {"farm_office": farm_office, "fishing_spot": fishing_spot, "mine_entrance": mine_entrance}
 for _t in range(5):
     ALL[f"granary_{_t}"] = (lambda t: lambda: granary(t))(_t)
     ALL[f"fish_tank_{_t}"] = (lambda t: lambda: fish_tank(t))(_t)
+    ALL[f"ore_cart_{_t}"] = (lambda t: lambda: ore_cart(t))(_t)

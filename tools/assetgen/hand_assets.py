@@ -1,8 +1,8 @@
 """
 일꾼 assets (economy hands.yml): writes only the 일꾼's own files, so nothing else is rebuilt.
 
-    models    models/hands.py: 농장 관리소, 낚시 자리, 곳간 0..4, 어창 0..4  -> economy/content/economy/models
-    menus     the backgrounds of the 일꾼's five menus (menus/hands.yml), drawn from their layouts (economy_gui); the
+    models    models/hands.py: 농장 관리소, 낚시 자리, 갱도 입구, 곳간 · 어창 · 광차 0..4  -> economy/content/economy/models
+    menus     the backgrounds of the 일꾼's six menus (menus/hands.yml), drawn from their layouts (economy_gui); the
               /직원 chooser's two big pictures are the 공장 설계도 (economy:factory_blueprint) and the 허수아비 (stsv:scarecrow_icon)
                                                                               -> assets/economy/textures/gui
 
@@ -21,7 +21,7 @@ sys.path.insert(0, str(HERE))
 REPO = HERE.parent.parent
 PACK = REPO / "economy" / "content" / "economy"
 BUILD = HERE / "build"
-MENUS = ("staff_choose", "hands", "hand_post", "hand_granary", "hand_tank")
+MENUS = ("staff_choose", "hands", "hand_post", "hand_granary", "hand_tank", "hand_cart")
 
 
 def models(only, render):

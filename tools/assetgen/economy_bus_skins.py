@@ -6331,7 +6331,8 @@ def build_workers():
 
 
 # ---------------------------------------------------------------------------------------------
-# 일꾼 (HAND_NPCS, economy hands.yml jobs.<일>.looks): the hired hands who farm a 농장 관리소's chunk or fish at a 낚시 자리,
+# 일꾼 (HAND_NPCS, economy hands.yml jobs.<일>.looks): the hired hands who farm round a 농장 관리소, fish at a 낚시 자리
+# or mine down a 갱도 입구,
 # two looks a work (one wide, one slim)
 # ---------------------------------------------------------------------------------------------
 
@@ -6401,8 +6402,64 @@ def hand_fish_2():
     return s
 
 
-# the 일꾼 (economy hands.yml jobs.farm / jobs.fish looks): id -> fn
-HAND_NPCS = {"hand_farm_1": hand_farm_1, "hand_farm_2": hand_farm_2, "hand_fish_1": hand_fish_1, "hand_fish_2": hand_fish_2}
+def lamp_hat(col, lamp="ffe27a", band="2a2a30"):
+    """a miner's hard hat (outer layer): hard_hat with a black strap round row 1 and a lamp on the front of it"""
+    K, L, B = C(col), C(lamp), C(band)
+
+    def f(fc, x, y, w, h):
+        if fc == "bottom":
+            return None
+        if fc == "top":
+            return shade(K, 1.12) if x in (3, 4) else K
+        if fc == "front" and y in (0, 1) and x in (3, 4):
+            return L if y == 1 else shade(L, 0.8)        # the lamp
+        if y == 0:
+            return K
+        if y == 1:
+            return B                                      # the lamp strap
+        if y == 2:
+            return shade(K, 0.8)                          # the brim
+        return None
+    return lambda s: s.paint("head", f, layer=1)
+
+
+def soot(col, spots=((1, 5), (6, 6), (5, 7))):
+    """smudges of coal dust on the face (outer layer)"""
+    K = C(col)
+    return lambda s: s.paint("head", lambda fc, x, y, w, h: K if fc == "front" and (x, y) in spots else None, layer=1)
+
+
+def hand_mine_1():
+    """채광 일꾼: an orange hard hat with a lamp and a strap, coal smudges on the cheek, stubble, a charcoal work
+    suit with reflective bands, cotton gloves black at the fingers, steel-toed boots"""
+    s, sk = Skin(), "c48a62"
+    head(s, sk, "1e1a18", "short", brows="1e1a18", mouth="7a3e36",
+         extra=[stubble("5a4a3e"), soot("4a4440"), lamp_hat("ee8a1c")])
+    jumpsuit(s, "3c4048", sk, collar="565c66", belt="1a1c22")
+    coverall_bands(s, "d8dee4", body_rows=(7,), arm_rows=(7,), leg_rows=(8,))
+    gloves(s, "ece6d2", cuff="b4aa90")
+    for arm in ("rarm", "larm"):
+        s.paint(arm, lambda fc, x, y, w, h: C("5a5450") if fc != "top" and y == 11 else None, 1)   # black fingertips
+    boots(s, "24201e", rows=3, top="4a443e")
+    return s
+
+
+def hand_mine_2():
+    """채광 일꾼 (slim): a white hard hat with a lamp over a ponytail, safety glasses, a khaki work jacket with orange
+    reflective bands, dark trousers, a smudge on the nose, leather gloves, brown boots"""
+    s, sk = Skin(slim=True), "e8b28c"
+    head(s, sk, "2a1e1a", "long", brows="3a2a22", mouth="b85a58",
+         extra=[soot("6a5e58", spots=((4, 5), (1, 6))), lamp_hat("f4f4f0"), safety_glasses(), ponytail("2a1e1a", "ee8a1c")])
+    jumpsuit(s, "7a6e4a", sk, collar="8e8258", belt="3a3020")
+    coverall_bands(s, "f08a2a", body_rows=(6, 9), arm_rows=(4, 7), leg_rows=(6,))
+    gloves(s, "8a5a34", cuff="6a4426")
+    boots(s, "5a3a22", rows=3, top="7a5232")
+    return s
+
+
+# the 일꾼 (economy hands.yml jobs.<일>.looks): id -> fn
+HAND_NPCS = {"hand_farm_1": hand_farm_1, "hand_farm_2": hand_farm_2, "hand_fish_1": hand_fish_1, "hand_fish_2": hand_fish_2,
+             "hand_mine_1": hand_mine_1, "hand_mine_2": hand_mine_2}
 
 
 def build_hands():

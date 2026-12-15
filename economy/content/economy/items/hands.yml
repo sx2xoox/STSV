@@ -1,12 +1,12 @@
 # 일꾼 (hands.yml, /직원 → 일꾼): 일터와 창고. 일터 세트 (일터 + 기본 창고) 는 /직원 → 일꾼 화면에서 삼.
 # 일터 · 창고 모두 건축월드의 내 땅에만, 청크마다 일터 하나 · 창고 하나 (같은 청크의 같은 일 창고에 쌓임).
-# 창고는 강화하면 칸이 늘고 모습이 바뀜 (모델 granary_0..4, fish_tank_0..4). 회수해도 강화는 그대로.
+# 창고는 강화하면 더 오래 쌓이고 모습이 바뀜 (모델 granary_0..4, fish_tank_0..4, ore_cart_0..4). 회수해도 강화는 그대로.
 # 모델: tools/assetgen/models/hands.py
 
 farm_office:
   material: paper
   name: "<#d9b77e>농장 관리소"
-  lore: ["<gray>일꾼 일터 · 농사 · 2×2×2", "<gray>이 청크의 다 자란 작물을 일꾼이 거두고 다시 심음", "<gray>허수아비가 들어 있음", "<dark_gray>건축월드 내 땅 · 청크에 일터 하나 · 같은 청크에 곳간", "<yellow>우클릭: 일꾼 맡기기 · 창고"]
+  lore: ["<gray>일꾼 일터 · 농사 · 2×2×2", "<gray>다 자란 작물을 일꾼이 거두고 다시 심음", "<gray>일꾼 Lv10부터 둘레 청크까지", "<gray>허수아비가 들어 있음", "<dark_gray>건축월드 내 땅 · 청크에 일터 하나 · 같은 청크에 곳간", "<yellow>우클릭: 일꾼 맡기기 · 창고"]
   model: farm_office
   max-stack: 1
   furniture:
@@ -27,7 +27,7 @@ fishing_spot:
 granary:
   material: paper
   name: "<#d9b77e>곳간"
-  lore: ["<gray>일꾼 창고 · 농사 · 2×1×2", "<gray>거둔 작물이 쌓임 · 씨앗은 따로 모임", "<dark_gray>농장 관리소와 같은 청크에", "<yellow>우클릭: 꺼내기 · 강화"]
+  lore: ["<gray>일꾼 창고 · 농사 · 2×1×2", "<gray>거둔 작물이 종류별로 쌓임 · 씨앗은 따로", "<dark_gray>농장 관리소와 같은 청크에", "<yellow>우클릭: 꺼내기 · 강화"]
   model: granary_0
   max-stack: 1
   furniture:
@@ -37,9 +37,29 @@ granary:
 fish_tank:
   material: paper
   name: "<#4fc3f7>어창"
-  lore: ["<gray>일꾼 창고 · 낚시 · 2×1×1", "<gray>낚은 물고기가 쌓임 · 흔한 물고기 놓아주기", "<dark_gray>낚시 자리와 같은 청크에", "<yellow>우클릭: 꺼내기 · 강화"]
+  lore: ["<gray>일꾼 창고 · 낚시 · 2×1×1", "<gray>낚은 물고기가 종류별로 쌓임 · 흔한 물고기 놓아주기", "<dark_gray>낚시 자리와 같은 청크에", "<yellow>우클릭: 꺼내기 · 강화"]
   model: fish_tank_0
   max-stack: 1
   furniture:
     cells: [[0, 0, 0], [1, 0, 0]]
     behavior: economy:hand_bin_fish
+
+mine_entrance:
+  material: paper
+  name: "<#c0c4cc>갱도 입구"
+  lore: ["<gray>일꾼 일터 · 채광 · 2×2×2", "<gray>일꾼이 굴에 들어가 광석을 캐 옴", "<gray>일꾼 Lv10 깊은 굴 · Lv20 심층", "<dark_gray>건축월드 내 땅 · 청크에 일터 하나 · 같은 청크에 광차", "<yellow>우클릭: 일꾼 맡기기 · 굴 고르기 · 창고"]
+  model: mine_entrance
+  max-stack: 1
+  furniture:
+    cells: [[0, 0, 0], [1, 0, 0], [0, 0, 1], [1, 0, 1], [0, 1, 0], [1, 1, 0], [0, 1, 1], [1, 1, 1]]
+    behavior: economy:hand_post_mine
+
+ore_cart:
+  material: paper
+  name: "<#c0c4cc>광차"
+  lore: ["<gray>일꾼 창고 · 채광 · 2×1×1", "<gray>캐 온 광석이 종류별로 쌓임", "<dark_gray>갱도 입구와 같은 청크에", "<yellow>우클릭: 꺼내기 · 강화"]
+  model: ore_cart_0
+  max-stack: 1
+  furniture:
+    cells: [[0, 0, 0], [1, 0, 0]]
+    behavior: economy:hand_bin_mine
