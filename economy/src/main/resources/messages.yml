@@ -413,6 +413,7 @@ machine:
   upgrade-click: ["<yellow>두 번 클릭: 강화 <dark_gray>(설치한 사람만)"]
   upgrade-confirm: ["<gold><b>한 번 더 클릭: 강화</b>"]
   upgrade-max: "<gold>최고 단계입니다"
+  upgrade-none: "<gray>강화하지 않는 기계입니다"
   owner-only: "<red>설치한 사람({player})만 강화할 수 있습니다."
   need-level: "<{color}>{job}<red> Lv{level}이 되어야 {tier}로 강화할 수 있습니다."
   not-enough: "<red>강화 비용 {cost}이 부족합니다."
@@ -3443,6 +3444,42 @@ store:
   mop-other: "<gray>다른 근무자가 쓰는 중이에요."
 
 # 자리 비운 사이: 접속하지 않은 동안 생긴 일 (땅 · 경매 · 공동 의뢰 · 주간 순위 · 주식), 다음 접속 때 한 번 모아서
+
+# 신화 강화 (mythic.yml, 경제 MythicModule): 강화대 · 망치 · 신화의 원석 · 메아리 결계석
+mythic:
+  stone-name: "<{color}>신화의 원석 +{level}"
+  stone-gauge: "<gray>기운 {bar} <white>{gauge}%"
+  stone-lore: ["<gray>강화대에서 망치로 강화", "<dark_gray>각인대에서 만듦 · 상점 안 삼"]
+  stone-lore-top: ["<gold>최고 단계", "<dark_gray>각인대에서 만듦 · 상점 안 삼"]
+  # 강화대 위 글 (원석이 올라가 있을 때)
+  label-head: "<{color}>신화의 원석</{color}>  <white>+{level}</white> <gray>→</gray> <white>+{next}"
+  label-chance: "<gray>성공 <white>{chance}%</white>   기운 {bar} <white>{gauge}%"
+  label-chance-full: "<gold>성공 {chance}%   기운 {bar} <gold>×2"
+  label-drop: "<red>실패하면 {pct}% 확률로 하락"
+  label-drop-sure: "<red>실패하면 반드시 하락"
+  label-guarded: "<aqua>하락 보호"
+  label-cost: "<gray>강화 시도 <gold>{cost}"
+  label-top: "<{color}>신화의 원석</{color}>  <white>+{level}</white>\n<gold>최고 단계"
+  # 결과
+  popup-success: "<gold><b>+{level}!"
+  popup-fail: "<gray><b>실패"
+  popup-drop: "<red><b>−1"
+  popup-guarded: "<aqua><b>보호!"
+  bar-success: "<gold>강화 성공!</gold> <white>+{level}"
+  bar-fail: "<gray>강화 실패 <dark_gray>· +{level}"
+  bar-drop: "<red>강화 실패 · 한 단계 하락</red> <white>+{level}"
+  bar-guarded: "<aqua>강화 실패 · 하락 보호</aqua> <white>+{level}"
+  news: "<gold>{player}</gold><gray>님의 신화의 원석이 </gray><gold>+{level}</gold><gray>이 되었어요!"
+  news-top: "<gradient:#ff5a6e:#ffc247:#59a8ff><b>{player}님의 신화의 원석이 +{level}이 되었어요!</b></gradient>"
+  top-title: "<gradient:#ff5a6e:#ffc247:#59a8ff><b>+25"
+  top-sub: "<gold>신화의 원석 완성"
+  # 그 밖
+  not-yours: "<red>{owner}님이 올린 원석이에요"
+  one-stone: "<gray>원석은 하나만 올릴 수 있어요"
+  ward-on: "<aqua>하락 보호"
+  ward-already: "<gray>이미 결계가 있어요"
+  top: "<gold>최고 단계예요"
+  no-money: "<red>강화 시도 {cost}이 부족해요"
 digest:
   header: "<gold>자리 비운 사이</gold> <gray>소식 {count}건"
   line: " <dark_gray>·</dark_gray> <gray>[{kind}]</gray> {text}"

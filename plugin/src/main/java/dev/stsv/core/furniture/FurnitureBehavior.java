@@ -29,5 +29,13 @@ public interface FurnitureBehavior {
 
     default void onInteract(Player player, Furniture furniture) {}
 
+    /**
+     * A left-click on the piece. True = the behavior used the hit (e.g. a hammer strike on the 강화대): it then neither counts
+     * towards breaking the piece nor makes the hit sound and crumbs. False (default) = the usual hit, and a second hit breaks.
+     */
+    default boolean onHit(Player player, Furniture furniture) {
+        return false;
+    }
+
     default void onBreak(Player player, Furniture furniture) {}
 }

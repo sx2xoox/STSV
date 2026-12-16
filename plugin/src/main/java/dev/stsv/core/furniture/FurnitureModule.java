@@ -1398,6 +1398,8 @@ public final class FurnitureModule implements StsvModule, Listener {
         if (f.isEmpty()) return;
         e.setCancelled(true);
         Player p = e.getPlayer();
+        // the piece's own use of a hit (a hammer strike): not a step towards breaking it
+        if (behavior(f.get().item()).map(b -> b.onHit(p, f.get())).orElse(false)) return;
         // one stray hit does not break a piece: sneak + hit, or hit it again within a second
         if (!breaks.hit(p.getUniqueId(), f.get().display().getUniqueId(), p.getWorld().getGameTime(), p.isSneaking())) {
             FurnitureFeel.Kind kind = kind(f.get().item());

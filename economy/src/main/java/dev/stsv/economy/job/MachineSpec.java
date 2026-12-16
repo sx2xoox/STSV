@@ -14,7 +14,7 @@ import java.util.function.BiPredicate;
  * tier, and the upgrade table. Pure data and matching (unit-tested).
  */
 public record MachineSpec(String id, String name, String item, String job, String model, List<String> parts, Effect effect,
-                          List<Recipe> recipes, List<Long> upgradeCost, List<Integer> lanes, Double xpPerGold) {
+                          List<Recipe> recipes, List<Long> upgradeCost, List<Integer> lanes, Double xpPerGold, boolean fixed) {
 
     /**
      * inputs: item id (or "#tag") -> count; output id and amount; seconds at base speed; tier = the upgrade
@@ -77,9 +77,10 @@ public record MachineSpec(String id, String name, String item, String job, Strin
          * if it gives one ("gem_bench: xp-per-gold: 0.35"), the global levels, lanes, speeds and XP rate for everything else.
          */
         public Settings forMachine(MachineSpec s) {
-            if (s.upgradeCost().isEmpty() && s.lanes().isEmpty() && s.xpPerGold() == null) return this;
-            return new Settings(s.upgradeCost().isEmpty() ? cost : s.upgradeCost(), level, s.lanes().isEmpty() ? lanes : s.lanes(), speed,
-                    s.xpPerGold() == null ? xpPerGold : s.xpPerGold());
+            if (s.upgradeCost().isEmpty() && s.lanes().isEmpty() && s.xpPerGold() == null && !s.fixed()) return this;
+            // a machine without upgrades (machines.yml "fixed: true", the 각인대): no tiers above 0
+            return new Settings(s.fixed() ? List.of() : s.upgradeCost().isEmpty() ? cost : s.upgradeCost(), s.fixed() ? List.of() : level,
+                    s.lanes().isEmpty() ? lanes : s.lanes(), speed, s.xpPerGold() == null ? xpPerGold : s.xpPerGold());
         }
 
         /**
@@ -227,7 +228,7 @@ public record MachineSpec(String id, String name, String item, String job, Strin
             }
             out.put(id, new MachineSpec(id, m.getString("name", id), JobSpec.norm(item), m.getString("job"), m.getString("model", id),
                     m.getStringList("parts"), effect, recipes, List.copyOf(m.getLongList("upgrade.cost")), List.copyOf(m.getIntegerList("lanes")),
-                    m.isSet("xp-per-gold") ? Double.valueOf(m.getDouble("xp-per-gold")) : null));
+                    m.isSet("xp-per-gold") ? Double.valueOf(m.getDouble("xp-per-gold")) : null, m.getBoolean("fixed")));
         }
         return out;
     }

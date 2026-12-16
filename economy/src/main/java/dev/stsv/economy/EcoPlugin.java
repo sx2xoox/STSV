@@ -96,6 +96,7 @@ public final class EcoPlugin extends JavaPlugin {
     private dev.stsv.economy.store.StoreModule store;
     private dev.stsv.economy.staff.StaffModule staff;
     private dev.stsv.economy.hand.HandModule hands;
+    private dev.stsv.economy.mythic.MythicModule mythic;
 
     public static EcoPlugin get() {
         return instance;
@@ -156,6 +157,7 @@ public final class EcoPlugin extends JavaPlugin {
         add(store = new dev.stsv.economy.store.StoreModule(this));   // after the bus and the people: its customers are theirs
         add(staff = new dev.stsv.economy.staff.StaffModule(this));   // the factory's workers (the old 기사 table)
         add(hands = new dev.stsv.economy.hand.HandModule(this));   // 일꾼: after the land, jobs, fish and staff (it reads them)
+        add(mythic = new dev.stsv.economy.mythic.MythicModule(this));   // 신화 강화: 강화대 · 원석 (after the mail: a broken bench mails the stone back)
         add(guide = new dev.stsv.economy.guide.GuideModule(this));
         add(secrets = new dev.stsv.economy.secret.SecretModule(this));   // after what the secrets hide in (stocks, mail, machines, guide)
         add(hwatu = new dev.stsv.economy.hwatu.HwatuModule(this));   // before the ranking: chips are part of net worth
@@ -315,6 +317,7 @@ public final class EcoPlugin extends JavaPlugin {
     /** 직원, the former 기사: admin-only for now (null before it started) */
     public dev.stsv.economy.staff.StaffModule staff() { return staff; }
     public dev.stsv.economy.hand.HandModule hands() { return hands; }
+    public dev.stsv.economy.mythic.MythicModule mythic() { return mythic; }
     public RequestModule requests() { return requests; }
     public dev.stsv.economy.stamp.StampModule stamps() { return stamps; }
     public dev.stsv.economy.mission.MissionModule missions() { return missions; }

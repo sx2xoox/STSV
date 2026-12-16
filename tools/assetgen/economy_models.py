@@ -199,3 +199,7 @@ ALL.update(FACTORY_PALLETS.ALL)
 # 일꾼 (hands.yml): 농장 관리소, 낚시 자리, 곳간 · 어창 in five tiers (models/hands.py; tools/assetgen/hand_assets.py writes only these)
 from models import hands as HANDS   # noqa: E402
 ALL.update(HANDS.ALL)
+
+# 신화 강화: 강화대, 망치, 신화의 원석 0..5, 메아리 결계석, 결계, 각인대 (models/mythic.py; tools/assetgen/mythic_assets.py writes only these)
+from models import mythic as MYTHIC   # noqa: E402
+ALL.update(MYTHIC.ALL)

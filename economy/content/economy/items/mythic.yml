@@ -1,0 +1,46 @@
+# 신화 강화 (mythic.yml): 강화대 · 망치 · 신화의 원석 · 메아리 결계석, 그리고 그것을 만드는 각인대 (machines.yml engraving_table).
+# 모델: tools/assetgen/models/mythic.py (tools/assetgen/mythic_assets.py)
+
+engraving_table:
+  material: paper
+  name: "<#c07cff>각인대"
+  lore: ["<gray>공용 기계 · 2×1", "<gray>신화의 원석 · 메아리 결계석 · 보호 부적", "<dark_gray>강화 없음 · 2줄", "<yellow>설치 후 우클릭: 열기"]
+  model: engraving_table_0
+  max-stack: 1
+  furniture:
+    cells: [[0, 0, 0], [1, 0, 0]]
+    behavior: economy:machine/engraving_table
+    parts:
+      - { model: engraving_table_rune_0, position: [16, 15, 8], spin: { axis: y, rpm: 12 } }
+
+enhance_bench:
+  material: paper
+  name: "<#ffc247>강화대"
+  lore: ["<gray>신화의 원석을 강화하는 곳 · 2×1", "<gray>원석을 들고 우클릭: 올리기", "<gray>망치로 내려치기: 강화",
+         "<gray>메아리 결계석을 들고 우클릭: 하락 보호", "<gray>빈손 우클릭: 내리기"]
+  model: enhance_bench
+  max-stack: 1
+  furniture:
+    cells: [[0, 0, 0], [1, 0, 0]]
+    behavior: economy:enhance_bench
+
+mythic_hammer:
+  material: paper
+  name: "<#ffc247>강화 망치"
+  lore: ["<gray>강화대 위의 원석을 내려침"]
+  model: mythic_hammer
+  max-stack: 1
+
+mythic_stone:
+  material: paper
+  name: "<#ece6d8>신화의 원석"
+  lore: ["<gray>강화대에서 망치로 강화", "<dark_gray>각인대에서 만듦 · 상점 안 삼"]
+  model: mythic_stone_0
+  max-stack: 16
+
+echo_ward:
+  material: paper
+  name: "<#4fe3e8>메아리 결계석"
+  lore: ["<gray>강화대에 쓰면 다음 한 번의 하락을 막음", "<dark_gray>각인대에서 만듦 · 상점 안 삼"]
+  model: echo_ward
+  max-stack: 64

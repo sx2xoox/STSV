@@ -461,6 +461,10 @@ buy:
       - { item: economy:kitchen, price: 400 }      # 조리대 (요리사)    약 108G
       - { item: economy:still, price: 500 }        # 증류기 (연금술사)  약 129G
       - { item: economy:press, price: 200 }        # 압착기 (공용)      약 40G: 피스톤 2, 깔때기
+      - { item: economy:engraving_table, price: 1000 }   # 각인대 (공용, 강화 없음): 신화의 원석 · 메아리 결계석 · 보호 부적
+      # 신화 강화 (mythic.yml): 강화대와 망치 한 벌, 망치만 따로
+      - { bundle: [economy:enhance_bench, economy:mythic_hammer], name: "강화대와 망치", price: 300000 }
+      - { item: economy:mythic_hammer, price: 30000 }
       # 통발·가두리 (어부): 물속에 놓으면 저절로 물고기가 모임. 상점에서만 삼 (조합대에서는 만들 수 없음)
       - { item: economy:fish_trap, price: 400 }    # 통발              약 60G: 철 4, 실 4, 낚싯대
       - { item: economy:fish_pen, price: 3000 }    # 가두리            약 260G: 철 블록 2, 통나무 4, 실 2, 통

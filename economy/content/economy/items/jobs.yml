@@ -1282,7 +1282,7 @@ fish_glue:
 tempering_stone:
   material: paper
   name: "<#ff8a65>단련석"
-  lore: ["<gold>4세대 재료</gold> <gray>· 대장장이 대장간 4강", "<gray>거래 참고가 <white>1,325G</white> <dark_gray>· 상점 안 삼", "<gray>쓰임: 대장장이 승급 · 장신구 강화·제련 · 명장 장도 · 방짜 유기 · 연금술사 보호 부적"]
+  lore: ["<gold>4세대 재료</gold> <gray>· 대장장이 대장간 4강", "<gray>거래 참고가 <white>1,325G</white> <dark_gray>· 상점 안 삼", "<gray>쓰임: 대장장이 승급 · 장신구 강화·제련 · 명장 장도 · 방짜 유기 · 보호 부적 (각인대)"]
   texture: tempering_stone
 
 gosa_tteok:
@@ -1294,13 +1294,13 @@ gosa_tteok:
 mana_ink:
   material: paper
   name: "<#ba68c8>마력 잉크"
-  lore: ["<gold>4세대 재료</gold> <gray>· 연금술사 증류기 4강 (숙성)", "<gray>거래 참고가 <white>308G</white> <dark_gray>· 상점 안 삼", "<gray>쓰임: 연금술사 승급 · 보호 부적"]
+  lore: ["<gold>4세대 재료</gold> <gray>· 연금술사 증류기 4강 (숙성)", "<gray>거래 참고가 <white>308G</white> <dark_gray>· 상점 안 삼", "<gray>쓰임: 연금술사 승급 · 보호 부적 (각인대)"]
   texture: mana_ink
 
 guard_charm:
   material: paper
   name: "<#ba68c8>보호 부적"
-  lore: ["<gold>4세대 재료</gold> <gray>· 연금술사 증류기 4강", "<gray>거래 참고가 <white>7,270G</white> <dark_gray>· 상점 안 삼", "<gray>쓰임: 장신구 강화가 떨어질 때 한 번 막음"]
+  lore: ["<gray>각인대에서 만듦", "<gray>거래 참고가 <white>7,270G</white> <dark_gray>· 상점 안 삼", "<gray>쓰임: 장신구 강화가 떨어질 때 한 번 막음"]
   texture: guard_charm
 
 # ── 4세대 고급품 (4강 기계에서만, Lv35 승급 뒤. 상점·하역장에 팔 수 있음) ─────────────────────────

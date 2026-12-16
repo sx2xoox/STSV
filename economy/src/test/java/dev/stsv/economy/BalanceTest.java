@@ -1574,7 +1574,12 @@ class BalanceTest {
                 ConfigurationSection c = cropsYml.getConfigurationSection(k);
                 if (c != null && c.contains("harvest")) crops.put(k, CropSpec.parse("economy", k, c));
             }
-            for (MachineSpec m : machines.values()) for (MachineSpec.Recipe r : m.recipes()) rows.add(row(m.id(), r));
+            // the 각인대 (fixed: no upgrades) makes things to use that nobody sells (신화의 원석, 메아리 결계석): no value, no band;
+            // its 보호 부적 (a 4세대 material with a reference value) is still judged
+            for (MachineSpec m : machines.values()) for (MachineSpec.Recipe r : m.recipes()) {
+                if (m.fixed() && !sell.containsKey(r.output()) && !materials.containsKey(r.output())) continue;
+                rows.add(row(m.id(), r));
+            }
         }
 
         // ---- values

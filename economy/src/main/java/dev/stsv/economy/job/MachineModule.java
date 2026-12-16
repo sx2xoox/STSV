@@ -1057,7 +1057,7 @@ public final class MachineModule extends EcoModule {
                 Lang.item("machine.info", "machine", m.spec.name(), "tier", tierName(m.tier)), infoLore));
         int next = m.tier + 1;
         if (next > settings.maxTier()) {
-            m.inv.setItem(UPGRADE, icon(Material.NETHER_STAR, "economy:gui/crown", Lang.item("machine.upgrade-max"), null));
+            m.inv.setItem(UPGRADE, icon(Material.NETHER_STAR, "economy:gui/crown", Lang.item(m.spec.fixed() ? "machine.upgrade-none" : "machine.upgrade-max"), null));
         } else {
             long recipes = m.spec.recipes().stream().filter(r -> r.tier() == next).count();
             List<Component> lore = new ArrayList<>(Lang.items(j == null ? "machine.upgrade-lore-common" : "machine.upgrade-lore", "cost", EconomyModule.format(upgradeCost(m.owner, m, next)),
@@ -1160,7 +1160,7 @@ public final class MachineModule extends EcoModule {
         }
         int next = m.tier + 1;
         if (next > settings.maxTier()) {
-            HudModule.flash(p, Lang.mm("machine.upgrade-max"));
+            HudModule.flash(p, Lang.mm(m.spec.fixed() ? "machine.upgrade-none" : "machine.upgrade-max"));
             return;
         }
         boolean admin = p.hasPermission("stsv.economy.admin");
