@@ -200,6 +200,6 @@ ALL.update(FACTORY_PALLETS.ALL)
 from models import hands as HANDS   # noqa: E402
 ALL.update(HANDS.ALL)
 
-# 신화 강화: 강화대, 망치, 메아리 결계석, 결계, 각인대 (models/mythic.py; tools/assetgen/mythic_assets.py writes only these; the 신화의 주괴 is 2D: mythic_ingot_art.py)
+# 신화 강화: 강화대, 망치, 메아리 결계석, 각인대 (models/mythic.py; tools/assetgen/mythic_assets.py writes only these; the 신화의 주괴 and the 결계 are 2D: mythic_ingot_art.py, mythic_ward_art.py)
 from models import mythic as MYTHIC   # noqa: E402
 ALL.update(MYTHIC.ALL)

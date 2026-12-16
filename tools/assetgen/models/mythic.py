@@ -1,6 +1,6 @@
 """
-신화 강화 (economy mythic.yml, items/mythic.yml): the 강화대 and its hammer, the 메아리 결계석 and
-its shield, the 각인대 (a machine without a job). Baked models (stsv_assets/bake.py) with the furniture conventions of
+신화 강화 (economy mythic.yml, items/mythic.yml): the 강화대 and its hammer, the 메아리 결계석 (its shield over the
+주괴 is 2D: mythic_ward_art.py), the 각인대 (a machine without a job). Baked models (stsv_assets/bake.py) with the furniture conventions of
 models/hands.py: 16 px a block, front = north (z 0), the anchor cell x 0..16 / z 0..16, y 0 its floor, model +x is the viewer's
 LEFT, a piece grows to +x and +z.
 
@@ -12,8 +12,6 @@ LEFT, a piece grows to +x and +z.
                          grip, a gold pommel
     echo_ward            메아리 결계석 (item): a teal shard standing in a black sculk-stone disk, two small shards beside it,
                          cyan veins in the stone
-    ward_dome            the shield over the stone (an item display): a see-through bubble of stacked octagons, each panel
-                         framed in bright cyan on a pale teal glass
     engraving_table_0    각인대 2x1x1 (machine, no tiers; "engraving_table" is the same look as the item's model, so the render
                          budget counts the item as one-look furniture, not a machine with five tier looks): a dark stone top engraved with a glowing rune circle on a walnut
                          frame, a candle, an ink pot with a quill, a chisel and a mallet, a box of crystals on the shelf below
@@ -59,10 +57,6 @@ FLAME = Paint("lamp", 3, noise=0, light=False, glow=True)
 INK = Paint("indigo", 1, noise=0.02)
 QUILL = Paint("feather", 3, noise=0.02)
 CRATE = Paint("wood", 2, "planks", axis="x", width=4)
-
-
-def _hex(r, g, b, a=255):
-    return ("raw", (r, g, b, a))
 
 
 def runes(colour=("magic", 4), every=5, lo=1, face=None):
@@ -310,62 +304,6 @@ def echo_ward():
     return m
 
 
-GLASS_LINE = (190, 255, 255, 215)
-GLASS_FILL = (96, 214, 226, 52)
-
-
-def _mesh(c):
-    """Decal for a panel of the shield: a bright cyan frame round each panel on pale see-through teal (it reads as a
-    faceted bubble)."""
-    a = 0 if c.face in ("north", "south") else 2
-    u, w = c.p[a] - c.lo[a], c.hi[a] - c.lo[a]
-    v, h = c.p[1] - c.lo[1], c.hi[1] - c.lo[1]
-    if u < 0.6 or u > w - 0.6 or v < 0.6 or v > h - 0.6:
-        return _hex(*GLASS_LINE)
-    return _hex(*GLASS_FILL)
-
-
-def _oct(dx, dz):
-    """Octagon 'radius' (apothem) of a point seen from the dome's axis."""
-    return max(abs(dx), abs(dz), (abs(dx) + abs(dz)) / math.sqrt(2))
-
-
-def _ring_mask(a_out, a_in):
-    """Decal for a flat step of the dome: the glass only between two octagons, its outer edge bright, clear elsewhere."""
-    def paint(c):
-        r = _oct(c.p[0] - 8, c.p[2] - 8)
-        if r > a_out or r < a_in:
-            return _hex(0, 0, 0, 0)
-        return _hex(*GLASS_LINE) if r > a_out - 0.7 else _hex(*GLASS_FILL)
-    return paint
-
-
-# bands of the dome, bottom to top: (y0, y1, apothem). A hemisphere of radius 11 around (8, 0, 8), drawn as stacked
-# octagons of flat zero-thickness panels (two faces each), so the panel frames read as one see-through bubble.
-DOME = ((0, 3, 10.9), (3, 5.5, 10.15), (5.5, 7.5, 8.9), (7.5, 9, 7.3), (9, 10.25, 5.35), (10.25, 11, 2.9))
-
-
-def ward_dome():
-    m = BModel("ward_dome", floor=None)
-    glass = Paint("glow_cyan", 3, noise=0, light=False, glow=True, decal=_mesh)
-    t = math.tan(math.radians(22.5))
-    for k, (y0, y1, a) in enumerate(DOME):
-        m.group(f"band{k}")
-        h = a * t
-        for turn in (None, ("y", 45, (8, y0, 8))):
-            m.box("north", (8 - h, y0, 8 - a), (8 + h, y1, 8 - a), glass, rotation=turn)
-            m.box("south", (8 - h, y0, 8 + a), (8 + h, y1, 8 + a), glass, rotation=turn)
-            m.box("west", (8 - a, y0, 8 - h), (8 - a, y1, 8 + h), glass, rotation=turn)
-            m.box("east", (8 + a, y0, 8 - h), (8 + a, y1, 8 + h), glass, rotation=turn)
-        # the flat step from this band in to the next one (the last one is the cap)
-        a_in = DOME[k + 1][2] if k + 1 < len(DOME) else 0
-        step = Paint("glow_cyan", 3, noise=0, light=False, glow=True, decal=_ring_mask(a, a_in))
-        m.box("step", (8 - a, y1, 8 - a), (8 + a, y1, 8 + a), step)
-    m.display = {"fixed": {"rotation": [0, 0, 0], "translation": [0, 0, 0], "scale": [1, 1, 1]},
-                 "gui": {"rotation": [20, 30, 0], "translation": [0, 0, 0], "scale": [0.6, 0.6, 0.6]}}
-    return m
-
-
 # ================================================================================================
 # 각인대 2x1x1 (machine, one look) and its rune ring
 # ================================================================================================
@@ -457,6 +395,6 @@ def engraving_table_rune():
     return m
 
 
-ALL = {"enhance_bench": enhance_bench, "mythic_hammer": mythic_hammer, "echo_ward": echo_ward, "ward_dome": ward_dome,
+ALL = {"enhance_bench": enhance_bench, "mythic_hammer": mythic_hammer, "echo_ward": echo_ward,
        "engraving_table_0": engraving_table, "engraving_table_rune_0": engraving_table_rune,
        "engraving_table": lambda: engraving_table("engraving_table")}

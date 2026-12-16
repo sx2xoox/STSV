@@ -53,9 +53,11 @@ import java.util.UUID;
  * step and 기운 (PDC on the item, {@link #LEVEL}, {@link #GAUGE}). A try is decided and saved when the hammer is swung, the swing
  * (about one to two seconds) only shows it: a bench that goes away mid-swing, or a restart, loses nothing.</p>
  *
- * <p>What is seen (only while a player is near, never saved): the stone floating and turning over the anvil, the 결계 dome round it,
- * the info text above (step, chance, 기운, drop, price) and, on a try, the big hammer swinging down with sparks, a shockwave and the
- * result popping up.</p>
+ * <p>What is seen (only while a player is near, never saved): the 주괴 (2D, facing whoever looks) floating and bobbing over the
+ * anvil, the 결계 round it (a see-through sphere of hexagons, also facing the viewer, standing on a rune circle that turns on the
+ * anvil's face), the info text above (step, chance, 기운, drop, price) and, on a try, the big hammer swinging down with sparks, a
+ * shockwave and the result popping up (a success flips the 주괴 over like a coin; the 결계 bursts when it takes the blow, folds
+ * away when it was not needed). A +25 on a bench sheds rainbow sparks.</p>
  */
 public final class MythicModule extends EcoModule {
 
@@ -69,11 +71,22 @@ public final class MythicModule extends EcoModule {
     /** marks the shown entities (not saved; a crash's leftovers are removed when their chunk loads) */
     static final NamespacedKey SHOWN = new NamespacedKey("economy", "mythic_shown");
     static final String TRY = "mythic_try";
-    /** a player this near sees the stone, the dome and the text */
+    /** a player this near sees the stone, the 결계 and the text */
     static final double SHOW = 24;
     /** model points on the bench (16 = a block): the stone's centre over the anvil's ring, the text, the hammer's pivot */
-    static final Vector3f STONE_AT = new Vector3f(16, 24, 8), TEXT_AT = new Vector3f(16, 33, 8), DOME_AT = new Vector3f(16, 25.25f, 8);
+    static final Vector3f STONE_AT = new Vector3f(16, 24, 8), TEXT_AT = new Vector3f(16, 33, 8), SIGIL_AT = new Vector3f(16, 17.8f, 8);
     static final float STONE_SCALE = 0.5f;
+    /**
+     * The 결계 (2D looks, tools/assetgen/mythic_ward_art.py): the sphere round the stone faces the viewer and stands so far toward
+     * them (blocks) that the stone is seen inside it; the circle lies on the anvil's face. Their sizes (a 2D look is a block wide).
+     */
+    static final float BUBBLE_SCALE = 0.95f, BUBBLE_NEAR = 0.3f, SIGIL_SCALE = 0.875f;
+    static final NamespacedKey BUBBLE_LOOK = new NamespacedKey("economy", "mythic/ward_bubble"),
+            SIGIL_LOOK = new NamespacedKey("economy", "mythic/ward_sigil");
+    static final Color TEAL = Color.fromRGB(0x5FE3EE);
+    /** +25's sparks, the legend 주괴's rainbow */
+    static final Color[] RAINBOW = {Color.fromRGB(0xFF5A5A), Color.fromRGB(0xFFB347), Color.fromRGB(0xFFE66B), Color.fromRGB(0x6BE38A),
+            Color.fromRGB(0x5FB8FF), Color.fromRGB(0xB98BFF)};
     /** the stone's top (model y), where the hammer's face lands */
     static final float STONE_TOP = 28;
 
@@ -86,11 +99,14 @@ public final class MythicModule extends EcoModule {
     /** A bench in a loaded chunk, and what is shown over it. */
     final class Bench {
         final UUID id;
-        ItemDisplay stone, dome, hammer;
+        ItemDisplay stone, bubble, sigil, hammer;
         TextDisplay text;
         String shownText = "";
         boolean busy;
-        int turn;
+        /** the 결계 was just set: it grows in when shown */
+        boolean fresh;
+        /** the stone's bob (up on even), the circle's turn (30 degrees each) */
+        int turn, spin;
 
         Bench(UUID id) {
             this.id = id;
@@ -311,11 +327,19 @@ public final class MythicModule extends EcoModule {
             if (spec.top(level(held))) return;
             hand.subtract(1);
             f.data().set(WARDED, PersistentDataType.BYTE, (byte) 1);
-            Location at = point(f, STONE_AT);
-            at.getWorld().playSound(at, Sound.BLOCK_SCULK_SHRIEKER_SHRIEK, SoundCategory.BLOCKS, 0.25f, 1.8f);
-            at.getWorld().playSound(at, Sound.BLOCK_AMETHYST_BLOCK_CHIME, SoundCategory.BLOCKS, 1f, 0.7f);
-            at.getWorld().spawnParticle(Particle.SCULK_CHARGE_POP, at, 20, 0.35, 0.3, 0.35, 0.02);
+            Location at = point(f, STONE_AT), base = point(f, SIGIL_AT);
+            World w = at.getWorld();
+            w.playSound(at, Sound.BLOCK_BEACON_ACTIVATE, SoundCategory.BLOCKS, 0.7f, 1.8f);
+            w.playSound(at, Sound.BLOCK_AMETHYST_BLOCK_CHIME, SoundCategory.BLOCKS, 1f, 0.7f);
+            w.playSound(at, Sound.BLOCK_RESPAWN_ANCHOR_CHARGE, SoundCategory.BLOCKS, 0.45f, 1.7f);
+            // a ring of light runs out over the anvil's face, the circle and the sphere grow in after it
+            for (int k = 0; k < 24; k++) {
+                double a = Math.PI * 2 * k / 24;
+                w.spawnParticle(Particle.END_ROD, base.clone().add(Math.cos(a) * 0.12, 0.05, Math.sin(a) * 0.12), 0, Math.cos(a), 0.15, Math.sin(a), 0.11);
+            }
+            w.spawnParticle(Particle.DUST, at, 16, 0.3, 0.3, 0.3, 0, new Particle.DustOptions(TEAL, 1.1f));
             HudModule.flash(p, Lang.mm("mythic.ward-on"));
+            b.fresh = true;
             refresh(b, f);
             return;
         }
@@ -435,7 +459,7 @@ public final class MythicModule extends EcoModule {
                     float j = 0.012f + 0.004f * Math.min(10, (t - wind) / 3);
                     b.stone.setInterpolationDelay(0);
                     b.stone.setInterpolationDuration(2);
-                    b.stone.setTransformation(stoneTransform(b.turn, rnd.nextFloat() * 2 * j - j, rnd.nextFloat() * 2 * j - j));
+                    b.stone.setTransformation(stoneTransform(rnd.nextFloat() * 2 * j - j, rnd.nextFloat() * 2 * j - j));
                     w.spawnParticle(Particle.ENCHANT, stoneAt, 6, 0.25, 0.25, 0.25, 0.6);
                 }
                 if (from >= 15 && (t - wind) % 8 == 0) {
@@ -450,6 +474,9 @@ public final class MythicModule extends EcoModule {
                 result(f, stoneAt);
             } else if (t == hit + 5) {
                 move(b.hammer, Swing.pose(Swing.dir(back, -62), back), 5);
+                if (o.result() == MythicSpec.Result.SUCCESS) flip(2);
+            } else if (t == hit + 8) {
+                if (o.result() == MythicSpec.Result.SUCCESS) flip(3);
             } else if (t >= hit + 14) {
                 end();
                 return;
@@ -487,8 +514,21 @@ public final class MythicModule extends EcoModule {
             if (b.stone != null) {
                 b.stone.setInterpolationDelay(0);
                 b.stone.setInterpolationDuration(2);
-                b.stone.setTransformation(stoneTransform(b.turn, 0, -0.04f, 0.42f));
+                b.stone.setTransformation(stoneTransform(0, -0.04f, 0.42f, 0));
             }
+            if (guarded && b.bubble != null) {   // the blow lands on the 결계: it rings and swells
+                tween(b.bubble, bubbleTransform(BUBBLE_SCALE * 1.1f), 2);
+                w.playSound(stoneAt, Sound.BLOCK_AMETHYST_BLOCK_RESONATE, SoundCategory.PLAYERS, 1f, 1.6f);
+                w.spawnParticle(Particle.DUST, stoneAt, 24, 0.38, 0.32, 0.38, 0, new Particle.DustOptions(TEAL, 1.2f));
+            }
+        }
+
+        /** A success's coin flip: the stone turned a third (step 1, 2) or back face on (3), up and bigger. */
+        private void flip(int step) {
+            if (b.stone == null) return;
+            b.stone.setInterpolationDelay(0);
+            b.stone.setInterpolationDuration(3);
+            b.stone.setTransformation(stoneTransform(0, 0.08f, STONE_SCALE * 1.25f, (float) (Math.PI * 2 / 3 * (step % 3))));
         }
 
         /** What the try came to: the stone's new look, the sounds and particles, a popup over it, the action bar, news. */
@@ -496,14 +536,7 @@ public final class MythicModule extends EcoModule {
             World w = stoneAt.getWorld();
             ItemStack held = held(f);
             if (b.stone != null && held != null) b.stone.setItemStack(held);
-            if (guarded && b.dome != null) {
-                b.dome.remove();
-                b.dome = null;
-                if (o.result() != MythicSpec.Result.GUARDED) {
-                    w.playSound(stoneAt, Sound.BLOCK_AMETHYST_BLOCK_RESONATE, SoundCategory.PLAYERS, 0.8f, 1.4f);
-                    w.spawnParticle(Particle.END_ROD, stoneAt, 10, 0.4, 0.3, 0.4, 0.02);
-                }
-            }
+            if (guarded) unward(b, stoneAt, o.result() == MythicSpec.Result.GUARDED);
             String popup;
             switch (o.result()) {
                 case SUCCESS -> {
@@ -516,12 +549,7 @@ public final class MythicModule extends EcoModule {
                     w.spawnParticle(Particle.END_ROD, stoneAt, 14 * n, 0.15, 0.25, 0.15, 0.12);
                     w.spawnParticle(Particle.TOTEM_OF_UNDYING, stoneAt, 25 * n, 0.3, 0.4, 0.3, 0.35);
                     if (big) w.playSound(stoneAt, Sound.BLOCK_BELL_USE, SoundCategory.PLAYERS, 1.2f, 1.2f);
-                    if (b.stone != null) {
-                        b.turn += 2;
-                        b.stone.setInterpolationDelay(0);
-                        b.stone.setInterpolationDuration(10);
-                        b.stone.setTransformation(stoneTransform(b.turn, 0, 0.08f, STONE_SCALE * 1.25f));
-                    }
+                    flip(1);
                     popup = Lang.raw("mythic.popup-success", "level", o.level());
                     p.sendActionBar(Lang.mm("mythic.bar-success", "level", o.level()));
                     if (o.level() >= spec.broadcastFrom()) {
@@ -543,11 +571,15 @@ public final class MythicModule extends EcoModule {
                     popup = Lang.raw("mythic.popup-drop");
                     p.sendActionBar(Lang.mm("mythic.bar-drop", "level", o.level()));
                 }
-                default -> {   // GUARDED: the dome takes the blow and shatters
+                default -> {   // GUARDED: the 결계 takes the blow and bursts (unward)
                     w.playSound(stoneAt, Sound.BLOCK_GLASS_BREAK, SoundCategory.PLAYERS, 1f, 1.2f);
-                    w.playSound(stoneAt, Sound.BLOCK_SCULK_SHRIEKER_BREAK, SoundCategory.PLAYERS, 0.8f, 1.4f);
+                    w.playSound(stoneAt, Sound.BLOCK_AMETHYST_CLUSTER_BREAK, SoundCategory.PLAYERS, 1f, 1.3f);
                     w.spawnParticle(Particle.BLOCK, stoneAt, 40, 0.45, 0.35, 0.45, 0.2, Material.LIGHT_BLUE_STAINED_GLASS.createBlockData());
-                    w.spawnParticle(Particle.END_ROD, stoneAt, 16, 0.4, 0.3, 0.4, 0.06);
+                    for (int k = 0; k < 28; k++) {   // its shards fly out round the stone
+                        double a = Math.PI * 2 * k / 28;
+                        w.spawnParticle(Particle.END_ROD, stoneAt.clone().add(Math.cos(a) * 0.45, (k % 3 - 1) * 0.15, Math.sin(a) * 0.45), 0,
+                                Math.cos(a), 0.1, Math.sin(a), 0.16);
+                    }
                     popup = Lang.raw("mythic.popup-guarded");
                     p.sendActionBar(Lang.mm("mythic.bar-guarded", "level", o.level()));
                 }
@@ -555,10 +587,15 @@ public final class MythicModule extends EcoModule {
             popup(stoneAt.clone().add(0, 0.35, 0), popup);
         }
 
-        /** +25: lightning (no fire, no harm), a beam of light and a title. */
+        /**
+         * +25: lightning (no fire, no harm), a fanfare, a beam of light with the rainbow (the legend 주괴's colours) spiralling up
+         * round it, rainbow fireworks over the bench, and a title.
+         */
         private void top(Furniture f, Location stoneAt) {
             World w = stoneAt.getWorld();
             w.strikeLightningEffect(f.display().getLocation());
+            w.playSound(stoneAt, Sound.UI_TOAST_CHALLENGE_COMPLETE, SoundCategory.PLAYERS, 1f, 1f);
+            w.playSound(stoneAt, Sound.BLOCK_END_PORTAL_SPAWN, SoundCategory.PLAYERS, 0.5f, 1.4f);
             new BukkitRunnable() {
                 int k;
 
@@ -569,6 +606,24 @@ public final class MythicModule extends EcoModule {
                         return;
                     }
                     for (int y = 0; y < 12; y++) w.spawnParticle(Particle.END_ROD, stoneAt.clone().add(0, y * 0.7, 0), 1, 0.05, 0.1, 0.05, 0);
+                    for (int c = 0; c < RAINBOW.length; c++) {
+                        double a = Math.PI * 2 * c / RAINBOW.length + k * 0.45, h = (k * 0.18 + c * 0.05) % 6;
+                        w.spawnParticle(Particle.DUST, stoneAt.clone().add(Math.cos(a) * 0.55, h, Math.sin(a) * 0.55), 1, 0, 0, 0, 0,
+                                new Particle.DustOptions(RAINBOW[c], 1.5f));
+                    }
+                    if (k % 8 == 1) {
+                        Location sky = stoneAt.clone().add(0, 4 + k * 0.05, 0);
+                        for (int c = 0; c < RAINBOW.length; c++) {
+                            double a = Math.PI * 2 * c / RAINBOW.length;
+                            w.spawnParticle(Particle.DUST, sky, 0, 0, 0, 0, 0, new Particle.DustOptions(RAINBOW[c], 2f));
+                            for (int q = 0; q < 6; q++) {
+                                double r = 0.4 + q * 0.3;
+                                w.spawnParticle(Particle.DUST, sky.clone().add(Math.cos(a + q * 0.2) * r, Math.sin(q * 0.5) * 0.3, Math.sin(a + q * 0.2) * r),
+                                        1, 0, 0, 0, 0, new Particle.DustOptions(RAINBOW[c], 1.6f));
+                            }
+                        }
+                        w.playSound(sky, Sound.ENTITY_FIREWORK_ROCKET_LARGE_BLAST, SoundCategory.PLAYERS, 0.9f, 1f);
+                    }
                 }
             }.runTaskTimer(eco, 0L, 2L);
             p.showTitle(Title.title(Lang.mm("mythic.top-title"), Lang.mm("mythic.top-sub"),
@@ -645,7 +700,19 @@ public final class MythicModule extends EcoModule {
                     b.turn++;
                     b.stone.setInterpolationDelay(0);
                     b.stone.setInterpolationDuration(20);
-                    b.stone.setTransformation(stoneTransform(b.turn, 0, (b.turn % 2 == 0 ? 1 : -1) * 0.025f));
+                    b.stone.setTransformation(stoneTransform(0, (b.turn % 2 == 0 ? 1 : -1) * 0.025f));
+                    if (b.bubble != null) tween(b.bubble, bubbleTransform(BUBBLE_SCALE * (b.turn % 2 == 0 ? 1f : 0.965f)), 20);
+                }
+                if (b.sigil != null) tween(b.sigil, sigilTransform(++b.spin, SIGIL_SCALE), 10);
+                if (b.stone != null && !b.busy) {
+                    ItemStack held = held(f);
+                    if (held != null && spec.top(level(held))) {
+                        Location at = point(f, STONE_AT);
+                        for (int k = 0; k < 2; k++) {
+                            at.getWorld().spawnParticle(Particle.DUST, at.clone().add(rnd.nextDouble() * 0.6 - 0.3, rnd.nextDouble() * 0.4 - 0.1,
+                                    rnd.nextDouble() * 0.6 - 0.3), 1, 0, 0, 0, 0, new Particle.DustOptions(RAINBOW[rnd.nextInt(RAINBOW.length)], 0.8f));
+                        }
+                    }
                 }
             } else if (!b.busy) {
                 hide(b);
@@ -662,9 +729,10 @@ public final class MythicModule extends EcoModule {
     private void refresh(Bench b, Furniture f) {
         ItemStack held = held(f);
         if (!b.busy && b.stone != null && b.stone.isValid() && held != null) b.stone.setItemStack(held);
-        if (b.dome != null && !warded(f)) {
-            b.dome.remove();
-            b.dome = null;
+        if (!warded(f)) {
+            if (b.bubble != null) b.bubble.remove();
+            if (b.sigil != null) b.sigil.remove();
+            b.bubble = b.sigil = null;
         }
         show(b, f);
     }
@@ -680,22 +748,25 @@ public final class MythicModule extends EcoModule {
                 d.setPersistent(false);
                 d.getPersistentDataContainer().set(SHOWN, PersistentDataType.BYTE, (byte) 1);
                 d.setItemStack(held);
-                d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
+                // 2D: it always shows its face (upright, turned to whoever looks), unflipped (NONE, not FIXED's half turn)
+                d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
+                d.setBillboard(Display.Billboard.VERTICAL);
                 d.setBrightness(new Display.Brightness(15, 15));
-                d.setTransformation(stoneTransform(b.turn, 0, 0));
+                d.setTransformation(stoneTransform(0, 0));
             });
         }
-        if (warded(f) && (b.dome == null || !b.dome.isValid())) {
-            b.dome = f.display().getWorld().spawn(point(f, DOME_AT), ItemDisplay.class, d -> {
-                d.setPersistent(false);
-                d.getPersistentDataContainer().set(SHOWN, PersistentDataType.BYTE, (byte) 1);
-                ItemStack it = new ItemStack(Material.PAPER);
-                it.editMeta(m -> m.setItemModel(new NamespacedKey("economy", "model/ward_dome")));
-                d.setItemStack(it);
-                d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
-                d.setBrightness(new Display.Brightness(15, 15));
-                d.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(1f), new Quaternionf()));
-            });
+        if (warded(f)) {
+            boolean grow = b.fresh;
+            b.fresh = false;
+            if (b.sigil == null || !b.sigil.isValid()) b.sigil = ward(f, SIGIL_AT, SIGIL_LOOK, sigilTransform(b.spin, grow ? 0.01f : SIGIL_SCALE), false);
+            if (b.bubble == null || !b.bubble.isValid()) b.bubble = ward(f, STONE_AT, BUBBLE_LOOK, bubbleTransform(grow ? 0.01f : BUBBLE_SCALE), true);
+            if (grow) {
+                ItemDisplay sigil = b.sigil, bubble = b.bubble;
+                Bukkit.getScheduler().runTaskLater(eco, () -> {
+                    tween(sigil, sigilTransform(b.spin, SIGIL_SCALE), 6);
+                    tween(bubble, bubbleTransform(BUBBLE_SCALE), 9);
+                }, 2L);
+            }
         }
         if (b.busy && b.text != null && b.text.isValid()) return;   // the swing shows the try first: the text waits
         String text = text(f, held);
@@ -725,10 +796,11 @@ public final class MythicModule extends EcoModule {
     /** Removes everything shown over a bench, mid-swing too. */
     private void clean(Bench b) {
         if (b.stone != null) b.stone.remove();
-        if (b.dome != null) b.dome.remove();
+        if (b.bubble != null) b.bubble.remove();
+        if (b.sigil != null) b.sigil.remove();
         if (b.text != null) b.text.remove();
         if (b.hammer != null) b.hammer.remove();
-        b.stone = b.dome = b.hammer = null;
+        b.stone = b.bubble = b.sigil = b.hammer = null;
         b.text = null;
         b.shownText = "";
     }
@@ -791,13 +863,72 @@ public final class MythicModule extends EcoModule {
         return new Transformation(p.translation(), p.rotation(), new Vector3f(p.scale()), new Quaternionf());
     }
 
-    /** The stone turned by a quarter for each turn, moved aside by dx and lifted by bob (blocks), at its usual size. */
-    private static Transformation stoneTransform(int turn, float dx, float bob) {
-        return stoneTransform(turn, dx, bob, STONE_SCALE);
+    /** The stone moved aside by dx and lifted by bob (blocks), at its usual size, face on. */
+    private static Transformation stoneTransform(float dx, float bob) {
+        return stoneTransform(dx, bob, STONE_SCALE, 0);
     }
 
-    private static Transformation stoneTransform(int turn, float dx, float bob, float scale) {
-        return new Transformation(new Vector3f(dx, bob, 0), new Quaternionf().rotationY((float) (Math.PI / 2 * turn)),
+    /** ... at this size, turned round its upright axis by turn (radians: a coin flip). */
+    private static Transformation stoneTransform(float dx, float bob, float scale, float turn) {
+        return new Transformation(new Vector3f(dx, bob, 0), new Quaternionf().rotationY(turn), new Vector3f(scale), new Quaternionf());
+    }
+
+    /** The 결계's sphere at this size, so far toward the viewer (its display faces them). */
+    private static Transformation bubbleTransform(float scale) {
+        return new Transformation(new Vector3f(0, 0, BUBBLE_NEAR), new Quaternionf(), new Vector3f(scale), new Quaternionf());
+    }
+
+    /** The 결계's circle laid flat (face up), turned spin x 30 degrees, at this size. */
+    private static Transformation sigilTransform(int spin, float scale) {
+        return new Transformation(new Vector3f(), new Quaternionf().rotationY((float) (Math.PI / 6 * spin)).rotateX((float) (-Math.PI / 2)),
                 new Vector3f(scale), new Quaternionf());
+    }
+
+    /** A 결계 look over a bench (see-through, lit by itself). */
+    private ItemDisplay ward(Furniture f, Vector3f at, NamespacedKey look, Transformation t, boolean facing) {
+        return f.display().getWorld().spawn(point(f, at), ItemDisplay.class, d -> {
+            d.setPersistent(false);
+            d.getPersistentDataContainer().set(SHOWN, PersistentDataType.BYTE, (byte) 1);
+            ItemStack it = new ItemStack(Material.PAPER);
+            it.editMeta(m -> m.setItemModel(look));
+            d.setItemStack(it);
+            d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
+            d.setBrightness(new Display.Brightness(15, 15));
+            if (facing) d.setBillboard(Display.Billboard.CENTER);
+            d.setTransformation(t);
+        });
+    }
+
+    /** Moves a display to t over so many ticks. */
+    private static void tween(ItemDisplay d, Transformation t, int ticks) {
+        if (d == null || !d.isValid()) return;
+        d.setInterpolationDelay(0);
+        d.setInterpolationDuration(ticks);
+        d.setTransformation(t);
+    }
+
+    /**
+     * The 결계 goes with the try that used it: it took the blow (burst: the sphere swells out and is gone, its shards fly) or it
+     * was not needed (the sphere folds into the stone); the circle shrinks away turning.
+     */
+    private void unward(Bench b, Location stoneAt, boolean burst) {
+        ItemDisplay bubble = b.bubble, sigil = b.sigil;
+        b.bubble = b.sigil = null;
+        World w = stoneAt.getWorld();
+        if (burst) {
+            tween(bubble, bubbleTransform(BUBBLE_SCALE * 1.4f), 3);
+            w.spawnParticle(Particle.DUST, stoneAt, 40, 0.45, 0.4, 0.45, 0, new Particle.DustOptions(TEAL, 1.4f));
+        } else {
+            tween(bubble, bubbleTransform(0.01f), 6);
+            w.playSound(stoneAt, Sound.BLOCK_AMETHYST_BLOCK_RESONATE, SoundCategory.PLAYERS, 0.8f, 1.4f);
+            w.spawnParticle(Particle.END_ROD, stoneAt, 10, 0.4, 0.3, 0.4, 0.02);
+        }
+        tween(sigil, sigilTransform(b.spin + 4, 0.01f), 8);
+        Bukkit.getScheduler().runTaskLater(eco, () -> {
+            if (bubble != null) bubble.remove();
+        }, burst ? 3L : 7L);
+        Bukkit.getScheduler().runTaskLater(eco, () -> {
+            if (sigil != null) sigil.remove();
+        }, 9L);
     }
 }
