@@ -136,7 +136,7 @@ class PackTest {
         long economyBackgrounds = font.getAsJsonArray("providers").asList().stream()
                 .filter(p -> p.getAsJsonObject().has("file") && p.getAsJsonObject().get("file").getAsString().startsWith("economy:gui/"))
                 .map(p -> p.getAsJsonObject().get("file").getAsString()).distinct().count();
-        assertEquals(50, economyBackgrounds, "every economy menu background is in the menu font");   // + 일꾼 6 (+ 광차); + 공장 6 (투입 · 포장 · 입고장 · 출하 랙 · 계약판 · 사무실); + 땅 3 (지도 · 구성원 · 금고); + 인물 도감; - 점프맵 (removed); + 장신구 분해
+        assertEquals(56, economyBackgrounds, "every economy menu background is in the menu font");   // + 일꾼 11 (숙소 · 일꾼 셋 · 고르기 · 범위 · 창고 셋 · 목록 · /직원); + 신화 상점; + 공장 6 (투입 · 포장 · 입고장 · 출하 랙 · 계약판 · 사무실); + 땅 3 (지도 · 구성원 · 금고); + 인물 도감; - 점프맵 (removed); + 장신구 분해
         assertTrue(files.containsKey("assets/economy/font/stockgraph.json"), "stock chart font");
         assertFalse(files.containsKey("assets/economy/font/fishring.json"), "the fishing ring is gone");
         assertTrue(files.containsKey("assets/economy/font/fishicon.json"), "fish picture font");

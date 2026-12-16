@@ -160,8 +160,11 @@ class MenuActionsTest {
             Map.entry("chips", "1,234,567"), Map.entry("game", "주사위"), Map.entry("room", "초보방"),
             // 공장 screens: the longest product name, a full shelf, a week number
             Map.entry("product", "보석 공예 수출품"), Map.entry("shelf", "48"), Map.entry("week", "52"), Map.entry("stage", "3"),
-            // 일꾼: a 창고's tier and fill, the longer 일터 name
+            // 일꾼: a 창고's tier and fill, the longer 일터 name, a full dorm, a worker card, a long filter and zone list
             Map.entry("tier", "4강"), Map.entry("fill", "720/720"), Map.entry("post", "농장 관리소"),
+            Map.entry("in", "3"), Map.entry("job", "채광"), Map.entry("level", "30"), Map.entry("on", "52"), Map.entry("n", "99"),
+            // 신화 상점: a pile of +25 stones
+            Map.entry("stones", "999"),
             Map.entry("graph", ""), Map.entry("name", "한빛제약"), Map.entry("price", "12,345 G"), Map.entry("change", "▲ 12.3%"));
 
     @Test

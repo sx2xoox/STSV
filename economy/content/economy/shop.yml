@@ -451,7 +451,7 @@ buy:
       - { item: economy:skin_box, price: 50000 }
   # 직업 기계: 상점에서만 삼 (조합대에서는 만들 수 없음). 강화 단계 0
   machines:
-    name: "기계"
+    name: "기계·일꾼"
     icon: economy:forge
     items:
       - { item: economy:gem_bench, price: 300 }    # 세공대 (광부)      조합 재료 시세 약 23G
@@ -468,11 +468,8 @@ buy:
       # 통발·가두리 (어부): 물속에 놓으면 저절로 물고기가 모임. 상점에서만 삼 (조합대에서는 만들 수 없음)
       - { item: economy:fish_trap, price: 400 }    # 통발              약 60G: 철 4, 실 4, 낚싯대
       - { item: economy:fish_pen, price: 3000 }    # 가두리            약 260G: 철 블록 2, 통나무 4, 실 2, 통
-  # 일꾼 (hands.yml): 숙소 · 창고 · 갱도 입구. 일꾼은 G로 못 사고 신화 상점 (/신화) 의 계약서로만 생김. 창고 강화는 창고 화면에서
-  workers:
-    name: "일꾼"
-    icon: economy:hand_dorm
-    items:
+      # 일꾼 (hands.yml): 숙소 · 창고 · 갱도 입구. 일꾼은 G로 못 사고 신화 상점 (/신화) 의 계약서로만 생김. 창고 강화는 창고 화면에서
+      # (구매 카테고리는 상인 행렬까지 9칸이 다 차서 기계 칸에 같이 둠)
       - { item: economy:hand_dorm, price: 100000 }      # 일꾼 숙소 (2×2): 일꾼 셋이 같이 살 수 있음
       - { item: economy:granary, price: 30000 }         # 곳간 (농사 창고)
       - { item: economy:fish_tank, price: 30000 }       # 어창 (낚시 창고)

@@ -33,7 +33,7 @@ hands:
   layout:
     - "I.......B"
     - "..F.G.M.."
-    - "........S"
+    - "....S...."
   buttons:
     I:
       action: "hand:info"
@@ -73,7 +73,7 @@ hand_dorm:
   rows: 3
   background: economy:gui/hand_dorm
   layout:
-    - "I........"
+    - "....I...."
     - "..F.G.M.."
     - "........."
   buttons:

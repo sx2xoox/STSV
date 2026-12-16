@@ -5,7 +5,7 @@ mythic_shop:
   rows: 3
   background: economy:gui/mythic_shop
   layout:
-    - "I........"
+    - "....I...."
     - "..F.G.M.."
     - "........."
   buttons:
