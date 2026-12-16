@@ -150,18 +150,16 @@ def enhance_bench():
     m.group("stump")
     knots = [(13.5, 6.2, 3.5, 0.8, 1.1), (22, 6.4, 9.5, 0.7, 1.0)]
     m.box("stump", (10, 3, 3.5), (22, 9.5, 12.5), Paint("mx_oak", 2, albedo=X.oak(seed=4, knots=knots, rings=(16.4, 7.8))))
-    # the iron that holds the anvil down is one forging with the stump's bands: two hold-down straps cross the anvil's
-    # foot and run down both sides of the stump into the upper band, flush with it; every rivet on the bands sits in
-    # line with a strap (x 11 / 20 on the long sides, z 5 / 10 on the ends)
-    rivet = lambda c: c.face in SIDES and (c.i[0] in (11, 20) if c.face in ("north", "south") else c.i[2] in (5, 10))
-    for k, y in enumerate((4, 7.5)):
-        m.box("band", (9.75, y, 3.25), (22.25, y + 1, 12.75), Paint("mx_iron", 2, albedo=X.iron(seed=5 + k, rivets=rivet, stud=4)))
-    nail = lambda c: c.face in ("north", "south") and c.i[0] in (11, 20) and c.i[1] == 9
-    for x0 in (10.75, 19.75):
-        hold = Paint("mx_iron", 2, albedo=X.iron(seed=20, rivets=nail, stud=4))
-        m.box("hold", (x0, 8.5, 3.25), (x0 + 1.5, 11.5, 4), hold)
-        m.box("hold", (x0, 8.5, 12), (x0 + 1.5, 11.5, 12.75), hold)
-        m.box("hold", (x0, 11, 4), (x0 + 1.5, 11.5, 12), Paint("mx_iron", 2, albedo=X.iron(seed=21)))
+    # the iron is one forging and kept light so the oak shows: a thin hoop low on the stump, a thin collar round its top
+    # edge, and on the collar two clamps that rise past the anvil's foot and cross it (the only rivet: one on each leg)
+    for (y0, y1, seed) in ((4, 4.75, 5), (8.75, 9.5, 6)):
+        m.box("band", (9.75, y0, 3.25), (22.25, y1, 12.75), Paint("mx_iron", 2, albedo=X.iron(seed=seed)))
+    nail = lambda c: c.face in ("north", "south") and c.i[1] == 10
+    for x0 in (11, 20):
+        leg = Paint("mx_iron", 2, albedo=X.iron(seed=20, rivets=nail, stud=4))
+        m.box("hold", (x0, 9.5, 3.25), (x0 + 1, 11.25, 4), leg)
+        m.box("hold", (x0, 9.5, 12), (x0 + 1, 11.25, 12.75), leg)
+        m.box("hold", (x0, 11, 4), (x0 + 1, 11.25, 12), Paint("mx_iron", 2, albedo=X.iron(seed=21)))
 
     m.group("anvil")
     shine = X.polished(seed=6)
