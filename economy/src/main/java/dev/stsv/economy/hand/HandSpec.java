@@ -247,7 +247,7 @@ public record HandSpec(boolean open, int maxLevel, List<Double> hours, int start
                 if (as != null) for (String k : as.getKeys(false)) away.put(k, as.getDouble(k));
                 ConfigurationSection g = j.getConfigurationSection("gear");
                 Gear gear = new Gear(g == null ? "" : g.getString("hat", ""), g == null ? "" : g.getString("tool", ""),
-                        g == null ? "" : g.getString("off", ""), g == null ? "" : g.getString("carry", ""));
+                        g == null ? "" : g.getString("offhand", ""), g == null ? "" : g.getString("carry", ""));
                 Job job = new Job(id, j.getString("name", id), j.getString("contract", ""), j.getDouble("per-hour", 0), j.getInt("rods", 0),
                         j.getDouble("cast-seconds", 0), j.getDouble("unit", 1), j.getInt("water.min", 12), j.getInt("water.reach", 64),
                         j.getString("bin", ""), j.getString("entrance", ""), List.copyOf(j.getStringList("looks")), gear,

@@ -619,7 +619,8 @@ def ore_cart(tier):
 # Registry
 # ================================================================================================
 
-ALL = {"farm_office": farm_office, "fishing_spot": fishing_spot, "mine_entrance": mine_entrance}
+# 농장 관리소 · 낚시 자리 (farm_office, fishing_spot) are kept as functions only: 3.200.0 dropped them (workers live in a 숙소)
+ALL = {"mine_entrance": mine_entrance}
 for _t in range(5):
     ALL[f"granary_{_t}"] = (lambda t: lambda: granary(t))(_t)
     ALL[f"fish_tank_{_t}"] = (lambda t: lambda: fish_tank(t))(_t)

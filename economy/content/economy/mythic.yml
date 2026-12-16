@@ -43,3 +43,10 @@ looks:
   - { from: 10, model: 2, color: "#59a8ff" }
   - { from: 5, model: 1, color: "#7ed957" }
   - { from: 0, model: 0, color: "#ece6d8" }
+
+# 신화 상점 (/신화, 통합 메뉴 → 거래 → 상점 우클릭): G가 아니라 +25 원석으로만 삼 (기운 상관없음). 물건마다 클릭 두 번.
+# stones = +25 원석 몇 개. 화면 배치는 menus/mythic.yml (버튼 action mythic:buy:<아이템>)
+shop:
+  - { item: economy:hand_contract_farm, stones: 1 }
+  - { item: economy:hand_contract_fish, stones: 1 }
+  - { item: economy:hand_contract_mine, stones: 1 }

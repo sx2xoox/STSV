@@ -102,6 +102,50 @@ final class HandShow {
 
     // ------------------------------------------------------------------------------------------ the module's calls
 
+    /** The first corner of a 범위 being marked: a column of light over the block (to that player, a few seconds). */
+    void corner(Player p, Block b) {
+        Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(0xffc247), 1.2f);
+        int[] left = {12};
+        Bukkit.getScheduler().runTaskTimer(m.eco(), task -> {
+            if (!p.isOnline() || left[0]-- <= 0) {
+                task.cancel();
+                return;
+            }
+            for (double y = 1.05; y < 3.2; y += 0.25) p.spawnParticle(Particle.DUST, b.getX() + 0.5, b.getY() + y, b.getZ() + 0.5, 1, 0, 0, 0, 0, dust);
+        }, 0, 10);
+    }
+
+    /** The edges of 범위 drawn with light on the ground of their first corner (to that player, so many seconds). */
+    void border(Player p, List<HandStore.Zone> zones, int seconds) {
+        Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(0x7ec85c), 1.0f);
+        List<HandStore.Zone> list = List.copyOf(zones);
+        int[] left = {seconds * 2};
+        Bukkit.getScheduler().runTaskTimer(m.eco(), task -> {
+            if (!p.isOnline() || left[0]-- <= 0) {
+                task.cancel();
+                return;
+            }
+            int budget = 900;
+            for (HandStore.Zone z : list) {
+                if (!z.world.equals(p.getWorld().getName())) continue;
+                double x1 = z.x1, x2 = z.x2 + 1, z1 = z.z1, z2 = z.z2 + 1, y = z.y1 + 2.1;
+                double edge = 2 * ((x2 - x1) + (z2 - z1));
+                double step = Math.max(0.5, edge / Math.max(40, budget / Math.max(1, list.size())));
+                for (double t = x1; t <= x2; t += step) {
+                    p.spawnParticle(Particle.DUST, t, y, z1, 1, 0, 0, 0, 0, dust);
+                    p.spawnParticle(Particle.DUST, t, y, z2, 1, 0, 0, 0, 0, dust);
+                }
+                for (double t = z1; t <= z2; t += step) {
+                    p.spawnParticle(Particle.DUST, x1, y, t, 1, 0, 0, 0, 0, dust);
+                    p.spawnParticle(Particle.DUST, x2, y, t, 1, 0, 0, 0, 0, dust);
+                }
+                for (double[] c : new double[][]{{x1, z1}, {x1, z2}, {x2, z1}, {x2, z2}}) {
+                    for (double dy = 0; dy < 1.6; dy += 0.3) p.spawnParticle(Particle.DUST, c[0], y + dy, c[1], 1, 0, 0, 0, 0, dust);
+                }
+            }
+        }, 0, 10);
+    }
+
     /** Is this farm worker's actor at work (it takes the loaded plants then, not the clock)? */
     boolean farming(HandStore.Worker w) {
         Actor a = actors.get(w.id);
@@ -331,7 +375,6 @@ final class HandShow {
 
     private void spawnBody(HandStore.Worker w, HandSpec.Job j, Actor a, Location at) {
         a.body = StaffModule.mannequin(at, j.look(w.look), label(w), m.eco().getLogger());
-        a.body.setTeleportDuration(2);
         dress(a, j, false);
         a.pos = at.clone();
     }

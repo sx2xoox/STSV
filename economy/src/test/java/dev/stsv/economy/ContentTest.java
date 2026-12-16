@@ -460,15 +460,22 @@ class ContentTest {
             for (var g : shop.goods()) if (g.id().equals(id)) problems.add("the shop sells a factory item: " + id);
             makeable.add(id);
         }
-        // 일꾼 (items/hands.yml): each work's 일터 and 창고 come as a set from the /직원 → 일꾼 screen (hands.yml jobs); the shop trades neither
+        // 일꾼 (items/hands.yml): the 숙소 · 창고 · 갱도 입구 are sold in the shop's 일꾼 row, the 계약서 only in the 신화 상점 (mythic.yml
+        // shop, for +25 stones), the 범위 말뚝 comes from a farmer's screen; the shop buys none of them
         var hands = dev.stsv.economy.hand.HandSpec.parse(yaml("hands.yml"), problems);
+        Set<String> mythicShop = new HashSet<>();
+        for (var row : yaml("mythic.yml").getMapList("shop")) mythicShop.add(String.valueOf(row.get("item")));
         for (String key : yaml("items/hands.yml").getKeys(false)) {
             String id = "economy:" + key;
-            if (hands.jobs().values().stream().noneMatch(j -> j.post().equals(id) || j.bin().equals(id))) problems.add("no 일꾼 set has " + id);
+            boolean sold = shop.goods().stream().anyMatch(g -> g.id().equals(id));
+            boolean contract = hands.byContract(id) != null;
+            if (contract && !mythicShop.contains(id)) problems.add("the 신화 상점 does not sell " + id);
+            if (contract && sold) problems.add("a 계약서 for G: " + id);
+            if (!contract && !id.equals(hands.stake()) && !sold) problems.add("the shop does not sell the 일꾼 item " + id);
             if (shop.sell().containsKey(id)) problems.add("the shop buys a 일꾼 item: " + id);
-            for (var g : shop.goods()) if (g.id().equals(id)) problems.add("the shop sells a 일꾼 item: " + id);
             makeable.add(id);
         }
+        for (var j : hands.jobs().values()) if (!mythicShop.contains(j.contract())) problems.add("no 계약서 of " + j.id() + " in the 신화 상점");
         for (String id : ours) if (!makeable.contains(id) && !oldGoods.contains(id)) problems.add("nobody can make " + id);
         for (String id : oldGoods) if (makeable.contains(id)) problems.add("an old good is made again: " + id + " (move it out of sell.legacy)");
         assertTrue(problems.isEmpty(), String.join("\n", problems));
@@ -596,9 +603,15 @@ class ContentTest {
         for (int r = 1; r <= 3; r++) if (!messages.contains("stock.risk." + r)) missing.add("stock.risk." + r);
         // 일꾼 (HandModule): each work's names and lists, the 창고 tiers
         for (String j : List.of("farm", "fish", "mine")) {
-            for (String k : List.of("hand.bin.", "hand.post.", "hand.post-info.", "hand.set-lore.", "hand.bin-info.", "hand.post-placed.", "hand.hire-lore.", "hand.rate.")) {
+            for (String k : List.of("hand.bin.", "hand.bin-info.", "hand.hired.", "hand.rate.")) {
                 if (!messages.contains(k + j)) missing.add(k + j);
             }
+        }
+        for (String j : List.of("farm", "mine")) {
+            for (String k : List.of("hand.filter-lore.", "hand.filter-info.")) if (!messages.contains(k + j)) missing.add(k + j);
+        }
+        for (String st : List.of("rest", "work", "no-dorm", "land", "no-bin", "no-entrance", "no-water", "no-zone", "full", "wait-crop")) {
+            if (!messages.contains("hand.state." + st)) missing.add("hand.state." + st);
         }
         for (int t = 0; t <= dev.stsv.economy.hand.HandSpec.MAX_TIER; t++) if (!messages.contains("hand.tier." + t)) missing.add("hand.tier." + t);
         for (String r : List.of("market_buy", "market_cancel", "market_expired", "buy_order", "buy_order_return", "auction_unsold", "auction_win", "auction_cancel",

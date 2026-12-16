@@ -1291,7 +1291,7 @@ public final class HandModule extends EcoModule {
                     s.sendMessage(Text.msg("<red>계약서 아이템이 없어요: " + j.contract()));
                     return;
                 }
-                eco.mail().deliver(u, List.of(it), Lang.raw("hand.admin-mail"));
+                eco.mail().deliver(u, it, "admin_hand");
                 s.sendMessage(Text.msg("<green>" + Players.name(u) + " 님 우편함에 " + j.name() + " 계약서"));
                 eco.getLogger().info("[일꾼] " + s.getName() + " 님이 " + Players.accountName(u) + " 에게 " + j.name() + " 계약서");
                 return;

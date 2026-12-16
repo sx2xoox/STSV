@@ -134,14 +134,14 @@ hub_trade:
     - "BYtnXvwhR"
   buttons:
     A:
-      action: "command:상점"
+      action: "hub:run:상점|run:신화"
       icon: stsv:gui/blank
       material: CHEST
       art: hub:shop
       label: "상점"
       accent: "#ec6a60"
       name: "<#ff5f57>상점"
-      lore: ["<gray>물건 사기 · 팔기"]
+      lore: ["<gray>물건 사기 · 팔기", "<yellow>클릭: 상점", "<#ffc247>우클릭: 신화 상점 <dark_gray>(+25 원석)"]
     C:
       action: "command:시세"
       icon: stsv:gui/blank

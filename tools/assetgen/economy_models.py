@@ -196,7 +196,7 @@ ALL.update(FACTORY_LINE.ALL)
 from models import factory_pallets as FACTORY_PALLETS   # noqa: E402
 ALL.update(FACTORY_PALLETS.ALL)
 
-# 일꾼 (hands.yml): 농장 관리소, 낚시 자리, 곳간 · 어창 in five tiers (models/hands.py; tools/assetgen/hand_assets.py writes only these)
+# 일꾼 (hands.yml): 갱도 입구, 곳간 · 어창 · 광차 in five tiers (models/hands.py; tools/assetgen/hand_assets.py writes only these)
 from models import hands as HANDS   # noqa: E402
 ALL.update(HANDS.ALL)
 

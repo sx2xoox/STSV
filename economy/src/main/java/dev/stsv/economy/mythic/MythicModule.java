@@ -78,6 +78,7 @@ public final class MythicModule extends EcoModule {
     static final float STONE_TOP = 28;
 
     private MythicSpec spec = MythicSpec.NONE;
+    private final MythicShop shop;
     private final Map<UUID, Bench> benches = new HashMap<>();
     private final Random rnd = new Random();
     private long ticks;
@@ -102,6 +103,7 @@ public final class MythicModule extends EcoModule {
 
     public MythicModule(EcoPlugin eco) {
         super(eco);
+        shop = new MythicShop(eco, this);
     }
 
     @Override
@@ -113,10 +115,16 @@ public final class MythicModule extends EcoModule {
         return spec;
     }
 
+    /** /신화: the 신화 상점. */
+    public void openShop(org.bukkit.entity.Player p) {
+        shop.open(p);
+    }
+
     @Override
     protected void start() {
         List<String> problems = new ArrayList<>();
         spec = MythicSpec.parse(eco.data("mythic.yml"), problems);
+        shop.load(eco.data("mythic.yml"), problems);
         problems.forEach(p -> eco.getLogger().warning("[mythic.yml] " + p));
         core.furniture().registerBehavior(BENCH, new BenchBehavior());
         every(10, this::tick);

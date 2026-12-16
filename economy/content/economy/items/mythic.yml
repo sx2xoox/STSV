@@ -26,6 +26,7 @@ enhance_bench:
 
 mythic_hammer:
   material: paper
+  browse-tab: gear
   name: "<#ffc247>강화 망치"
   lore: ["<gray>강화대 위의 원석을 내려침"]
   model: mythic_hammer
@@ -33,6 +34,7 @@ mythic_hammer:
 
 mythic_stone:
   material: paper
+  browse-tab: goods
   name: "<#ece6d8>신화의 원석"
   lore: ["<gray>강화대에서 망치로 강화", "<dark_gray>각인대에서 만듦 · 상점 안 삼"]
   model: mythic_stone_0
@@ -40,6 +42,7 @@ mythic_stone:
 
 echo_ward:
   material: paper
+  browse-tab: goods
   name: "<#4fe3e8>메아리 결계석"
   lore: ["<gray>강화대에 쓰면 다음 한 번의 하락을 막음", "<dark_gray>각인대에서 만듦 · 상점 안 삼"]
   model: echo_ward

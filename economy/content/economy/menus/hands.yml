@@ -24,17 +24,16 @@ staff_choose:
       label: "일꾼"
       name: "<green>일꾼"
 
-# 일꾼 화면: 일마다 한 줄 (농사 · 낚시 · 채광) = 위 일꾼 (없으면 고용, 두 번 클릭 · 있으면 카드, 쉬프트 + 우클릭 두 번 =
-# 내보내기) · 가운데 교육 (일한 시간이 차면 두 번 클릭해 다음 레벨) · 아래 일터 세트 (두 번 클릭). 자리표시자: {have} 일꾼 수 · {all} 일 수
+# /직원 → 일꾼: 내 일꾼 셋 (농사 · 낚시 · 채광). 클릭: 그 일꾼 화면. 없는 일은 계약서 안내 (신화 상점).
+# 자리표시자: {have} 일꾼 수 · {all} 일 수
 hands:
   title: "<#f0e2b0>일꾼 <#b9a6d6>· {have}/{all}"
-  rows: 4
+  rows: 3
   background: economy:gui/hands
   layout:
     - "I.......B"
     - "..F.G.M.."
-    - "..T.U.V.."
-    - "..X.Y.Z.."
+    - "........S"
   buttons:
     I:
       action: "hand:info"
@@ -48,81 +47,329 @@ hands:
       name: "<white>뒤로"
     F:
       action: "hand:worker:farm"
-      icon: stsv:gui/coins
-      material: EMERALD
-      name: "<gold>농사 일꾼"
+      icon: economy:model/hand_hat_straw
+      material: WHEAT
+      name: "<#d9b77e>농사 일꾼"
     G:
       action: "hand:worker:fish"
-      icon: stsv:gui/coins
-      material: EMERALD
-      name: "<gold>낚시 일꾼"
+      icon: economy:model/hand_hat_bucket
+      material: FISHING_ROD
+      name: "<#4fc3f7>낚시 일꾼"
     M:
       action: "hand:worker:mine"
-      icon: stsv:gui/coins
-      material: EMERALD
-      name: "<gold>채광 일꾼"
-    T:
-      action: "hand:train:farm"
-      icon: economy:gui/checklist
-      material: WRITABLE_BOOK
-      name: "<white>농사 교육"
-    U:
-      action: "hand:train:fish"
-      icon: economy:gui/checklist
-      material: WRITABLE_BOOK
-      name: "<white>낚시 교육"
-    V:
-      action: "hand:train:mine"
-      icon: economy:gui/checklist
-      material: WRITABLE_BOOK
-      name: "<white>채광 교육"
-    X:
-      action: "hand:set:farm"
-      icon: economy:farm_office
-      material: HAY_BLOCK
-      name: "<#d9b77e>농사 일터 세트"
-    Y:
-      action: "hand:set:fish"
-      icon: economy:fishing_spot
-      material: FISHING_ROD
-      name: "<#4fc3f7>낚시 일터 세트"
-    Z:
-      action: "hand:set:mine"
-      icon: economy:mine_entrance
+      icon: economy:model/hand_hat_hard
       material: IRON_PICKAXE
-      name: "<#c0a080>채광 일터 세트"
+      name: "<#c0c4cc>채광 일꾼"
+    S:
+      action: "hand:shop"
+      icon: stsv:gui/star
+      material: NETHER_STAR
+      name: "<#ffc247>신화 상점"
 
-# 일터 (농장 관리소 · 낚시 자리 · 갱도 입구) 우클릭: 이 일터 · 그 일의 내 일꾼 (클릭 두 번: 여기서 일하기 / 쉬게 하기) ·
-# 레벨이 주는 것 (농사 거두는 곳, 낚시 희귀 확률, 채광 깊이: 클릭하면 바꿈) · 창고 열기. 자리표시자: {post} 일터 이름
-hand_post:
-  title: "<#f0e2b0>{post}"
+# 일꾼 숙소 우클릭: 이 숙소의 일꾼 (일마다 한 칸). 다른 숙소에 사는 일꾼은 클릭 두 번으로 이 숙소로 옮김.
+# 자리표시자: {in} 이 숙소에 사는 수
+hand_dorm:
+  title: "<#f0e2b0>일꾼 숙소 <#b9a6d6>· {in}명"
   rows: 3
-  background: economy:gui/hand_post
+  background: economy:gui/hand_dorm
   layout:
-    - "........."
-    - ".I.W.D.C."
+    - "I........"
+    - "..F.G.M.."
     - "........."
   buttons:
     I:
-      action: "hand:post-info"
-      icon: economy:gui/checklist
-      material: BOOK
-      name: "<white>{post} <gray>· {job}"
-    W:
-      action: "hand:worker"
-      icon: economy:gui/pick
-      material: ARMOR_STAND
-      name: "<white>일꾼"
-    D:
-      action: "hand:skill"
-      icon: economy:gui/search
-      material: COMPASS
-      name: "<white>솜씨"
+      action: "hand:dorm-info"
+      icon: stsv:gui/house
+      material: OAK_DOOR
+      name: "<white>일꾼 숙소"
+    F:
+      action: "hand:dorm:farm"
+      icon: economy:model/hand_hat_straw
+      material: WHEAT
+      name: "<#d9b77e>농사 일꾼"
+    G:
+      action: "hand:dorm:fish"
+      icon: economy:model/hand_hat_bucket
+      material: FISHING_ROD
+      name: "<#4fc3f7>낚시 일꾼"
+    M:
+      action: "hand:dorm:mine"
+      icon: economy:model/hand_hat_hard
+      material: IRON_PICKAXE
+      name: "<#c0c4cc>채광 일꾼"
+
+# 일꾼 한 명 (일마다 아래 줄이 다름). 위: 카드 · 모습 바꾸기 · 뒤로. 가운데: 스탯 [+] 셋 (클릭 두 번) · 다시 찍기.
+# 아래: 농사 = 필터 · 범위 정하기 · 범위 목록 · 곳간 / 낚시 = 물가 · 어창 / 채광 = 필터 · 광차.
+# 자리표시자: {name} {job} {level} {free} 남은 점수
+hand_worker_farm:
+  title: "<#f0e2b0>{name} <#b9a6d6>· {job} Lv{level}"
+  rows: 3
+  background: economy:gui/hand_worker_farm
+  layout:
+    - "C...K...B"
+    - ".S.L.E.R."
+    - ".F.Z.V.H."
+  buttons:
     C:
+      action: "hand:card"
+      icon: economy:model/hand_hat_straw
+      material: PLAYER_HEAD
+      name: "<white>{name}"
+    K:
+      action: "hand:look"
+      icon: stsv:gui/dress_up
+      material: LEATHER_CHESTPLATE
+      name: "<white>모습 바꾸기"
+    B:
+      action: "hand:back"
+      icon: economy:gui/back
+      material: ARROW
+      name: "<white>뒤로"
+    S:
+      action: "hand:stat:speed"
+      icon: economy:gui/rise
+      material: SUGAR
+      name: "<#7ec85c>손놀림"
+    L:
+      action: "hand:stat:luck"
+      icon: economy:gui/rise
+      material: EMERALD
+      name: "<#ffc247>수완"
+    E:
+      action: "hand:stat:energy"
+      icon: economy:gui/rise
+      material: GLOWSTONE_DUST
+      name: "<#59a8ff>에너지"
+    R:
+      action: "hand:respec"
+      icon: economy:gui/refresh
+      material: BOOK
+      name: "<white>다시 찍기"
+    F:
+      action: "hand:filter"
+      icon: stsv:gui/filter
+      material: HOPPER
+      name: "<white>거둘 작물"
+    Z:
+      action: "hand:stake"
+      icon: economy:gui/flag
+      material: STICK
+      name: "<white>범위 정하기"
+    V:
+      action: "hand:zones"
+      icon: economy:gui/search
+      material: MAP
+      name: "<white>범위 목록"
+    H:
       action: "hand:open-bin"
       icon: stsv:gui/chest
       material: CHEST
-      name: "<white>창고 열기"
+      name: "<white>곳간 열기"
+
+hand_worker_fish:
+  title: "<#f0e2b0>{name} <#b9a6d6>· {job} Lv{level}"
+  rows: 3
+  background: economy:gui/hand_worker_fish
+  layout:
+    - "C...K...B"
+    - ".S.L.E.R."
+    - "..W...H.."
+  buttons:
+    C:
+      action: "hand:card"
+      icon: economy:model/hand_hat_bucket
+      material: PLAYER_HEAD
+      name: "<white>{name}"
+    K:
+      action: "hand:look"
+      icon: stsv:gui/dress_up
+      material: LEATHER_CHESTPLATE
+      name: "<white>모습 바꾸기"
+    B:
+      action: "hand:back"
+      icon: economy:gui/back
+      material: ARROW
+      name: "<white>뒤로"
+    S:
+      action: "hand:stat:speed"
+      icon: economy:gui/rise
+      material: SUGAR
+      name: "<#7ec85c>손놀림"
+    L:
+      action: "hand:stat:luck"
+      icon: economy:gui/rise
+      material: EMERALD
+      name: "<#ffc247>수완"
+    E:
+      action: "hand:stat:energy"
+      icon: economy:gui/rise
+      material: GLOWSTONE_DUST
+      name: "<#59a8ff>에너지"
+    R:
+      action: "hand:respec"
+      icon: economy:gui/refresh
+      material: BOOK
+      name: "<white>다시 찍기"
+    W:
+      action: "hand:water"
+      icon: economy:gui/wave
+      material: WATER_BUCKET
+      name: "<white>물가"
+    H:
+      action: "hand:open-bin"
+      icon: stsv:gui/chest
+      material: CHEST
+      name: "<white>어창 열기"
+
+hand_worker_mine:
+  title: "<#f0e2b0>{name} <#b9a6d6>· {job} Lv{level}"
+  rows: 3
+  background: economy:gui/hand_worker_mine
+  layout:
+    - "C...K...B"
+    - ".S.L.E.R."
+    - "..F...H.."
+  buttons:
+    C:
+      action: "hand:card"
+      icon: economy:model/hand_hat_hard
+      material: PLAYER_HEAD
+      name: "<white>{name}"
+    K:
+      action: "hand:look"
+      icon: stsv:gui/dress_up
+      material: LEATHER_CHESTPLATE
+      name: "<white>모습 바꾸기"
+    B:
+      action: "hand:back"
+      icon: economy:gui/back
+      material: ARROW
+      name: "<white>뒤로"
+    S:
+      action: "hand:stat:speed"
+      icon: economy:gui/rise
+      material: SUGAR
+      name: "<#7ec85c>손놀림"
+    L:
+      action: "hand:stat:luck"
+      icon: economy:gui/rise
+      material: EMERALD
+      name: "<#ffc247>수완"
+    E:
+      action: "hand:stat:energy"
+      icon: economy:gui/rise
+      material: GLOWSTONE_DUST
+      name: "<#59a8ff>에너지"
+    R:
+      action: "hand:respec"
+      icon: economy:gui/refresh
+      material: BOOK
+      name: "<white>다시 찍기"
+    F:
+      action: "hand:filter"
+      icon: stsv:gui/filter
+      material: HOPPER
+      name: "<white>캐 올 광석"
+    H:
+      action: "hand:open-bin"
+      icon: stsv:gui/chest
+      material: CHEST
+      name: "<white>광차 열기"
+
+# 필터: 목록 = 작물 (농사) · 광석 (채광) 마다 한 칸, 클릭으로 켜고 끔 (처음엔 전부 켬). 위: 정보 · 전부 켜기 · 뒤로.
+# 자리표시자: {name} 일꾼 · {on} 켠 수 · {all} 전부
+hand_filter:
+  title: "<#f0e2b0>{name} <#b9a6d6>· 고르기 {on}/{all}"
+  rows: 6
+  background: economy:gui/hand_filter
+  layout:
+    - "I...A...B"
+    - "LLLLLLLLL"
+    - "LLLLLLLLL"
+    - "LLLLLLLLL"
+    - "LLLLLLLLL"
+    - "P.......N"
+  list: L
+  buttons:
+    I:
+      action: "hand:filter-info"
+      icon: stsv:gui/filter
+      material: HOPPER
+      name: "<white>고르기"
+    A:
+      action: "hand:filter-all"
+      icon: stsv:gui/confirm
+      material: LIME_DYE
+      name: "<white>전부 켜기"
+    B:
+      action: "hand:back"
+      icon: economy:gui/back
+      material: ARROW
+      name: "<white>뒤로"
+    P:
+      action: page:prev
+      icon: stsv:gui/prev
+      material: ARROW
+      name: "<yellow>◀ 이전 페이지"
+      lore: ["<gray>{page} / {pages}"]
+      "off": { icon: stsv:gui/prev_off, material: GRAY_DYE, name: "<dark_gray>◀ 첫 페이지" }
+    N:
+      action: page:next
+      icon: stsv:gui/next
+      material: ARROW
+      name: "<yellow>다음 페이지 ▶"
+      lore: ["<gray>{page} / {pages}"]
+      "off": { icon: stsv:gui/next_off, material: GRAY_DYE, name: "<dark_gray>마지막 페이지 ▶" }
+
+# 농사 범위 목록: 범위마다 한 칸 (크기 · 작물). 클릭: 테두리 보기 · 쉬프트 + 우클릭 두 번: 지우기.
+# 위: 범위 안 작물 모두 · 범위 정하기 (말뚝) · 뒤로. 아래 가운데: 모두 보기. 자리표시자: {name} · {n} 범위 수
+hand_zones:
+  title: "<#f0e2b0>{name} <#b9a6d6>· 범위 {n}곳"
+  rows: 6
+  background: economy:gui/hand_zones
+  layout:
+    - "I...Z...B"
+    - "LLLLLLLLL"
+    - "LLLLLLLLL"
+    - "LLLLLLLLL"
+    - "LLLLLLLLL"
+    - "P...V...N"
+  list: L
+  buttons:
+    I:
+      action: "hand:zones-info"
+      icon: economy:gui/checklist
+      material: BOOK
+      name: "<white>범위 안 작물"
+    Z:
+      action: "hand:stake"
+      icon: economy:gui/flag
+      material: STICK
+      name: "<white>범위 정하기"
+    B:
+      action: "hand:back"
+      icon: economy:gui/back
+      material: ARROW
+      name: "<white>뒤로"
+    V:
+      action: "hand:zones-show"
+      icon: economy:gui/search
+      material: SPYGLASS
+      name: "<white>모두 보기"
+    P:
+      action: page:prev
+      icon: stsv:gui/prev
+      material: ARROW
+      name: "<yellow>◀ 이전 페이지"
+      lore: ["<gray>{page} / {pages}"]
+      "off": { icon: stsv:gui/prev_off, material: GRAY_DYE, name: "<dark_gray>◀ 첫 페이지" }
+    N:
+      action: page:next
+      icon: stsv:gui/next
+      material: ARROW
+      name: "<yellow>다음 페이지 ▶"
+      lore: ["<gray>{page} / {pages}"]
+      "off": { icon: stsv:gui/next_off, material: GRAY_DYE, name: "<dark_gray>마지막 페이지 ▶" }
 
 # 곳간: 목록 = 쌓인 작물 종류마다 한 칸 (클릭: 가방에 들어가는 만큼 꺼내기), 위 = 정보 · 강화, 아래 = 이전 페이지 · 씨앗 꺼내기 ·
 # 다 꺼내기 · 다음 페이지. 자리표시자: {tier} 강화 · {fill} 찬 정도

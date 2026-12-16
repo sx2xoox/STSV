@@ -8,7 +8,7 @@
 # 레벨 Lv1 ~ level.max: 일한 시간 (쉰 시간은 빼고) 이 level.hours 만큼 차면 오름. 교육비 없음.
 # 스탯 점수: 처음 points.start 점, 짝수 레벨마다 1점 (Lv30 = 18점). 숙소 화면에서 찍음. 다시 찍기 respec G.
 
-# false: /직원 → 일꾼 이 "곧 새로 열려요" 로 막힘
+# false: 일꾼 화면 · 계약서가 "곧 새로 열려요" 로 막힘
 open: true
 
 level:
@@ -47,7 +47,7 @@ jobs:
     unit: 3            # 한 번 거두면 창고에 들어가는 개수 (어림, 창고 크기에 씀)
     bin: economy:granary
     looks: ["economy:entity/bus/hand_farm_1", "economy:entity/bus/hand_farm_2 slim", "economy:entity/bus/hand_farm_3", "economy:entity/bus/hand_farm_4 slim"]
-    gear: { hat: economy:hand_hat_straw, tool: economy:hand_homi, off: economy:hand_basket }
+    gear: { hat: economy:hand_hat_straw, tool: economy:hand_homi, offhand: economy:hand_basket }
     # 아무도 없을 때 (청크가 닫혀 있을 때) 한 포기가 한 시간에 몇 번 거둘 만큼 자라는지. 다시 심는 · 다시 열리는 작물은
     # 자라는 단계로 셈 (ages-per-hour), 그 밖은 여기
     ages-per-hour: 17.5
@@ -66,7 +66,7 @@ jobs:
     water: { min: 12, reach: 64 }   # 물이 이만큼 이어진 곳, 숙소에서 이 칸 안 (남의 땅 아닌 곳)
     bin: economy:fish_tank
     looks: ["economy:entity/bus/hand_fish_1", "economy:entity/bus/hand_fish_2 slim", "economy:entity/bus/hand_fish_3", "economy:entity/bus/hand_fish_4 slim"]
-    gear: { hat: economy:hand_hat_bucket, tool: economy:hand_rod, off: economy:hand_pail }
+    gear: { hat: economy:hand_hat_bucket, tool: economy:hand_rod, offhand: economy:hand_pail }
   mine:
     name: "채광"
     contract: economy:hand_contract_mine
@@ -74,7 +74,7 @@ jobs:
     entrance: economy:mine_entrance
     bin: economy:ore_cart
     looks: ["economy:entity/bus/hand_mine_1", "economy:entity/bus/hand_mine_2 slim", "economy:entity/bus/hand_mine_3", "economy:entity/bus/hand_mine_4 slim"]
-    gear: { hat: economy:hand_hat_hard, tool: economy:hand_pick, off: economy:hand_lantern, carry: economy:hand_ore_sack }
+    gear: { hat: economy:hand_hat_hard, tool: economy:hand_pick, offhand: economy:hand_lantern, carry: economy:hand_ore_sack }
     # 돌 한 칸에 나올 확률 (%) 과 떨구는 수 [최소, 최대] (바닐라, 행운 없음)
     ores:
       coal: { chance: 2.0, drop: [1, 1] }

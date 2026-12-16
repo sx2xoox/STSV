@@ -46,6 +46,10 @@ commands:
     description: 회사 · 공장 (설립 · 주문 · 금고 · 이전)
     aliases: [company, factory]
     permission: stsv.economy.play
+  신화:
+    description: 신화 상점 (+25 신화의 원석으로 사는 물건)
+    aliases: [mythic]
+    permission: stsv.economy.play
   직원:
     description: 직원 (회사 직원 · 일꾼 고르기)
     aliases: [staff]
