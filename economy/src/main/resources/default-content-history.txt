@@ -1183,6 +1183,7 @@ c2ccd754f9dffe056d20a43e68a2f600da952b88 economy/guide/topics/shop.yml
 a145fc068d69517618ada9385f1e39f221ce1544 economy/hands.yml
 af21fce76b946b2923410f8a8520316595c825fb economy/hands.yml
 e38d0ab9300c95fa1878ad88683d2b9e959f0ddb economy/hands.yml
+eb865c00bcc28718109e5d064ec079ae04aa062e economy/hands.yml
 009cf1a2e7dd4dd3ea0fba35d0376dacb16dd109 economy/hwatu.yml
 0d94f0d3f80a8da2a4e875229ed3a79db21b89e9 economy/hwatu.yml
 27a7816a77e6035d309cdcc8c259830d02df643c economy/hwatu.yml
