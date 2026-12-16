@@ -221,10 +221,11 @@ def oak(seed=0, knots=(), rings=None):
                     return (R, 1)
                 if d < 1.5:
                     return (R, 3)
-        t = h3(col, 0, 0, seed)
-        if t < 0.22:
+        # grain lines are few and broken into runs (a run is 3 rows), so no stripe runs the whole height of a face
+        t, run = h3(col, 0, 0, seed), h3(col, c.i[1] // 3, 1, seed)
+        if t < 0.16 and run > 0.35:
             return (R, 1)          # a dark grain line
-        if t > 0.88:
+        if t > 0.9 and run > 0.5:
             return (R, 3)          # a light one
         return (R, 2)
 
