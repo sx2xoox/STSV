@@ -6331,16 +6331,16 @@ def build_workers():
 
 
 # ---------------------------------------------------------------------------------------------
-# 일꾼 (HAND_NPCS, economy hands.yml jobs.<일>.looks): the hired hands who farm round a 농장 관리소, fish at a 낚시 자리
-# or mine down a 갱도 입구,
-# two looks a work (one wide, one slim)
+# 일꾼 (HAND_NPCS, economy hands.yml jobs.<일>.looks): the workers who farm, fish and mine round their 숙소, four looks a
+# work. Their hats, tools and the thing in the other hand are 3D items (economy models/hand_gear.py), so no hat is
+# painted here: the clothes, the towel, the vest, the bag and the soot are.
 # ---------------------------------------------------------------------------------------------
 
 def hand_farm_1():
     """농사 일꾼: a straw hat with a green band, a towel round the neck, a faded olive work shirt with rolled sleeves,
     grey work trousers, cotton gloves, green rubber boots, a sunburnt grin"""
     s, sk = Skin(), "bf8456"
-    head(s, sk, "2a2320", "short", brows="2a2320", mouth="7a3c34", extra=[straw_hat("4f7a34"), smile("7a3c34")])
+    head(s, sk, "2a2320", "short", brows="2a2320", mouth="7a3c34", extra=[smile("7a3c34")])
     O = C("7c8448")
 
     def top(fc, x, y, w, h):
@@ -6362,7 +6362,7 @@ def hand_farm_2():
     """농사 일꾼 (slim): a wide straw hat over a head towel, a pink long-sleeved shirt, flowery 토시, a flowery 몸빼,
     rubber shoes"""
     s, sk = Skin(slim=True), "d89c74"
-    head(s, sk, "2a1e1a", "bob", brows="3a2a22", mouth="b0504a", blush="e8907a", extra=[straw_hat("e85d8f")])
+    head(s, sk, "2a1e1a", "bob", brows="3a2a22", mouth="b0504a", blush="e8907a")
     P = C("e89ab4")
     body(s, lambda fc, x, y, w, h: C(sk) if fc == "front" and y == 0 and x in (3, 4) else P)
     arms(s, "e89ab4", sk, sleeve=10, cuff="d07a98")
@@ -6376,7 +6376,7 @@ def hand_fish_1():
     """낚시 일꾼: a navy knit cap, a stubbly chin, a grey sweatshirt under an orange rubber apron, black rubber boots up to
     the knee, yellow rubber gloves"""
     s, sk = Skin(), "c48a62"
-    head(s, sk, "1e1a18", "short", brows="1e1a18", mouth="7a3e36", extra=[stubble("5a4a3e"), beanie("2a3a5e", "1e2a48")])
+    head(s, sk, "1e1a18", "short", brows="1e1a18", mouth="7a3e36", extra=[stubble("5a4a3e")])
     G = C("8a9098")
     body(s, lambda fc, x, y, w, h: C(sk) if fc == "front" and y == 0 and x in (3, 4) else G)
     arms(s, "8a9098", sk, sleeve=9, cuff="6e747c")
@@ -6391,7 +6391,7 @@ def hand_fish_2():
     """낚시 일꾼 (slim): a faded red cap over a ponytail, a navy windbreaker, a dark green rubber apron, white rubber
     boots, blue rubber gloves"""
     s, sk = Skin(slim=True), "e8b28c"
-    head(s, sk, "2a1e1a", "long", brows="3a2a22", mouth="b85a58", extra=[cap("b8423a", "8a2a24"), ponytail("2a1e1a", "f2c22a")])
+    head(s, sk, "2a1e1a", "long", brows="3a2a22", mouth="b85a58", extra=[ponytail("2a1e1a", "f2c22a")])
     N = C("2a3c66")
     body(s, lambda fc, x, y, w, h: C("f2f0ea") if fc == "front" and y == 0 and x in (3, 4) else N)
     arms(s, "2a3c66", sk, sleeve=10, cuff="1e2c4e")
@@ -6434,7 +6434,7 @@ def hand_mine_1():
     suit with reflective bands, cotton gloves black at the fingers, steel-toed boots"""
     s, sk = Skin(), "c48a62"
     head(s, sk, "1e1a18", "short", brows="1e1a18", mouth="7a3e36",
-         extra=[stubble("5a4a3e"), soot("4a4440"), lamp_hat("ee8a1c")])
+         extra=[stubble("5a4a3e"), soot("4a4440")])
     jumpsuit(s, "3c4048", sk, collar="565c66", belt="1a1c22")
     coverall_bands(s, "d8dee4", body_rows=(7,), arm_rows=(7,), leg_rows=(8,))
     gloves(s, "ece6d2", cuff="b4aa90")
@@ -6449,7 +6449,7 @@ def hand_mine_2():
     reflective bands, dark trousers, a smudge on the nose, leather gloves, brown boots"""
     s, sk = Skin(slim=True), "e8b28c"
     head(s, sk, "2a1e1a", "long", brows="3a2a22", mouth="b85a58",
-         extra=[soot("6a5e58", spots=((4, 5), (1, 6))), lamp_hat("f4f4f0"), safety_glasses(), ponytail("2a1e1a", "ee8a1c")])
+         extra=[soot("6a5e58", spots=((4, 5), (1, 6))), safety_glasses(), ponytail("2a1e1a", "ee8a1c")])
     jumpsuit(s, "7a6e4a", sk, collar="8e8258", belt="3a3020")
     coverall_bands(s, "f08a2a", body_rows=(6, 9), arm_rows=(4, 7), leg_rows=(6,))
     gloves(s, "8a5a34", cuff="6a4426")
@@ -6457,9 +6457,133 @@ def hand_mine_2():
     return s
 
 
+def cross_strap(col, bag=None):
+    """a bag's strap across the chest from the right shoulder to the left hip (body outer layer), the bag at the hip behind"""
+    S = C(col)
+
+    def f(fc, x, y, w, h):
+        if fc == "front" and x == 7 - min(7, int(y * 0.7)):
+            return S
+        if fc == "back" and x == min(7, int(y * 0.7)):
+            return S
+        if bag and fc == "back" and 0 <= x <= 3 and 8 <= y <= 11:
+            return shade(C(bag), 0.85) if y == 8 else C(bag)
+        if bag and fc == "left" and 8 <= y <= 11:
+            return C(bag)
+        return None
+    return lambda s: s.paint("body", f, 1)
+
+
+def back_basket(s, col, strap):
+    """a woven basket on the back (지게 바구니): the backpack's shape with the weave's rows, straw straps"""
+    B, S = C(col), C(strap)
+
+    def f(fc, x, y, w, h):
+        if fc == "back" and 0 <= x <= 7 and 0 <= y <= 9:
+            return shade(B, 0.8) if y % 2 == 0 and (x + y // 2) % 2 == 0 else B
+        if fc == "top" and x in (1, 6):
+            return S
+        if fc == "front" and x in (1, 6) and y <= 6:
+            return S
+        return None
+    s.paint("body", f, layer=1)
+
+
+def hand_farm_3():
+    """농사 일꾼 (할아버지): grey hair and wrinkles, a white sleeveless undershirt, a towel round the neck, brown work
+    trousers rolled at the ankle, a woven basket on his back, black rubber shoes"""
+    s, sk = Skin(), "b47850"
+    head(s, sk, "a8a6a0", "short", brows="d8d4ca", mouth="7a3c34", extra=[wrinkles(sk), smile("7a3c34")])
+    W = C("f4f2ea")
+    body(s, lambda fc, x, y, w, h: C(sk) if fc == "front" and y <= 1 and 2 <= x <= 5 else W)
+    arms(s, "f4f2ea", sk, sleeve=0)
+    legs(s, "7a5a3a", "1e1c1a", shoe_rows=1, sock=None)
+    neck_towel("f4f2ea", "d84a4a")(s)
+    back_basket(s, "c89a5a", "8a6a3a")
+    return s
+
+
+def hand_farm_4():
+    """농사 일꾼 (slim): short hair, a red checked shirt under denim overalls, yellow cotton gloves, green boots"""
+    s, sk = Skin(slim=True), "e0a882"
+    head(s, sk, "3a2620", "bob", brows="3a2620", mouth="b0504a", blush="eea08a")
+    D, R = C("4a6a9a"), C("c84a3a")
+
+    def top(fc, x, y, w, h):
+        if fc == "front" and y <= 2 and x in (1, 6):
+            return D                                   # the straps
+        if y <= 2:
+            return R if (x + y) % 2 else shade(R, 0.82)  # the checked shirt above the bib
+        if fc == "front" and y in (4, 5) and 2 <= x <= 5:
+            return shade(D, 0.85)                       # the bib pocket
+        return D
+    body(s, top)
+    arms(s, "c84a3a", sk, sleeve=8, cuff="a83a2e")
+    legs(s, "4a6a9a", "2a2a2e", shoe_rows=1)
+    gloves(s, "f2c22a", cuff="d8a418")
+    boots(s, "3a7a3a", rows=4, top="2e6230")
+    return s
+
+
+def hand_fish_3():
+    """낚시 일꾼: stubble and a tan, a khaki fishing vest full of pockets over a navy tee, a tackle bag's strap across
+    the chest, cargo trousers, wading boots"""
+    s, sk = Skin(), "b88058"
+    head(s, sk, "1e1a18", "short", brows="1e1a18", mouth="7a3e36", extra=[stubble("4a3a2e")])
+    body(s, lambda fc, x, y, w, h: C("2a3450"))
+    arms(s, "2a3450", sk, sleeve=4, cuff="1e2840")
+    legs(s, "6a6a52", "2e3a2a", shoe_rows=1)
+    vest(s, "9a9066", "7a7250", trim="5a5440")
+    cross_strap("3a3a30", bag="4a5a3a")(s)
+    boots(s, "2e3a2a", rows=6, top="3e4a36")
+    return s
+
+
+def hand_fish_4():
+    """낚시 일꾼 (slim): a low ponytail, an orange fishing vest over a white long-sleeved top, dark trousers, white rubber
+    boots, a small tackle bag at the hip"""
+    s, sk = Skin(slim=True), "ecb894"
+    head(s, sk, "2a1e1a", "long", brows="3a2a22", mouth="b85a58", extra=[ponytail("2a1e1a", "3a7ad8")])
+    body(s, lambda fc, x, y, w, h: C("f2f0ea"))
+    arms(s, "f2f0ea", sk, sleeve=10, cuff="d8d6d0")
+    legs(s, "2e3440", "e8ecee", shoe_rows=1)
+    vest(s, "f07a1e", "c85a10", trim="f2f0ea")
+    cross_strap("2a2a30", bag="2a5a8a")(s)
+    gloves(s, "3a7ad8", cuff="2a5aa8")
+    boots(s, "e8ecee", rows=5, top="cfd6da")
+    return s
+
+
+def hand_mine_3():
+    """채광 일꾼: a dark beard, coal dust on the face, a black tee under a yellow high-visibility vest, dark work
+    trousers, heavy boots"""
+    s, sk = Skin(), "a8704a"
+    head(s, sk, "141210", "short", brows="141210", mouth="6a3430", extra=[beard("2a2420"), soot("3a3634", spots=((1, 4), (6, 5)))])
+    body(s, lambda fc, x, y, w, h: C("2a2a2e"))
+    arms(s, "2a2a2e", sk, sleeve=4, cuff="1e1e22")
+    legs(s, "3a3c42", "1e1a18", shoe_rows=1)
+    hivis(s, "e8e04a", "dfe4e8")
+    gloves(s, "ece6d2", cuff="b4aa90")
+    boots(s, "2a2420", rows=3, top="4a3e34")
+    return s
+
+
+def hand_mine_4():
+    """채광 일꾼 (slim): short hair, safety glasses, soot on the cheek, a navy work suit with orange reflective bands,
+    leather gloves, steel-toed boots"""
+    s, sk = Skin(slim=True), "dca07c"
+    head(s, sk, "2a1e1a", "bob", brows="3a2a22", mouth="b85a58", extra=[soot("5a524e", spots=((6, 5), (7, 6))), safety_glasses()])
+    jumpsuit(s, "2a3a5e", sk, collar="3a4a6e", belt="1a1c22")
+    coverall_bands(s, "f08a2a", body_rows=(7,), arm_rows=(7,), leg_rows=(8,))
+    gloves(s, "8a5a34", cuff="6a4426")
+    boots(s, "24201e", rows=3, top="4a443e")
+    return s
+
+
 # the 일꾼 (economy hands.yml jobs.<일>.looks): id -> fn
-HAND_NPCS = {"hand_farm_1": hand_farm_1, "hand_farm_2": hand_farm_2, "hand_fish_1": hand_fish_1, "hand_fish_2": hand_fish_2,
-             "hand_mine_1": hand_mine_1, "hand_mine_2": hand_mine_2}
+HAND_NPCS = {"hand_farm_1": hand_farm_1, "hand_farm_2": hand_farm_2, "hand_farm_3": hand_farm_3, "hand_farm_4": hand_farm_4,
+             "hand_fish_1": hand_fish_1, "hand_fish_2": hand_fish_2, "hand_fish_3": hand_fish_3, "hand_fish_4": hand_fish_4,
+             "hand_mine_1": hand_mine_1, "hand_mine_2": hand_mine_2, "hand_mine_3": hand_mine_3, "hand_mine_4": hand_mine_4}
 
 
 def build_hands():

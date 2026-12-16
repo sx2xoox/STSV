@@ -1,7 +1,8 @@
 """
 일꾼 assets (economy hands.yml): writes only the 일꾼's own files, so nothing else is rebuilt.
 
-    models    models/hands.py: 농장 관리소, 낚시 자리, 갱도 입구, 곳간 · 어창 · 광차 0..4  -> economy/content/economy/models
+    models    models/hands.py: 갱도 입구, 곳간 · 어창 · 광차 0..4; models/hand_gear.py: 숙소, 모자 · 도구 · 손 물건, 낚시 자리 소품,
+              범위 말뚝, 계약서                                         -> economy/content/economy/models
     menus     the backgrounds of the 일꾼's six menus (menus/hands.yml), drawn from their layouts (economy_gui); the
               /직원 chooser's two big pictures are the 공장 설계도 (economy:factory_blueprint) and the 허수아비 (stsv:scarecrow_icon)
                                                                               -> assets/economy/textures/gui
@@ -25,10 +26,10 @@ MENUS = ("staff_choose", "hands", "hand_post", "hand_granary", "hand_tank", "han
 
 
 def models(only, render):
-    from models import hands as H
+    from models import hands as H, hand_gear as G
     BUILD.mkdir(parents=True, exist_ok=True)
     n = 0
-    for name, fn in H.ALL.items():
+    for name, fn in {**H.ALL, **G.ALL}.items():
         if only and name not in only:
             continue
         preview = BUILD / f"eco_{name}.preview.json"
