@@ -1180,6 +1180,7 @@ c2ccd754f9dffe056d20a43e68a2f600da952b88 economy/guide/topics/shop.yml
 343c485497cf574d4f9bbf0ebb01281f8754d783 economy/hands.yml
 983064cb608e4242f532a95c68f935f4059c17fc economy/hands.yml
 9a806bfb295ab3714ea61b8d9a955b1ceab98565 economy/hands.yml
+a0786234c470089c38106364168591ac7fb4d07d economy/hands.yml
 a145fc068d69517618ada9385f1e39f221ce1544 economy/hands.yml
 af21fce76b946b2923410f8a8520316595c825fb economy/hands.yml
 e38d0ab9300c95fa1878ad88683d2b9e959f0ddb economy/hands.yml
