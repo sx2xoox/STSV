@@ -401,6 +401,17 @@ def _gable_boards(c):
     return (R, 1 if h3(b, 1, 0, 82) < 0.5 else 2)
 
 
+def _lining(c):
+    """The board lining under a roof slope: from below boards running front to back (a joint every 6 along the slope),
+    on the gable ends three boards along the slope (a dark joint between), its edges trim."""
+    R = "mx_board"
+    if c.face == "down":
+        return (R, 0) if c.i[0] % 6 == 0 else (R, 1)
+    if c.face in ("north", "south"):
+        return (R, 0) if int(c.p[1] - c.lo[1]) % 3 == 0 else (R, 2 if h3(int(c.p[1] - c.lo[1]) // 3, 0, 0, 84) < 0.5 else 1)
+    return ("mx_trim", 1)
+
+
 def _blanket(ramp):
     """A blanket: the job's colour, two stripes across near its top edge."""
     def fn(c):
@@ -543,12 +554,28 @@ def hand_dorm():
             B("roof", (cu - half - 0.02, cy - 3, -5), (cu + half + 0.02, cy, 99),
               A("mx_shingle", 1, _shingles(s0 - 0.02, side)), rotation=("z", -22.5 * side, (cu, cy, 47)))
     B("ridge", (45, 74, -6), (51, 78, 100), A("mx_shingle", 1, _ridge))
-    # the gables: planks in three steps under the slopes, front and back
+    # the gables: a band of upright planks over the beam, front and back; above it, under each slope, a board lining
+    # from the plates up to the ridge and from the front gable to the back one, its boards along the slope: from the
+    # front and the back it closes the gable right up to the roof (planks in steps left a stair of gaps under it, EM
+    # 3.203.0), from inside it is the ceiling. Two pieces a side: a thin one from the eaves, a deep one by the ridge
+    # (a thin one there would leave a gap over the planks, a deep one at the eaves would hang below the beam); the deep
+    # one sits a little further in, so where they meet the thin one is in front and nothing flickers; the deep ones stop
+    # short of the ridge, where the king post covers their ends
     for (w0, w1) in ((6, 9), (87, 90)):
-        for (u0, u1, y0, y1) in ((8, 88, 52, 57), (24, 72, 57, 64), (38, 58, 64, 71)):
-            B("gable", (u0, y0, w0), (u1, y1, w1), A("mx_board", 1, _gable_boards))
+        B("gable", (8, 52, w0), (88, 57, w1), A("mx_board", 1, _gable_boards))
+    cs, sn = math.cos(math.radians(22.5)), math.sin(math.radians(22.5))
+    s_a, s_end = 15.0 / cs, 40.0 / cs                          # u 33 / 63, u 8 / 88
+    for side in (1, -1):
+        for (s0, s1, deep, w0, w1) in ((s_a, s_end, 9, 6.25, 89.75), (3.0, s_a + 3, 14.6, 6.5, 89.5)):
+            sm = (s0 + s1) / 2
+            cu, cy = 48 + side * sm * cs, ridge - sm * sn
+            half = (s1 - s0) / 2
+            B("lining", (cu - half, cy - 3 - deep, w0), (cu + half, cy - 3, w1), A("mx_board", 1, _lining),
+              rotation=("z", -22.5 * side, (cu, cy, 48)))
+    # a king post up the middle of each gable to the ridge: where the two deep pieces meet under the ridge it is in front
+    for (w0, w1) in ((5.75, 9), (87, 90.25)):
+        B("king_post", (44, 57, w0), (52, 74, w1), A("mx_trim", 1, _trim(2, 1, 0)))
     B("attic", (44, 59, 5.5), (52, 66, 6), A("mx_lamp", 1, lambda c: ("mx_lamp", 1 if c.face in ("north", "south") else 3), glow=True))
-    B("attic_frame", (43, 58, 5), (53, 59, 6.5), A("mx_trim", 1, _trim()))
 
     m.group("chimney")
     B("chimney", (-6, 0, 62), (2, 77, 74), A("mx_fstone", 2, _stones_big))
@@ -577,7 +604,6 @@ def hand_dorm():
     B("table", (16, 17, 16), (32, 19, 28), A("mx_board", 1, lambda c: ("mx_board", 2 if c.face == "up" else 0)))
     B("table_leg", (22, 7, 20), (26, 17, 24), post)
     B("bench", (36, 7, 18), (40, 13, 27), A("mx_board", 1, lambda c: ("mx_board", 2 if c.face == "up" else 0)))
-    B("teapot", (21, 19, 19), (26, 23, 24), A("mx_iron", 1, lambda c: ("mx_iron", 3 if c.face == "up" else 2)))
 
     m.group("braces")
     brace = A("mx_trim", 1, _trim(2, 1, 0))
