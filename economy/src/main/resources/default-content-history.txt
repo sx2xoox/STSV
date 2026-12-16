@@ -1201,6 +1201,7 @@ ecc2163f4e4fe293972072dc3480313c9aca2049 economy/items/crops.yml
 d0fedf965301d014834a706d9995189b0daa1564 economy/items/drivers.yml
 f80268540068bc8be1c581b9b7bea9614afee37b economy/items/drivers.yml
 1b851c1d4450e90446160f620ed957577e37c630 economy/items/factory.yml
+1b865859923f1b432ed18f472ede201fb66f2e17 economy/items/factory.yml
 3e581243a96a24f13a4e8bde3fdd63424cecfa8a economy/items/factory.yml
 4f781f5d61c5b88543320435fd7e72d94c1a37a8 economy/items/factory.yml
 5866772478fbb936c04fadb1fab7b5ff2ec2ed75 economy/items/factory.yml
@@ -1240,6 +1241,7 @@ bcbabd606438501df6098af7667fbf6481294075 economy/items/gamble.yml
 24aa4512da2581cd451b3a2bde0b6e5405f03b77 economy/items/jobs.yml
 250992f9bb71ff70bb0271cebc60ba14660399a1 economy/items/jobs.yml
 262ab585d40a3bcbf6f38e1f17a94d099b4674d4 economy/items/jobs.yml
+3ec5209519c29e66b7d19c8de389bf54fe0eaaa2 economy/items/jobs.yml
 43582c6eef889d6fe2334e1172f58db2385692d2 economy/items/jobs.yml
 4775df210468a333d1540b194358d703ec799ed0 economy/items/jobs.yml
 60428d7e49fe0c9bfb074ac2523cdeb7d9e24f33 economy/items/jobs.yml
@@ -1296,6 +1298,7 @@ ca1ada057baae3f50a837ccf50898f03cac2bc24 economy/items/store_extra.yml
 5063db8c3a9abb2be7ad642833451245f45cbf20 economy/jobs.yml
 61e875b6d0d816e6d6d17ff80cef0bb678df5638 economy/jobs.yml
 6aae13f00075d0212b0dfeb3dc09f287dcbf2191 economy/jobs.yml
+7a96cbf197a3af670520a6917a4136e53b81d3b1 economy/jobs.yml
 92ebea45c41c87dbe31adf1aba27cf828623164f economy/jobs.yml
 949772c8dc7abda40139588199084520afab9013 economy/jobs.yml
 975286e1e98c0c5751feb16ddb930d19c1f6dc36 economy/jobs.yml
@@ -1343,6 +1346,7 @@ e3a08e1c5f36a134948fc1e88398d37140f49b56 economy/land.yml
 84ad65c8193c6a54ffebb39bb56d272f8121ff2b economy/machines.yml
 89d511ac7b4a05ed3a8d632ae21470b4c130c84e economy/machines.yml
 8c8b4e6e40620b33f33e857418f3d4e2c4bac53c economy/machines.yml
+8ea0378f14a6a9dec0ff80ce680ad9d23494d0e3 economy/machines.yml
 90c66e36bdc1d95d2e01fcbf220ccdc5d3afbbb0 economy/machines.yml
 918246db47b863b1f3ee873e5544983f480c42b2 economy/machines.yml
 a05237fa43e84b446d71b432359447ad66db1228 economy/machines.yml
@@ -2710,6 +2714,7 @@ b40bd1266ed3fe31932145cdc44bf900681c8041 economy/news.yml
 db1dac3b14071758e05e52789f8f5cd299715dc4 economy/recipes/jobs.yml
 f982c960e90aef00fd0093dc5c5ad08870a7f9d8 economy/recipes/jobs.yml
 17ff117660da5a029b0ca9fe73d4aaeac39207a9 economy/requests.yml
+332725ca3a673d3acd831e2bc11c30e7d13cdc18 economy/requests.yml
 4c11f2ff6ecb3326e5689b568c99caa46133a604 economy/requests.yml
 6a7e4c6975a9d2f9654fc22dbe8a1294b6b98161 economy/requests.yml
 6bcc4ff3488209e77d4ca2491bc779eb909ea222 economy/requests.yml
@@ -2877,6 +2882,7 @@ f826549d6af3626a5e803652a6a60ea24f3f9a2d economy/secrets/vein.yml
 478d1c50319bdc48f42b8b201fcd7fb8e046ef43 economy/shop.yml
 48dcfcb9e7f84918c7fa907a7bceed1e89f8ea30 economy/shop.yml
 4b378522bd2ca72ce5f6124a15426ead04c94d3e economy/shop.yml
+4da8903fb271174dcfd68cc7e334540a04044b3f economy/shop.yml
 505160b5d0c3e732a1cd52c8200a3c37e7c34c54 economy/shop.yml
 562621b4028e34ff74af385a2c797523c4b61c38 economy/shop.yml
 588235b4e1745d74b7f738d204babb38f77fc608 economy/shop.yml
