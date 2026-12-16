@@ -775,12 +775,6 @@ public final class HandModule extends EcoModule {
     }
 
     private boolean keep(HandStore.Worker w, HandSpec.Job j, Place p, ItemStack it, Map<String, Long> made) {
-        // the job's yield (농사 0.85): each thing kept at that chance; the seeds kept apart are never cut
-        if (j.yield() < 1 && !(core.crops() != null && core.crops().seedOnly(it))) {
-            long kept = binomial(it.getAmount(), j.yield(), rnd);
-            if (kept <= 0) return true;
-            it.setAmount((int) kept);
-        }
         ItemStack copy = it.clone();
         int amount = it.getAmount();
         boolean all = put(p.bin, j, w, it);

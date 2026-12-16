@@ -43,11 +43,10 @@ jobs:
   farm:
     name: "농사"
     contract: economy:hand_contract_farm
-    per-hour: 3600     # 손으로 거두고 다시 심기 1초에 한 포기 (익은 작물이 있을 때만, 그때만 지침)
+    # 손으로 거두고 다시 심기 (익은 작물이 있을 때만, 그때만 지침). 1초에 한 포기 (3600) 의 85% (3.205.1, 주인: 확률 말고
+    # 거두는 속도를 늦춰서 15% 너프)
+    per-hour: 3060
     unit: 3            # 한 번 거두면 창고에 들어가는 개수 (어림, 창고 크기에 씀)
-    # 거둔 것 (따로 두는 씨앗 빼고) 중 창고에 들어가는 몫 (3.205.0, 주인: 채굴 · 수확량 15% 너프). 밭이 작으면 일꾼 속도보다
-    # 작물 자람이 먼저 막혀 속도를 줄여도 덜 거두지 않으므로 거둔 양에서 뺌. 창고 크기도 같이 줄어 담는 시간은 그대로
-    yield: 0.85
     bin: economy:granary
     looks: ["economy:entity/bus/hand_farm_1", "economy:entity/bus/hand_farm_2 slim", "economy:entity/bus/hand_farm_3", "economy:entity/bus/hand_farm_4 slim"]
     gear: { hat: economy:hand_hat_straw, tool: economy:hand_homi, offhand: economy:hand_basket }

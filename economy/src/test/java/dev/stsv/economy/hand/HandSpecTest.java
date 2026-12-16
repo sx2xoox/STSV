@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
  * 일꾼 (hands.yml, 3.200.0): workers from 계약서 of the 신화 상점, at the speed of a vanilla player with good tools (the plan
  * the owner of the server took, 2026-12-16): 채광 14,400 blocks an hour with the ores' vanilla chances and drops, 낚시 three rods of
  * 8.5 s, 농사 a plant a second, all cut by 15% in 3.205.0 (the owner: "채굴 및 수확량 한 15% 정도만 너프"): 채광 12,240 blocks, 낚시
- * 10 s a rod, 농사 85% of its harvests into the 곳간; 4 hours of work and 2 of rest at 0 points; 3 points at Lv1 and one each even level (18 at Lv30);
+ * 10 s a rod, 농사 3,060 harvests (3.205.1: slower, not a chance on what it takes); 4 hours of work and 2 of rest at 0 points; 3 points at Lv1 and one each even level (18 at Lv30);
  * Lv10 at 74 work hours, Lv20 at 275, Lv30 at 601; a 창고 holds 4 / 6 / 10 / 16 / 24 hours of its worker's work.
  */
 class HandSpecTest {
@@ -86,11 +86,7 @@ class HandSpecTest {
         HandSpec s = spec();
         assertEquals(14_400 * 0.85, s.job("mine").base(), 1e-9);
         assertEquals(3 * 3600 / 8.5 * 0.85, s.job("fish").base(), 1e-9);
-        assertEquals(3_600, s.job("farm").base(), 1e-9, "the farmer keeps its pace: a small farm's growth limits it first");
-        assertEquals(0.85, s.job("farm").yield(), 1e-9);
-        assertEquals(1, s.job("mine").yield(), 1e-9);
-        assertEquals(1, s.job("fish").yield(), 1e-9);
-        assertEquals(3_600 * 3 * 0.85, s.thingsPerHour(s.job("farm"), 0, 0), 1e-9);
+        assertEquals(3_600 * 0.85, s.job("farm").base(), 1e-9);
         // 채광, ores an hour with every ore on (the plan's table less 15%): coal 288, copper 756, iron 288, gold 144, redstone 648, lapis 468
         HandSpec.Job mine = s.job("mine");
         double[] want = {288, 756, 288, 144, 648, 468, 28.8, 11.52};
