@@ -476,42 +476,84 @@ def hand_hat_straw():
     return hat(m, gui_y=-1.5, gui_scale=0.42)
 
 
-def _stitch(c):
-    if c.face != "up":
-        return None
-    r = math.hypot(c.p[0] - 8, c.p[2] - 8)
-    return ("bean", 0) if abs(r - 8.75) < 0.3 else None
+# ---- colour-only helpers (stsv_assets/matter.py, EM 2026-12-16): no noise, no rims, few steps ----
+
+def M(ramp, base, fn=None, **kw):
+    """A colour-only paint: fn(c) -> (ramp, step), or None for (ramp, base)."""
+    return Paint(ramp, base, albedo=fn or (lambda c: None), **kw)
+
+
+def tones(ramp, up, side, down=None):
+    """One colour per plane: the up faces, the sides, the under faces (a step darker by default)."""
+    down = max(0, side - 1) if down is None else down
+    return lambda c: (ramp, up if c.face == "up" else down if c.face == "down" else side)
+
+
+def T(ramp, up, side, down=None, **kw):
+    return M(ramp, side, tones(ramp, up, side, down), **kw)
+
+
+def _canvas_crown(c):
+    """The 벙거지's crown: one colour, a stitched seam round it, the top a step lighter."""
+    if c.face == "up":
+        return ("mx_canvas", 3)
+    if c.face == "down":
+        return ("mx_canvas", 1)
+    return ("mx_canvas", 1 if c.i[1] == 16 else 2)
+
+
+def _canvas_brim(c):
+    """The brim: its top one colour with the rows of stitching that stiffen it (two rings), the underside darker."""
+    if c.face == "down":
+        return ("mx_canvas", 0)
+    if c.face == "up":
+        r = math.hypot(c.p[0] - 8, c.p[2] - 8)
+        return ("mx_canvas", 1 if abs(r - 8.0) < 0.5 else 2)
+    return ("mx_canvas", 1)
 
 
 def hand_hat_bucket():
+    """벙거지: a soft khaki crown with a seam round it and a rounded top, a green band, a drooping stitched brim,
+    two vent eyelets, a fly pinned to the band."""
     m = BModel("hand_hat_bucket", floor=None)
-    khaki, khaki_d = Paint("tatami", 2, "weave", noise=0.03), Paint("tatami", 1, "weave", noise=0.03)
     m.group("hat")
-    cyl(m, "crown", (8, 8), 13, 13.75, 18.25, khaki)
-    cyl(m, "band", (8, 8), 14, 12.5, 13.75, flat("bottle_green", 1))
-    cyl(m, "brim", (8, 8), 20, 11.75, 12.5, khaki_d(decal=_stitch))
-    cyl(m, "brim_edge", (8, 8), 22, 11, 11.75, khaki_d)
+    cyl(m, "crown", (8, 8), 13, 13.75, 18, M("mx_canvas", 2, _canvas_crown))
+    cyl(m, "top", (8, 8), 10, 18, 18.75, M("mx_canvas", 3, _canvas_crown))
+    cyl(m, "band", (8, 8), 14, 12.5, 13.75, T("mx_camp", 2, 1))
+    cyl(m, "brim", (8, 8), 20, 11.75, 12.5, M("mx_canvas", 2, _canvas_brim))
+    cyl(m, "brim_edge", (8, 8), 22.5, 11, 11.75, T("mx_canvas", 1, 1, 0))
+    # vent eyelets on both sides of the crown
+    for x0 in (1.25, 14.5):
+        m.box("eyelet", (x0, 16, 7.5), (x0 + 0.25, 17, 8.5), T("mx_tin", 3, 3))
     m.group("fly")
-    m.box("fly", (14.6, 14, 6.5), (15.3, 15.5, 8), flat("fox", 2))
-    m.box("fly_tail", (14.6, 13.25, 7.75), (15.1, 14.25, 9), flat("sapphire", 2))
+    m.box("fly", (14.6, 14, 6.5), (15.3, 15.5, 8), T("mx_carrot", 1, 1))
+    m.box("fly_tail", (14.6, 13.25, 7.75), (15.1, 14.25, 9), T("mx_blue", 2, 2))
     return hat(m, gui_y=-1.0, gui_scale=0.5)
 
 
+def _lens(c):
+    if c.face != "north":
+        return ("mx_lamp", 1)
+    return ("mx_lamp", 2 if abs(c.p[0] - 8) < 1 and abs(c.p[1] - 15.4) < 0.75 else 1)
+
+
 def hand_hat_hard():
+    """안전모: a safety-yellow shell that rounds to the top, a ridge front to back, a peak, an elastic strap holding a
+    lamp lit on its front, its cable clipped at the back."""
     m = BModel("hand_hat_hard", floor=None)
-    yellow, yellow_l = Paint("corn", 2, "metal", noise=0.02), Paint("corn", 3, "metal", noise=0.02)
     m.group("shell")
-    cyl(m, "rim", (8, 8), 16, 12.2, 12.8, yellow)
-    cyl(m, "dome", (8, 8), 14, 12.8, 17, yellow)
-    cyl(m, "dome", (8, 8), 12, 17, 18.5, yellow_l)
-    cyl(m, "dome", (8, 8), 8, 18.5, 19.25, yellow_l)
-    m.box("ridge", (7.25, 17, 2.5), (8.75, 19.75, 13.5), yellow_l)
-    m.box("peak", (3, 12.2, -1.25), (13, 12.9, 1), yellow)
+    cyl(m, "rim", (8, 8), 16, 12.2, 12.8, T("mx_yellow", 1, 1, 0))
+    cyl(m, "dome", (8, 8), 14, 12.8, 17, T("mx_yellow", 2, 1))
+    cyl(m, "dome", (8, 8), 12, 17, 18.5, T("mx_yellow", 2, 1))
+    cyl(m, "dome", (8, 8), 8, 18.5, 19.25, T("mx_yellow", 3, 2))
+    m.box("ridge", (7.25, 17, 2.5), (8.75, 19.75, 13.5), T("mx_yellow", 3, 2))
+    m.box("peak", (3, 12.2, -1.25), (13, 12.9, 1), T("mx_yellow", 2, 1, 0))
     m.group("lamp")
-    cyl(m, "strap", (8, 8), 14, 13.6, 14.4, flat("rubber", 1))
-    m.box("housing", (5.75, 13.75, -0.25), (10.25, 17, 1.25), flat("blacksteel", 2))
-    m.box("lens", (6.25, 14.25, -0.6), (9.75, 16.5, -0.25), GLOW_HI)
-    m.box("cable", (7.5, 14.5, 14.4), (8.5, 15.25, 15.25), flat("rubber", 1))
+    cyl(m, "strap", (8, 8), 14.5, 13.6, 14.4, T("mx_rubber", 1, 1))
+    m.box("housing", (5.75, 13.75, -0.25), (10.25, 17, 1.25), T("mx_rubber", 2, 1))
+    m.box("bezel", (6, 14, -0.5), (10, 16.75, -0.25), T("mx_tin", 3, 2))
+    m.box("lens", (6.5, 14.5, -0.75), (9.5, 16.25, -0.5), M("mx_lamp", 1, _lens, glow=True))
+    m.box("cable", (7.5, 13, 14.4), (8.5, 15.25, 15.4), T("mx_rubber", 1, 1))
     return hat(m, gui_y=-1.5, gui_scale=0.5)
 
 
@@ -519,69 +561,136 @@ def hand_hat_hard():
 # 도구 (main hand)
 # ================================================================================================
 
+def _blade(c):
+    """Forged blade: the faces blued steel, the bottom row of each step (the cutting edge, bright where the soil
+    wears it) polished."""
+    if c.face in ("north", "south"):
+        return ("mx_polish", 2) if c.v == c.nv - 1 else ("mx_steel", 3)
+    if c.face == "down":
+        return ("mx_polish", 2)
+    return ("mx_steel", 2)
+
+
 def hand_homi():
     m = BModel("hand_homi", floor=None)
-    m.box("handle", (7, -3, 7), (9, 6, 9), Paint("wood", 2, "grain", axis="y"))
-    m.box("ferrule", (6.75, 6, 6.75), (9.25, 7, 9.25), STEEL_D)
-    m.box("neck", (7.5, 7, 7.5), (8.5, 12, 8.5), IRON)
-    m.box("bend", (7.5, 11, 4.5), (8.5, 12, 8.5), IRON)
-    m.box("neck_down", (7.5, 9.5, 3.5), (8.5, 12, 4.5), IRON)
+    forged = M("mx_steel", 2, X.steel(seed=3))
+    m.box("handle", (7, -3, 7), (9, 6, 9), M("mx_ash", 2, X.wood("mx_ash", seed=4)))
+    m.box("ferrule", (6.75, 6, 6.75), (9.25, 7, 9.25), T("mx_iron", 4, 3))
+    m.box("neck", (7.5, 7, 7.5), (8.5, 12, 8.5), forged)
+    m.box("bend", (7.5, 11, 4.5), (8.5, 12, 8.5), forged)
+    m.box("neck_down", (7.5, 9.5, 3.5), (8.5, 12, 4.5), forged)
     # the blade: a pointed spade hanging from the bend, its face to the front
-    m.box("blade", (5, 8, 2.75), (11, 10, 3.75), IRON_L)
-    m.box("blade", (6, 6.25, 2.75), (10, 8, 3.75), IRON_L)
-    m.box("blade", (7, 4.75, 2.75), (9, 6.25, 3.75), IRON_L)
-    m.box("edge", (7.5, 4, 2.75), (8.5, 4.75, 3.75), Paint("steel", 4, "metal"))
+    blade = M("mx_steel", 3, _blade)
+    m.box("blade", (5, 8, 2.75), (11, 10, 3.75), blade)
+    m.box("blade", (6, 6.25, 2.75), (10, 8, 3.75), blade)
+    m.box("blade", (7, 4.75, 2.75), (9, 6.25, 3.75), blade)
+    m.box("edge", (7.5, 4, 2.75), (8.5, 4.75, 3.75), T("mx_polish", 3, 2, 3))
     return tool(m)
+
+
+def _rod(m, rot=None, y0=-4, top=31):
+    """The rod (hand_rod and the one lying on the rod stand): rubber butt, cork grip, a tin reel seat, a reel with a
+    gold spool, an indigo blank with gold thread wraps under its guides, a red tip."""
+    k = dict(rotation=rot) if rot else {}
+    d = y0 + 4
+    m.box("butt", (7.25, -4 + d, 7.25), (8.75, -3 + d, 8.75), T("mx_rubber", 2, 1), **k)
+    m.box("grip", (7.3, -3 + d, 7.3), (8.7, 4 + d, 8.7), T("mx_cork", 2, 1), **k)
+    m.box("seat", (7.4, 4 + d, 7.4), (8.6, 6 + d, 8.6), T("mx_tin", 3, 2), **k)
+    m.box("reel_foot", (8.6, 4.5 + d, 7.6), (9.5, 5.5 + d, 8.4), T("mx_tin", 3, 2), **k)
+    m.box("reel", (9.5, 3.75 + d, 6.75), (11.5, 6.25 + d, 9.25), T("mx_rubber", 2, 1), **k)
+    m.box("spool", (11.5, 4.25 + d, 7.25), (12.25, 5.75 + d, 8.75), M("mx_gold", 2, X.gold(seed=5, axis=1)), **k)
+    m.box("crank", (9.75, 6.25 + d, 7.75), (10.5, 7.5 + d, 8.25), T("mx_tin", 3, 2), **k)
+    m.box("knob", (9.6, 7.5 + d, 7.6), (10.65, 8.25 + d, 8.4), T("mx_rubber", 2, 1), **k)
+    m.box("blank", (7.6, 6 + d, 7.6), (8.4, 22 + d, 8.4), T("mx_blank", 2, 1), **k)
+    end = min(31 + d, top)
+    m.box("blank", (7.7, 22 + d, 7.7), (8.3, end, 8.3), T("mx_blank", 3, 2), **k)
+    m.box("tip", (7.75, end, 7.75), (8.25, end + 1, 8.25), T("mx_red", 1, 1), **k)
+    for y in (12, 19, 25):
+        m.box("wrap", (7.5, y - 0.25 + d, 7.5), (8.5, y + 0.85 + d, 8.5), T("mx_gold", 3, 2), **k)
+        m.box("guide", (8.5, y + d, 7.7), (9.2, y + 0.6 + d, 8.3), T("mx_tin", 4, 3), **k)
 
 
 def hand_rod():
     m = BModel("hand_rod", floor=None)
-    m.box("butt", (7.25, -4, 7.25), (8.75, -3, 8.75), flat("rubber", 1))
-    m.box("grip", (7.3, -3, 7.3), (8.7, 4, 8.7), Paint("bean", 2, "speckle", noise=0.06))
-    m.box("seat", (7.4, 4, 7.4), (8.6, 6, 8.6), STEEL)
-    m.box("reel_foot", (8.6, 4.5, 7.6), (9.5, 5.5, 8.4), STEEL_D)
-    m.box("reel", (9.5, 3.75, 6.75), (11.5, 6.25, 9.25), flat("blacksteel", 2))
-    m.box("spool", (11.5, 4.25, 7.25), (12.25, 5.75, 8.75), flat("gold", 2))
-    m.box("handle", (9.75, 6.25, 7.75), (10.5, 7.5, 8.25), STEEL_D)
-    m.box("blank", (7.6, 6, 7.6), (8.4, 22, 8.4), flat("indigo", 1))
-    m.box("blank", (7.7, 22, 7.7), (8.3, 31, 8.3), flat("indigo", 2))
-    m.box("tip", (7.75, 31, 7.75), (8.25, 32, 8.25), flat("fabric_red", 2))
-    for y in (12, 19, 25):
-        m.box("guide", (8.4, y, 7.7), (9.1, y + 0.6, 8.3), STEEL)
+    _rod(m)
     return tool(m, base=presets.HANDHELD_ROD)
+
+
+def _pick_point(c):
+    """The pickaxe's points: blued sides, the tips (their under faces) worn bright."""
+    if c.face == "down":
+        return ("mx_polish", 3)
+    if c.face == "up":
+        return ("mx_steel", 4)
+    return ("mx_steel", 3)
 
 
 def hand_pick():
     m = BModel("hand_pick", floor=None)
-    m.box("handle", (7.1, -3, 7.1), (8.9, 19, 8.9), Paint("wood", 2, "grain", axis="y"))
-    m.box("wrap", (6.9, -1, 6.9), (9.1, 3, 9.1), Paint("leather", 1, "weave"))
-    m.box("eye", (6.5, 17.5, 6.5), (9.5, 21.5, 9.5), STEEL)
+    m.box("handle", (7.1, -3, 7.1), (8.9, 19, 8.9), M("mx_ash", 2, X.wood("mx_ash", seed=6)))
+    m.box("wrap", (6.9, -1, 6.9), (9.1, 3, 9.1), M("mx_leather", 2, X.wrap(seed=2)))
+    forged = M("mx_steel", 2, X.steel(seed=8))
+    m.box("eye", (6.5, 17.5, 6.5), (9.5, 21.5, 9.5), forged)
+    m.box("wedge", (7.25, 21.5, 7.5), (8.75, 21.75, 8.5), T("mx_iron", 4, 3))
     for side in (1, -1):
-        def X(a, b):
+        def span(a, b):
             return (8 + side * a, 8 + side * b) if side > 0 else (8 + side * b, 8 + side * a)
-        x0, x1 = X(1.5, 6)
-        m.box("arm", (x0, 18.25, 7), (x1, 21, 9), STEEL)
-        x0, x1 = X(6, 9)
-        m.box("arm", (x0, 17, 7.1), (x1, 20, 8.9), STEEL)
-        x0, x1 = X(9, 11.5)
-        m.box("point", (x0, 15.25, 7.25), (x1, 18.5, 8.75), Paint("steel", 4, "metal"))
+        x0, x1 = span(1.5, 6)
+        m.box("arm", (x0, 18.25, 7), (x1, 21, 9), forged)
+        x0, x1 = span(6, 9)
+        m.box("arm", (x0, 17, 7.1), (x1, 20, 8.9), forged)
+        x0, x1 = span(9, 11.5)
+        m.box("point", (x0, 15.25, 7.25), (x1, 18.5, 8.75), M("mx_steel", 3, _pick_point))
     return tool(m)
 
 
-def _ore_specks(c):
-    k = (c.i[0] * 5 + c.i[1] * 11 + c.i[2] * 7) % 23
-    return ("soot", 0) if k == 0 else ("copper", 2) if k == 7 else None
+def _burlap(c):
+    """Burlap: one colour, its top planes a step lighter, the bottom darker; a sewn patch on the front."""
+    if c.face == "down":
+        return ("mx_burlap", 0)
+    if c.face == "up":
+        return ("mx_burlap", 3)
+    return ("mx_burlap", 2)
+
+
+def _patch(c):
+    """The patch: a lighter square of new cloth sewn over a tear."""
+    if c.face != "north":
+        return ("mx_burlap", 2)
+    return ("mx_burlap", 3)
+
+
+def _gathered(c):
+    """The gathered neck: the folds of the cloth drawn in, a light and a shade column in turn."""
+    if c.face in ("up", "down"):
+        return ("mx_burlap", 2)
+    return ("mx_burlap", 3 if c.u % 2 == 0 else 2)
 
 
 def hand_ore_sack():
+    """광석 자루: a full burlap sack, round and heavy, a sewn patch on the front, gathered and tied with a cord at
+    the neck, its open mouth above the cord showing coal, copper and a diamond."""
     m = BModel("hand_ore_sack", floor=None)
-    sack = Paint("burlap", 2, "weave", noise=0.04, decal=_ore_specks)
-    m.box("body", (2, 0, 2.5), (14, 11, 13.5), sack)
-    m.box("shoulder", (3.5, 11, 4), (12.5, 14, 12), sack)
-    m.box("neck", (6, 14, 6.5), (10, 17.5, 9.5), Paint("burlap", 3, "weave"))
-    m.box("tie", (5.5, 15.5, 6), (10.5, 16.5, 10), flat("bean", 1))
-    m.box("tuft", (5.5, 17.5, 6), (10.5, 19, 10), Paint("burlap", 3, "weave"))
-    m.box("patch", (4, 4, 2.25), (8, 8, 2.5), Paint("burlap", 1, "weave"))
+    sack = M("mx_burlap", 2, _burlap)
+    m.group("sack")
+    cyl(m, "bottom", (8, 8), 10, 0, 0.75, sack)
+    cyl(m, "body", (8, 8), 13, 0.75, 9.5, sack)
+    cyl(m, "belly", (8, 8), 11.5, 9.5, 11.5, sack)
+    cyl(m, "shoulder", (8, 8), 8.5, 11.5, 13.25, sack)
+    m.box("patch", (8.5, 3, 1.25), (12, 6.5, 1.6), M("mx_burlap", 3, _patch))
+    m.box("neck", (6, 13.25, 6.5), (10, 15.5, 9.5), M("mx_burlap", 2, _gathered))
+    m.box("cord", (5.5, 14.5, 6), (10.5, 15.5, 10), T("mx_leather", 2, 1))
+    m.box("cord_end", (9.5, 12.5, 5.6), (10.25, 14.5, 6.1), T("mx_leather", 2, 1))
+    m.group("mouth")
+    # the cloth flaring out over the cord, the ore inside
+    mouth = M("mx_burlap", 2, _gathered)
+    m.box("mouth", (5.25, 15.5, 5.75), (10.75, 17.75, 6.5), mouth)
+    m.box("mouth", (5.25, 15.5, 9.5), (10.75, 17.75, 10.25), mouth)
+    m.box("mouth", (5.25, 15.5, 6.5), (6, 17.75, 9.5), mouth)
+    m.box("mouth", (10, 15.5, 6.5), (10.75, 17.75, 9.5), mouth)
+    m.box("ore", (6, 15.5, 6.5), (10, 17, 9.5), T("mx_rubber", 1, 0))
+    m.box("ore", (6.25, 17, 6.75), (8.25, 18.25, 8.5), T("mx_copper", 2, 1))
+    m.box("ore", (8.5, 17, 7.5), (9.75, 18.5, 9), M("mx_teal", 2, X.gem(seed=4, ramp="mx_teal", foot=False, crystal=True)))
     return carried(m, grip=(8, 16, 8), at=fist(0, 0.5, 0))
 
 
@@ -665,58 +774,66 @@ def hand_basket():
     return carried(m, grip=(8, 16.5, 8))
 
 
-def _tin(c):
-    """Decal: the pail's blue label band and its hoops."""
-    if c.face in ("up", "down"):
-        return None
+def _paint_can(c):
+    """The pail: clean tinplate, a blue label round its middle with one white stripe."""
+    if c.face == "up":
+        return ("mx_tin", 3)
+    if c.face == "down":
+        return ("mx_tin", 1)
     y = c.p[1]
-    if 5 <= y < 9:
-        return ("truck_blue", 2) if not (6.5 <= y < 7.5) else ("car_white", 3)
-    if y < 0.75 or 12.75 <= y < 13.5:
-        return ("steel", 1)
-    return None
+    if 4.5 <= y < 9.5:
+        return ("mx_white", 1) if 6.5 <= y < 7.5 else ("mx_blue", 1)
+    return ("mx_tin", 2)
 
 
 def hand_pail():
+    """어망 통: a round tin pail like a paint can (a rolled foot and rim), a blue label round it, water inside with a
+    fish's tail out of it, a wire handle with a wooden grip."""
     m = BModel("hand_pail", floor=None)
-    tin = Paint("steel", 3, "metal", decal=_tin)
     m.group("can")
-    cyl(m, "can", (8, 8), 12, 0, 13.5, tin)
-    cyl(m, "rim", (8, 8), 12.5, 13.5, 14.25, STEEL)
-    cyl(m, "water", (8, 8), 10, 14.25, 14.5, Paint("water", 2, noise=0.05))
-    m.box("tail", (7, 14.5, 7.5), (9, 16.5, 8.5), flat("fish_silver", 3))
-    m.box("fin", (6, 16.5, 7.6), (10, 17.5, 8.4), flat("fish_blue", 2))
+    cyl(m, "foot", (8, 8), 12.5, 0, 0.75, T("mx_tin", 3, 1, 1))
+    cyl(m, "can", (8, 8), 12, 0.75, 13.5, M("mx_tin", 2, _paint_can))
+    cyl(m, "rim", (8, 8), 12.5, 13.5, 14.25, T("mx_tin", 4, 3))
+    cyl(m, "water", (8, 8), 10, 14.25, 14.5, T("mx_water", 1, 1))
+    m.box("tail", (7, 14.5, 7.5), (9, 16.5, 8.5), T("mx_fish", 1, 1))
+    m.box("fin", (6, 16.5, 7.6), (10, 17.5, 8.4), T("mx_fish", 0, 0))
     m.group("handle")
+    wire = T("mx_tin", 2, 1, 1)
     for x0 in (1.25, 14.25):
-        m.box("lug", (x0, 11, 7.25), (x0 + 0.5, 13, 8.75), STEEL_D)
-        m.box("wire", (x0 + 0.1, 13, 7.75), (x0 + 0.4, 18, 8.25), STEEL_D)
+        m.box("lug", (x0, 11, 7.25), (x0 + 0.5, 13, 8.75), T("mx_tin", 3, 2))
+        m.box("wire", (x0 + 0.1, 13, 7.75), (x0 + 0.4, 18, 8.25), wire)
     for k, (a, b) in enumerate(((1.35, 3.5), (12.5, 14.65))):
-        m.box("wire", (a, 18, 7.75), (b, 18.3, 8.25), STEEL_D)
-        m.box("wire", (3.5 if k == 0 else 11.5, 18.3, 7.75), (4.5 if k == 0 else 12.5, 19.6, 8.25), STEEL_D)
-    m.box("wire", (4.5, 19.6, 7.75), (11.5, 19.9, 8.25), STEEL_D)
-    m.box("grip", (6, 19.4, 7.5), (10, 20.4, 8.5), flat("wood", 2))
+        m.box("wire", (a, 18, 7.75), (b, 18.3, 8.25), wire)
+        m.box("wire", (3.5 if k == 0 else 11.5, 18.3, 7.75), (4.5 if k == 0 else 12.5, 19.6, 8.25), wire)
+    m.box("wire", (4.5, 19.6, 7.75), (11.5, 19.9, 8.25), wire)
+    m.box("grip", (6, 19.4, 7.5), (10, 20.4, 8.5), M("mx_ash", 2, X.wood("mx_ash", seed=9, lines=0, top=3)))
     return carried(m, grip=(8, 20, 8))
 
 
-def _cage(c):
+def _globe(c):
+    """The lantern's glass, lit: the flame's glow in the middle, the guard wires across it."""
     if c.face in ("up", "down"):
-        return None
+        return ("mx_lamp", 1)
     a = 0 if c.face in ("north", "south") else 2
-    return ("blacksteel", 1) if abs(c.p[a] - 8) < 0.4 or abs(c.p[1] - 6) < 0.3 else None
+    if abs(c.p[a] - 8) < 0.5 or abs(c.p[1] - 6.25) < 0.5:
+        return ("mx_red", 0)
+    return ("mx_lamp", 2 if abs(c.p[a] - 8) < 1.6 and 3 <= c.p[1] < 6 else 1)
 
 
 def hand_lantern():
+    """랜턴: a red-painted hurricane lantern, lit, a guard cage over the glass, a tin bail."""
     m = BModel("hand_lantern", floor=None)
-    m.box("base", (4, 0, 4), (12, 2, 12), flat("blacksteel", 2))
-    m.box("glass", (5, 2, 5), (11, 9.5, 11), Paint("lamp", 2, noise=0, light=False, glow=True, decal=_cage))
-    m.box("flame", (7.25, 3.5, 7.25), (8.75, 6.5, 8.75), GLOW_HI)
+    red = T("mx_red", 1, 1, 0)
+    m.box("base", (4, 0, 4), (12, 2, 12), red)
+    m.box("glass", (5, 2, 5), (11, 9.5, 11), M("mx_lamp", 1, _globe, glow=True))
     for (x, z) in ((4.5, 4.5), (10.75, 4.5), (4.5, 10.75), (10.75, 10.75)):
-        m.box("post", (x, 2, z), (x + 0.75, 9.5, z + 0.75), flat("blacksteel", 1))
-    m.box("cap", (4.5, 9.5, 4.5), (11.5, 11, 11.5), flat("blacksteel", 2))
-    m.box("top", (6, 11, 6), (10, 12.5, 10), flat("blacksteel", 1))
+        m.box("post", (x, 2, z), (x + 0.75, 9.5, z + 0.75), red)
+    m.box("cap", (4.5, 9.5, 4.5), (11.5, 11, 11.5), red)
+    m.box("top", (6, 11, 6), (10, 12.5, 10), red)
+    bail = T("mx_tin", 3, 2)
     for x0 in (4.25, 11.25):
-        m.box("bail", (x0, 11, 7.6), (x0 + 0.5, 16, 8.4), STEEL_D)
-    m.box("bail", (4.25, 16, 7.6), (11.75, 16.5, 8.4), STEEL_D)
+        m.box("bail", (x0, 11, 7.6), (x0 + 0.5, 16, 8.4), bail)
+    m.box("bail", (4.25, 16, 7.6), (11.75, 16.5, 8.4), bail)
     return carried(m, grip=(8, 16.25, 8))
 
 
@@ -724,70 +841,69 @@ def hand_lantern():
 # 낚시 자리 (props shown at the water)
 # ================================================================================================
 
+def _cup(c):
+    if c.face == "up":
+        return ("mx_camp", 0 if 13.5 <= c.p[0] < 14.75 and 4.75 <= c.p[2] < 5.75 else 2)
+    return ("mx_camp", 1)
+
+
 def hand_chair():
     m = BModel("hand_chair")
-    canvas, canvas_d = Paint("bottle_green", 2, noise=0.02), Paint("bottle_green", 1, noise=0.02)
-    tube = flat("steel", 2)
+    tube = T("mx_tin", 3, 2)
     m.group("frame")
     for x in (2.6, 12.9):
         for ang in (45, -45):
             m.box("leg", (x, -1.25, 7.0), (x + 0.5, 7.75, 7.5), tube, rotation=("x", ang, (x + 0.25, 3.25, 7.25)))
-        m.box("arm", (x - 0.25, 10, 3.5), (x + 0.75, 10.6, 11.5), tube)
+        m.box("arm", (x - 0.25, 10, 3.5), (x + 0.75, 10.6, 11.5), T("mx_camp", 2, 1))
         m.box("arm_post", (x, 6.5, 3.75), (x + 0.5, 10, 4.25), tube)
     m.box("bar", (2.6, 6, 3.5), (13.4, 6.5, 4), tube)
     m.box("bar", (2.6, 6, 11.5), (13.4, 6.5, 12), tube)
     m.group("canvas")
-    m.box("seat", (3, 6, 3.75), (13, 6.75, 11.75), canvas)
-    m.box("back", (3, 6.5, 11.5), (13, 16, 12.25), canvas_d, rotation=("x", 22.5, (8, 6.5, 11.75)))
+    m.box("seat", (3, 6, 3.75), (13, 6.75, 11.75), T("mx_camp", 3, 2, 1))
+    m.box("back", (3, 6.5, 11.5), (13, 16, 12.25), M("mx_camp", 2, lambda c: ("mx_camp", 1 if c.face == "south" else 2)),
+          rotation=("x", 22.5, (8, 6.5, 11.75)))
     m.box("back_bar", (2.6, 15.5, 11.5), (13.4, 16.25, 12.25), tube, rotation=("x", 22.5, (8, 6.5, 11.75)))
-    m.box("cup", (13.1, 10.6, 4.25), (15.1, 11.6, 6.25), flat("bottle_green", 0))
+    m.box("cup", (13.1, 10.6, 4.25), (15.1, 11.6, 6.25), M("mx_camp", 1, _cup))
     return fit_gui(m, fill=0.95)
-
-
-def _cooler(c):
-    if c.face == "north" and 4 <= c.p[1] <= 5:
-        return ("car_white", 3)
-    return None
 
 
 def hand_icebox():
     m = BModel("hand_icebox")
-    m.box("body", (2, 0, 4.5), (14, 7.5, 11.5), Paint("truck_blue", 2, "plain", noise=0.02, decal=_cooler))
-    m.box("lid", (1.75, 7.5, 4.25), (14.25, 9, 11.75), flat("car_white", 3))
-    m.box("handle", (5, 9.5, 7.5), (11, 10.25, 8.5), flat("test_grey", 2))
+    m.box("body", (2, 0, 4.5), (14, 7.5, 11.5), T("mx_blue", 2, 1, 0))
+    m.box("lid", (1.75, 7.5, 4.25), (14.25, 9, 11.75), T("mx_white", 2, 1, 0))
+    m.box("handle", (5, 9.5, 7.5), (11, 10.25, 8.5), T("mx_blue", 1, 0))
     for x0 in (5, 10.25):
-        m.box("handle_post", (x0, 9, 7.6), (x0 + 0.75, 9.5, 8.4), flat("test_grey", 2))
-    m.box("grip", (1.25, 5, 6.5), (2, 6, 9.5), flat("test_grey", 1))
-    m.box("grip", (14, 5, 6.5), (14.75, 6, 9.5), flat("test_grey", 1))
-    m.box("plug", (12, 0.75, 4), (13, 1.75, 4.5), flat("rubber", 1))
+        m.box("handle_post", (x0, 9, 7.6), (x0 + 0.75, 9.5, 8.4), T("mx_blue", 1, 0))
+    m.box("grip", (1.25, 5, 6.5), (2, 6, 9.5), T("mx_blue", 1, 0))
+    m.box("grip", (14, 5, 6.5), (14.75, 6, 9.5), T("mx_blue", 1, 0))
+    m.box("latch", (7, 6.25, 4.1), (9, 8, 4.5), T("mx_white", 2, 1))
+    m.box("plug", (12, 0.75, 4), (13, 1.75, 4.5), T("mx_white", 1, 0))
     return fit_gui(m, fill=0.9)
 
 
 def hand_rod_stand():
     m = BModel("hand_rod_stand")
     m.group("rest")
-    m.box("spike", (7.5, -0.5, 7.5), (8.5, 7, 8.5), STEEL_D)
-    m.box("fork", (6.25, 7, 7.5), (9.75, 7.75, 8.5), STEEL_D)
-    m.box("prong", (6.25, 7.75, 7.5), (7, 9.25, 8.5), STEEL_D)
-    m.box("prong", (9, 7.75, 7.5), (9.75, 9.25, 8.5), STEEL_D)
+    steel = M("mx_steel", 2, X.steel(seed=11))
+    m.box("spike", (7.5, -0.5, 7.5), (8.5, 7, 8.5), steel)
+    # the rubber-coated fork the rod lies in
+    fork = T("mx_rubber", 2, 1)
+    m.box("fork", (6.25, 7, 7.5), (9.75, 7.75, 8.5), fork)
+    m.box("prong", (6.25, 7.75, 7.5), (7, 9.25, 8.5), fork)
+    m.box("prong", (9, 7.75, 7.5), (9.75, 9.25, 8.5), fork)
     m.group("rod")
-    o = (8, 8.25, 8)
-    rot = ("x", -45, o)
-    m.box("grip", (7.3, -0.5, 7.3), (8.7, 5.5, 8.7), Paint("bean", 2, "speckle", noise=0.06), rotation=rot)
-    m.box("reel", (8.7, 1, 7), (10.5, 3.25, 9), flat("blacksteel", 2), rotation=rot)
-    m.box("spool", (10.5, 1.5, 7.4), (11.25, 2.75, 8.6), flat("gold", 2), rotation=rot)
-    m.box("blank", (7.6, 5.5, 7.6), (8.4, 22, 8.4), flat("indigo", 1), rotation=rot)
-    m.box("blank", (7.7, 22, 7.7), (8.3, 30, 8.3), flat("indigo", 2), rotation=rot)
-    m.box("tip", (7.75, 30, 7.75), (8.25, 31, 8.25), flat("fabric_red", 2), rotation=rot)
+    _rod(m, rot=("x", -45, (8, 8.25, 8)), y0=-1.5, top=30.5)
     return fit_gui(m, fill=0.95)
 
 
 def hand_bobber():
     m = BModel("hand_bobber")
-    m.box("under", (6.5, 0, 6.5), (9.5, 1.75, 9.5), flat("car_white", 3))
-    m.box("over", (6.5, 1.75, 6.5), (9.5, 3.25, 9.5), flat("fabric_red", 2))
-    m.box("stem", (7.6, 3.25, 7.6), (8.4, 5, 8.4), flat("fabric_red", 2))
-    m.box("glow", (7.5, 5, 7.5), (8.5, 6, 8.5), Paint("petal_yellow", 2, noise=0, light=False, glow=True))
+    m.box("eye", (7.6, -0.5, 7.6), (8.4, 0, 8.4), T("mx_tin", 3, 2))
+    m.box("under", (6.5, 0, 6.5), (9.5, 1.75, 9.5), T("mx_white", 2, 1, 0))
+    m.box("over", (6.5, 1.75, 6.5), (9.5, 3.25, 9.5), T("mx_red", 1, 1))
+    m.box("shoulder", (7, 3.25, 7), (9, 3.75, 9), T("mx_red", 1, 1))
+    m.box("stem", (7.6, 3.75, 7.6), (8.4, 5, 8.4), T("mx_red", 1, 1))
+    m.box("tip", (7.5, 5, 7.5), (8.5, 6, 8.5), T("mx_yellow", 3, 3))
     return fit_gui(m, fill=0.6)
 
 
@@ -796,52 +912,44 @@ def hand_bobber():
 # ================================================================================================
 
 def _flag(c):
-    if c.face not in ("north", "south"):
-        return None
-    return ("car_white", 3) if 16.25 <= c.p[1] < 17.5 else None
+    if c.face in ("north", "south") and 16.25 <= c.p[1] < 17.5:
+        return ("mx_red", 2)
+    return ("mx_red", 1)
 
 
 def hand_stake():
     m = BModel("hand_stake", floor=None)
-    m.box("point", (7.5, -3, 7.5), (8.5, -1, 8.5), Paint("wood", 1, "grain", axis="y"))
-    m.box("stake", (7, -1, 7), (9, 20, 9), Paint("wood", 2, "grain", axis="y"))
-    m.box("cap", (6.75, 20, 6.75), (9.25, 21, 9.25), flat("fabric_red", 2))
-    m.box("band", (6.9, 12, 6.9), (9.1, 13, 9.1), flat("fabric_red", 2))
-    m.box("flag", (9, 15, 7.75), (15, 19, 8.25), flat("fabric_red", 2, decal=_flag))
+    m.box("point", (7.5, -3, 7.5), (8.5, -1, 8.5), T("mx_ash", 4, 3))
+    m.box("stake", (7, -1, 7), (9, 20, 9), M("mx_ash", 2, X.wood("mx_ash", seed=12, top=4)))
+    m.box("cap", (6.75, 20, 6.75), (9.25, 21, 9.25), T("mx_red", 1, 1))
+    m.box("band", (6.9, 12, 6.9), (9.1, 13, 9.1), T("mx_red", 1, 1))
+    m.box("flag", (9, 15, 7.75), (15, 19, 8.25), M("mx_red", 1, _flag))
     return tool(m)
 
 
-SEALS = {"farm": ("leaf", 2, ("corn", 3)), "fish": ("sapphire", 2, ("car_white", 3)), "mine": ("copper", 2, ("steel", 4))}
+# the ribbon's colour tells the job: farm green, fish blue, mine copper
+SEALS = {"farm": ("mx_leaf", 2), "fish": ("mx_blue", 2), "mine": ("mx_copper", 1)}
 
 
-def _seal_mark(job, mark):
-    """Decal: the seal's emblem: a sprout (farm), a fish (fish), a pickaxe (mine), on its north face."""
-    def decal(c):
-        if c.face != "north":
-            return None
-        x, y = c.p[0] - 8, c.p[1] - 7
-        if job == "farm" and ((abs(x) < 0.4 and -1.6 < y < 1.2) or (0.3 < x < 1.4 and 0.2 < y < 1.0) or (-1.4 < x < -0.3 and -0.4 < y < 0.4)):
-            return mark
-        if job == "fish" and ((abs(y) < 0.5 and -1.4 < x < 0.9) or (0.9 <= x < 1.6 and abs(y) < 1.0 - (x - 0.9))):
-            return mark
-        if job == "mine" and ((abs(x + y) < 0.45 and -1.4 < x < 1.4) or (abs(x - y - 1.3) < 0.45 and 0 < x < 1.6)):
-            return mark
-        return None
-    return decal
+def _paper(c):
+    return ("mx_paper", 2 if c.face == "up" else 0 if c.face == "down" else 1)
 
 
 def hand_contract(job):
-    ramp, step, mark = SEALS[job]
+    """일꾼 계약서: a rolled paper on walnut ends, a ribbon of the job's colour round it, a red wax seal."""
+    ramp, step = SEALS[job]
     m = BModel(f"hand_contract_{job}", floor=None)
-    paper, paper_d = Paint("paper", 2, noise=0.02), Paint("paper", 1, noise=0.02)
-    disc(m, "roll", (6.5, 8), 5, 1.5, 14.5, paper, axis="x", steps=2)
-    m.box("edge", (1.5, 4, 9.25), (14.5, 4.5, 10.5), paper_d)
+    cyl(m, "roll", (6.5, 8), 5, 1.5, 14.5, M("mx_paper", 1, _paper), axis="x")
+    m.box("edge", (1.5, 4, 9.25), (14.5, 4.5, 10.5), T("mx_paper", 1, 0))
     for x0 in (0.5, 14.5):
-        disc(m, "end", (6.5, 8), 6, x0, x0 + 1, Paint("wood_dark", 2, "grain", axis="x"), axis="x", steps=2)
-    m.box("ribbon", (7, 3.8, 5.3), (9, 9.2, 10.7), flat(ramp, step))
-    m.box("seal", (6.25, 5.25, 4.5), (9.75, 8.75, 5.3), Paint("vermilion", 1, noise=0, decal=_seal_mark(job, mark)))
-    m.box("tail", (7.25, 2, 5.4), (8, 3.8, 5.9), flat(ramp, step))
-    m.box("tail", (8.25, 2.4, 5.4), (9, 3.8, 5.9), flat(ramp, step))
+        cyl(m, "end", (6.5, 8), 6, x0, x0 + 1, T("mx_walnut", 3, 2), axis="x")
+    m.box("ribbon", (7, 3.8, 5.3), (9, 9.2, 10.7), T(ramp, step + 1, step))
+    # the wax seal: a round blob (a square with its corners cut), its rim a shade darker
+    wax = M("mx_red", 1, lambda c: ("mx_red", 0 if c.face != "north" else 1))
+    m.box("seal", (6.25, 5.75, 4.5), (9.75, 8.25, 5.3), wax)
+    m.box("seal", (6.75, 5.25, 4.5), (9.25, 8.75, 5.3), wax)
+    m.box("tail", (7.25, 2, 5.4), (8, 3.8, 5.9), T(ramp, step, step))
+    m.box("tail", (8.25, 2.4, 5.4), (9, 3.8, 5.9), T(ramp, step, step))
     return fit_gui(m, rot=(20, -30, 0), fill=1.0, extra={
         "thirdperson_righthand": {"rotation": [0, 90, -20], "translation": [0, 1.5, 0.5], "scale": [0.55] * 3},
         "firstperson_righthand": {"rotation": [0, -70, 10], "translation": [1.5, 3, 0], "scale": [0.5] * 3},

@@ -86,8 +86,8 @@ RAMPS = {
     "mx_leaf": _ramp((0.42, 0.105, 142), (0.52, 0.125, 138), (0.62, 0.130, 132), (0.74, 0.110, 125)),
     "mx_bloom": _ramp((0.56, 0.190, 26), (0.86, 0.160, 96), (0.95, 0.040, 100)),
     "mx_carrot": _ramp((0.60, 0.160, 48), (0.68, 0.165, 56), (0.75, 0.150, 62)),
-    # straw (hat, basket): the plait line, straw, light straw
-    "mx_straw": _ramp((0.62, 0.110, 70), (0.74, 0.128, 77), (0.83, 0.128, 84)),
+    # straw (hat, basket, thatch): the plait line, straw, light straw, the shade between thatch bundles
+    "mx_straw": _ramp((0.62, 0.110, 70), (0.74, 0.128, 77), (0.83, 0.128, 84), (0.53, 0.095, 66)),
     # wicker: the gap, rod, light rod
     "mx_wicker": _ramp((0.50, 0.075, 66), (0.62, 0.090, 74), (0.70, 0.090, 80)),
     # red ribbon / cloth: dark, red, white of a check
@@ -114,6 +114,52 @@ RAMPS = {
     "mx_ink": _ramp((0.25, 0.075, 264), (0.33, 0.095, 262), (0.50, 0.090, 256)),
     # a quill's feather: warm white with a grey-brown tip
     "mx_feather": _ramp((0.52, 0.030, 60), (0.86, 0.016, 88), (0.94, 0.010, 94)),
+
+    # --- 일꾼 소품 (hand_gear.py) ---
+    # khaki cotton canvas (the 벙거지): seam, shade, base, top
+    "mx_canvas": _ramp((0.56, 0.062, 88), (0.65, 0.070, 90), (0.72, 0.074, 92), (0.80, 0.070, 94)),
+    # safety-yellow plastic (the hard hat): under, base, light, gloss
+    "mx_yellow": _ramp((0.68, 0.145, 80), (0.79, 0.165, 88), (0.86, 0.165, 94), (0.93, 0.125, 100)),
+    # rubber and black plastic, deep blue-violet, never black: dark, base, light
+    "mx_rubber": _ramp((0.24, 0.026, 270), (0.30, 0.032, 268), (0.37, 0.036, 266)),
+    # light ash wood (a homi's, a pickaxe's, a stake's handle): dark grain, base, light, end grain
+    "mx_ash": _ramp((0.50, 0.070, 62), (0.59, 0.078, 67), (0.66, 0.080, 71), (0.73, 0.076, 76), (0.79, 0.068, 80)),
+    # cork (the rod's grip): dark pore, base, light
+    "mx_cork": _ramp((0.52, 0.072, 60), (0.62, 0.084, 66), (0.70, 0.084, 72)),
+    # the rod's blank, deep indigo lacquer: shade, base, light, gloss
+    "mx_blank": _ramp((0.30, 0.085, 276), (0.38, 0.105, 273), (0.46, 0.112, 270), (0.60, 0.090, 266)),
+    # tinplate (the pail), cool and clean, not grey: dark seam, shade, base, light, glint
+    "mx_tin": _ramp((0.52, 0.030, 236), (0.64, 0.032, 234), (0.73, 0.030, 232), (0.82, 0.024, 230), (0.92, 0.012, 228)),
+    # a strong label blue (pail label, cooler body): shade, base, light, gloss
+    "mx_blue": _ramp((0.44, 0.135, 254), (0.53, 0.155, 252), (0.61, 0.150, 250), (0.71, 0.115, 246)),
+    # plastic white (cooler lid, bobber): shade, base, top
+    "mx_white": _ramp((0.86, 0.016, 250), (0.92, 0.012, 245), (0.97, 0.008, 240)),
+    # burlap (the ore sack): seam, shade, base, light
+    "mx_burlap": _ramp((0.55, 0.066, 72), (0.64, 0.076, 76), (0.71, 0.080, 80), (0.78, 0.076, 84)),
+    # green camp canvas (the chair): seam, shade, base, light
+    "mx_camp": _ramp((0.38, 0.080, 152), (0.46, 0.098, 151), (0.53, 0.106, 150), (0.61, 0.100, 148)),
+    # paper (the contracts): shade, base, top
+    "mx_paper": _ramp((0.83, 0.040, 84), (0.90, 0.038, 88), (0.95, 0.030, 92)),
+    # copper (the miner's ribbon and ore): shade, base, light
+    "mx_copper": _ramp((0.50, 0.110, 44), (0.60, 0.130, 50), (0.70, 0.125, 56)),
+    # fish scales (the fish in the pail): back, flank, belly
+    "mx_fish": _ramp((0.48, 0.080, 236), (0.68, 0.050, 226), (0.88, 0.020, 210)),
+    # water in a pail: deep, base, light
+    "mx_water": _ramp((0.42, 0.090, 236), (0.50, 0.105, 232), (0.62, 0.095, 226)),
+
+    # --- 창고 · 갱도 입구 (hands.py) ---
+    # 기와, slate blue-violet, never grey: under, base, ridge, light
+    "mx_giwa": _ramp((0.30, 0.032, 268), (0.37, 0.040, 266), (0.44, 0.044, 264), (0.52, 0.044, 262)),
+    # 옹기, glazed dark earthenware: shade, base, light, glaze glint
+    "mx_onggi": _ramp((0.30, 0.050, 40), (0.36, 0.058, 42), (0.43, 0.064, 46), (0.55, 0.060, 52)),
+    # mountain rock round the shaft, a cool slate (hue, not grey): crack, dark, base, light, top
+    "mx_rock": _ramp((0.33, 0.030, 286), (0.42, 0.034, 283), (0.50, 0.036, 280), (0.57, 0.034, 277), (0.64, 0.030, 274)),
+    # raw iron ore, rusty pink-tan: shade, base, light
+    "mx_ironore": _ramp((0.55, 0.070, 42), (0.64, 0.078, 48), (0.72, 0.072, 54)),
+    # coal, deep blue-violet (never black): crack, dark lump, lump, a lump's lit facet
+    "mx_coal": _ramp((0.18, 0.020, 278), (0.25, 0.028, 275), (0.31, 0.032, 272), (0.42, 0.034, 266)),
+    # beetroot: shade, base, light
+    "mx_beet": _ramp((0.36, 0.130, 2), (0.44, 0.150, 4), (0.52, 0.150, 8)),
 }
 PALETTE.update(RAMPS)
 
