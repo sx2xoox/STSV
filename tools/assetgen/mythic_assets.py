@@ -1,7 +1,7 @@
 """
 신화 강화 assets: writes only the 강화대 · 망치 · 원석 · 결계석 · 각인대 models, so nothing else is rebuilt.
 
-    models    models/mythic.py: 강화대, 망치, 신화의 원석 0..5, 결계석, 결계, 각인대  -> economy/content/economy/models
+    models    models/mythic.py: 강화대, 망치, 결계석, 결계, 각인대  -> economy/content/economy/models
 
 economy_models.ALL has the models too, so a full economy build writes the same files.
 

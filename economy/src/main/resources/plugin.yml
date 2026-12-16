@@ -47,7 +47,7 @@ commands:
     aliases: [company, factory]
     permission: stsv.economy.play
   신화:
-    description: 신화 상점 (+25 신화의 원석으로 사는 물건)
+    description: 신화 상점 (+25 신화의 주괴로 사는 물건)
     aliases: [mythic]
     permission: stsv.economy.play
   직원:

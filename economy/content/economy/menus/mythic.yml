@@ -1,7 +1,7 @@
-# /신화 (또는 통합 메뉴 → 거래 → 상점 우클릭): 신화 상점. G가 아니라 +25 신화의 원석으로만 삼. 물건마다 클릭 두 번.
-# 물건과 값은 mythic.yml shop. 자리표시자: {stones} 가진 +25 원석 수
+# /신화 (또는 통합 메뉴 → 거래 → 상점 우클릭): 신화 상점. G가 아니라 +25 신화의 주괴로만 삼. 물건마다 클릭 두 번.
+# 물건과 값은 mythic.yml shop. 자리표시자: {stones} 가진 +25 주괴 수
 mythic_shop:
-  title: "<#ffc247>신화 상점 <#b9a6d6>· +25 원석 {stones}개"
+  title: "<#ffc247>신화 상점 <#b9a6d6>· +25 주괴 {stones}개"
   rows: 3
   background: economy:gui/mythic_shop
   layout:

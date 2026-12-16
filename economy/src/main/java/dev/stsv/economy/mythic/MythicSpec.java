@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.function.DoubleSupplier;
 
 /**
- * contents/economy/mythic.yml: the 신화의 원석's 25 steps (chance and price of each try), when a failure drops a step, the 기운
+ * contents/economy/mythic.yml: the 신화의 주괴's 25 steps (chance and price of each try), when a failure drops a step, the 기운
  * gauge, how long a strike takes, and the stone's look per step. Pure data and the roll (unit-tested).
  *
  * @param chances    success % from step k to k+1 (k = 0..max-1)
@@ -28,7 +28,7 @@ public record MythicSpec(List<Integer> chances, List<Long> costs, List<Band> dro
     /** A value that holds from this step up (until a higher band starts). */
     public record Band(int from, double value) {}
 
-    /** The stone's look from this step up: model mythic_stone_&lt;model&gt;, name colour. */
+    /** The stone's look from this step up: item model economy:mythic/ingot_&lt;model&gt; (an animated 2D bar), name colour. */
     public record Look(int from, int model, String color) {}
 
     /** What a try came to. */

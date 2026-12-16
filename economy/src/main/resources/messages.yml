@@ -98,7 +98,7 @@ mail:
     dongbang: "발신: 동방해운 · 봉투가 젖어 있다"
     accessory: "장신구"
     accessory_dismantle: "장신구 분해"
-    admin_mythic: "관리자가 보낸 신화의 원석"
+    admin_mythic: "관리자가 보낸 신화의 주괴"
     admin_hand: "관리자가 보낸 일꾼 계약서"
     mythic_shop: "신화 상점"
 
@@ -1519,7 +1519,7 @@ hand:
     - "<dark_gray>일한 시간으로 레벨이 오르고 짝수 레벨마다 1점"
     - "<dark_gray>창고와 갱도 입구는 숙소에서 {near}칸 안"
   shop-lore:
-    - "<gray>+25 신화의 원석으로 계약서를 사요"
+    - "<gray>+25 신화의 주괴로 계약서를 사요"
     - "<yellow>클릭: 열기"
   none-lore:
     - "<gray>아직 없어요"
@@ -3499,21 +3499,21 @@ store:
 
 # 자리 비운 사이: 접속하지 않은 동안 생긴 일 (땅 · 경매 · 공동 의뢰 · 주간 순위 · 주식), 다음 접속 때 한 번 모아서
 
-# 신화 강화 (mythic.yml, 경제 MythicModule): 강화대 · 망치 · 신화의 원석 · 메아리 결계석
+# 신화 강화 (mythic.yml, 경제 MythicModule): 강화대 · 망치 · 신화의 주괴 (아이템 id mythic_stone) · 메아리 결계석
 mythic:
-  stone-name: "<{color}>신화의 원석 +{level}"
+  stone-name: "<{color}>신화의 주괴 +{level}"
   stone-gauge: "<gray>기운 {bar} <white>{gauge}%"
   stone-lore: ["<gray>강화대에서 망치로 강화", "<dark_gray>각인대에서 만듦 · 상점 안 삼"]
   stone-lore-top: ["<gold>최고 단계", "<dark_gray>각인대에서 만듦 · 상점 안 삼"]
-  # 강화대 위 글 (원석이 올라가 있을 때)
-  label-head: "<{color}>신화의 원석</{color}>  <white>+{level}</white> <gray>→</gray> <white>+{next}"
+  # 강화대 위 글 (주괴가 올라가 있을 때)
+  label-head: "<{color}>신화의 주괴</{color}>  <white>+{level}</white> <gray>→</gray> <white>+{next}"
   label-chance: "<gray>성공 <white>{chance}%</white>   기운 {bar} <white>{gauge}%"
   label-chance-full: "<gold>성공 {chance}%   기운 {bar} <gold>×2"
   label-drop: "<red>실패하면 {pct}% 확률로 하락"
   label-drop-sure: "<red>실패하면 반드시 하락"
   label-guarded: "<aqua>하락 보호"
   label-cost: "<gray>강화 시도 <gold>{cost}"
-  label-top: "<{color}>신화의 원석</{color}>  <white>+{level}</white>\n<gold>최고 단계"
+  label-top: "<{color}>신화의 주괴</{color}>  <white>+{level}</white>\n<gold>최고 단계"
   # 결과
   popup-success: "<gold><b>+{level}!"
   popup-fail: "<gray><b>실패"
@@ -3523,28 +3523,28 @@ mythic:
   bar-fail: "<gray>강화 실패 <dark_gray>· +{level}"
   bar-drop: "<red>강화 실패 · 한 단계 하락</red> <white>+{level}"
   bar-guarded: "<aqua>강화 실패 · 하락 보호</aqua> <white>+{level}"
-  news: "<gold>{player}</gold><gray>님의 신화의 원석이 </gray><gold>+{level}</gold><gray>이 되었어요!"
-  news-top: "<gradient:#ff5a6e:#ffc247:#59a8ff><b>{player}님의 신화의 원석이 +{level}이 되었어요!</b></gradient>"
+  news: "<gold>{player}</gold><gray>님의 신화의 주괴가 </gray><gold>+{level}</gold><gray>이 되었어요!"
+  news-top: "<gradient:#ff5a6e:#ffc247:#59a8ff><b>{player}님의 신화의 주괴가 +{level}이 되었어요!</b></gradient>"
   top-title: "<gradient:#ff5a6e:#ffc247:#59a8ff><b>+25"
-  top-sub: "<gold>신화의 원석 완성"
+  top-sub: "<gold>신화의 주괴 완성"
   # 그 밖
-  not-yours: "<red>{owner}님이 올린 원석이에요"
-  one-stone: "<gray>원석은 하나만 올릴 수 있어요"
+  not-yours: "<red>{owner}님이 올린 주괴예요"
+  one-stone: "<gray>주괴는 하나만 올릴 수 있어요"
   ward-on: "<aqua>하락 보호"
   ward-already: "<gray>이미 결계가 있어요"
   top: "<gold>최고 단계예요"
   no-money: "<red>강화 시도 {cost}이 부족해요"
   # 신화 상점 (/신화)
   shop-info:
-    - "<gray>+{top} 신화의 원석으로만 사는 곳"
-    - "<gray>가진 +{top} 원석 <white>{have}개"
-    - "<dark_gray>기운은 상관없어요 · 원석은 강화대에서"
-  shop-price: "<#ffc247>+{top} 신화의 원석 {n}개"
+    - "<gray>+{top} 신화의 주괴로만 사는 곳"
+    - "<gray>가진 +{top} 주괴 <white>{have}개"
+    - "<dark_gray>기운은 상관없어요 · 주괴는 강화대에서"
+  shop-price: "<#ffc247>+{top} 신화의 주괴 {n}개"
   shop-click: "<yellow>클릭 두 번: 사기"
   shop-armed: "<gold><b>한 번 더 클릭: 사기"
-  shop-short: "<red>+{top} 원석이 모자라요"
-  shop-short-toast: "<red>+{top} 원석 {n}개가 필요해요"
-  shop-bought: "<gold>{item}</gold><gray>을(를) 받았어요 <dark_gray>(+{top} 원석 {n}개)"
+  shop-short: "<red>+{top} 주괴가 모자라요"
+  shop-short-toast: "<red>+{top} 주괴 {n}개가 필요해요"
+  shop-bought: "<gold>{item}</gold><gray>을(를) 받았어요 <dark_gray>(+{top} 주괴 {n}개)"
 digest:
   header: "<gold>자리 비운 사이</gold> <gray>소식 {count}건"
   line: " <dark_gray>·</dark_gray> <gray>[{kind}]</gray> {text}"

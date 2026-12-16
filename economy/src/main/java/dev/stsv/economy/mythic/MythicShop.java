@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 신화 상점 (/신화, mythic.yml shop): things bought with +25 신화의 원석 only (the 일꾼 계약서 now). A buy is two clicks; the
+ * 신화 상점 (/신화, mythic.yml shop): things bought with +25 신화의 주괴 only (the 일꾼 계약서 now). A buy is two clicks; the
  * stones are taken out of the bag (any +25 stone, its 기운 does not matter) and the thing goes in (or the mailbox).
  */
 final class MythicShop {
@@ -155,7 +155,7 @@ final class MythicShop {
             eco.mail().deliver(p.getUniqueId(), it, "mythic_shop");
             p.sendMessage(Lang.msg("mythic.shop-bought", "item", Items.mmName(it), "n", o.stones(), "top", mythic.spec().max()));
             p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.6f, 1.2f);
-            eco.getLogger().info("[신화 상점] " + p.getName() + " 님이 +" + mythic.spec().max() + " 원석 " + o.stones() + "개로 " + o.item());
+            eco.getLogger().info("[신화 상점] " + p.getName() + " 님이 +" + mythic.spec().max() + " 주괴 " + o.stones() + "개로 " + o.item());
             Bukkit.getScheduler().runTask(eco, v::refresh);
         }
     }

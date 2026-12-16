@@ -46,7 +46,7 @@ import java.util.Random;
 import java.util.UUID;
 
 /**
- * 신화 강화 (mythic.yml): the 강화대 (furniture economy:enhance_bench) where a 신화의 원석 is put up and struck with the 망치, one step
+ * 신화 강화 (mythic.yml): the 강화대 (furniture economy:enhance_bench) where a 신화의 주괴 (once 신화의 원석) is put up and struck with the 망치, one step
  * at a time from +0 to +25; the 메아리 결계석 guards the next try against a drop.
  *
  * <p>State lives on the bench's display (PDC): the stone that is up (its bytes), who put it up, a 결계 or not. The stone keeps its own
@@ -142,19 +142,19 @@ public final class MythicModule extends EcoModule {
     }
 
     // ------------------------------------------------------------------------------------------
-    // /관리자 신화 원석 <플레이어> <단계> [기운]: a stone at a step (tests, making good a loss)
+    // /관리자 신화 주괴 <플레이어> <단계> [기운]: a stone at a step (tests, making good a loss)
     // ------------------------------------------------------------------------------------------
 
     private void admin() {
-        dev.stsv.core.command.AdminRegistry.Completer complete = (s, a) -> a.length == 1 ? List.of("원석")
+        dev.stsv.core.command.AdminRegistry.Completer complete = (s, a) -> a.length == 1 ? List.of("주괴")
                 : a.length == 2 ? Players.complete(s, a[1]) : a.length == 3 ? List.of("0", "10", "15", "20", "24") : List.of();
-        dev.stsv.core.STSVPlugin.get().admin().add(EcoPlugin.ADMIN_OWNER, "신화", "원석 <플레이어> <단계> [기운%]",
-                "신화의 원석을 그 단계 · 기운으로 주기 (우편)", this::command, complete);
+        dev.stsv.core.STSVPlugin.get().admin().add(EcoPlugin.ADMIN_OWNER, "신화", "주괴 <플레이어> <단계> [기운%]",
+                "신화의 주괴를 그 단계 · 기운으로 주기 (우편)", this::command, complete);
     }
 
     private void command(org.bukkit.command.CommandSender s, String[] a) {
-        if (a.length < 3 || !a[0].equals("원석")) {
-            s.sendMessage(Text.msg("<red>/관리자 신화 원석 <플레이어> <단계> [기운%]"));
+        if (a.length < 3 || !(a[0].equals("주괴") || a[0].equals("원석"))) {   // 원석: 예전 이름
+            s.sendMessage(Text.msg("<red>/관리자 신화 주괴 <플레이어> <단계> [기운%]"));
             return;
         }
         int level, gauge;
@@ -172,7 +172,7 @@ public final class MythicModule extends EcoModule {
             }
             Items.create(STONE, 1).ifPresent(base -> {
                 eco.mail().deliver(found.get(), stone(base, level, gauge), "admin_mythic");
-                s.sendMessage(Text.msg("<gold>" + Players.name(found.get()) + "</gold><gray> 님에게 신화의 원석 +" + level + " (기운 " + gauge + "%)"));
+                s.sendMessage(Text.msg("<gold>" + Players.name(found.get()) + "</gold><gray> 님에게 신화의 주괴 +" + level + " (기운 " + gauge + "%)"));
             });
         });
     }
@@ -208,7 +208,7 @@ public final class MythicModule extends EcoModule {
             if (!spec.top(level)) lore.add(Lang.item("mythic.stone-gauge", "bar", bar(gauge), "gauge", gauge));
             lore.addAll(Lang.items(spec.top(level) ? "mythic.stone-lore-top" : "mythic.stone-lore"));
             meta.lore(lore);
-            meta.setItemModel(new NamespacedKey("economy", "model/mythic_stone_" + look.model()));
+            meta.setItemModel(new NamespacedKey("economy", "mythic/ingot_" + look.model()));
         });
         return it;
     }

@@ -494,7 +494,10 @@ class ContentTest {
                         if (!Files.exists(png)) problems.add(k + ": textures/" + tex + ".png");
                         else {
                             BufferedImage im = ImageIO.read(png.toFile());
-                            if (im.getWidth() != 16 || im.getHeight() != 16) problems.add(k + ": icon must be 16x16");
+                            // an animated icon (with its .png.mcmeta) is 16 wide, its frames stacked: 16 x 16n
+                            boolean animated = Files.exists(PACK.resolve("textures/" + tex + ".png.mcmeta"));
+                            if (im.getWidth() != 16 || (animated ? im.getHeight() % 16 != 0 : im.getHeight() != 16))
+                                problems.add(k + ": icon must be 16x16" + (animated ? " frames" : ""));
                         }
                     } else if (model != null) {
                         if (!Files.exists(PACK.resolve("models/" + model + ".bbmodel"))) problems.add(k + ": models/" + model + ".bbmodel");

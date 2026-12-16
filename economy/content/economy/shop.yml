@@ -461,7 +461,7 @@ buy:
       - { item: economy:kitchen, price: 400 }      # 조리대 (요리사)    약 108G
       - { item: economy:still, price: 500 }        # 증류기 (연금술사)  약 129G
       - { item: economy:press, price: 200 }        # 압착기 (공용)      약 40G: 피스톤 2, 깔때기
-      - { item: economy:engraving_table, price: 1000 }   # 각인대 (공용, 강화 없음): 신화의 원석 · 메아리 결계석 · 보호 부적
+      - { item: economy:engraving_table, price: 1000 }   # 각인대 (공용, 강화 없음): 신화의 주괴 · 메아리 결계석 · 보호 부적
       # 신화 강화 (mythic.yml): 강화대와 망치 한 벌, 망치만 따로
       - { bundle: [economy:enhance_bench, economy:mythic_hammer], name: "강화대와 망치", price: 300000 }
       - { item: economy:mythic_hammer, price: 30000 }

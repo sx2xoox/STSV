@@ -1,5 +1,5 @@
 """
-신화 강화 (economy mythic.yml, items/mythic.yml): the 강화대 and its hammer, the 신화의 원석 in its six glows, the 메아리 결계석 and
+신화 강화 (economy mythic.yml, items/mythic.yml): the 강화대 and its hammer, the 메아리 결계석 and
 its shield, the 각인대 (a machine without a job). Baked models (stsv_assets/bake.py) with the furniture conventions of
 models/hands.py: 16 px a block, front = north (z 0), the anchor cell x 0..16 / z 0..16, y 0 its floor, model +x is the viewer's
 LEFT, a piece grows to +x and +z.
@@ -10,8 +10,6 @@ LEFT, a piece grows to +x and +z.
     mythic_hammer        망치 (held, and shown big over the bench on a strike): built upright (handle along +y), a blacksteel
                          head with gold bands and caps, a violet gem set in both cheeks, a dark wood shaft, a leather-wrapped
                          grip, a gold pommel
-    mythic_stone_0..5    신화의 원석: a cluster of crystals (one tall spire, four leaning ones) growing out of a rough
-                         gold-flecked stone; white / green / blue / violet / gold / red with rainbow streaks, glowing from blue up
     echo_ward            메아리 결계석 (item): a teal shard standing in a black sculk-stone disk, two small shards beside it,
                          cyan veins in the stone
     ward_dome            the shield over the stone (an item display): a see-through bubble of stacked octagons, each panel
@@ -282,68 +280,6 @@ def mythic_hammer():
 
 
 # ================================================================================================
-# 신화의 원석 0..5
-# ================================================================================================
-
-# per look: (crystal ramp, glows): +0~4 흰색, +5~9 초록, +10~14 파랑, +15~19 보라, +20~24 금색, +25 붉은 무지개
-STONES = [("mx_cry_white", False), ("mx_cry_green", False), ("mx_cry_blue", True), ("mx_gem", True), ("mx_cry_gold", True),
-          ("mx_cry_red", True)]
-# +25: the tall spire red, the four small ones round it in rainbow order (orange, gold, green, blue)
-RAINBOW = ("mx_cry_orange", "mx_cry_gold", "mx_cry_green", "mx_cry_blue")
-
-
-def _spire(m, name, x, z, y0, w, h, p, tip, rotation=None):
-    """One crystal: a square column with a two-step point, upright or leaning (rotation)."""
-    hw = w / 2
-    m.box(name, (x - hw, y0, z - hw), (x + hw, y0 + h, z + hw), p, rotation=rotation)
-    t1 = hw * 0.62
-    m.box(name + "_tip", (x - t1, y0 + h, z - t1), (x + t1, y0 + h + w * 0.55, z + t1), tip, rotation=rotation)
-    t2 = hw * 0.28
-    m.box(name + "_point", (x - t2, y0 + h + w * 0.55, z - t2), (x + t2, y0 + h + w * 0.95, z + t2), tip, rotation=rotation)
-
-
-def mythic_stone(i):
-    """신화의 원석: a cluster of crystals (one tall spire, four leaning ones) growing out of a rough violet stone (the
-    강화대's own stone). Each crystal's sides are two clean facets (split on the diagonal), its top lighter with one
-    glint; from blue up they glow."""
-    ramp, lit = STONES[i]
-    m = BModel(f"mythic_stone_{i}", floor=None)
-
-    def cry(r):
-        return Paint(r, 2, glow=lit, albedo=X.gem(seed=i, ramp=r, foot=False, crystal=True))
-
-    side = [cry(r) for r in RAINBOW] if i == 5 else [cry(ramp)] * 4
-    main = cry(ramp)
-
-    m.group("rock")
-    rock = Paint("mx_vstone", 2, albedo=X.stone(seed=11 + i, cell=(6.0, 5.0), tones=(2, 2, 3)))
-    low = Paint("mx_vstone", 1, albedo=X.stone(seed=21 + i, cell=(6.0, 5.0), tones=(1, 2)))
-    m.box("rock", (3.5, 0, 4), (12.5, 3, 12), rock)
-    m.box("rock", (4.5, 3, 5), (11, 4.25, 11), rock)
-    m.box("rock", (10.5, 0, 9), (13.5, 2, 13), low)
-    m.box("rock", (2.5, 0, 3), (6, 1.75, 7), low)
-
-    m.group("crystals")
-    _spire(m, "spire", 8, 8, 3.5, 4, 8.5, main, main)
-    # leaning ones: turned about z or x, so they splay out from the middle
-    _spire(m, "left", 11.25, 7.5, 2.5, 2.75, 4.5, side[0], side[0], rotation=("z", -22.5, (11.25, 2.5, 7.5)))
-    _spire(m, "front", 8.5, 4.75, 2.5, 2.25, 3.25, side[1], side[1], rotation=("x", 22.5, (8.5, 2.5, 4.75)))
-    _spire(m, "right", 4.75, 8.5, 2.5, 2.5, 4.0, side[2], side[2], rotation=("z", 22.5, (4.75, 2.5, 8.5)))
-    _spire(m, "back", 7, 11.25, 2.75, 2.0, 2.5, side[3], side[3], rotation=("x", -22.5, (7, 2.75, 11.25)))
-    m.display = {
-        "gui": {"rotation": [20, 30, 0], "translation": [0, -1, 0], "scale": [1.0, 1.0, 1.0]},
-        "ground": {"rotation": [0, 0, 0], "translation": [0, 2, 0], "scale": [0.5, 0.5, 0.5]},
-        "fixed": {"rotation": [0, 0, 0], "translation": [0, 0, 0], "scale": [1, 1, 1]},
-        "head": {"rotation": [0, 0, 0], "translation": [0, 14, 0], "scale": [0.8, 0.8, 0.8]},
-        "thirdperson_righthand": {"rotation": [0, 0, 0], "translation": [0, 2.5, 1], "scale": [0.45, 0.45, 0.45]},
-        "thirdperson_lefthand": {"rotation": [0, 0, 0], "translation": [0, 2.5, 1], "scale": [0.45, 0.45, 0.45]},
-        "firstperson_righthand": {"rotation": [0, -20, 0], "translation": [1.5, 3, 0], "scale": [0.5, 0.5, 0.5]},
-        "firstperson_lefthand": {"rotation": [0, 20, 0], "translation": [1.5, 3, 0], "scale": [0.5, 0.5, 0.5]},
-    }
-    return m
-
-
-# ================================================================================================
 # 메아리 결계석 (item) and its shield
 # ================================================================================================
 
@@ -524,4 +460,3 @@ def engraving_table_rune():
 ALL = {"enhance_bench": enhance_bench, "mythic_hammer": mythic_hammer, "echo_ward": echo_ward, "ward_dome": ward_dome,
        "engraving_table_0": engraving_table, "engraving_table_rune_0": engraving_table_rune,
        "engraving_table": lambda: engraving_table("engraving_table")}
-ALL.update({f"mythic_stone_{i}": (lambda i=i: mythic_stone(i)) for i in range(len(STONES))})
