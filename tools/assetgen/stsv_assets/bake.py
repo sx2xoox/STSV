@@ -55,7 +55,9 @@ SIDES = ("north", "south", "east", "west")
 #   key      a side facing the front-left light (LIGHT_H) brighter by up to this share, one facing away darker
 # Direction and contrast of the light are the game's: up 1.0, north/south ~0.74, east/west ~0.5, down 0.4 for
 # furniture displays (render.mjs "lighting": "entity"). Glowing parts get no light layer.
-LIGHT = {"contact": 0.16, "levels": 2, "key": 0.04}
+# EM (강화대 9차): no light is baked into a texture at all, the game's own face shading is the light, so both are 0;
+# the layer stays for a look that ever needs it.
+LIGHT = {"contact": 0.0, "levels": 2, "key": 0.0}
 # the light comes from the front-left as seen from in front of the piece (front = north, viewer's left = +x)
 LIGHT_H = (0.6, -0.8)       # (x, z) of the light, horizontally
 

@@ -50,6 +50,8 @@ RAMPS = {
     # oak (sawn stump): crack/knot core, dark grain, base, light grain, end grain rings, fresh cut
     "mx_oak": _ramp((0.31, 0.052, 48), (0.39, 0.070, 54), (0.46, 0.080, 60), (0.52, 0.084, 64),
                     (0.59, 0.086, 68), (0.66, 0.084, 72)),
+    # oak's in-between tones: a growth band a hair lighter than the base (0 = between oak 2 and 3), a soft end-grain ring (1)
+    "mx_oak2": _ramp((0.485, 0.082, 62), (0.555, 0.085, 66)),
     # wrought iron (bands, the brazier): cool dark iron, its own hue apart from the blued steel; 5 = rivet heads
     "mx_iron": _ramp((0.26, 0.016, 236), (0.32, 0.019, 238), (0.38, 0.021, 240), (0.45, 0.021, 240),
                      (0.57, 0.020, 240), (0.72, 0.016, 238)),
@@ -169,15 +171,11 @@ def steel(seed=0, top=None, wear=None, plate=None, holes=None):
 
 
 def polished(seed=0, band=(0.55, 0.8)):
-    """The working face of steel (mx_polish): the face, the sky's reflection as one band along the part (band: its
-    span across the face, 0 = front edge .. 1 = back edge), a few short scratches in the band's edge."""
+    """The working face of steel (mx_polish): the face and the sky's reflection as one clean band along the part
+    (band: its span across the face, 0 = front edge .. 1 = back edge)."""
     def fn(c):
         t = (c.p[2] - c.lo[2]) / max(0.01, c.hi[2] - c.lo[2])
-        if band[0] <= t < band[1]:
-            return ("mx_polish", 2)
-        if abs(t - band[0]) < 0.12 and h3(c.i[0] // 2, 0, 0, seed + 6) < 0.3:
-            return ("mx_polish", 2)
-        return ("mx_polish", 1)
+        return ("mx_polish", 2 if band[0] <= t < band[1] else 1)
     return fn
 
 
@@ -200,6 +198,16 @@ def gold(seed=0, axis=0, joints=()):
             return (R, 4)
         return (R, 3)
     return fn
+
+
+def _band(col, seed):
+    """Which growth band a grain column is in: bands 2, 3 or 4 columns wide, their widths from the seed."""
+    k = x = 0
+    while True:
+        x += 2 + int(h3(k, 0, 0, seed + 3) * 3)
+        if col < x:
+            return k
+        k += 1
 
 
 def oak(seed=0, knots=(), rings=None):
@@ -227,7 +235,8 @@ def oak(seed=0, knots=(), rings=None):
             return (R, 1)          # a dark grain line
         if t > 0.9 and run > 0.5:
             return (R, 3)          # a light one
-        return (R, 2)
+        # growth bands along the grain: 2 to 4 texels wide, every other one a hair lighter (no texel on its own)
+        return ("mx_oak2", 0) if _band(col, seed) % 2 else (R, 2)
 
     def top(c):
         if rings is None:
@@ -239,7 +248,7 @@ def oak(seed=0, knots=(), rings=None):
             return (R, 0)          # a dry crack from the heart out
         if r < 0.8:
             return (R, 1)
-        return (R, 4 if math.floor(r / 1.3) % 2 == 0 else 3)
+        return ("mx_oak2", 1) if math.floor(r / 1.3) % 2 == 0 else (R, 3)
 
     return lambda c: top(c) if c.face == "up" else (R, 2) if c.face == "down" else side(c)
 

@@ -173,23 +173,16 @@ def enhance_bench():
     shine = X.polished(seed=6)
 
     def strike(c):
-        """the face's edges are worn bright only where the hammer works: the front edge across the middle, a short
-        stretch of the back edge"""
-        if c.face != "up":
-            return False
-        x = c.i[0]
-        if c.v == 0:
-            return 10 <= x <= 21 and h3(x, 0, 0, 77) > 0.2
-        if c.v == c.nv - 1:
-            return 12 <= x <= 18 and h3(x, 1, 0, 77) > 0.45
-        return False
+        """the face's front edge worn bright in one clean stretch where the hammer works"""
+        return c.face == "up" and c.v == 0 and 11 <= c.i[0] <= 20
 
     def ridge(cz):
-        return lambda c: c.face == "up" and c.i[2] == cz and h3(c.i[0], 2, 0, 78) > 0.25
+        """the horn's round top: one bright line along its crown"""
+        return lambda c: c.face == "up" and c.i[2] == cz
 
-    m.box("foot", (10.5, 9.5, 4), (21.5, 11, 12), Paint("mx_steel", 2, albedo=X.steel(seed=7, top=lambda c: ("mx_polish", 0))))
+    m.box("foot", (10.5, 9.5, 4), (21.5, 11, 12), Paint("mx_steel", 2, albedo=X.steel(seed=7, top=lambda c: 3)))
     # the foot steps in once before the waist, so the body rises from a wide base the way a forged anvil does
-    m.box("skirt", (12.5, 11, 5), (19.5, 11.75, 11), Paint("mx_steel", 2, albedo=X.steel(seed=22, top=lambda c: ("mx_polish", 0))))
+    m.box("skirt", (12.5, 11, 5), (19.5, 11.75, 11), Paint("mx_steel", 2, albedo=X.steel(seed=22, top=lambda c: 3)))
     m.box("waist", (13, 11.75, 5.5), (19, 13.5, 10.5), Paint("mx_steel", 2, albedo=X.steel(seed=8)))
     # the hardy hole near the heel (the square hole every anvil face has)
     holes = lambda c: c.face == "up" and c.i[0] in (10, 11) and c.i[2] in (7, 8)
