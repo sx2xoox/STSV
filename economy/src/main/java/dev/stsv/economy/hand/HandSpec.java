@@ -6,117 +6,154 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 
 /**
- * hands.yml: the 일꾼 (/직원 → 일꾼). Pure data and arithmetic (unit-tested): one worker of each kind of work an owner may keep,
- * its level (Lv1 .. {@link #maxLevel}: the hours it worked fill a bar, then its owner pays for the 교육 to the next level), how
- * much it does in an hour at a level, how much a storage (곳간 · 어창 · 광차) of a tier holds.
+ * hands.yml: the 일꾼 (3.200.0; contracts from the 신화 상점, a worker lives in a 일꾼 숙소). Pure data and arithmetic
+ * (unit-tested): how fast a worker of some stat points works (vanilla speeds), how long it works before a 휴게시간 and how
+ * long that is, its level from the hours it worked, its points, how much a 창고 of a tier holds.
  *
- * @param hire       a worker of a kind of work, once (G)
- * @param maxLevel   the top level (30)
- * @param curve      how the work grows with the level: low + (high - low) × ((Lv - 1) / (max - 1))^curve
- * @param hours      work hours from Lv1 to Lv2, Lv2 to Lv3 ... (maxLevel - 1 of them)
- * @param fees       the 교육 from Lv1 to Lv2 ... (G, as many as hours)
- * @param ownerBonus how much faster the worker of an owner of the work's own job works, at the owner's Lv30 (in step below it)
- * @param keep       a storage of 기본 · 1강 · 2강 · 3강 · 4강 holds this many hours of its worker's work (at the worker's level)
- * @param upgrade    a storage's 1강 · 2강 · 3강 · 4강 (G)
+ * @param open      false: the 일꾼 screens are shut ("곧 새로 열려요")
+ * @param maxLevel  the top level (30)
+ * @param hours     work hours from Lv1 to Lv2, Lv2 to Lv3 ... (maxLevel - 1 of them)
+ * @param start     stat points at Lv1
+ * @param every     one more point at each multiple of this level
+ * @param respec    taking the points back (G)
+ * @param speed     손놀림: work speed a point (0.08 = +8%)
+ * @param luck      수완: chance a point that a piece of work gives twice (0.05)
+ * @param energy    에너지: the work and rest of a day (minutes)
+ * @param keep      a 창고 of 기본 · 1강 .. 4강 holds this many hours of its worker's work
+ * @param upgrade   a 창고's 1강 .. 4강 (G)
+ * @param dorm      the 숙소 item
+ * @param near      a 창고 or a 갱도 입구 counts for a 숙소 this near (blocks)
+ * @param stake     the 범위 말뚝 item
  */
-public record HandSpec(long hire, int maxLevel, double curve, List<Double> hours, List<Long> fees, double ownerBonus,
-                       Map<String, Job> jobs, List<Double> keep, List<Long> upgrade, List<String> surnames, boolean open) {
-
-    public static final HandSpec NONE = new HandSpec(100_000, 30, 1.6, List.of(), List.of(), 0.2, Map.of(),
-            List.of(4.0, 6.0, 10.0, 16.0, 24.0), List.of(200_000L, 800_000L, 2_000_000L, 6_000_000L), List.of("김"), true);
+public record HandSpec(boolean open, int maxLevel, List<Double> hours, int start, int every, long respec, double speed, double luck,
+                       Energy energy, List<Double> keep, List<Long> upgrade, String dorm, int near, String stake, Map<String, Job> jobs,
+                       List<String> surnames) {
 
     public static final int MAX_TIER = 4;
+    public static final String FARM = "farm", FISH = "fish", MINE = "mine";
 
-    /** A 채광 depth: open from a level, the ores it gives (weights of one pick). */
-    public record Depth(String id, String name, int level, Map<String, Integer> ores) {
+    public static final HandSpec NONE = new HandSpec(false, 30, List.of(), 3, 2, 1_000_000, 0.08, 0.05,
+            new Energy(240, 120, 30, 10, 30), List.of(4.0, 6.0, 10.0, 16.0, 24.0), List.of(200_000L, 800_000L, 2_000_000L, 6_000_000L),
+            "economy:hand_dorm", 16, "economy:hand_stake", Map.of(), List.of("김"));
 
-        public int total() {
-            int n = 0;
-            for (int w : ores.values()) n += w;
-            return n;
+    /** 에너지 (minutes): work before a rest and the rest at 0 points, what a point adds to the work and takes off the rest. */
+    public record Energy(double work, double rest, double workPerPoint, double restPerPoint, double restMin) {
+
+        public double workMinutes(int points) {
+            return work + workPerPoint * Math.max(0, points);
         }
 
-        /** The ore of a roll in [0, 1). */
-        public String pick(double roll) {
-            int total = total();
-            if (total <= 0) return null;
-            double x = roll * total;
-            String last = null;
-            for (Map.Entry<String, Integer> e : ores.entrySet()) {
-                last = e.getKey();
-                x -= e.getValue();
-                if (x < 0) return last;
-            }
-            return last;
+        public double restMinutes(int points) {
+            return Math.max(restMin, rest - restPerPoint * Math.max(0, points));
         }
+
+        /** Hours of a day spent working, worked and rested in turn. */
+        public double dayHours(int points) {
+            double w = workMinutes(points), r = restMinutes(points);
+            return 24 * w / (w + r);
+        }
+    }
+
+    /** A 채광 ore: % a block of stone, the drops of one (vanilla, no Fortune). */
+    public record Ore(String item, double chance, int min, int max) {
+
+        public double perBlock() {
+            return chance / 100.0;
+        }
+
+        public double average() {
+            return (min + max) / 2.0;
+        }
+
+        public int roll(Random r) {
+            return max > min ? min + r.nextInt(max - min + 1) : min;
+        }
+    }
+
+    /** What a worker holds and wears (3D items: economy:model/<name>): hat on the head, tool in the main hand, off in the other. */
+    public record Gear(String hat, String tool, String off, String carry) {
     }
 
     /**
      * A kind of work.
      *
-     * @param id         farm | fish | mine
-     * @param name       "농사"
-     * @param job        the jobs.yml job it is (the owner's bonus)
-     * @param low        what a Lv1 worker does in an hour: harvests (farm), catches (fish), picks (mine)
-     * @param high       what a top-level worker does in an hour
-     * @param unit       things in the storage a piece of work makes, about (a harvest of crops: 3): how big a storage is
-     * @param post       the 일터 item
-     * @param bin        the 창고 item
-     * @param price      the 일터 set (일터 + a plain 창고) in the /직원 → 일꾼 screen
-     * @param looks      the worker's skins (one of them by the worker's look)
-     * @param wideLevel  farm: from this level the worker farms the 3×3 chunks around its 관리소 (0 = never)
-     * @param rareLow    fish: the chance of a rare bite at Lv1 (legends stay at a plain player's odds)
-     * @param rareHigh   fish: the same at the top level
-     * @param depths     mine: its depths, shallow first
+     * @param id       farm | fish | mine
+     * @param name     "농사"
+     * @param contract the 계약서 item that makes a worker of it
+     * @param perHour  farm: harvests an hour; mine: blocks of stone an hour (0 points); fish: from rods and castSeconds
+     * @param rods     fish: rods in turn
+     * @param cast     fish: seconds a rod takes from a cast to a catch
+     * @param unit     things in the 창고 a piece of work makes, about (a 창고's size); mine: from its ores
+     * @param waterMin fish: the least water a place to fish has (blocks joined)
+     * @param reach    fish: how far from the 숙소 it walks to the water
+     * @param bin      the 창고 item
+     * @param entrance mine: the 갱도 입구 item
+     * @param looks    the worker's skins
+     * @param gear     what it wears and holds
+     * @param agesPerHour farm: the ages a crop grows in an hour (for the time nobody is near)
+     * @param away     farm: harvests a plant gives in an hour, for the plants that do not grow by ages (cane, melons ..)
+     * @param ores     mine: the ores of a block, in order
      */
-    public record Job(String id, String name, String job, double low, double high, double unit, String post, String bin, long price,
-                      List<String> looks, int wideLevel, double rareLow, double rareHigh, List<Depth> depths) {
+    public record Job(String id, String name, String contract, double perHour, int rods, double cast, double unit, int waterMin, int reach,
+                      String bin, String entrance, List<String> looks, Gear gear, double agesPerHour, Map<String, Double> away,
+                      List<Ore> ores) {
 
         public String look(int look) {
             return looks.isEmpty() ? null : looks.get(Math.floorMod(look, looks.size()));
         }
 
-        public Depth depth(String id) {
-            for (Depth d : depths) if (d.id().equals(id)) return d;
+        /** Pieces of work an hour at 0 points: harvests, catches, blocks. */
+        public double base() {
+            if (FISH.equals(id)) return cast <= 0 ? 0 : rods * 3600.0 / cast;
+            return perHour;
+        }
+
+        /** mine: things an ore table gives a block, on average (all on). */
+        public double perBlock() {
+            double n = 0;
+            for (Ore o : ores) n += o.perBlock() * o.average();
+            return n;
+        }
+
+        /** Things in the 창고 a piece of work makes, about. */
+        public double things() {
+            return MINE.equals(id) ? perBlock() : unit;
+        }
+
+        public Ore ore(String item) {
+            for (Ore o : ores) if (o.item().equals(item)) return o;
             return null;
         }
     }
 
-    /** 0 at Lv1, 1 at the top level: how far up the work's curve a level is. */
-    public double shape(int level) {
-        if (maxLevel <= 1) return 1;
-        double t = (Math.clamp(level, 1, maxLevel) - 1) / (double) (maxLevel - 1);
-        return Math.pow(t, curve);
+    // ------------------------------------------------------------------------------------------ numbers
+
+    /** Stat points at a level: the start and one at each multiple of `every`. */
+    public int points(int level) {
+        return start + (every <= 0 ? 0 : Math.clamp(level, 1, maxLevel) / every);
     }
 
-    /** The owner's job bonus: 1 + ownerBonus at the owner's Lv30 of the work's job (in step below it), 1 for anyone else. */
-    public double owner(boolean sameJob, int ownerLevel) {
-        return sameJob ? 1 + ownerBonus * Math.clamp(ownerLevel, 0, 30) / 30.0 : 1;
+    /** How much faster for these 손놀림 points. */
+    public double speedFactor(int points) {
+        return 1 + speed * Math.max(0, points);
     }
 
-    /** Work done in an hour at a level: harvests, catches or picks. */
-    public double perHour(Job j, int level, double ownerFactor) {
-        return (j.low() + (j.high() - j.low()) * shape(level)) * ownerFactor;
+    /** The chance a piece of work gives twice for these 수완 points (at most 1). */
+    public double twice(int points) {
+        return Math.min(1, luck * Math.max(0, points));
     }
 
-    /** fish: the chance of a rare (or legend) bite at a level, a straight line from rareLow to rareHigh. */
-    public double rare(Job j, int level) {
-        double t = maxLevel <= 1 ? 1 : (Math.clamp(level, 1, maxLevel) - 1) / (double) (maxLevel - 1);
-        return j.rareLow() + (j.rareHigh() - j.rareLow()) * t;
+    /** Pieces of work an hour of a worker with these 손놀림 points. */
+    public double perHour(Job j, int speedPoints) {
+        return j.base() * speedFactor(speedPoints);
     }
 
-    /** farm: chunks around the 관리소 the worker farms (0 = its own chunk, 1 = the 3×3 around it). */
-    public int reach(Job j, int level) {
-        return j.wideLevel() > 0 && level >= j.wideLevel() ? 1 : 0;
-    }
-
-    /** mine: the depths open at a level. */
-    public List<Depth> open(Job j, int level) {
-        List<Depth> out = new ArrayList<>();
-        for (Depth d : j.depths()) if (level >= d.level()) out.add(d);
-        return out;
+    /** Things an hour into the 창고 (luck counted). */
+    public double thingsPerHour(Job j, int speedPoints, int luckPoints) {
+        return perHour(j, speedPoints) * j.things() * (1 + twice(luckPoints));
     }
 
     /** Work hours from this level to the next (0 at the top). */
@@ -124,37 +161,48 @@ public record HandSpec(long hire, int maxLevel, double curve, List<Double> hours
         return level < 1 || level >= maxLevel || level - 1 >= hours.size() ? 0 : hours.get(level - 1);
     }
 
-    /** The 교육 from this level to the next (G; -1 at the top). */
-    public long fee(int level) {
-        return level < 1 || level >= maxLevel || level - 1 >= fees.size() ? -1 : fees.get(level - 1);
-    }
-
-    /** The level so many work hours reach with every 교육 given (for the workers of before the levels), and the hours over. */
+    /** The level reached by so many hours worked in all, and the hours over it. */
     public double[] levelFor(double worked) {
         int lv = 1;
         double left = Math.max(0, worked);
-        while (lv < maxLevel && left + 1e-9 >= need(lv)) {
+        while (lv < maxLevel && need(lv) > 0 && left + 1e-9 >= need(lv)) {
             left -= need(lv);
             lv++;
         }
         return new double[]{lv, Math.max(0, left)};
     }
 
-    /** What a storage of this tier holds for a worker of this level: hours of its work × what a piece of work makes. */
-    public long capacity(Job j, int tier, int level) {
-        double h = keep.isEmpty() ? 0 : keep.get(Math.clamp(tier, 0, keep.size() - 1));
-        return (long) Math.ceil(h * perHour(j, level, 1) * Math.max(0.01, j.unit()));
+    /** Hours worked in all to reach a level. */
+    public double hoursTo(int level) {
+        double h = 0;
+        for (int lv = 1; lv < Math.min(level, maxLevel); lv++) h += need(lv);
+        return h;
     }
 
-    /** Hours of work a storage of this tier holds. */
+    /** What a 창고 of this tier holds for this worker. */
+    public long capacity(Job j, int tier, int speedPoints, int luckPoints) {
+        return (long) Math.ceil(keepHours(tier) * thingsPerHour(j, speedPoints, luckPoints));
+    }
+
     public double keepHours(int tier) {
         return keep.isEmpty() ? 0 : keep.get(Math.clamp(tier, 0, keep.size() - 1));
     }
 
-    /** What upgrading a storage to this tier (1 .. 4) costs. */
     public long upgradeCost(int tier) {
         return tier < 1 || tier > upgrade.size() ? -1 : upgrade.get(tier - 1);
     }
+
+    public Job job(String id) {
+        return id == null ? null : jobs.get(id);
+    }
+
+    /** The work whose contract this item id is, or null. */
+    public Job byContract(String item) {
+        for (Job j : jobs.values()) if (j.contract().equals(item)) return j;
+        return null;
+    }
+
+    // ------------------------------------------------------------------------------------------ parse
 
     public static HandSpec parse(ConfigurationSection c, List<String> problems) {
         if (c == null) {
@@ -162,69 +210,68 @@ public record HandSpec(long hire, int maxLevel, double curve, List<Double> hours
             return NONE;
         }
         int max = Math.max(2, c.getInt("level.max", NONE.maxLevel));
-        List<Double> hours = new ArrayList<>();
-        for (Object o : c.getList("level.hours", List.of())) if (o instanceof Number n) hours.add(n.doubleValue());
-        List<Long> fees = new ArrayList<>();
-        for (Object o : c.getList("level.fees", List.of())) if (o instanceof Number n) fees.add(n.longValue());
+        List<Double> hours = numbers(c.getList("level.hours", List.of()));
         if (hours.size() != max - 1) problems.add("level.hours 는 " + (max - 1) + "개 (Lv1→2 ~ Lv" + (max - 1) + "→" + max + "): " + hours.size());
-        if (fees.size() != max - 1) problems.add("level.fees 는 " + (max - 1) + "개: " + fees.size());
         for (double h : hours) if (h <= 0) problems.add("level.hours 에 0 이하");
-        for (int i = 1; i < fees.size(); i++) if (fees.get(i) < fees.get(i - 1)) problems.add("level.fees 가 줄어듦");
-        List<Double> keep = new ArrayList<>();
-        for (Object o : c.getList("keep-hours", NONE.keep)) if (o instanceof Number n) keep.add(n.doubleValue());
+        List<Double> keep = numbers(c.getList("keep-hours", NONE.keep));
         if (keep.size() != MAX_TIER + 1) problems.add("keep-hours 는 " + (MAX_TIER + 1) + "개 (기본 ~ 4강): " + keep.size());
         for (int i = 1; i < keep.size(); i++) if (keep.get(i) < keep.get(i - 1)) problems.add("keep-hours 가 줄어듦");
         List<Long> upgrade = new ArrayList<>();
         for (Object o : c.getList("upgrade", NONE.upgrade)) if (o instanceof Number n) upgrade.add(n.longValue());
         if (upgrade.size() != MAX_TIER) problems.add("upgrade 는 " + MAX_TIER + "개 (1강 ~ 4강): " + upgrade.size());
+        Energy e = new Energy(c.getDouble("stats.energy.work", 240), c.getDouble("stats.energy.rest", 120),
+                c.getDouble("stats.energy.work-per-point", 30), c.getDouble("stats.energy.rest-per-point", 10),
+                c.getDouble("stats.energy.rest-min", 30));
+        if (e.work() <= 0 || e.rest() < e.restMin() || e.restMin() <= 0) problems.add("stats.energy: work > 0, rest >= rest-min > 0");
         Map<String, Job> jobs = new LinkedHashMap<>();
         ConfigurationSection js = c.getConfigurationSection("jobs");
         if (js != null) {
             for (String id : js.getKeys(false)) {
                 ConfigurationSection j = js.getConfigurationSection(id);
                 if (j == null) continue;
-                List<Double> per = new ArrayList<>();
-                for (Object o : j.getList("per-hour", List.of())) if (o instanceof Number n) per.add(n.doubleValue());
-                if (per.size() != 2 || per.get(0) <= 0 || per.get(1) < per.get(0)) {
-                    problems.add("jobs." + id + ".per-hour 는 [Lv1, Lv" + max + "] (커지게): " + per);
-                    per = List.of(1.0, 1.0);
-                }
-                List<Double> rare = new ArrayList<>();
-                for (Object o : j.getList("rare", List.of())) if (o instanceof Number n) rare.add(n.doubleValue());
-                if (!rare.isEmpty() && (rare.size() != 2 || rare.get(1) < rare.get(0) || rare.get(1) > 1)) {
-                    problems.add("jobs." + id + ".rare 는 [Lv1, Lv" + max + "] (0 ~ 1): " + rare);
-                    rare = List.of();
-                }
-                List<Depth> depths = new ArrayList<>();
-                for (Map<?, ?> m : j.getMapList("depths")) {
-                    Object dId = m.get("id"), name = m.get("name"), lv = m.get("level"), ores = m.get("ores");
-                    Map<String, Integer> w = new LinkedHashMap<>();
-                    if (ores instanceof Map<?, ?> om) {
-                        for (Map.Entry<?, ?> e : om.entrySet()) {
-                            if (e.getValue() instanceof Number n && n.intValue() > 0) w.put(String.valueOf(e.getKey()), n.intValue());
+                List<Ore> ores = new ArrayList<>();
+                ConfigurationSection os = j.getConfigurationSection("ores");
+                if (os != null) {
+                    for (String ore : os.getKeys(false)) {
+                        List<Integer> drop = os.getIntegerList(ore + ".drop");
+                        double chance = os.getDouble(ore + ".chance", 0);
+                        if (chance <= 0 || drop.size() != 2 || drop.get(0) < 1 || drop.get(1) < drop.get(0)) {
+                            problems.add("jobs." + id + ".ores." + ore + ": chance > 0, drop [최소, 최대]");
+                            continue;
                         }
+                        ores.add(new Ore(ore, chance, drop.get(0), drop.get(1)));
                     }
-                    if (dId == null || w.isEmpty()) {
-                        problems.add("jobs." + id + ".depths 에 id · ores 가 없는 줄");
-                        continue;
-                    }
-                    depths.add(new Depth(String.valueOf(dId), name == null ? String.valueOf(dId) : String.valueOf(name),
-                            lv instanceof Number n ? n.intValue() : 1, w));
                 }
-                for (int i = 1; i < depths.size(); i++) {
-                    if (depths.get(i).level() < depths.get(i - 1).level()) problems.add("jobs." + id + ".depths 는 얕은 것부터 (level 이 커지게)");
-                }
-                if (!depths.isEmpty() && depths.getFirst().level() > 1) problems.add("jobs." + id + ".depths 첫 깊이는 Lv1 부터");
-                jobs.put(id, new Job(id, j.getString("name", id), j.getString("job", ""), per.get(0), per.get(1),
-                        j.getDouble("unit", 1), j.getString("post", ""), j.getString("bin", ""), j.getLong("price", 0),
-                        List.copyOf(j.getStringList("looks")), j.getInt("wide-level", 0), rare.isEmpty() ? 0 : rare.get(0),
-                        rare.isEmpty() ? 0 : rare.get(1), List.copyOf(depths)));
+                Map<String, Double> away = new LinkedHashMap<>();
+                ConfigurationSection as = j.getConfigurationSection("away");
+                if (as != null) for (String k : as.getKeys(false)) away.put(k, as.getDouble(k));
+                ConfigurationSection g = j.getConfigurationSection("gear");
+                Gear gear = new Gear(g == null ? "" : g.getString("hat", ""), g == null ? "" : g.getString("tool", ""),
+                        g == null ? "" : g.getString("off", ""), g == null ? "" : g.getString("carry", ""));
+                Job job = new Job(id, j.getString("name", id), j.getString("contract", ""), j.getDouble("per-hour", 0), j.getInt("rods", 0),
+                        j.getDouble("cast-seconds", 0), j.getDouble("unit", 1), j.getInt("water.min", 12), j.getInt("water.reach", 64),
+                        j.getString("bin", ""), j.getString("entrance", ""), List.copyOf(j.getStringList("looks")), gear,
+                        j.getDouble("ages-per-hour", 17.5), Map.copyOf(away), List.copyOf(ores));
+                if (job.base() <= 0) problems.add("jobs." + id + ": 한 시간에 하는 일이 0 (per-hour, 낚시는 rods · cast-seconds)");
+                if (job.contract().isBlank()) problems.add("jobs." + id + ".contract 가 없음");
+                if (job.looks().isEmpty()) problems.add("jobs." + id + ".looks 가 없음");
+                if (MINE.equals(id) && ores.isEmpty()) problems.add("jobs.mine.ores 가 비어 있음");
+                if (MINE.equals(id) && job.entrance().isBlank()) problems.add("jobs.mine.entrance 가 없음");
+                jobs.put(id, job);
             }
         }
         if (jobs.isEmpty()) problems.add("jobs 가 비어 있음");
         List<String> surnames = c.getStringList("surnames");
-        return new HandSpec(c.getLong("hire", NONE.hire), max, Math.max(0.1, c.getDouble("level.curve", NONE.curve)), List.copyOf(hours),
-                List.copyOf(fees), Math.max(0, c.getDouble("owner-bonus", NONE.ownerBonus)), jobs, List.copyOf(keep), List.copyOf(upgrade),
-                surnames.isEmpty() ? NONE.surnames : List.copyOf(surnames), c.getBoolean("open", true));
+        return new HandSpec(c.getBoolean("open", true), max, List.copyOf(hours), Math.max(0, c.getInt("points.start", 3)),
+                Math.max(1, c.getInt("points.every", 2)), c.getLong("respec", NONE.respec), c.getDouble("stats.speed", 0.08),
+                c.getDouble("stats.luck", 0.05), e, List.copyOf(keep), List.copyOf(upgrade), c.getString("dorm", NONE.dorm),
+                Math.max(4, c.getInt("near", 16)), c.getString("stake", NONE.stake), jobs,
+                surnames.isEmpty() ? NONE.surnames : List.copyOf(surnames));
+    }
+
+    private static List<Double> numbers(List<?> l) {
+        List<Double> out = new ArrayList<>();
+        if (l != null) for (Object o : l) if (o instanceof Number n) out.add(n.doubleValue());
+        return out;
     }
 }

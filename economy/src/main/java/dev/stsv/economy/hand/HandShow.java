@@ -1,0 +1,797 @@
+package dev.stsv.economy.hand;
+
+import dev.stsv.core.furniture.Furniture;
+import dev.stsv.core.util.Lang;
+import dev.stsv.core.util.Text;
+import dev.stsv.economy.staff.StaffModule;
+import dev.stsv.economy.util.Items;
+import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.ItemDisplay;
+import org.bukkit.entity.Mannequin;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.util.Transformation;
+import org.bukkit.util.Vector;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * The 일꾼 as players near them see them (nothing is shown, nothing moves, where nobody is near; all of it is never saved).
+ *
+ * <p>A worker comes out of its 숙소's door when its 휴게시간 ends and walks to its work: the farmer to the nearest ripe plant of
+ * its filter (and takes it for real, at its pace: {@link HandModule#harvestLive}), the fisher to its bank (a folding chair, two
+ * rods in their rests, a cooler, a float on the water; a bite splashes and the fish flies into its pail), the miner into its
+ * 갱도 입구 (picks and dust at the mouth; about every minute it comes out with a sack of ore for the 광차). When it tires it goes
+ * to its 창고, then in at the door: the windows light, the chimney smokes, "휴게시간 0:42" stands over the roof.
+ */
+final class HandShow {
+
+    /** a player this near sees the workers (blocks) */
+    static final double SHOW = 48;
+    /** blocks a step (a step every other tick: a walk of about 4.3 blocks a second) */
+    static final double STEP = 0.43;
+    /** a miner stays in the shaft so long between sacks (show ticks: 10 a second) */
+    static final int SHAFT = 520;
+    static final NamespacedKey DORM = new NamespacedKey("economy", "model/hand_dorm"),
+            DORM_LIT = new NamespacedKey("economy", "model/hand_dorm_lit");
+
+    enum Mode { HOME, OUT, WORK, SHAFT, CARRY, DUMP, BACK, IN, IDLE }
+
+    /** A fish (or a sack's ore) flying in an arc. */
+    private static final class Flight {
+        ItemDisplay item;
+        Location from, to;
+        int step, steps;
+        double height;
+        boolean splash;
+    }
+
+    /** A worker seen: its body, its seat and props, where it walks. */
+    private final class Actor {
+        final long id;
+        Mannequin body;
+        ItemDisplay seat;
+        final List<Entity> props = new ArrayList<>();
+        ItemDisplay bobber;
+        Location bob;
+        Mode mode = Mode.HOME;
+        Location pos, goal;
+        Runnable arrive;
+        HandFarm.Target target;
+        int wait, timer, look;
+        boolean carrying;
+        final ArrayDeque<Object[]> catches = new ArrayDeque<>();
+        final Map<String, Long> sack = new LinkedHashMap<>();
+
+        Actor(long id) {
+            this.id = id;
+        }
+    }
+
+    private final HandModule m;
+    private final Map<Long, Actor> actors = new HashMap<>();
+    private final Map<UUID, TextDisplay> labels = new HashMap<>();
+    private final Map<UUID, String> labelText = new HashMap<>();
+    private final Map<UUID, Boolean> lit = new HashMap<>();
+    private final List<Flight> flights = new ArrayList<>();
+    private int ticks;
+
+    HandShow(HandModule m) {
+        this.m = m;
+    }
+
+    // ------------------------------------------------------------------------------------------ the module's calls
+
+    /** Is this farm worker's actor at work (it takes the loaded plants then, not the clock)? */
+    boolean farming(HandStore.Worker w) {
+        Actor a = actors.get(w.id);
+        return a != null && a.body != null && a.body.isValid() && (a.mode == Mode.WORK || a.mode == Mode.OUT);
+    }
+
+    /** A fish caught (index: its rarity; -1 let go): shown if the fisher is seen. */
+    void caught(HandStore.Worker w, ItemStack fish, int index) {
+        Actor a = actors.get(w.id);
+        if (a == null || a.mode != Mode.WORK || a.catches.size() >= 4) return;
+        a.catches.add(new Object[]{fish.clone(), index});
+    }
+
+    /** Ores put in the 광차: the next sack carries them. */
+    void mined(HandStore.Worker w, Map<String, Long> got) {
+        Actor a = actors.get(w.id);
+        if (a == null) return;
+        got.forEach((k, v) -> a.sack.merge(k, v, Long::sum));
+    }
+
+    /** Its label shows a new level. */
+    void relabel(HandStore.Worker w) {
+        Actor a = actors.get(w.id);
+        if (a != null && a.body != null && a.body.isValid()) a.body.customName(Text.mm(label(w)));
+    }
+
+    /** Takes a worker's actor away (it comes again as it should be). */
+    void forget(HandStore.Worker w) {
+        Actor a = actors.remove(w.id);
+        if (a != null) clear(a);
+    }
+
+    void dormGone(UUID dorm) {
+        TextDisplay t = labels.remove(dorm);
+        if (t != null && t.isValid()) t.remove();
+        labelText.remove(dorm);
+        lit.remove(dorm);
+    }
+
+    void hideAll() {
+        for (Actor a : actors.values()) clear(a);
+        actors.clear();
+        for (TextDisplay t : labels.values()) if (t.isValid()) t.remove();
+        labels.clear();
+        labelText.clear();
+        for (Flight f : flights) if (f.item != null && f.item.isValid()) f.item.remove();
+        flights.clear();
+        // the lit windows are the furniture's own look: put back where they can be
+        for (Map.Entry<UUID, Boolean> e : lit.entrySet()) {
+            if (!e.getValue()) continue;
+            Furniture f = m.furniture(e.getKey());
+            if (f != null) m.core().furniture().setModel(f, DORM);
+        }
+        lit.clear();
+    }
+
+    private void clear(Actor a) {
+        if (a.body != null && a.body.isValid()) a.body.remove();
+        if (a.seat != null && a.seat.isValid()) a.seat.remove();
+        for (Entity e : a.props) if (e.isValid()) e.remove();
+        a.props.clear();
+        a.body = null;
+        a.seat = null;
+        a.bobber = null;
+    }
+
+    // ------------------------------------------------------------------------------------------ every other tick
+
+    void tick(long now) {
+        ticks++;
+        Map<UUID, List<HandStore.Worker>> byDorm = new HashMap<>();
+        for (HandStore.Worker w : m.store().workers()) {
+            HandStore.Dorm d = m.store().dorm(w.dorm);
+            if (d != null) byDorm.computeIfAbsent(d.id(), k -> new ArrayList<>()).add(w);
+            Actor a = actors.get(w.id);
+            if (d == null || !seen(w, d)) {
+                if (a != null) {
+                    clear(a);
+                    actors.remove(w.id);
+                }
+                continue;
+            }
+            if (a == null) actors.put(w.id, a = new Actor(w.id));
+            try {
+                step(w, d, a, now);
+            } catch (RuntimeException e) {
+                m.eco().getLogger().warning("[일꾼] 모습 " + w.id + ": " + e);
+                clear(a);
+                actors.remove(w.id);
+            }
+        }
+        actors.keySet().removeIf(id -> {
+            if (m.store().worker(id) != null) return false;
+            clear(actors.get(id));
+            return true;
+        });
+        for (HandStore.Dorm d : m.store().dorms()) dorm(d, byDorm.getOrDefault(d.id(), List.of()), now);
+        flights();
+    }
+
+    /** A player near the 숙소 or the worker's work, the 숙소's chunk loaded. */
+    private boolean seen(HandStore.Worker w, HandStore.Dorm d) {
+        World world = Bukkit.getWorld(d.world());
+        if (world == null || !world.isChunkLoaded(d.x() >> 4, d.z() >> 4)) return false;
+        double r2 = SHOW * SHOW;
+        for (Player p : world.getPlayers()) {
+            Location l = p.getLocation();
+            if (sq(l.getX() - d.x()) + sq(l.getZ() - d.z()) <= r2) return true;
+            if (w.water != null && sq(l.getX() - w.water.sx()) + sq(l.getZ() - w.water.sz()) <= r2) return true;
+            for (HandStore.Zone z : w.zones) {
+                if (z.world.equals(world.getName()) && l.getX() >= z.x1 - SHOW && l.getX() <= z.x2 + SHOW && l.getZ() >= z.z1 - SHOW
+                        && l.getZ() <= z.z2 + SHOW) return true;
+            }
+        }
+        return false;
+    }
+
+    private static double sq(double v) {
+        return v * v;
+    }
+
+    // ------------------------------------------------------------------------------------------ the 숙소
+
+    /** A point of the 숙소's model (pixels, its front to the north) in the world: as the furniture's own (yaw 0 faces south). */
+    static Location point(World w, HandStore.Dorm d, double px, double py, double pz) {
+        double x = (px - 8) / 16.0, y = (py - 8) / 16.0, z = (pz - 8) / 16.0;
+        double r = Math.toRadians(d.yaw());
+        double mx = -x, mz = -z;
+        Location at = new Location(w, d.x() + 0.5 + mx * Math.cos(r) - mz * Math.sin(r), d.y() + 0.5 + y, d.z() + 0.5 + mx * Math.sin(r) + mz * Math.cos(r));
+        at.setYaw(d.yaw());
+        return at;
+    }
+
+    /** Outside the door, facing out. */
+    private static Location door(World w, HandStore.Dorm d) {
+        Location at = point(w, d, 16, 0, -7);
+        at.setY(d.y());
+        return at;
+    }
+
+    private void dorm(HandStore.Dorm d, List<HandStore.Worker> in, long now) {
+        World w = Bukkit.getWorld(d.world());
+        boolean near = false;
+        if (w != null && w.isChunkLoaded(d.x() >> 4, d.z() >> 4)) {
+            for (Player p : w.getPlayers()) {
+                Location l = p.getLocation();
+                if (sq(l.getX() - d.x()) + sq(l.getZ() - d.z()) <= SHOW * SHOW) {
+                    near = true;
+                    break;
+                }
+            }
+        }
+        List<HandStore.Worker> resting = new ArrayList<>();
+        for (HandStore.Worker x : in) {
+            Actor a = actors.get(x.id);
+            if (x.resting && (a == null || a.mode == Mode.HOME)) resting.add(x);
+        }
+        boolean on = near && !resting.isEmpty();
+        if (!near) {
+            dormGoneLabel(d.id());
+            if (Boolean.TRUE.equals(lit.get(d.id()))) setLit(d, false);
+            return;
+        }
+        if (on != Boolean.TRUE.equals(lit.get(d.id()))) setLit(d, on);
+        if (!on) {
+            dormGoneLabel(d.id());
+            return;
+        }
+        if (ticks % 8 == 0) {
+            Location chimney = point(w, d, 22.75, 32.5, 21.75);
+            w.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, chimney, 0, 0.02, 0.07, 0.01, 1.0);
+        }
+        StringBuilder text = new StringBuilder();
+        for (HandStore.Worker x : resting) {
+            if (!text.isEmpty()) text.append('\n');
+            String time = HandModule.clock(x.restUntil - now);
+            text.append(resting.size() == 1 ? Lang.raw("hand.dorm-label", "time", time) : Lang.raw("hand.dorm-label-many", "name", x.name, "time", time));
+        }
+        TextDisplay t = labels.get(d.id());
+        if (t == null || !t.isValid()) {
+            Location at = point(w, d, 16, 40, 16);
+            t = w.spawn(at, TextDisplay.class, x -> {
+                x.setPersistent(false);
+                x.setBillboard(Display.Billboard.CENTER);
+                x.setShadowed(true);
+                x.setLineWidth(300);
+                x.setBrightness(new Display.Brightness(15, 15));
+                x.setBackgroundColor(Color.fromARGB(100, 0, 0, 0));
+                x.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(0.7f), new Quaternionf()));
+            });
+            labels.put(d.id(), t);
+            labelText.remove(d.id());
+        }
+        String s = text.toString();
+        if (!s.equals(labelText.get(d.id()))) {
+            t.text(Text.mm(s));
+            labelText.put(d.id(), s);
+        }
+    }
+
+    private void dormGoneLabel(UUID id) {
+        TextDisplay t = labels.remove(id);
+        if (t != null && t.isValid()) t.remove();
+        labelText.remove(id);
+    }
+
+    private void setLit(HandStore.Dorm d, boolean on) {
+        Furniture f = m.furniture(d.id());
+        if (f == null) return;
+        m.core().furniture().setModel(f, on ? DORM_LIT : DORM);
+        lit.put(d.id(), on);
+    }
+
+    // ------------------------------------------------------------------------------------------ a worker's steps
+
+    private String label(HandStore.Worker w) {
+        return Lang.raw("hand.label", "name", w.name, "job", m.jobName(w), "level", w.level);
+    }
+
+    static ItemStack gear(String id) {
+        if (id == null || id.isBlank()) return null;
+        ItemStack it = new ItemStack(Material.PAPER);
+        String path = id.contains(":") ? id.substring(id.indexOf(':') + 1) : id;
+        it.editMeta(x -> x.setItemModel(new NamespacedKey("economy", "model/" + path)));
+        return it;
+    }
+
+    private void spawnBody(HandStore.Worker w, HandSpec.Job j, Actor a, Location at) {
+        a.body = StaffModule.mannequin(at, j.look(w.look), label(w), m.eco().getLogger());
+        a.body.setTeleportDuration(2);
+        dress(a, j, false);
+        a.pos = at.clone();
+    }
+
+    private void dress(Actor a, HandSpec.Job j, boolean sack) {
+        if (a.body == null) return;
+        var eq = a.body.getEquipment();
+        eq.setHelmet(gear(j.gear().hat()));
+        eq.setItemInMainHand(gear(sack && !j.gear().carry().isBlank() ? j.gear().carry() : j.gear().tool()));
+        eq.setItemInOffHand(gear(j.gear().off()));
+        a.carrying = sack;
+    }
+
+    private void step(HandStore.Worker w, HandStore.Dorm d, Actor a, long now) {
+        HandSpec.Job j = m.job(w.job);
+        World world = Bukkit.getWorld(d.world());
+        if (j == null || world == null) return;
+        if (a.body != null && !a.body.isValid()) clear(a);
+        if (a.body == null && a.mode != Mode.HOME && a.mode != Mode.SHAFT) a.mode = Mode.HOME;
+        String state = m.state(w);
+        boolean working = !w.resting && "work".equals(state) || "wait-crop".equals(state);
+        // going home: whatever it does, it packs up, takes its things to the 창고 and goes in
+        if (w.resting || !working) {
+            if (a.mode == Mode.HOME) return;
+            if (a.mode == Mode.SHAFT) {
+                emerge(w, j, a, world);
+                return;
+            }
+            if (a.mode != Mode.CARRY && a.mode != Mode.DUMP && a.mode != Mode.BACK && a.mode != Mode.IN) {
+                packUp(a, world);
+                toBin(w, j, d, a, world, () -> goIn(a, world, d));
+            }
+            walk(a, world);
+            return;
+        }
+        if (a.mode == Mode.HOME) {
+            Location out = door(world, d);
+            world.playSound(out, Sound.BLOCK_WOODEN_DOOR_OPEN, 0.6f, 1.0f);
+            spawnBody(w, j, a, out);
+            a.mode = Mode.OUT;
+            start(w, j, d, a, world);
+            return;
+        }
+        switch (w.job) {
+            case HandModule.FARM -> farm(w, a, world);
+            case HandModule.FISH -> fish(w, j, a, world);
+            case HandModule.MINE -> mine(w, j, d, a, world);
+            default -> { }
+        }
+        walk(a, world);
+    }
+
+    /** Just out of the door (or just seen): off to its work. */
+    private void start(HandStore.Worker w, HandSpec.Job j, HandStore.Dorm d, Actor a, World world) {
+        switch (w.job) {
+            case HandModule.FISH -> {
+                if (w.water == null) return;
+                Location seat = new Location(world, w.water.sx(), w.water.sy(), w.water.sz(), w.water.yaw(), 0);
+                go(a, seat, () -> sitDown(w, a, world));
+            }
+            case HandModule.MINE -> {
+                Location[] e = entrance(w, d, world);
+                if (e == null) return;
+                go(a, e[0], () -> go(a, e[1], () -> intoShaft(a, world, e[2])));
+            }
+            default -> a.mode = Mode.WORK;
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------ walking
+
+    private void go(Actor a, Location to, Runnable then) {
+        a.goal = to.clone();
+        a.arrive = then;
+        if (a.mode == Mode.HOME || a.mode == Mode.WORK || a.mode == Mode.IDLE) a.mode = Mode.OUT;
+    }
+
+    /** A step toward the goal, on the ground; at the goal its arrival runs. */
+    private void walk(Actor a, World world) {
+        if (a.body == null || a.goal == null) return;
+        Location at = a.pos == null ? a.body.getLocation() : a.pos;
+        Vector to = a.goal.toVector().subtract(at.toVector());
+        to.setY(0);
+        double d = to.length();
+        if (d <= STEP) {
+            Location end = a.goal.clone();
+            if (!end.getWorld().equals(world)) return;
+            a.pos = end;
+            a.body.teleport(end);
+            a.goal = null;
+            Runnable then = a.arrive;
+            a.arrive = null;
+            if (then != null) then.run();
+            return;
+        }
+        to.multiply(STEP / d);
+        Location next = at.clone().add(to);
+        next.setY(ground(world, next.getX(), at.getY(), next.getZ()));
+        next.setYaw((float) Math.toDegrees(Math.atan2(-to.getX(), to.getZ())));
+        next.setPitch(0);
+        a.pos = next;
+        a.body.teleport(next);
+    }
+
+    /** The ground's height under x, z near y (a step up or a few down), or y. */
+    static double ground(World w, double x, double y, double z) {
+        int bx = (int) Math.floor(x), bz = (int) Math.floor(z), top = (int) Math.floor(y + 1.25);
+        if (!w.isChunkLoaded(bx >> 4, bz >> 4)) return y;
+        for (int fy = top; fy >= top - 5; fy--) {
+            Block feet = w.getBlockAt(bx, fy, bz), below = feet.getRelative(0, -1, 0);
+            if (!feet.isPassable() || below.isPassable() && !below.isLiquid()) continue;
+            if (below.isLiquid()) return below.getY() + 0.85;
+            double surface = below.getBoundingBox().getMaxY();
+            return surface > below.getY() ? surface : below.getY() + 1;
+        }
+        return y;
+    }
+
+    // ------------------------------------------------------------------------------------------ going home
+
+    private void packUp(Actor a, World world) {
+        if (a.seat != null && a.seat.isValid()) {
+            a.seat.eject();
+            a.seat.remove();
+        }
+        a.seat = null;
+        if (!a.props.isEmpty()) {
+            if (a.body != null) world.playSound(a.body.getLocation(), Sound.ITEM_ARMOR_EQUIP_LEATHER, 0.6f, 0.9f);
+            for (Entity e : a.props) if (e.isValid()) e.remove();
+            a.props.clear();
+        }
+        a.bobber = null;
+        a.catches.clear();
+        if (a.body != null && a.pos != null) a.body.teleport(a.pos);
+    }
+
+    /** To the 창고 (its things go in), then `then`. */
+    private void toBin(HandStore.Worker w, HandSpec.Job j, HandStore.Dorm d, Actor a, World world, Runnable then) {
+        a.mode = Mode.CARRY;
+        HandStore.Bin b = m.binNear(d, w.owner, j.id());
+        Location spot = b == null ? null : beside(world, b);
+        if (spot == null) {
+            then.run();
+            return;
+        }
+        a.goal = spot;
+        a.arrive = () -> {
+            a.mode = Mode.DUMP;
+            Location in = new Location(world, b.x + 0.5, b.y + 1.0, b.z + 0.5);
+            face(a, in);
+            if (a.body != null) a.body.swingMainHand();
+            world.playSound(in, HandModule.MINE.equals(j.id()) ? Sound.BLOCK_GRAVEL_FALL : Sound.BLOCK_BARREL_OPEN, 0.7f, 1.0f);
+            if (HandModule.MINE.equals(j.id())) pour(a, world, in);
+            else world.spawnParticle(Particle.HAPPY_VILLAGER, in, 6, 0.3, 0.2, 0.3, 0);
+            dress(a, j, false);
+            then.run();
+        };
+    }
+
+    /** Where to stand at a 창고: the side of it nearest the actor. */
+    private Location beside(World world, HandStore.Bin b) {
+        Location c = new Location(world, b.x + 0.5, b.y, b.z + 0.5);
+        Furniture f = m.furniture(b.id);
+        if (f != null) c = m.core().furniture().modelPoint(f, new Vector3f(16, 0, -12));
+        c.setY(ground(world, c.getX(), b.y + 0.5, c.getZ()));
+        return c;
+    }
+
+    private void goIn(Actor a, World world, HandStore.Dorm d) {
+        a.mode = Mode.IN;
+        a.goal = door(world, d);
+        a.arrive = () -> {
+            world.playSound(a.goal == null ? door(world, d) : a.goal, Sound.BLOCK_WOODEN_DOOR_CLOSE, 0.6f, 1.0f);
+            if (a.body != null && a.body.isValid()) a.body.remove();
+            a.body = null;
+            a.mode = Mode.HOME;
+        };
+    }
+
+    private void face(Actor a, Location look) {
+        if (a.body == null || a.pos == null) return;
+        Location at = a.pos.clone();
+        at.setDirection(look.toVector().subtract(at.toVector().add(new Vector(0, 1.5, 0))));
+        a.pos = at;
+        a.body.teleport(at);
+    }
+
+    // ------------------------------------------------------------------------------------------ 농사
+
+    private void farm(HandStore.Worker w, Actor a, World world) {
+        if (a.mode != Mode.WORK && a.mode != Mode.IDLE) return;
+        if (a.goal != null) return;
+        if (a.wait > 0) {
+            a.wait--;
+            return;
+        }
+        HandFarm.Field f = m.farm().field(w);
+        HandFarm.Target t = m.farm().nearest(f, a.pos == null ? a.body.getLocation() : a.pos);
+        if (t == null) {
+            // nothing ripe: it waits by the field
+            a.mode = Mode.IDLE;
+            a.wait = 20;
+            if (!w.zones.isEmpty() && ticks % 6 == 0 && a.pos != null) {
+                HandStore.Zone z = w.zones.getFirst();
+                Location mid = new Location(world, z.cx(), a.pos.getY(), z.cz());
+                if (z.world.equals(world.getName()) && mid.distanceSquared(a.pos) > 9) {
+                    mid.setY(ground(world, mid.getX(), z.y1 + 2, mid.getZ()));
+                    a.goal = mid;
+                    a.arrive = () -> a.mode = Mode.IDLE;
+                }
+            }
+            return;
+        }
+        a.mode = Mode.WORK;
+        Location crop = t.at(world).add(0, 0.2, 0);
+        Location from = a.pos == null ? a.body.getLocation() : a.pos;
+        Vector back = from.toVector().subtract(crop.toVector()).setY(0);
+        if (back.lengthSquared() < 1e-4) back = new Vector(1, 0, 0);
+        Location stand = crop.clone().add(back.normalize().multiply(0.75));
+        stand.setY(ground(world, stand.getX(), t.y() + 0.5, stand.getZ()));
+        a.target = t;
+        a.goal = stand;
+        a.arrive = () -> {
+            face(a, crop);
+            if (a.body != null) {
+                a.pos.setPitch(40);
+                a.body.teleport(a.pos);
+            }
+            a.timer = 0;
+            reap(w, a);
+        };
+    }
+
+    /** At the plant: takes it when its pace allows (it swings), else waits there a moment and tries again. */
+    private void reap(HandStore.Worker w, Actor a) {
+        HandFarm.Target t = a.target;
+        if (t == null) return;
+        if (!m.mayHarvest(w)) {
+            if (a.timer++ > 60) {
+                a.target = null;
+                return;
+            }
+            a.goal = a.pos.clone();
+            a.arrive = () -> reap(w, a);
+            return;
+        }
+        a.target = null;
+        if (m.harvestLive(w, t) && a.body != null) a.body.swingMainHand();
+        a.wait = 2;
+    }
+
+    // ------------------------------------------------------------------------------------------ 낚시
+
+    private void sitDown(HandStore.Worker w, Actor a, World world) {
+        if (a.body == null || w.water == null) return;
+        Location seat = new Location(world, w.water.sx(), w.water.sy(), w.water.sz(), w.water.yaw(), 0);
+        double yaw = Math.toRadians(w.water.yaw());
+        Vector fwd = new Vector(-Math.sin(yaw), 0, Math.cos(yaw)), right = new Vector(-Math.cos(yaw), 0, -Math.sin(yaw));
+        world.playSound(seat, Sound.ITEM_ARMOR_EQUIP_CHAIN, 0.5f, 1.3f);
+        a.props.add(prop(world, seat.clone(), w.water.yaw(), "hand_chair", 1f));
+        a.props.add(prop(world, seat.clone().add(fwd.clone().multiply(0.6)).add(right.clone().multiply(0.75)), w.water.yaw(), "hand_rod_stand", 1f));
+        a.props.add(prop(world, seat.clone().add(fwd.clone().multiply(0.6)).add(right.clone().multiply(-0.75)), w.water.yaw(), "hand_rod_stand", 1f));
+        a.props.add(prop(world, seat.clone().add(right.clone().multiply(-0.95)).add(fwd.clone().multiply(-0.1)), w.water.yaw() + 90, "hand_icebox", 1f));
+        Block water = world.getBlockAt(w.water.x(), w.water.y(), w.water.z());
+        Location bob = water.getLocation().add(0.5, 0, 0.5);
+        for (int i = 1; i <= 2; i++) {
+            Block further = water.getRelative((int) Math.round(fwd.getX() * i), 0, (int) Math.round(fwd.getZ() * i));
+            if (further.getType() == Material.WATER) bob = further.getLocation().add(0.5, 0, 0.5);
+        }
+        bob.setY(water.getY() + 0.9);
+        a.bob = bob.clone();
+        a.bobber = prop(world, bob.clone(), w.water.yaw(), "hand_bobber", 1f);
+        a.props.add(a.bobber);
+        a.seat = world.spawn(seat.clone().add(0, 0.42, 0), ItemDisplay.class, x -> x.setPersistent(false));
+        if (!a.seat.addPassenger(a.body)) {
+            a.seat.remove();
+            a.seat = null;
+        }
+        a.body.setRotation(w.water.yaw(), 10);
+        a.mode = Mode.WORK;
+        a.timer = 0;
+        world.playSound(bob, Sound.ENTITY_FISHING_BOBBER_THROW, 0.6f, 1.0f);
+    }
+
+    /** A prop on the ground (its model's floor at `at`'s y), facing yaw. */
+    private static ItemDisplay prop(World world, Location at, float yaw, String model, float scale) {
+        Location l = at.clone();
+        l.setYaw(yaw);
+        l.setPitch(0);
+        l.add(0, 0.5 * scale, 0);
+        return world.spawn(l, ItemDisplay.class, x -> {
+            x.setPersistent(false);
+            ItemStack it = new ItemStack(Material.PAPER);
+            it.editMeta(mm -> mm.setItemModel(new NamespacedKey("economy", "model/" + model)));
+            x.setItemStack(it);
+            x.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
+            x.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(scale), new Quaternionf()));
+            x.setTeleportDuration(2);
+        });
+    }
+
+    private void fish(HandStore.Worker w, HandSpec.Job j, Actor a, World world) {
+        if (a.mode != Mode.WORK || a.bobber == null || !a.bobber.isValid()) return;
+        a.timer++;
+        // the float bobs on the water
+        Location bob = a.bob.clone().add(0, 0.5 + Math.sin(a.timer * 0.35) * 0.03 + (a.look > 0 ? -0.18 : 0), 0);
+        a.bobber.teleport(bob);
+        if (a.look > 0) a.look--;
+        if (a.wait > 0) {
+            a.wait--;
+            return;
+        }
+        Object[] next = a.catches.poll();
+        if (next == null) return;
+        ItemStack fish = (ItemStack) next[0];
+        int index = (Integer) next[1];
+        a.look = 4;
+        a.wait = 12;
+        world.playSound(a.bob, Sound.ENTITY_FISHING_BOBBER_SPLASH, 0.6f, 1.0f);
+        world.spawnParticle(Particle.SPLASH, a.bob.clone().add(0, 0.1, 0), 14, 0.25, 0.05, 0.25, 0.1);
+        if (index >= 2) world.spawnParticle(Particle.HAPPY_VILLAGER, a.bob.clone().add(0, 0.5, 0), 8, 0.3, 0.3, 0.3, 0);
+        if (a.body != null) a.body.swingMainHand();
+        Location from = a.bob.clone().add(0, 0.2, 0);
+        Location to;
+        if (index < 0) {   // let go: back into the water
+            double yaw = Math.toRadians(w.water.yaw());
+            to = a.bob.clone().add(-Math.sin(yaw) * 1.2, -0.2, Math.cos(yaw) * 1.2);
+        } else {
+            to = pail(a);
+        }
+        fly(world, fish, from, to, 1.4, 14, index < 0);
+    }
+
+    /** Where the pail in the sitting fisher's left hand is. */
+    private Location pail(Actor a) {
+        Location at = a.body == null ? a.bob : a.body.getLocation();
+        double yaw = Math.toRadians(at.getYaw());
+        Vector right = new Vector(-Math.cos(yaw), 0, -Math.sin(yaw)), fwd = new Vector(-Math.sin(yaw), 0, Math.cos(yaw));
+        return at.clone().add(right.multiply(-0.45)).add(fwd.multiply(0.25)).add(0, 0.55, 0);
+    }
+
+    private void fly(World world, ItemStack item, Location from, Location to, double height, int steps, boolean splash) {
+        Flight f = new Flight();
+        f.from = from;
+        f.to = to;
+        f.steps = steps;
+        f.height = height;
+        f.splash = splash;
+        ItemStack shown = item.clone();
+        shown.setAmount(1);
+        f.item = world.spawn(from, ItemDisplay.class, x -> {
+            x.setPersistent(false);
+            x.setItemStack(shown);
+            x.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(0.45f), new Quaternionf()));
+            x.setTeleportDuration(2);
+            x.setBillboard(Display.Billboard.VERTICAL);
+        });
+        flights.add(f);
+    }
+
+    private void flights() {
+        for (Iterator<Flight> it = flights.iterator(); it.hasNext(); ) {
+            Flight f = it.next();
+            if (f.item == null || !f.item.isValid()) {
+                it.remove();
+                continue;
+            }
+            f.step++;
+            double t = Math.min(1, f.step / (double) f.steps);
+            Location at = f.from.clone().add(f.to.clone().subtract(f.from).toVector().multiply(t));
+            at.add(0, Math.sin(Math.PI * t) * f.height, 0);
+            f.item.teleport(at);
+            if (t >= 1) {
+                World w = at.getWorld();
+                if (f.splash) {
+                    w.spawnParticle(Particle.SPLASH, at, 8, 0.15, 0.05, 0.15, 0.1);
+                    w.playSound(at, Sound.ENTITY_FISH_SWIM, 0.5f, 1.2f);
+                } else {
+                    w.playSound(at, Sound.ENTITY_ITEM_PICKUP, 0.4f, 1.4f);
+                }
+                f.item.remove();
+                it.remove();
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------ 채광
+
+    /** The 갱도 입구's points: in front of it, its mouth (feet), the dust at the mouth. Null if it is not here. */
+    private Location[] entrance(HandStore.Worker w, HandStore.Dorm d, World world) {
+        HandStore.Entrance e = m.entranceNear(d, w.owner);
+        Furniture f = e == null ? null : m.furniture(e.id());
+        if (f == null) return null;
+        Location front = m.core().furniture().modelPoint(f, new Vector3f(16, 0, -12));
+        Location mouth = m.core().furniture().modelPoint(f, new Vector3f(16, 0, 6));
+        Location dust = m.core().furniture().modelPoint(f, new Vector3f(16, 10, 4));
+        front.setY(ground(world, front.getX(), e.y() + 0.5, front.getZ()));
+        mouth.setY(front.getY());
+        return new Location[]{front, mouth, dust};
+    }
+
+    private void intoShaft(Actor a, World world, Location dust) {
+        if (a.body != null && a.body.isValid()) a.body.remove();
+        a.body = null;
+        a.mode = Mode.SHAFT;
+        a.timer = 0;
+        a.wait = 0;
+        a.goal = null;
+        world.playSound(dust, Sound.BLOCK_LANTERN_PLACE, 0.4f, 0.8f);
+    }
+
+    private void mine(HandStore.Worker w, HandSpec.Job j, HandStore.Dorm d, Actor a, World world) {
+        if (a.mode == Mode.WORK && a.body != null && a.goal == null) {   // just seen at work: into the shaft
+            start(w, j, d, a, world);
+            return;
+        }
+        if (a.mode != Mode.SHAFT) return;
+        Location[] e = entrance(w, d, world);
+        if (e == null) return;
+        a.timer++;
+        if (a.timer % 28 == 0 || a.timer % 28 == 7) {
+            world.playSound(e[2], a.timer % 56 == 0 ? Sound.BLOCK_DEEPSLATE_BREAK : Sound.BLOCK_STONE_HIT, 0.55f, 0.8f + (a.timer % 5) * 0.06f);
+            world.spawnParticle(Particle.BLOCK, e[2], 10, 0.35, 0.35, 0.2, 0.05, Material.STONE.createBlockData());
+        }
+        if (a.timer % 40 == 0) world.spawnParticle(Particle.SMOKE, e[2], 3, 0.3, 0.3, 0.2, 0.01);
+        if (a.timer < SHAFT) return;
+        // out with a sack for the 광차, and back in
+        spawnBody(w, j, a, e[1]);
+        dress(a, j, true);
+        world.playSound(e[1], Sound.BLOCK_GRAVEL_STEP, 0.6f, 0.8f);
+        toBin(w, j, d, a, world, () -> {
+            a.mode = Mode.BACK;
+            go(a, e[0], () -> go(a, e[1], () -> intoShaft(a, world, e[2])));
+            a.mode = Mode.BACK;
+        });
+    }
+
+    /** Out of the shaft at the end of its work: the sack goes to the 광차, then home. */
+    private void emerge(HandStore.Worker w, HandSpec.Job j, Actor a, World world) {
+        HandStore.Dorm d = m.store().dorm(w.dorm);
+        Location[] e = d == null ? null : entrance(w, d, world);
+        if (d == null || e == null) {
+            a.mode = Mode.HOME;
+            return;
+        }
+        spawnBody(w, j, a, e[1]);
+        dress(a, j, true);
+        toBin(w, j, d, a, world, () -> goIn(a, world, d));
+    }
+
+    /** The sack's ores pour into the 광차. */
+    private void pour(Actor a, World world, Location in) {
+        List<String> kinds = new ArrayList<>(a.sack.keySet());
+        if (kinds.isEmpty()) kinds.add("minecraft:cobblestone");
+        Location from = a.body == null ? in.clone().add(0, 1, 0) : a.body.getLocation().add(0, 1.3, 0);
+        for (int i = 0; i < 6; i++) {
+            ItemStack it = Items.create(kinds.get(i % kinds.size()), 1).orElse(new ItemStack(Material.COBBLESTONE));
+            Location to = in.clone().add((i % 3 - 1) * 0.25, -0.3, (i / 3 - 0.5) * 0.3);
+            fly(world, it, from, to, 0.6, 8 + i, false);
+        }
+        a.sack.clear();
+    }
+}

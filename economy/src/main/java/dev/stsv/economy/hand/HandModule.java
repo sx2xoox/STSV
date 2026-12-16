@@ -2,14 +2,10 @@ package dev.stsv.economy.hand;
 
 import dev.stsv.core.STSVPlugin;
 import dev.stsv.core.content.CustomItem;
-import dev.stsv.core.economy.EconomyModule;
 import dev.stsv.core.furniture.Furniture;
 import dev.stsv.core.furniture.FurnitureBehavior;
 import dev.stsv.core.furniture.FurnitureBreakEvent;
 import dev.stsv.core.furniture.FurniturePlaceEvent;
-import dev.stsv.core.gui.menu.MenuHandler;
-import dev.stsv.core.gui.menu.MenuSpec;
-import dev.stsv.core.gui.menu.MenuView;
 import dev.stsv.core.hud.HudModule;
 import dev.stsv.core.util.Lang;
 import dev.stsv.core.util.Text;
@@ -18,12 +14,10 @@ import dev.stsv.economy.EcoModule;
 import dev.stsv.economy.EcoPlugin;
 import dev.stsv.economy.fishing.FishSpec;
 import dev.stsv.economy.land.Land;
-import dev.stsv.economy.staff.StaffModule;
 import dev.stsv.economy.util.Items;
 import dev.stsv.economy.util.Players;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
-import org.bukkit.Chunk;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -34,66 +28,73 @@ import org.bukkit.block.Block;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.ItemDisplay;
-import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
-import org.bukkit.event.inventory.ClickType;
-import org.bukkit.event.world.ChunkLoadEvent;
-import org.bukkit.event.world.ChunkUnloadEvent;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * 일꾼 (hands.yml; /직원 → [일꾼]): people who work on their owner's land with nobody there. An owner keeps one worker of each
- * kind of work (농사 · 낚시 · 채광), chosen at the hire. It stands at an 일터 of its work (농장 관리소: harvests the ripe crops of its
- * chunk, from a level the 3×3 around it, and plants again; 낚시 자리: fishes the water beside it; 갱도 입구: goes down and comes back
- * with ores of the depth chosen), what it makes goes into the 창고 of that chunk (곳간 · 어창 · 광차), and it stops when that is
- * full. Apart from the factory's 직원 in every way (hire, levels, storage, table).
+ * 일꾼 (hands.yml, 3.200.0): workers made from 계약서 of the 신화 상점 (/신화). A worker lives in a 일꾼 숙소 of its owner's; it
+ * works at the speed of a vanilla player with good tools (채광: stone dug for ores; 낚시: three rods at the nearest water; 농사: the
+ * ripe plants of its 범위), tires after its 에너지's hours and rests in the 숙소 for a 휴게시간, and fills the 창고 of its work
+ * standing around the 숙소 (곳간 · 어창 · 광차; it waits while that is full). Its level comes from the hours it worked; each level
+ * of two brings a stat point (손놀림 · 수완 · 에너지). One worker of each work an owner.
  *
- * <p>A worker has no rolled stats: a level (Lv1 .. 30). The hours it works fill a bar; then its owner pays for the 교육 to the next
- * level. Nothing ticks while nobody is near: a post whose chunk is not loaded is worked out when it loads again (the harvests its
- * crops gave in that time, the fish caught, the ores), a loaded one every few seconds (real crops taken, a mannequin at work while
- * a player is within {@link #SHOW} blocks). The 농장 관리소 is its chunk's 허수아비 as well.
+ * <p>Everything is worked out by the clock every few seconds whether anyone is near or not ({@link #settle}): ores and fish by
+ * the time; a farm takes its real ripe plants where they are loaded, the plugin's own crops by their state anywhere, and counts
+ * what the vanilla plants of columns nobody is near would have given. Where a player is near, {@link HandShow} shows it.
  */
 public final class HandModule extends EcoModule {
 
-    public static final String CHOOSE = "economy:staff_choose", LIST = "economy:hands", POST = "economy:hand_post",
-            GRANARY = "economy:hand_granary", TANK = "economy:hand_tank", CART = "economy:hand_ore_cart";
-    public static final String FARM = "farm", FISH = "fish", MINE = "mine";
+    public static final String CHOOSE = "economy:staff_choose", DORM_MENU = "economy:hand_dorm", WORKER_MENU = "economy:hand_worker",
+            FILTER_MENU = "economy:hand_filter", ZONES_MENU = "economy:hand_zones", GRANARY = "economy:hand_granary",
+            TANK = "economy:hand_tank", CART = "economy:hand_ore_cart";
+    public static final String FARM = HandSpec.FARM, FISH = HandSpec.FISH, MINE = HandSpec.MINE;
     /** a 창고 item's tier (kept when it is picked up) */
     public static final NamespacedKey TIER = new NamespacedKey("economy", "hand_bin_tier");
-    static final String HIRE = "hand_hire", TRAIN = "hand_train", SET = "hand_set", UPGRADE = "hand_bin_upgrade", REFUND = "hand_refund";
-    /** what a worker and a dorm room cost before 3.198.0 (paid back when the dorms went) */
-    static final long OLD_HIRE = 50_000, OLD_ROOM = 200_000;
-    static final int OLD_ROOMS = 2;
-    /** blocks above and below a 농장 관리소 its worker farms (as the scarecrow's reach) */
-    static final int REACH_Y = 6;
-    /** a player this near sees the worker at work */
-    static final double SHOW = 32;
-    /** ages a crop grows in an hour on wet farmland (7 ages a 24 minutes, vanilla's random ticks: tools/parity) */
-    static final double AGES_PER_HOUR = 17.5;
-    /** a loaded post goes on this often (ticks) */
+    /** a 범위 말뚝's worker (its id) */
+    public static final NamespacedKey STAKE_FOR = new NamespacedKey("economy", "hand_stake_for");
+    static final String DORM_BEHAVIOR = "economy:hand_dorm", ENTRANCE_BEHAVIOR = "economy:hand_entrance";
+    static final String UPGRADE = "hand_bin_upgrade", RESPEC = "hand_respec";
+    static final List<String> ADMIN = List.of("계약서", "목록", "레벨", "깨우기", "재우기", "지우기");
+    /** every worker is worked out this often (ticks) */
     static final long TICK = 100;
-    /** a post not worked out for longer than this (its chunk was away) is worked out by count, not by its real crops */
-    static final long AWAY_MS = 60_000;
-    /** at least this many real crops a pass (as the 작업기's per-tick limit; more for a quick worker) */
-    static final int PER_PASS = 4;
+    /** a long time is worked out in steps of at most this (ms): a rest begins at most a step late */
+    static final long STEP = 600_000;
+    /** a fisher with no water looks again this often (ms) */
+    static final long WATER_AGAIN = 30_000;
 
     private HandSpec spec = HandSpec.NONE;
     private HandStore store;
-    private final Map<UUID, Mannequin> shown = new HashMap<>();
-    private final Map<UUID, Long> dirty = new HashMap<>();
+    private HandFarm farm;
+    private HandShow show;
+    private HandMenus menus;
+    private final Set<Long> dirty = new HashSet<>();
+    private final Map<Long, String> states = new HashMap<>();
+    private final Map<Long, Long> waterTry = new HashMap<>();
+    private final Map<UUID, Corner> corners = new HashMap<>();
     private final Random rnd = new Random();
+
+    /** The first corner of a 범위 being marked. */
+    private record Corner(long worker, String world, int x, int y, int z) {
+    }
 
     public HandModule(EcoPlugin eco) {
         super(eco);
@@ -109,28 +110,32 @@ public final class HandModule extends EcoModule {
         load();
         store = new HandStore(core.db());
         store.init();
-        fold();
+        farm = new HandFarm(this);
+        show = new HandShow(this);
+        menus = new HandMenus(this);
         register();
+        long now = now();
+        for (HandStore.Worker w : store.workers()) if (w.last <= 0) w.last = now;
         every(TICK, this::tick);
+        every(2, this::fast);
         every(1200, this::flush);
         admin();
         eco.onReset(() -> {
-            hideAll();
+            show.hideAll();
+            farm.clear();
             store.reset();
         });
-        // posts whose chunk is already loaded (a reload): worked out a moment from now
-        Bukkit.getScheduler().runTaskLater(eco, () -> {
-            for (HandStore.Post p : store.posts()) if (loaded(p)) settle(p);
-        }, 40L);
-        eco.getLogger().info("일꾼 " + store.hands().size() + "명 · 일터 " + store.posts().size() + "곳 · 창고 " + store.bins().size() + "개");
+        eco.getLogger().info("일꾼 " + store.workers().size() + "명 · 숙소 " + store.dorms().size() + "채 · 창고 " + store.bins().size() + "개");
     }
 
     @Override
     protected void stop() {
         if (store == null) return;
-        for (HandStore.Post p : store.posts()) if (loaded(p)) settle(p);
-        flush();
-        hideAll();
+        long now = now();
+        for (HandStore.Worker w : store.workers()) settle(w, now);
+        for (HandStore.Worker w : store.workers()) store.save(w);
+        dirty.clear();
+        show.hideAll();
     }
 
     @Override
@@ -146,14 +151,9 @@ public final class HandModule extends EcoModule {
     }
 
     private void register() {
-        for (HandSpec.Job j : spec.jobs().values()) {
-            core.furniture().registerBehavior(postBehavior(j), new PostBehavior(j));
-            core.furniture().registerBehavior(binBehavior(j), new BinBehavior(j));
-        }
-    }
-
-    static String postBehavior(HandSpec.Job j) {
-        return "economy:hand_post_" + j.id();
+        core.furniture().registerBehavior(DORM_BEHAVIOR, new DormBehavior());
+        core.furniture().registerBehavior(ENTRANCE_BEHAVIOR, new EntranceBehavior());
+        for (HandSpec.Job j : spec.jobs().values()) core.furniture().registerBehavior(binBehavior(j), new BinBehavior(j));
     }
 
     static String binBehavior(HandSpec.Job j) {
@@ -168,156 +168,170 @@ public final class HandModule extends EcoModule {
         return store;
     }
 
-    // ------------------------------------------------------------------------------------------ before 3.198.0
+    EcoPlugin eco() {
+        return eco;
+    }
 
-    /**
-     * The workers, dorms and 창고 of before one-worker-a-work (economy 3.197.0), set right once: an owner keeps, of each work,
-     * the worker who worked it most (its hours become levels as if every 교육 were given); the others go, and their hire and the
-     * dorm rooms bought are paid back. A 창고's stacks become counts.
-     */
-    private void fold() {
-        Map<UUID, Long> back = new LinkedHashMap<>();
-        Map<UUID, List<HandStore.Hand>> old = new LinkedHashMap<>();
-        for (HandStore.Hand h : store.hands()) if (h.job == null) old.computeIfAbsent(h.owner, k -> new ArrayList<>()).add(h);
-        for (Map.Entry<UUID, List<HandStore.Hand>> e : old.entrySet()) {
-            UUID owner = e.getKey();
-            List<HandStore.Hand> left = new ArrayList<>(e.getValue());
-            for (HandSpec.Job j : spec.jobs().values()) {
-                if (store.of(owner, j.id()) != null) continue;
-                HandStore.Hand best = null;
-                for (HandStore.Hand h : left) {
-                    HandStore.Post at = store.post(h.post);
-                    boolean here = at != null && at.job.equals(j.id());
-                    if (h.hours(j.id()) <= 0 && !here) continue;
-                    if (best == null || h.hours(j.id()) > best.hours(j.id())) best = h;
-                }
-                if (best == null) continue;
-                left.remove(best);
-                double[] lv = spec.levelFor(best.hours(j.id()));
-                best.job = j.id();
-                best.level = (int) lv[0];
-                best.xp = lv[1];
-                best.hours.clear();
-                HandStore.Post at = store.post(best.post);
-                if (at != null && !at.job.equals(j.id())) best.post = null;
-                store.save(best);
-            }
-            for (HandStore.Hand h : left) {
-                store.delete(h);
-                back.merge(owner, OLD_HIRE, Long::sum);
+    STSVPlugin core() {
+        return core;
+    }
+
+    HandFarm farm() {
+        return farm;
+    }
+
+    HandShow show() {
+        return show;
+    }
+
+    HandMenus menus() {
+        return menus;
+    }
+
+    long clock() {
+        return now();
+    }
+
+    HandSpec.Job job(String id) {
+        return spec.job(id);
+    }
+
+    void dirty(HandStore.Worker w) {
+        dirty.add(w.id);
+    }
+
+    /** /직원: first the choice between the company's staff and the workers. */
+    public void choose(Player p) {
+        menus.choose(p);
+    }
+
+    // ------------------------------------------------------------------------------------------ where a worker works
+
+    /** A worker's 숙소, the world it is in, the 창고 and 갱도 입구 around it, and why it cannot work now (null: it can). */
+    static final class Place {
+        HandStore.Dorm dorm;
+        World world;
+        HandStore.Bin bin;
+        HandStore.Entrance entrance;
+        String blocker;
+        boolean full;
+    }
+
+    Place place(HandStore.Worker w, HandSpec.Job j) {
+        Place p = new Place();
+        p.dorm = store.dorm(w.dorm);
+        if (p.dorm == null) {
+            p.blocker = "no-dorm";
+            return p;
+        }
+        World world = Bukkit.getWorld(p.dorm.world());
+        if (world == null || !world.getUID().equals(p.dorm.worldId())) {
+            p.blocker = "no-dorm";
+            return p;
+        }
+        p.world = world;
+        Land land = eco.land().at(new Location(world, p.dorm.x(), p.dorm.y(), p.dorm.z()));
+        if (land == null || !land.allows(w.owner) || eco.land().empty(land)) {
+            p.blocker = "land";
+            return p;
+        }
+        p.bin = binNear(p.dorm, w.owner, j.id());
+        if (p.bin == null) {
+            p.blocker = "no-bin";
+            return p;
+        }
+        if (MINE.equals(j.id())) {
+            p.entrance = entranceNear(p.dorm, w.owner);
+            if (p.entrance == null) {
+                p.blocker = "no-entrance";
+                return p;
             }
         }
-        for (Map.Entry<UUID, Integer> d : store.dorms().entrySet()) {
-            int bought = Math.max(0, d.getValue() - OLD_ROOMS);
-            if (bought > 0) back.merge(d.getKey(), bought * OLD_ROOM, Long::sum);
-            store.dropDorm(d.getKey());
+        if (FISH.equals(j.id()) && w.water == null) {
+            p.blocker = "no-water";
+            return p;
         }
-        back.forEach((owner, g) -> {
-            core.economy().deposit(owner, g, REFUND);
-            eco.getLogger().info("[일꾼] " + Players.accountName(owner) + " 님에게 일꾼 · 숙소 정리로 " + g + " G 돌려줌");
-        });
+        if (FARM.equals(j.id()) && w.zones.isEmpty()) {
+            p.blocker = "no-zone";
+            return p;
+        }
+        if (full(p.bin, j, w)) {
+            p.blocker = "full";
+            p.full = true;
+        }
+        return p;
+    }
+
+    private boolean near(HandStore.Dorm d, String world, int x, int y, int z) {
+        int r = spec.near();
+        return d.world().equals(world) && Math.abs(x - d.x()) <= r && Math.abs(z - d.z()) <= r && Math.abs(y - d.y()) <= r;
+    }
+
+    /** The owner's 창고 of a work nearest a 숙소 (within `near`), or null. */
+    HandStore.Bin binNear(HandStore.Dorm d, UUID owner, String job) {
+        HandStore.Bin best = null;
+        double bestD = Double.MAX_VALUE;
         for (HandStore.Bin b : store.bins()) {
-            if (b.old.isEmpty()) continue;
-            for (ItemStack it : b.old) b.stock.merge(Items.key(it), (long) it.getAmount(), Long::sum);
-            b.old.clear();
-            store.save(b);
-        }
-    }
-
-    // ------------------------------------------------------------------------------------------ reading
-
-    private HandSpec.Job job(String id) {
-        return id == null ? null : spec.jobs().get(id);
-    }
-
-    private HandStore.Bin binOf(HandStore.Post p) {
-        HandStore.Bin b = store.binIn(p.world, p.cx(), p.cz());
-        return b != null && b.job.equals(p.job) && b.owner.equals(p.owner) ? b : null;
-    }
-
-    private HandStore.Post postOf(HandStore.Bin b) {
-        HandStore.Post p = store.postIn(b.world, b.cx(), b.cz());
-        return p != null && p.job.equals(b.job) && p.owner.equals(b.owner) ? p : null;
-    }
-
-    /** The worker at a post: the owner's worker of that work, if that is where it stands. */
-    private HandStore.Hand handAt(HandStore.Post p) {
-        HandStore.Hand h = store.at(p.id);
-        return h != null && p.job.equals(h.job) ? h : null;
-    }
-
-    /** The owner's bonus on a work: their job is the work's job (in step with their level up to Lv30). */
-    private double ownerFactor(UUID owner, HandSpec.Job j) {
-        boolean same = j.job() != null && j.job().equals(eco.jobs().job(owner));
-        return spec.owner(same, same ? eco.jobs().level(owner) : 0);
-    }
-
-    /** Harvests, catches or picks an hour of this worker. */
-    double rate(HandStore.Hand h, HandSpec.Job j) {
-        return spec.perHour(j, h.level, ownerFactor(h.owner, j));
-    }
-
-    /** The level a 창고 is sized for: its owner's worker of that work (Lv1 without one). */
-    private int levelFor(UUID owner, HandSpec.Job j) {
-        HandStore.Hand h = store.of(owner, j.id());
-        return h == null ? 1 : h.level;
-    }
-
-    long capacity(HandStore.Bin b, HandSpec.Job j) {
-        return spec.capacity(j, b.tier, levelFor(b.owner, j));
-    }
-
-    private World world(HandStore.Post p) {
-        World w = Bukkit.getWorld(p.world);
-        return w == null || !w.getUID().equals(p.worldId) ? null : w;
-    }
-
-    private boolean loaded(HandStore.Post p) {
-        World w = world(p);
-        return w != null && w.isChunkLoaded(p.cx(), p.cz());
-    }
-
-    /** The land under a post is left empty (nobody of it came for the land's absent days): its workers rest. */
-    private boolean resting(HandStore.Post p) {
-        World w = world(p);
-        if (w == null) return true;
-        Land land = eco.land().at(new Location(w, p.x, p.y, p.z));
-        return land == null || !land.allows(p.owner) || eco.land().empty(land);
-    }
-
-    /** A 갱도 입구's depth: the chosen one if it is open at the worker's level, else the deepest open one. */
-    HandSpec.Depth depth(HandStore.Post p, HandSpec.Job j, int level) {
-        List<HandSpec.Depth> open = spec.open(j, level);
-        if (open.isEmpty()) return j.depths().isEmpty() ? null : j.depths().getFirst();
-        HandSpec.Depth chosen = p.depth == null ? null : j.depth(p.depth);
-        return chosen != null && open.contains(chosen) ? chosen : open.getLast();
-    }
-
-    /** The chunks a farm worker farms: its 관리소's, and from its wide level the 3×3 around it that its owner may use. */
-    private List<int[]> farmChunks(HandStore.Post p, int reach) {
-        List<int[]> out = new ArrayList<>();
-        World w = world(p);
-        if (w == null) return out;
-        for (int dx = -reach; dx <= reach; dx++) {
-            for (int dz = -reach; dz <= reach; dz++) {
-                int cx = p.cx() + dx, cz = p.cz() + dz;
-                if (dx != 0 || dz != 0) {
-                    Land land = eco.land().at(new Location(w, (cx << 4) + 8, p.y, (cz << 4) + 8));
-                    if (land == null || !land.allows(p.owner)) continue;
-                }
-                out.add(new int[]{cx, cz});
+            if (!b.job.equals(job) || !b.owner.equals(owner) || !near(d, b.world, b.x, b.y, b.z)) continue;
+            double dd = sq(b.x - d.x()) + sq(b.y - d.y()) + sq(b.z - d.z());
+            if (dd < bestD) {
+                bestD = dd;
+                best = b;
             }
         }
-        return out;
+        return best;
+    }
+
+    HandStore.Entrance entranceNear(HandStore.Dorm d, UUID owner) {
+        HandStore.Entrance best = null;
+        double bestD = Double.MAX_VALUE;
+        for (HandStore.Entrance e : store.entrances()) {
+            if (!e.owner().equals(owner) || !near(d, e.world(), e.x(), e.y(), e.z())) continue;
+            double dd = sq(e.x() - d.x()) + sq(e.y() - d.y()) + sq(e.z() - d.z());
+            if (dd < bestD) {
+                bestD = dd;
+                best = e;
+            }
+        }
+        return best;
+    }
+
+    private static double sq(double v) {
+        return v * v;
+    }
+
+    /** The worker a 창고 fills for: its owner's worker of that work living near it, or null. */
+    HandStore.Worker workerOf(HandStore.Bin b) {
+        HandStore.Worker w = store.of(b.owner, b.job);
+        if (w == null) return null;
+        HandStore.Dorm d = store.dorm(w.dorm);
+        return d != null && near(d, b.world, b.x, b.y, b.z) ? w : null;
     }
 
     // ------------------------------------------------------------------------------------------ the 창고
 
+    /** What a 창고 holds: its tier's hours of its owner's worker of that work (stat points counted; a plain worker without one). */
+    long capacity(HandStore.Bin b, HandSpec.Job j) {
+        return capacity(b, j, store.of(b.owner, j.id()));
+    }
+
+    long capacity(HandStore.Bin b, HandSpec.Job j, HandStore.Worker w) {
+        return spec.capacity(j, b.tier, w == null ? 0 : w.speed, w == null ? 0 : w.luck);
+    }
+
+    boolean full(HandStore.Bin b, HandSpec.Job j, HandStore.Worker w) {
+        return b.count() >= capacity(b, j, w);
+    }
+
+    double fill(HandStore.Bin b, HandSpec.Job j) {
+        return Math.min(1, b.count() / (double) Math.max(1, capacity(b, j)));
+    }
+
     /**
-     * Can this go in the 창고 (a 곳간's seeds always can: kept apart, one stack of each, the rest thrown away)? Adds what fits; if
-     * not all of it does, `it` keeps the rest and the answer is false.
+     * Puts into a 창고 what fits (a 곳간's seeds always: kept apart, a stack of each, the rest thrown away). If not all of it
+     * fits, `it` keeps the rest and the answer is false.
      */
-    boolean put(HandStore.Bin b, HandSpec.Job j, ItemStack it) {
+    boolean put(HandStore.Bin b, HandSpec.Job j, HandStore.Worker w, ItemStack it) {
         if (it == null || it.isEmpty()) return true;
         if (FARM.equals(j.id()) && core.crops() != null && core.crops().seedOnly(it)) {
             for (ItemStack have : b.seeds) {
@@ -331,7 +345,7 @@ public final class HandModule extends EcoModule {
             b.seeds.add(one);
             return true;
         }
-        long room = capacity(b, j) - b.count();
+        long room = capacity(b, j, w) - b.count();
         if (room <= 0) return false;
         int n = (int) Math.min(room, it.getAmount());
         b.stock.merge(Items.key(it), (long) n, Long::sum);
@@ -340,138 +354,274 @@ public final class HandModule extends EcoModule {
         return false;
     }
 
-    /** No room left. */
-    boolean full(HandStore.Bin b, HandSpec.Job j) {
-        return b.count() >= capacity(b, j);
+    /** Puts a count of an item id (ores): what fits; the answer is how many went in. */
+    long put(HandStore.Bin b, HandSpec.Job j, HandStore.Worker w, String id, long n) {
+        long room = capacity(b, j, w) - b.count();
+        long in = Math.max(0, Math.min(room, n));
+        if (in > 0) b.stock.merge(id, in, Long::sum);
+        return in;
     }
 
-    /** How full, 0..1. */
-    double fill(HandStore.Bin b, HandSpec.Job j) {
-        return Math.min(1, b.count() / (double) Math.max(1, capacity(b, j)));
-    }
+    // ------------------------------------------------------------------------------------------ the clock
 
-    // ------------------------------------------------------------------------------------------ work
-
-    /** Every few seconds: the posts of loaded chunks go on, and the workers show where someone is near. */
     private void tick() {
-        for (HandStore.Post p : store.posts()) {
-            if (!loaded(p)) {
-                hide(p.id);
-                continue;
-            }
-            settle(p);
-            show(p);
+        long now = now();
+        for (HandStore.Worker w : store.workers()) {
+            if (FISH.equals(w.job)) water(w, now);
+            settle(w, now);
         }
     }
 
-    /** Writes the posts' running numbers (last, carry) that changed. */
+    /** Every other tick: the farms are read a little, the workers near players move. */
+    private void fast() {
+        long now = now();
+        List<HandStore.Worker> farmers = new ArrayList<>();
+        for (HandStore.Worker w : store.workers()) {
+            if (FARM.equals(w.job) && !w.resting && !w.zones.isEmpty() && store.dorm(w.dorm) != null) farmers.add(w);
+        }
+        farm.scan(farmers, now);
+        show.tick(now);
+    }
+
     private void flush() {
         if (store == null) return;
-        for (UUID id : List.copyOf(dirty.keySet())) {
-            HandStore.Post p = store.post(id);
-            if (p != null) store.save(p);
+        for (Long id : List.copyOf(dirty)) {
+            HandStore.Worker w = store.worker(id);
+            if (w != null) store.save(w);
         }
         dirty.clear();
     }
 
-    /**
-     * Works a post out up to now: nothing without its worker, a 창고 or while its land rests; a farm's real crops while its chunk is
-     * loaded and was a moment ago, else (its chunk was away) the harvests its crops gave in that time by count; a fishing spot's
-     * catches and a mine's ores by the time.
-     */
-    void settle(HandStore.Post p) {
-        long now = now();
-        long dt = now - p.last;
-        if (dt <= 0) return;
-        HandSpec.Job j = job(p.job);
-        HandStore.Hand h = handAt(p);
-        HandStore.Bin b = binOf(p);
-        if (j == null || h == null || b == null || resting(p) || full(b, j)) {
-            p.last = now;
-            p.carry = 0;
-            dirty.put(p.id, now);
+    long workMs(HandStore.Worker w) {
+        return (long) (spec.energy().workMinutes(w.energy) * 60_000);
+    }
+
+    long restMs(HandStore.Worker w) {
+        return (long) (spec.energy().restMinutes(w.energy) * 60_000);
+    }
+
+    /** Works a worker out up to now: its rests, its work (by the clock, or the farm's plants), its level. */
+    void settle(HandStore.Worker w, long now) {
+        HandSpec.Job j = job(w.job);
+        if (w.last <= 0 || w.last > now || j == null) {
+            w.last = now;
             return;
         }
-        double rate = rate(h, j);
+        long t = w.last;
+        Place p = null;
+        boolean changed = false;
+        String state = "work";
+        HandFarm.Field f = FARM.equals(j.id()) ? farm.field(w) : null;
         Map<String, Long> made = new LinkedHashMap<>();
-        int done;
-        if (FISH.equals(j.id())) done = fish(p, h, j, b, rate, dt, made);
-        else if (MINE.equals(j.id())) done = mine(p, h, j, b, rate, dt, made);
-        else if (dt > AWAY_MS) done = farmAway(p, h, j, b, rate, dt, made);
-        else done = farmHere(p, h, j, b, rate, dt, made);
-        p.last = now;
-        dirty.put(p.id, now);
-        if (done <= 0) return;
-        double need = spec.need(h.level);
-        boolean before = need > 0 && h.xp + 1e-9 >= need;
-        h.xp += done / rate;
-        store.save(h);
-        store.save(b);
-        if (eco.work() != null && !made.isEmpty()) eco.work().automated(p.owner, made);
-        if (need > 0 && !before && h.xp + 1e-9 >= need) {
-            Player o = Bukkit.getPlayer(p.owner);
-            if (o != null) o.sendMessage(Lang.msg("hand.train-ready", "name", h.name, "job", j.name(), "level", h.level + 1,
-                    "price", EconomyModule.format(spec.fee(h.level))));
-        }
-    }
-
-    private void count(Map<String, Long> made, ItemStack it) {
-        made.merge(Items.key(it), (long) it.getAmount(), Long::sum);
-    }
-
-    /** Whole pieces of work due in this time (the part left over carried on). */
-    private int due(HandStore.Post p, double rate, long dt) {
-        p.carry += rate * dt / 3_600_000.0;
-        int n = (int) Math.floor(p.carry);
-        if (n > 0) p.carry -= n;
-        return Math.max(0, n);
-    }
-
-    /**
-     * A fishing spot: catches by the time (the worker's rate), each of the water's fish. A rare bite as likely as the worker's level
-     * makes it; a legend at a plain player's odds whatever the level.
-     */
-    private int fish(HandStore.Post p, HandStore.Hand h, HandSpec.Job j, HandStore.Bin b, double rate, long dt, Map<String, Long> made) {
-        FishSpec fs = eco.fishing() == null ? null : eco.fishing().spec();
-        if (fs == null || p.habitat == null) return 0;
-        int n = due(p, rate, dt);
-        if (n <= 0) return 0;
-        List<FishSpec.Rarity> rarities = new ArrayList<>(fs.rarities().values());
-        if (rarities.size() < 4) return 0;
-        double legend = outsider() * fs.legendShare();
-        double rare = Math.max(legend, spec.rare(j, h.level));
-        int done = 0;
-        for (int i = 0; i < n; i++) {
-            double x = rnd.nextDouble();
-            FishSpec.Rarity tier = x < legend ? rarities.get(3) : x < rare ? rarities.get(2) : fs.tier(0, rnd);
-            ItemStack it;
-            FishSpec.Species s = null;
-            if (tier.index() == 2 && rnd.nextDouble() < fs.pearlChance(p.habitat)) {
-                it = Items.create("economy:pearl", 1).orElse(null);
-            } else {
-                s = fs.pick(p.habitat, ANY_TIME, tier, rnd);
-                it = s == null ? null : Items.create(s.item(), 1).orElse(null);
+        int farmDone = 0;
+        for (int guard = 0; t < now && guard < 2000; guard++) {
+            if (w.resting) {
+                state = "rest";
+                if (w.restUntil <= t) {
+                    w.resting = false;
+                    w.workLeft = workMs(w);
+                    changed = true;
+                    continue;
+                }
+                t = Math.min(now, w.restUntil);
+                if (f != null) f.at = t;
+                continue;
             }
-            done++;
-            if (it == null) continue;
-            int index = s == null ? tier.index() : rarities.indexOf(fs.rarities().get(s.rarity()));
-            if (b.release && index == 0) {
-                splash(p, false);
-                continue;   // a common fish let go: work done, nothing kept
+            if (w.workLeft <= 0) {
+                rest(w, t);
+                changed = true;
+                continue;
             }
-            if (!put(b, j, it)) {
-                p.carry = 0;
+            if (p == null) p = place(w, j);
+            if (p.blocker != null) {
+                state = p.blocker;
+                if (f != null) f.at = now;
                 break;
             }
-            count(made, it);
-            splash(p, index >= 2);
-            if (index >= 3 && s != null) legend(p, h, s);
+            state = "work";
+            long span = Math.min(now - t, STEP);
+            if (!FARM.equals(j.id())) span = (long) Math.max(1, Math.min(span, Math.ceil(w.workLeft)));
+            double used;
+            if (MINE.equals(j.id())) used = mine(w, j, p, span, made);
+            else if (FISH.equals(j.id())) used = fish(w, j, p, span, made);
+            else {
+                int before = farmDone;
+                farmDone += farmWork(w, j, p, f, t, t + span, made);
+                used = (farmDone - before) / Math.max(1e-9, spec.perHour(j, w.speed)) * 3_600_000.0;
+            }
+            spend(w, j, used);
+            t += span;
+            if (p.full) {
+                state = "full";
+                break;
+            }
         }
-        return done;
+        if (f != null && "work".equals(state) && farmDone == 0 && f.budget >= Math.max(3, spec.perHour(j, w.speed) / 60.0) - 1e-6) {
+            state = "wait-crop";
+        }
+        w.last = now;
+        states.put(w.id, state);
+        if (!made.isEmpty()) {
+            if (p != null && p.bin != null) store.save(p.bin);
+            if (eco.work() != null) eco.work().automated(w.owner, made);
+        }
+        if (changed) store.save(w);
+        else dirty.add(w.id);
     }
 
-    /** The moment a worker's fish is caught at: any time (no fish of a moment, as a 통발). */
+    /** Begins a 휴게시간 at this time. */
+    void rest(HandStore.Worker w, long at) {
+        w.resting = true;
+        w.workLeft = 0;
+        w.restUntil = at + restMs(w);
+    }
+
+    /** What a worker shows: work, rest, or why it waits (hand.state.<key>). */
+    String state(HandStore.Worker w) {
+        if (w.resting) return "rest";
+        return states.getOrDefault(w.id, "work");
+    }
+
+    /** Uses up work time (ms): the 에너지 left goes down, the hours worked and the level go up. */
+    void spend(HandStore.Worker w, HandSpec.Job j, double ms) {
+        if (ms <= 0) return;
+        w.workLeft -= ms;
+        w.worked += ms / 3_600_000.0;
+        double[] lv = spec.levelFor(w.worked);
+        int level = (int) lv[0];
+        w.xp = lv[1];
+        if (level > w.level) {
+            int before = spec.points(w.level);
+            w.level = level;
+            store.save(w);
+            Player o = Bukkit.getPlayer(w.owner);
+            if (o != null) {
+                boolean point = spec.points(level) > before;
+                o.sendMessage(Lang.msg(point ? "hand.level-up-point" : "hand.level-up", "name", w.name, "job", j.name(), "level", level));
+                o.playSound(o.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.5f, 1.3f);
+            }
+            show.relabel(w);
+        }
+    }
+
+    /** Free stat points. */
+    int free(HandStore.Worker w) {
+        return Math.max(0, spec.points(w.level) - w.spent());
+    }
+
+    // ------------------------------------------------------------------------------------------ 채광
+
+    private double mine(HandStore.Worker w, HandSpec.Job j, Place p, long span, Map<String, Long> made) {
+        double blocks = spec.perHour(j, w.speed) * span / 3_600_000.0 + w.carry;
+        long n = (long) Math.floor(blocks);
+        w.carry = blocks - n;
+        if (n <= 0) return span;
+        List<HandSpec.Ore> ores = new ArrayList<>(j.ores());
+        Collections.shuffle(ores, rnd);
+        double twice = spec.twice(w.luck);
+        Map<String, Long> got = new LinkedHashMap<>();
+        for (HandSpec.Ore o : ores) {
+            long hits = binomial(n, o.perBlock(), rnd);
+            String id = Items.normalize(o.item());
+            if (hits <= 0 || w.off.contains(id)) continue;   // a kind filtered out: dug and left
+            long amount = drops(hits, o.min(), o.max(), rnd);
+            long again = binomial(hits, twice, rnd);
+            if (again > 0) amount += drops(again, o.min(), o.max(), rnd);
+            long in = put(p.bin, j, w, id, amount);
+            if (in > 0) {
+                made.merge(id, in, Long::sum);
+                got.merge(id, in, Long::sum);
+            }
+            if (in < amount) {
+                p.full = true;
+                break;
+            }
+        }
+        if (!got.isEmpty()) show.mined(w, got);
+        return span;
+    }
+
+    /** Successes in n tries of chance p. */
+    static long binomial(long n, double p, Random r) {
+        if (n <= 0 || p <= 0) return 0;
+        if (p >= 1) return n;
+        if (n < 64) {
+            long k = 0;
+            for (long i = 0; i < n; i++) if (r.nextDouble() < p) k++;
+            return k;
+        }
+        double mean = n * p;
+        if (mean < 24) {
+            double l = Math.exp(-mean), prod = r.nextDouble();
+            long k = 0;
+            while (prod > l && k < n) {
+                k++;
+                prod *= r.nextDouble();
+            }
+            return k;
+        }
+        long k = Math.round(mean + Math.sqrt(mean * (1 - p)) * r.nextGaussian());
+        return Math.clamp(k, 0, n);
+    }
+
+    /** The drops of so many ores, each min..max. */
+    static long drops(long hits, int min, int max, Random r) {
+        if (hits <= 0) return 0;
+        if (max <= min) return hits * min;
+        if (hits < 256) {
+            long n = 0;
+            for (long i = 0; i < hits; i++) n += min + r.nextInt(max - min + 1);
+            return n;
+        }
+        double width = max - min + 1;
+        double mean = hits * (min + max) / 2.0, sd = Math.sqrt(hits * (width * width - 1) / 12.0);
+        return Math.clamp(Math.round(mean + sd * r.nextGaussian()), hits * min, hits * max);
+    }
+
+    // ------------------------------------------------------------------------------------------ 낚시
+
+    /** The moment a worker's fish is caught at: any (no fish of a time of day, as a 통발's). */
     static final FishSpec.Moment ANY_TIME = new FishSpec.Moment(6000, false, false, 4);
+
+    private double fish(HandStore.Worker w, HandSpec.Job j, Place p, long span, Map<String, Long> made) {
+        FishSpec fs = eco.fishing() == null ? null : eco.fishing().spec();
+        if (fs == null || fs.rarities().size() < 4) return span;
+        double catches = spec.perHour(j, w.speed) * span / 3_600_000.0 + w.carry;
+        int n = (int) Math.floor(catches);
+        w.carry = catches - n;
+        double rare = outsider(), twice = spec.twice(w.luck);
+        List<FishSpec.Rarity> rarities = new ArrayList<>(fs.rarities().values());
+        for (int i = 0; i < n; i++) {
+            FishSpec.Rarity tier = fs.tier(rare, rnd);
+            ItemStack it;
+            FishSpec.Species s = null;
+            if (tier.index() == 2 && rnd.nextDouble() < fs.pearlChance(w.water.habitat())) {
+                it = Items.create("economy:pearl", 1).orElse(null);
+            } else {
+                s = fs.pick(w.water.habitat(), ANY_TIME, tier, rnd);
+                it = s == null ? null : Items.create(s.item(), 1).orElse(null);
+            }
+            if (it == null) continue;
+            int index = s == null ? tier.index() : rarities.indexOf(fs.rarities().get(s.rarity()));
+            if (p.bin.release && index == 0) {
+                show.caught(w, it, -1);   // let go
+                continue;
+            }
+            if (rnd.nextDouble() < twice) it.setAmount(2);
+            ItemStack shown = it.clone();
+            int amount = it.getAmount();
+            boolean all = put(p.bin, j, w, it);
+            int in = all ? amount : amount - it.getAmount();
+            if (in > 0) made.merge(Items.key(shown), (long) in, Long::sum);
+            show.caught(w, shown, index);
+            if (index >= 3 && s != null) legend(w, s);
+            if (!all) {
+                p.full = true;
+                return span * (i + 1) / (double) Math.max(1, n);
+            }
+        }
+        return span;
+    }
 
     /** A plain player's chance of a rare or legend bite (jobs.yml fisher finds.outsider). */
     private double outsider() {
@@ -479,84 +629,111 @@ public final class HandModule extends EcoModule {
         return fisher == null || fisher.finds() == null ? 0.01 : fisher.finds().outsider();
     }
 
-    private void legend(HandStore.Post p, HandStore.Hand h, FishSpec.Species s) {
-        eco.getLogger().info("[일꾼] " + Players.accountName(p.owner) + " 님의 " + h.name + " 이(가) 전설 " + s.name() + " 낚음 ("
-                + p.world + " " + p.x + "," + p.y + "," + p.z + ")");
-        Player o = Bukkit.getPlayer(p.owner);
+    private void legend(HandStore.Worker w, FishSpec.Species s) {
+        eco.getLogger().info("[일꾼] " + Players.accountName(w.owner) + " 님의 " + w.name + " 이(가) 전설 " + s.name() + " 낚음");
+        Player o = Bukkit.getPlayer(w.owner);
         if (o != null) {
-            o.sendMessage(Lang.msg("hand.legend", "name", h.name, "fish", s.name()));
+            o.sendMessage(Lang.msg("hand.legend", "name", w.name, "fish", s.name()));
             o.playSound(o.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.6f, 1.2f);
         }
     }
 
-    /** A 갱도 입구: ores by the time (the worker's rate), each picked by the weights of the depth it works. */
-    private int mine(HandStore.Post p, HandStore.Hand h, HandSpec.Job j, HandStore.Bin b, double rate, long dt, Map<String, Long> made) {
-        HandSpec.Depth d = depth(p, j, h.level);
-        if (d == null) return 0;
-        int n = due(p, rate, dt);
-        if (n <= 0) return 0;
-        int done = 0;
-        boolean shine = false;
-        for (int i = 0; i < n; i++) {
-            String ore = d.pick(rnd.nextDouble());
-            ItemStack it = ore == null ? null : Items.create(ore, 1).orElse(null);
-            done++;
-            if (it == null) continue;
-            ItemStack copy = it.clone();
-            if (!put(b, j, it)) {
-                p.carry = 0;
-                break;
+    /** A fisher's water: looked for while it has none (its 숙소's chunk loaded), and let go when it is no water any more. */
+    private void water(HandStore.Worker w, long now) {
+        HandStore.Dorm d = store.dorm(w.dorm);
+        if (d == null) return;
+        World world = Bukkit.getWorld(d.world());
+        if (world == null) return;
+        if (w.water != null) {
+            if (world.getName().equals(w.water.world()) && world.isChunkLoaded(w.water.x() >> 4, w.water.z() >> 4)
+                    && world.getBlockAt(w.water.x(), w.water.y(), w.water.z()).getType() != Material.WATER) {
+                w.water = null;
+                store.save(w);
+                show.forget(w);
             }
-            count(made, copy);
-            shine |= copy.getType() == Material.DIAMOND || copy.getType() == Material.EMERALD;
+            return;
         }
-        dig(p, shine);
+        if (!world.isChunkLoaded(d.x() >> 4, d.z() >> 4) || now - waterTry.getOrDefault(w.id, 0L) < WATER_AGAIN) return;
+        waterTry.put(w.id, now);
+        HandSpec.Job j = job(w.job);
+        if (j == null) return;
+        HandStore.Water found = HandWater.find(world, d.x(), d.y(), d.z(), j.reach(), j.waterMin(), w.owner, eco.land());
+        if (found == null) return;
+        w.water = found;
+        store.save(w);
+        Player o = Bukkit.getPlayer(w.owner);
+        if (o != null) o.sendMessage(Lang.msg("hand.water-found", "name", w.name, "water", habitatName(found.habitat()),
+                "x", found.x(), "y", found.y(), "z", found.z()));
+    }
+
+    /** Looks for a fisher's water again (the screen's button). */
+    void waterAgain(HandStore.Worker w) {
+        w.water = null;
+        waterTry.remove(w.id);
+        show.forget(w);
+        store.save(w);
+        water(w, now());
+    }
+
+    /** The water at this block (fish.yml habitat), as a 통발's: underground where its surface sees no sky. */
+    static String habitatAt(Block b) {
+        Block top = b;
+        for (int i = 0; i < 64 && top.getRelative(org.bukkit.block.BlockFace.UP).getType() == Material.WATER; i++) {
+            top = top.getRelative(org.bukkit.block.BlockFace.UP);
+        }
+        World w = b.getWorld();
+        boolean underground = top.getLightFromSky() == 0 && top.getY() < w.getSeaLevel() - 8;
+        return FishSpec.habitat(b.getBiome().getKey().asString(), underground);
+    }
+
+    String habitatName(String habitat) {
+        FishSpec.Group g = eco.fishing() == null ? null : eco.fishing().spec().groups().get(habitat);
+        return g == null ? habitat : g.name();
+    }
+
+    // ------------------------------------------------------------------------------------------ 농사
+
+    /**
+     * A farm's work from `from` to `to`: its harvests made as the time allows (a second a plant at 0 points): the plugin's crops
+     * by their state where nobody is near, the real ripe plants of loaded columns (when no actor takes them), and the counted
+     * growth of the vanilla plants of columns nobody is near. Harvests made.
+     */
+    private int farmWork(HandStore.Worker w, HandSpec.Job j, Place p, HandFarm.Field f, long from, long to, Map<String, Long> made) {
+        double rate = spec.perHour(j, w.speed);
+        accrue(f, rate, to);
+        int done = 0;
+        List<HandFarm.Target> list = new ArrayList<>(farm.awayTargets(f));
+        if (!show.farming(w)) list.addAll(farm.loadedTargets(f));
+        for (HandFarm.Target t : list) {
+            if (f.budget < 1 || p.full) break;
+            if (harvest(w, j, p, f, t, made)) done++;
+        }
+        int cap = farm.awayPlants(f);
+        f.virt = Math.min(cap, f.virt + farm.growth(w, j, f) * Math.max(0, to - from) / 3_600_000.0);
+        if (f.virt >= 1 && f.budget >= 1 && !p.full) {
+            Map<String, Double> kinds = farm.growthByKind(w, j, f);
+            double total = 0;
+            for (double v : kinds.values()) total += v;
+            while (f.virt >= 1 && f.budget >= 1 && !p.full && total > 0) {
+                String kind = pick(kinds, total);
+                f.virt -= 1;
+                f.budget -= 1;
+                done++;
+                boolean twice = rnd.nextDouble() < spec.twice(w.luck);
+                for (ItemStack it : HandFarm.counted(kind, rnd)) {
+                    if (twice) it.setAmount(it.getAmount() * 2);
+                    if (!keep(w, j, p, it, made)) break;
+                }
+            }
+        }
         return done;
     }
 
-    /** A farm whose chunk was away: the harvests its crops gave in that time (each crop by its own growth), up to the worker's. */
-    private int farmAway(HandStore.Post p, HandStore.Hand h, HandSpec.Job j, HandStore.Bin b, double rate, long dt, Map<String, Long> made) {
-        World w = world(p);
-        if (w == null || core.crops() == null) return 0;
-        double hours = dt / 3_600_000.0;
-        Map<String, Integer> census = new LinkedHashMap<>();
-        int ripeNow = 0;
-        for (int[] c : farmChunks(p, spec.reach(j, h.level))) {
-            core.crops().census(w, c[0], c[1], p.y - REACH_Y, p.y + REACH_Y).forEach((k, v) -> census.merge(k, v, Integer::sum));
-            // the crops that stand ripe now (the scarecrow's catch-up) are that time's growth too: taken for real, not counted twice
-            if (w.isChunkLoaded(c[0], c[1])) ripeNow += core.crops().ripeIn(w.getChunkAt(c[0], c[1]), p.y - REACH_Y, p.y + REACH_Y).size();
-        }
-        Map<String, Double> per = new LinkedHashMap<>();
-        double crops = 0;
-        for (Map.Entry<String, Integer> e : census.entrySet()) {
-            int ages = core.crops().cycleAges(e.getKey());
-            if (ages <= 0) continue;
-            double perHour = e.getValue() * AGES_PER_HOUR / ages;
-            per.put(e.getKey(), perHour);
-            crops += perHour;
-        }
-        double work = rate * hours + p.carry;
-        int n = (int) Math.floor(Math.min(work, Math.max(0, crops * hours - ripeNow)));
-        p.carry = 0;
-        if (n <= 0 || crops <= 0) return 0;
-        int done = 0;
-        outer:
-        for (int i = 0; i < n; i++) {
-            String crop = pick(per, crops);
-            done++;
-            for (ItemStack it : core.crops().rollHarvest(crop, rnd)) {
-                ItemStack copy = it.clone();
-                if (!put(b, j, it)) {
-                    if (copy.getAmount() > it.getAmount()) {
-                        copy.setAmount(copy.getAmount() - it.getAmount());
-                        count(made, copy);
-                    }
-                    break outer;
-                }
-                count(made, copy);
-            }
-        }
-        return done;
+    private static void accrue(HandFarm.Field f, double rate, long to) {
+        if (to <= f.at) return;
+        double cap = Math.max(3, rate / 60.0);
+        if (f.at > 0) f.budget = Math.min(cap, f.budget + rate * (to - f.at) / 3_600_000.0);
+        f.at = to;
     }
 
     private String pick(Map<String, Double> weights, double total) {
@@ -570,173 +747,232 @@ public final class HandModule extends EcoModule {
         return last;
     }
 
-    /** A loaded farm: the ripe crops of its chunks that are loaded, as many as the worker gets to (a few a pass, real blocks). */
-    private int farmHere(HandStore.Post p, HandStore.Hand h, HandSpec.Job j, HandStore.Bin b, double rate, long dt, Map<String, Long> made) {
-        World w = world(p);
-        if (w == null || core.crops() == null) return 0;
-        int perPass = Math.max(PER_PASS, (int) Math.ceil(rate * TICK / 20.0 / 3600 * 2));
-        p.carry = Math.min(Math.max(3, perPass), p.carry + rate * dt / 3_600_000.0);
-        if (p.carry < 1) return 0;
-        List<Block> ripe = new ArrayList<>();
-        for (int[] c : farmChunks(p, spec.reach(j, h.level))) {
-            if (!w.isChunkLoaded(c[0], c[1])) continue;
-            Chunk chunk = w.getChunkAt(c[0], c[1]);
-            ripe.addAll(core.crops().ripeIn(chunk, p.y - REACH_Y, p.y + REACH_Y));
+    /** Takes a ripe target into the 창고 (수완 may double it; never the seeds). */
+    private boolean harvest(HandStore.Worker w, HandSpec.Job j, Place p, HandFarm.Field f, HandFarm.Target t, Map<String, Long> made) {
+        List<ItemStack> got = new ArrayList<>();
+        boolean took = farm.take(t, got::add);
+        farm.drop(f, t);
+        if (!took) return false;
+        f.budget -= 1;
+        boolean twice = rnd.nextDouble() < spec.twice(w.luck);
+        for (ItemStack it : got) {
+            if (twice && !(core.crops() != null && core.crops().seedOnly(it))) it.setAmount(it.getAmount() * 2);
+            if (!keep(w, j, p, it, made)) break;
         }
-        if (ripe.isEmpty()) {
-            p.carry = Math.min(p.carry, 1);   // nothing ripe: it waits (no saving up)
-            return 0;
-        }
-        java.util.Collections.shuffle(ripe, rnd);
-        int done = 0;
-        boolean[] room = {true};
-        for (Block crop : ripe) {
-            if (done >= perPass || p.carry < 1 || !room[0]) break;
-            boolean took = core.crops().harvestBy(crop, it -> {
-                ItemStack copy = it.clone();
-                if (!room[0] || !put(b, j, it)) {
-                    room[0] = false;
-                    return;
-                }
-                count(made, copy);
-            });
-            if (!took) continue;
-            done++;
-            p.carry -= 1;
-            walkTo(p, crop);
-        }
-        return done;
+        return true;
     }
 
-    // ------------------------------------------------------------------------------------------ the worker at work (seen)
-
-    private Furniture furniture(UUID id) {
-        Entity e = Bukkit.getEntity(id);
-        return e instanceof ItemDisplay d ? core.furniture().fromDisplay(d).orElse(null) : null;
+    private boolean keep(HandStore.Worker w, HandSpec.Job j, Place p, ItemStack it, Map<String, Long> made) {
+        ItemStack copy = it.clone();
+        int amount = it.getAmount();
+        boolean all = put(p.bin, j, w, it);
+        int in = all ? amount : amount - it.getAmount();
+        if (in > 0) made.merge(Items.key(copy), (long) in, Long::sum);
+        if (!all) p.full = true;
+        return all;
     }
 
-    /** Where the worker stands: a step in front of the post (its front faces the player who placed it). */
-    private Location stand(HandStore.Post p) {
-        Furniture f = furniture(p.id);
-        World w = world(p);
-        if (f == null || w == null) return null;
-        float x = MINE.equals(p.job) ? 16 : 8;
-        Location at = core.furniture().modelPoint(f, new org.joml.Vector3f(x, 0, FISH.equals(p.job) ? 8 : -10));
-        if (FISH.equals(p.job)) {
-            org.bukkit.util.Vector to = new org.bukkit.util.Vector(p.wx + 0.5, p.wy + 0.5, p.wz + 0.5).subtract(at.toVector());
-            at.setDirection(to);
-            at.setPitch(10);
-        } else {
-            Location front = core.furniture().modelPoint(f, new org.joml.Vector3f(x, 0, MINE.equals(p.job) ? 40 : -40));
-            at.setDirection(front.toVector().subtract(at.toVector()));
-            at.setPitch(MINE.equals(p.job) ? 10 : 0);
+    /**
+     * The actor's harvest (a player is near and sees it): the target it walked to, if the worker may take one now (its time
+     * allows: the same pace as when nobody looks). False if not.
+     */
+    boolean harvestLive(HandStore.Worker w, HandFarm.Target t) {
+        HandSpec.Job j = job(w.job);
+        if (j == null || w.resting || w.workLeft <= 0) return false;
+        Place p = place(w, j);
+        if (p.blocker != null) return false;
+        HandFarm.Field f = farm.field(w);
+        double rate = spec.perHour(j, w.speed);
+        accrue(f, rate, now());
+        if (f.budget < 1) return false;
+        Map<String, Long> made = new LinkedHashMap<>();
+        if (!harvest(w, j, p, f, t, made)) return false;
+        spend(w, j, 3_600_000.0 / Math.max(1e-9, rate));
+        if (w.workLeft <= 0) {
+            rest(w, now());
+            store.save(w);
         }
-        at.setY(Math.floor(at.getY() + 0.01));
-        return at;
-    }
-
-    private boolean someoneNear(HandStore.Post p, World w) {
-        double r2 = SHOW * SHOW;
-        for (Player pl : w.getPlayers()) {
-            Location l = pl.getLocation();
-            double dx = l.getX() - p.x, dz = l.getZ() - p.z;
-            if (dx * dx + dz * dz <= r2) return true;
+        dirty.add(w.id);
+        if (!made.isEmpty()) {
+            store.save(p.bin);
+            if (eco.work() != null) eco.work().automated(w.owner, made);
         }
-        return false;
+        return true;
     }
 
-    private static Material tool(String job) {
-        return FISH.equals(job) ? Material.FISHING_ROD : MINE.equals(job) ? Material.IRON_PICKAXE : Material.WOODEN_HOE;
+    /** May the actor take a harvest now (its pace)? */
+    boolean mayHarvest(HandStore.Worker w) {
+        HandSpec.Job j = job(w.job);
+        if (j == null || w.resting || w.workLeft <= 0) return false;
+        HandFarm.Field f = farm.field(w);
+        accrue(f, spec.perHour(j, w.speed), now());
+        return f.budget >= 1;
     }
 
-    /** Shows the worker of a post while a player is near (one mannequin a post, never saved), else takes it away. */
-    private void show(HandStore.Post p) {
-        World w = world(p);
-        HandStore.Hand h = handAt(p);
-        HandSpec.Job j = job(p.job);
-        if (w == null || h == null || j == null || !someoneNear(p, w)) {
-            hide(p.id);
+    // ------------------------------------------------------------------------------------------ a new worker
+
+    /** A contract used on a 숙소: the work's worker comes to live there. Null, or a message key why not. */
+    private String contract(Player p, HandStore.Dorm d, HandSpec.Job j, ItemStack hand) {
+        if (!spec.open()) return "hand.soon";
+        if (!d.owner().equals(p.getUniqueId())) return "hand.contract-own-dorm";
+        if (store.of(d.owner(), j.id()) != null) return "hand.contract-have";
+        hand.setAmount(hand.getAmount() - 1);
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        String surname = spec.surnames().get(r.nextInt(spec.surnames().size()));
+        String name = Lang.raw("hand.name").replace("{surname}", surname);
+        HandStore.Worker w = store.add(d.owner(), j.id(), name, r.nextInt(Math.max(1, j.looks().size())), now());
+        w.dorm = d.id();
+        w.workLeft = workMs(w);
+        w.last = now();
+        store.save(w);
+        eco.getLogger().info("[일꾼] " + p.getName() + " 님이 " + j.name() + " 계약서로 " + w.name + " (#" + w.id + ")");
+        p.sendMessage(Lang.msg("hand.hired." + j.id(), "name", w.name, "job", j.name(), "bin", Lang.raw("hand.bin." + j.id()),
+                "near", spec.near()));
+        p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_CELEBRATE, 0.8f, 1.1f);
+        p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.5f, 1.4f);
+        Location at = new Location(p.getWorld(), d.x() + 0.5, d.y() + 1.5, d.z() + 0.5);
+        p.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, at, 24, 1.0, 0.8, 1.0, 0);
+        if (FISH.equals(j.id())) water(w, now());
+        return null;
+    }
+
+    /** The owner's workers with no 숙소 move into this one. */
+    private List<HandStore.Worker> homeless(HandStore.Dorm d) {
+        List<HandStore.Worker> moved = new ArrayList<>();
+        for (HandStore.Worker w : store.of(d.owner())) {
+            if (store.dorm(w.dorm) != null) continue;
+            settle(w, now());
+            w.dorm = d.id();
+            w.water = null;
+            waterTry.remove(w.id);
+            store.save(w);
+            moved.add(w);
+        }
+        return moved;
+    }
+
+    /** Moves a worker into another 숙소 of its owner's. */
+    void moveTo(HandStore.Worker w, HandStore.Dorm d) {
+        settle(w, now());
+        show.forget(w);
+        w.dorm = d.id();
+        w.water = null;
+        waterTry.remove(w.id);
+        store.save(w);
+    }
+
+    // ------------------------------------------------------------------------------------------ 범위 말뚝
+
+    ItemStack stake(HandStore.Worker w) {
+        ItemStack it = Items.create(spec.stake(), 1).orElse(new ItemStack(Material.STICK));
+        it.editMeta(m -> {
+            m.getPersistentDataContainer().set(STAKE_FOR, PersistentDataType.LONG, w.id);
+            List<Component> lore = new ArrayList<>(m.hasLore() && m.lore() != null ? m.lore() : List.of());
+            lore.add(Lang.item("hand.stake-for", "name", w.name));
+            m.lore(lore);
+        });
+        return it;
+    }
+
+    private static Long stakeOf(ItemStack it) {
+        if (it == null || it.isEmpty() || !it.hasItemMeta()) return null;
+        return it.getItemMeta().getPersistentDataContainer().get(STAKE_FOR, PersistentDataType.LONG);
+    }
+
+    /** Gives the 범위 말뚝 of a worker (one at a time). */
+    void giveStake(Player p, HandStore.Worker w) {
+        for (ItemStack it : p.getInventory().getContents()) {
+            Long id = stakeOf(it);
+            if (id != null && id == w.id) {
+                HudModule.flash(p, Lang.mm("hand.stake-have"));
+                return;
+            }
+        }
+        for (ItemStack left : Items.give(p, stake(w))) p.getWorld().dropItemNaturally(p.getLocation(), left);
+        p.sendMessage(Lang.msg("hand.stake-given", "name", w.name));
+        p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.6f, 1.2f);
+    }
+
+    @EventHandler(priority = EventPriority.LOW)
+    public void onStake(PlayerInteractEvent e) {
+        if (e.getHand() != EquipmentSlot.HAND) return;
+        Player p = e.getPlayer();
+        ItemStack hand = p.getInventory().getItemInMainHand();
+        Long id = stakeOf(hand);
+        if (id == null) {
+            contractHint(e, p, hand);
             return;
         }
-        Mannequin m = shown.get(p.id);
-        if (m != null && m.isValid()) return;
-        Location at = stand(p);
-        if (at == null) return;
-        String label = Lang.raw("hand.label").replace("{name}", h.name).replace("{job}", j.name()).replace("{level}", String.valueOf(h.level));
-        Mannequin made = StaffModule.mannequin(at, j.look(h.look), label, eco.getLogger());
-        made.getEquipment().setItemInMainHand(new ItemStack(tool(p.job)));
-        shown.put(p.id, made);
+        e.setCancelled(true);
+        HandStore.Worker w = store.worker(id);
+        if (w == null || !w.owner.equals(p.getUniqueId()) || !FARM.equals(w.job)) {
+            hand.setAmount(0);
+            HudModule.flash(p, Lang.mm("hand.stake-dead"));
+            return;
+        }
+        Action a = e.getAction();
+        if ((a == Action.RIGHT_CLICK_AIR || a == Action.RIGHT_CLICK_BLOCK) && p.isSneaking()) {
+            hand.setAmount(0);
+            corners.remove(p.getUniqueId());
+            p.sendMessage(Lang.msg("hand.stake-away"));
+            p.playSound(p.getLocation(), Sound.ITEM_ARMOR_EQUIP_LEATHER, 0.6f, 1.2f);
+            return;
+        }
+        Block b = e.getClickedBlock();
+        if (b == null || (a != Action.LEFT_CLICK_BLOCK && a != Action.RIGHT_CLICK_BLOCK)) return;
+        Corner first = corners.get(p.getUniqueId());
+        if (first == null || first.worker() != w.id || !first.world().equals(b.getWorld().getName())) {
+            corners.put(p.getUniqueId(), new Corner(w.id, b.getWorld().getName(), b.getX(), b.getY(), b.getZ()));
+            p.playSound(b.getLocation(), Sound.BLOCK_WOOD_PLACE, 0.8f, 1.3f);
+            show.corner(p, b);
+            HudModule.flash(p, Lang.mm("hand.stake-first", "x", b.getX(), "y", b.getY(), "z", b.getZ()));
+            return;
+        }
+        if (first.x() == b.getX() && first.y() == b.getY() && first.z() == b.getZ()) return;   // the same block again
+        corners.remove(p.getUniqueId());
+        HandStore.Zone z = new HandStore.Zone(b.getWorld().getName(), first.x(), Math.min(first.y(), b.getY()) - 1, first.z(), b.getX(),
+                Math.max(first.y(), b.getY()) + 2, b.getZ());
+        String no = zoneProblem(p, w, z, b.getWorld());
+        if (no != null) {
+            p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.6f, 1.2f);
+            p.sendMessage(Lang.msg(no));
+            return;
+        }
+        w.zones.add(z);
+        store.save(w);
+        farm.forget(w.id);
+        show.border(p, List.of(z), 10);
+        p.playSound(b.getLocation(), Sound.BLOCK_WOOD_PLACE, 0.8f, 0.9f);
+        p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.6f, 1.1f);
+        p.sendMessage(Lang.msg("hand.zone-set", "name", w.name, "w", z.x2 - z.x1 + 1, "d", z.z2 - z.z1 + 1, "n", w.zones.size()));
     }
 
-    private void hide(UUID post) {
-        Mannequin m = shown.remove(post);
-        if (m != null && m.isValid()) m.remove();
+    /** A 범위 must lie in the build world on land its owner may use (every chunk of it). */
+    private String zoneProblem(Player p, HandStore.Worker w, HandStore.Zone z, World world) {
+        if (bypass(p)) return null;
+        WorldRules.Kind kind = core.worlds() == null ? WorldRules.Kind.OTHER : core.worlds().kind(world);
+        if (kind != WorldRules.Kind.BUILD) return "hand.zone-build";
+        for (int cx = z.x1 >> 4; cx <= z.x2 >> 4; cx++) {
+            for (int cz = z.z1 >> 4; cz <= z.z2 >> 4; cz++) {
+                int x = Math.clamp((cx << 4) + 8, z.x1, z.x2), zz = Math.clamp((cz << 4) + 8, z.z1, z.z2);
+                Land land = eco.land().at(new Location(world, x, z.y1, zz));
+                if (land == null || !land.allows(w.owner)) return "hand.zone-land";
+            }
+        }
+        return null;
     }
 
-    private void hideAll() {
-        for (UUID id : List.copyOf(shown.keySet())) hide(id);
-    }
-
-    /** The farm worker steps beside the crop it just took and swings. */
-    private void walkTo(HandStore.Post p, Block crop) {
-        Mannequin m = shown.get(p.id);
-        if (m == null || !m.isValid()) return;
-        Location at = crop.getLocation().add(0.5, 0, 0.5);
-        Location from = m.getLocation();
-        org.bukkit.util.Vector step = from.toVector().subtract(at.toVector()).setY(0);
-        if (step.lengthSquared() < 1e-4) step = new org.bukkit.util.Vector(1, 0, 0);
-        at.add(step.normalize().multiply(0.9));
-        at.setDirection(crop.getLocation().add(0.5, 0, 0.5).toVector().subtract(at.toVector()));
-        at.setPitch(35);
-        m.teleport(at);
-        m.swingMainHand();
-    }
-
-    /** The fishing worker's catch: a splash at its float and a swing (a rare one sparkles). */
-    private void splash(HandStore.Post p, boolean rare) {
-        Mannequin m = shown.get(p.id);
-        World w = world(p);
-        if (m == null || !m.isValid() || w == null) return;
-        Location water = new Location(w, p.wx + 0.5, p.wy + 0.9, p.wz + 0.5);
-        m.swingMainHand();
-        w.spawnParticle(Particle.SPLASH, water, 12, 0.3, 0.05, 0.3, 0.1);
-        w.playSound(water, Sound.ENTITY_FISHING_BOBBER_SPLASH, 0.5f, 1.0f);
-        if (rare) w.spawnParticle(Particle.HAPPY_VILLAGER, water.add(0, 0.4, 0), 8, 0.3, 0.3, 0.3, 0);
-    }
-
-    /** The mining worker comes up with its ores: a swing at the mouth of the shaft, stone dust, a gem's sparkle. */
-    private void dig(HandStore.Post p, boolean gem) {
-        Mannequin m = shown.get(p.id);
-        World w = world(p);
-        Furniture f = furniture(p.id);
-        if (m == null || !m.isValid() || w == null || f == null) return;
-        Location mouth = core.furniture().modelPoint(f, new org.joml.Vector3f(16, 8, 6));
-        m.swingMainHand();
-        w.spawnParticle(Particle.BLOCK, mouth, 14, 0.4, 0.4, 0.2, 0.1, Material.STONE.createBlockData());
-        w.playSound(mouth, Sound.BLOCK_STONE_BREAK, 0.5f, 0.9f);
-        if (gem) w.spawnParticle(Particle.HAPPY_VILLAGER, mouth, 8, 0.4, 0.4, 0.3, 0);
-    }
-
-    @EventHandler
-    public void onChunkLoad(ChunkLoadEvent e) {
-        String w = e.getWorld().getName();
-        int cx = e.getChunk().getX(), cz = e.getChunk().getZ();
-        HandStore.Post p = store.postIn(w, cx, cz);
-        if (p == null) return;
-        // after the scarecrow's catch-up (a tick after the load): the crops show what grew
-        Bukkit.getScheduler().runTaskLater(eco, () -> {
-            if (loaded(p) && store.post(p.id) != null) settle(p);
-        }, 2L);
+    /** A 계약서 used anywhere but on a 숙소: where to use it. */
+    private void contractHint(PlayerInteractEvent e, Player p, ItemStack hand) {
+        if (hand == null || hand.isEmpty()) return;
+        if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+        if (spec.byContract(Items.key(hand)) == null) return;
+        HudModule.flash(p, Lang.mm("hand.contract-where"));
     }
 
     @EventHandler
-    public void onChunkUnload(ChunkUnloadEvent e) {
-        HandStore.Post p = store.postIn(e.getWorld().getName(), e.getChunk().getX(), e.getChunk().getZ());
-        if (p == null) return;
-        settle(p);
-        hide(p.id);
-        store.save(p);
-        dirty.remove(p.id);
+    public void onQuit(PlayerQuitEvent e) {
+        corners.remove(e.getPlayer().getUniqueId());
     }
 
     // ------------------------------------------------------------------------------------------ placing · breaking
@@ -745,22 +981,21 @@ public final class HandModule extends EcoModule {
         return item.furniture() == null ? null : item.furniture().behavior();
     }
 
-    private HandSpec.Job postJob(String behavior) {
-        for (HandSpec.Job j : spec.jobs().values()) if (postBehavior(j).equals(behavior)) return j;
-        return null;
-    }
-
     private HandSpec.Job binJob(String behavior) {
         for (HandSpec.Job j : spec.jobs().values()) if (binBehavior(j).equals(behavior)) return j;
         return null;
     }
 
-    private static boolean bypass(Player p) {
+    private boolean ours(String behavior) {
+        return DORM_BEHAVIOR.equals(behavior) || ENTRANCE_BEHAVIOR.equals(behavior) || binJob(behavior) != null;
+    }
+
+    static boolean bypass(Player p) {
         return p.hasPermission("stsv.economy.land.bypass");
     }
 
     /** Its owner, the people of the land it stands on, an operator. */
-    private boolean mayUse(Player p, UUID owner, Location at) {
+    boolean mayUse(Player p, UUID owner, Location at) {
         if (p.getUniqueId().equals(owner) || bypass(p)) return true;
         Land land = eco.land().at(at);
         return land != null && land.allows(p.getUniqueId());
@@ -776,61 +1011,34 @@ public final class HandModule extends EcoModule {
         return null;
     }
 
-    /** The water a fishing spot fishes: the nearest water block around it (a step out and one down), or null. */
-    static Block waterNear(Block anchor) {
-        Block best = null;
-        double bestD = Double.MAX_VALUE;
-        for (int dy = -2; dy <= 0; dy++) for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) {
-            Block b = anchor.getRelative(dx, dy, dz);
-            if (b.getType() != Material.WATER) continue;
-            double d = dx * dx + dz * dz + dy * dy * 0.5;
-            if (d < bestD) {
-                bestD = d;
-                best = b;
-            }
-        }
-        return best;
-    }
-
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onPlace(FurniturePlaceEvent e) {
-        String behavior = behaviorOf(e.getFurniture().item());
-        HandSpec.Job post = postJob(behavior), bin = binJob(behavior);
-        if (post == null && bin == null) return;
-        Player p = e.getPlayer();
-        Block anchor = e.getFurniture().location().getBlock();
-        String no = whereProblem(p, anchor);
-        if (no == null && post != null && store.postIn(anchor.getWorld().getName(), anchor.getX() >> 4, anchor.getZ() >> 4) != null) {
-            no = "hand.post-chunk";
-        }
-        if (no == null && bin != null && store.binIn(anchor.getWorld().getName(), anchor.getX() >> 4, anchor.getZ() >> 4) != null) {
-            no = "hand.bin-chunk";
-        }
-        if (no == null && post != null && FISH.equals(post.id()) && waterNear(anchor) == null) no = "hand.post-water";
+        if (!ours(behaviorOf(e.getFurniture().item()))) return;
+        String no = whereProblem(e.getPlayer(), e.getFurniture().location().getBlock());
         if (no != null) {
             e.setCancelled(true);
-            HudModule.flash(p, Lang.mm(no));
+            HudModule.flash(e.getPlayer(), Lang.mm(no));
         }
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onBreak(FurnitureBreakEvent e) {
         String behavior = behaviorOf(e.getFurniture().item());
-        HandSpec.Job post = postJob(behavior), bin = binJob(behavior);
-        if (post == null && bin == null) return;
+        if (!ours(behavior)) return;
         UUID id = e.getFurniture().display().getUniqueId();
         Player p = e.getPlayer();
-        UUID owner = post != null ? (store.post(id) == null ? null : store.post(id).owner) : (store.bin(id) == null ? null : store.bin(id).owner);
+        UUID owner = DORM_BEHAVIOR.equals(behavior) ? (store.dorm(id) == null ? null : store.dorm(id).owner())
+                : ENTRANCE_BEHAVIOR.equals(behavior) ? (store.entrance(id) == null ? null : store.entrance(id).owner())
+                : store.bin(id) == null ? null : store.bin(id).owner;
         if (owner != null && !mayUse(p, owner, e.getFurniture().location())) {
             e.setCancelled(true);
             HudModule.flash(p, Lang.mm("hand.not-yours", "owner", Players.name(owner)));
             return;
         }
-        if (bin != null) {
-            HandStore.Bin b = store.bin(id);
-            if (b == null) return;
-            HandStore.Post at = postOf(b);
-            if (at != null && loaded(at)) settle(at);
+        HandStore.Bin b = store.bin(id);
+        if (b != null) {
+            HandStore.Worker w = workerOf(b);
+            if (w != null) settle(w, now());
             if (!b.empty()) {
                 e.setCancelled(true);
                 HudModule.flash(p, Lang.mm("hand.bin-not-empty"));
@@ -838,126 +1046,117 @@ public final class HandModule extends EcoModule {
         }
     }
 
-    /** Puts the owner's worker of this work at a post (it leaves the post it was at). */
-    private void assign(HandStore.Hand h, HandStore.Post p) {
-        HandStore.Post was = store.post(h.post);
-        if (was != null) {
-            settle(was);
-            hide(was.id);
-        }
-        settle(p);
-        HandStore.Hand other = store.at(p.id);
-        if (other != null && other != h) {
-            other.post = null;
-            store.save(other);
-        }
-        hide(p.id);
-        h.post = p.id;
-        store.save(h);
-        p.last = now();
-        p.carry = 0;
-        store.save(p);
-        show(p);
+    Furniture furniture(UUID id) {
+        Entity e = Bukkit.getEntity(id);
+        return e instanceof ItemDisplay d ? core.furniture().fromDisplay(d).orElse(null) : null;
     }
 
-    private final class PostBehavior implements FurnitureBehavior {
-        private final HandSpec.Job job;
-
-        PostBehavior(HandSpec.Job job) {
-            this.job = job;
-        }
-
+    private final class DormBehavior implements FurnitureBehavior {
         @Override
         public void onPlace(Player player, Furniture furniture, ItemStack from) {
             Block b = furniture.location().getBlock();
-            String habitat = null;
-            int wx = b.getX(), wy = b.getY(), wz = b.getZ();
-            if (FISH.equals(job.id())) {
-                Block water = waterNear(b);
-                if (water != null) {
-                    wx = water.getX();
-                    wy = water.getY();
-                    wz = water.getZ();
-                    habitat = habitatAt(water);
-                }
-            }
-            HandStore.Post p = new HandStore.Post(furniture.display().getUniqueId(), job.id(), player.getUniqueId(), b.getWorld().getName(),
-                    b.getWorld().getUID(), b.getX(), b.getY(), b.getZ(), habitat, wx, wy, wz, now());
-            if (FARM.equals(job.id()) && core.crops() != null && core.crops().scarecrows() != null) {
-                p.scarecrow = core.crops().scarecrows().add(p.world, p.x, p.y, p.z, p.owner);
-            }
-            store.save(p);
-            player.playSound(furniture.location(), Sound.BLOCK_WOOD_PLACE, 0.8f, 1.0f);
-            HandStore.Bin bin = binOf(p);
-            String water = habitat == null ? "" : habitatName(habitat);
-            player.sendMessage(Lang.msg("hand.post-placed." + job.id(), "water", water, "bin", Lang.raw("hand.bin." + job.id())));
-            if (bin == null) player.sendMessage(Lang.msg("hand.post-no-bin", "bin", Lang.raw("hand.bin." + job.id())));
-            // the owner's worker of this work with nowhere to work starts here
-            HandStore.Hand h = store.of(player.getUniqueId(), job.id());
-            if (h != null && store.post(h.post) == null) {
-                assign(h, p);
-                player.sendMessage(Lang.msg("hand.assigned", "name", h.name, "job", job.name(), "level", h.level));
-            }
+            HandStore.Dorm d = new HandStore.Dorm(furniture.display().getUniqueId(), player.getUniqueId(), b.getWorld().getName(),
+                    b.getWorld().getUID(), b.getX(), b.getY(), b.getZ(), furniture.display().getYaw());
+            store.save(d);
+            player.playSound(furniture.location(), Sound.BLOCK_WOOD_PLACE, 0.8f, 0.9f);
+            List<HandStore.Worker> moved = homeless(d);
+            if (moved.isEmpty()) player.sendMessage(Lang.msg("hand.dorm-placed", "near", spec.near()));
+            else for (HandStore.Worker w : moved) player.sendMessage(Lang.msg("hand.dorm-moved-in", "name", w.name, "job", jobName(w)));
         }
 
         @Override
         public void onInteract(Player player, Furniture furniture) {
-            HandStore.Post p = store.post(furniture.display().getUniqueId());
-            if (p == null) {
-                HudModule.flash(player, Lang.mm("hand.post-lost"));
+            HandStore.Dorm d = store.dorm(furniture.display().getUniqueId());
+            if (d == null) {
+                HudModule.flash(player, Lang.mm("hand.lost"));
                 return;
             }
-            if (!mayUse(player, p.owner, furniture.location())) {
-                HudModule.flash(player, Lang.mm("hand.not-yours", "owner", Players.name(p.owner)));
+            if (!mayUse(player, d.owner(), furniture.location())) {
+                HudModule.flash(player, Lang.mm("hand.not-yours", "owner", Players.name(d.owner())));
                 return;
             }
-            settle(p);
-            openPost(player, p);
+            ItemStack hand = player.getInventory().getItemInMainHand();
+            HandSpec.Job j = hand.isEmpty() ? null : spec.byContract(Items.key(hand));
+            if (j != null) {
+                String no = contract(player, d, j, hand);
+                if (no != null) {
+                    player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.6f, 1.2f);
+                    HudModule.flash(player, Lang.mm(no, "job", j.name()));
+                }
+                return;
+            }
+            if (!spec.open()) {
+                HudModule.flash(player, Lang.mm("hand.soon"));
+                return;
+            }
+            for (HandStore.Worker w : store.in(d.id())) settle(w, now());
+            menus.openDorm(player, d);
         }
 
         @Override
         public void onBreak(Player player, Furniture furniture) {
-            HandStore.Post p = store.post(furniture.display().getUniqueId());
-            if (p == null) return;
-            if (loaded(p)) settle(p);
-            HandStore.Hand h = store.at(p.id);
-            if (h != null) {
-                h.post = null;
-                store.save(h);
+            HandStore.Dorm d = store.removeDorm(furniture.display().getUniqueId());
+            if (d == null) return;
+            List<String> names = new ArrayList<>();
+            for (HandStore.Worker w : store.in(d.id())) {
+                settle(w, now());
+                show.forget(w);
+                w.dorm = null;
+                store.save(w);
+                names.add(w.name);
             }
-            if (p.scarecrow && core.crops() != null && core.crops().scarecrows() != null) {
-                core.crops().scarecrows().removeAt(p.world, p.x, p.y, p.z);
-            }
-            hide(p.id);
-            store.removePost(p.id);
-            dirty.remove(p.id);
+            show.dormGone(d.id());
+            if (!names.isEmpty()) player.sendMessage(Lang.msg("hand.dorm-broken", "names", String.join(", ", names)));
         }
     }
 
-    /** The water at this block (fish.yml habitat), as a 통발's: underground where its surface sees no sky. */
-    static String habitatAt(Block b) {
-        Block top = b;
-        for (int i = 0; i < 64 && top.getRelative(org.bukkit.block.BlockFace.UP).getType() == Material.WATER; i++) {
-            top = top.getRelative(org.bukkit.block.BlockFace.UP);
+    private final class EntranceBehavior implements FurnitureBehavior {
+        @Override
+        public void onPlace(Player player, Furniture furniture, ItemStack from) {
+            Block b = furniture.location().getBlock();
+            store.save(new HandStore.Entrance(furniture.display().getUniqueId(), player.getUniqueId(), b.getWorld().getName(),
+                    b.getWorld().getUID(), b.getX(), b.getY(), b.getZ()));
+            player.playSound(furniture.location(), Sound.BLOCK_STONE_PLACE, 0.8f, 0.8f);
+            player.sendMessage(Lang.msg("hand.entrance-placed", "near", spec.near()));
         }
-        World w = b.getWorld();
-        boolean underground = top.getLightFromSky() == 0 && top.getY() < w.getSeaLevel() - 8;
-        return FishSpec.habitat(b.getBiome().getKey().asString(), underground);
+
+        @Override
+        public void onInteract(Player player, Furniture furniture) {
+            HandStore.Entrance e = store.entrance(furniture.display().getUniqueId());
+            if (e == null) {
+                HudModule.flash(player, Lang.mm("hand.lost"));
+                return;
+            }
+            if (!mayUse(player, e.owner(), furniture.location())) {
+                HudModule.flash(player, Lang.mm("hand.not-yours", "owner", Players.name(e.owner())));
+                return;
+            }
+            HandStore.Worker w = store.of(e.owner(), MINE);
+            if (w == null) {
+                HudModule.flash(player, Lang.mm("hand.entrance-nobody"));
+                return;
+            }
+            settle(w, now());
+            menus.openWorker(player, w);
+        }
+
+        @Override
+        public void onBreak(Player player, Furniture furniture) {
+            HandStore.Entrance e = store.removeEntrance(furniture.display().getUniqueId());
+            if (e == null) return;
+            HandStore.Worker w = store.of(e.owner(), MINE);
+            if (w != null) show.forget(w);
+        }
     }
 
-    private String habitatName(String habitat) {
-        FishSpec.Group g = eco.fishing() == null ? null : eco.fishing().spec().groups().get(habitat);
-        return g == null ? habitat : g.name();
-    }
-
-    private NamespacedKey model(HandSpec.Job j, int tier) {
+    NamespacedKey binModel(HandSpec.Job j, int tier) {
         String base = j.bin().contains(":") ? j.bin().substring(j.bin().indexOf(':') + 1) : j.bin();
         return new NamespacedKey("economy", "model/" + base + "_" + Math.clamp(tier, 0, HandSpec.MAX_TIER));
     }
 
-    private void looks(HandStore.Bin b, HandSpec.Job j) {
+    void binLooks(HandStore.Bin b, HandSpec.Job j) {
         Furniture f = furniture(b.id);
-        if (f != null) core.furniture().setModel(f, model(j, b.tier));
+        if (f != null) core.furniture().setModel(f, binModel(j, b.tier));
     }
 
     private final class BinBehavior implements FurnitureBehavior {
@@ -975,26 +1174,26 @@ public final class HandModule extends EcoModule {
             HandStore.Bin bin = new HandStore.Bin(furniture.display().getUniqueId(), job.id(), player.getUniqueId(), b.getWorld().getName(),
                     b.getWorld().getUID(), b.getX(), b.getY(), b.getZ(), tier == null ? 0 : Math.clamp(tier, 0, HandSpec.MAX_TIER));
             store.save(bin);
-            core.furniture().setModel(furniture, model(job, bin.tier));
+            core.furniture().setModel(furniture, binModel(job, bin.tier));
             player.playSound(furniture.location(), Sound.BLOCK_BARREL_CLOSE, 0.8f, 1.0f);
             player.sendMessage(Lang.msg("hand.bin-placed", "bin", Lang.raw("hand.bin." + job.id()), "tier", tierName(bin.tier),
-                    "hours", one(spec.keepHours(bin.tier))));
+                    "hours", one(spec.keepHours(bin.tier)), "near", spec.near()));
         }
 
         @Override
         public void onInteract(Player player, Furniture furniture) {
             HandStore.Bin b = store.bin(furniture.display().getUniqueId());
             if (b == null) {
-                HudModule.flash(player, Lang.mm("hand.post-lost"));
+                HudModule.flash(player, Lang.mm("hand.lost"));
                 return;
             }
             if (!mayUse(player, b.owner, furniture.location())) {
                 HudModule.flash(player, Lang.mm("hand.not-yours", "owner", Players.name(b.owner)));
                 return;
             }
-            HandStore.Post p = postOf(b);
-            if (p != null) settle(p);
-            openBin(player, b);
+            HandStore.Worker w = workerOf(b);
+            if (w != null) settle(w, now());
+            menus.openBin(player, b);
         }
 
         @Override
@@ -1007,7 +1206,7 @@ public final class HandModule extends EcoModule {
                 List<Component> lore = meta.hasLore() ? new ArrayList<>(meta.lore()) : new ArrayList<>();
                 lore.add(Lang.item("hand.bin-tier-lore", "tier", tierName(tier), "hours", one(spec.keepHours(tier))));
                 meta.lore(lore);
-                meta.setItemModel(model(job, tier));
+                meta.setItemModel(binModel(job, tier));
             });
             return item;
         }
@@ -1027,6 +1226,11 @@ public final class HandModule extends EcoModule {
         return Lang.raw("hand.tier." + Math.clamp(tier, 0, HandSpec.MAX_TIER));
     }
 
+    String jobName(HandStore.Worker w) {
+        HandSpec.Job j = job(w.job);
+        return j == null ? w.job : j.name();
+    }
+
     static String one(double v) {
         return v == Math.rint(v) ? String.valueOf((long) v) : String.format(java.util.Locale.ROOT, "%.1f", v);
     }
@@ -1035,760 +1239,28 @@ public final class HandModule extends EcoModule {
         return String.format(java.util.Locale.ROOT, "%,d", n);
     }
 
-    /** Hours of work until a 창고 is full at this rate. */
-    String untilFull(HandStore.Bin b, HandSpec.Job j, double rate) {
-        if (rate <= 0) return "-";
-        return one(Math.round(Math.max(0, capacity(b, j) - b.count()) / Math.max(0.01, j.unit()) / rate * 10) / 10.0);
-    }
-
-    /** "시간당 약 1,200번 수확" of a work at a rate. */
-    private String rateText(HandSpec.Job j, double rate) {
-        return Lang.raw("hand.rate." + j.id()).replace("{n}", count(Math.round(rate)));
-    }
-
-    /** What a level adds at a work: the 3×3 chunks, the rare bites, the depths. */
-    private List<Component> perk(HandSpec.Job j, int level) {
-        List<Component> out = new ArrayList<>();
-        switch (j.id()) {
-            case FARM -> out.add(Lang.item(spec.reach(j, level) > 0 ? "hand.perk-farm-wide" : "hand.perk-farm-one",
-                    "level", j.wideLevel()));
-            case FISH -> out.add(Lang.item("hand.perk-fish", "rare", one(Math.round(spec.rare(j, level) * 1000) / 10.0)));
-            case MINE -> {
-                StringBuilder open = new StringBuilder();
-                for (HandSpec.Depth d : spec.open(j, level)) {
-                    if (!open.isEmpty()) open.append(" · ");
-                    open.append(d.name());
-                }
-                out.add(Lang.item("hand.perk-mine", "depths", open.toString()));
-            }
-            default -> { }
-        }
-        return out;
-    }
-
-    /** A worker as a card: its face at its work, its level and the bar to the next, where it works. */
-    ItemStack card(HandStore.Hand h, HandSpec.Job j) {
-        ItemStack it = head(j.look(h.look));
-        List<Component> lore = new ArrayList<>();
-        double need = spec.need(h.level);
-        if (need <= 0) lore.add(Lang.item("hand.card-level-max", "job", j.name(), "level", h.level));
-        else lore.add(Lang.item("hand.card-level", "job", j.name(), "level", h.level, "xp", one(Math.min(need, Math.floor(h.xp * 10) / 10)),
-                "need", one(need)));
-        lore.add(Lang.item("hand.card-rate", "rate", rateText(j, rate(h, j))));
-        lore.addAll(perk(j, h.level));
-        HandStore.Post at = store.post(h.post);
-        if (at == null) lore.add(Lang.item("hand.card-idle", "post", Lang.raw("hand.post." + j.id())));
-        else lore.add(Lang.item("hand.card-post", "post", Lang.raw("hand.post." + j.id()), "x", at.x, "y", at.y, "z", at.z));
-        it.editMeta(m -> {
-            m.itemName(Lang.item("hand.card-name", "name", h.name));
-            m.lore(lore);
-            m.setMaxStackSize(1);
-        });
-        return it;
-    }
-
-    static ItemStack head(String skin) {
-        ItemStack it = new ItemStack(Material.PLAYER_HEAD);
-        if (skin == null || skin.isBlank()) return it;
-        boolean slim = skin.endsWith(" slim");
-        String key = slim ? skin.substring(0, skin.length() - 5).trim() : skin.trim();
-        try {
-            it.setData(io.papermc.paper.datacomponent.DataComponentTypes.PROFILE, io.papermc.paper.datacomponent.item.ResolvableProfile
-                    .resolvableProfile().skinPatch(sp -> sp.body(net.kyori.adventure.key.Key.key(key))
-                            .model(slim ? org.bukkit.profile.PlayerTextures.SkinModel.SLIM : org.bukkit.profile.PlayerTextures.SkinModel.CLASSIC)).build());
-        } catch (RuntimeException e) {
-            // a bad key in hands.yml: a plain head
-        }
-        return it;
-    }
-
-    // ------------------------------------------------------------------------------------------ /직원
-
-    /** /직원: first the choice between the company's staff and the workers. */
-    public void choose(Player p) {
-        core.menus().open(p, CHOOSE, new ChooseMenu());
-    }
-
-    public void openList(Player p) {
-        core.menus().open(p, LIST, new ListMenu());
-    }
-
-    void openPost(Player p, HandStore.Post post) {
-        core.menus().open(p, POST, new PostMenu(post.id));
-    }
-
-    void openBin(Player p, HandStore.Bin b) {
-        core.menus().open(p, FISH.equals(b.job) ? TANK : MINE.equals(b.job) ? CART : GRANARY, new BinMenu(b.id));
-    }
-
-    /** Two clicks: the first only arms a button (for 5 s). */
-    private static final class Armed {
-        String action;
-        long at;
-
-        boolean on(String a, long now) {
-            return a.equals(action) && now - at < 5000;
-        }
-
-        boolean click(String a, long now) {
-            if (on(a, now)) {
-                action = null;
-                return true;
-            }
-            action = a;
-            at = now;
-            return false;
-        }
-    }
-
-    private static void tick(Player p) {
-        p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.4f);
-    }
-
-    private static void no(Player p) {
-        p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.5f, 1.2f);
-    }
-
-    private final class ChooseMenu implements MenuHandler {
-        @Override
-        public ItemStack button(MenuView v, MenuSpec.Button b, ItemStack base) {
-            if (base == null) return null;
-            List<Component> lore = new ArrayList<>();
-            switch (b.action()) {
-                case "hand:company" -> {
-                    boolean may = eco.staff() != null && eco.staff().mayManage(v.player());
-                    lore.addAll(Lang.items(may ? "hand.choose-company" : "hand.choose-company-locked", "stage", StaffModule.FACTORY_STAGE));
-                }
-                case "hand:hands" -> lore.addAll(!spec.open() ? Lang.items("hand.choose-hands-soon") : Lang.items("hand.choose-hands", "have", store.of(v.player().getUniqueId()).size(),
-                        "all", spec.jobs().size()));
-                default -> {
-                    return base;
-                }
-            }
-            base.editMeta(m -> m.lore(lore));
-            return base;
-        }
-
-        @Override
-        public void onAction(MenuView v, String action, ClickType click) {
-            Player p = v.player();
-            if (action.equals("hand:company")) Bukkit.getScheduler().runTask(eco, () -> {
-                if (eco.staff() != null && eco.staff().mayManage(p)) eco.staff().open(p);
-                else {
-                    no(p);
-                    v.fail(Lang.mm("staff.factory-only", "stage", StaffModule.FACTORY_STAGE));
-                }
-            });
-            else if (action.equals("hand:hands") && !spec.open()) {
-                no(p);
-                v.fail(Lang.mm("hand.soon"));
-            } else if (action.equals("hand:hands")) Bukkit.getScheduler().runTask(eco, () -> openList(p));
-        }
-    }
-
-    private String hire(Player p, HandSpec.Job j) {
-        UUID u = p.getUniqueId();
-        if (store.of(u, j.id()) != null) return "hand.hire-have";
-        if (!core.economy().withdraw(u, spec.hire(), HIRE)) return "hand.no-money";
-        HandStore.Hand h = draw(u, j);
-        eco.getLogger().info("[일꾼] " + p.getName() + " 님이 " + j.name() + " " + h.name + " 고용");
-        p.sendMessage(Lang.msg("hand.hired", "name", h.name, "job", j.name(), "post", Lang.raw("hand.post." + j.id())));
-        p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_YES, 0.7f, 1.2f);
-        // a post of this work of the owner's with nobody at it: the new worker starts there
-        for (HandStore.Post post : store.posts()) {
-            if (post.owner.equals(u) && post.job.equals(j.id()) && store.at(post.id) == null) {
-                assign(h, post);
-                break;
-            }
-        }
-        return null;
-    }
-
-    private HandStore.Hand draw(UUID owner, HandSpec.Job j) {
-        ThreadLocalRandom r = ThreadLocalRandom.current();
-        String surname = spec.surnames().get(r.nextInt(spec.surnames().size()));
-        return store.add(owner, Lang.raw("hand.name").replace("{surname}", surname), r.nextInt(2), now(), j.id());
-    }
-
-    /** The 교육: the bar is full, the owner pays, the worker goes up a level (the hours over run on). */
-    private String train(Player p, HandStore.Hand h, HandSpec.Job j) {
-        double need = spec.need(h.level);
-        if (need <= 0) return "hand.train-max";
-        if (h.xp + 1e-9 < need) return "hand.train-not-yet";
-        long fee = spec.fee(h.level);
-        if (!core.economy().withdraw(p.getUniqueId(), fee, TRAIN)) return "hand.no-money";
-        h.xp = Math.max(0, h.xp - need);
-        h.level++;
-        store.save(h);
-        eco.getLogger().info("[일꾼] " + p.getName() + " 님의 " + j.name() + " " + h.name + " Lv" + h.level + " (" + fee + " G)");
-        p.sendMessage(Lang.msg("hand.trained", "name", h.name, "job", j.name(), "level", h.level, "rate", rateText(j, rate(h, j))));
-        if (FARM.equals(j.id()) && h.level == j.wideLevel()) p.sendMessage(Lang.msg("hand.trained-wide"));
-        if (MINE.equals(j.id())) {
-            for (HandSpec.Depth d : j.depths()) if (d.level() == h.level) p.sendMessage(Lang.msg("hand.trained-depth", "depth", d.name()));
-        }
-        p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.1f);
-        HandStore.Post at = store.post(h.post);
-        if (at != null) {
-            hide(at.id);   // its label shows the new level
-            show(at);
-        }
-        return null;
-    }
-
-    /** The 일터 set of a work: its 일터 and a plain 창고, for its price. */
-    private String buySet(Player p, HandSpec.Job j) {
-        ItemStack post = Items.create(j.post(), 1).orElse(null), bin = Items.create(j.bin(), 1).orElse(null);
-        if (post == null || bin == null) return "hand.set-missing";
-        if (!core.economy().withdraw(p.getUniqueId(), j.price(), SET + "_" + j.id())) return "hand.no-money";
-        for (ItemStack it : List.of(post, bin)) {
-            for (ItemStack left : Items.give(p, it)) p.getWorld().dropItemNaturally(p.getLocation(), left);
-        }
-        p.sendMessage(Lang.msg("hand.set-bought", "job", j.name(), "post", Items.plainName(post), "bin", Items.plainName(bin)));
-        p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.7f, 1.2f);
-        return null;
-    }
-
-    private void fire(Player p, HandStore.Hand h) {
-        HandStore.Post at = store.post(h.post);
-        if (at != null) {
-            settle(at);
-            hide(at.id);
-        }
-        store.delete(h);
-        eco.getLogger().info("[일꾼] " + p.getName() + " 님이 " + h.name + " (" + h.job + " Lv" + h.level + ") 내보냄");
-        p.sendMessage(Lang.msg("hand.fired", "name", h.name));
-    }
-
-    private HandSpec.Job jobOf(String action) {
-        return job(action.substring(action.lastIndexOf(':') + 1));
-    }
-
-    /** /직원 → 일꾼: a column for each work: the worker (or the hire), its 교육, the 일터 set. */
-    private final class ListMenu implements MenuHandler {
-        private final Armed armed = new Armed();
-
-        @Override
-        public Map<String, String> placeholders(MenuView v) {
-            return Map.of("have", String.valueOf(store.of(v.player().getUniqueId()).size()), "all", String.valueOf(spec.jobs().size()));
-        }
-
-        @Override
-        public ItemStack button(MenuView v, MenuSpec.Button b, ItemStack base) {
-            if (base == null) return null;
-            UUID u = v.player().getUniqueId();
-            List<Component> lore = new ArrayList<>();
-            String a = b.action();
-            if (a.equals("hand:info")) {
-                lore.addAll(Lang.items("hand.info-lore"));
-            } else if (a.equals("hand:back")) {
-                lore.add(Lang.item("hand.back-lore"));
-            } else if (a.startsWith("hand:worker:")) {
-                HandSpec.Job j = jobOf(a);
-                if (j == null) return base;
-                HandStore.Hand h = store.of(u, j.id());
-                if (h != null) {
-                    ItemStack c = card(h, j);
-                    boolean armedNow = armed.on(a, now());
-                    c.editMeta(m -> {
-                        List<Component> l = new ArrayList<>(m.lore() == null ? List.of() : m.lore());
-                        l.add(Lang.item(armedNow ? "hand.card-fire-armed" : "hand.card-fire"));
-                        m.lore(l);
-                    });
-                    return c;
-                }
-                base.editMeta(m -> m.itemName(Lang.item("hand.hire-name", "job", j.name())));
-                lore.addAll(Lang.items("hand.hire-lore." + j.id(), "price", EconomyModule.format(spec.hire()),
-                        "low", rateText(j, spec.perHour(j, 1, 1)), "high", rateText(j, spec.perHour(j, spec.maxLevel(), 1)),
-                        "max", spec.maxLevel()));
-                if (armed.on(a, now())) lore.add(Lang.item("hand.confirm"));
-                if (store.of(u).isEmpty()) base.editMeta(m -> m.setEnchantmentGlintOverride(true));
-            } else if (a.startsWith("hand:train:")) {
-                HandSpec.Job j = jobOf(a);
-                if (j == null) return base;
-                HandStore.Hand h = store.of(u, j.id());
-                if (h == null) lore.add(Lang.item("hand.train-none", "job", j.name()));
-                else {
-                    double need = spec.need(h.level);
-                    if (need <= 0) lore.add(Lang.item("hand.train-max-lore", "level", h.level));
-                    else {
-                        boolean ready = h.xp + 1e-9 >= need;
-                        HandSpec.Job jj = j;
-                        int next = h.level + 1;
-                        lore.add(Lang.item("hand.train-next", "level", next, "rate", rateText(jj, spec.perHour(jj, next, ownerFactor(u, jj)))));
-                        lore.addAll(perkChange(jj, h.level, next));
-                        lore.add(Lang.item(ready ? "hand.train-ready-lore" : "hand.train-wait-lore", "xp",
-                                one(Math.min(need, Math.floor(h.xp * 10) / 10)), "need", one(need), "price", EconomyModule.format(spec.fee(h.level))));
-                        if (ready && armed.on(a, now())) lore.add(Lang.item("hand.confirm"));
-                        if (ready) base.editMeta(m -> m.setEnchantmentGlintOverride(true));
-                    }
-                }
-            } else if (a.startsWith("hand:set:")) {
-                HandSpec.Job j = jobOf(a);
-                if (j == null) return base;
-                lore.addAll(Lang.items("hand.set-lore." + j.id(), "price", EconomyModule.format(j.price()), "hours", one(spec.keepHours(0))));
-                if (armed.on(a, now())) lore.add(Lang.item("hand.confirm"));
-            } else {
-                return base;
-            }
-            base.editMeta(m -> m.lore(lore));
-            return base;
-        }
-
-        @Override
-        public void onAction(MenuView v, String action, ClickType click) {
-            Player p = v.player();
-            UUID u = p.getUniqueId();
-            if (action.equals("hand:back")) {
-                Bukkit.getScheduler().runTask(eco, () -> choose(p));
-                return;
-            }
-            HandSpec.Job j = action.startsWith("hand:worker:") || action.startsWith("hand:train:") || action.startsWith("hand:set:")
-                    ? jobOf(action) : null;
-            if (j == null) return;
-            HandStore.Hand h = store.of(u, j.id());
-            String no;
-            if (action.startsWith("hand:worker:")) {
-                if (h != null) {
-                    if (click != ClickType.SHIFT_RIGHT) return;
-                    if (!armed.click(action, now())) {
-                        tick(p);
-                        v.refresh();
-                        return;
-                    }
-                    fire(p, h);
-                    p.playSound(p.getLocation(), Sound.BLOCK_WOODEN_DOOR_CLOSE, 0.7f, 1.0f);
-                    v.refresh();
-                    return;
-                }
-                if (!armed.click(action, now())) {
-                    tick(p);
-                    v.refresh();
-                    return;
-                }
-                no = hire(p, j);
-            } else if (action.startsWith("hand:train:")) {
-                if (h == null) {
-                    no(p);
-                    v.fail(Lang.mm("hand.train-none", "job", j.name()));
-                    return;
-                }
-                if (spec.need(h.level) > 0 && h.xp + 1e-9 >= spec.need(h.level) && !armed.click(action, now())) {
-                    tick(p);
-                    v.refresh();
-                    return;
-                }
-                no = train(p, h, j);
-            } else {
-                if (!armed.click(action, now())) {
-                    tick(p);
-                    v.refresh();
-                    return;
-                }
-                no = buySet(p, j);
-            }
-            v.refresh();
-            if (no != null) {
-                no(p);
-                v.fail(Lang.mm(no));
-            }
-        }
-    }
-
-    /** What the next level opens, if anything. */
-    private List<Component> perkChange(HandSpec.Job j, int from, int to) {
-        List<Component> out = new ArrayList<>();
-        if (FARM.equals(j.id()) && spec.reach(j, from) == 0 && spec.reach(j, to) > 0) out.add(Lang.item("hand.train-opens-wide"));
-        if (FISH.equals(j.id())) out.add(Lang.item("hand.train-rare", "from", one(Math.round(spec.rare(j, from) * 1000) / 10.0),
-                "to", one(Math.round(spec.rare(j, to) * 1000) / 10.0)));
-        if (MINE.equals(j.id())) {
-            for (HandSpec.Depth d : j.depths()) if (d.level() == to) out.add(Lang.item("hand.train-opens-depth", "depth", d.name()));
-        }
-        return out;
-    }
-
-    /** A post's screen: what it does, its worker (here, elsewhere or resting), what its level gives here, its 창고. */
-    private final class PostMenu implements MenuHandler {
-        private final UUID id;
-        private final Armed armed = new Armed();
-
-        PostMenu(UUID id) {
-            this.id = id;
-        }
-
-        private HandStore.Post post() {
-            return store.post(id);
-        }
-
-        @Override
-        public Map<String, String> placeholders(MenuView v) {
-            HandStore.Post p = post();
-            HandSpec.Job j = p == null ? null : job(p.job);
-            return Map.of("job", j == null ? "" : j.name(), "post", Lang.raw("hand.post." + (p == null ? FARM : p.job)));
-        }
-
-        @Override
-        public ItemStack button(MenuView v, MenuSpec.Button b, ItemStack base) {
-            if (base == null) return null;
-            HandStore.Post p = post();
-            if (p == null) return base;
-            HandSpec.Job j = job(p.job);
-            if (j == null) return base;
-            HandStore.Hand here = handAt(p);
-            HandStore.Hand mine = store.of(p.owner, p.job);
-            HandStore.Bin bin = binOf(p);
-            boolean owner = p.owner.equals(v.player().getUniqueId());
-            List<Component> lore = new ArrayList<>();
-            switch (b.action()) {
-                case "hand:post-info" -> {
-                    lore.addAll(Lang.items("hand.post-info." + p.job, "water", p.habitat == null ? "" : habitatName(p.habitat)));
-                    if (bin == null) lore.add(Lang.item("hand.post-info-no-bin", "bin", Lang.raw("hand.bin." + p.job)));
-                    if (resting(p)) lore.add(Lang.item("hand.post-info-resting"));
-                    if (p.scarecrow) lore.add(Lang.item("hand.post-info-scarecrow"));
-                }
-                case "hand:worker" -> {
-                    if (mine == null) {
-                        ItemStack empty = new ItemStack(Material.ARMOR_STAND);
-                        empty.editMeta(m -> {
-                            m.itemName(Lang.item("hand.worker-none"));
-                            m.lore(Lang.items("hand.worker-none-lore", "job", j.name()));
-                        });
-                        return empty;
-                    }
-                    ItemStack c = card(mine, j);
-                    boolean armedNow = armed.on("hand:worker", now());
-                    c.editMeta(m -> {
-                        List<Component> l = new ArrayList<>(m.lore() == null ? List.of() : m.lore());
-                        if (here != null && bin != null) {
-                            l.add(Lang.item(full(bin, j) ? "hand.worker-full" : "hand.worker-left", "hours", untilFull(bin, j, rate(here, j))));
-                        }
-                        if (owner) l.add(Lang.item(here != null ? (armedNow ? "hand.worker-off-armed" : "hand.worker-off")
-                                : (armedNow ? "hand.worker-come-armed" : "hand.worker-come")));
-                        m.lore(l);
-                    });
-                    return c;
-                }
-                case "hand:skill" -> {
-                    int lv = mine == null ? 1 : mine.level;
-                    switch (j.id()) {
-                        case FARM -> {
-                            base.editMeta(m -> m.itemName(Lang.item("hand.skill-farm")));
-                            lore.add(Lang.item(spec.reach(j, lv) > 0 ? "hand.skill-farm-wide" : "hand.skill-farm-one", "level", j.wideLevel()));
-                            if (spec.reach(j, lv) > 0) lore.add(Lang.item("hand.skill-farm-chunks", "n", farmChunks(p, 1).size()));
-                        }
-                        case FISH -> {
-                            base.editMeta(m -> m.itemName(Lang.item("hand.skill-fish")));
-                            lore.add(Lang.item("hand.perk-fish", "rare", one(Math.round(spec.rare(j, lv) * 1000) / 10.0)));
-                            lore.add(Lang.item("hand.skill-fish-legend"));
-                        }
-                        case MINE -> {
-                            HandSpec.Depth now = depth(p, j, lv);
-                            base.editMeta(m -> m.itemName(Lang.item("hand.skill-mine", "depth", now == null ? "-" : now.name())));
-                            for (HandSpec.Depth d : j.depths()) {
-                                boolean open = lv >= d.level();
-                                lore.add(Lang.item(d == now ? "hand.depth-now" : open ? "hand.depth-open" : "hand.depth-locked",
-                                        "depth", d.name(), "ores", oreNames(d), "level", d.level()));
-                            }
-                            if (owner && spec.open(j, lv).size() > 1) lore.add(Lang.item("hand.depth-click"));
-                        }
-                        default -> {
-                            return base;
-                        }
-                    }
-                }
-                case "hand:open-bin" -> {
-                    if (bin == null) lore.add(Lang.item("hand.post-info-no-bin", "bin", Lang.raw("hand.bin." + p.job)));
-                    else lore.add(Lang.item("hand.open-bin-lore", "tier", tierName(bin.tier), "fill", Math.round(fill(bin, j) * 100)));
-                }
-                default -> {
-                    return base;
-                }
-            }
-            base.editMeta(m -> m.lore(lore));
-            return base;
-        }
-
-        @Override
-        public void onAction(MenuView v, String action, ClickType click) {
-            Player pl = v.player();
-            HandStore.Post p = post();
-            if (p == null) return;
-            HandSpec.Job j = job(p.job);
-            if (j == null) return;
-            switch (action) {
-                case "hand:open-bin" -> {
-                    HandStore.Bin bin = binOf(p);
-                    if (bin == null) {
-                        no(pl);
-                        v.fail(Lang.mm("hand.post-info-no-bin", "bin", Lang.raw("hand.bin." + p.job)));
-                        return;
-                    }
-                    Bukkit.getScheduler().runTask(eco, () -> openBin(pl, bin));
-                }
-                case "hand:worker" -> {
-                    HandStore.Hand mine = store.of(p.owner, p.job);
-                    if (mine == null || !p.owner.equals(pl.getUniqueId())) return;
-                    if (!armed.click(action, now())) {
-                        tick(pl);
-                        v.refresh();
-                        return;
-                    }
-                    if (handAt(p) == mine) {
-                        settle(p);
-                        mine.post = null;
-                        store.save(mine);
-                        hide(p.id);
-                        pl.sendMessage(Lang.msg("hand.unassigned", "name", mine.name));
-                    } else {
-                        assign(mine, p);
-                        pl.sendMessage(Lang.msg("hand.assigned", "name", mine.name, "job", j.name(), "level", mine.level));
-                        pl.playSound(pl.getLocation(), Sound.ENTITY_VILLAGER_YES, 0.7f, 1.1f);
-                    }
-                    v.refresh();
-                }
-                case "hand:skill" -> {
-                    if (!MINE.equals(j.id()) || !p.owner.equals(pl.getUniqueId())) return;
-                    HandStore.Hand mine = store.of(p.owner, p.job);
-                    List<HandSpec.Depth> open = spec.open(j, mine == null ? 1 : mine.level);
-                    if (open.size() <= 1) return;
-                    settle(p);
-                    HandSpec.Depth now = depth(p, j, mine == null ? 1 : mine.level);
-                    int at = Math.max(0, open.indexOf(now));
-                    HandSpec.Depth next = open.get((at + 1) % open.size());
-                    p.depth = next.id();
-                    store.save(p);
-                    tick(pl);
-                    pl.sendMessage(Lang.msg("hand.depth-set", "depth", next.name()));
-                    v.refresh();
-                }
-                default -> { }
-            }
-        }
-    }
-
-    private String oreNames(HandSpec.Depth d) {
-        StringBuilder sb = new StringBuilder();
-        for (String ore : d.ores().keySet()) {
-            ItemStack it = Items.create(ore, 1).orElse(null);
-            if (it == null) continue;
-            if (!sb.isEmpty()) sb.append(" · ");
-            sb.append(Items.plainName(it));
-        }
-        return sb.toString();
-    }
-
-    /** A 창고's screen: what it holds by kind (a click takes as much as fits), take all, the seeds or the 놓아주기 switch, the upgrade. */
-    private final class BinMenu implements MenuHandler {
-        private final UUID id;
-        private final Armed armed = new Armed();
-        private List<String> keys = List.of();
-
-        BinMenu(UUID id) {
-            this.id = id;
-        }
-
-        private HandStore.Bin bin() {
-            return store.bin(id);
-        }
-
-        @Override
-        public Map<String, String> placeholders(MenuView v) {
-            HandStore.Bin b = bin();
-            HandSpec.Job j = b == null ? null : job(b.job);
-            if (b == null || j == null) return Map.of("tier", "", "fill", "");
-            return Map.of("tier", tierName(b.tier), "fill", Math.round(fill(b, j) * 100) + "%");
-        }
-
-        @Override
-        public List<ItemStack> list(MenuView v) {
-            HandStore.Bin b = bin();
-            if (b == null) return List.of();
-            List<String> ks = new ArrayList<>();
-            List<ItemStack> out = new ArrayList<>();
-            for (Map.Entry<String, Long> e : b.stock.entrySet()) {
-                ItemStack it = Items.create(e.getKey(), 1).orElse(null);
-                if (it == null) continue;
-                long n = e.getValue();
-                it.setAmount((int) Math.clamp(n, 1, it.getMaxStackSize()));
-                it.editMeta(m -> {
-                    List<Component> lore = new ArrayList<>(m.hasLore() && m.lore() != null ? m.lore() : List.of());
-                    lore.add(Lang.item("hand.stock-count", "n", count(n)));
-                    lore.add(Lang.item("hand.stock-take"));
-                    m.lore(lore);
-                });
-                ks.add(e.getKey());
-                out.add(it);
-            }
-            keys = ks;
-            return out;
-        }
-
-        @Override
-        public void onListClick(MenuView v, int index, ClickType click) {
-            HandStore.Bin b = bin();
-            if (b == null || index < 0 || index >= keys.size()) return;
-            take(v.player(), b, List.of(keys.get(index)));
-            v.refresh();
-        }
-
-        @Override
-        public ItemStack button(MenuView v, MenuSpec.Button btn, ItemStack base) {
-            if (base == null) return null;
-            HandStore.Bin b = bin();
-            HandSpec.Job j = b == null ? null : job(b.job);
-            if (b == null || j == null) return base;
-            HandStore.Post p = postOf(b);
-            HandStore.Hand h = p == null ? null : handAt(p);
-            List<Component> lore = new ArrayList<>();
-            switch (btn.action()) {
-                case "hand:bin-info" -> {
-                    lore.add(Lang.item("hand.bin-info-size", "tier", tierName(b.tier), "hours", one(spec.keepHours(b.tier)),
-                            "have", count(b.count()), "all", count(capacity(b, j))));
-                    if (h == null) lore.add(Lang.item("hand.bin-info-idle"));
-                    else lore.add(Lang.item(full(b, j) ? "hand.bin-info-full" : "hand.bin-info-left", "name", h.name,
-                            "hours", untilFull(b, j, rate(h, j))));
-                    lore.addAll(Lang.items("hand.bin-info." + j.id()));
-                }
-                case "hand:upgrade" -> {
-                    int next = b.tier + 1;
-                    if (next > HandSpec.MAX_TIER) lore.add(Lang.item("hand.upgrade-max"));
-                    else {
-                        lore.add(Lang.item("hand.upgrade-lore", "tier", tierName(next), "hours", one(spec.keepHours(next)),
-                                "price", EconomyModule.format(spec.upgradeCost(next))));
-                        if (!b.owner.equals(v.player().getUniqueId())) lore.add(Lang.item("hand.upgrade-owner"));
-                        if (armed.on("hand:upgrade", now())) lore.add(Lang.item("hand.confirm"));
-                    }
-                }
-                case "hand:take-all" -> lore.add(Lang.item("hand.take-all-lore", "count", count(b.count())));
-                case "hand:seeds" -> {
-                    int n = 0;
-                    for (ItemStack it : b.seeds) n += it.getAmount();
-                    lore.addAll(Lang.items("hand.seeds-lore", "count", n));
-                }
-                case "hand:release" -> lore.addAll(Lang.items(b.release ? "hand.release-on" : "hand.release-off"));
-                default -> {
-                    return base;
-                }
-            }
-            base.editMeta(m -> m.lore(lore));
-            if (btn.action().equals("hand:release") && b.release) base.editMeta(m -> m.setEnchantmentGlintOverride(true));
-            return base;
-        }
-
-        @Override
-        public void onAction(MenuView v, String action, ClickType click) {
-            Player pl = v.player();
-            HandStore.Bin b = bin();
-            HandSpec.Job j = b == null ? null : job(b.job);
-            if (b == null || j == null) return;
-            switch (action) {
-                case "hand:take-all" -> take(pl, b, List.copyOf(b.stock.keySet()));
-                case "hand:seeds" -> takeSeeds(pl, b);
-                case "hand:release" -> {
-                    b.release = !b.release;
-                    store.save(b);
-                    tick(pl);
-                }
-                case "hand:upgrade" -> {
-                    int next = b.tier + 1;
-                    if (next > HandSpec.MAX_TIER || !b.owner.equals(pl.getUniqueId())) {
-                        no(pl);
-                        return;
-                    }
-                    if (!armed.click(action, now())) {
-                        tick(pl);
-                        v.refresh();
-                        return;
-                    }
-                    long cost = spec.upgradeCost(next);
-                    if (!core.economy().withdraw(pl.getUniqueId(), cost, UPGRADE)) {
-                        no(pl);
-                        v.refresh();
-                        v.fail(Lang.mm("hand.no-money"));
-                        return;
-                    }
-                    b.tier = next;
-                    store.save(b);
-                    looks(b, j);
-                    pl.sendMessage(Lang.msg("hand.upgraded", "bin", Lang.raw("hand.bin." + j.id()), "tier", tierName(next),
-                            "hours", one(spec.keepHours(next))));
-                    pl.playSound(pl.getLocation(), Sound.BLOCK_ANVIL_USE, 0.6f, 1.2f);
-                    eco.getLogger().info("[일꾼] " + pl.getName() + " 님의 " + Lang.raw("hand.bin." + j.id()) + " " + next + "강 (" + cost + " G)");
-                }
-                default -> {
-                    return;
-                }
-            }
-            v.refresh();
-        }
-    }
-
-    /** Moves the counts of these kinds out of a 창고 into the player's bag, a stack at a time, as much as fits. */
-    private void take(Player p, HandStore.Bin b, List<String> which) {
-        long took = 0;
-        boolean blocked = false;
-        outer:
-        for (String key : which) {
-            long have = b.stock.getOrDefault(key, 0L);
-            while (have > 0) {
-                ItemStack one = Items.create(key, 1).orElse(null);
-                if (one == null) break;
-                int n = (int) Math.min(have, one.getMaxStackSize());
-                one.setAmount(n);
-                int left = 0;
-                for (ItemStack l : p.getInventory().addItem(one).values()) left += l.getAmount();
-                int put = n - left;
-                have -= put;
-                took += put;
-                if (left > 0) {
-                    blocked = true;
-                    if (have > 0) b.stock.put(key, have);
-                    else b.stock.remove(key);
-                    break outer;
-                }
-            }
-            if (have > 0) b.stock.put(key, have);
-            else b.stock.remove(key);
-        }
-        store.save(b);
-        if (took > 0) p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.6f, 1.0f);
-        if (blocked && took == 0) {
-            no(p);
-            HudModule.flash(p, Lang.mm("mail.no-room"));
-        }
-    }
-
-    private void takeSeeds(Player p, HandStore.Bin b) {
-        int took = 0;
-        for (ItemStack it : List.copyOf(b.seeds)) {
-            int want = it.getAmount();
-            int left = 0;
-            for (ItemStack l : p.getInventory().addItem(it.clone()).values()) left += l.getAmount();
-            took += want - left;
-            if (left <= 0) b.seeds.remove(it);
-            else it.setAmount(left);
-        }
-        store.save(b);
-        if (took > 0) p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.6f, 1.0f);
-        else if (!b.seeds.isEmpty()) {
-            no(p);
-            HudModule.flash(p, Lang.mm("mail.no-room"));
-        }
+    /** "1:05" (hours and minutes) of a time in ms. */
+    static String clock(long ms) {
+        long m = (Math.max(0, ms) + 59_999) / 60_000;
+        return m / 60 + ":" + String.format(java.util.Locale.ROOT, "%02d", m % 60);
     }
 
     // ------------------------------------------------------------------------------------------ /관리자 일꾼
 
+    private static final String USAGE = "<red>/관리자 일꾼 계약서 <플레이어> <일> | 목록 <플레이어> | 레벨 <플레이어> <일> <레벨> | 깨우기 · 재우기 · 지우기 <플레이어> <일>";
+
     private void admin() {
-        dev.stsv.core.command.AdminRegistry.Completer complete = (s, a) -> a.length == 1 ? List.of("지급", "목록", "레벨")
+        dev.stsv.core.command.AdminRegistry.Completer complete = (s, a) -> a.length == 1 ? ADMIN
                 : a.length == 2 ? Players.complete(s, a[1]) : a.length == 3 && !a[0].equals("목록") ? List.copyOf(spec.jobs().keySet()) : List.of();
-        STSVPlugin.get().admin().add(EcoPlugin.ADMIN_OWNER, "일꾼", "지급 <플레이어> <일> | 목록 <플레이어> | 레벨 <플레이어> <일> <레벨>",
-                "일꾼: 주기 (그 일의 일꾼이 없을 때) / 그 사람의 일꾼 / 레벨 정하기 (경험치 0)", this::command, complete);
+        STSVPlugin.get().admin().add(EcoPlugin.ADMIN_OWNER, "일꾼",
+                "계약서 <플레이어> <일> | 목록 <플레이어> | 레벨 <플레이어> <일> <레벨> | 깨우기 · 재우기 · 지우기 <플레이어> <일>",
+                "일꾼: 계약서 우편 / 그 사람의 일꾼 / 레벨 정하기 / 휴게시간 끝내기 · 시작 / 일꾼 지우기", this::command, complete);
     }
 
     private void command(CommandSender s, String[] a) {
         String sub = a.length == 0 ? "" : a[0];
-        if (a.length < 2 || !List.of("지급", "목록", "레벨").contains(sub) || (sub.equals("지급") && a.length < 3)
-                || (sub.equals("레벨") && a.length < 4)) {
-            s.sendMessage(Text.msg("<red>/관리자 일꾼 지급 <플레이어> <일> | 목록 <플레이어> | 레벨 <플레이어> <일> <레벨>"));
+        if (a.length < 2 || !ADMIN.contains(sub) || (!sub.equals("목록") && a.length < 3) || (sub.equals("레벨") && a.length < 4)) {
+            s.sendMessage(Text.msg(USAGE));
             return;
         }
         Players.find(a[1], found -> {
@@ -1798,13 +1270,13 @@ public final class HandModule extends EcoModule {
             }
             UUID u = found.get();
             if (sub.equals("목록")) {
-                List<HandStore.Hand> list = store.of(u);
+                List<HandStore.Worker> list = store.of(u);
                 s.sendMessage(Text.msg("<gold>" + Players.name(u) + "</gold><gray> 님의 일꾼 " + list.size() + "/" + spec.jobs().size()));
-                for (HandStore.Hand h : list) {
-                    HandStore.Post p = store.post(h.post);
-                    s.sendMessage(Text.msg("<gray>#" + h.id + " <white>" + h.name + "</white> " + h.job + " Lv" + h.level + " (" + one(h.xp) + "/"
-                            + one(spec.need(h.level)) + "시간)"
-                            + (p == null ? " <dark_gray>쉬는 중" : " <green>" + p.world + " " + p.x + "," + p.y + "," + p.z)));
+                for (HandStore.Worker w : list) {
+                    HandStore.Dorm d = store.dorm(w.dorm);
+                    s.sendMessage(Text.msg("<gray>#" + w.id + " <white>" + w.name + "</white> " + w.job + " Lv" + w.level + " ("
+                            + one(Math.floor(w.worked * 10) / 10) + "시간) 손" + w.speed + " 수" + w.luck + " 에" + w.energy + " <dark_gray>"
+                            + state(w) + "</dark_gray> " + (d == null ? "<red>숙소 없음" : "<green>" + d.world() + " " + d.x() + "," + d.y() + "," + d.z())));
                 }
                 return;
             }
@@ -1813,29 +1285,62 @@ public final class HandModule extends EcoModule {
                 s.sendMessage(Text.msg("<red>일은 " + String.join(", ", spec.jobs().keySet())));
                 return;
             }
-            if (sub.equals("지급")) {
-                if (store.of(u, j.id()) != null) {
-                    s.sendMessage(Text.msg("<red>그 사람은 벌써 " + j.name() + " 일꾼이 있어요."));
+            if (sub.equals("계약서")) {
+                ItemStack it = Items.create(j.contract(), 1).orElse(null);
+                if (it == null) {
+                    s.sendMessage(Text.msg("<red>계약서 아이템이 없어요: " + j.contract()));
                     return;
                 }
-                HandStore.Hand h = draw(u, j);
-                s.sendMessage(Text.msg("<green>" + Players.name(u) + " 님에게 " + j.name() + " " + h.name + " (#" + h.id + ") 지급"));
-                eco.getLogger().info("[일꾼] " + s.getName() + " 님이 " + Players.accountName(u) + " 에게 " + j.name() + " " + h.name + " 지급");
+                eco.mail().deliver(u, List.of(it), Lang.raw("hand.admin-mail"));
+                s.sendMessage(Text.msg("<green>" + Players.name(u) + " 님 우편함에 " + j.name() + " 계약서"));
+                eco.getLogger().info("[일꾼] " + s.getName() + " 님이 " + Players.accountName(u) + " 에게 " + j.name() + " 계약서");
                 return;
             }
-            HandStore.Hand h = store.of(u, j.id());
-            if (h == null) {
+            HandStore.Worker w = store.of(u, j.id());
+            if (w == null) {
                 s.sendMessage(Text.msg("<red>그 사람의 " + j.name() + " 일꾼이 없어요."));
                 return;
             }
-            try {
-                h.level = Math.clamp(Integer.parseInt(a[3]), 1, spec.maxLevel());
-                h.xp = 0;
-                store.save(h);
-                s.sendMessage(Text.msg("<green>" + h.name + " " + j.name() + " Lv" + h.level));
-            } catch (NumberFormatException e) {
-                s.sendMessage(Text.msg("<red>레벨은 숫자"));
+            settle(w, now());
+            switch (sub) {
+                case "레벨" -> {
+                    int lv;
+                    try {
+                        lv = Math.clamp(Integer.parseInt(a[3]), 1, spec.maxLevel());
+                    } catch (NumberFormatException e) {
+                        s.sendMessage(Text.msg("<red>레벨은 숫자"));
+                        return;
+                    }
+                    w.level = lv;
+                    w.worked = spec.hoursTo(lv);
+                    w.xp = 0;
+                    if (w.spent() > spec.points(lv)) w.speed = w.luck = w.energy = 0;
+                    s.sendMessage(Text.msg("<green>" + w.name + " " + j.name() + " Lv" + w.level));
+                }
+                case "깨우기" -> {
+                    w.resting = false;
+                    w.workLeft = workMs(w);
+                    s.sendMessage(Text.msg("<green>" + w.name + " 일 시작"));
+                }
+                case "재우기" -> {
+                    rest(w, now());
+                    s.sendMessage(Text.msg("<green>" + w.name + " 휴게시간 " + clock(restMs(w))));
+                }
+                case "지우기" -> {
+                    show.forget(w);
+                    farm.forget(w.id);
+                    store.delete(w);
+                    s.sendMessage(Text.msg("<yellow>" + w.name + " (" + j.name() + ") 지움"));
+                    eco.getLogger().info("[일꾼] " + s.getName() + " 님이 " + Players.accountName(u) + " 의 " + j.name() + " " + w.name + " 지움");
+                    return;
+                }
+                default -> {
+                    return;
+                }
             }
+            w.last = now();
+            store.save(w);
+            show.relabel(w);
         });
     }
 }

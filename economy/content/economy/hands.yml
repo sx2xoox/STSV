@@ -1,76 +1,89 @@
-# 일꾼 (/직원 → [일꾼]): 내 땅의 일터에서 혼자 일하는 사람 (경제 HandModule). 회사 직원 (factory.yml staff) 과는 고용 · 레벨 ·
-# 저장이 모두 따로.
+# 일꾼 (경제 HandModule, 3.200.0): 신화 상점 (/신화) 에서 +25 신화의 원석으로 받는 계약서로 생기는 사람. 계약서를 들고 내 일꾼 숙소를
+# 우클릭하면 그 일 (농사 · 낚시 · 채광) 의 일꾼이 그 숙소에 삶. 일마다 한 명. 회사 직원 (factory.yml staff) 과는 따로.
 #
-# 일마다 한 명 (농사 · 낚시 · 채광, 최대 셋): 고용할 때 일을 고르고, 그 일의 일터 (농장 관리소 · 낚시 자리 · 갱도 입구) 에서만
-# 일함. 거둔 것은 같은 청크의 창고 (곳간 · 어창 · 광차) 에 쌓이고, 창고가 차면 멈춤. 일당 · 소모품 없음.
-# 아무도 없을 때는 아무것도 돌지 않음: 청크가 다시 열릴 때 그동안 한 일을 셈. 근처에 사람이 있으면 마네킹이 나와 일함.
+# 일꾼은 장비를 갖춘 바닐라 플레이어 속도로 일함 (아래 jobs). 일한 만큼 지치고, 다 지치면 숙소에 들어가 휴게시간 동안 쉼.
+# 거둔 것은 숙소 둘레 (near 칸 안) 의 그 일 창고 (곳간 · 어창 · 광차) 에 쌓이고, 창고가 차면 멈춤 (멈춘 동안은 지치지 않음).
+# 아무도 없을 때는 셈만 함 (청크가 안 열려도 시간대로). 근처에 사람이 있으면 마네킹이 나와 실제로 일하는 모습을 보임.
 #
-# 레벨 Lv1 ~ level.max: 일한 시간이 level.hours 만큼 차면 주인이 [교육] (level.fees) 을 내야 다음 레벨. 남은 시간은 이어짐.
-# 한 시간에 하는 일 = per-hour 의 Lv1 값에서 맨 위 레벨 값까지, ((Lv-1)/(max-1))^level.curve 로 (초반은 천천히, 후반에 크게).
-# 주인이 그 일의 직업이면 owner-bonus 만큼 빠름 (주인 Lv30 에서 다, 그 아래는 비례). 일꾼이 만든 것에는 직업 경험치 없음.
-# 관리자 성적에는 "자동" 으로 따로 셈.
-#
-# 2026-12-15 (경제 3.198.0) 수치: 시간당 기준가 약 Lv1 500 G · Lv10 1,600~2,700 · Lv20 6,700~8,700 · Lv30 1.5만 G.
-#   농사 한 번 수확 = 커스텀 작물 약 4.5~6.5 G (바닐라 작물은 0.5~1.4 G). 꽉 심은 청크 하나가 시간당 약 500번 자라서,
-#   wide-level 부터 관리소 둘레 3×3 청크 (내 땅만) 를 거둠.
-#   낚시 한 마리 = 희귀 1% 일 때 약 17 G, 20% 일 때 약 40 G. 전설은 언제나 일반 플레이어 확률 (희귀의 5% × 1%).
-#   채광 한 번 = 얕은 굴 약 9.7 G · 깊은 굴 약 15.6 G · 심층 약 38 G (원석은 녹인 주괴 값으로).
-#   Lv30 까지 일한 시간 601시간 · 교육비 합계 2,973.5만 G.
+# 레벨 Lv1 ~ level.max: 일한 시간 (쉰 시간은 빼고) 이 level.hours 만큼 차면 오름. 교육비 없음.
+# 스탯 점수: 처음 points.start 점, 짝수 레벨마다 1점 (Lv30 = 18점). 숙소 화면에서 찍음. 다시 찍기 respec G.
 
-# false: /직원 → 일꾼 이 "곧 새로 열려요" 로 막힘 (신화 상점 · 계약서로 바뀌는 중)
-open: false
-hire: 100000           # 일꾼 한 명 (일마다, 한 번)
+# false: /직원 → 일꾼 이 "곧 새로 열려요" 로 막힘
+open: true
+
 level:
   max: 30
-  curve: 1.6
   # Lv1→2, Lv2→3 ... Lv29→30 에 일한 시간 (시간). 합 601 (Lv10 까지 74, Lv20 까지 275)
   hours: [3, 4, 6, 7, 8, 10, 11, 12, 13, 14, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28, 30, 31, 32, 33, 34, 36, 37, 38]
-  # 같은 칸의 교육비 (G). 합 2,973.5만 (Lv10 까지 62.5만, Lv20 까지 466.5만)
-  fees: [30000, 35000, 45000, 50000, 60000, 75000, 90000, 110000, 130000, 160000, 190000, 220000, 270000, 320000, 390000,
-         460000, 560000, 670000, 800000, 970000, 1150000, 1400000, 1650000, 2000000, 2400000, 2900000, 3450000, 4150000, 5000000]
-owner-bonus: 0.2       # 주인이 그 일의 직업 Lv30 이면 +20%
 
-# 창고 (기본 · 1강 · 2강 · 3강 · 4강) 가 담는 것 = 그 일꾼이 이만큼 일한 시간 몫 (일꾼 레벨이 오르면 같이 커짐)
+points:
+  start: 3
+  every: 2           # 이 레벨의 배수마다 1점
+respec: 1000000      # 다시 찍기 (G)
+
+stats:
+  speed: 0.08        # 손놀림: 1점에 일 속도 +8%
+  luck: 0.05         # 수완: 1점에 5% 확률로 두 배
+  energy:            # 에너지: 쉬기 전 일하는 시간 · 쉬는 시간 (분)
+    work: 240
+    rest: 120
+    work-per-point: 30
+    rest-per-point: 10
+    rest-min: 30
+
+# 창고 (기본 · 1강 · 2강 · 3강 · 4강) 가 담는 것 = 그 일꾼의 한 시간 몫 × 이 시간. 일꾼이 세지면 같이 커짐
 keep-hours: [4, 6, 10, 16, 24]
-# 창고 강화 1강 · 2강 · 3강 · 4강 (G). 회수해도 강화는 그대로 (아이템에 남음)
 upgrade: [200000, 800000, 2000000, 6000000]
 
-# 일: per-hour = [Lv1, Lv30] 한 시간에 하는 일 (수확 · 마리 · 캐기), unit = 일 하나가 창고에 넣는 개수 (어림, 창고 크기에 씀),
-# 일터 · 창고 아이템 (items/hands.yml), 일터 세트 값 (일터 + 기본 창고), 일꾼 옷 (스킨)
+dorm: economy:hand_dorm
+near: 16             # 창고 · 갱도 입구는 숙소에서 이 칸 안
+stake: economy:hand_stake
+
 jobs:
   farm:
     name: "농사"
-    job: farmer
-    per-hour: [100, 3000]
-    unit: 3
-    wide-level: 10       # 이 레벨부터 관리소 둘레 3×3 청크
-    post: economy:farm_office
+    contract: economy:hand_contract_farm
+    per-hour: 3600     # 손으로 거두고 다시 심기 1초에 한 포기 (익은 작물이 있을 때만, 그때만 지침)
+    unit: 3            # 한 번 거두면 창고에 들어가는 개수 (어림, 창고 크기에 씀)
     bin: economy:granary
-    price: 50000
-    looks: ["economy:entity/bus/hand_farm_1", "economy:entity/bus/hand_farm_2 slim"]
+    looks: ["economy:entity/bus/hand_farm_1", "economy:entity/bus/hand_farm_2 slim", "economy:entity/bus/hand_farm_3", "economy:entity/bus/hand_farm_4 slim"]
+    gear: { hat: economy:hand_hat_straw, tool: economy:hand_homi, off: economy:hand_basket }
+    # 아무도 없을 때 (청크가 닫혀 있을 때) 한 포기가 한 시간에 몇 번 거둘 만큼 자라는지. 다시 심는 · 다시 열리는 작물은
+    # 자라는 단계로 셈 (ages-per-hour), 그 밖은 여기
+    ages-per-hour: 17.5
+    away:
+      minecraft:sugar_cane: 3.3
+      minecraft:bamboo: 8
+      minecraft:melon: 2
+      minecraft:pumpkin: 2
+      minecraft:nether_wart: 1.75
   fish:
     name: "낚시"
-    job: fisher
-    per-hour: [30, 380]
+    contract: economy:hand_contract_fish
+    rods: 3            # 미끼 III 낚싯대를 번갈아 던짐
+    cast-seconds: 8.5  # 한 대에 입질 + 감기
     unit: 1
-    rare: [0.01, 0.20]   # 희귀 입질 [Lv1, Lv30] (전설은 그대로 일반 플레이어 확률)
-    post: economy:fishing_spot
+    water: { min: 12, reach: 64 }   # 물이 이만큼 이어진 곳, 숙소에서 이 칸 안 (남의 땅 아닌 곳)
     bin: economy:fish_tank
-    price: 30000
-    looks: ["economy:entity/bus/hand_fish_1", "economy:entity/bus/hand_fish_2 slim"]
+    looks: ["economy:entity/bus/hand_fish_1", "economy:entity/bus/hand_fish_2 slim", "economy:entity/bus/hand_fish_3", "economy:entity/bus/hand_fish_4 slim"]
+    gear: { hat: economy:hand_hat_bucket, tool: economy:hand_rod, off: economy:hand_pail }
   mine:
     name: "채광"
-    job: miner
-    per-hour: [50, 400]
-    unit: 1
-    post: economy:mine_entrance
+    contract: economy:hand_contract_mine
+    per-hour: 14400    # 네더라이트 곡괭이 효율 V + 신속 II, 걷는 시간까지 1초에 4칸
+    entrance: economy:mine_entrance
     bin: economy:ore_cart
-    price: 50000
-    looks: ["economy:entity/bus/hand_mine_1", "economy:entity/bus/hand_mine_2 slim"]
-    # 깊이: 이 레벨부터 고를 수 있음 (갱도 입구 화면). ores = 한 번 캘 때 나오는 비율
-    depths:
-      - { id: shallow, name: "얕은 굴", level: 1, ores: { coal: 200, raw_copper: 150, raw_iron: 60 } }
-      - { id: deep, name: "깊은 굴", level: 10, ores: { raw_iron: 100, raw_gold: 60, lapis_lazuli: 60, redstone: 60, coal: 40 } }
-      - { id: deepest, name: "심층", level: 20, ores: { raw_iron: 80, raw_gold: 70, emerald: 30, diamond: 20 } }
+    looks: ["economy:entity/bus/hand_mine_1", "economy:entity/bus/hand_mine_2 slim", "economy:entity/bus/hand_mine_3", "economy:entity/bus/hand_mine_4 slim"]
+    gear: { hat: economy:hand_hat_hard, tool: economy:hand_pick, off: economy:hand_lantern, carry: economy:hand_ore_sack }
+    # 돌 한 칸에 나올 확률 (%) 과 떨구는 수 [최소, 최대] (바닐라, 행운 없음)
+    ores:
+      coal: { chance: 2.0, drop: [1, 1] }
+      raw_copper: { chance: 1.5, drop: [2, 5] }
+      raw_iron: { chance: 2.0, drop: [1, 1] }
+      raw_gold: { chance: 1.0, drop: [1, 1] }
+      redstone: { chance: 1.0, drop: [4, 5] }
+      lapis_lazuli: { chance: 0.5, drop: [4, 9] }
+      diamond: { chance: 0.2, drop: [1, 1] }
+      emerald: { chance: 0.08, drop: [1, 1] }
 
 surnames: ["김", "이", "박", "최", "정", "강", "조", "윤", "장", "임", "한", "오", "서", "신", "권", "황", "안", "송", "류", "홍", "문", "양", "손", "배", "백", "허", "남", "구", "방", "민"]

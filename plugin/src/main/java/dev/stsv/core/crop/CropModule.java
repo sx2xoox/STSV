@@ -1433,6 +1433,43 @@ public final class CropModule implements StsvModule, Listener {
         return true;
     }
 
+    /** One of the plugin's own planted crops as a worker sees it (its chunk loaded or not). */
+    public record Planted(String crop, int x, int y, int z, boolean ripe) {}
+
+    /** The plugin's own crops planted in a chunk between minY and maxY, from their state: the chunk need not be loaded. */
+    public List<Planted> plantedIn(String world, int cx, int cz, int minY, int maxY) {
+        List<Planted> out = new ArrayList<>();
+        for (Long id : byChunk.getOrDefault(chunkKey(world, cx, cz), Set.of())) {
+            CropState s = crops.get(id);
+            CropSpec spec = s == null ? null : specs.get(s.crop);
+            if (spec != null && s.y >= minY && s.y <= maxY) out.add(new Planted(s.crop, s.x, s.y, s.z, spec.ripe(s.age)));
+        }
+        return out;
+    }
+
+    /**
+     * A worker's harvest of one of the plugin's own crops from its state, its chunk loaded or not (an 일꾼 farming while nobody
+     * is near): the drops go to `into` as {@link #rollHarvest}, and it grows again from its regrow age (or 0, replanted). False if
+     * there is no ripe crop of ours there.
+     */
+    public boolean harvestPlanted(String world, int x, int y, int z, java.util.function.Consumer<ItemStack> into) {
+        CropState s = at(world, x, y, z);
+        CropSpec spec = s == null ? null : specs.get(s.crop);
+        if (spec == null || !spec.ripe(s.age)) return false;
+        rollHarvest(s.crop, ThreadLocalRandom.current()).forEach(into);
+        s.age = spec.regrow() >= 0 ? spec.regrow() : 0;
+        s.carry = null;
+        store.save(List.of(s));
+        refresh(s);
+        World w = Bukkit.getWorld(world);
+        if (w != null && w.isChunkLoaded(x >> 4, z >> 4)) {
+            Location loc = new Location(w, x + 0.5, y + 0.3, z + 0.5);
+            w.playSound(loc, Sound.BLOCK_CROP_BREAK, 0.8f, 1f);
+            w.spawnParticle(Particle.BLOCK, loc, 6, 0.25, 0.15, 0.25, 0, Material.WHEAT.createBlockData());
+        }
+        return true;
+    }
+
     /** A seed and nothing else (wheat or beetroot seeds, a custom crop's seed that is not its produce), not a carrot or a potato. */
     public boolean seedOnly(ItemStack it) {
         if (it == null || it.isEmpty()) return false;
