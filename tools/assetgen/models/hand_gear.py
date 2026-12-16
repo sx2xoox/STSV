@@ -34,7 +34,8 @@ import math
 
 from economy_machines import display
 from stsv_assets import presets
-from stsv_assets.bake import Paint, cyl, ring
+from stsv_assets import matter as X
+from stsv_assets.bake import Paint, cyl, h3, ring
 from models.unflicker import FlickerFree as BModel
 from models.bus_hold import hold_transform, fist, turn, HALF, STANDING
 
@@ -163,112 +164,268 @@ def hat(m, gui_y=0.0, gui_scale=0.55):
 # 일꾼 숙소
 # ================================================================================================
 
-def _window_glass(lit):
-    """Decal: four panes in a cross of dark wood; lit = warm light with a brighter middle, else dark blue with a glint."""
-    def decal(c):
-        if c.face in ("up", "down"):
-            return None
-        lo, hi = c.lo, c.hi
-        a = 0 if c.face in ("north", "south") else 2
-        u = c.p[a]
-        mid_u = (lo[a] + hi[a]) / 2
-        mid_v = (lo[1] + hi[1]) / 2
-        if abs(u - mid_u) < 0.5 or abs(c.p[1] - mid_v) < 0.5:
-            return ("wood_dark", 1)
-        if lit:
-            d = abs(u - mid_u) / max(0.1, (hi[a] - lo[a]) / 2) + abs(c.p[1] - mid_v) / max(0.1, (hi[1] - lo[1]) / 2)
-            return ("lamp", 3) if d < 0.9 else ("lamp", 2)
-        if (u - lo[a]) - (c.p[1] - lo[1]) * 0.8 in (0.0,) or 0.5 <= (u - lo[a]) - (hi[1] - c.p[1]) < 1.5:
-            return ("glass", 3)
-        return ("indigo", 1)
-    return decal
+# Painted as colour only (stsv_assets/matter.py, EM 2026-12-16): each material its own value structure, the light is
+# bake.LIGHT's soft contact shadow plus the game's face shading. Round logs show as three rows (dark under, log, light
+# top), shingles as rows with a dark butt line, stones as courses; no noise anywhere.
+
+def _logs(c):
+    """A log wall: three big logs from y 2, five rows each (a dark line under, the body, a light top where the round
+    turns up), a darker log here and there, a knot or two."""
+    R = "mx_log"
+    if c.face in ("up", "down"):
+        return (R, 2)
+    k, r = divmod(c.i[1] - 2, 5)
+    col = c.i[0] if c.face in ("north", "south") else c.i[2]
+    dark = h3(k, 0, "nsew".index(c.face[0]), 21) < 0.2
+    if r == 2 and h3(col, k, c.face == "north", 22) < 0.025:
+        return (R, 0)
+    return (R, (1, 1, 1, 1, 2)[r] if dark else (1, 2, 2, 2, 3)[r])
 
 
-def _flowers(c):
-    """Decal: a flower box's top: leaves with red and yellow flowers."""
-    if c.face != "up":
-        return None
-    k = (c.i[0] * 7 + c.i[2] * 13) % 9
-    return ("tomato", 2) if k == 0 else ("petal_yellow", 2) if k == 4 else ("leaf", 1 + (c.i[0] + c.i[2]) % 2)
+def _log_stub(axis):
+    """A log end out past the corner: end grain on its end (a bark ring, the light wood, the heart), log rows elsewhere."""
+    def fn(c):
+        end = (axis == 0 and c.face in ("east", "west")) or (axis == 2 and c.face in ("north", "south"))
+        if not end:
+            return _logs(c)
+        u = c.p[2] if axis == 0 else c.p[0]
+        lo_u, hi_u = (c.lo[2], c.hi[2]) if axis == 0 else (c.lo[0], c.hi[0])
+        cu, cv = (lo_u + hi_u) / 2, (c.lo[1] + c.hi[1]) / 2
+        r = min(hi_u - lo_u, c.hi[1] - c.lo[1]) / 2
+        d = math.hypot(u - cu, c.p[1] - cv)
+        return ("mx_log", 3 if d < 0.35 * r else 4 if d < 0.8 * r else 1)
+    return fn
 
 
-def _board(c):
-    """Decal: a name board's frame and two lines of dark letters."""
+def _fieldstone(c):
+    """Footing: stones in courses on the sides (a joint every few texels, each stone its own tone), paving on top."""
+    R = "mx_fstone"
+    if c.face == "up":
+        slab, d = X.seams(c.p[0], c.p[2], (6.0, 5.0), 31)
+        return (R, 0) if d < 0.5 else (R, (1, 2, 2, 3)[math.floor(h3(*slab, 0, 32) * 4)])
+    u = c.i[0] if c.face in ("north", "south") else c.i[2]
+    row = c.i[1]
+    k = math.floor((u + 3 * row + 7 * h3(row, 0, 0, 33)) / 5)
+    start = math.floor(k * 5 - 3 * row - 7 * h3(row, 0, 0, 33))
+    if u == start:
+        return (R, 0)
+    return (R, (1, 2, 2, 3)[math.floor(h3(k, row, 0, 34) * 4)])
+
+
+def _step(c):
+    return ("mx_fstone", 3 if c.face == "up" else 2)
+
+
+def _boards(c):
+    """Gable: boards laid in a chevron rising to the peak (the gable is a box turned 45 degrees about z around
+    (16, 17), so each half's boards run along one of its own axes and stay crisp), a dark joint every 3, every other
+    board a shade apart."""
+    R = "mx_board"
+    if c.face not in ("north", "south"):
+        return (R, 1)
+    dx, dy = c.p[0] - 16, c.p[1] - 17
+    t = dx if dx < dy else dy
+    b, pos = divmod(math.floor(t), 3)
+    if pos == 2:
+        return (R, 0)
+    return (R, 1 if h3(b, dx >= dy, 0, 41) < 0.55 else 2)
+
+
+def _trim(up=2, side=1, down=0):
+    return lambda c: ("mx_trim", up if c.face == "up" else down if c.face == "down" else side)
+
+
+def _shingles(start, side, axis=0):
+    """A roof slab's top: rows down the slope (3 texels: two of shingle, a dark butt line), joints staggered per row
+    every 4, now and then a lighter shingle. start: distance from the ridge of the slab's origin along `axis` (the
+    slope's axis in the slab's own frame); side: +1 when that axis runs down the slope."""
+    R = "mx_shingle"
+    across = 2 if axis == 0 else 0
+
+    def fn(c):
+        if c.face != "up":
+            return ("mx_trim", 0 if c.face == "down" else 1)
+        t = start + (c.p[axis] - c.lo[axis] if side > 0 else c.hi[axis] - c.p[axis])
+        row, pos = divmod(math.floor(t), 3)
+        if pos == 2:
+            return (R, 0)
+        col, zp = divmod(c.i[across] + (2 if row % 2 else 0), 4)
+        if zp == 0:
+            return (R, 0)
+        return (R, 2 if h3(row, col, 0, 51) < 0.1 else 1)
+    return fn
+
+
+def _ridge(c):
+    return ("mx_shingle", 3 if c.face != "up" else 1)
+
+
+def _bricks(c):
+    """Chimney: courses of bricks two texels high over a mortar line, joints staggered every 4, a few darker bricks."""
+    R = "mx_brick"
+    if c.face in ("up", "down"):
+        return (R, 3)
+    row, pos = divmod(c.i[1], 3)
+    if pos == 0:
+        return (R, 0)
+    u = (c.i[0] if c.face in ("north", "south") else c.i[2]) + (2 if row % 2 else 0)
+    b, bp = divmod(u, 4)
+    if bp == 0:
+        return (R, 0)
+    return (R, 3 if h3(b, row, 0, 61) < 0.2 else 1 if h3(b, row, 1, 61) < 0.7 else 2)
+
+
+def _cap(c):
+    if c.face == "up" and 21 <= c.p[0] <= 24.5 and 20 <= c.p[2] <= 23.5:
+        return ("mx_ember", 0)
+    return ("mx_fstone", 3 if c.face == "up" else 2)
+
+
+def _door(c):
+    """Three upright planks with two iron straps."""
     if c.face != "north":
-        return None
-    lo, hi = c.lo, c.hi
-    x, y = c.p[0], c.p[1]
-    if x < lo[0] + 0.5 or x > hi[0] - 0.5 or y < lo[1] + 0.5 or y > hi[1] - 0.5:
-        return ("wood_dark", 1)
-    if abs(y - (lo[1] + hi[1]) / 2) < 0.5 and lo[0] + 1.5 <= x <= hi[0] - 1.5 and int(x * 2) % 3:
-        return ("wood_dark", 0)
-    return None
+        return ("mx_trim", 1)
+    if c.i[1] in (4, 10) and 13 <= c.i[0] <= 18:
+        return ("mx_iron", 1)
+    if c.i[0] in (14, 16):
+        return ("mx_trim", 0)
+    return ("mx_trim", 2 if (c.i[0] in (15,)) else 1)
 
 
-def _log_ends(c):
-    """Decal: the cut ends of a firewood stack (rings), bark on the sides."""
+def _glass(lit):
+    """Four panes in a cross of dark wood; lit: warm with a brighter middle, else deep blue with one glint."""
+    def fn(c):
+        if c.face in ("up", "down"):
+            return ("mx_trim", 1)
+        a = 0 if c.face in ("north", "south") else 2
+        u, v = c.p[a], c.p[1]
+        mu, mv = (c.lo[a] + c.hi[a]) / 2, (c.lo[1] + c.hi[1]) / 2
+        if abs(u - mu) < 0.5 or abs(v - mv) < 0.5:
+            return ("mx_trim", 1)
+        if lit:
+            return ("mx_lamp", 1 if abs(u - mu) < 2 and abs(v - mv) < 2 else 0)
+        # one glint: the upper pane on the viewer's left, two texels on a diagonal
+        if u > mu and v > mv and (round(u - mu - 1.5) == round(v - mv - 1.5)):
+            return ("mx_glass", 2)
+        return ("mx_glass", 0 if v < mv else 1)
+    return fn
+
+
+def _planter(c):
+    return ("mx_board", 2 if c.face == "up" else 0 if c.face == "down" else 1)
+
+
+def _leaves(c):
+    return ("mx_leaf", 2 if c.face == "up" and h3(*c.i, 71) < 0.3 else 1)
+
+
+def _lantern(lit):
+    def fn(c):
+        if lit:
+            return ("mx_lamp", 2 if c.face in ("north", "south") and c.v in (1, 2) else 1)
+        return ("mx_lamp", 3)
+    return fn
+
+
+def _firewood(c):
+    """Split logs 1.75 a side: end grain on the ends (north / south), one ring per log, bark-dark wood along."""
     if c.face in ("north", "south"):
-        u, v = c.p[0] % 2, c.p[1] % 2
-        return ("wood", 3) if (u - 1) ** 2 + (v - 1) ** 2 < 0.45 else ("bark", 1)
-    return ("bark", 1)
+        cu = (c.lo[0] + c.hi[0]) / 2
+        cv = c.lo[1] + 0.875 + 1.75 * math.floor((c.p[1] - c.lo[1]) / 1.75)
+        d = math.hypot(c.p[0] - cu, c.p[1] - cv)
+        return ("mx_log", 4 if d < 0.7 else 1)
+    return ("mx_trim", 2 if c.face == "up" else 1)
+
+
+def _flower_box(blooms):
+    """The flower box's greens, and its flowers on the top row: blooms = ((model x of the texel, mx_bloom step), ...)."""
+    def fn(c):
+        if c.face != "down" and c.i[1] == 10:
+            for (x, k) in blooms:
+                if c.i[0] == int(x):
+                    return ("mx_bloom", k)
+        return _leaves(c)
+    return fn
 
 
 def hand_dorm(lit=False):
     m = BModel("hand_dorm_lit" if lit else "hand_dorm")
-    glass = Paint("lamp" if lit else "indigo", 2 if lit else 1, noise=0, light=not lit, glow=lit, decal=_window_glass(lit))
+    A = lambda ramp, base, fn, **kw: Paint(ramp, base, albedo=fn, **kw)
 
     m.group("footing")
-    m.box("footing", (0.5, 0, 0.5), (31.5, 2, 31.5), FOOT, faces={"up": FOOT_TOP})
-    m.box("step", (10.5, 0, -2.5), (21.5, 1.25, 0.5), PLANK)
+    m.box("footing", (0.5, 0, 0.5), (31.5, 2, 31.5), A("mx_fstone", 2, _fieldstone))
+    m.box("step", (10, 0, -3), (22, 1.25, 0.5), A("mx_fstone", 2, _step))
 
     m.group("walls")
-    m.box("walls", (2, 2, 2), (30, 17, 30), LOGS, faces={"east": LOGS_Z, "west": LOGS_Z, "down": None})
-    for (x, z) in ((1, 1), (28.5, 1), (1, 28.5), (28.5, 28.5)):
-        m.box("corner", (x, 2, z), (x + 2.5, 17, z + 2.5), CORNER, faces={"down": None})
+    m.box("walls", (2, 2, 2), (30, 17, 30), A("mx_log", 2, _logs), faces={"down": None})
+    # log ends past the corners, the two walls' logs crossing in turn (a notched log cabin): the front and back logs'
+    # ends at the lowest and the top log, the sides' at the middle one, so the front windows (the middle log) stay clear
+    for k in range(3):
+        y0 = 2 + 5 * k
+        for (cx, cz, sx, sz) in ((2, 2, -1, -1), (30, 2, 1, -1), (2, 30, -1, 1), (30, 30, 1, 1)):
+            if k % 2 == 1:
+                xs = (cx - 2, cx) if sx < 0 else (cx, cx + 2)
+                zs = (cz, cz + 4) if sz < 0 else (cz - 4, cz)
+                axis = 0
+            else:
+                xs = (cx, cx + 4) if sx < 0 else (cx - 4, cx)
+                zs = (cz - 2, cz) if sz < 0 else (cz, cz + 2)
+                axis = 2
+            m.box("log_end", (xs[0], y0, zs[0]), (xs[1], y0 + 5, zs[1]), A("mx_log", 2, _log_stub(axis)))
 
     m.group("door")
-    m.box("door", (12.5, 2, 1.25), (19.5, 13, 2), DOOR)
-    m.box("knob", (13.25, 7, 0.75), (14.25, 8, 1.25), BRASS)
-    m.box("jamb", (11.5, 2, 1), (12.5, 13.5, 2), TRIM_V)
-    m.box("jamb", (19.5, 2, 1), (20.5, 13.5, 2), TRIM_V)
-    m.box("lintel", (11, 13.5, 0.75), (21, 14.5, 2), TRIM)
-    m.box("board", (12, 14.75, 1.25), (20, 16.75, 2), CREAM(decal=_board))
-    lamp = GLOW_HI if lit else Paint("lamp", 1, noise=0, light=False, glow=True)
-    m.box("lamp_arm", (21.5, 11.5, 0.75), (22.25, 12.25, 2), IRON)
-    m.box("lamp", (21, 9, 0.25), (22.75, 11.5, 1.75), lamp)
-    m.box("lamp_cap", (20.75, 11.5, 0), (23, 12, 2), IRON)
+    m.box("door", (12.5, 2, 1.25), (19.5, 13, 2), A("mx_trim", 1, _door))
+    m.box("knob", (13.25, 7, 0.75), (14.25, 8, 1.25), A("mx_gold", 2, lambda c: ("mx_gold", 3 if c.face == "north" else 1)))
+    m.box("jamb", (11.5, 2, 1), (12.5, 13.5, 2), A("mx_trim", 1, _trim()))
+    m.box("jamb", (19.5, 2, 1), (20.5, 13.5, 2), A("mx_trim", 1, _trim()))
+    m.box("lintel", (11, 13.5, 0.75), (21, 14.5, 2), A("mx_trim", 1, _trim()))
+    # the porch: a little shingled roof over the door on two posts standing on the step
+    m.box("porch_roof", (10, 15, -3.25), (22, 16.25, 2), A("mx_shingle", 1, _shingles(0, -1, axis=2)),
+          rotation=("x", -22.5, (16, 16.25, 2)))
+    for x0 in (10.75, 20.25):
+        m.box("porch_post", (x0, 1.25, -2.5), (x0 + 1, 13.75, -1.5), A("mx_trim", 1, _trim(2, 1, 0)))
+    # a little attic window in the gable (it lights up with the others)
+    m.box("attic", (14, 19.5, 1.75), (18, 23.5, 2.25), A("mx_glass", 0, _glass(lit), glow=lit))
+    m.box("attic_sill", (13.5, 19, 1.25), (18.5, 19.5, 2.25), A("mx_trim", 1, _trim()))
+    m.box("lamp_cap", (20.75, 11.5, 0), (23, 12, 2), A("mx_iron", 2, lambda c: ("mx_iron", 3 if c.face == "up" else 1)))
+    m.box("lamp", (21, 9, 0.25), (22.75, 11.5, 1.75), A("mx_lamp", 1, _lantern(lit), glow=lit))
+    m.box("lamp_base", (20.85, 8.6, 0.1), (22.9, 9, 1.9), A("mx_iron", 2, lambda c: ("mx_iron", 1)))
 
     m.group("windows")
-    for x0 in (4, 23):
-        m.box("glass", (x0, 7, 1.5), (x0 + 5, 12, 2), glass)
-        m.box("sill", (x0 - 0.5, 6.25, 0.75), (x0 + 5.5, 7, 2), TRIM)
-        m.box("head", (x0 - 0.5, 12, 1), (x0 + 5.5, 12.75, 2), TRIM)
-        m.box("flowers", (x0, 4.5, 0.25), (x0 + 5, 6.25, 1.75), PLANK(decal=_flowers))
+    # the front windows in the middle log (y 7 .. 12): a sill on the lowest log's top, a flower box on it, its flowers
+    # not in the same places on the two windows
+    glass = A("mx_glass", 0, _glass(lit), glow=lit)
+    for n, x0 in enumerate((4, 23)):
+        m.box("glass", (x0, 7.75, 1.5), (x0 + 5, 12, 2), glass)
+        m.box("sill", (x0 - 0.5, 7, -0.25), (x0 + 5.5, 7.75, 2), A("mx_trim", 1, _trim()))
+        m.box("planter", (x0 + 0.25, 7.75, 0), (x0 + 4.75, 9, 1.25), A("mx_board", 1, _planter))
+        m.box("leaves", (x0 + 0.5, 9, 0.25), (x0 + 4.5, 10.25, 1), A("mx_leaf", 1, _flower_box(((x0 + 1, 0), (x0 + 3, 1)) if n == 0 else ((x0 + 1, 1), (x0 + 2, 0)))))
     for x0, x1 in ((1.5, 2), (30, 30.5)):
         m.box("glass", (x0, 7, 13), (x1, 12, 19), glass)
         xs = (1, 2) if x0 < 16 else (30, 31)
-        m.box("sill", (xs[0], 6.25, 12.5), (xs[1], 7, 19.5), TRIM)
+        m.box("sill", (xs[0], 6.25, 12.5), (xs[1], 7, 19.5), A("mx_trim", 1, _trim()))
 
     m.group("roof")
-    # the gable: a plank diamond turned 45 degrees, its lower half hidden in the walls
-    m.box("gable", (7.25, 8.25, 2.25), (24.75, 25.75, 29.75), GABLE, rotation=("z", 45, (16, 17, 16)))
-    # the two slopes: six strips a side at 45 degrees from the ridge (16, 31.5) out to the eaves (x 1 / 31)
-    n, rise = 6, 15.0
-    seg = rise * math.sqrt(2) / n
+    # the gable: a board diamond turned 45 degrees, its lower half hidden in the walls
+    m.box("gable", (7.25, 8.25, 2.25), (24.75, 25.75, 29.75), A("mx_board", 1, _boards), rotation=("z", 45, (16, 17, 16)))
+    # the two slopes from the ridge (16, 31.5) to the eaves (x 1 / 31), two slabs a side (the outer one short enough
+    # that its unturned box stays inside 32), deep eaves over the front (z -1.5) for the porch side
+    rise = 15.0
+    slope = rise * math.sqrt(2)
     for side in (1, -1):
-        for k in range(n):
-            t = (k + 0.5) / n
-            cx, cy = 16 + side * rise * t, 31.5 - rise * t
-            m.box("shingles", (cx - seg / 2 - 0.02, cy - 1.5, -0.5), (cx + seg / 2 + 0.02, cy, 31.75), SHINGLE,
-                  faces={"north": TRIM, "south": TRIM}, rotation=("z", -45 * side, (cx, cy, 16)))
-    m.box("ridge", (15, 30.25, -0.75), (17, 31.9, 31.75), RIDGE)
-    m.box("chimney", (20.5, 22, 19.5), (25, 30.5, 24), BRICK, faces={"up": BRICK_D})
-    m.box("chimney_cap", (20, 30.5, 19), (25.5, 31.5, 24.5), BRICK_D(decal=lambda c: ("soot", 0) if c.face == "up"
-                                                                           and 21 <= c.p[0] <= 24.5 and 20 <= c.p[2] <= 23.5 else None))
+        for (s0, s1) in ((0.0, slope - 6.6), (slope - 6.6, slope)):
+            sm = (s0 + s1) / 2
+            cx, cy, half = 16 + side * sm / math.sqrt(2), 31.5 - sm / math.sqrt(2), (s1 - s0) / 2
+            m.box("roof", (cx - half - 0.02, cy - 1.5, -1.5), (cx + half + 0.02, cy, 31.75),
+                  A("mx_shingle", 1, _shingles(s0 - 0.02, side)), rotation=("z", -45 * side, (cx, cy, 16)))
+    m.box("ridge", (15, 30.25, -1.75), (17, 32, 32), A("mx_shingle", 1, _ridge))
+    m.box("chimney", (20.5, 22, 19.5), (25, 30.5, 24), A("mx_brick", 1, _bricks))
+    m.box("chimney_cap", (20, 30.5, 19), (25.5, 31.5, 24.5), A("mx_fstone", 2, _cap))
 
     m.group("firewood")
-    m.box("logs", (30.25, 2, 4), (31.75, 7, 11), BRICK(decal=_log_ends))
-    m.box("logs", (30.25, 7, 5), (31.75, 9, 10), BRICK(decal=_log_ends))
+    # two logs stacked as one box (two ends on each face) under one more on top
+    m.box("log", (30.15, 2, 5), (31.9, 5.5, 12), A("mx_log", 2, _firewood))
+    m.box("log", (30.15, 5.5, 6), (31.9, 7.25, 11.25), A("mx_log", 2, _firewood))
     return display(m, (2, 2, 2), 0)
 
 
@@ -276,25 +433,46 @@ def hand_dorm(lit=False):
 # 모자 (head slot)
 # ================================================================================================
 
-def _weave_marks(c):
-    """Decal: a straw brim's rings of plait."""
-    if c.face != "up":
-        return None
-    r = math.hypot(c.p[0] - 8, c.p[2] - 8)
-    return ("straw", 2) if int(r * 1.5) % 3 == 0 else None
+def _straw(c):
+    """Straw: every face that looks up one light colour (the brim and the crown's top) with one braid seam across each
+    of the brim's two rings, the sides the base with one seam round the crown, the undersides a shade darker. The
+    brim's turn and the crown's round come from form."""
+    R = "mx_straw"
+    if c.face == "down":
+        return (R, 0)
+    if c.face == "up":
+        # one braid seam across the inner brim and one across the turned edge (where the plait is sewn round)
+        r = math.hypot(c.p[0] - 8, c.p[2] - 8)
+        return (R, 1 if c.p[1] < 13.5 and (abs(r - 8.6) < 0.5 or abs(r - 11.1) < 0.5) else 2)
+    if 13 <= c.p[1] < 17.5:
+        return (R, 1 if c.i[1] == 16 else 2)
+    return (R, 1)
+
+
+def _ribbon(step):
+    return lambda c: ("mx_red", 0 if c.face == "down" else step)
 
 
 def hand_hat_straw():
+    """밀짚모자: a wide brim that turns down at its edge (a lower outer ring under the inner brim), a crown that
+    rounds off to the top, a red ribbon tied in a bow on the left, its two tails lying on the brim (51 boxes)."""
     m = BModel("hand_hat_straw", floor=None)
+    A = lambda ramp, base, fn: Paint(ramp, base, albedo=fn)
+    straw = A("mx_straw", 1, _straw)
     m.group("hat")
-    cyl(m, "brim", (8, 8), 24, 12.2, 13, STRAW(decal=_weave_marks))
-    cyl(m, "crown", (8, 8), 14, 14.5, 18, STRAW)
-    cyl(m, "top", (8, 8), 11, 18, 19, STRAW_D)
-    cyl(m, "band", (8, 8), 14, 13, 14.5, flat("fabric_red", 2))
-    m.group("strings")
-    for x0 in (1.0, 14.5):
-        m.box("string", (x0, 3.5, 7.4), (x0 + 0.5, 12.2, 8.6), flat("fabric_red", 1))
-    m.box("string", (1.0, 3.0, 7.4), (15.0, 3.5, 8.6), flat("fabric_red", 1))
+    cyl(m, "brim_edge", (8, 8), 25, 11.75, 12.5, straw)
+    cyl(m, "brim", (8, 8), 19, 12.25, 13, straw)
+    cyl(m, "crown", (8, 8), 13, 13, 17.5, straw)
+    cyl(m, "top", (8, 8), 10, 17.5, 18.5, straw)
+    cyl(m, "band", (8, 8), 14.5, 13, 14.5, A("mx_red", 1, _ribbon(1)))
+    m.group("bow")
+    # a bow on the band's left side: two loops round a knot standing out from the band, two short tails on the brim
+    red, red_d = A("mx_red", 1, _ribbon(1)), A("mx_red", 0, _ribbon(0))
+    m.box("loop", (15.25, 13.25, 6.25), (16, 14.75, 8.25), red)
+    m.box("loop", (15.25, 13.25, 9.75), (16, 14.75, 11.75), red)
+    m.box("knot", (15.25, 13.5, 8.25), (16.25, 14.5, 9.75), red_d)
+    m.box("tail", (15.5, 13, 7.75), (17.5, 13.4, 8.75), red, rotation=("y", 22.5, (15.5, 13, 8.75)))
+    m.box("tail", (15.5, 13, 9.25), (17.5, 13.4, 10.25), red, rotation=("y", -22.5, (15.5, 13, 9.25)))
     return hat(m, gui_y=-1.5, gui_scale=0.42)
 
 
@@ -411,24 +589,79 @@ def hand_ore_sack():
 # 다른 손 (off hand)
 # ================================================================================================
 
-def _produce(c):
-    if c.face != "up":
-        return None
-    k = (c.i[0] * 3 + c.i[2] * 5) % 7
-    return ("fox", 2) if k < 2 else ("cabbage", 2) if k < 4 else ("tomato", 2) if k == 4 else None
+def _wicker(c):
+    """Wicker: weavers one texel high, light and dark in turn, the stakes showing between every other row."""
+    R = "mx_wicker"
+    if c.face in ("up", "down"):
+        return (R, 1)
+    u = c.i[0] if c.face in ("north", "south") else c.i[2]
+    y = c.i[1]
+    if y % 2 == 1 and u % 4 == (0 if (y // 2) % 2 else 2):
+        return (R, 0)
+    return (R, 2 if y % 2 == 0 else 1)
+
+
+def _braid(c):
+    """The rolled rim: a braid of diagonal strands."""
+    u = c.i[0] if c.face in ("north", "south", "up", "down") else c.i[2]
+    return ("mx_wicker", 1 if (u + c.i[1] + (c.i[2] if c.face in ("up", "down") else 0)) % 3 == 0 else 2)
+
+
+def _gingham(c):
+    """A red and white check cloth (two texels a square)."""
+    a = c.i[0] // 2
+    b = (c.i[1] if c.face in ("north", "south") else c.i[2]) // 2
+    return ("mx_red", 2 if (a + b) % 2 else 1)
+
+
+def _cabbage(c):
+    """Cabbage: green leaves with a light middle rib on each side, a pale heart on top."""
+    if c.face == "up":
+        return ("mx_leaf", 3 if math.hypot(c.p[0] - 10, c.p[2] - 8.5) < 1.5 else 2)
+    u = c.p[0] if c.face in ("north", "south") else c.p[2]
+    mid = (c.lo[0] + c.hi[0]) / 2 if c.face in ("north", "south") else (c.lo[2] + c.hi[2]) / 2
+    return ("mx_leaf", 3 if abs(u - mid) < 0.5 and c.i[1] >= 10 else 2 if c.i[1] >= 11 else 1)
+
+
+def _carrot(c):
+    """Carrot: orange with a ridge every other row."""
+    if c.face in ("up", "down"):
+        return ("mx_carrot", 1)
+    return ("mx_carrot", 0 if c.i[1] % 2 == 0 and (c.i[0] + c.i[2]) % 3 != 0 else 1)
+
+
+def _handle(c):
+    """A wrapped handle: the wrap's strands on a slant."""
+    return ("mx_wicker", 1 if (c.i[0] + c.i[1] + c.i[2]) % 3 == 0 else 2)
 
 
 def hand_basket():
+    """바구니: a wicker basket that widens to a rolled rim, an arched wrapped handle, a check cloth over one side,
+    a cabbage and two carrots."""
     m = BModel("hand_basket", floor=None)
-    m.box("body", (2, 0, 3), (14, 8, 13), STRAW_D)
-    m.box("rim", (1.5, 8, 2.5), (14.5, 9, 13.5), STRAW)
-    m.box("fill", (2.5, 8.5, 3.5), (13.5, 9.5, 12.5), Paint("cabbage", 2, noise=0.05, decal=_produce))
-    m.box("carrot", (3.5, 9.5, 5), (6, 11.5, 7.5), flat("fox", 2))
-    m.box("leaf", (4.25, 11.5, 5.75), (5.25, 13.5, 6.75), LEAF)
-    m.box("cabbage", (8, 9.5, 6.5), (12, 12, 10.5), Paint("cabbage", 2, noise=0.04))
-    for x0 in (1.75, 13.5):
-        m.box("handle", (x0, 9, 7.25), (x0 + 0.75, 16, 8.75), STRAW)
-    m.box("handle", (1.75, 16, 7.25), (14.25, 17, 8.75), STRAW)
+    A = lambda ramp, base, fn, **kw: Paint(ramp, base, albedo=fn, **kw)
+    w = A("mx_wicker", 1, _wicker)
+    m.box("foot", (3.5, 0, 4.5), (12.5, 1, 11.5), w)
+    m.box("body", (2.75, 1, 3.75), (13.25, 4.5, 12.25), w)
+    m.box("body", (2.25, 4.5, 3.25), (13.75, 8, 12.75), w)
+    m.box("rim", (1.75, 8, 2.75), (14.25, 9.25, 13.25), A("mx_wicker", 2, _braid))
+    m.box("fill", (2.75, 9, 3.75), (13.25, 9.5, 12.25), A("mx_leaf", 1, lambda c: ("mx_leaf", 1)))
+    # the cloth hangs over the front on the right
+    m.box("cloth", (3.25, 6, 2.4), (8, 9.5, 2.75), A("mx_red", 1, _gingham))
+    m.box("cloth", (3.25, 9.25, 2.4), (8, 9.6, 5.5), A("mx_red", 1, _gingham))
+    m.box("cabbage", (7.5, 9.5, 6), (12.5, 13, 11), A("mx_leaf", 2, _cabbage))
+    m.box("cabbage", (8.25, 9.5, 5.25), (11.75, 13.5, 11.75), A("mx_leaf", 2, _cabbage))
+    m.box("carrot", (4, 9.5, 7), (5.75, 13.5, 8.75), A("mx_carrot", 1, _carrot), rotation=("z", 22.5, (4.9, 9.5, 7.9)))
+    m.box("carrot_top", (4.4, 13.5, 7.4), (5.4, 15.5, 8.4), A("mx_leaf", 1, lambda c: ("mx_leaf", 1)), rotation=("z", 22.5, (4.9, 9.5, 7.9)))
+    m.box("carrot", (5.25, 9.5, 9.25), (6.75, 12.5, 10.75), A("mx_carrot", 1, _carrot), rotation=("x", -22.5, (6, 9.5, 10)))
+    m.box("carrot_top", (5.5, 12.5, 9.5), (6.5, 14.25, 10.5), A("mx_leaf", 1, lambda c: ("mx_leaf", 2)), rotation=("x", -22.5, (6, 9.5, 10)))
+    # the handle: two uprights, two slanted shoulders, the grip on top (where the hand holds it: 8, 16.5, 8)
+    h = A("mx_wicker", 2, _handle)
+    m.box("handle", (1.75, 9.25, 7.25), (2.75, 13.75, 8.75), h)
+    m.box("handle", (13.25, 9.25, 7.25), (14.25, 13.75, 8.75), h)
+    m.box("handle", (1.65, 14.4, 7.25), (5.85, 15.4, 8.75), h, rotation=("z", 45, (3.75, 14.9, 8)))
+    m.box("handle", (10.15, 14.4, 7.25), (14.35, 15.4, 8.75), h, rotation=("z", -45, (12.25, 14.9, 8)))
+    m.box("handle", (4.75, 16, 7.25), (11.25, 17, 8.75), h)
     return carried(m, grip=(8, 16.5, 8))
 
 

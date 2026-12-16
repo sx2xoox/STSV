@@ -48,6 +48,14 @@ FACES = {
     "down": ((0, -1, 0), (0, 1), (2, -1)),
 }
 SIDES = ("north", "south", "east", "west")
+
+# The light layer of albedo paints (Paint(..., albedo=fn), stsv_assets/matter.py), kept apart from their colours:
+#   contact  how dark the deepest contact shadow gets (0.16 = the colour x 0.84; 0 = texture only, no light at all)
+#   levels   in how many clean steps it gets there (no smooth gradients)
+#   key      a side facing the front-left light (LIGHT_H) brighter by up to this share, one facing away darker
+# Direction and contrast of the light are the game's: up 1.0, north/south ~0.74, east/west ~0.5, down 0.4 for
+# furniture displays (render.mjs "lighting": "entity"). Glowing parts get no light layer.
+LIGHT = {"contact": 0.16, "levels": 2, "key": 0.04}
 # the light comes from the front-left as seen from in front of the piece (front = north, viewer's left = +x)
 LIGHT_H = (0.6, -0.8)       # (x, z) of the light, horizontally
 
@@ -359,6 +367,8 @@ class BModel(Model):
         return bool(self._occupied(np.array(pts)).all())
 
     def _paint_face(self, ei, f, p, lo, hi, geo, frame):
+        if p.opt.get("albedo") is not None:
+            return self._paint_albedo(ei, f, p, lo, hi, geo, frame)
         nu, nv = geo["n"]
         img = Image.new("RGBA", (nu, nv))
         px = img.load()
@@ -403,6 +413,42 @@ class BModel(Model):
             base = math.floor(step + 0.5)
             q = max(base - 3, min(base + 2, q))
             px[i, j] = ladder(ramp, q)
+        return img
+
+    def _paint_albedo(self, ei, f, p, lo, hi, geo, frame):
+        """A face painted in two separate layers (see LIGHT): the material's own colour from albedo(ctx), which
+        knows nothing about light, then the light layer on top: only contact shadow where parts meet, a whole-colour
+        multiply in a few clean levels. No rims, no up/down tint, no gradients: the game's face shading does those."""
+        nu, nv = geo["n"]
+        img = Image.new("RGBA", (nu, nv))
+        px = img.load()
+        n = FACES[f][0]
+        centres = geo["texels"]
+        pts = np.array([_point(f, lo, hi, cu, cv, 0.0) for (_, _, cu, cv) in centres])
+        lit = np.ones(len(pts))
+        dens = LIGHT["contact"] * p.opt.get("contact", 1.0)
+        if dens > 0 and not p.glow:
+            occ = np.clip(-_smooth(self._ao(pts, n), geo["n"]) / 2.0, 0, 1)
+            lv = LIGHT["levels"]
+            lit = 1 - dens * np.floor(occ * lv + 0.35) / lv
+        if LIGHT.get("key") and f in SIDES and not p.glow:
+            # the key light from the front-left: a side facing it a touch brighter, one facing away a touch darker
+            lit = lit * (1 + LIGHT["key"] * (n[0] * LIGHT_H[0] + n[2] * LIGHT_H[1]))
+        c = Ctx()
+        c.face, c.n, c.lo, c.hi, c.frame, c.nu, c.nv, c.el = f, n, lo, hi, frame, nu, nv, ei
+        albedo = p.opt["albedo"]
+        for k, (j, i, cu, cv) in enumerate(centres):
+            pt = pts[k]
+            c.p = (float(pt[0]), float(pt[1]), float(pt[2]))
+            c.i = tuple(math.floor(c.p[q] - 0.01 * n[q]) for q in range(3))
+            c.u, c.v = i, j
+            got = albedo(c)
+            if got is None:
+                got = (p.ramp, p.base)
+            rgba = got[1] if got[0] == "raw" else ladder(got[0], got[1])
+            if lit[k] != 1:
+                rgba = (*(max(0, min(255, round(v * lit[k]))) for v in rgba[:3]), rgba[3])
+            px[i, j] = tuple(rgba)
         return img
 
     def _ao(self, pts, n):

@@ -11,9 +11,11 @@ const [input, output] = process.argv.slice(2).map(p => resolve(p));
 const model = readFileSync(input, 'utf8');
 // optional "size": [width, height] of the picture (default 1600 x 1000)
 const [CW, CH] = JSON.parse(model).size || [1600, 1000];
+// optional "background": a CSS / hex colour (default the dark preview grey)
+const BG = JSON.parse(model).background || '#1b1d22';
 const threeUrl = pathToFileURL(join(here, 'node_modules', 'three', 'build', 'three.module.js')).href;
 
-const html = `<!doctype html><html><body style="margin:0;background:#1b1d22">
+const html = `<!doctype html><html><body style="margin:0;background:${BG}">
 <canvas id="c" width="${CW}" height="${CH}"></canvas>
 <script type="importmap">{"imports":{"three":"${threeUrl}"}}</script>
 <script type="module">
@@ -21,7 +23,7 @@ import * as THREE from 'three';
 const M = ${model};
 const W = ${CW}, H = ${CH};
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(1); renderer.autoClear = false; renderer.setClearColor(0x1b1d22);
+renderer.setPixelRatio(1); renderer.autoClear = false; renderer.setClearColor(new THREE.Color().setStyle('${BG}', THREE.SRGBColorSpace));
 const loader = new THREE.TextureLoader();
 const tex = {};
 await Promise.all(Object.entries(M.textures).map(([k, src]) => new Promise(res => loader.load(src, t => {
@@ -31,6 +33,25 @@ await Promise.all(Object.entries(M.textures).map(([k, src]) => new Promise(res =
   res();
 }))));
 const SHADE = { up: 1.0, down: 0.5, north: 0.8, south: 0.8, east: 0.6, west: 0.6 };
+// optional "lighting" (art reviews: texture and light looked at apart):
+//   "flat"    the texture alone, no light at all
+//   "block"   Minecraft's block face shading (as SHADE), multiplied the way the game does (in sRGB)
+//   "entity"  the game's light on item / furniture displays: two lights from above (0.2, 1, -0.7) and (-0.2, 1, 0.7),
+//             0.4 ambient + 0.6 diffuse (up 1.0, north/south ~0.74, east/west ~0.5, down 0.4); glowing parts stay at 1
+// without it the old preview shading (SHADE, three.js linear multiply) is kept for every other sheet
+const LIGHTING = M.lighting || null;
+const NORMAL = { up: [0,1,0], down: [0,-1,0], north: [0,0,-1], south: [0,0,1], east: [1,0,0], west: [-1,0,0] };
+const L0 = new THREE.Vector3(0.2, 1, -0.7).normalize(), L1 = new THREE.Vector3(-0.2, 1, 0.7).normalize();
+function lightOf(el, f, rot, post) {
+  if (LIGHTING === 'flat' || el.glow || el.shade === false) return 1;
+  if (LIGHTING === 'block') return SHADE[f];
+  const v = new THREE.Vector3(...NORMAL[f]);
+  if (rot) v.applyMatrix4(rot.m);
+  for (const r of post) v.applyMatrix4(r.m);
+  if (el.matrix) v.applyMatrix4(new THREE.Matrix4().set(...el.matrix).setPosition(0, 0, 0));
+  v.normalize();
+  return Math.min(1, (Math.max(0, v.dot(L0)) + Math.max(0, v.dot(L1))) * 0.6 + 0.4);
+}
 function corners(f, a, b) {
   const [x1, y1, z1] = a, [x2, y2, z2] = b;
   return {
@@ -68,10 +89,11 @@ for (const el of M.elements) {
     const idx = [0, 3, 2, 0, 2, 1];
     g.setAttribute('position', new THREE.Float32BufferAttribute(idx.flatMap(i => c[i]), 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(idx.flatMap(i => uv[i]), 2));
-    const s = el.glow || el.shade === false ? 1 : SHADE[f];
+    const s = LIGHTING ? lightOf(el, f, rot, post) : el.glow || el.shade === false ? 1 : SHADE[f];
+    const tint = LIGHTING ? new THREE.Color().setRGB(s, s, s, THREE.SRGBColorSpace) : new THREE.Color(s, s, s);
     // optional "opacity" (below 1): see-through (water)
     const see = el.opacity !== undefined && el.opacity < 1 ? { transparent: true, opacity: el.opacity, depthWrite: false } : {};
-    scene.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex[face.texture], color: new THREE.Color(s, s, s), side: THREE.FrontSide, alphaTest: 0.1, ...see })));
+    scene.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex[face.texture], color: tint, side: THREE.FrontSide, alphaTest: 0.1, ...see })));
   }
 }
 const center = M.center ? new THREE.Vector3(...M.center) : box.getCenter(new THREE.Vector3());

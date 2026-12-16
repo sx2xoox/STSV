@@ -29,7 +29,8 @@ import math
 
 from economy_machines import display
 from stsv_assets import presets
-from stsv_assets.bake import Paint, ring
+from stsv_assets import matter as X
+from stsv_assets.bake import Paint, h3, ring
 from models.unflicker import FlickerFree as BModel
 
 # ================================================================================================
@@ -123,50 +124,102 @@ def circle_top(cx, cz, r_out, r_in, colour=("magic", 3)):
 # ================================================================================================
 
 def enhance_bench():
-    """강화대: plinth, stump, anvil, ring, brazier, crystal post."""
+    """강화대: plinth, stump, anvil, ring, brazier, crystal post. Painted as colour only (stsv_assets/matter.py): the
+    light is bake.LIGHT's contact shadow plus the game's face shading; only the runes, the gems and the fire glow."""
+    SIDES = ("north", "south", "east", "west")
     m = BModel("enhance_bench")
     m.group("plinth")
-    m.box("plinth", (1, 0, 1), (31, 2.5, 15), PLINTH(decal=runes(("magic", 4), 5, 0, ("north", "south", "east", "west"))))
-    m.box("plinth_top", (2, 2.5, 2), (30, 3, 14), PLINTH_D)
+    slabs = X.stone(seed=3)
+    m.box("plinth", (1, 0, 1), (31, 2.5, 15), Paint("mx_vstone", 2, albedo=slabs))
+    m.box("plinth_top", (2, 2.5, 2), (30, 3, 14), Paint("mx_vstone", 2, albedo=slabs))
+    # the anvil's seat: one shallow step of dressed stone the stump stands in, so the bench, the stump and the anvil
+    # read as one piece (the plinth's own seams stop at it)
+    m.box("seat", (8.5, 3, 2.5), (23.5, 3.75, 13.5), Paint("mx_vstone", 3, albedo=X.stone(seed=8, cell=(15.0, 11.0), tones=(3,))))
+    # the rune band: a groove along the front only, its glyphs spaced unevenly (the only glowing part of the stone)
+    glyphs = [(4, "v"), (8, "z"), (11, "a"), (19, "u"), (22, "r"), (26, "t")]
+    m.box("runes", (3, 0, 0.75), (29, 2, 1), Paint("mx_rune", 0, glow=True, albedo=X.runes(2, 0, glyphs)))
+    # the emblem in the middle of the front: a gold plate on the rune band with a violet gem (the bench's mark)
+    m.box("emblem", (14.25, 0.25, 0.25), (17.75, 2.75, 0.75), Paint("mx_gold", 2, albedo=X.gold(seed=19, axis=0)))
+    m.box("emblem_gem", (15.5, 1, 0), (16.5, 2, 0.25), Paint("mx_gem", 2, glow=True, albedo=X.gem()))
+    corners = [(1, 1), (1, 15), (31, 1), (31, 15)]
     for (x0, x1) in ((0.5, 1.5), (30.5, 31.5)):
-        m.box("plinth_edge", (x0, 0, 0.5), (x1, 3, 15.5), GOLD_D)
+        m.box("plinth_edge", (x0, 0, 0.5), (x1, 3, 15.5), Paint("mx_gold", 2, albedo=X.gold(seed=1, axis=2, joints=corners)))
     for (z0, z1) in ((0.5, 1.5), (14.5, 15.5)):
-        m.box("plinth_edge", (1.5, 2.25, z0), (30.5, 3, z1), GOLD_D)
+        m.box("plinth_edge", (1.5, 2.25, z0), (30.5, 3, z1), Paint("mx_gold", 2, albedo=X.gold(seed=2, axis=0)))
 
     m.group("stump")
-    m.box("stump", (10, 3, 3.5), (22, 9.5, 12.5), STUMP, faces={"up": STUMP_TOP})
-    for y in (4, 7.5):
-        m.box("band", (9.75, y, 3.25), (22.25, y + 1, 12.75), IRON)
+    knots = [(13.5, 6.2, 3.5, 0.8, 1.1), (22, 6.4, 9.5, 0.7, 1.0)]
+    m.box("stump", (10, 3, 3.5), (22, 9.5, 12.5), Paint("mx_oak", 2, albedo=X.oak(seed=4, knots=knots, rings=(16.4, 7.8))))
+    # the iron that holds the anvil down is one forging with the stump's bands: two hold-down straps cross the anvil's
+    # foot and run down both sides of the stump into the upper band, flush with it; every rivet on the bands sits in
+    # line with a strap (x 11 / 20 on the long sides, z 5 / 10 on the ends)
+    rivet = lambda c: c.face in SIDES and (c.i[0] in (11, 20) if c.face in ("north", "south") else c.i[2] in (5, 10))
+    for k, y in enumerate((4, 7.5)):
+        m.box("band", (9.75, y, 3.25), (22.25, y + 1, 12.75), Paint("mx_iron", 2, albedo=X.iron(seed=5 + k, rivets=rivet, stud=4)))
+    nail = lambda c: c.face in ("north", "south") and c.i[0] in (11, 20) and c.i[1] == 9
+    for x0 in (10.75, 19.75):
+        hold = Paint("mx_iron", 2, albedo=X.iron(seed=20, rivets=nail, stud=4))
+        m.box("hold", (x0, 8.5, 3.25), (x0 + 1.5, 11.5, 4), hold)
+        m.box("hold", (x0, 8.5, 12), (x0 + 1.5, 11.5, 12.75), hold)
+        m.box("hold", (x0, 11, 4), (x0 + 1.5, 11.5, 12), Paint("mx_iron", 2, albedo=X.iron(seed=21)))
 
     m.group("anvil")
-    m.box("foot", (10.5, 9.5, 4), (21.5, 11, 12), ANVIL)
-    m.box("waist", (13, 11, 5.5), (19, 13.5, 10.5), ANVIL)
-    m.box("face", (8.5, 13.5, 4.5), (23.5, 16.5, 11.5), ANVIL, faces={"up": ANVIL_L})
-    m.box("heel", (6.5, 14, 5.25), (8.5, 16.5, 10.75), ANVIL)
-    m.box("horn", (23.5, 14, 5.5), (26.5, 16.25, 10.5), ANVIL)
-    m.box("horn", (26.5, 14.5, 6.5), (28.75, 16, 9.5), ANVIL)
-    m.box("horn_tip", (28.75, 15, 7.25), (30.25, 15.75, 8.75), ANVIL)
+    shine = X.polished(seed=6)
+
+    def strike(c):
+        """the face's edges are worn bright only where the hammer works: the front edge across the middle, a short
+        stretch of the back edge"""
+        if c.face != "up":
+            return False
+        x = c.i[0]
+        if c.v == 0:
+            return 10 <= x <= 21 and h3(x, 0, 0, 77) > 0.2
+        if c.v == c.nv - 1:
+            return 12 <= x <= 18 and h3(x, 1, 0, 77) > 0.45
+        return False
+
+    def ridge(cz):
+        return lambda c: c.face == "up" and c.i[2] == cz and h3(c.i[0], 2, 0, 78) > 0.25
+
+    m.box("foot", (10.5, 9.5, 4), (21.5, 11, 12), Paint("mx_steel", 2, albedo=X.steel(seed=7, top=lambda c: ("mx_polish", 0))))
+    # the foot steps in once before the waist, so the body rises from a wide base the way a forged anvil does
+    m.box("skirt", (12.5, 11, 5), (19.5, 11.75, 11), Paint("mx_steel", 2, albedo=X.steel(seed=22, top=lambda c: ("mx_polish", 0))))
+    m.box("waist", (13, 11.75, 5.5), (19, 13.5, 10.5), Paint("mx_steel", 2, albedo=X.steel(seed=8)))
+    # the hardy hole near the heel (the square hole every anvil face has)
+    holes = lambda c: c.face == "up" and c.i[0] in (10, 11) and c.i[2] in (7, 8)
+    m.box("face", (8.5, 13.5, 4.5), (23.5, 16.5, 11.5),
+          Paint("mx_steel", 2, albedo=X.steel(seed=9, top=shine, wear=strike, plate=15, holes=holes)))
+    m.box("heel", (6.5, 14, 5.25), (8.5, 16.5, 10.75), Paint("mx_steel", 2, albedo=X.steel(seed=10, top=shine, plate=15)))
+    # the horn drops below the face (the step a smith works soft metal on), then runs down to its tip while its belly
+    # rises: three pieces, as before
+    m.box("horn", (23.5, 13.75, 5.25), (26.5, 15.75, 10.75), Paint("mx_steel", 2, albedo=X.steel(seed=11, top=shine, wear=ridge(7), plate=15)))
+    m.box("horn", (26.5, 14, 6.5), (28.75, 15.25, 9.5), Paint("mx_steel", 2, albedo=X.steel(seed=12, top=shine, wear=ridge(7), plate=15)))
+    m.box("horn_tip", (28.75, 14.25, 7.25), (30.25, 15, 8.75), Paint("mx_steel", 2, albedo=X.steel(seed=13, top=lambda c: ("mx_polish", 3), plate=15)))
 
     m.group("ring")
-    # a gold square ring on the face: the stone floats over it
-    m.box("ring", (13.5, 16.5, 5.5), (18.5, 17.25, 6.5), GOLD)
-    m.box("ring", (13.5, 16.5, 9.5), (18.5, 17.25, 10.5), GOLD)
-    m.box("ring", (13.5, 16.5, 6.5), (14.5, 17.25, 9.5), GOLD)
-    m.box("ring", (17.5, 16.5, 6.5), (18.5, 17.25, 9.5), GOLD)
-    m.box("ring_gem", (15.5, 16.5, 4.75), (16.5, 15.5 + 1.5, 5.25), GEM_V)
+    # a gold square ring on the face: the stone floats over it; its four mitre joints show
+    ring_gold = Paint("mx_gold", 2, albedo=X.gold(seed=14, axis=0, joints=[(14, 6), (18, 6), (14, 10), (18, 10)]))
+    m.box("ring", (13.5, 16.5, 5.5), (18.5, 17.25, 6.5), ring_gold)
+    m.box("ring", (13.5, 16.5, 9.5), (18.5, 17.25, 10.5), ring_gold)
+    m.box("ring", (13.5, 16.5, 6.5), (14.5, 17.25, 9.5), ring_gold)
+    m.box("ring", (17.5, 16.5, 6.5), (18.5, 17.25, 9.5), ring_gold)
+    gem = Paint("mx_gem", 2, glow=True, albedo=X.gem())
+    m.box("ring_gem", (15.5, 16.5, 4.75), (16.5, 15.5 + 1.5, 5.25), gem)
 
     m.group("brazier")
-    m.box("bowl", (25, 3, 9.5), (30, 5.5, 14), IRON)
-    m.box("coals", (25.5, 5.5, 10), (29.5, 6, 13.5), COAL(decal=lambda c: ("fire", 4) if (c.i[0] * 7 + c.i[2] * 3) % 4 == 0 else None))
-    m.box("ember", (26.5, 6, 11), (28.5, 6.75, 12.5), EMBER)
+    rubbed = lambda c: c.face == "up" and (c.v == 0 or c.u == 0)
+    m.box("bowl", (25, 3, 9.5), (30, 5.5, 14), Paint("mx_iron", 2, albedo=X.iron(seed=15, rim=rubbed, lip=True)))
+    m.box("coals", (25.5, 5.5, 10), (29.5, 6, 13.5), Paint("mx_ember", 1, glow=True, albedo=X.coals(seed=16)))
+    m.box("ember", (26.5, 6, 11), (28.5, 6.75, 12.5), Paint("mx_ember", 5, glow=True, albedo=X.ember(seed=17)))
 
     m.group("post")
-    # a little obsidian post at the left end with a violet crystal on it (the bench's lamp)
-    m.box("post", (2.5, 3, 6), (5, 4, 8.5), PLINTH_D)
-    m.box("post", (3, 4, 6.5), (4.5, 9, 8), PLINTH)
-    m.box("post_cap", (2.75, 9, 6.25), (4.75, 9.5, 8.25), GOLD_D)
-    m.box("post_gem", (3.1, 9.5, 6.6), (4.4, 12, 7.9), GEM_V, rotation=("y", 45, (3.75, 9.5, 7.25)))
-    m.box("post_gem", (3.4, 12, 6.9), (4.1, 13, 7.6), GEM_V, rotation=("y", 45, (3.75, 9.5, 7.25)))
+    # a little stone post at the left end with a violet crystal on it (the bench's lamp): stacked drums of stone
+    drums = lambda c: ("mx_vstone", 2 if c.face in ("up", "down") else (2, 2, 3, 3, 2)[max(0, min(4, c.i[1] - 4))])
+    m.box("post", (2.5, 3, 6), (5, 4, 8.5), Paint("mx_vstone", 1, albedo=lambda c: ("mx_vstone", 1)))
+    m.box("post", (3, 4, 6.5), (4.5, 9, 8), Paint("mx_vstone", 2, albedo=drums))
+    m.box("post_cap", (2.75, 9, 6.25), (4.75, 9.5, 8.25), Paint("mx_gold", 2, albedo=X.gold(seed=18, axis=0)))
+    m.box("post_gem", (3.1, 9.5, 6.6), (4.4, 12, 7.9), gem, rotation=("y", 45, (3.75, 9.5, 7.25)))
+    m.box("post_gem", (3.4, 12, 6.9), (4.1, 13, 7.6), gem, rotation=("y", 45, (3.75, 9.5, 7.25)))
     return display(m, (2, 1, 1), 0)
 
 
