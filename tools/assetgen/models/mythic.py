@@ -16,7 +16,8 @@ LEFT, a piece grows to +x and +z.
                          cyan veins in the stone
     ward_dome            the shield over the stone (an item display): a see-through bubble of stacked octagons, each panel
                          framed in bright cyan on a pale teal glass
-    engraving_table_0    각인대 2x1x1 (machine, no tiers): a dark stone top engraved with a glowing rune circle on a walnut
+    engraving_table_0    각인대 2x1x1 (machine, no tiers; "engraving_table" is the same look as the item's model, so the render
+                         budget counts the item as one-look furniture, not a machine with five tier looks): a dark stone top engraved with a glowing rune circle on a walnut
                          frame, a candle, an ink pot with a quill, a chisel and a mallet, a box of crystals on the shelf below
     engraving_table_rune_0  its part: a glowing ring with six cyan chips floating over the circle (it turns while something is made)
 
@@ -408,8 +409,8 @@ def ward_dome():
 # 각인대 2x1x1 (machine, one look) and its rune ring
 # ================================================================================================
 
-def engraving_table():
-    m = BModel("engraving_table_0")
+def engraving_table(name="engraving_table_0"):
+    m = BModel(name)
     m.group("frame")
     for x in (1.5, 28.5):
         for z in (1.5, 12.5):
@@ -459,5 +460,6 @@ def engraving_table_rune():
 
 
 ALL = {"enhance_bench": enhance_bench, "mythic_hammer": mythic_hammer, "echo_ward": echo_ward, "ward_dome": ward_dome,
-       "engraving_table_0": engraving_table, "engraving_table_rune_0": engraving_table_rune}
+       "engraving_table_0": engraving_table, "engraving_table_rune_0": engraving_table_rune,
+       "engraving_table": lambda: engraving_table("engraving_table")}
 ALL.update({f"mythic_stone_{i}": (lambda i=i: mythic_stone(i)) for i in range(len(STONES))})

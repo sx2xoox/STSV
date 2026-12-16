@@ -5,7 +5,7 @@ engraving_table:
   material: paper
   name: "<#c07cff>각인대"
   lore: ["<gray>공용 기계 · 2×1", "<gray>신화의 원석 · 메아리 결계석 · 보호 부적", "<dark_gray>강화 없음 · 2줄", "<yellow>설치 후 우클릭: 열기"]
-  model: engraving_table_0
+  model: engraving_table
   max-stack: 1
   furniture:
     cells: [[0, 0, 0], [1, 0, 0]]
