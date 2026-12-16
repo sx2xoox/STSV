@@ -22,10 +22,10 @@ import java.util.Map;
  * @param upgrade    a storage's 1강 · 2강 · 3강 · 4강 (G)
  */
 public record HandSpec(long hire, int maxLevel, double curve, List<Double> hours, List<Long> fees, double ownerBonus,
-                       Map<String, Job> jobs, List<Double> keep, List<Long> upgrade, List<String> surnames) {
+                       Map<String, Job> jobs, List<Double> keep, List<Long> upgrade, List<String> surnames, boolean open) {
 
     public static final HandSpec NONE = new HandSpec(100_000, 30, 1.6, List.of(), List.of(), 0.2, Map.of(),
-            List.of(4.0, 6.0, 10.0, 16.0, 24.0), List.of(200_000L, 800_000L, 2_000_000L, 6_000_000L), List.of("김"));
+            List.of(4.0, 6.0, 10.0, 16.0, 24.0), List.of(200_000L, 800_000L, 2_000_000L, 6_000_000L), List.of("김"), true);
 
     public static final int MAX_TIER = 4;
 
@@ -225,6 +225,6 @@ public record HandSpec(long hire, int maxLevel, double curve, List<Double> hours
         List<String> surnames = c.getStringList("surnames");
         return new HandSpec(c.getLong("hire", NONE.hire), max, Math.max(0.1, c.getDouble("level.curve", NONE.curve)), List.copyOf(hours),
                 List.copyOf(fees), Math.max(0, c.getDouble("owner-bonus", NONE.ownerBonus)), jobs, List.copyOf(keep), List.copyOf(upgrade),
-                surnames.isEmpty() ? NONE.surnames : List.copyOf(surnames));
+                surnames.isEmpty() ? NONE.surnames : List.copyOf(surnames), c.getBoolean("open", true));
     }
 }

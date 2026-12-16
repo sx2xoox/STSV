@@ -1159,7 +1159,7 @@ public final class HandModule extends EcoModule {
                     boolean may = eco.staff() != null && eco.staff().mayManage(v.player());
                     lore.addAll(Lang.items(may ? "hand.choose-company" : "hand.choose-company-locked", "stage", StaffModule.FACTORY_STAGE));
                 }
-                case "hand:hands" -> lore.addAll(Lang.items("hand.choose-hands", "have", store.of(v.player().getUniqueId()).size(),
+                case "hand:hands" -> lore.addAll(!spec.open() ? Lang.items("hand.choose-hands-soon") : Lang.items("hand.choose-hands", "have", store.of(v.player().getUniqueId()).size(),
                         "all", spec.jobs().size()));
                 default -> {
                     return base;
@@ -1179,7 +1179,10 @@ public final class HandModule extends EcoModule {
                     v.fail(Lang.mm("staff.factory-only", "stage", StaffModule.FACTORY_STAGE));
                 }
             });
-            else if (action.equals("hand:hands")) Bukkit.getScheduler().runTask(eco, () -> openList(p));
+            else if (action.equals("hand:hands") && !spec.open()) {
+                no(p);
+                v.fail(Lang.mm("hand.soon"));
+            } else if (action.equals("hand:hands")) Bukkit.getScheduler().runTask(eco, () -> openList(p));
         }
     }
 
