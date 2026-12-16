@@ -92,6 +92,28 @@ RAMPS = {
     "mx_wicker": _ramp((0.50, 0.075, 66), (0.62, 0.090, 74), (0.70, 0.090, 80)),
     # red ribbon / cloth: dark, red, white of a check
     "mx_red": _ramp((0.43, 0.150, 24), (0.53, 0.175, 27), (0.93, 0.020, 80)),
+    # --- 신화 세트 (망치 · 원석 · 결계석 · 각인대) ---------------------------------------------------
+    # walnut (the hammer's shaft, the 각인대's frame): darker and redder than the oak; line, dark, base, light, top
+    "mx_walnut": _ramp((0.28, 0.046, 40), (0.34, 0.056, 44), (0.40, 0.064, 50), (0.46, 0.068, 56), (0.53, 0.068, 62)),
+    # leather wrap (the grip): the gap between turns, the strap, its rubbed top
+    "mx_leather": _ramp((0.30, 0.060, 36), (0.40, 0.084, 40), (0.47, 0.090, 46)),
+    # crystals of the 원석's six looks, each a gem ramp like mx_gem: deep foot, mid facet, light facet, top, glint
+    "mx_cry_white": _ramp((0.82, 0.048, 292), (0.89, 0.044, 288), (0.94, 0.034, 284), (0.97, 0.022, 280), (1.00, 0.006, 270)),
+    "mx_cry_green": _ramp((0.50, 0.135, 152), (0.62, 0.165, 150), (0.72, 0.165, 147), (0.84, 0.120, 143), (0.95, 0.050, 138)),
+    "mx_cry_blue": _ramp((0.44, 0.150, 262), (0.56, 0.170, 258), (0.67, 0.150, 252), (0.80, 0.100, 246), (0.94, 0.040, 240)),
+    "mx_cry_gold": _ramp((0.62, 0.130, 68), (0.74, 0.150, 76), (0.83, 0.150, 84), (0.90, 0.118, 92), (0.97, 0.056, 98)),
+    "mx_cry_red": _ramp((0.44, 0.165, 18), (0.55, 0.200, 20), (0.65, 0.195, 24), (0.78, 0.135, 30), (0.93, 0.050, 40)),
+    "mx_cry_orange": _ramp((0.56, 0.160, 44), (0.67, 0.170, 50), (0.76, 0.160, 58), (0.86, 0.110, 66), (0.96, 0.050, 80)),
+    # the 결계석's teal (shards, veins): deep, mid facet, light facet, top, glint
+    "mx_teal": _ramp((0.56, 0.100, 205), (0.70, 0.125, 200), (0.80, 0.125, 196), (0.89, 0.095, 192), (0.97, 0.040, 188)),
+    # sculk stone (the 결계석's disk): deep teal-black, never grey: seam, dark, base, light
+    "mx_sculk": _ramp((0.19, 0.032, 222), (0.24, 0.038, 220), (0.29, 0.042, 216), (0.35, 0.044, 212)),
+    # candle wax, warm: shadowed, base, top
+    "mx_wax": _ramp((0.80, 0.045, 84), (0.88, 0.040, 88), (0.94, 0.030, 94)),
+    # ink glass, deep blue: dark, base, highlight
+    "mx_ink": _ramp((0.25, 0.075, 264), (0.33, 0.095, 262), (0.50, 0.090, 256)),
+    # a quill's feather: warm white with a grey-brown tip
+    "mx_feather": _ramp((0.52, 0.030, 60), (0.86, 0.016, 88), (0.94, 0.010, 94)),
 }
 PALETTE.update(RAMPS)
 
@@ -288,16 +310,27 @@ def stone(seed=0, cell=(9.0, 7.0), tones=(2, 2, 3), specks=0.0, base=0, seam=1):
     return fn
 
 
-def gem(seed=0):
-    """A violet gem: each side split on its diagonal (light / mid facet), the top lighter, one glint, the foot deep."""
-    R = "mx_gem"
+def gem(seed=0, ramp="mx_gem", foot=True, crystal=False):
+    """A gem (violet unless ramp names another gem ramp): each side split on its diagonal (light / mid facet), the top
+    lighter, one glint, the foot deep (foot=False: a crystal's sides run clean to its root). crystal=True: a long
+    crystal's sides are whole facets instead (north and east light, south and west mid) with one bright line up the
+    edge that catches the light; no diagonal, which steps across a tall face."""
+    R = ramp
 
     def fn(c):
+        if crystal:
+            if c.face == "up":
+                return (R, 4 if (c.u, c.v) == (0, 0) else 3)
+            if c.face == "down":
+                return (R, 0)
+            if c.u == 0 and c.face in ("north", "east") and c.nu >= 2:
+                return (R, 3)
+            return (R, 2 if c.face in ("north", "east") else 1)
         if c.face == "up":
             return (R, 4 if (c.u, c.v) == (0, 0) else 3)
         if c.face == "down":
             return (R, 0)
-        if c.nv >= 3 and c.v == c.nv - 1:
+        if foot and c.nv >= 3 and c.v == c.nv - 1:
             return (R, 0)
         light = (c.u + 0.5) / max(1, c.nu) + (c.v + 0.5) / max(1, c.nv) < 1.0
         return (R, 2 if light else 1)
@@ -351,4 +384,48 @@ def ember(seed=0):
         if c.face == "down":
             return (R, 3)
         return (R, 5 if c.v == 0 and h3(*c.i, seed + 1) < 0.5 else 4)
+    return fn
+
+
+def wood(ramp="mx_walnut", seed=0, lines=0.14, top=3):
+    """Small turned or sawn wood (a shaft, a frame): the base with a few broken grain lines along the part, its end
+    grain one step lighter. Fewer lines than the oak: a small part shows its grain as two or three strokes."""
+    def fn(c):
+        if c.face == "up":
+            return (ramp, top)
+        if c.face == "down":
+            return (ramp, 1)
+        col = c.i[across(c)] + (31 if c.face in ("east", "west") else 0)
+        t, run = h3(col, 0, 0, seed), h3(col, c.i[1] // 3, 1, seed)
+        if t < lines and run > 0.4:
+            return (ramp, 1)
+        return (ramp, 2)
+    return fn
+
+
+def wrap(seed=0, every=2, axis=1):
+    """Leather wound round a grip: one turn every `every` texels along the axis, the gap between turns dark."""
+    R = "mx_leather"
+
+    def fn(c):
+        if c.face in ("up", "down"):
+            return (R, 1)
+        k = c.i[axis] + (c.i[across(c)] // 3 if axis == 1 else 0)
+        return (R, 0) if k % every == 0 else (R, 2 if c.face in ("north", "west") else 1)
+    return fn
+
+
+def veins(ramp="mx_teal", base=("mx_sculk", 2), top=("mx_sculk", 3), step=2, seed=0):
+    """Dark stone with one glowing vein down each side: it starts at the top edge a third of the way along and steps
+    one texel sideways every other row as it runs down (a crack, not a stripe), the top and the rest plain."""
+    def fn(c):
+        if c.face == "up":
+            return top
+        if c.face == "down":
+            return base
+        start = c.nu // 3 if c.face in ("north", "south") else (2 * c.nu) // 3
+        if c.face in ("south", "west"):
+            start = c.nu - 1 - start
+        shift = (c.v // 2) * (1 if h3(len(c.face), 0, 0, seed) < 0.5 else -1)
+        return (ramp, step) if c.u == start + shift and 0 <= start + shift < c.nu else base
     return fn

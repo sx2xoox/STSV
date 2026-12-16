@@ -237,28 +237,37 @@ def _upright(base):
 
 
 def mythic_hammer():
+    """망치: a blued-steel head (its long edges cut off, polished striking faces a step out at both ends) bound by two
+    gold hoops near its ends, a violet gem in each cheek in a gold setting, a gold ferrule where the shaft enters, a
+    walnut shaft, a leather-wound grip under a gold ferrule, a gold end cap. Colour only (stsv_assets/matter.py)."""
     m = BModel("mythic_hammer", floor=None)
+    gold = lambda seed, axis=0: Paint("mx_gold", 2, albedo=X.gold(seed=seed, axis=axis))
     m.group("handle")
-    m.box("pommel", (6.5, -4.5, 6.5), (9.5, -2.5, 9.5), GOLD)
-    m.box("pommel_gem", (7.25, -5, 7.25), (8.75, -4.5, 8.75), GEM_V)
-    m.box("grip", (6.9, -2.5, 6.9), (9.1, 6, 9.1), LEATHER)
-    for y in (-1, 1.5, 4):
-        m.box("wrap", (6.75, y, 6.75), (9.25, y + 0.75, 9.25), Paint("leather", 1, noise=0))
-    m.box("shaft", (7.1, 6, 7.1), (8.9, 19, 8.9), SHAFT)
-    m.box("collar", (6.6, 18, 6.6), (9.4, 19.5, 9.4), GOLD_D)
+    m.box("cap", (6.75, -4, 6.75), (9.25, -2.5, 9.25), gold(31, 1))
+    m.box("cap_end", (7.25, -4.5, 7.25), (8.75, -4, 8.75), gold(32, 1))
+    m.box("grip", (6.9, -2.5, 6.9), (9.1, 5.75, 9.1), Paint("mx_leather", 2, albedo=X.wrap(seed=3)))
+    m.box("ferrule", (6.75, 5.75, 6.75), (9.25, 6.5, 9.25), gold(33, 1))
+    m.box("shaft", (7.1, 6.5, 7.1), (8.9, 19, 8.9), Paint("mx_walnut", 2, albedo=X.wood("mx_walnut", seed=5)))
+    m.box("collar", (6.5, 18.25, 6.5), (9.5, 19.5, 9.5), gold(34, 1))
 
     m.group("head")
-    x0, x1, y0, y1, z0, z1 = -1.5, 17.5, 19.5, 27.5, 4.5, 11.5
-    m.box("head", (x0 + 1.5, y0, z0), (x1 - 1.5, y1, z1), ANVIL, faces={"up": ANVIL_L})
-    for (a, b) in ((x0 + 2.25, x0 + 3.5), (x1 - 3.5, x1 - 2.25)):
-        m.box("band", (a, y0 - 0.25, z0 - 0.25), (b, y1 + 0.25, z1 + 0.25), GOLD)
-    m.box("cap", (x0, y0 + 0.75, z0 + 0.75), (x0 + 1.5, y1 - 0.75, z1 - 0.75), STEEL)
-    m.box("cap", (x1 - 1.5, y0 + 0.75, z0 + 0.75), (x1, y1 - 0.75, z1 - 0.75), STEEL)
-    for (za, zb) in ((z0 - 0.4, z0), (z1, z1 + 0.4)):
-        m.box("gem_rim", (5.75, 21.75, za), (10.25, 25.25, zb), GOLD_D)
-    for (za, zb) in ((z0 - 0.75, z0 - 0.4), (z1 + 0.4, z1 + 0.75)):
-        m.box("gem", (6.5, 22.5, za), (9.5, 24.5, zb), GEM_V)
-    m.box("wedge", (6.75, y1, 7), (9.25, y1 + 0.5, 9), GOLD_D)
+    body = Paint("mx_steel", 2, albedo=X.steel(seed=7))
+    # the head: its four long edges cut off (two crossed blocks), so it reads forged, not a box
+    m.box("head", (0, 19.5, 5.25), (16, 27.5, 10.75), body)
+    m.box("head", (0, 20.25, 4.5), (16, 26.75, 11.5), body)
+    # the striking faces: bright worn steel where they meet the work, the rim round them a step darker (still blued)
+    face = Paint("mx_steel", 4, albedo=lambda c: ("mx_steel", 5 if c.face in ("east", "west") else 3))
+    m.box("face", (-1.25, 20.25, 5.25), (0, 26.75, 10.75), face)
+    m.box("face", (16, 20.25, 5.25), (17.25, 26.75, 10.75), face)
+    # two hoops shrunk on near the ends (what holds a head to its striking faces)
+    for (a, b) in ((1.25, 2.5), (13.5, 14.75)):
+        m.box("hoop", (a, 19.25, 4.25), (b, 27.75, 11.75), gold(35 + int(a), 2))
+    # the gem in each cheek, in a gold setting
+    for (za, zb, ga, gb) in ((4.1, 4.5, 3.85, 4.1), (11.5, 11.9, 11.9, 12.15)):
+        m.box("setting", (5.75, 21.5, za), (10.25, 25.5, zb), gold(40, 0))
+        m.box("gem", (6.5, 22.25, ga), (9.5, 24.75, gb), Paint("mx_gem", 2, glow=True, albedo=X.gem()))
+    # the wedge driven into the eye at the top
+    m.box("wedge", (7, 27.5, 7.25), (9, 27.75, 8.75), Paint("mx_iron", 3, albedo=X.iron(seed=9)))
 
     base = _upright(presets.HANDHELD)
     held = presets.enlarged(base, {"thirdperson_righthand": 1.3 / 0.85, "thirdperson_lefthand": 1.3 / 0.85,
@@ -276,84 +285,51 @@ def mythic_hammer():
 # 신화의 원석 0..5
 # ================================================================================================
 
-# per look: (ramp, base step, inner glow ramp or None, sparkle)
-STONES = [
-    ("pearl", 2, False),        # +0~4 흰색
-    ("slime", 2, False),        # +5~9 초록
-    ("sapphire", 2, True),      # +10~14 파랑
-    ("magic", 2, True),         # +15~19 보라
-    ("topaz", 2, True),         # +20~24 금색
-    ("ruby", 2, True),          # +25 붉은 무지개
-]
-RAINBOW = (("ruby", 4), ("topaz", 4), ("slime", 4), ("glow_cyan", 4), ("sapphire", 4), ("magic", 4))
-
-
-def _crystal(ramp, base, rainbow=False):
-    """Decal for a crystal's sides: a bright streak down the left of each face, a dark right edge, a pale tip; the
-    +25 stone gets a rainbow streak that climbs through six colours."""
-    def decal(c):
-        if c.face in ("up", "down"):
-            return (ramp, min(base + 2, 5)) if c.face == "up" else None
-        a = 0 if c.face in ("north", "south") else 2
-        u = c.p[a] - c.lo[a]
-        w = c.hi[a] - c.lo[a]
-        if c.face in ("south", "west"):
-            u = w - u
-        if u < 0.75:
-            if rainbow:
-                return RAINBOW[int(c.p[1] * 1.5) % len(RAINBOW)]
-            return (ramp, min(base + 2, 5))
-        if u > w - 0.6:
-            return (ramp, max(base - 1, 0))
-        return None
-    return decal
-
-
-def _rock(c):
-    """Decal for the rough stone the crystals grow from: a few gold flecks."""
-    h = (c.i[0] * 7 + c.i[1] * 13 + c.i[2] * 5) % 17
-    return ("gold", 4) if h == 0 else None
-
-
-ROCK = Paint("stone", 1, "stone", noise=0.08, decal=_rock)
-ROCK_D = Paint("stone", 0, "stone", noise=0.08, decal=_rock)
+# per look: (crystal ramp, glows): +0~4 흰색, +5~9 초록, +10~14 파랑, +15~19 보라, +20~24 금색, +25 붉은 무지개
+STONES = [("mx_cry_white", False), ("mx_cry_green", False), ("mx_cry_blue", True), ("mx_gem", True), ("mx_cry_gold", True),
+          ("mx_cry_red", True)]
+# +25: the tall spire red, the four small ones round it in rainbow order (orange, gold, green, blue)
+RAINBOW = ("mx_cry_orange", "mx_cry_gold", "mx_cry_green", "mx_cry_blue")
 
 
 def _spire(m, name, x, z, y0, w, h, p, tip, rotation=None):
     """One crystal: a square column with a two-step point, upright or leaning (rotation)."""
-    def turned(o):
-        return rotation or None
     hw = w / 2
-    m.box(name, (x - hw, y0, z - hw), (x + hw, y0 + h, z + hw), p, rotation=turned((x, y0, z)))
+    m.box(name, (x - hw, y0, z - hw), (x + hw, y0 + h, z + hw), p, rotation=rotation)
     t1 = hw * 0.62
-    m.box(name + "_tip", (x - t1, y0 + h, z - t1), (x + t1, y0 + h + w * 0.55, z + t1), tip, rotation=turned((x, y0, z)))
+    m.box(name + "_tip", (x - t1, y0 + h, z - t1), (x + t1, y0 + h + w * 0.55, z + t1), tip, rotation=rotation)
     t2 = hw * 0.28
-    m.box(name + "_point", (x - t2, y0 + h + w * 0.55, z - t2), (x + t2, y0 + h + w * 0.95, z + t2), tip,
-          rotation=turned((x, y0, z)))
+    m.box(name + "_point", (x - t2, y0 + h + w * 0.55, z - t2), (x + t2, y0 + h + w * 0.95, z + t2), tip, rotation=rotation)
 
 
 def mythic_stone(i):
-    """신화의 원석: a cluster of crystals growing out of a rough gold-flecked stone, one tall spire and three smaller ones."""
-    ramp, base, lit = STONES[i]
+    """신화의 원석: a cluster of crystals (one tall spire, four leaning ones) growing out of a rough violet stone (the
+    강화대's own stone). Each crystal's sides are two clean facets (split on the diagonal), its top lighter with one
+    glint; from blue up they glow."""
+    ramp, lit = STONES[i]
     m = BModel(f"mythic_stone_{i}", floor=None)
-    rb = i == 5
-    p = Paint(ramp, base, noise=0.02, glow=lit, decal=_crystal(ramp, base, rb))
-    pd = Paint(ramp, max(base - 1, 0), noise=0.02, glow=lit, decal=_crystal(ramp, max(base - 1, 0), rb))
-    tip = Paint(ramp, min(base + 1, 5), noise=0.02, glow=lit, decal=_crystal(ramp, min(base + 1, 5), rb))
+
+    def cry(r):
+        return Paint(r, 2, glow=lit, albedo=X.gem(seed=i, ramp=r, foot=False, crystal=True))
+
+    side = [cry(r) for r in RAINBOW] if i == 5 else [cry(ramp)] * 4
+    main = cry(ramp)
 
     m.group("rock")
-    m.box("rock", (3.5, 0, 4), (12.5, 3, 12), ROCK)
-    m.box("rock", (4.5, 3, 5), (11, 4.25, 11), ROCK)
-    m.box("rock", (10.5, 0, 9), (13.5, 2, 13), ROCK_D)
-    m.box("rock", (2.5, 0, 3), (6, 1.75, 7), ROCK_D)
+    rock = Paint("mx_vstone", 2, albedo=X.stone(seed=11 + i, cell=(6.0, 5.0), tones=(2, 2, 3)))
+    low = Paint("mx_vstone", 1, albedo=X.stone(seed=21 + i, cell=(6.0, 5.0), tones=(1, 2)))
+    m.box("rock", (3.5, 0, 4), (12.5, 3, 12), rock)
+    m.box("rock", (4.5, 3, 5), (11, 4.25, 11), rock)
+    m.box("rock", (10.5, 0, 9), (13.5, 2, 13), low)
+    m.box("rock", (2.5, 0, 3), (6, 1.75, 7), low)
 
     m.group("crystals")
-    _spire(m, "spire", 8, 8, 3.5, 4, 8.5, p, tip)
+    _spire(m, "spire", 8, 8, 3.5, 4, 8.5, main, main)
     # leaning ones: turned about z or x, so they splay out from the middle
-    _spire(m, "left", 11.25, 7.5, 2.5, 2.75, 4.5, pd, tip, rotation=("z", -22.5, (11.25, 2.5, 7.5)))
-    _spire(m, "right", 4.75, 8.5, 2.5, 2.5, 4.0, pd, tip, rotation=("z", 22.5, (4.75, 2.5, 8.5)))
-    _spire(m, "front", 8.5, 4.75, 2.5, 2.25, 3.25, p, tip, rotation=("x", 22.5, (8.5, 2.5, 4.75)))
-    _spire(m, "back", 7, 11.25, 2.75, 2.0, 2.5, pd, tip, rotation=("x", -22.5, (7, 2.75, 11.25)))
+    _spire(m, "left", 11.25, 7.5, 2.5, 2.75, 4.5, side[0], side[0], rotation=("z", -22.5, (11.25, 2.5, 7.5)))
+    _spire(m, "front", 8.5, 4.75, 2.5, 2.25, 3.25, side[1], side[1], rotation=("x", 22.5, (8.5, 2.5, 4.75)))
+    _spire(m, "right", 4.75, 8.5, 2.5, 2.5, 4.0, side[2], side[2], rotation=("z", 22.5, (4.75, 2.5, 8.5)))
+    _spire(m, "back", 7, 11.25, 2.75, 2.0, 2.5, side[3], side[3], rotation=("x", -22.5, (7, 2.75, 11.25)))
     m.display = {
         "gui": {"rotation": [20, 30, 0], "translation": [0, -1, 0], "scale": [1.0, 1.0, 1.0]},
         "ground": {"rotation": [0, 0, 0], "translation": [0, 2, 0], "scale": [0.5, 0.5, 0.5]},
@@ -371,24 +347,21 @@ def mythic_stone(i):
 # 메아리 결계석 (item) and its shield
 # ================================================================================================
 
-def _veins(c):
-    h = (c.i[0] * 11 + c.i[2] * 7 + c.i[1] * 3) % 17
-    return ("glow_cyan", 2) if h == 0 else None
-
-
 def echo_ward():
+    """메아리 결계석: a teal shard standing in an octagonal disk of sculk stone (two small shards leaning out beside it),
+    a teal vein cracking down each side of the disk."""
     m = BModel("echo_ward", floor=None)
-    shard = Paint("glow_cyan", 2, noise=0.04, glow=True, decal=_crystal("glow_cyan", 2))
-    shard_d = Paint("sapphire", 1, noise=0.04, glow=True, decal=_crystal("glow_cyan", 1))
+    disk = Paint("mx_sculk", 2, albedo=X.veins(seed=3))
     m.group("stone")
-    m.box("disk", (2.5, 0, 3.5), (13.5, 3, 12.5), SCULK(decal=_veins))
-    m.box("disk", (3.5, 0, 2.5), (12.5, 3, 13.5), SCULK(decal=_veins))
-    m.box("rim", (4, 3, 4), (12, 3.5, 12), Paint("obsidian", 1, noise=0.05))
+    m.box("disk", (2.5, 0, 3.5), (13.5, 3, 12.5), disk)
+    m.box("disk", (3.5, 0, 2.5), (12.5, 3, 13.5), disk)
+    m.box("collar", (4.5, 3, 4.5), (11.5, 3.75, 11.5), Paint("mx_sculk", 3, albedo=lambda c: ("mx_sculk", 3 if c.face == "up" else 2)))
     m.group("shards")
-    m.box("shard", (6.5, 3.5, 6.5), (9.5, 12.5, 9.5), shard)
+    shard = Paint("mx_teal", 2, glow=True, albedo=X.gem(seed=2, ramp="mx_teal", foot=False, crystal=True))
+    m.box("shard", (6.5, 3.75, 6.5), (9.5, 12.5, 9.5), shard)
     m.box("shard_tip", (7.25, 12.5, 7.25), (8.75, 14.5, 8.75), shard)
-    m.box("shard_side", (4, 3.5, 7), (6, 8, 9), shard_d, rotation=("z", 22.5, (5, 3.5, 8)))
-    m.box("shard_side", (10.5, 3.5, 6.5), (12, 7, 8.5), shard_d, rotation=("z", -22.5, (11, 3.5, 7.5)))
+    m.box("shard_side", (4, 3.5, 7), (6, 8, 9), shard, rotation=("z", 22.5, (5, 3.5, 8)))
+    m.box("shard_side", (10.5, 3.5, 6.5), (12, 7, 8.5), shard, rotation=("z", -22.5, (11, 3.5, 7.5)))
     m.display = {
         "gui": {"rotation": [25, 30, 0], "translation": [0, -1, 0], "scale": [0.95, 0.95, 0.95]},
         "ground": {"rotation": [0, 0, 0], "translation": [0, 2, 0], "scale": [0.5, 0.5, 0.5]},
@@ -461,45 +434,82 @@ def ward_dome():
 # 각인대 2x1x1 (machine, one look) and its rune ring
 # ================================================================================================
 
+def _circle_plane(cx, cz, r_out, r_in):
+    """A rune circle painted on a plane laid over a top: an outer ring, six marks on an inner ring (where a star's points
+    would be: lines that would step across the grid are left out), a small ring and a dot in the middle, in rune light;
+    clear everywhere else."""
+    marks = [(cx + (r_in - 2.2) * math.cos(math.radians(90 + 60 * n)), cz + (r_in - 2.2) * math.sin(math.radians(90 + 60 * n)))
+             for n in range(6)]
+
+    def fn(c):
+        x, z = c.p[0], c.p[2]
+        d = math.hypot(x - cx, z - cz)
+        if r_in <= d <= r_out:
+            return ("mx_rune", 2)
+        if 1.6 <= d <= 2.4 or d < 0.6:
+            return ("mx_rune", 3)
+        for (mx, mz) in marks:
+            if math.hypot(x - mx, z - mz) < 0.75:
+                return ("mx_rune", 2)
+        return ("raw", (0, 0, 0, 0))
+    return fn
+
+
 def engraving_table(name="engraving_table_0"):
+    """각인대: a slab of the 강화대's violet stone with a mitred gold trim on a walnut frame (legs on feet, aprons, a
+    shelf), a glowing rune circle on the slab; on it a candle on a brass dish, an ink pot with a quill, a chisel and a
+    mallet; on the shelf a crate of crystals and a red book. Colour only (stsv_assets/matter.py)."""
     m = BModel(name)
+    leg = Paint("mx_walnut", 2, albedo=X.wood("mx_walnut", seed=3))
+    rail = Paint("mx_walnut", 2, albedo=X.wood("mx_walnut", seed=4, lines=0.1))
     m.group("frame")
     for x in (1.5, 28.5):
         for z in (1.5, 12.5):
-            m.box("leg", (x, 0, z), (x + 2, 11, z + 2), WALNUT_V)
-    m.box("apron", (1.5, 9, 1.5), (30.5, 11, 2.5), WALNUT)
-    m.box("apron", (1.5, 9, 13.5), (30.5, 11, 14.5), WALNUT)
-    m.box("shelf", (2.5, 3, 2.5), (29.5, 4, 13.5), WALNUT)
-    m.box("crate", (4, 4, 4), (11, 8, 11), CRATE)
-    for (x, ramp) in ((5, "glow_cyan"), (7.5, "magic"), (9, "glow_cyan")):
-        m.box("crystal", (x, 8, 6), (x + 1.25, 10, 7.25), Paint(ramp, 3, noise=0, light=False, glow=True))
-    m.box("book", (20, 4, 5), (27, 6, 11), Paint("wine", 2, noise=0.03), faces={"up": Paint("paper", 3, noise=0.02)})
+            m.box("leg", (x, 1, z), (x + 2, 11, z + 2), leg)
+            m.box("foot", (x - 0.25, 0, z - 0.25), (x + 2.25, 1, z + 2.25), Paint("mx_walnut", 1, albedo=lambda c: ("mx_walnut", 1)))
+    m.box("apron", (3.5, 9, 1.75), (28.5, 11, 2.5), rail)
+    m.box("apron", (3.5, 9, 13.5), (28.5, 11, 14.25), rail)
+    m.box("shelf", (2.5, 3, 2.5), (29.5, 4, 13.5), Paint("mx_walnut", 3, albedo=X.wood("mx_walnut", seed=6, lines=0.08, top=3)))
+    board = lambda c: ("mx_board", 2) if c.face == "up" else ("mx_board", 0) if c.i[1] == 5 else ("mx_board", 1)
+    m.box("crate", (4, 4, 4), (11, 8, 11), Paint("mx_board", 1, albedo=board))
+    for (x, z, ramp) in ((5, 6, "mx_teal"), (7.25, 5.5, "mx_gem"), (9, 7, "mx_teal")):
+        m.box("crystal", (x, 8, z), (x + 1.25, 10, z + 1.25), Paint(ramp, 2, glow=True, albedo=X.gem(seed=int(x), ramp=ramp, foot=False, crystal=True)))
+    book = lambda c: ("mx_red", 1) if c.face in ("up", "down") else ("mx_red", 0) if c.face == "west" else ("mx_red", 2)
+    m.box("book", (20, 4, 5), (27, 6, 11), Paint("mx_red", 1, albedo=book))
 
     m.group("top")
-    m.box("top", (0.5, 11, 0.5), (31.5, 14, 15.5), SLATE(decal=circle_top(16, 8, 7.0, 6.0)))
+    m.box("top", (0.5, 11, 0.5), (31.5, 14, 15.5), Paint("mx_vstone", 2, albedo=X.stone(seed=5, cell=(11.0, 8.0), tones=(2, 2, 3))))
+    m.box("circle", (8.5, 14.03, 0.5), (23.5, 14.03, 15.5), Paint("mx_rune", 2, glow=True, albedo=_circle_plane(16, 8, 7.0, 6.0)))
+    corners = [(0.5, 0.5), (0.5, 15.5), (31.5, 0.5), (31.5, 15.5)]
     for (x0, x1) in ((0.25, 0.75), (31.25, 31.75)):
-        m.box("trim", (x0, 11, 0.25), (x1, 14.25, 15.75), GOLD_D)
+        m.box("trim", (x0, 11, 0.25), (x1, 14.25, 15.75), Paint("mx_gold", 2, albedo=X.gold(seed=7, axis=2, joints=corners)))
     for (z0, z1) in ((0.25, 0.75), (15.25, 15.75)):
-        m.box("trim", (0.75, 13.75, z0), (31.25, 14.25, z1), GOLD_D)
+        m.box("trim", (0.75, 13.75, z0), (31.25, 14.25, z1), Paint("mx_gold", 2, albedo=X.gold(seed=8, axis=0)))
 
     m.group("desk")
     # a candle on a brass dish (left), an ink pot with a quill (right front), a chisel and a mallet (right back)
-    m.box("dish", (2.5, 14, 2.5), (6.5, 14.5, 6.5), GOLD_D)
-    m.box("candle", (3.75, 14.5, 3.75), (5.25, 18.5, 5.25), CANDLE)
-    m.box("flame", (4.1, 18.5, 4.1), (4.9, 19.75, 4.9), FLAME)
-    m.box("ink", (25, 14, 2.5), (28, 16.5, 5.5), INK)
-    m.box("ink_neck", (25.75, 16.5, 3.25), (27.25, 17.25, 4.75), INK)
-    m.box("quill", (26.25, 16.5, 3.75), (26.75, 23, 4.25), QUILL, rotation=("z", -22.5, (26.5, 16.5, 4)))
-    m.box("chisel", (24, 14, 10.5), (30, 14.75, 11.25), STEEL, rotation=("y", 22.5, (27, 14, 11)))
-    m.box("mallet_handle", (22.5, 14, 12.5), (28.5, 14.75, 13.25), WALNUT)
-    m.box("mallet_head", (27.5, 14, 11.5), (30, 16, 14.25), WALNUT_V)
+    m.box("dish", (2.5, 14, 2.5), (6.5, 14.5, 6.5), Paint("mx_gold", 2, albedo=X.gold(seed=9)))
+    wax = lambda c: ("mx_wax", 2) if c.face == "up" else ("mx_wax", 2) if (c.face == "north" and c.u == 0 and c.v < 2) else ("mx_wax", 1)
+    m.box("candle", (3.75, 14.5, 3.75), (5.25, 18.25, 5.25), Paint("mx_wax", 1, albedo=wax))
+    m.box("wick", (4.35, 18.25, 4.35), (4.65, 18.75, 4.65), Paint("mx_walnut", 0, albedo=lambda c: ("mx_walnut", 0)))
+    m.box("flame", (4.1, 18.75, 4.1), (4.9, 20, 4.9), Paint("mx_ember", 5, glow=True, albedo=X.ember(seed=3)))
+    ink = lambda c: ("mx_ink", 2) if c.face == "up" or (c.face == "north" and c.u == 0) else ("mx_ink", 0) if c.face == "down" else ("mx_ink", 1)
+    m.box("ink", (25, 14, 2.5), (28, 16.5, 5.5), Paint("mx_ink", 1, albedo=ink))
+    m.box("ink_neck", (25.75, 16.5, 3.25), (27.25, 17.25, 4.75), Paint("mx_ink", 1, albedo=ink))
+    quill = lambda c: ("mx_feather", 0) if c.p[1] < 18 else ("mx_feather", 2 if c.face in ("north", "west", "up") else 1)
+    m.box("quill", (26.25, 16.5, 3.75), (26.75, 23, 4.25), Paint("mx_feather", 1, albedo=quill), rotation=("z", -22.5, (26.5, 16.5, 4)))
+    turn = ("y", 22.5, (27, 14, 11))
+    m.box("chisel_handle", (24, 14, 10.5), (26.75, 14.75, 11.25), Paint("mx_walnut", 2, albedo=X.wood("mx_walnut", seed=8)), rotation=turn)
+    m.box("chisel", (26.75, 14.1, 10.6), (30, 14.6, 11.15), Paint("mx_steel", 2, albedo=X.steel(seed=4)), rotation=turn)
+    m.box("mallet_handle", (22.5, 14, 12.5), (27.5, 14.75, 13.25), Paint("mx_walnut", 2, albedo=X.wood("mx_walnut", seed=9)))
+    m.box("mallet_head", (27.5, 14, 11.5), (30, 16, 14.25), Paint("mx_walnut", 1, albedo=X.wood("mx_walnut", seed=10, top=2)))
     return display(m, (2, 1, 1), 0)
 
 
 def engraving_table_rune():
     m = BModel("engraving_table_rune_0", floor=None)
-    glow = Paint("magic", 3, noise=0, light=False, glow=True)
-    chip = Paint("glow_cyan", 2, noise=0, light=False, glow=True)
+    glow = Paint("mx_rune", 2, glow=True, albedo=lambda c: ("mx_rune", 3 if c.face == "up" else 2))
+    chip = Paint("mx_teal", 3, glow=True, albedo=X.gem(seed=5, ramp="mx_teal", foot=False))
     m.group("ring")
     ring(m, "ring", (8, 8), 14, 12.5, 7.85, 8.15, glow)
     # six glowing chips riding the ring, turned 45 degrees so they read as little diamonds
