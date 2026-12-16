@@ -578,9 +578,9 @@ class FactoryTest {
         assertEquals(18_000, r.refund("economy:import_crate"), "what one cost: 원료값 2만 × 0.9");
         assertEquals(90_000, r.refund("economy:import_goods"), "the big crate of before 3.167.0: 10만 × 0.9");
         assertEquals(150, r.refund("economy:tin_can"), "the 수출항 price");
-        Map<String, Double> base = FactorySpec.withReference(new HashMap<>(FactorySpec.bases(shop())), yaml("jobs.yml"));
-        assertEquals(Math.round(200 * base.get("economy:steel_ingot") + 40 * base.get("economy:tempering_stone")
-                + 100 * base.get("economy:cut_crystal")), r.refund("economy:vehicle_parts"), "차량 부품: what went in");
+        // what went in at the 3.195.0 prices (200 강철괴 × 262 + 40 단련석 × 1,325 + 100 세공 수정 × 116), kept when the
+        // 단련석 · 세공 수정 prices went up (2026-12-16): a part made then is paid back what it cost then
+        assertEquals(200 * 262 + 40 * 1325 + 100 * 116, r.refund("economy:vehicle_parts"), "차량 부품: what went in");
         assertEquals(0, r.refund("economy:rice"));
         assertEquals(0, r.refund(null));
         // a 입고장 gives them up, the rest stays

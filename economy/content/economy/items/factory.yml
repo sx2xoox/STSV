@@ -1019,28 +1019,28 @@ pallet_farmer_high_1:
   material: paper
   name: "<white>궁중 장 수출품 · 보통"
   max-stack: 1
-  lore: ["<gray>수출가 <gold>46,585 G</gold> <dark_gray>(수출항 기본 시세)", "<dark_gray>들어간 재료 값 42,350 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  lore: ["<gray>수출가 <gold>47,227 G</gold> <dark_gray>(수출항 기본 시세)", "<dark_gray>들어간 재료 값 42,934 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
   model: pallet_farmer_high
   browse-tab: goods
 pallet_farmer_high_2:
   material: paper
   name: "<#9be37a>궁중 장 수출품 · 좋음"
   max-stack: 1
-  lore: ["<gray>수출가 <gold>48,914 G</gold> <dark_gray>(수출항 기본 시세)", "<dark_gray>들어간 재료 값 42,350 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  lore: ["<gray>수출가 <gold>49,589 G</gold> <dark_gray>(수출항 기본 시세)", "<dark_gray>들어간 재료 값 42,934 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
   model: pallet_farmer_high
   browse-tab: goods
 pallet_farmer_high_3:
   material: paper
   name: "<#ffd36b>궁중 장 수출품 · 최상"
   max-stack: 1
-  lore: ["<gray>수출가 <gold>51,244 G</gold> <dark_gray>(수출항 기본 시세)", "<dark_gray>들어간 재료 값 42,350 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  lore: ["<gray>수출가 <gold>51,950 G</gold> <dark_gray>(수출항 기본 시세)", "<dark_gray>들어간 재료 값 42,934 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
   model: pallet_farmer_high
   browse-tab: goods
 pallet_farmer_high_4:
   material: paper
   name: "<gradient:#ffd36b:#ff7ad9><b>명품</b> 궁중 장 수출품</gradient>"
   max-stack: 1
-  lore: ["<light_purple>✦ 아주 드문 명품 팔레트", "<gray>수출가 <gold>139,755 G</gold> <dark_gray>(수출항 기본 시세)", "<dark_gray>들어간 재료 값 42,350 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  lore: ["<light_purple>✦ 아주 드문 명품 팔레트", "<gray>수출가 <gold>141,682 G</gold> <dark_gray>(수출항 기본 시세)", "<dark_gray>들어간 재료 값 42,934 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
   model: pallet_farmer_high
   browse-tab: goods
 pallet_fisher_mid_1:
@@ -1187,28 +1187,28 @@ pallet_blacksmith_high_1:
   material: paper
   name: "<white>기계 부품 팔레트 · 보통"
   max-stack: 1
-  lore: ["<gray>수출가 <gold>48,318 G</gold> <dark_gray>(수출항 기본 시세)", "<dark_gray>들어간 재료 값 43,925 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  lore: ["<gray>수출가 <gold>55,955 G</gold> <dark_gray>(수출항 기본 시세)", "<dark_gray>들어간 재료 값 50,868 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
   model: pallet_blacksmith_high
   browse-tab: goods
 pallet_blacksmith_high_2:
   material: paper
   name: "<#9be37a>기계 부품 팔레트 · 좋음"
   max-stack: 1
-  lore: ["<gray>수출가 <gold>50,733 G</gold> <dark_gray>(수출항 기본 시세)", "<dark_gray>들어간 재료 값 43,925 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  lore: ["<gray>수출가 <gold>58,753 G</gold> <dark_gray>(수출항 기본 시세)", "<dark_gray>들어간 재료 값 50,868 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
   model: pallet_blacksmith_high
   browse-tab: goods
 pallet_blacksmith_high_3:
   material: paper
   name: "<#ffd36b>기계 부품 팔레트 · 최상"
   max-stack: 1
-  lore: ["<gray>수출가 <gold>53,149 G</gold> <dark_gray>(수출항 기본 시세)", "<dark_gray>들어간 재료 값 43,925 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  lore: ["<gray>수출가 <gold>61,550 G</gold> <dark_gray>(수출항 기본 시세)", "<dark_gray>들어간 재료 값 50,868 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
   model: pallet_blacksmith_high
   browse-tab: goods
 pallet_blacksmith_high_4:
   material: paper
   name: "<gradient:#ffd36b:#ff7ad9><b>명품</b> 기계 부품 팔레트</gradient>"
   max-stack: 1
-  lore: ["<light_purple>✦ 아주 드문 명품 팔레트", "<gray>수출가 <gold>144,953 G</gold> <dark_gray>(수출항 기본 시세)", "<dark_gray>들어간 재료 값 43,925 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
+  lore: ["<light_purple>✦ 아주 드문 명품 팔레트", "<gray>수출가 <gold>167,864 G</gold> <dark_gray>(수출항 기본 시세)", "<dark_gray>들어간 재료 값 50,868 G · 수출항에서만 팔림", "<dark_gray>고급 · 4단계 공장 · 트럭에 싣고 출발 터미널에서 봉인"]
   model: pallet_blacksmith_high
   browse-tab: goods
 pallet_cook_mid_1:

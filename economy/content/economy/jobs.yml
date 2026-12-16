@@ -298,10 +298,10 @@ materials:
   economy:gem_dust: { job: miner, value: 139 }
   economy:hanji: { job: farmer, value: 54 }
   economy:fish_glue: { job: fisher, value: 136 }
-  economy:tempering_stone: { job: blacksmith, value: 1325 }
+  economy:tempering_stone: { job: blacksmith, value: 1452 }   # 2026-12-16 세공 수정 값 2배: 1325G → 1452G
   economy:gosa_tteok: { job: cook, value: 220 }
   economy:mana_ink: { job: alchemist, value: 308 }
-  economy:guard_charm: { job: alchemist, value: 7270 }
+  economy:guard_charm: { job: alchemist, value: 7835 }   # 2026-12-16 단련석 값 올림: 7270G → 7835G
 
 specials:
   economy:wild_ginseng: { job: farmer, from: harvest, chance: [0.000104, 0.003125], outsider: 0.000026, value: 160 }   # 산삼
@@ -311,4 +311,4 @@ specials:
   economy:ambergris: { job: fisher, from: catch, chance: [0.000897, 0.011538], outsider: 0.000224, value: 520 }   # 용연향
   economy:abalone: { job: fisher, from: catch, chance: [0.005833, 0.075], outsider: 0.001458, value: 80 }   # 전복
   economy:meteoric_iron: { job: miner, from: break, chance: [0.033333, 0.111111], outsider: 0.008333, value: 306 }   # 운철
-  economy:rough_crystal: { job: miner, from: break, chance: [0.05, 0.30], outsider: 0.0125, value: 77 }   # 수정 원석
+  economy:rough_crystal: { job: miner, from: break, chance: [0.025, 0.15], outsider: 0.00625, value: 154 }   # 수정 원석 (2026-12-16 EM: 반타작, 값 2배)

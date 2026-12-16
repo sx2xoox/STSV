@@ -250,7 +250,7 @@ sell:
       economy:copper_bracelet: { base: 156, q: 4 }   # 구리 팔찌
       economy:amethyst_pendant: { base: 66, q: 8 }   # 자수정 펜던트 (원재료만)
       economy:quartz_figurine: { base: 86.75, q: 8 }   # 석영 조각상 (원재료만)
-      economy:cut_crystal: { base: 116, q: 8 }   # 세공 수정
+      economy:cut_crystal: { base: 232, q: 4 }   # 세공 수정 (2026-12-16 수정 원석 값 2배: 116G → 232G)
       economy:coral_brooch: { base: 396, q: 4 }   # 산호 브로치
       economy:silk_pearl_necklace: { base: 1335, q: 1 }   # 명주 진주 목걸이
       economy:ambergris_norigae: { base: 1285, q: 1 }   # 용연향 노리개
@@ -276,11 +276,11 @@ sell:
       economy:iron_brazier: { base: 362, q: 4 }   # 무쇠 화로
       economy:sheath: { base: 75, q: 8 }   # 칼집 (가죽에 쇠못)
       economy:padlock: { base: 406, q: 4 }   # 금박 자물쇠
-      economy:crystal_lantern: { base: 531, q: 2 }   # 수정 랜턴
+      economy:crystal_lantern: { base: 781, q: 2 }   # 수정 랜턴 (2026-12-16 세공 수정 값 2배: 531G → 781G)
       economy:coral_inlay_box: { base: 866, q: 2 }   # 산호 자개함 (전복 껍데기 자개)
       economy:meteor_sword: { base: 2890, q: 1 }   # 운철검
-      economy:master_jangdo: { base: 6865, q: 1 }   # 명장 장도 (4강)
-      economy:bangjja_yugi: { base: 6580, q: 1 }   # 방짜 유기 세트 (4강)
+      economy:master_jangdo: { base: 7157, q: 1 }   # 명장 장도 (4강) (2026-12-16 단련석 값 올림: 6865G → 7157G)
+      economy:bangjja_yugi: { base: 6872, q: 1 }   # 방짜 유기 세트 (4강) (2026-12-16 단련석 값 올림: 6580G → 6872G)
   foodstuff:
     name: "식재료"
     icon: economy:doenjang
@@ -406,7 +406,7 @@ sell:
       economy:golden_cheongju: { base: 399, q: 4 }   # 황금 청주
       economy:meteor_elixir: { base: 1465, q: 1 }   # 운철 단약 (꿀에 개어 빚은 환약)
       economy:ambergris_perfume: { base: 2085, q: 1 }   # 용연향 향수
-      economy:crystal_vintage: { base: 1030, q: 1 }   # 수정병 빈티지
+      economy:crystal_vintage: { base: 1203, q: 1 }   # 수정병 빈티지 (2026-12-16 세공 수정 값 2배: 1030G → 1203G)
       economy:century_yakju: { base: 2990, q: 1 }   # 백년 약주 (4강, 숙성)
       economy:gyeongokgo: { base: 2090, q: 1 }   # 경옥고 (4강)
 

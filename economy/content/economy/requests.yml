@@ -334,7 +334,7 @@ pool:
   - { item: economy:fish_glue, min: 8, max: 16, job: fisher, xp: 120, from-day: 15, value: 136, weight: 6, tier: 4 }
   - { item: economy:gulbi_dureum, min: 1, max: 2, job: fisher, xp: 250, from-day: 15, weight: 4, tier: 4 }
   - { item: economy:royal_eoran, min: 1, max: 1, job: fisher, xp: 300, from-day: 15, weight: 3, tier: 4 }
-  - { item: economy:tempering_stone, min: 1, max: 3, job: blacksmith, xp: 150, from-day: 15, value: 1325, weight: 6, tier: 4 }
+  - { item: economy:tempering_stone, min: 1, max: 3, job: blacksmith, xp: 150, from-day: 15, value: 1452, weight: 6, tier: 4 }
   - { item: economy:master_jangdo, min: 1, max: 1, job: blacksmith, xp: 300, from-day: 15, weight: 3, tier: 4 }
   - { item: economy:bangjja_yugi, min: 1, max: 1, job: blacksmith, xp: 300, from-day: 15, weight: 3, tier: 4 }
   - { item: economy:gosa_tteok, min: 2, max: 6, job: cook, xp: 120, from-day: 15, value: 220, weight: 6, tier: 4 }
