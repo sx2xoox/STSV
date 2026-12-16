@@ -165,6 +165,7 @@ class ProductionTest {
             assertTrue(caps.event(s) < 1_000_000, s + " cap " + caps.event(s));
         }
         for (MachineSpec m : content.machines().values()) {
+            if (m.fixed()) continue;   // the 각인대 makes things to use (no shop price): not counted as production at all
             long c = caps.machine(m.id());
             assertTrue(c > 0 && c < 1_000_000, m.id() + " cap " + c);
             // the cap is 2 x the richest single batch: one batch with every bonus fits, twice it does not

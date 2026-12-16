@@ -735,7 +735,8 @@ public final class MachineModule extends EcoModule {
         // operator, at the moment it is made (taking it out later is moving it, not making it); trial machines never
         ItemStack now = m.inv.getItem(output(lane));
         int made = Math.max(0, (now == null || now.isEmpty() ? 0 : now.getAmount()) - before);
-        if (op != null && !trial(m) && eco.work() != null) eco.work().machineBatch(op, m.spec.id(), job, r.output(), made, used);
+        // the 각인대 (fixed) makes things to use, not goods: not production
+        if (op != null && !trial(m) && !m.spec.fixed() && eco.work() != null) eco.work().machineBatch(op, m.spec.id(), job, r.output(), made, used);
         // machine XP: the machine's own xp-per-gold if machines.yml gives one (gem_bench, forge 0.35), else the global 0.2
         if (counts) eco.jobs().addXp(op, job, settings(m).xp(value(r.output()), amount));
         // 미션·업적 '직업 기계로 만들기': the press (no job) does not count
