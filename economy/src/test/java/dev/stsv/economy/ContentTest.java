@@ -620,6 +620,8 @@ class ContentTest {
             if (!messages.contains("hand.state." + st)) missing.add("hand.state." + st);
         }
         for (int t = 0; t <= dev.stsv.economy.hand.HandSpec.MAX_TIER; t++) if (!messages.contains("hand.tier." + t)) missing.add("hand.tier." + t);
+        // 신화의 주괴: one line per colour band (the looks' model numbers 0..5)
+        for (int b = 0; b <= 5; b++) if (!messages.contains("mythic.stone-band-" + b)) missing.add("mythic.stone-band-" + b);
         for (String r : List.of("market_buy", "market_cancel", "market_expired", "buy_order", "buy_order_return", "auction_unsold", "auction_win", "auction_cancel",
                 "trade", "trade_cancel", "stall_release", "stall_evicted", "mission", "mission_bonus")) {
             if (!messages.contains("mail.reason." + r)) missing.add("mail.reason." + r);

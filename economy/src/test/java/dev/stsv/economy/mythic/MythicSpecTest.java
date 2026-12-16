@@ -13,9 +13,10 @@ import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 
 /**
- * 신화 강화 (mythic.yml, 3.199.0): the numbers the owner of the server agreed to (2026-12-16): chances 90% → 4%, tries 2,000 →
- * 106,000 G in steps of 500, drops from +10 (50% / 75% / 100%), the 기운 doubling the 11th try, and what +25 costs on average
- * (about 829만 G when every try from +15 is guarded; the owner's rule: the total must not go above that).
+ * 신화 강화 (mythic.yml): the numbers the owner of the server agreed to (2026-12-16): chances 90% → 5% (3.202.0: +1~2 points
+ * from +15), tries 7,000 → 90,000 G in steps of 500 on a gentle curve (each step dearer than the last by 500 → 5,500 G,
+ * never by less than the step before), drops from +10 (50% / 75% / 100%), the 기운 doubling the 11th try, and what +25 costs on
+ * average (about 829만 G when every try from +15 is guarded; the owner's rule: the total stays there).
  */
 class MythicSpecTest {
 
@@ -32,12 +33,14 @@ class MythicSpecTest {
         MythicSpec s = spec();
         assertEquals(25, s.max());
         assertEquals(90, s.chance(0));
-        assertEquals(4, s.chance(24));
-        assertEquals(2000, s.cost(0));
-        assertEquals(106_000, s.cost(24));
+        assertEquals(5, s.chance(24));
+        assertEquals(7000, s.cost(0));
+        assertEquals(90_000, s.cost(24));
         for (int k = 0; k < 25; k++) {
             assertEquals(0, s.cost(k) % 500, "+" + k + " costs " + s.cost(k));
             if (k > 0) assertTrue(s.chance(k) < s.chance(k - 1) && s.cost(k) > s.cost(k - 1), "+" + k);
+            // the curve: what a step adds never shrinks
+            if (k > 1) assertTrue(s.cost(k) - s.cost(k - 1) >= s.cost(k - 1) - s.cost(k - 2), "+" + k + " rises less than +" + (k - 1));
         }
         assertEquals(0, s.dropChance(9));
         assertEquals(50, s.dropChance(10));
@@ -93,7 +96,7 @@ class MythicSpecTest {
         assertEquals(21, won.level());
     }
 
-    /** Average gold to +25 guarding from +15 (a 결계 is used on every try from +15): about 829만, never above 850만. */
+    /** Average gold to +25 guarding from +15 (a 결계 is used on every try from +15): about 829만 (800만 ~ 860만), about 87 결계석. */
     @Test
     void plusTwentyFiveCostsAboutWhatWasAgreed() {
         MythicSpec s = spec();
@@ -112,8 +115,8 @@ class MythicSpecTest {
             }
         }
         double avg = gold / runs;
-        assertTrue(avg > 780_0000 && avg < 850_0000, "average " + Math.round(avg));
-        assertTrue(wards / runs > 95 && wards / runs < 120, "wards " + wards / runs);
+        assertTrue(avg > 800_0000 && avg < 860_0000, "average " + Math.round(avg));
+        assertTrue(wards / runs > 78 && wards / runs < 97, "wards " + wards / runs);
     }
 
     /** The hammer's face lands on the stone's top at the blow, the handle flat behind it (any bench facing). */

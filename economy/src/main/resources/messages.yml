@@ -3507,8 +3507,15 @@ store:
 mythic:
   stone-name: "<{color}>신화의 주괴 +{level}"
   stone-gauge: "<gray>기운 {bar} <white>{gauge}%"
-  stone-lore: ["<gray>강화대에서 망치로 강화", "<dark_gray>각인대에서 만듦 · 상점 안 삼"]
-  stone-lore-top: ["<gold>최고 단계", "<dark_gray>각인대에서 만듦 · 상점 안 삼"]
+  stone-lore: ["<gray>강화대에서 망치로 강화"]
+  stone-lore-top: ["<gold>최고 단계"]
+  # 주괴 색이 바뀌는 단계마다 한 줄 (mythic.yml looks 의 model 번호: 0 흰 +0~4 · 1 초록 +5~9 · 2 파랑 +10~14 · 3 보라 +15~19 · 4 금 +20~24 · 5 +25)
+  stone-band-0: "<i><#c9c2b4>갓 부어 낸 쇳덩이다. 아직은 조용하다."
+  stone-band-1: "<i><#7ed957>망치 자국마다 새순 같은 빛이 돋는다."
+  stone-band-2: "<i><#59a8ff>두드리면 맑은 물소리가 울린다."
+  stone-band-3: "<i><#c07cff>어둠 속에서도 스스로 빛을 낸다."
+  stone-band-4: "<i><#ffc247>왕의 보물고에나 있을 법한 빛이다."
+  stone-band-5: "<i><gradient:#ff5a6e:#ffc247:#59a8ff>대장장이들의 전설로만 전해지던 주괴다.</gradient>"
   # 강화대 위 글 (주괴가 올라가 있을 때)
   label-head: "<{color}>신화의 주괴</{color}>  <white>+{level}</white> <gray>→</gray> <white>+{next}"
   label-chance: "<gray>성공 <white>{chance}%</white>   기운 {bar} <white>{gauge}%"
@@ -3527,8 +3534,8 @@ mythic:
   bar-fail: "<gray>강화 실패 <dark_gray>· +{level}"
   bar-drop: "<red>강화 실패 · 한 단계 하락</red> <white>+{level}"
   bar-guarded: "<aqua>강화 실패 · 하락 보호</aqua> <white>+{level}"
-  news: "<gold>{player}</gold><gray>님의 신화의 주괴가 </gray><gold>+{level}</gold><gray>이 되었어요!"
-  news-top: "<gradient:#ff5a6e:#ffc247:#59a8ff><b>{player}님의 신화의 주괴가 +{level}이 되었어요!</b></gradient>"
+  news: "<gold>{player}</gold><gray>님의 신화의 주괴가 </gray><gold>+{level}강</gold><gray>이 되었다!"
+  news-top: "<gradient:#ff5a6e:#ffc247:#59a8ff><b>{player}님의 신화의 주괴가 +{level}강, 신화가 되었다!</b></gradient>"
   top-title: "<gradient:#ff5a6e:#ffc247:#59a8ff><b>+25"
   top-sub: "<gold>신화의 주괴 완성"
   # 그 밖

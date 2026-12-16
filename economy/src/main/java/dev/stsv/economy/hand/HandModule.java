@@ -118,6 +118,7 @@ public final class HandModule extends EcoModule {
         for (HandStore.Worker w : store.workers()) if (w.last <= 0) w.last = now;
         every(TICK, this::tick);
         every(2, this::fast);
+        every(20, () -> menus.live());
         every(1200, this::flush);
         admin();
         eco.onReset(() -> {

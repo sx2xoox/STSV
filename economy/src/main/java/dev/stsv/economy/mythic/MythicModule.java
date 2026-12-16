@@ -223,10 +223,65 @@ public final class MythicModule extends EcoModule {
             List<Component> lore = new ArrayList<>();
             if (!spec.top(level)) lore.add(Lang.item("mythic.stone-gauge", "bar", bar(gauge), "gauge", gauge));
             lore.addAll(Lang.items(spec.top(level) ? "mythic.stone-lore-top" : "mythic.stone-lore"));
+            String band = "mythic.stone-band-" + look.model();   // a line for each colour the 주괴 takes (0..5, ContentTest checks them)
+            lore.add(Lang.item(band));
             meta.lore(lore);
             meta.setItemModel(new NamespacedKey("economy", "mythic/ingot_" + look.model()));
         });
         return it;
+    }
+
+    /** A 주괴 on a bench as it looks now (one put up by an older version keeps its old look in the bench's data). */
+    private ItemStack shown(ItemStack held) {
+        return stone(held, level(held), gauge(held));
+    }
+
+    /**
+     * A 주괴 or 결계석 made by an older version drawn again as they are now (name, description, look; an item keeps only its data):
+     * a 주괴 that was on a bench from its step and 기운, one that never was (and a 결계석) as the item is made now, so it still
+     * stacks with new ones. True if it changed.
+     */
+    public boolean redraw(ItemStack it) {
+        if (it == null || it.isEmpty() || !it.hasItemMeta()) return false;
+        String key = Items.key(it);
+        ItemStack fresh;
+        if (STONE.equals(key)) {
+            fresh = it.getItemMeta().getPersistentDataContainer().has(LEVEL, PersistentDataType.INTEGER) ? shown(it)
+                    : Items.create(STONE, it.getAmount()).orElse(null);
+        } else if (WARD.equals(key)) {
+            fresh = Items.create(WARD, it.getAmount()).orElse(null);
+        } else {
+            return false;
+        }
+        if (fresh == null || fresh.isSimilar(it)) return false;
+        it.setItemMeta(fresh.getItemMeta());
+        return true;
+    }
+
+    private void redrawAll(org.bukkit.inventory.Inventory inv) {
+        ItemStack[] all = inv.getContents();
+        boolean changed = false;
+        for (ItemStack it : all) changed |= redraw(it);
+        if (changed) inv.setContents(all);
+    }
+
+    @EventHandler
+    public void onJoinRedraw(org.bukkit.event.player.PlayerJoinEvent e) {
+        redrawAll(e.getPlayer().getInventory());
+        redrawAll(e.getPlayer().getEnderChest());
+    }
+
+    /** Chests, barrels, shulker boxes and the like (never a menu: its icons are its own). */
+    @EventHandler(ignoreCancelled = true)
+    public void onOpenRedraw(org.bukkit.event.inventory.InventoryOpenEvent e) {
+        var holder = e.getInventory().getHolder(false);
+        if (holder instanceof org.bukkit.block.Container || holder instanceof org.bukkit.block.DoubleChest) redrawAll(e.getInventory());
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onPickupRedraw(org.bukkit.event.entity.EntityPickupItemEvent e) {
+        ItemStack it = e.getItem().getItemStack();
+        if (redraw(it)) e.getItem().setItemStack(it);
     }
 
     /** 기운 bar: ten cells. */
@@ -351,7 +406,10 @@ public final class MythicModule extends EcoModule {
         List<ItemStack> back = new ArrayList<>(List.of(held));
         if (warded(f)) Items.create(WARD, 1).ifPresent(back::add);
         clear(f);
-        for (ItemStack it : back) for (ItemStack left : Items.give(p, it)) p.getWorld().dropItemNaturally(p.getLocation(), left);
+        for (ItemStack it : back) {
+            redraw(it);
+            for (ItemStack left : Items.give(p, it)) p.getWorld().dropItemNaturally(p.getLocation(), left);
+        }
         Location at = point(f, STONE_AT);
         at.getWorld().playSound(at, Sound.BLOCK_AMETHYST_BLOCK_BREAK, SoundCategory.BLOCKS, 0.8f, 1.2f);
         hide(b);
@@ -535,7 +593,7 @@ public final class MythicModule extends EcoModule {
         private void result(Furniture f, Location stoneAt) {
             World w = stoneAt.getWorld();
             ItemStack held = held(f);
-            if (b.stone != null && held != null) b.stone.setItemStack(held);
+            if (b.stone != null && held != null) b.stone.setItemStack(shown(held));
             if (guarded) unward(b, stoneAt, o.result() == MythicSpec.Result.GUARDED);
             String popup;
             switch (o.result()) {
@@ -728,7 +786,7 @@ public final class MythicModule extends EcoModule {
     /** Builds what is missing over a bench and brings its text up to date. */
     private void refresh(Bench b, Furniture f) {
         ItemStack held = held(f);
-        if (!b.busy && b.stone != null && b.stone.isValid() && held != null) b.stone.setItemStack(held);
+        if (!b.busy && b.stone != null && b.stone.isValid() && held != null) b.stone.setItemStack(shown(held));
         if (!warded(f)) {
             if (b.bubble != null) b.bubble.remove();
             if (b.sigil != null) b.sigil.remove();
@@ -747,7 +805,7 @@ public final class MythicModule extends EcoModule {
             b.stone = f.display().getWorld().spawn(point(f, STONE_AT), ItemDisplay.class, d -> {
                 d.setPersistent(false);
                 d.getPersistentDataContainer().set(SHOWN, PersistentDataType.BYTE, (byte) 1);
-                d.setItemStack(held);
+                d.setItemStack(shown(held));
                 // 2D: it always shows its face (upright, turned to whoever looks), unflipped (NONE, not FIXED's half turn)
                 d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
                 d.setBillboard(Display.Billboard.VERTICAL);

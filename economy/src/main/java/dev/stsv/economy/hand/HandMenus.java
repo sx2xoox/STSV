@@ -117,6 +117,16 @@ final class HandMenus {
         open(p, WORKER + w.job, new WorkerMenu(w.id, back));
     }
 
+    /**
+     * Once a second: an open 창고 follows what its worker brings in. A menu is otherwise drawn only on a click, so the
+     * counts stood still while the player watched. Redrawn only when something in it changed.
+     */
+    void live() {
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (p.getOpenInventory().getTopInventory().getHolder(false) instanceof MenuView v && v.handler() instanceof BinMenu bin) bin.live(v);
+        }
+    }
+
     void openBin(Player p, HandStore.Bin b) {
         String id = HandModule.FISH.equals(b.job) ? HandModule.TANK : HandModule.MINE.equals(b.job) ? HandModule.CART : HandModule.GRANARY;
         open(p, id, new BinMenu(b.id));
@@ -871,11 +881,27 @@ final class HandMenus {
             return store().bin(id);
         }
 
+        /** what the screen showed when it was last drawn */
+        private int drawn;
+
+        private static int look(HandStore.Bin b) {
+            return java.util.Objects.hash(b.stock, b.tier, b.release, b.seeds.stream().mapToInt(ItemStack::getAmount).sum());
+        }
+
+        void live(MenuView v) {
+            HandStore.Bin b = bin();
+            if (b == null) return;
+            HandStore.Worker w = m.workerOf(b);
+            if (w != null) m.settle(w, now());
+            if (look(b) != drawn) v.refresh();
+        }
+
         @Override
         public Map<String, String> placeholders(MenuView v) {
             HandStore.Bin b = bin();
             HandSpec.Job j = b == null ? null : m.job(b.job);
             if (b == null || j == null) return Map.of("tier", "", "fill", "");
+            drawn = look(b);
             return Map.of("tier", m.tierName(b.tier), "fill", Math.round(m.fill(b, j) * 100) + "%");
         }
 

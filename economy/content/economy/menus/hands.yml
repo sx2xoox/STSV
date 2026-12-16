@@ -372,9 +372,9 @@ hand_zones:
       "off": { icon: stsv:gui/next_off, material: GRAY_DYE, name: "<dark_gray>마지막 페이지 ▶" }
 
 # 곳간: 목록 = 쌓인 작물 종류마다 한 칸 (클릭: 가방에 들어가는 만큼 꺼내기), 위 = 정보 · 강화, 아래 = 이전 페이지 · 씨앗 꺼내기 ·
-# 다 꺼내기 · 다음 페이지. 자리표시자: {tier} 강화 · {fill} 찬 정도
+# 다 꺼내기 · 다음 페이지. 자리표시자: {tier} 강화 (제목) · {fill} 찬 정도 (정보 버튼: 열린 채로 1초마다 다시 그려지는데 제목은 열 때만 그려짐)
 hand_granary:
-  title: "<#f0e2b0>곳간 <#b9a6d6>· {tier} · {fill}"
+  title: "<#f0e2b0>곳간 <#b9a6d6>· {tier}"
   rows: 6
   background: economy:gui/hand_granary
   layout:
@@ -390,7 +390,7 @@ hand_granary:
       action: "hand:bin-info"
       icon: economy:gui/checklist
       material: BOOK
-      name: "<white>곳간"
+      name: "<white>곳간 <#b9a6d6>· {fill}"
     U:
       action: "hand:upgrade"
       icon: economy:gui/hammer
@@ -423,7 +423,7 @@ hand_granary:
 
 # 어창: 곳간과 같고, 씨앗 대신 흔한 물고기 놓아주기 (켜면 흔한 물고기는 담지 않음). 자리표시자: {tier} · {fill}
 hand_tank:
-  title: "<#f0e2b0>어창 <#b9a6d6>· {tier} · {fill}"
+  title: "<#f0e2b0>어창 <#b9a6d6>· {tier}"
   rows: 6
   background: economy:gui/hand_tank
   layout:
@@ -439,7 +439,7 @@ hand_tank:
       action: "hand:bin-info"
       icon: economy:gui/checklist
       material: BOOK
-      name: "<white>어창"
+      name: "<white>어창 <#b9a6d6>· {fill}"
     U:
       action: "hand:upgrade"
       icon: economy:gui/hammer
@@ -472,7 +472,7 @@ hand_tank:
 
 # 광차: 곳간과 같고, 아래 가운데는 다 꺼내기만. 자리표시자: {tier} · {fill}
 hand_ore_cart:
-  title: "<#f0e2b0>광차 <#b9a6d6>· {tier} · {fill}"
+  title: "<#f0e2b0>광차 <#b9a6d6>· {tier}"
   rows: 6
   background: economy:gui/hand_ore_cart
   layout:
@@ -488,7 +488,7 @@ hand_ore_cart:
       action: "hand:bin-info"
       icon: economy:gui/checklist
       material: BOOK
-      name: "<white>광차"
+      name: "<white>광차 <#b9a6d6>· {fill}"
     U:
       action: "hand:upgrade"
       icon: economy:gui/hammer

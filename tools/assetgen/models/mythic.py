@@ -1,7 +1,7 @@
 """
-신화 강화 (economy mythic.yml, items/mythic.yml): the 강화대 and its hammer, the 메아리 결계석 (its shield over the
-주괴 is 2D: mythic_ward_art.py), the 각인대 (a machine without a job). Baked models (stsv_assets/bake.py) with the furniture conventions of
-models/hands.py: 16 px a block, front = north (z 0), the anchor cell x 0..16 / z 0..16, y 0 its floor, model +x is the viewer's
+신화 강화 (economy mythic.yml, items/mythic.yml): the 강화대 and its hammer, the 각인대 (a machine without a job); the 주괴,
+the 메아리 결계석 and the 결계 round the 주괴 are 2D (mythic_ingot_art.py, mythic_ward_stone_art.py, mythic_ward_art.py).
+Baked models (stsv_assets/bake.py) with the furniture conventions of models/hands.py: 16 px a block, front = north (z 0), the anchor cell x 0..16 / z 0..16, y 0 its floor, model +x is the viewer's
 LEFT, a piece grows to +x and +z.
 
     enhance_bench        강화대 2x1x1: a black anvil with a long horn on an iron-banded oak stump, standing on a dark stone plinth
@@ -10,8 +10,6 @@ LEFT, a piece grows to +x and +z.
     mythic_hammer        망치 (held, and shown big over the bench on a strike): built upright (handle along +y), a blacksteel
                          head with gold bands and caps, a violet gem set in both cheeks, a dark wood shaft, a leather-wrapped
                          grip, a gold pommel
-    echo_ward            메아리 결계석 (item): a teal shard standing in a black sculk-stone disk, two small shards beside it,
-                         cyan veins in the stone
     engraving_table_0    각인대 2x1x1 (machine, no tiers; "engraving_table" is the same look as the item's model, so the render
                          budget counts the item as one-look furniture, not a machine with five tier looks): a dark stone top engraved with a glowing rune circle on a walnut
                          frame, a candle, an ink pot with a quill, a chisel and a mallet, a box of crystals on the shelf below
@@ -274,37 +272,6 @@ def mythic_hammer():
 
 
 # ================================================================================================
-# 메아리 결계석 (item) and its shield
-# ================================================================================================
-
-def echo_ward():
-    """메아리 결계석: a teal shard standing in an octagonal disk of sculk stone (two small shards leaning out beside it),
-    a teal vein cracking down each side of the disk."""
-    m = BModel("echo_ward", floor=None)
-    disk = Paint("mx_sculk", 2, albedo=X.veins(seed=3))
-    m.group("stone")
-    m.box("disk", (2.5, 0, 3.5), (13.5, 3, 12.5), disk)
-    m.box("disk", (3.5, 0, 2.5), (12.5, 3, 13.5), disk)
-    m.box("collar", (4.5, 3, 4.5), (11.5, 3.75, 11.5), Paint("mx_sculk", 3, albedo=lambda c: ("mx_sculk", 3 if c.face == "up" else 2)))
-    m.group("shards")
-    shard = Paint("mx_teal", 2, glow=True, albedo=X.gem(seed=2, ramp="mx_teal", foot=False, crystal=True))
-    m.box("shard", (6.5, 3.75, 6.5), (9.5, 12.5, 9.5), shard)
-    m.box("shard_tip", (7.25, 12.5, 7.25), (8.75, 14.5, 8.75), shard)
-    m.box("shard_side", (4, 3.5, 7), (6, 8, 9), shard, rotation=("z", 22.5, (5, 3.5, 8)))
-    m.box("shard_side", (10.5, 3.5, 6.5), (12, 7, 8.5), shard, rotation=("z", -22.5, (11, 3.5, 7.5)))
-    m.display = {
-        "gui": {"rotation": [25, 30, 0], "translation": [0, -1, 0], "scale": [0.95, 0.95, 0.95]},
-        "ground": {"rotation": [0, 0, 0], "translation": [0, 2, 0], "scale": [0.5, 0.5, 0.5]},
-        "fixed": {"rotation": [0, 0, 0], "translation": [0, 0, 0], "scale": [1, 1, 1]},
-        "thirdperson_righthand": {"rotation": [0, 0, 0], "translation": [0, 2.5, 1], "scale": [0.45, 0.45, 0.45]},
-        "thirdperson_lefthand": {"rotation": [0, 0, 0], "translation": [0, 2.5, 1], "scale": [0.45, 0.45, 0.45]},
-        "firstperson_righthand": {"rotation": [0, -20, 0], "translation": [1.5, 3, 0], "scale": [0.5, 0.5, 0.5]},
-        "firstperson_lefthand": {"rotation": [0, 20, 0], "translation": [1.5, 3, 0], "scale": [0.5, 0.5, 0.5]},
-    }
-    return m
-
-
-# ================================================================================================
 # 각인대 2x1x1 (machine, one look) and its rune ring
 # ================================================================================================
 
@@ -395,6 +362,6 @@ def engraving_table_rune():
     return m
 
 
-ALL = {"enhance_bench": enhance_bench, "mythic_hammer": mythic_hammer, "echo_ward": echo_ward,
+ALL = {"enhance_bench": enhance_bench, "mythic_hammer": mythic_hammer,
        "engraving_table_0": engraving_table, "engraving_table_rune_0": engraving_table_rune,
        "engraving_table": lambda: engraving_table("engraving_table")}

@@ -36,7 +36,8 @@ mythic_stone:
   material: paper
   browse-tab: goods
   name: "<#ece6d8>신화의 주괴"
-  lore: ["<gray>강화대에서 망치로 강화", "<dark_gray>각인대에서 만듦 · 상점 안 삼"]
+  # 올린 적 없는 주괴의 설명 (강화대에 한 번 올리면 MythicModule.stone 이 단계 · 기운 · 단계 한 줄로 다시 씀: messages mythic.stone-*)
+  lore: ["<gray>강화대에서 망치로 강화", "<i><#c9c2b4>갓 부어 낸 쇳덩이다. 아직은 조용하다."]
   # 주괴 그림 (2D, 반짝이며 움직임): textures/mythic_ingot_<n> (tools/assetgen/mythic_ingot_art.py), 단계 모습은 mythic.yml looks
   texture: mythic_ingot_0
   max-stack: 16
@@ -45,6 +46,7 @@ echo_ward:
   material: paper
   browse-tab: goods
   name: "<#4fe3e8>메아리 결계석"
-  lore: ["<gray>강화대에 쓰면 다음 한 번의 하락을 막음", "<dark_gray>각인대에서 만듦 · 상점 안 삼"]
-  model: echo_ward
+  lore: ["<gray>강화대에 쓰면 다음 한 번의 하락을 막음", "<i><#8fe3e6>구슬 속 메아리가 한 번은 대신 깨진다."]
+  # 결계석 그림 (2D, 은 받침 위 구슬 안에서 메아리가 퍼짐): textures/echo_ward (tools/assetgen/mythic_ward_stone_art.py)
+  texture: echo_ward
   max-stack: 64
