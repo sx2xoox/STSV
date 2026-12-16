@@ -1274,6 +1274,7 @@ e1d0b3b237789eaccafbc18e2fafa433d287c67c economy/items/jobs.yml
 e77d72d70c269b687c5fdd0fc89acd4644b7313d economy/items/jobs.yml
 ed327f6a9709803072b357f8ee23b6ad8d16ad3e economy/items/jobs.yml
 03488deb04d7ff74aac5b929ee9ddec07a2d1d32 economy/items/mythic.yml
+07a009b552eeb0893ef1497d69c40c330ce38f23 economy/items/mythic.yml
 7a459173d1039e6cfc2ced581fd13fd860e7ec3a economy/items/mythic.yml
 d55ec267e9895841e704de962b52589e6e4efafc economy/items/mythic.yml
 e292135057aa0b06bc79edceace28e2b57eb58b5 economy/items/mythic.yml
@@ -1349,6 +1350,7 @@ e3a08e1c5f36a134948fc1e88398d37140f49b56 economy/land.yml
 508456c2f725f4274ce1dfcd71421e67735ee902 economy/machines.yml
 5798bf4c1a7206d1284c55b767b18f7ab05d3588 economy/machines.yml
 61e0fb12fc0f592e1ce159be548c55b124c95fd0 economy/machines.yml
+665adb1d3db7b3292eb3632e7527693fbc7d2be6 economy/machines.yml
 698f33183a8e7de63fab00bdaf27377c7fc0c904 economy/machines.yml
 6a347718d640e2adbb70410666e1287166ec630d economy/machines.yml
 6bcae5dc8a0f8008cfc8f425714f1fd856b6e6bc economy/machines.yml
@@ -1421,6 +1423,7 @@ e14636b852c3167da6b881bfdccb32f4f5da6f04 economy/menus/guide.yml
 80bed37338f010f3b466c36ce312b7505aa77b70 economy/menus/hands.yml
 88934f880a40738ca95a5a403dd4ce1473094602 economy/menus/hands.yml
 91e8ec15e29edd04ced1e77bf6ddd704a05c68ec economy/menus/hands.yml
+b60d56b80406d150ce201d0606d65785e17df2b3 economy/menus/hands.yml
 cea583ad635ef09501215fa270757964f125af99 economy/menus/hands.yml
 dfdd17cc2a8d336e299dd2d37f5ccf9a61b79661 economy/menus/hands.yml
 047f4b387dbfa41d15112c4116149ca42d3e8c60 economy/menus/hub.yml
@@ -2714,6 +2717,7 @@ f0e6940924573444eac97709e91b2e92f1432fc3 economy/models/zucchini_2.bbmodel
 ad3beccbdf3bd940aac7389bd0d26a40ae286d40 economy/models/zucchini_4.bbmodel
 cd6908f81215e45c3c1830499947b5cc18320379 economy/models/zucchini_4.bbmodel
 6dfe2ffaf1ae780477ac8eba2bd4e3847287b4ca economy/mythic.yml
+78dbef6fe5b1740483e13317b4648a9af4c99b3b economy/mythic.yml
 80f45e8979348cda84ae1a2bec39ac4c96bacb38 economy/mythic.yml
 f04bb0f6fa7214e3421714b5f20f4710f8c9b45d economy/mythic.yml
 4c018e83f93eb2c3450db748e1fbbee6bc0ba63a economy/news.yml
@@ -3197,6 +3201,8 @@ a7a1db1bde18bbe5fc53ff5c7dc64dccad57ce61 economy/textures/dried_fish_stirfry.png
 7e8a7b91e5a2a0fef3c4146dd22e88fba7ef88fc economy/textures/dried_pollack.png
 7592b97d035b25cfc6350dcd2f2e5d0490434bbe economy/textures/dried_zucchini.png
 9d2ad9bacee9f5f6652252a3eeb0f9ff0cffb6d5 economy/textures/driver_manual.png
+14e3b0c41f103c85dd8fa5b350222f3a30196cf3 economy/textures/echo_ward.png
+12920b0ae1165347b993144b61e8ffdf3ac7ef40 economy/textures/echo_ward.png.mcmeta
 43fb1bb205d650a4860d94c01054335797d1e2fb economy/textures/eel.png
 4d4e54a670debcb5fc45520c3a4d1ea47a779b65 economy/textures/eel.png
 757343b2c749dd62c8a07a46387a7f90263beb7c economy/textures/eel.png
