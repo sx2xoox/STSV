@@ -120,6 +120,7 @@ public final class MythicModule extends EcoModule {
         problems.forEach(p -> eco.getLogger().warning("[mythic.yml] " + p));
         core.furniture().registerBehavior(BENCH, new BenchBehavior());
         every(10, this::tick);
+        admin();
         // benches already loaded (a reload)
         Bukkit.getScheduler().runTaskLater(eco, () -> {
             for (World w : Bukkit.getWorlds()) for (ItemDisplay d : w.getEntitiesByClass(ItemDisplay.class)) seen(d);
@@ -130,6 +131,42 @@ public final class MythicModule extends EcoModule {
     protected void stop() {
         for (Bench b : benches.values()) hide(b);
         benches.clear();
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // /관리자 신화 원석 <플레이어> <단계> [기운]: a stone at a step (tests, making good a loss)
+    // ------------------------------------------------------------------------------------------
+
+    private void admin() {
+        dev.stsv.core.command.AdminRegistry.Completer complete = (s, a) -> a.length == 1 ? List.of("원석")
+                : a.length == 2 ? Players.complete(s, a[1]) : a.length == 3 ? List.of("0", "10", "15", "20", "24") : List.of();
+        dev.stsv.core.STSVPlugin.get().admin().add(EcoPlugin.ADMIN_OWNER, "신화", "원석 <플레이어> <단계> [기운%]",
+                "신화의 원석을 그 단계 · 기운으로 주기 (우편)", this::command, complete);
+    }
+
+    private void command(org.bukkit.command.CommandSender s, String[] a) {
+        if (a.length < 3 || !a[0].equals("원석")) {
+            s.sendMessage(Text.msg("<red>/관리자 신화 원석 <플레이어> <단계> [기운%]"));
+            return;
+        }
+        int level, gauge;
+        try {
+            level = Math.clamp(Integer.parseInt(a[2]), 0, spec.max());
+            gauge = a.length > 3 ? Math.clamp(Integer.parseInt(a[3]) / 10 * 10, 0, 100) : 0;
+        } catch (NumberFormatException e) {
+            s.sendMessage(Text.msg("<red>단계 · 기운은 숫자"));
+            return;
+        }
+        Players.find(a[1], found -> {
+            if (found.isEmpty()) {
+                s.sendMessage(Text.msg("<red>그런 플레이어가 없어요: " + a[1]));
+                return;
+            }
+            Items.create(STONE, 1).ifPresent(base -> {
+                eco.mail().deliver(found.get(), stone(base, level, gauge), "admin_mythic");
+                s.sendMessage(Text.msg("<gold>" + Players.name(found.get()) + "</gold><gray> 님에게 신화의 원석 +" + level + " (기운 " + gauge + "%)"));
+            });
+        });
     }
 
     // ------------------------------------------------------------------------------------------
