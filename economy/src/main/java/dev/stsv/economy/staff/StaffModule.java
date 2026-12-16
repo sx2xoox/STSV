@@ -289,6 +289,12 @@ public final class StaffModule extends EcoModule {
 
     /** A worker standing at a line: a still, unhittable mannequin with its face and a name over it (not saved). */
     public static Mannequin mannequin(Location at, String skin, String label, java.util.logging.Logger log) {
+        return mannequin(at, skin, label, log, null);
+    }
+
+    /** As above; `more` sets it up further before it is sent to anyone (a pose, a hidden name). */
+    public static Mannequin mannequin(Location at, String skin, String label, java.util.logging.Logger log,
+                                      java.util.function.Consumer<Mannequin> more) {
         return at.getWorld().spawn(at, Mannequin.class, x -> {
             x.setPersistent(false);
             x.setInvulnerable(true);
@@ -300,7 +306,10 @@ public final class StaffModule extends EcoModule {
             x.customName(Text.mm(label));
             x.setCustomNameVisible(true);
             x.setDescription(net.kyori.adventure.text.Component.empty());   // no "NPC" line under the name
-            if (skin == null) return;
+            if (skin == null) {
+                if (more != null) more.accept(x);
+                return;
+            }
             boolean slim = skin.endsWith(" slim");
             String key = slim ? skin.substring(0, skin.length() - 5).trim() : skin.trim();
             try {
@@ -310,6 +319,7 @@ public final class StaffModule extends EcoModule {
             } catch (RuntimeException e) {
                 log.warning("[factory.yml] 직원 스킨 키가 잘못됨: " + skin);
             }
+            if (more != null) more.accept(x);
         });
     }
 

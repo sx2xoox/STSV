@@ -19,6 +19,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Pose;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.Transformation;
@@ -42,7 +43,8 @@ import java.util.UUID;
  * its filter (and takes it for real, at its pace: {@link HandModule#harvestLive}), the fisher to its bank (a folding chair, two
  * rods in their rests, a cooler, a float on the water; a bite splashes and the fish flies into its pail), the miner into its
  * 갱도 입구 (picks and dust at the mouth; about every minute it comes out with a sack of ore for the 광차). When it tires it goes
- * to its 창고, then in at the door: the windows light, the chimney smokes, "휴게시간 0:42" stands over the roof.
+ * to its 창고, then in over the porch to its own bunk and lies down on it (the 숙소 is open at the front: it can be seen there),
+ * the chimney smokes, "휴게시간 0:42" stands over the roof. When its rest ends it gets up and walks out to work again.
  */
 final class HandShow {
 
@@ -52,8 +54,12 @@ final class HandShow {
     static final double STEP = 0.43;
     /** a miner stays in the shaft so long between sacks (show ticks: 10 a second) */
     static final int SHAFT = 520;
-    static final NamespacedKey DORM = new NamespacedKey("economy", "model/hand_dorm"),
-            DORM_LIT = new NamespacedKey("economy", "model/hand_dorm_lit");
+    /**
+     * Each job's bunk in the 숙소 (drawn px, see hand_gear.DORM_BEDS: local u - 32): its middle across. The feet lie at
+     * {@link #BED_FEET}, the body on the mattress (top {@code DORM_MATTRESS} 19) at {@link #BED_Y}, the head toward the back wall.
+     */
+    private static final Map<String, Double> BEDS = Map.of(HandModule.MINE, -11.0, HandModule.FISH, 16.0, HandModule.FARM, 43.0);
+    private static final double BED_FEET = 20, BED_Y = 21.5, DECK = 7;
 
     enum Mode { HOME, OUT, WORK, SHAFT, CARRY, DUMP, BACK, IN, IDLE }
 
@@ -80,6 +86,10 @@ final class HandShow {
         HandFarm.Target target;
         int wait, timer, look;
         boolean carrying;
+        /** lying in its bunk */
+        boolean asleep;
+        /** walks on the 숙소's deck: its height is the goal's, not the ground's */
+        boolean flat;
         final ArrayDeque<Object[]> catches = new ArrayDeque<>();
         final Map<String, Long> sack = new LinkedHashMap<>();
 
@@ -92,7 +102,6 @@ final class HandShow {
     private final Map<Long, Actor> actors = new HashMap<>();
     private final Map<UUID, TextDisplay> labels = new HashMap<>();
     private final Map<UUID, String> labelText = new HashMap<>();
-    private final Map<UUID, Boolean> lit = new HashMap<>();
     private final List<Flight> flights = new ArrayList<>();
     private int ticks;
 
@@ -182,7 +191,6 @@ final class HandShow {
         TextDisplay t = labels.remove(dorm);
         if (t != null && t.isValid()) t.remove();
         labelText.remove(dorm);
-        lit.remove(dorm);
     }
 
     void hideAll() {
@@ -193,13 +201,6 @@ final class HandShow {
         labelText.clear();
         for (Flight f : flights) if (f.item != null && f.item.isValid()) f.item.remove();
         flights.clear();
-        // the lit windows are the furniture's own look: put back where they can be
-        for (Map.Entry<UUID, Boolean> e : lit.entrySet()) {
-            if (!e.getValue()) continue;
-            Furniture f = m.furniture(e.getKey());
-            if (f != null) m.core().furniture().setModel(f, DORM);
-        }
-        lit.clear();
     }
 
     private void clear(Actor a) {
@@ -210,6 +211,8 @@ final class HandShow {
         a.body = null;
         a.seat = null;
         a.bobber = null;
+        a.asleep = false;
+        a.flat = false;
     }
 
     // ------------------------------------------------------------------------------------------ every other tick
@@ -279,11 +282,21 @@ final class HandShow {
         return at;
     }
 
-    /** Outside the door, facing out. */
+    /** Outside, before the step up to the porch, facing out. */
     private static Location door(World w, HandStore.Dorm d) {
-        Location at = point(w, d, 16, 0, -7);
+        Location at = point(w, d, 16, 0, -40);
         at.setY(d.y());
         return at;
+    }
+
+    /** On the porch, just inside. */
+    private static Location porch(World w, HandStore.Dorm d) {
+        return point(w, d, 16, DECK, -20);
+    }
+
+    /** On the deck at the foot of its bunk, facing out. */
+    private static Location bedside(World w, HandStore.Dorm d, HandStore.Worker x) {
+        return point(w, d, BEDS.getOrDefault(x.job, 16.0), DECK, 10);
     }
 
     private void dorm(HandStore.Dorm d, List<HandStore.Worker> in, long now) {
@@ -303,19 +316,12 @@ final class HandShow {
             Actor a = actors.get(x.id);
             if (x.resting && (a == null || a.mode == Mode.HOME)) resting.add(x);
         }
-        boolean on = near && !resting.isEmpty();
-        if (!near) {
-            dormGoneLabel(d.id());
-            if (Boolean.TRUE.equals(lit.get(d.id()))) setLit(d, false);
-            return;
-        }
-        if (on != Boolean.TRUE.equals(lit.get(d.id()))) setLit(d, on);
-        if (!on) {
+        if (!near || resting.isEmpty()) {
             dormGoneLabel(d.id());
             return;
         }
         if (ticks % 8 == 0) {
-            Location chimney = point(w, d, 22.75, 32.5, 21.75);
+            Location chimney = point(w, d, -34, 81, 36);
             w.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, chimney, 0, 0.02, 0.07, 0.01, 1.0);
         }
         StringBuilder text = new StringBuilder();
@@ -326,7 +332,7 @@ final class HandShow {
         }
         TextDisplay t = labels.get(d.id());
         if (t == null || !t.isValid()) {
-            Location at = point(w, d, 16, 40, 16);
+            Location at = point(w, d, 16, 88, 16);
             t = w.spawn(at, TextDisplay.class, x -> {
                 x.setPersistent(false);
                 x.setBillboard(Display.Billboard.CENTER);
@@ -350,13 +356,6 @@ final class HandShow {
         TextDisplay t = labels.remove(id);
         if (t != null && t.isValid()) t.remove();
         labelText.remove(id);
-    }
-
-    private void setLit(HandStore.Dorm d, boolean on) {
-        Furniture f = m.furniture(d.id());
-        if (f == null) return;
-        m.core().furniture().setModel(f, on ? DORM_LIT : DORM);
-        lit.put(d.id(), on);
     }
 
     // ------------------------------------------------------------------------------------------ a worker's steps
@@ -398,24 +397,40 @@ final class HandShow {
         boolean working = !w.resting && "work".equals(state) || "wait-crop".equals(state);
         // going home: whatever it does, it packs up, takes its things to the 창고 and goes in
         if (w.resting || !working) {
-            if (a.mode == Mode.HOME) return;
+            if (a.mode == Mode.HOME) {
+                home(w, j, d, a, world);
+                return;
+            }
             if (a.mode == Mode.SHAFT) {
                 emerge(w, j, a, world);
                 return;
             }
             if (a.mode != Mode.CARRY && a.mode != Mode.DUMP && a.mode != Mode.BACK && a.mode != Mode.IN) {
                 packUp(a, world);
-                toBin(w, j, d, a, world, () -> goIn(a, world, d));
+                toBin(w, j, d, a, world, () -> goIn(w, a, world, d));
             }
             walk(a, world);
             return;
         }
         if (a.mode == Mode.HOME) {
-            Location out = door(world, d);
-            world.playSound(out, Sound.BLOCK_WOODEN_DOOR_OPEN, 0.6f, 1.0f);
-            spawnBody(w, j, a, out);
+            if (a.body == null) {   // just seen: it comes out of the 숙소
+                spawnBody(w, j, a, door(world, d));
+                a.mode = Mode.OUT;
+                start(w, j, d, a, world);
+                return;
+            }
+            // up from its bunk (or from the porch), out over the step
+            Location side = bedside(world, d, w);
+            if (a.asleep) world.playSound(side, Sound.BLOCK_WOOL_BREAK, 0.5f, 0.8f);
+            dropBody(a);
+            spawnBody(w, j, a, side);
+            a.flat = true;
             a.mode = Mode.OUT;
-            start(w, j, d, a, world);
+            go(a, porch(world, d), () -> go(a, door(world, d), () -> {
+                a.flat = false;
+                world.playSound(door(world, d), Sound.BLOCK_WOOD_STEP, 0.6f, 1.0f);
+                start(w, j, d, a, world);
+            }));
             return;
         }
         switch (w.job) {
@@ -472,7 +487,7 @@ final class HandShow {
         }
         to.multiply(STEP / d);
         Location next = at.clone().add(to);
-        next.setY(ground(world, next.getX(), at.getY(), next.getZ()));
+        next.setY(a.flat ? a.goal.getY() : ground(world, next.getX(), at.getY(), next.getZ()));
         next.setYaw((float) Math.toDegrees(Math.atan2(-to.getX(), to.getZ())));
         next.setPitch(0);
         a.pos = next;
@@ -543,15 +558,62 @@ final class HandShow {
         return c;
     }
 
-    private void goIn(Actor a, World world, HandStore.Dorm d) {
+    /** Over the step onto the porch, to the foot of its bunk: at home (it lies down there if it rests). */
+    private void goIn(HandStore.Worker w, Actor a, World world, HandStore.Dorm d) {
         a.mode = Mode.IN;
         a.goal = door(world, d);
         a.arrive = () -> {
-            world.playSound(a.goal == null ? door(world, d) : a.goal, Sound.BLOCK_WOODEN_DOOR_CLOSE, 0.6f, 1.0f);
-            if (a.body != null && a.body.isValid()) a.body.remove();
-            a.body = null;
-            a.mode = Mode.HOME;
+            world.playSound(door(world, d), Sound.BLOCK_WOOD_STEP, 0.6f, 1.0f);
+            a.flat = true;
+            a.goal = porch(world, d);
+            a.arrive = () -> {
+                a.goal = bedside(world, d, w);
+                a.arrive = () -> {
+                    a.flat = false;
+                    a.mode = Mode.HOME;
+                };
+            };
         };
+    }
+
+    /**
+     * At home: resting, it lies in its bunk; else (its 창고 full, nothing to do) it stands at the foot of it. Seen first at
+     * home, it is shown there at once.
+     */
+    private void home(HandStore.Worker w, HandSpec.Job j, HandStore.Dorm d, Actor a, World world) {
+        if (w.resting) {
+            if (a.body != null && a.asleep) return;
+            boolean was = a.body != null;
+            dropBody(a);
+            Location feet = point(world, d, BEDS.getOrDefault(w.job, 16.0), BED_Y, BED_FEET);
+            // lying with no bed: the body runs from its position (the feet) the way its body yaw says, as 90 - (the yaw
+            // the head points to); the head points to the back wall (the 숙소's yaw + 180)
+            float yaw = (float) (90 - (d.yaw() + 180.0));
+            feet.setYaw(yaw);
+            feet.setPitch(0);
+            a.body = StaffModule.mannequin(feet, j.look(w.look), label(w), m.eco().getLogger(), x -> {
+                x.setCustomNameVisible(false);
+                x.setRotation(yaw, 0);
+                x.setBodyYaw(yaw);
+                x.setPose(Pose.SLEEPING, true);
+            });
+            a.pos = feet.clone();
+            a.asleep = true;
+            a.carrying = false;
+            if (was) world.playSound(feet, Sound.BLOCK_WOOL_PLACE, 0.5f, 0.8f);
+            return;
+        }
+        if (a.body != null && !a.asleep) return;
+        if (a.asleep) world.playSound(a.body.getLocation(), Sound.BLOCK_WOOL_BREAK, 0.5f, 0.8f);
+        dropBody(a);
+        spawnBody(w, j, a, bedside(world, d, w));
+    }
+
+    /** Takes only its body away (it is shown again another way). */
+    private static void dropBody(Actor a) {
+        if (a.body != null && a.body.isValid()) a.body.remove();
+        a.body = null;
+        a.asleep = false;
     }
 
     private void face(Actor a, Location look) {
@@ -768,9 +830,10 @@ final class HandShow {
         HandStore.Entrance e = m.entranceNear(d, w.owner);
         Furniture f = e == null ? null : m.furniture(e.id());
         if (f == null) return null;
-        Location front = m.core().furniture().modelPoint(f, new Vector3f(16, 0, -12));
-        Location mouth = m.core().furniture().modelPoint(f, new Vector3f(16, 0, 6));
-        Location dust = m.core().furniture().modelPoint(f, new Vector3f(16, 10, 4));
+        // drawn px of the 4x4 entrance (hands.mine_entrance, drawn at twice its old size)
+        Location front = m.core().furniture().modelPoint(f, new Vector3f(16, 0, -40));
+        Location mouth = m.core().furniture().modelPoint(f, new Vector3f(16, 0, -4));
+        Location dust = m.core().furniture().modelPoint(f, new Vector3f(16, 17.5f, -8));
         front.setY(ground(world, front.getX(), e.y() + 0.5, front.getZ()));
         mouth.setY(front.getY());
         return new Location[]{front, mouth, dust};
@@ -822,7 +885,7 @@ final class HandShow {
         }
         spawnBody(w, j, a, e[1]);
         dress(a, j, true);
-        toBin(w, j, d, a, world, () -> goIn(a, world, d));
+        toBin(w, j, d, a, world, () -> goIn(w, a, world, d));
     }
 
     /** The sack's ores pour into the 광차. */

@@ -1,7 +1,10 @@
 package dev.stsv.core.furniture;
 
+import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+
+import java.util.List;
 
 /**
  * Logic attached to furniture through "furniture.behavior" in items.yml.
@@ -38,4 +41,13 @@ public interface FurnitureBehavior {
     }
 
     default void onBreak(Player player, Furniture furniture) {}
+
+    /**
+     * The item's footprint grew (its cells were redrawn bigger) and a piece placed before is about to take these new
+     * cells (all empty or replaceable, no other furniture). False keeps it on its old cells (e.g. the new ones are not
+     * its owner's land); it is asked again the next time the piece loads.
+     */
+    default boolean mayGrow(Furniture furniture, List<Block> cells) {
+        return true;
+    }
 }

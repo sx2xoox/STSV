@@ -3,10 +3,9 @@
 the 범위 말뚝 and the three 계약서. Baked models (stsv_assets/bake.py) with the conventions of models/hands.py: 16 px a block,
 front = north (z 0), y 0 the floor, model +x is the viewer's LEFT.
 
-    hand_dorm            일꾼 숙소 2x2x2: a little log cabin on a stone footing, a steep shingle roof (strips at 45 degrees) over a
-                         plank gable, a brick chimney, a door with a lantern and a name board, two front windows with flower
-                         boxes, a window on each side, a stack of firewood at the left
-    hand_dorm_lit        the same while a worker rests inside: the windows and the lantern lit
+    hand_dorm            일꾼 숙소 6x6x5 (EM: three times the old 2x2 cabin, open so the resting workers show): an open-fronted
+                         log bunkhouse, three bunks along the back wall, see hand_dorm() and DORM_BEDS (drawn at full size,
+                         baked shrunk by 3; the item shows it at scale 3)
     hand_hat_straw       농사: 밀짚모자, a wide woven brim, a red band, chin strings             (head slot)
     hand_hat_bucket      낚시: 벙거지, a soft khaki crown and a drooping stitched brim, a fly pinned to it
     hand_hat_hard        채광: a yellow hard hat with a ridge and a peak, a black strap and a lamp lit on its front
@@ -348,85 +347,190 @@ def _flower_box(blooms):
     return fn
 
 
-def hand_dorm(lit=False):
-    m = BModel("hand_dorm_lit" if lit else "hand_dorm")
+# the 숙소 (6x6x5, drawn at its size, baked shrunk by 3: furniture scale 3, cells x / z -2..3, y 0..4): where each job's
+# bed lies (drawn px, front = north): HandShow lays a resting worker on it, feet at the foot end, head at the pillow
+DORM_SCALE = 3
+DORM_BEDS = {"mine": (21, 51, 85), "fish": (48, 51, 85), "farm": (75, 51, 85)}   # job: (centre x, foot z, head z)
+DORM_MATTRESS = 19                                                              # its top (y)
+_DU, _DW = -32, -32                                                             # local (0..96) -> drawn x / z
+
+
+def _logs_big(c):
+    """The 숙소's log walls: logs 9 high from y 7 (a dark line under, the body, a light top where the round turns up),
+    a darker log here and there, a knot now and then; the ends of a wall show end grain rings."""
+    R = "mx_log"
+    if c.face in ("up", "down"):
+        return (R, 2)
+    k, r = divmod(c.i[1] - 7, 9)
+    col = c.i[0] if c.face in ("north", "south") else c.i[2]
+    dark = h3(k, 0, "nsew".index(c.face[0]), 21) < 0.2
+    if 3 <= r <= 5 and h3(col // 2, k, c.face == "north", 22) < 0.02:
+        return (R, 0)
+    return (R, (0, 1, 1, 1, 1, 1, 1, 2, 2)[r] if dark else (0, 1, 2, 2, 2, 2, 2, 3, 3)[r])
+
+
+def _deck(c):
+    """The floor: boards 6 wide running front to back, a dark joint, every other board a shade apart."""
+    R = "mx_board"
+    if c.face != "up":
+        return ("mx_trim", 1)
+    b, pos = divmod(c.i[0] + 64, 6)
+    if pos == 0:
+        return (R, 0)
+    return (R, 1 if h3(b, 0, 0, 81) < 0.55 else 2)
+
+
+def _post(c):
+    return ("mx_trim", 2 if c.face == "up" else 0 if c.face == "down" else 1)
+
+
+def _gable_boards(c):
+    """Gable boards standing upright, 5 wide, a dark joint, every other one a shade apart."""
+    R = "mx_board"
+    if c.face not in ("north", "south"):
+        return (R, 1)
+    b, pos = divmod(c.i[0] + 64, 5)
+    if pos == 0:
+        return (R, 0)
+    return (R, 1 if h3(b, 1, 0, 82) < 0.5 else 2)
+
+
+def _blanket(ramp):
+    """A blanket: the job's colour, two stripes across near its top edge."""
+    def fn(c):
+        if c.face == "down":
+            return (ramp, 0)
+        if c.face == "up" and c.i[2] % 34 in (14, 16):
+            return ("mx_white", 1)
+        return (ramp, 2 if c.face == "up" else 1)
+    return fn
+
+
+def _stones_big(c):
+    """The chimney: big fieldstones in courses, joints staggered, a stone its own tone."""
+    R = "mx_fstone"
+    if c.face in ("up", "down"):
+        return (R, 2)
+    u = c.i[0] if c.face in ("north", "south") else c.i[2]
+    row, pos = divmod(c.i[1], 6)
+    if pos == 0:
+        return (R, 0)
+    k, kp = divmod(u + (4 if row % 2 else 0) + 64, 8)
+    if kp == 0:
+        return (R, 0)
+    return (R, (1, 2, 2, 3)[math.floor(h3(k, row, 0, 83) * 4)])
+
+
+def hand_dorm():
+    """일꾼 숙소 6x6: an open-fronted log bunkhouse on a fieldstone footing. The front is open under a beam on two
+    corner posts (a porch deep enough for a table), the side walls waist-high logs with the posts carrying the roof
+    above them, so the three bunks along the back wall can be seen from outside; a shingle roof at 22.5 degrees with
+    plank gables and a lit round window in the front one, an outside stone chimney on the right, a lantern under the
+    ridge and one on the front post, firewood stacked on the left. Each bunk: a dark frame with a head- and footboard,
+    a straw mattress, a white pillow, a blanket of its job's colour (farm green, fish blue, mine copper) and a plaque
+    of that colour over it."""
+    m = BModel("hand_dorm", floor=0, scale=DORM_SCALE)
     A = lambda ramp, base, fn, **kw: Paint(ramp, base, albedo=fn, **kw)
 
+    def B(name, lo, hi, paint, rotation=None):
+        lo = (lo[0] + _DU, lo[1], lo[2] + _DW)
+        hi = (hi[0] + _DU, hi[1], hi[2] + _DW)
+        if rotation:
+            ax, ang, o = rotation
+            rotation = (ax, ang, (o[0] + _DU, o[1], o[2] + _DW))
+        m.box(name, lo, hi, paint, rotation=rotation)
+
+    stone, wood, post = A("mx_fstone", 2, _fieldstone), A("mx_log", 2, _logs_big), A("mx_trim", 1, _post)
     m.group("footing")
-    m.box("footing", (0.5, 0, 0.5), (31.5, 2, 31.5), A("mx_fstone", 2, _fieldstone))
-    m.box("step", (10, 0, -3), (22, 1.25, 0.5), A("mx_fstone", 2, _step))
+    B("footing", (1, 0, 2), (95, 5, 95), stone)
+    B("step", (34, 0, -4), (62, 2.5, 2), A("mx_fstone", 2, _step))
+    B("deck", (3, 5, 4), (93, 7, 93), A("mx_board", 1, _deck))
 
     m.group("walls")
-    m.box("walls", (2, 2, 2), (30, 17, 30), A("mx_log", 2, _logs), faces={"down": None})
-    # log ends past the corners, the two walls' logs crossing in turn (a notched log cabin): the front and back logs'
-    # ends at the lowest and the top log, the sides' at the middle one, so the front windows (the middle log) stay clear
-    for k in range(3):
-        y0 = 2 + 5 * k
-        for (cx, cz, sx, sz) in ((2, 2, -1, -1), (30, 2, 1, -1), (2, 30, -1, 1), (30, 30, 1, 1)):
-            if k % 2 == 1:
-                xs = (cx - 2, cx) if sx < 0 else (cx, cx + 2)
-                zs = (cz, cz + 4) if sz < 0 else (cz - 4, cz)
-                axis = 0
-            else:
-                xs = (cx, cx + 4) if sx < 0 else (cx - 4, cx)
-                zs = (cz - 2, cz) if sz < 0 else (cz, cz + 2)
-                axis = 2
-            m.box("log_end", (xs[0], y0, zs[0]), (xs[1], y0 + 5, zs[1]), A("mx_log", 2, _log_stub(axis)))
-
-    m.group("door")
-    m.box("door", (12.5, 2, 1.25), (19.5, 13, 2), A("mx_trim", 1, _door))
-    m.box("knob", (13.25, 7, 0.75), (14.25, 8, 1.25), A("mx_gold", 2, lambda c: ("mx_gold", 3 if c.face == "north" else 1)))
-    m.box("jamb", (11.5, 2, 1), (12.5, 13.5, 2), A("mx_trim", 1, _trim()))
-    m.box("jamb", (19.5, 2, 1), (20.5, 13.5, 2), A("mx_trim", 1, _trim()))
-    m.box("lintel", (11, 13.5, 0.75), (21, 14.5, 2), A("mx_trim", 1, _trim()))
-    # the porch: a little shingled roof over the door on two posts standing on the step
-    m.box("porch_roof", (10, 15, -3.25), (22, 16.25, 2), A("mx_shingle", 1, _shingles(0, -1, axis=2)),
-          rotation=("x", -22.5, (16, 16.25, 2)))
-    for x0 in (10.75, 20.25):
-        m.box("porch_post", (x0, 1.25, -2.5), (x0 + 1, 13.75, -1.5), A("mx_trim", 1, _trim(2, 1, 0)))
-    # a little attic window in the gable (it lights up with the others)
-    m.box("attic", (14, 19.5, 1.75), (18, 23.5, 2.25), A("mx_glass", 0, _glass(lit), glow=lit))
-    m.box("attic_sill", (13.5, 19, 1.25), (18.5, 19.5, 2.25), A("mx_trim", 1, _trim()))
-    m.box("lamp_cap", (20.75, 11.5, 0), (23, 12, 2), A("mx_iron", 2, lambda c: ("mx_iron", 3 if c.face == "up" else 1)))
-    m.box("lamp", (21, 9, 0.25), (22.75, 11.5, 1.75), A("mx_lamp", 1, _lantern(lit), glow=lit))
-    m.box("lamp_base", (20.85, 8.6, 0.1), (22.9, 9, 1.9), A("mx_iron", 2, lambda c: ("mx_iron", 1)))
-
-    m.group("windows")
-    # the front windows in the middle log (y 7 .. 12): a sill on the lowest log's top, a flower box on it, its flowers
-    # not in the same places on the two windows
-    glass = A("mx_glass", 0, _glass(lit), glow=lit)
-    for n, x0 in enumerate((4, 23)):
-        m.box("glass", (x0, 7.75, 1.5), (x0 + 5, 12, 2), glass)
-        m.box("sill", (x0 - 0.5, 7, -0.25), (x0 + 5.5, 7.75, 2), A("mx_trim", 1, _trim()))
-        m.box("planter", (x0 + 0.25, 7.75, 0), (x0 + 4.75, 9, 1.25), A("mx_board", 1, _planter))
-        m.box("leaves", (x0 + 0.5, 9, 0.25), (x0 + 4.5, 10.25, 1), A("mx_leaf", 1, _flower_box(((x0 + 1, 0), (x0 + 3, 1)) if n == 0 else ((x0 + 1, 1), (x0 + 2, 0)))))
-    for x0, x1 in ((1.5, 2), (30, 30.5)):
-        m.box("glass", (x0, 7, 13), (x1, 12, 19), glass)
-        xs = (1, 2) if x0 < 16 else (30, 31)
-        m.box("sill", (xs[0], 6.25, 12.5), (xs[1], 7, 19.5), A("mx_trim", 1, _trim()))
+    B("back_wall", (4, 7, 87), (92, 52, 93), wood)
+    B("side_wall", (4, 7, 36), (10, 27, 87), wood)
+    B("side_wall", (86, 7, 36), (92, 27, 87), wood)
+    for u in (4, 86):
+        for w in (6, 34, 60):
+            B("post", (u, 7, w), (u + 6, 52, w + 6), post)
+        B("plate", (u - 0.5, 52, 5), (u + 6.5, 57, 93.5), A("mx_trim", 1, _trim(2, 1, 0)))
+    B("beam", (10, 46, 6), (86, 52, 12), A("mx_trim", 1, _trim(2, 1, 0)))
 
     m.group("roof")
-    # the gable: a board diamond turned 45 degrees, its lower half hidden in the walls
-    m.box("gable", (7.25, 8.25, 2.25), (24.75, 25.75, 29.75), A("mx_board", 1, _boards), rotation=("z", 45, (16, 17, 16)))
-    # the two slopes from the ridge (16, 31.5) to the eaves (x 1 / 31), two slabs a side (the outer one short enough
-    # that its unturned box stays inside 32), deep eaves over the front (z -1.5) for the porch side
-    rise = 15.0
-    slope = rise * math.sqrt(2)
+    # two slabs a side from the ridge (u 48, y 76) to the eaves past the plates, 22.5 degrees, eaves over front and back
+    t = math.tan(math.radians(22.5))
+    run, ridge = 50.0, 76.0
+    slope = run / math.cos(math.radians(22.5))
     for side in (1, -1):
-        for (s0, s1) in ((0.0, slope - 6.6), (slope - 6.6, slope)):
+        for (s0, s1) in ((0.0, 30.0), (30.0, slope)):
             sm = (s0 + s1) / 2
-            cx, cy, half = 16 + side * sm / math.sqrt(2), 31.5 - sm / math.sqrt(2), (s1 - s0) / 2
-            m.box("roof", (cx - half - 0.02, cy - 1.5, -1.5), (cx + half + 0.02, cy, 31.75),
-                  A("mx_shingle", 1, _shingles(s0 - 0.02, side)), rotation=("z", -45 * side, (cx, cy, 16)))
-    m.box("ridge", (15, 30.25, -1.75), (17, 32, 32), A("mx_shingle", 1, _ridge))
-    m.box("chimney", (20.5, 22, 19.5), (25, 30.5, 24), A("mx_brick", 1, _bricks))
-    m.box("chimney_cap", (20, 30.5, 19), (25.5, 31.5, 24.5), A("mx_fstone", 2, _cap))
+            cu = 48 + side * sm * math.cos(math.radians(22.5))
+            cy = ridge - sm * math.sin(math.radians(22.5))
+            half = (s1 - s0) / 2
+            B("roof", (cu - half - 0.02, cy - 3, -5), (cu + half + 0.02, cy, 99),
+              A("mx_shingle", 1, _shingles(s0 - 0.02, side)), rotation=("z", -22.5 * side, (cu, cy, 47)))
+    B("ridge", (45, 74, -6), (51, 78, 100), A("mx_shingle", 1, _ridge))
+    # the gables: planks in three steps under the slopes, front and back
+    for (w0, w1) in ((6, 9), (87, 90)):
+        for (u0, u1, y0, y1) in ((8, 88, 52, 57), (24, 72, 57, 64), (38, 58, 64, 71)):
+            B("gable", (u0, y0, w0), (u1, y1, w1), A("mx_board", 1, _gable_boards))
+    B("attic", (44, 59, 5.5), (52, 66, 6), A("mx_lamp", 1, lambda c: ("mx_lamp", 1 if c.face in ("north", "south") else 3), glow=True))
+    B("attic_frame", (43, 58, 5), (53, 59, 6.5), A("mx_trim", 1, _trim()))
+
+    m.group("chimney")
+    B("chimney", (-6, 0, 62), (2, 77, 74), A("mx_fstone", 2, _stones_big))
+    B("chimney_cap", (-7, 77, 61), (3, 79, 75), A("mx_fstone", 2, lambda c: ("mx_ember", 0) if c.face == "up" and -5 < c.p[0] - _DU < 1 and 63 < c.p[2] - _DW < 73 else ("mx_fstone", 3 if c.face == "up" else 2)))
+
+    m.group("bunks")
+    colours = {"farm": "mx_leaf", "fish": "mx_blue", "mine": "mx_copper"}
+    for job, (cu, foot, head) in DORM_BEDS.items():
+        u0, u1 = cu - 9, cu + 9
+        frame = A("mx_trim", 1, _trim(2, 1, 0))
+        B("bed", (u0, 7, foot), (u1, 15, head), frame)
+        B("headboard", (u0, 7, head), (u1, 27, head + 2), frame)
+        B("footboard", (u0, 7, foot - 2), (u1, 20, foot), frame)
+        B("mattress", (u0 + 1, 15, foot + 1), (u1 - 1, DORM_MATTRESS, head), A("mx_straw", 1, lambda c: ("mx_straw", 2 if c.face == "up" else 1)))
+        B("blanket", (u0 + 0.5, DORM_MATTRESS, foot + 0.5), (u1 - 0.5, DORM_MATTRESS + 1, head - 12), A(colours[job], 2, _blanket(colours[job])))
+        B("pillow", (u0 + 3, DORM_MATTRESS, head - 9), (u1 - 3, DORM_MATTRESS + 3, head - 1), A("mx_white", 1, lambda c: ("mx_white", 2 if c.face == "up" else 1)))
+        B("plaque", (cu - 5, 33, 86), (cu + 5, 39, 87), A(colours[job], 2, lambda c, r=colours[job]: (r, 2 if c.face == "north" else 0)))
+
+    m.group("lights")
+    B("chain", (47.5, 50, 46.5), (48.5, 74, 47.5), A("mx_iron", 1, lambda c: ("mx_iron", 2)))
+    B("lantern_cap", (44.5, 49, 43.5), (51.5, 50.5, 50.5), A("mx_iron", 1, lambda c: ("mx_iron", 3 if c.face == "up" else 1)))
+    B("lantern", (45, 42, 44), (51, 49, 50), A("mx_lamp", 1, lambda c: ("mx_lamp", 2 if c.face in ("north", "south", "east", "west") else 1), glow=True))
+    B("porch_lamp_arm", (10, 40, 8), (15, 41, 10), A("mx_iron", 1, lambda c: ("mx_iron", 2)))
+    B("porch_lamp", (12, 33, 7), (17, 40, 11), A("mx_lamp", 1, lambda c: ("mx_lamp", 2 if c.face in ("north", "south", "east", "west") else 1), glow=True))
+
+    m.group("porch")
+    B("table", (16, 17, 16), (32, 19, 28), A("mx_board", 1, lambda c: ("mx_board", 2 if c.face == "up" else 0)))
+    B("table_leg", (22, 7, 20), (26, 17, 24), post)
+    B("bench", (36, 7, 18), (40, 13, 27), A("mx_board", 1, lambda c: ("mx_board", 2 if c.face == "up" else 0)))
+    B("teapot", (21, 19, 19), (26, 23, 24), A("mx_iron", 1, lambda c: ("mx_iron", 3 if c.face == "up" else 2)))
 
     m.group("firewood")
-    # two logs stacked as one box (two ends on each face) under one more on top
-    m.box("log", (30.15, 2, 5), (31.9, 5.5, 12), A("mx_log", 2, _firewood))
-    m.box("log", (30.15, 5.5, 6), (31.9, 7.25, 11.25), A("mx_log", 2, _firewood))
-    return display(m, (2, 2, 2), 0)
+    B("log", (92.2, 5, 44), (98, 17, 76), A("mx_log", 2, _firewood))
+    B("log", (92.2, 17, 48), (98, 22, 72), A("mx_log", 2, _firewood))
+
+    # inventory look: the whole house turned like a block, filling the slot
+    lo, hi = (-38, 0, -38), (66, 80, 68)
+    lo_m, hi_m = m.to_model(lo), m.to_model(hi)
+    return fit_gui_box(m, lo_m, hi_m)
+
+
+def fit_gui_box(m, lo, hi, rot=(30, 225, 0), fill=0.95):
+    """fit_gui for a model whose bounds are given (model units): the inventory look fills the slot; the item's ground
+    / hand looks small."""
+    big = max(hi[i] - lo[i] for i in range(3)) / 16
+    sc = round(min(fill / big, 3.0), 3)
+    off = [(lo[i] + hi[i]) / 2 - 8 for i in range(3)]
+    r = presets._rot_xyz(list(rot))
+    t = [round(-sum(r[i][j] * off[j] * sc for j in range(3)), 3) for i in range(3)]
+    m.display = presets.furniture(gui_scale=sc, gui_translation=tuple(t))
+    m.display["gui"] = {"rotation": list(rot), "translation": t, "scale": [sc] * 3}
+    for ctx in ("thirdperson_righthand", "firstperson_righthand", "firstperson_lefthand", "ground"):
+        m.display[ctx] = dict(m.display[ctx])
+        m.display[ctx]["scale"] = [round(v / big, 3) for v in m.display[ctx]["scale"]]
+    return m
 
 
 # ================================================================================================
@@ -958,7 +1062,6 @@ def hand_contract(job):
 
 ALL = {
     "hand_dorm": hand_dorm,
-    "hand_dorm_lit": lambda: hand_dorm(True),
     "hand_hat_straw": hand_hat_straw,
     "hand_hat_bucket": hand_hat_bucket,
     "hand_hat_hard": hand_hat_hard,

@@ -90,6 +90,10 @@ public final class FurnitureModule implements StsvModule, Listener {
     private final Map<String, Optional<dev.stsv.core.pack.PackBuilder.Model>> resolved = new HashMap<>();
     private final Set<String> shapeFailures = new HashSet<>();
     private final ReservedCells reserved = new ReservedCells();
+    /** {@link #reach()}, worked out again after content changes (-1: not yet) */
+    private double reach = -1;
+    /** pieces whose item grew but which had no room for the new cells (logged once a start) */
+    private final Set<UUID> cramped = new HashSet<>();
     private ReservedCellGuard guard;
     /** furniture (display id) whose click boxes / barriers must be checked, and the tick to do it at */
     private final Map<UUID, Long> refreshAt = new LinkedHashMap<>();
@@ -714,6 +718,7 @@ public final class FurnitureModule implements StsvModule, Listener {
         shapes.clear();
         resolved.clear();
         shapeFailures.clear();
+        reach = -1;
         // every furniture's own model now; other models it may show (machine tiers) the first time one is shown
         for (CustomItem item : plugin.content().items()) {
             if (item.isFurniture()) shape(item, item.itemModelKey(), List.of());
@@ -765,6 +770,12 @@ public final class FurnitureModule implements StsvModule, Listener {
         }
         List<Block> cells = storedCells(d);
         if (cells.isEmpty()) return true;
+        List<Block> now = specCells(spec, d.getLocation().getBlock(), yawOf(f));
+        if (!new HashSet<>(cells).equals(new HashSet<>(now))) {
+            Boolean grown = regrow(d, f, cells, now);
+            if (grown == null) return false;
+            if (grown) cells = now;
+        }
         Placed want = placed(spec, shapeOf(f), d.getLocation().getBlock(), yawOf(f), cells);
         PersistentDataContainer pdc = d.getPersistentDataContainer();
         boolean boxesOk = want.hash().equals(pdc.get(keyShapeBoxes, PersistentDataType.STRING));
@@ -780,6 +791,86 @@ public final class FurnitureModule implements StsvModule, Listener {
             pdc.set(keyShapeBarriers, PersistentDataType.STRING, want.hash());
         }
         return true;
+    }
+
+    /** The cells the item's footprint covers for a piece at this anchor and yaw (what a placement now would take). */
+    private static List<Block> specCells(FurnitureSpec spec, Block anchor, float yaw) {
+        List<Block> out = new ArrayList<>();
+        for (int[] c : spec.cells()) {
+            int[] o = rotate(c, yaw);
+            out.add(anchor.getRelative(o[0], o[1], o[2]));
+        }
+        return out;
+    }
+
+    /**
+     * A piece placed before its item's footprint was redrawn (e.g. the 일꾼 숙소 from 2x2 to 6x6) takes its new cells
+     * where they are free: empty or replaceable, no other furniture, inside the world, and its behaviour agrees
+     * ({@link FurnitureBehavior#mayGrow}). Cells it no longer covers lose their barriers. True: it now stands on the
+     * new cells (its click boxes and barriers follow in the same refresh); false: no room, it keeps the old ones
+     * ({@link #cramped}); null: chunks not ready, try later.
+     */
+    private Boolean regrow(ItemDisplay d, Furniture f, List<Block> old, List<Block> now) {
+        if (!chunksReady(now)) return null;
+        World w = d.getWorld();
+        Set<Block> had = new HashSet<>(old);
+        List<Block> added = new ArrayList<>();
+        for (Block b : now) if (!had.contains(b)) added.add(b);
+        boolean room = true;
+        for (Block b : added) {
+            if (b.getY() >= w.getMaxHeight() || b.getY() < w.getMinHeight() || !(b.isEmpty() || b.isReplaceable()) || reserved(b)) {
+                room = false;
+                break;
+            }
+            Optional<Furniture> other = furnitureAt(b);
+            if (other.isPresent() && !other.get().display().getUniqueId().equals(d.getUniqueId())) {
+                room = false;
+                break;
+            }
+        }
+        if (room) room = behavior(f.item()).map(x -> x.mayGrow(f, added)).orElse(true);
+        if (!room) {
+            if (cramped.add(d.getUniqueId())) {
+                plugin.getLogger().info("[가구] " + f.item().key().asString() + " @ " + w.getName() + " " + d.getLocation().getBlockX() + ","
+                        + d.getLocation().getBlockY() + "," + d.getLocation().getBlockZ() + ": 새 크기 (" + now.size() + "칸) 로 넓힐 자리가 없어 예전 "
+                        + old.size() + "칸 그대로");
+            }
+            return false;
+        }
+        Set<Block> keep = new HashSet<>(now);
+        for (Block b : old) {
+            if (!keep.contains(b) && (b.getType() == Material.BARRIER || b.getType() == Material.LIGHT)) b.setType(Material.AIR, false);
+        }
+        StringBuilder data = new StringBuilder();
+        List<int[]> xyz = new ArrayList<>();
+        for (Block b : now) {
+            data.append(b.getX()).append(',').append(b.getY()).append(',').append(b.getZ()).append(';');
+            xyz.add(new int[]{b.getX(), b.getY(), b.getZ()});
+        }
+        PersistentDataContainer pdc = d.getPersistentDataContainer();
+        pdc.set(keyCells, PersistentDataType.STRING, data.toString());
+        pdc.remove(keyShapeBoxes);
+        pdc.remove(keyShapeBarriers);
+        reserved.remove(d.getUniqueId());
+        reserved.add(w.getUID(), d.getUniqueId(), xyz);
+        cramped.remove(d.getUniqueId());
+        plugin.getLogger().info("[가구] " + f.item().key().asString() + " @ " + w.getName() + " " + d.getLocation().getBlockX() + ","
+                + d.getLocation().getBlockY() + "," + d.getLocation().getBlockZ() + ": 새 크기로 넓힘 (" + old.size() + " → " + now.size() + "칸)");
+        return true;
+    }
+
+    /** Tries again now to move a {@link #cramped} piece onto its item's cells (main thread). True: it stands on them. */
+    public boolean grow(Furniture f) {
+        cramped.remove(f.display().getUniqueId());
+        refresh(f.display());
+        return !cramped(f);
+    }
+
+    /** A piece still on fewer or other cells than its item now covers (placed before the item grew, no room yet). */
+    public boolean cramped(Furniture f) {
+        if (f.item().furniture() == null) return false;
+        List<Block> cells = storedCells(f.display());
+        return !cells.isEmpty() && !new HashSet<>(cells).equals(new HashSet<>(specCells(f.item().furniture(), f.display().getLocation().getBlock(), yawOf(f))));
     }
 
     private List<Block> storedCells(ItemDisplay d) {
@@ -890,11 +981,22 @@ public final class FurnitureModule implements StsvModule, Listener {
     public Optional<Furniture> furnitureAt(Block block) {
         Location center = block.getLocation().add(0.5, 0.5, 0.5);
         String me = block.getX() + "," + block.getY() + "," + block.getZ() + ";";
-        for (ItemDisplay d : block.getWorld().getNearbyEntitiesByType(ItemDisplay.class, center, 4.5)) {
+        for (ItemDisplay d : block.getWorld().getNearbyEntitiesByType(ItemDisplay.class, center, reach())) {
             String cells = d.getPersistentDataContainer().get(keyCells, PersistentDataType.STRING);
             if (cells != null && (";" + cells).contains(";" + me)) return fromDisplay(d);
         }
         return Optional.empty();
+    }
+
+    /** How far a piece's display may stand from one of its cells: the farthest cell of any item, 4.5 at least. */
+    private double reach() {
+        if (reach > 0) return reach;
+        double far = 4.5;
+        for (CustomItem item : plugin.content().items()) {
+            if (!item.isFurniture() || item.furniture() == null) continue;
+            for (int[] c : item.furniture().cells()) far = Math.max(far, Math.sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]) + 1.0);
+        }
+        return reach = far;
     }
 
     public Optional<Furniture> fromPart(Entity part) {

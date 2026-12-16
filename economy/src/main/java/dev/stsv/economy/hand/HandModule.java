@@ -1046,6 +1046,25 @@ public final class HandModule extends EcoModule {
         }
     }
 
+    /** Every one of these blocks on land its owner may build on (owner or member). */
+    private boolean ownLand(UUID owner, List<Block> cells) {
+        for (Block b : cells) {
+            Land land = eco.land().at(b.getLocation());
+            if (land == null || !land.allows(owner)) return false;
+        }
+        return true;
+    }
+
+    /**
+     * A 숙소 · 갱도 입구 placed before it was drawn bigger: on a click it takes its new cells if it can now (and says so), else
+     * the player hears why it stays small. It works either way.
+     */
+    private void grow(Player player, Furniture furniture, String what) {
+        if (!core.furniture().cramped(furniture)) return;
+        boolean grown = core.furniture().grow(furniture);
+        player.sendMessage(Lang.msg(grown ? "hand.grown" : "hand.cramped", "what", Lang.raw(what)));
+    }
+
     Furniture furniture(UUID id) {
         Entity e = Bukkit.getEntity(id);
         return e instanceof ItemDisplay d ? core.furniture().fromDisplay(d).orElse(null) : null;
@@ -1075,6 +1094,7 @@ public final class HandModule extends EcoModule {
                 HudModule.flash(player, Lang.mm("hand.not-yours", "owner", Players.name(d.owner())));
                 return;
             }
+            grow(player, furniture, "hand.what-dorm");
             ItemStack hand = player.getInventory().getItemInMainHand();
             HandSpec.Job j = hand.isEmpty() ? null : spec.byContract(Items.key(hand));
             if (j != null) {
@@ -1091,6 +1111,12 @@ public final class HandModule extends EcoModule {
             }
             for (HandStore.Worker w : store.in(d.id())) settle(w, now());
             menus.openDorm(player, d);
+        }
+
+        @Override
+        public boolean mayGrow(Furniture furniture, List<Block> cells) {
+            HandStore.Dorm d = store.dorm(furniture.display().getUniqueId());
+            return d == null || ownLand(d.owner(), cells);
         }
 
         @Override
@@ -1131,6 +1157,7 @@ public final class HandModule extends EcoModule {
                 HudModule.flash(player, Lang.mm("hand.not-yours", "owner", Players.name(e.owner())));
                 return;
             }
+            grow(player, furniture, "hand.what-entrance");
             HandStore.Worker w = store.of(e.owner(), MINE);
             if (w == null) {
                 HudModule.flash(player, Lang.mm("hand.entrance-nobody"));
@@ -1138,6 +1165,12 @@ public final class HandModule extends EcoModule {
             }
             settle(w, now());
             menus.openWorker(player, w);
+        }
+
+        @Override
+        public boolean mayGrow(Furniture furniture, List<Block> cells) {
+            HandStore.Entrance e = store.entrance(furniture.display().getUniqueId());
+            return e == null || ownLand(e.owner(), cells);
         }
 
         @Override

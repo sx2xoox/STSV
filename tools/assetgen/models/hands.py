@@ -21,7 +21,7 @@ z 0..16, y 0 its floor, model +x is the viewer's LEFT, the piece grows to +x and
                      3 a steel-framed glass live tank (fish behind the glass), an air pump with its hose and bubbles
                      4 a stainless live tank lit blue inside, a golden fish on its lid, a price board on a post
 
-    mine_entrance    갱도 입구 2x2x2: a timber-framed shaft mouth cut into a rocky mound, rails coming out of the dark onto
+    mine_entrance    갱도 입구 4x4x4 (twice the old 2x2x2, see ENTRANCE_SCALE): a timber-framed shaft mouth cut into a rocky mound, rails coming out of the dark onto
                      the ground in front, a lantern under the lintel, a board over it, a pickaxe against the left post and a
                      little pile of ore at the right
     ore_cart_0..4    광차 2x1x1: a mine cart on a short piece of track, heaped with what came up:
@@ -614,46 +614,65 @@ def specks(colours, every=3):
     return decal
 
 
+# the 갱도 입구 4x4 (EM: twice the old 2x2): the old design drawn twice as wide and deep, 1.75 times as high (its mound
+# would pass the model's top at 2), baked shrunk by 2 (furniture scale 2, cells x / z -1..2, y 0..3); a lantern, a
+# pickaxe and the ore keep their own size. Drawn points HandShow uses: in front (16, 0, -40), the mouth (16, 0, -4)
+ENTRANCE_SCALE = 2
+
+
 def mine_entrance():
     """갱도 입구: a rocky mound with the shaft's dark mouth, two timber posts and a lintel with a cap, a board over it, the
     track coming out of the dark onto the ground in front (ties under two iron rails), a lantern under the lintel, a
     pickaxe leaning on the left post, a little pile of coal, copper and iron ore at the front right."""
-    m = BModel("mine_entrance")
+    m = BModel("mine_entrance", floor=0, scale=ENTRANCE_SCALE)
+
+    def P(x, y, z):
+        return (2 * x - 16, 1.75 * y, 2 * z - 16)
+
+    def S(name, lo, hi, paint, rotation=None):
+        if rotation:
+            ax, ang, o = rotation
+            rotation = (ax, ang, P(*o))
+        m.box(name, P(*lo), P(*hi), paint, rotation=rotation)
+
     m.group("mound")
-    m.box("rock", (0, 0, 8), (32, 20, 32), ROCK)
-    m.box("rock", (3, 20, 11), (29, 27, 32), ROCK_D)
-    m.box("rock", (8, 27, 15), (24, 31, 30), ROCK)
-    moss = MOSS
-    m.box("moss", (10, 31, 18), (19, 31.5, 27), moss)
-    m.box("moss", (3.5, 27, 22), (8, 27.5, 30), moss)
-    m.box("shaft", (9.5, 0, 7.75), (22.5, 16.5, 8.25), VOID)
+    S("rock", (0, 0, 8), (32, 20, 32), ROCK)
+    S("rock", (3, 20, 11), (29, 27, 32), ROCK_D)
+    S("rock", (8, 27, 15), (24, 31, 30), ROCK)
+    S("moss", (10, 31, 18), (19, 31.25, 27), MOSS)
+    S("moss", (3.5, 27, 22), (8, 27.25, 30), MOSS)
+    S("shaft", (9.5, 0, 7.75), (22.5, 16.5, 7.9), VOID)
 
     m.group("frame")
     for x in (7, 22.5):
-        m.box("post", (x, 0, 4.75), (x + 2.5, 18, 7.5), DARK_V)
-    m.box("lintel", (6, 18, 4.5), (26, 21, 7.75), DARK)
-    m.box("lintel_cap", (5.5, 21, 4), (26.5, 22, 8), BEAM)
-    m.box("board", (10.5, 22, 5.5), (21.5, 26, 6.25), BOARD(decal=_board_frame((10.5, 21.5), (22, 26), False)))
+        S("post", (x, 0, 4.75), (x + 2.5, 18, 7.5), DARK_V)
+    S("lintel", (6, 18, 4.5), (26, 21, 7.75), DARK)
+    S("lintel_cap", (5.5, 21, 4), (26.5, 22, 8), BEAM)
+    blo, bhi = P(10.5, 22, 5.5), P(21.5, 26, 6.25)
+    m.box("board", blo, bhi, BOARD(decal=_board_frame((blo[0], bhi[0]), (blo[1], bhi[1]), False)))
 
     m.group("track")
     for z in (-5.5, -2, 1.5, 5):
-        m.box("tie", (10, 0, z), (22, 0.5, z + 1.5), DARK)
+        S("tie", (10, 0, z), (22, 0.3, z + 1.5), DARK)
     for x in (12, 19):
-        m.box("rail", (x, 0.5, -6), (x + 1, 1.25, 7.5), IRON)
+        S("rail", (x, 0.3, -6), (x + 1, 0.75, 7.5), IRON)
 
     m.group("lantern")
-    lantern(m, 16, 18, 6, hang=0)
+    lx, ly, lz = P(16, 18, 6)
+    lantern(m, lx, ly, lz - 2, hang=0)
 
     m.group("tools")
-    rot = ("z", -22.5, (3.5, 0, 3))
-    m.box("pick_handle", (3, 0, 2.5), (4, 15, 3.5), POST, rotation=rot)
-    m.box("pick_head", (0.5, 13.5, 2.25), (7.5, 15, 3.75), STEEL, rotation=rot)
+    px, _, pz = P(3.5, 0, 3)
+    rot = ("z", -22.5, (px, 0, pz))
+    m.box("pick_handle", (px - 0.5, 0, pz - 0.5), (px + 0.5, 15, pz + 0.5), POST, rotation=rot)
+    m.box("pick_head", (px - 3, 13.5, pz - 0.75), (px + 4, 15, pz + 0.75), STEEL, rotation=rot)
 
     m.group("ore")
-    m.box("ore", (24.5, 0, 0.5), (28.5, 2, 4), COAL)
-    m.box("ore", (27, 0, 2.5), (30.5, 1.75, 6), COPPER)
-    m.box("ore", (25.5, 2, 1.25), (28, 3.5, 3.5), IRON_ORE)
-    return display(m, (2, 2, 2), 0)
+    S("ore", (24.5, 0, 0.5), (28.5, 1.4, 4), COAL)
+    S("ore", (27, 0, 2.5), (30.5, 1.2, 6), COPPER)
+    S("ore", (25.5, 1.4, 1.25), (28, 2.4, 3.5), IRON_ORE)
+    lo, hi = m.to_model((-16, 0, -28)), m.to_model((48, 55, 48))
+    return G.fit_gui_box(m, lo, hi)
 
 
 # ================================================================================================
