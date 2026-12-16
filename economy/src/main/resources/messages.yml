@@ -1435,10 +1435,6 @@ hand:
     farm: "곳간"
     fish: "어창"
     mine: "광차"
-  rate:
-    farm: "시간당 최대 약 {work}번 거둠"
-    fish: "시간당 약 {n}마리"
-    mine: "시간당 약 {work}칸 · 광석 약 {n}개"
   tier:
     "0": "기본"
     "1": "1강"
@@ -1533,7 +1529,6 @@ hand:
   card-name: "<white>{name}"
   card-level: "<gray>{job} <white>Lv{level}</white> <dark_gray>({xp}/{need}시간)"
   card-level-max: "<gray>{job} <gold>Lv{level}</gold> <dark_gray>(최고)"
-  card-rate: "<gray>{rate}"
   card-stats: "<gray>손놀림 <white>{speed}</white> · 수완 <white>{luck}</white> · 에너지 <white>{energy}"
   card-free: "<gold>찍을 점수 {n}점"
   card-dorm: "<dark_gray>숙소 {x}, {y}, {z}"
@@ -1561,7 +1556,6 @@ hand:
     - "<gray>모습 <white>{n}/{all}"
     - "<yellow>클릭: 다음 모습"
   stat-speed: "<gray>지금 <white>{n}점</white> · 일 속도 <white>+{pct}%</white> <dark_gray>(1점에 +{per}%)"
-  stat-speed-rate: "<dark_gray>{rate}"
   stat-luck: "<gray>지금 <white>{n}점</white> · 두 배 확률 <white>{pct}%</white> <dark_gray>(1점에 {per}%)"
   stat-energy: "<gray>지금 <white>{n}점</white> · <white>{work}</white> 일하고 <white>{rest}</white> 쉼 · 하루 <white>{day}시간"
   stat-energy-per: "<dark_gray>1점에 일 +{work}분 · 쉼 -{rest}분"
@@ -1622,7 +1616,7 @@ hand:
   filter-click: "<yellow>클릭: 켜기 · 끄기"
   filter-crop: "<gray>범위 안 <white>{n}</white>포기 · 익음 <white>{ripe}"
   filter-crop-none: "<dark_gray>범위 안에 없음"
-  filter-ore: "<gray>돌 한 칸에 <white>{pct}%</white> · 시간당 약 <white>{n}</white>개"
+  filter-ore: "<gray>돌 한 칸에 <white>{pct}%"
   # 범위 목록
   zone-name: "<white>범위 {n}"
   zone-size: "<gray>{w}×{d} <dark_gray>· {x}, {z} 부터"
@@ -3534,8 +3528,8 @@ mythic:
   bar-fail: "<gray>강화 실패 <dark_gray>· +{level}"
   bar-drop: "<red>강화 실패 · 한 단계 하락</red> <white>+{level}"
   bar-guarded: "<aqua>강화 실패 · 하락 보호</aqua> <white>+{level}"
-  news: "<gold>{player}</gold><gray>님의 신화의 주괴가 </gray><gold>+{level}강</gold><gray>이 되었다!"
-  news-top: "<gradient:#ff5a6e:#ffc247:#59a8ff><b>{player}님의 신화의 주괴가 +{level}강, 신화가 되었다!</b></gradient>"
+  news: "<gold>{player}</gold><gray>님의 신화의 주괴가 </gray><gold>+{level}강</gold><gray>이 되었습니다!"
+  news-top: "<gradient:#ff5a6e:#ffc247:#59a8ff><b>{player}님의 신화의 주괴가 +{level}강, 신화가 되었습니다!</b></gradient>"
   top-title: "<gradient:#ff5a6e:#ffc247:#59a8ff><b>+25"
   top-sub: "<gold>신화의 주괴 완성"
   # 그 밖

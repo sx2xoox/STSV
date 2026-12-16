@@ -3,6 +3,7 @@ package dev.stsv.economy.hand;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
@@ -125,5 +126,15 @@ class HandSpecTest {
         assertTrue(s.capacity(mine, 0, 5, 2) > s.capacity(mine, 0, 0, 0), "a stronger worker's 창고 holds more");
         assertEquals(-1, s.upgradeCost(0));
         assertEquals(6_000_000, s.upgradeCost(4));
+    }
+
+    @Test
+    void anOreTurnedOffIsLeftWhateverItsSpelling() {
+        // the filter screen keeps hands.yml's "coal", the 광차 counts "minecraft:coal" (EM 3.203.0: the filter did nothing)
+        assertTrue(HandModule.filtered(java.util.Set.of("coal"), "coal"));
+        assertTrue(HandModule.filtered(java.util.Set.of("coal"), "minecraft:coal"));
+        assertTrue(HandModule.filtered(java.util.Set.of("minecraft:raw_iron"), "raw_iron"));
+        assertFalse(HandModule.filtered(java.util.Set.of("coal"), "raw_iron"));
+        assertFalse(HandModule.filtered(java.util.Set.of(), "coal"));
     }
 }

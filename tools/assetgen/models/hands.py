@@ -21,9 +21,10 @@ z 0..16, y 0 its floor, model +x is the viewer's LEFT, the piece grows to +x and
                      3 a steel-framed glass live tank (fish behind the glass), an air pump with its hose and bubbles
                      4 a stainless live tank lit blue inside, a golden fish on its lid, a price board on a post
 
-    mine_entrance    갱도 입구 4x4x4 (twice the old 2x2x2, see ENTRANCE_SCALE): a timber-framed shaft mouth cut into a rocky mound, rails coming out of the dark onto
-                     the ground in front, a lantern under the lintel, a board over it, a pickaxe against the left post and a
-                     little pile of ore at the right
+    mine_entrance    갱도 입구 4x4x4 (drawn at its size, baked shrunk by 2, see ENTRANCE_SCALE): a shaft cut into a hillside of
+                     boulders with grass on top, a heavy timber set at the mouth and two more inside going dark, rails
+                     coming out over sleepers, a name board, two lanterns, timbers, a barrel, a pickaxe, a shovel and a
+                     crate of ore
     ore_cart_0..4    광차 2x1x1: a mine cart on a short piece of track, heaped with what came up:
                      0 a plank cart heaped with coal, a shovel at its end
                      1 + iron hoops round the cart, a crate of copper ore at the right
@@ -614,64 +615,173 @@ def specks(colours, every=3):
     return decal
 
 
-# the 갱도 입구 4x4 (EM: twice the old 2x2): the old design drawn twice as wide and deep, 1.75 times as high (its mound
-# would pass the model's top at 2), baked shrunk by 2 (furniture scale 2, cells x / z -1..2, y 0..3); a lantern, a
-# pickaxe and the ore keep their own size. Drawn points HandShow uses: in front (16, 0, -40), the mouth (16, 0, -4)
+# the 갱도 입구 4x4 (cells x / z -1..2, y 0..3), drawn at its size (16 px a block: x / z -16..48, the track runs out to
+# z -30) and baked shrunk by 2 (furniture scale 2). Drawn points HandShow uses: in front (16, 0, -40), the mouth (16, 0, -4)
 ENTRANCE_SCALE = 2
 
 
+def _rock_big(seed=0, shift=0, cell=(15.0, 10.0)):
+    """A hillside of big boulders: a thin crack one step darker between them, each boulder one of three tones, the tops
+    a step lighter (no light painted in: the tones are the stone's own)."""
+    def fn(c):
+        if c.face in ("up", "down"):
+            slab, d = X.seams(c.p[0], c.p[2], (cell[0], cell[0] * 0.8), seed)
+        else:
+            u = c.p[0] if c.face in ("north", "south") else c.p[2]
+            slab, d = X.seams(u, c.p[1], cell, seed + 1)
+        if d < 0.45:
+            return ("mx_rock", 1)
+        t = (2, 2, 3)[math.floor(h3(slab[0], slab[1], 0, seed + 2) * 3)] + (1 if c.face == "up" else 0) + shift
+        return ("mx_rock", max(1, min(4, t)))
+    return fn
+
+
+def _tunnel(c):
+    """The shaft's walls and roof: rock in small blocks, darker the deeper in (one step every 7 px past the mouth)."""
+    deep = max(0, int((c.p[2] - 2) // 7))
+    u = c.p[0] if c.face in ("up", "down") else c.p[2]
+    v = c.p[2] if c.face in ("up", "down") else c.p[1]
+    slab, d = X.seams(u, v, (8.0, 6.0), 61)
+    t = (2 if h3(slab[0], slab[1], 0, 62) < 0.5 else 1) - deep
+    if d < 0.45:
+        t -= 1
+    return ("mx_rock", max(0, t))
+
+
+def _grass(c):
+    """A turf cap: green on top in two tones (patches), its sides green with the soil's dark line at the bottom."""
+    if c.face == "up":
+        slab, _ = X.seams(c.p[0], c.p[2], (6.0, 5.0), 63)
+        return ("mx_leaf", 2 if h3(slab[0], slab[1], 0, 64) < 0.6 else 1)
+    if c.face == "down":
+        return ("mx_coal", 1)
+    return ("mx_leaf", 1) if c.p[1] - c.lo[1] > 0.6 else ("mx_coal", 2)
+
+
+def _gravel(c):
+    """The shaft's floor and the spill at its mouth: small stones in three tones."""
+    slab, d = X.seams(c.p[0], c.p[2], (2.2, 2.0), 65)
+    if d < 0.3:
+        return ("mx_rock", 0)
+    return ("mx_rock", (1, 2, 2)[math.floor(h3(slab[0], slab[1], 0, 66) * 3)])
+
+
+def _barrel(c):
+    """A barrel's staves (3 px, a dark joint) and its two iron hoops."""
+    if c.face in ("up", "down"):
+        return ("mx_board", 2) if c.face == "up" else ("mx_board", 0)
+    y = c.p[1] - c.lo[1]
+    if 1.5 <= y < 2.5 or c.hi[1] - c.p[1] < 2.5 and c.hi[1] - c.p[1] >= 1.5:
+        return ("mx_iron", 1)
+    u = c.i[0] if c.face in ("north", "south") else c.i[2]
+    return ("mx_board", 0) if u % 3 == 0 else ("mx_board", 1)
+
+
 def mine_entrance():
-    """갱도 입구: a rocky mound with the shaft's dark mouth, two timber posts and a lintel with a cap, a board over it, the
-    track coming out of the dark onto the ground in front (ties under two iron rails), a lantern under the lintel, a
-    pickaxe leaning on the left post, a little pile of coal, copper and iron ore at the front right."""
+    """갱도 입구 4x4: a shaft cut into a hillside of big boulders, grass and a bush on its crown. At the mouth a heavy
+    timber set (two posts, a cap beam with its ends showing, two knee braces, planks laid over the cap against the rock)
+    and two lighter sets further in, the rock walls darker the deeper they go, the dark beyond; a name board over the
+    cap, a lantern hanging under it and one on an arm by the right post. The track comes out of the dark over sleepers
+    onto the ground in front. Spare timbers and a barrel on the left, a pickaxe against the left post; a crate heaped
+    with coal, copper and iron at the right, a shovel against the rock; loose stones about."""
     m = BModel("mine_entrance", floor=0, scale=ENTRANCE_SCALE)
+    rock = Mat("mx_rock", 2, _rock_big(71))
+    rock_b = Mat("mx_rock", 2, _rock_big(72, 0, (12.0, 9.0)))
+    rock_d = Mat("mx_rock", 2, _rock_big(73, -1, (12.0, 9.0)))
+    tunnel = Mat("mx_rock", 1, _tunnel)
+    grass = Mat("mx_leaf", 1, _grass)
+    gravel = Mat("mx_rock", 2, _gravel)
+    bush = Mat("mx_leaf", 1, G._leaves)
+    inner = Mat("mx_walnut", 1, X.wood("mx_walnut", seed=27, top=2))
+    inner_d = Mat("mx_walnut", 1, lambda c: ("mx_walnut", 1 if c.face == "up" else 0))
 
-    def P(x, y, z):
-        return (2 * x - 16, 1.75 * y, 2 * z - 16)
+    m.group("hill")
+    m.box("rock", (-16, 0, 6), (3, 30, 46), rock)                     # left shoulder, its front a step lower
+    m.box("rock", (-12, 0, -2), (3, 24, 6), rock_b)
+    m.box("rock", (29, 0, 4), (48, 33, 46), rock)                     # right shoulder
+    m.box("rock", (29, 0, -5), (44, 28, 4), rock_b)
+    m.box("corner", (-16, 0, 2), (-8, 24, 10), rock_d, rotation=("y", 45, (-12, 0, 6)))
+    m.box("corner", (40, 0, 0), (48, 28, 8), rock_d, rotation=("y", 45, (44, 0, 4)))
+    m.box("ledge", (-12, 11, -3.5), (1, 13, -2), rock_d)              # strata showing on the faces
+    m.box("ledge", (30, 15, -6.5), (44, 17, -5), rock_d)
+    m.box("ledge", (-17.5, 17, 12), (-16, 19, 40), rock_d)
+    m.box("ledge", (48, 12, 10), (49.5, 14, 38), rock_d)
+    m.box("rock", (3, 34, 2), (29, 44, 46), rock_b)                   # over the mouth
+    m.box("rock", (3, 0, 24), (29, 34, 46), rock_d)                   # behind the shaft
+    m.box("rock", (-13, 30, 6), (8, 40, 42), rock_b)                  # boulders on the shoulders
+    m.box("rock", (25, 33, 8), (46, 43, 42), rock_d)
+    m.box("crown", (2, 44, 16), (26, 51, 42), rock)
+    m.box("crown", (20, 43, 12), (34, 48, 36), rock_d)
+    m.box("slab", (-18, 22, 10), (2, 28, 40), rock_d, rotation=("z", 22.5, (-8, 25, 25)))
+    m.box("slab", (31, 26, 12), (49, 32, 40), rock_b, rotation=("z", -22.5, (40, 29, 26)))
+    m.box("boulder", (-15, 0, -9), (-6, 7, -2), rock_d)
+    m.box("boulder", (41, 0, -12), (48, 9, -5), rock_b)
+    m.group("turf")
+    m.box("turf", (1.5, 51, 15.5), (26.5, 52.5, 42.5), grass)
+    m.box("turf", (26, 48, 11.5), (34.5, 49.5, 30), grass)
+    m.box("turf", (-12.5, 24, -2.5), (3, 25.5, 5), grass)
+    m.box("turf", (-13.5, 40, 5.5), (8.5, 41.5, 30), grass)
+    m.box("turf", (24.5, 43, 7.5), (46.5, 44.5, 28), grass)
+    m.box("bush", (6, 52.5, 24), (14, 56, 31), bush)
+    m.box("bush", (-11, 41.5, 10), (-5, 45, 15), bush)
+    m.box("bush", (39, 44.5, 12), (44, 47.5, 17), bush)
 
-    def S(name, lo, hi, paint, rotation=None):
-        if rotation:
-            ax, ang, o = rotation
-            rotation = (ax, ang, P(*o))
-        m.box(name, P(*lo), P(*hi), paint, rotation=rotation)
+    m.group("shaft")
+    m.box("wall", (3, 0, 2), (4, 34, 24), tunnel)
+    m.box("wall", (28, 0, 2), (29, 34, 24), tunnel)
+    m.box("roof", (4, 33, 2), (28, 34, 24), tunnel)
+    m.box("floor", (4, 0, 2), (28, 0.5, 24), gravel)
+    m.box("dark", (4, 0.5, 23.5), (28, 33, 24), VOID)
+    for z, paint in ((9, inner), (16.5, inner_d)):
+        m.box("set_post", (4, 0.5, z), (7, 31, z + 2.5), paint)
+        m.box("set_post", (25, 0.5, z), (28, 31, z + 2.5), paint)
+        m.box("set_cap", (4, 31, z), (28, 33, z + 2.5), paint)
 
-    m.group("mound")
-    S("rock", (0, 0, 8), (32, 20, 32), ROCK)
-    S("rock", (3, 20, 11), (29, 27, 32), ROCK_D)
-    S("rock", (8, 27, 15), (24, 31, 30), ROCK)
-    S("moss", (10, 31, 18), (19, 31.25, 27), MOSS)
-    S("moss", (3.5, 27, 22), (8, 27.25, 30), MOSS)
-    S("shaft", (9.5, 0, 7.75), (22.5, 16.5, 7.9), VOID)
-
-    m.group("frame")
-    for x in (7, 22.5):
-        S("post", (x, 0, 4.75), (x + 2.5, 18, 7.5), DARK_V)
-    S("lintel", (6, 18, 4.5), (26, 21, 7.75), DARK)
-    S("lintel_cap", (5.5, 21, 4), (26.5, 22, 8), BEAM)
-    blo, bhi = P(10.5, 22, 5.5), P(21.5, 26, 6.25)
+    m.group("portal")
+    m.box("post", (1, 0, -3), (6.5, 34, 2), POST)
+    m.box("post", (25.5, 0, -3), (31, 34, 2), POST)
+    m.box("cap", (-2.5, 34, -4), (34.5, 40, 2), BEAM)
+    m.box("lagging", (0, 40, -1.5), (32, 44, 2), WOOD)
+    m.box("brace", (5, 29.5, -2.5), (12.5, 32, 1), POST, rotation=("z", 45, (8.75, 30.75, -0.75)))
+    m.box("brace", (19.5, 29.5, -2.5), (27, 32, 1), POST, rotation=("z", -45, (23.25, 30.75, -0.75)))
+    blo, bhi = (8.5, 41, -2.5), (23.5, 49, -1.5)
     m.box("board", blo, bhi, BOARD(decal=_board_frame((blo[0], bhi[0]), (blo[1], bhi[1]), False)))
+    m.box("board_peg", (10, 47, -1.5), (11, 48, 2), DARK)
+    m.box("board_peg", (21, 47, -1.5), (22, 48, 2), DARK)
+
+    m.group("lights")
+    lantern(m, 16, 34, -1, hang=0)
+    m.box("lamp_arm", (27.75, 26, -7), (28.75, 27, -3), STEEL_D)     # an arm out from the right post's face
+    lantern(m, 28.25, 26, -6.25, hang=0)
 
     m.group("track")
-    for z in (-5.5, -2, 1.5, 5):
-        S("tie", (10, 0, z), (22, 0.3, z + 1.5), DARK)
-    for x in (12, 19):
-        S("rail", (x, 0.3, -6), (x + 1, 0.75, 7.5), IRON)
+    m.box("spill", (2, 0, -8), (30, 0.4, 2), gravel)
+    for z in range(-29, 23, 5):
+        m.box("tie", (9, 0.4 if z < 2 else 0.5, z), (23, 1.2, z + 2), DARK if z < 2 else inner_d)
+    for x in (11, 19.5):
+        m.box("rail", (x, 1.2, -30), (x + 1.5, 2.2, 23.5), IRON)
 
-    m.group("lantern")
-    lx, ly, lz = P(16, 18, 6)
-    lantern(m, lx, ly, lz - 2, hang=0)
-
-    m.group("tools")
-    px, _, pz = P(3.5, 0, 3)
+    m.group("left")
+    for (x0, y0) in ((-15, 0), (-10, 0), (-12.5, 4)):
+        m.box("timber", (x0, y0, -15), (x0 + 5, y0 + 4, 1), POST)
+    G.disc(m, "barrel", (-3, -11), 7, 0, 10, Mat("mx_board", 1, _barrel), steps=2)
+    px, pz = -0.5, -6
     rot = ("z", -22.5, (px, 0, pz))
-    m.box("pick_handle", (px - 0.5, 0, pz - 0.5), (px + 0.5, 15, pz + 0.5), POST, rotation=rot)
-    m.box("pick_head", (px - 3, 13.5, pz - 0.75), (px + 4, 15, pz + 0.75), STEEL, rotation=rot)
+    m.box("pick_handle", (px - 0.6, 0, pz - 0.6), (px + 0.6, 17, pz + 0.6), POST, rotation=rot)
+    m.box("pick_head", (px - 4, 15.5, pz - 0.8), (px + 4.5, 17.25, pz + 0.8), STEEL, rotation=rot)
 
-    m.group("ore")
-    S("ore", (24.5, 0, 0.5), (28.5, 1.4, 4), COAL)
-    S("ore", (27, 0, 2.5), (30.5, 1.2, 6), COPPER)
-    S("ore", (25.5, 1.4, 1.25), (28, 2.4, 3.5), IRON_ORE)
-    lo, hi = m.to_model((-16, 0, -28)), m.to_model((48, 55, 48))
+    m.group("right")
+    m.box("crate", (33, 0, -16), (43, 7, -7), WOOD)
+    m.box("ore", (34, 7, -15), (42, 8.5, -8), COAL)
+    m.box("ore", (35, 8.5, -14), (38.5, 10.5, -10.5), COPPER)
+    m.box("ore", (38.5, 8.5, -12.5), (41.5, 10, -9), IRON_ORE)
+    sx, sz = 45, -4
+    rot = ("z", 22.5, (sx, 0, sz))
+    m.box("shovel_handle", (sx - 0.5, 3, sz - 0.5), (sx + 0.5, 19, sz + 0.5), POST, rotation=rot)
+    m.box("shovel_blade", (sx - 2, 0, sz - 0.5), (sx + 2, 4.5, sz + 0.25), STEEL, rotation=rot)
+    for (x, z, w, h) in ((-6, -22, 3.5, 2.5), (36, -24, 3, 2), (27, -14, 2.5, 1.8)):
+        m.box("stone", (x, 0, z), (x + w, h, z + w), rock_b, rotation=("y", 45, (x + w / 2, 0, z + w / 2)))
+    lo, hi = m.to_model((-18, 0, -30)), m.to_model((49, 56, 48))
     return G.fit_gui_box(m, lo, hi)
 
 

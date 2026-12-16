@@ -609,7 +609,7 @@ class ContentTest {
         for (int r = 1; r <= 3; r++) if (!messages.contains("stock.risk." + r)) missing.add("stock.risk." + r);
         // 일꾼 (HandModule): each work's names and lists, the 창고 tiers
         for (String j : List.of("farm", "fish", "mine")) {
-            for (String k : List.of("hand.bin.", "hand.bin-info.", "hand.hired.", "hand.rate.")) {
+            for (String k : List.of("hand.bin.", "hand.bin-info.", "hand.hired.")) {
                 if (!messages.contains(k + j)) missing.add(k + j);
             }
         }

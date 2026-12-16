@@ -397,6 +397,6 @@ engraving_table:
   lanes: [2]
   effect: { particle: enchant, at: [16, 18, 8], sound: block.enchantment_table.use, volume: 0.2, pitch: 1.3 }
   recipes:
-    - { in: { diamond_block: 2, emerald_block: 1, netherite_scrap: 2 }, out: economy:mythic_stone, seconds: 900 }   # 신화의 주괴 (3.202.0: 다이아몬드 블록 1 → 2, 네더라이트 조각 1 → 2, 10 → 15분. 재료는 3종류까지)
+    - { in: { diamond_block: 4, emerald_block: 2, netherite_scrap: 4 }, out: economy:mythic_stone, seconds: 900 }   # 신화의 주괴 (3.202.0: 1/1/1 → 2/1/2, 10 → 15분; 3.203.0: 재료 두 배 4/2/4. 재료는 3종류까지)
     - { in: { echo_shard: 1, amethyst_shard: 4, diamond: 1 }, out: economy:echo_ward, amount: 3, seconds: 300 }   # 메아리 결계석 3개
     - { in: { economy:tempering_stone: 2, economy:mana_ink: 2 }, out: economy:guard_charm, seconds: 1435 }   # 보호 부적 (단련석에 마력 잉크로 새긴 부적) · 거래 참고가 7,835G

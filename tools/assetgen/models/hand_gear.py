@@ -377,6 +377,12 @@ def _deck(c):
     b, pos = divmod(c.i[0] + 64, 6)
     if pos == 0:
         return (R, 0)
+    # board ends: a joint across every 30, staggered board to board, two nails beside it
+    end = (c.i[2] + 64 + 11 * (b % 3)) % 30
+    if end == 0:
+        return (R, 0)
+    if end == 1 and pos in (2, 4):
+        return ("mx_iron", 1)
     return (R, 1 if h3(b, 0, 0, 81) < 0.55 else 2)
 
 
@@ -421,14 +427,81 @@ def _stones_big(c):
     return (R, (1, 2, 2, 3)[math.floor(h3(k, row, 0, 83) * 4)])
 
 
+def _chest(c):
+    """A bunk's chest: boards with a dark joint every 4 texels, a lid line 2 from the top, two iron bands, a hasp."""
+    R = "mx_board"
+    if c.face == "up":
+        return ("mx_iron", 1) if abs(c.p[0] - (c.lo[0] + c.hi[0]) / 2) > (c.hi[0] - c.lo[0]) / 2 - 3 and \
+            abs(c.p[0] - (c.lo[0] + c.hi[0]) / 2) < (c.hi[0] - c.lo[0]) / 2 - 1.5 else (R, 2)
+    if c.face == "down":
+        return (R, 0)
+    y = c.p[1] - c.lo[1]
+    u = c.p[0] if c.face in ("north", "south") else c.p[2]
+    lo, hi = (c.lo[0], c.hi[0]) if c.face in ("north", "south") else (c.lo[2], c.hi[2])
+    if hi - lo > 10 and (lo + 1.5 <= u < lo + 3 or hi - 3 <= u < hi - 1.5):
+        return ("mx_iron", 1)
+    if c.face == "north" and abs(u - (lo + hi) / 2) < 1 and 3.5 <= y < 6:
+        return ("mx_iron", 2)
+    if 5.5 <= y < 6.5:
+        return (R, 0)
+    return (R, 0) if int(y) % 4 == 3 else (R, 1)
+
+
+def _rug(c):
+    """A woven rug: a red field, a cream border, three cream bands across."""
+    if c.face != "up":
+        return ("mx_red", 0)
+    du, dw = min(c.p[0] - c.lo[0], c.hi[0] - c.p[0]), min(c.p[2] - c.lo[2], c.hi[2] - c.p[2])
+    if min(du, dw) < 1.5:
+        return ("mx_white", 1)
+    if min(du, dw) < 2.5:
+        return ("mx_red", 0)
+    k = int(c.p[2] - c.lo[2])
+    if k % 8 in (4, 5):
+        return ("mx_white", 1)
+    return ("mx_red", 1)
+
+
+def _barrel_staves(c):
+    """A rain barrel: staves 3 texels with a dark joint, two iron hoops, water on top."""
+    if c.face == "up":
+        return ("mx_water", 1)
+    if c.face == "down":
+        return ("mx_board", 0)
+    y = c.p[1] - c.lo[1]
+    if 2 <= y < 3 or c.hi[1] - c.p[1] < 3 and c.hi[1] - c.p[1] >= 2:
+        return ("mx_iron", 1)
+    u = c.i[0] if c.face in ("north", "south") else c.i[2]
+    return ("mx_board", 0) if u % 3 == 0 else ("mx_board", 1)
+
+
+def _crate(c):
+    """A plank crate: a frame 1.5 wide round each face, boards inside with a dark joint every 3."""
+    R = "mx_board"
+    if c.face == "down":
+        return (R, 0)
+    if c.face == "up":
+        a, b = (c.p[0] - c.lo[0], c.hi[0] - c.p[0]), (c.p[2] - c.lo[2], c.hi[2] - c.p[2])
+    elif c.face in ("north", "south"):
+        a, b = (c.p[0] - c.lo[0], c.hi[0] - c.p[0]), (c.p[1] - c.lo[1], c.hi[1] - c.p[1])
+    else:
+        a, b = (c.p[2] - c.lo[2], c.hi[2] - c.p[2]), (c.p[1] - c.lo[1], c.hi[1] - c.p[1])
+    if min(a + b) < 1.5:
+        return (R, 2)
+    return (R, 0) if int(b[0]) % 3 == 0 else (R, 1)
+
+
 def hand_dorm():
     """일꾼 숙소 6x6: an open-fronted log bunkhouse on a fieldstone footing. The front is open under a beam on two
     corner posts (a porch deep enough for a table), the side walls waist-high logs with the posts carrying the roof
     above them, so the three bunks along the back wall can be seen from outside; a shingle roof at 22.5 degrees with
     plank gables and a lit round window in the front one, an outside stone chimney on the right, a lantern under the
     ridge and one on the front post, firewood stacked on the left. Each bunk: a dark frame with a head- and footboard,
-    a straw mattress, a white pillow, a blanket of its job's colour (farm green, fish blue, mine copper) and a plaque
-    of that colour over it."""
+    a straw mattress, a white pillow, a blanket of its job's colour (farm green, fish blue, mine copper), its job's
+    tool on a peg rail just over the headboard (pickaxe, rod and reel, hoe) and a banded chest at its
+    foot. Knee braces under the front beam, a low rail either side of the step, a red rug on the boards (board ends
+    nailed), a rain barrel and two crates on the porch, a flower box on each side wall (EM 3.203.0: more detail at
+    the 6x6 size)."""
     m = BModel("hand_dorm", floor=0, scale=DORM_SCALE)
     A = lambda ramp, base, fn, **kw: Paint(ramp, base, albedo=fn, **kw)
 
@@ -492,7 +565,6 @@ def hand_dorm():
         B("mattress", (u0 + 1, 15, foot + 1), (u1 - 1, DORM_MATTRESS, head), A("mx_straw", 1, lambda c: ("mx_straw", 2 if c.face == "up" else 1)))
         B("blanket", (u0 + 0.5, DORM_MATTRESS, foot + 0.5), (u1 - 0.5, DORM_MATTRESS + 1, head - 12), A(colours[job], 2, _blanket(colours[job])))
         B("pillow", (u0 + 3, DORM_MATTRESS, head - 9), (u1 - 3, DORM_MATTRESS + 3, head - 1), A("mx_white", 1, lambda c: ("mx_white", 2 if c.face == "up" else 1)))
-        B("plaque", (cu - 5, 33, 86), (cu + 5, 39, 87), A(colours[job], 2, lambda c, r=colours[job]: (r, 2 if c.face == "north" else 0)))
 
     m.group("lights")
     B("chain", (47.5, 50, 46.5), (48.5, 74, 47.5), A("mx_iron", 1, lambda c: ("mx_iron", 2)))
@@ -506,6 +578,48 @@ def hand_dorm():
     B("table_leg", (22, 7, 20), (26, 17, 24), post)
     B("bench", (36, 7, 18), (40, 13, 27), A("mx_board", 1, lambda c: ("mx_board", 2 if c.face == "up" else 0)))
     B("teapot", (21, 19, 19), (26, 23, 24), A("mx_iron", 1, lambda c: ("mx_iron", 3 if c.face == "up" else 2)))
+
+    m.group("braces")
+    brace = A("mx_trim", 1, _trim(2, 1, 0))
+    B("brace", (8.5, 40, 7.5), (19.5, 43, 10.5), brace, rotation=("z", 45, (14, 41.5, 9)))
+    B("brace", (76.5, 40, 7.5), (87.5, 43, 10.5), brace, rotation=("z", -45, (82, 41.5, 9)))
+
+    m.group("rail")
+    for (u0, u1) in ((10, 34), (62, 86)):
+        B("rail", (u0, 16, 6.5), (u1, 18.5, 9.5), A("mx_trim", 1, _trim(2, 1, 0)))
+        B("baluster", ((u0 + u1) / 2 - 1.5, 7, 7), ((u0 + u1) / 2 + 1.5, 16, 9), post)
+
+    m.group("tools")
+    steel = A("mx_steel", 3, lambda c: ("mx_steel", 4 if c.face == "up" else 3))
+    handle = A("mx_board", 1, lambda c: ("mx_board", 2 if c.face == "up" else 1))
+    B("peg_rail", (8, 31, 86), (88, 33, 87), A("mx_trim", 1, _trim(2, 1, 0)))
+    # the 채광's pickaxe, the 낚시's rod with its reel, the 농사's hoe, each over its own bunk
+    cu = DORM_BEDS["mine"][0]
+    B("pick_handle", (cu - 0.6, 27, 85.4), (cu + 0.6, 38, 86.4), handle)
+    B("pick_head", (cu - 6.5, 36, 85.2), (cu + 6.5, 38.3, 86.6), steel)
+    B("pick_tip", (cu - 7.5, 34, 85.3), (cu - 5.5, 36, 86.5), steel)
+    B("pick_tip", (cu + 5.5, 34, 85.3), (cu + 7.5, 36, 86.5), steel)
+    cu = DORM_BEDS["fish"][0]
+    B("rod", (cu - 12, 33, 85.6), (cu + 12, 34, 86.4), handle, rotation=("z", -22.5, (cu, 33.5, 86)))
+    B("reel", (cu - 7, 27.5, 85), (cu - 3.5, 31, 86.6), steel)
+    cu = DORM_BEDS["farm"][0]
+    B("hoe_handle", (cu - 0.6, 27, 85.4), (cu + 0.6, 38, 86.4), handle)
+    B("hoe_blade", (cu - 0.6, 34.5, 85.2), (cu + 6, 38.3, 86.6), steel)
+
+    m.group("chests")
+    for job, (cu, foot, head) in DORM_BEDS.items():
+        B("chest", (cu - 7, 7, 40), (cu + 7, 15, 48), A("mx_board", 1, _chest))
+
+    m.group("rug")
+    B("rug", (30, 7, 24), (66, 7.3, 38), A("mx_red", 1, _rug))
+
+    m.group("porch_things")
+    disc(m, "barrel", ((80 + _DU), (20 + _DW)), 9, 7, 20, A("mx_board", 1, _barrel_staves), steps=2)
+    B("crate", (63, 7, 14), (73, 15, 24), A("mx_board", 1, _crate))
+    B("crate", (64.5, 15, 15.5), (71.5, 21, 22.5), A("mx_board", 1, _crate))
+    for (u0, u1) in ((-1.5, 4), (92, 97.5)):
+        B("flower_box", (u0, 22, 42), (u1, 26, 58), A("mx_trim", 1, _trim(1, 1, 0)))
+        B("flowers", (u0 + 0.5, 26, 42.5), (u1 - 0.5, 29, 57.5), A("mx_leaf", 1, _flower_box(((u0 + 1, 2), (u0 + 3, 4)))))
 
     m.group("firewood")
     B("log", (92.2, 5, 44), (98, 17, 76), A("mx_log", 2, _firewood))

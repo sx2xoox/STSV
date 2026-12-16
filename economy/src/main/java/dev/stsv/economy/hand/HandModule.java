@@ -524,7 +524,7 @@ public final class HandModule extends EcoModule {
         for (HandSpec.Ore o : ores) {
             long hits = binomial(n, o.perBlock(), rnd);
             String id = Items.normalize(o.item());
-            if (hits <= 0 || w.off.contains(id)) continue;   // a kind filtered out: dug and left
+            if (hits <= 0 || filtered(w.off, o.item())) continue;   // a kind filtered out: dug and left
             long amount = drops(hits, o.min(), o.max(), rnd);
             long again = binomial(hits, twice, rnd);
             if (again > 0) amount += drops(again, o.min(), o.max(), rnd);
@@ -540,6 +540,17 @@ public final class HandModule extends EcoModule {
         }
         if (!got.isEmpty()) show.mined(w, got);
         return span;
+    }
+
+    /**
+     * Whether a worker's filter turned a kind off. The filter screen keeps a kind as hands.yml writes it ("coal"), what is
+     * made is keyed by item id ("minecraft:coal"): either spelling counts (3.202.0 and before compared only the item id,
+     * so an ore turned off was still brought in).
+     */
+    static boolean filtered(Set<String> off, String kind) {
+        if (off.isEmpty()) return false;
+        if (off.contains(kind) || off.contains(Items.normalize(kind))) return true;
+        return kind.startsWith("minecraft:") && off.contains(kind.substring("minecraft:".length()));
     }
 
     /** Successes in n tries of chance p. */

@@ -181,7 +181,6 @@ final class HandMenus {
         else out.add(Lang.item("hand.card-level", "job", j.name(), "level", w.level, "xp", HandModule.one(Math.floor(w.xp * 10) / 10),
                 "need", HandModule.one(need)));
         out.add(stateLine(w, j));
-        out.add(Lang.item("hand.card-rate", "rate", rate(w, j)));
         out.add(Lang.item("hand.card-stats", "speed", w.speed, "luck", w.luck, "energy", w.energy));
         int free = m.free(w);
         if (free > 0) out.add(Lang.item("hand.card-free", "n", free));
@@ -196,12 +195,6 @@ final class HandMenus {
         if (w.resting) return Lang.item("hand.state.rest", "time", HandModule.clock(w.restUntil - now()));
         if ("work".equals(s)) return Lang.item("hand.state.work", "time", HandModule.clock((long) w.workLeft));
         return Lang.item("hand.state." + s, "bin", Lang.raw("hand.bin." + j.id()));
-    }
-
-    /** "시간당 약 1,270개" (stat points counted). */
-    String rate(HandStore.Worker w, HandSpec.Job j) {
-        return Lang.raw("hand.rate." + j.id(), "n", HandModule.count(Math.round(spec().thingsPerHour(j, w.speed, w.luck))),
-                "work", HandModule.count(Math.round(spec().perHour(j, w.speed))));
     }
 
     // ------------------------------------------------------------------------------------------ /직원 → 일꾼
@@ -387,7 +380,6 @@ final class HandMenus {
                 case "hand:stat:speed" -> {
                     lore.add(Lang.item("hand.stat-speed", "n", w.speed, "pct", HandModule.one(Math.round(spec().speed() * 1000 * w.speed) / 10.0),
                             "per", HandModule.one(spec().speed() * 100)));
-                    lore.add(Lang.item("hand.stat-speed-rate", "rate", rate(w, j)));
                     pointLore(lore, a, free);
                 }
                 case "hand:stat:luck" -> {
@@ -655,8 +647,7 @@ final class HandMenus {
                 List<Component> lore = new ArrayList<>();
                 if (HandModule.MINE.equals(j.id())) {
                     HandSpec.Ore o = j.ore(k);
-                    double perHour = spec().perHour(j, w.speed) * o.perBlock() * o.average() * (1 + spec().twice(w.luck));
-                    lore.add(Lang.item("hand.filter-ore", "pct", HandModule.one(o.chance()), "n", HandModule.count(Math.round(perHour))));
+                    lore.add(Lang.item("hand.filter-ore", "pct", HandModule.one(o.chance())));   // no "시간당 몇 개" (EM 3.202.0)
                 } else {
                     int[] t = tally.get(k);
                     lore.add(t == null ? Lang.item("hand.filter-crop-none") : Lang.item("hand.filter-crop", "n", HandModule.count(t[0]),
