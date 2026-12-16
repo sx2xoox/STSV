@@ -614,9 +614,11 @@ final class HandShow {
             boolean was = a.body != null;
             dropBody(a);
             Location feet = point(world, d, BEDS.getOrDefault(w.job, 16.0), BED_Y, BED_FEET);
-            // lying with no bed: the body runs from its position (the feet) the way its body yaw says, as 90 - (the yaw
-            // the head points to); the head points to the back wall (the 숙소's yaw + 180)
-            float yaw = (float) (90 - (d.yaw() + 180.0));
+            // lying with no bed, the head toward the back wall (the 숙소's yaw + 180), along the bunk. 3.201.0 gave
+            // 90 - that yaw (the client's sleeping formula read from its code), but in the game (주인's screenshot,
+            // 3.205.1) the body then lay a quarter turn off, across the bunk, head out to one side; this is that
+            // value + 90, which lays it along the bunk with the head on the pillow
+            float yaw = (float) (180 - (d.yaw() + 180.0));
             feet.setYaw(yaw);
             feet.setPitch(0);
             a.body = StaffModule.mannequin(feet, j.look(w.look), label(w), m.eco().getLogger(), x -> {
