@@ -20,6 +20,8 @@ front = north (z 0), y 0 the floor, model +x is the viewer's LEFT.
     hand_icebox          the cooler by the chair: a blue box with a white lid and a handle
     hand_rod_stand       a rod rest stuck in the bank with a rod lying in it, its tip out over the water
     hand_bobber          the float: white under, red over, a yellow tip
+    hand_line            the fishing line: one thin strand a block long, its middle on the model's centre (HandShow
+                         stretches and turns one per piece of the sagging line, rod tip to float)
     hand_stake           범위 말뚝 (the player holds it to mark a farm's corners): a pointed stake with a red and white flag
     hand_contract_<job>  일꾼 계약서 (farm · fish · mine): a rolled paper with wooden ends, a ribbon and a wax seal of the job
 
@@ -1151,6 +1153,18 @@ def hand_bobber():
     return fit_gui(m, fill=0.6)
 
 
+LINE_W = 0.25    # px: thin, like the game's own line, still a pixel or two across at a few blocks
+
+
+def hand_line(ramp="mx_blank", step=0):
+    """A strand along z (0 .. 16), square across, the deep indigo of the rod's blank (EM: violet, not black): the
+    entity's transformation scales z to a piece's length."""
+    m = BModel("hand_line")
+    lo, hi = 8 - LINE_W / 2, 8 + LINE_W / 2
+    m.box("line", (lo, lo, 0), (hi, hi, 16), T(ramp, step, step, step))
+    return fit_gui(m, rot=(30, 45, 0), fill=0.95)
+
+
 # ================================================================================================
 # 범위 말뚝 · 계약서 (items players hold)
 # ================================================================================================
@@ -1216,6 +1230,7 @@ ALL = {
     "hand_icebox": hand_icebox,
     "hand_rod_stand": hand_rod_stand,
     "hand_bobber": hand_bobber,
+    "hand_line": hand_line,
     "hand_stake": hand_stake,
 }
 ALL.update({f"hand_contract_{j}": (lambda j=j: hand_contract(j)) for j in SEALS})

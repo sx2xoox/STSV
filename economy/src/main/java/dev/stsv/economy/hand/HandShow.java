@@ -41,7 +41,8 @@ import java.util.UUID;
  *
  * <p>A worker comes out of its 숙소's door when its 휴게시간 ends and walks to its work: the farmer to the nearest ripe plant of
  * its filter (and takes it for real, at its pace: {@link HandModule#harvestLive}), the fisher to its bank (a folding chair, two
- * rods in their rests, a cooler, a float on the water; a bite splashes and the fish flies into its pail), the miner into its
+ * rods in their rests, a cooler, a float on the water, the lines hanging from the rod tips; a bite pulls the float under, splashes
+ * and the fish flies into its pail), the miner into its
  * 갱도 입구 (picks and dust at the mouth; about every minute it comes out with a sack of ore for the 광차). When it tires it goes
  * to its 창고, then in over the porch to its own bunk and lies down on it (the 숙소 is open at the front: it can be seen there),
  * the chimney smokes, "휴게시간 0:42" stands over the roof. When its rest ends it gets up and walks out to work again.
@@ -60,6 +61,22 @@ final class HandShow {
      */
     private static final Map<String, Double> BEDS = Map.of(HandModule.MINE, -11.0, HandModule.FISH, 16.0, HandModule.FARM, 43.0);
     private static final double BED_FEET = 20, BED_Y = 21.5, DECK = 7;
+
+    // The fishing lines (EM: "낚시꾼 낚시줄이 없는데"). The held rod's tip from the seated fisher's feet (blocks, along its
+    // facing): tools/assetgen/models/bus_hold.py's hand chain (seated, the arm 36 degrees forward) with hand_rod's
+    // thirdperson_righthand transform, the tip (8, 32, 8); a slim arm's shoulder sits half a pixel lower.
+    private static final double TIP_RIGHT = 0.352, TIP_UP = 2.001, TIP_UP_SLIM = 1.972, TIP_FWD = 1.373;
+    /** a rested rod's tip from its rest's spot (hand_rod_stand: the rod lies at 45 degrees, its tip at (8, 31.5, 8)) */
+    private static final double REST_TIP_UP = 1.543, REST_TIP_FWD = 1.028;
+    /** the float's top from its display's place (hand_bobber's tip 6 px over its floor, the floor half a block down) */
+    private static final double FLOAT_TOP = 0.375 - 0.5;
+    /** the seat display carries the fisher this high, a rider hangs 0.6 under it (a player's vehicle attachment) */
+    private static final double SEAT_UP = 0.42, RIDER = 0.6;
+    /** the water's top block can be these too */
+    private static final java.util.Set<Material> WATERS = java.util.EnumSet.of(Material.WATER, Material.SEAGRASS,
+            Material.TALL_SEAGRASS, Material.KELP, Material.KELP_PLANT, Material.BUBBLE_COLUMN);
+    /** strands in a line: the held rod's to its float, a rested rod's into the water */
+    private static final int LINE_PIECES = 4, REST_PIECES = 3;
 
     enum Mode { HOME, OUT, WORK, SHAFT, CARRY, DUMP, BACK, IN, IDLE }
 
@@ -80,6 +97,12 @@ final class HandShow {
         final List<Entity> props = new ArrayList<>();
         ItemDisplay bobber;
         Location bob;
+        /** the held rod's line: its strands are placed from lineAt by their transformations; the ends it hangs from now */
+        final List<ItemDisplay> line = new ArrayList<>();
+        Location lineAt;
+        Vector lineHigh, lineLow;
+        /** a slim-armed skin: the rod is held half a pixel lower */
+        boolean slim;
         Mode mode = Mode.HOME;
         Location pos, goal;
         Runnable arrive;
@@ -211,6 +234,8 @@ final class HandShow {
         a.body = null;
         a.seat = null;
         a.bobber = null;
+        a.line.clear();
+        a.lineAt = null;
         a.asleep = false;
         a.flat = false;
     }
@@ -374,6 +399,7 @@ final class HandShow {
 
     private void spawnBody(HandStore.Worker w, HandSpec.Job j, Actor a, Location at) {
         a.body = StaffModule.mannequin(at, j.look(w.look), label(w), m.eco().getLogger());
+        a.slim = j.look(w.look) != null && j.look(w.look).endsWith(" slim");
         dress(a, j, false);
         a.pos = at.clone();
     }
@@ -522,6 +548,8 @@ final class HandShow {
             a.props.clear();
         }
         a.bobber = null;
+        a.line.clear();
+        a.lineAt = null;
         a.catches.clear();
         if (a.body != null && a.pos != null) a.body.teleport(a.pos);
     }
@@ -697,8 +725,14 @@ final class HandShow {
         Vector fwd = new Vector(-Math.sin(yaw), 0, Math.cos(yaw)), right = new Vector(-Math.cos(yaw), 0, -Math.sin(yaw));
         world.playSound(seat, Sound.ITEM_ARMOR_EQUIP_CHAIN, 0.5f, 1.3f);
         a.props.add(prop(world, seat.clone(), w.water.yaw(), "hand_chair", 1f));
-        a.props.add(prop(world, seat.clone().add(fwd.clone().multiply(0.6)).add(right.clone().multiply(0.75)), w.water.yaw(), "hand_rod_stand", 1f));
-        a.props.add(prop(world, seat.clone().add(fwd.clone().multiply(0.6)).add(right.clone().multiply(-0.75)), w.water.yaw(), "hand_rod_stand", 1f));
+        for (int side = 1; side >= -1; side -= 2) {
+            Location rest = seat.clone().add(fwd.clone().multiply(0.6)).add(right.clone().multiply(0.75 * side));
+            a.props.add(prop(world, rest, w.water.yaw(), "hand_rod_stand", 1f));
+            // its line goes into the water a little out from the tip (none where there is no water under it)
+            Location tip = rest.clone().add(fwd.clone().multiply(REST_TIP_FWD)).add(0, REST_TIP_UP, 0);
+            Vector in = waterOut(world, tip, fwd);
+            if (in != null) a.props.addAll(strands(world, tip, tip.toVector(), in, REST_PIECES));
+        }
         a.props.add(prop(world, seat.clone().add(right.clone().multiply(-0.95)).add(fwd.clone().multiply(-0.1)), w.water.yaw() + 90, "hand_icebox", 1f));
         Block water = world.getBlockAt(w.water.x(), w.water.y(), w.water.z());
         Location bob = water.getLocation().add(0.5, 0, 0.5);
@@ -710,15 +744,96 @@ final class HandShow {
         a.bob = bob.clone();
         a.bobber = prop(world, bob.clone(), w.water.yaw(), "hand_bobber", 1f);
         a.props.add(a.bobber);
-        a.seat = world.spawn(seat.clone().add(0, 0.42, 0), ItemDisplay.class, x -> x.setPersistent(false));
+        a.seat = world.spawn(seat.clone().add(0, SEAT_UP, 0), ItemDisplay.class, x -> x.setPersistent(false));
         if (!a.seat.addPassenger(a.body)) {
             a.seat.remove();
             a.seat = null;
         }
+        // the held rod's line, rod tip to float (fish() keeps it on both as the float bobs and dips)
+        Vector high = rodTip(a, w, seat), low = bob.toVector().add(new Vector(0, 0.5 + FLOAT_TOP, 0));
+        a.lineAt = high.toLocation(world);
+        a.line.addAll(strands(world, a.lineAt, high, low, LINE_PIECES));
+        a.props.addAll(a.line);
+        a.lineHigh = high;
+        a.lineLow = low;
         a.body.setRotation(w.water.yaw(), 10);
         a.mode = Mode.WORK;
         a.timer = 0;
         world.playSound(bob, Sound.ENTITY_FISHING_BOBBER_THROW, 0.6f, 1.0f);
+    }
+
+    /**
+     * Where the held rod's tip is: from where the fisher sits (its own place once it rides the seat, else the seat's),
+     * facing the water. Null while it neither rides nor has a seat to go by.
+     */
+    private Vector rodTip(Actor a, HandStore.Worker w, Location seat) {
+        Location feet;
+        if (a.body != null && a.body.isInsideVehicle()) feet = a.body.getLocation();
+        else if (seat != null) feet = seat.clone().add(0, SEAT_UP - RIDER, 0);
+        else if (a.seat != null && a.seat.isValid()) feet = a.seat.getLocation().add(0, -RIDER, 0);
+        else return null;
+        double yaw = Math.toRadians(w.water.yaw());
+        Vector fwd = new Vector(-Math.sin(yaw), 0, Math.cos(yaw)), right = new Vector(-Math.cos(yaw), 0, -Math.sin(yaw));
+        return feet.toVector().add(right.multiply(TIP_RIGHT)).add(fwd.multiply(TIP_FWD)).add(new Vector(0, a.slim ? TIP_UP_SLIM : TIP_UP, 0));
+    }
+
+    /** Where a rested rod's line goes into the water: a block or half a block out from its tip, on the water's top. */
+    private static Vector waterOut(World world, Location tip, Vector fwd) {
+        for (double out : new double[]{1.2, 0.6}) {
+            Location at = tip.clone().add(fwd.clone().multiply(out));
+            for (int y = at.getBlockY(); y >= at.getBlockY() - 5; y--) {
+                Block b = world.getBlockAt(at.getBlockX(), y, at.getBlockZ());
+                if (WATERS.contains(b.getType())) return new Vector(at.getX(), y + 8.0 / 9, at.getZ());
+                if (!b.isPassable()) break;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The game's own fishing-line curve (its FishingHookRenderer): from the float (low) up to the rod tip (high), straight
+     * across, and (t^2 + t) / 2 of the rise up at t of the way: it hangs below the straight line, steepest at the tip.
+     * pieces + 1 points, low first.
+     */
+    static List<Vector> sag(Vector low, Vector high, int pieces) {
+        Vector d = high.clone().subtract(low);
+        List<Vector> out = new ArrayList<>(pieces + 1);
+        for (int k = 0; k <= pieces; k++) {
+            double t = (double) k / pieces;
+            out.add(low.clone().add(new Vector(d.getX() * t, d.getY() * (t * t + t) / 2, d.getZ() * t)));
+        }
+        return out;
+    }
+
+    /** One strand from a to b, its display at `at`: hand_line (a block along z, its middle on the model's centre) moved to
+     *  the strand's middle, its z turned along the strand and stretched to its length. */
+    static Transformation strand(Location at, Vector a, Vector b) {
+        Vector d = b.clone().subtract(a);
+        double len = d.length();
+        Vector mid = a.clone().add(b).multiply(0.5).subtract(at.toVector());
+        Quaternionf turn = len < 1e-6 ? new Quaternionf()
+                : new Quaternionf().rotationTo(0f, 0f, 1f, (float) (d.getX() / len), (float) (d.getY() / len), (float) (d.getZ() / len));
+        return new Transformation(new Vector3f((float) mid.getX(), (float) mid.getY(), (float) mid.getZ()), turn,
+                new Vector3f(1f, 1f, (float) Math.max(len, 1e-3)), new Quaternionf());
+    }
+
+    /** A sagging line of `pieces` strands from high (the rod tip) down to low, its displays at `at`. */
+    private static List<ItemDisplay> strands(World world, Location at, Vector high, Vector low, int pieces) {
+        List<Vector> pts = sag(low, high, pieces);
+        Location l = at.clone();
+        l.setYaw(0);
+        l.setPitch(0);
+        List<ItemDisplay> out = new ArrayList<>(pieces);
+        for (int k = 0; k < pieces; k++) {
+            Transformation t = strand(l, pts.get(k), pts.get(k + 1));
+            out.add(world.spawn(l, ItemDisplay.class, x -> {
+                x.setPersistent(false);
+                x.setItemStack(gear("hand_line"));
+                x.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
+                x.setTransformation(t);
+            }));
+        }
+        return out;
     }
 
     /** A prop on the ground (its model's floor at `at`'s y), facing yaw. */
@@ -744,6 +859,21 @@ final class HandShow {
         // the float bobs on the water
         Location bob = a.bob.clone().add(0, 0.5 + Math.sin(a.timer * 0.35) * 0.03 + (a.look > 0 ? -0.18 : 0), 0);
         a.bobber.teleport(bob);
+        if (!a.line.isEmpty() && a.lineAt != null) {
+            Vector high = rodTip(a, w, null), low = bob.toVector().add(new Vector(0, FLOAT_TOP, 0));
+            if (high != null && (high.distanceSquared(a.lineHigh) > 4e-4 || low.distanceSquared(a.lineLow) > 4e-4)) {
+                List<Vector> pts = sag(low, high, a.line.size());
+                for (int k = 0; k < a.line.size(); k++) {
+                    ItemDisplay s = a.line.get(k);
+                    if (!s.isValid()) continue;
+                    s.setInterpolationDelay(0);
+                    s.setInterpolationDuration(2);
+                    s.setTransformation(strand(a.lineAt, pts.get(k), pts.get(k + 1)));
+                }
+                a.lineHigh = high;
+                a.lineLow = low;
+            }
+        }
         if (a.look > 0) a.look--;
         if (a.wait > 0) {
             a.wait--;
