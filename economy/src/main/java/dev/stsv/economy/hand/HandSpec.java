@@ -96,10 +96,12 @@ public record HandSpec(boolean open, int maxLevel, List<Double> hours, int start
      * @param agesPerHour farm: the ages a crop grows in an hour (for the time nobody is near)
      * @param away     farm: harvests a plant gives in an hour, for the plants that do not grow by ages (cane, melons ..)
      * @param ores     mine: the ores of a block, in order
+     * @param yield    the share of what it takes that goes into its 창고 (farm 0.85 since 3.205.0: a small farm's growth, not the
+     *                 worker's pace, limits its harvests, so the 15% cut is taken from them; mine and fish are slower instead)
      */
     public record Job(String id, String name, String contract, double perHour, int rods, double cast, double unit, int waterMin, int reach,
                       String bin, String entrance, List<String> looks, Gear gear, double agesPerHour, Map<String, Double> away,
-                      List<Ore> ores) {
+                      List<Ore> ores, double yield) {
 
         public String look(int look) {
             return looks.isEmpty() ? null : looks.get(Math.floorMod(look, looks.size()));
@@ -151,9 +153,9 @@ public record HandSpec(boolean open, int maxLevel, List<Double> hours, int start
         return j.base() * speedFactor(speedPoints);
     }
 
-    /** Things an hour into the 창고 (luck counted). */
+    /** Things an hour into the 창고 (luck and the job's yield counted). */
     public double thingsPerHour(Job j, int speedPoints, int luckPoints) {
-        return perHour(j, speedPoints) * j.things() * (1 + twice(luckPoints));
+        return perHour(j, speedPoints) * j.things() * (1 + twice(luckPoints)) * j.yield();
     }
 
     /** Work hours from this level to the next (0 at the top). */
@@ -251,7 +253,8 @@ public record HandSpec(boolean open, int maxLevel, List<Double> hours, int start
                 Job job = new Job(id, j.getString("name", id), j.getString("contract", ""), j.getDouble("per-hour", 0), j.getInt("rods", 0),
                         j.getDouble("cast-seconds", 0), j.getDouble("unit", 1), j.getInt("water.min", 12), j.getInt("water.reach", 64),
                         j.getString("bin", ""), j.getString("entrance", ""), List.copyOf(j.getStringList("looks")), gear,
-                        j.getDouble("ages-per-hour", 17.5), Map.copyOf(away), List.copyOf(ores));
+                        j.getDouble("ages-per-hour", 17.5), Map.copyOf(away), List.copyOf(ores), j.getDouble("yield", 1));
+                if (!(job.yield() > 0 && job.yield() <= 1)) problems.add("jobs." + id + ".yield 는 0 보다 크고 1 까지: " + job.yield());
                 if (job.base() <= 0) problems.add("jobs." + id + ": 한 시간에 하는 일이 0 (per-hour, 낚시는 rods · cast-seconds)");
                 if (job.contract().isBlank()) problems.add("jobs." + id + ".contract 가 없음");
                 if (job.looks().isEmpty()) problems.add("jobs." + id + ".looks 가 없음");
