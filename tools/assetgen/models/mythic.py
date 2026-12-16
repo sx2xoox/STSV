@@ -123,6 +123,9 @@ def circle_top(cx, cz, r_out, r_in, colour=("magic", 3)):
 # 강화대 2x1x1
 # ================================================================================================
 
+STUMP_STYLE = "both"     # 강화대 7차 시안: "box" (6차), "chamfer", "flare", "both"
+
+
 def enhance_bench():
     """강화대: plinth, stump, anvil, ring, brazier, crystal post. Painted as colour only (stsv_assets/matter.py): the
     light is bake.LIGHT's contact shadow plus the game's face shading; only the runes, the gems and the fire glow."""
@@ -148,11 +151,27 @@ def enhance_bench():
         m.box("plinth_edge", (1.5, 2.25, z0), (30.5, 3, z1), Paint("mx_gold", 2, albedo=X.gold(seed=2, axis=0)))
 
     m.group("stump")
+    # the oak block: its four upright corners cut off (a log, not a crate) and a root flare where it stands in the seat
     knots = [(13.5, 6.2, 3.5, 0.8, 1.1), (22, 6.4, 9.5, 0.7, 1.0)]
-    m.box("stump", (10, 3, 3.5), (22, 9.5, 12.5), Paint("mx_oak", 2, albedo=X.oak(seed=4, knots=knots, rings=(16.4, 7.8))))
-    # the iron is one forging and kept light so the oak shows: a thin hoop low on the stump, a thin collar round its top
-    # edge, and on the collar two clamps that rise past the anvil's foot and cross it (the only rivet: one on each leg)
-    for (y0, y1, seed) in ((4, 4.75, 5), (8.75, 9.5, 6)):
+    oak = Paint("mx_oak", 2, albedo=X.oak(seed=4, knots=knots, rings=(16.4, 7.8)))
+    cut = STUMP_STYLE in ("chamfer", "both")
+    if cut:
+        m.box("stump", (11, 3, 3.5), (21, 9.5, 12.5), oak)
+        m.box("stump", (10, 3, 4.5), (22, 9.5, 11.5), oak)
+    else:
+        m.box("stump", (10, 3, 3.5), (22, 9.5, 12.5), oak)
+    root = Paint("mx_oak", 2, albedo=X.oak(seed=4))
+    if STUMP_STYLE in ("flare", "both"):
+        if cut:
+            m.box("root", (10.25, 3, 2.75), (21.75, 4.5, 13.25), root)
+            m.box("root", (9.25, 3, 3.75), (22.75, 4.5, 12.25), root)
+        else:
+            m.box("root", (9.25, 3, 2.75), (22.75, 4.5, 13.25), root)
+    # the iron, one forging kept light so the oak shows: a collar round the top edge (its corners stand off the cut
+    # corners: the only corner irons), two clamps rising from it over the anvil's foot (one nail on each leg), and a
+    # thin hoop low down where there is no root flare
+    bands = [(8.75, 9.5, 6)] + ([] if STUMP_STYLE in ("flare", "both") else [(4, 4.75, 5)])
+    for (y0, y1, seed) in bands:
         m.box("band", (9.75, y0, 3.25), (22.25, y1, 12.75), Paint("mx_iron", 2, albedo=X.iron(seed=seed)))
     nail = lambda c: c.face in ("north", "south") and c.i[1] == 10
     for x0 in (11, 20):
